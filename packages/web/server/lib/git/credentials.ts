@@ -2,9 +2,10 @@ import fsp from 'node:fs/promises';
 import path from 'path';
 import { constants as fsConstants } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { gitCredentialErrorFields, hasGitCredentialErrorCode, credentialDependency } from './input-guards.js';
+import { errorFieldsOf, hasErrorCodeIn } from '../shared/guards.js';
 import {
   createSshCredentialReference,
+  credentialDependency,
   inspectManagedSshCredential,
   parseGitCredentialReference,
   snapshotSshPrivateKey,
@@ -64,7 +65,7 @@ type ImportCandidateInput = ({
 }) & { passphrase?: string };
 
 const rethrowDirectoryCloseFailure = <Failure>(error: Failure) => {
-  if (gitCredentialErrorFields(error)?.code !== 'ERR_DIR_CLOSED') throw error;
+  if (errorFieldsOf(error)?.code !== 'ERR_DIR_CLOSED') throw error;
 };
 
 const assertImportCleanup = (snapshotRemoved: boolean, keyRemoved: boolean) => {
@@ -81,7 +82,7 @@ const removeOwnedFile = async (filePath: string, identity: string, fsImpl: typeo
     await fsImpl.rm(filePath, { force: true });
     return true;
   } catch (error) {
-    return gitCredentialErrorFields(error)?.code === 'ENOENT';
+    return errorFieldsOf(error)?.code === 'ENOENT';
   }
 };
 const copyVerifiedSnapshot = async (snapshot: SshKeySnapshot, destinationPath: string, fsImpl: typeof fsp) => {
@@ -180,7 +181,7 @@ export function createManagedSshInventory({
       approvedRoot = await fsImpl.realpath(discoveryRoot);
       directory = await fsImpl.opendir(approvedRoot);
     } catch (error) {
-      if (gitCredentialErrorFields(error)?.code === 'ENOENT') return { status: 'discovered', candidates: [], truncated: false };
+      if (errorFieldsOf(error)?.code === 'ENOENT') return { status: 'discovered', candidates: [], truncated: false };
       throw error;
     }
     const entries = [];
@@ -238,20 +239,20 @@ export function createManagedSshInventory({
         discovered.push({ candidateId, label, fingerprint: snapshot.fingerprint, capability: { status: 'ready' } });
       } catch (error) {
         if (snapshot && !await snapshot.cleanup()) throw new Error('Managed SSH credential discovery cleanup failed');
-        if (gitCredentialErrorFields(error)?.code === 'SSH_KEY_NOT_PRIVATE' || gitCredentialErrorFields(error)?.code === 'SSH_KEY_CHANGED') continue;
-        if (gitCredentialErrorFields(error)?.code === 'SSH_KEY_INSECURE_PERMISSIONS') {
+        if (errorFieldsOf(error)?.code === 'SSH_KEY_NOT_PRIVATE' || errorFieldsOf(error)?.code === 'SSH_KEY_CHANGED') continue;
+        if (errorFieldsOf(error)?.code === 'SSH_KEY_INSECURE_PERMISSIONS') {
           discovered.push({ label, capability: { status: 'unavailable', reason: 'insecure-permissions' } });
           continue;
         }
-        if (gitCredentialErrorFields(error)?.code === 'SSH_KEY_UNVERIFIABLE') {
+        if (errorFieldsOf(error)?.code === 'SSH_KEY_UNVERIFIABLE') {
           discovered.push({ label, capability: { status: 'unavailable', reason: 'encrypted-or-unverifiable' } });
           continue;
         }
-        if (gitCredentialErrorFields(error)?.code === 'SSH_KEY_UNREADABLE' && likelyPrivateKeyName(entry.name)) {
+        if (errorFieldsOf(error)?.code === 'SSH_KEY_UNREADABLE' && likelyPrivateKeyName(entry.name)) {
           discovered.push({ label, capability: { status: 'unavailable', reason: 'unreadable' } });
           continue;
         }
-        if (gitCredentialErrorFields(error)?.code === 'SSH_KEY_UNREADABLE') continue;
+        if (errorFieldsOf(error)?.code === 'SSH_KEY_UNREADABLE') continue;
         throw error;
       }
     }
@@ -291,10 +292,10 @@ export function createManagedSshInventory({
         });
       } catch (error) {
         candidates.delete(candidateId);
-        if (gitCredentialErrorFields(error)?.code === 'SSH_KEY_CHANGED' || gitCredentialErrorFields(error)?.code === 'SSH_KEY_INSECURE_PERMISSIONS') {
+        if (errorFieldsOf(error)?.code === 'SSH_KEY_CHANGED' || errorFieldsOf(error)?.code === 'SSH_KEY_INSECURE_PERMISSIONS') {
           return { status: 'rejected', reason: 'candidate-changed' };
         }
-        if (hasGitCredentialErrorCode(error, ['SSH_KEY_UNREADABLE', 'SSH_KEY_UNVERIFIABLE', 'SSH_KEY_NOT_PRIVATE'])) {
+        if (hasErrorCodeIn(error, ['SSH_KEY_UNREADABLE', 'SSH_KEY_UNVERIFIABLE', 'SSH_KEY_NOT_PRIVATE'])) {
           return { status: 'rejected', reason: 'candidate-unavailable' };
         }
         throw error;
@@ -324,7 +325,7 @@ export function createManagedSshInventory({
         if (passphraseCredentialId) record.passphraseCredentialId = passphraseCredentialId;
         state = await store.append(record);
       } catch (error) {
-        if (gitCredentialErrorFields(error)?.managedSshRecordCommitted === true) {
+        if (errorFieldsOf(error)?.managedSshRecordCommitted === true) {
           recordCommitted = true;
           candidates.delete(candidateId);
           throw error;
@@ -333,7 +334,7 @@ export function createManagedSshInventory({
           throw new Error('Managed SSH credential import rollback failed');
         }
         managedKeyPath = null;
-        if (gitCredentialErrorFields(error)?.code === 'MANAGED_SSH_CREDENTIAL_LIMIT') return { status: 'rejected', reason: 'inventory-full' };
+        if (errorFieldsOf(error)?.code === 'MANAGED_SSH_CREDENTIAL_LIMIT') return { status: 'rejected', reason: 'inventory-full' };
         throw error;
       }
       recordCommitted = true;

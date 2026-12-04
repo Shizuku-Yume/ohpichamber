@@ -11,7 +11,8 @@ import { ChildStoreManager } from './child-store';
 import { countSessionCostMembershipBuilds, readSessionCostTree } from './session-cost-tree';
 import { announcedSessionCostCountForTests, resetAnnouncedSessionCostsForTests } from './session-cost-alerts';
 import { handleEvents } from './sync-context';
-import { getSyncMessageSlices, getSyncSessionSlices, setSyncRefs } from './sync-refs';
+import { getSyncMessageSlices, getSyncSessionSlices } from './sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from './sync-runtime-registry';
 
 const session = (sessionId: string, parentSessionId?: string): Session => {
   const record: Session = {
@@ -103,6 +104,14 @@ const subagentEvent = (sessionId: string, sequence: string, subagent: Subagent):
   subagent,
 });
 
+let releaseSyncDeps: (() => void) | null = null;
+const installRefs = (childStores: ChildStoreManager, directory: string): void => {
+  releaseSyncDeps?.();
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores, messageLoader: null, getDirectory: () => directory });
+  deps.defaultDirectory = directory;
+  releaseSyncDeps = installSyncActionDepsForTests(deps);
+};
+
 type Shown = { level: 'warn' | 'critical'; title: string; id: unknown; description: unknown };
 let shown: Shown[] = [];
 let restore: Array<() => void> = [];
@@ -130,6 +139,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  releaseSyncDeps?.();
+  releaseSyncDeps = null;
   for (const undo of restore) undo();
 });
 
@@ -141,7 +152,7 @@ const mountSession = (directory: string, record: Session, messages: Message[] = 
     snapshot: { [record.sessionId]: snapshotFor(record, messages) },
     message: { [record.sessionId]: messages },
   });
-  setSyncRefs(childStores, directory);
+  installRefs(childStores, directory);
   restore.push(() => childStores.disposeAll());
   return { childStores, store };
 };
@@ -252,7 +263,7 @@ describe('session cost alerts (OMP canonical)', () => {
       session: [root, child],
       message: { 'root-m': [assistantMessage('root-m', 'm-1', 1)], 'child-m': [assistantMessage('child-m', 'm-2', 1)] },
     });
-    setSyncRefs(childStores, '/project');
+    installRefs(childStores, '/project');
     restore.push(() => childStores.disposeAll());
 
     expect(cardTotal('root-m')).toBe(2);
@@ -290,7 +301,7 @@ describe('session cost alerts (OMP canonical)', () => {
         'root-next': [assistantMessage('root-next', 'm-1', 0)],
       },
     });
-    setSyncRefs(childStores, '/project');
+    installRefs(childStores, '/project');
     restore.push(() => childStores.disposeAll());
 
     handleEvents(

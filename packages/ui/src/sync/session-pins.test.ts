@@ -5,9 +5,9 @@ import { getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { getPinnedSessionKey, isSessionPinned, isSessionPinnedInMetadata } from '@/lib/sessionPins';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { getLegacyPins, useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
-import { migrateLegacyPins, setSessionPinList, toggleSessionPin } from './session-pins';
+import { getLegacyPins, migrateLegacyPins, resetLegacyPinMigrationForRuntimeSwitch, setSessionPinList, toggleSessionPin } from './session-pins';
 
 const session = (id: string, metadata: SessionMetadata | null = null): Session => ({
   sessionId: id,
@@ -27,12 +27,13 @@ const session = (id: string, metadata: SessionMetadata | null = null): Session =
   metadata,
 });
 
-const pinned = (sessionId: string) => isSessionPinned(useSessionPinnedStore.getState().ids, '/repo', sessionId);
+const pinned = (sessionId: string) => isSessionPinned(readPinnedSessionIds(), '/repo', sessionId);
 
 describe('toggleSessionPin', () => {
   beforeEach(() => {
     switchRuntimeEndpoint({ apiBaseUrl: 'https://session-pins.test', runtimeKey: 'session-pins-test' });
     useGlobalSessionsStore.getState().resetForRuntimeSwitch();
+    resetLegacyPinMigrationForRuntimeSwitch();
     registerWorkspaceDirectory('workspace', '/repo');
     useGlobalSessionsStore.getState().applySnapshot([session('a')], [], 'ready');
     spyOn(canonicalClient, 'getSessionMetadata').mockResolvedValue({
@@ -127,5 +128,36 @@ describe('toggleSessionPin', () => {
 
     expect(getLegacyPins(runtimeKey)).toHaveLength(0);
     expect(isSessionPinnedInMetadata(useGlobalSessionsStore.getState().entityById.get('a'))).toBe(true);
+  });
+
+  test('an unpin before a pending legacy migration keeps the migration from re-pinning', async () => {
+    const storage = getDeferredSafeStorage();
+    const runtimeKey = getRuntimeKey();
+    const legacyKey = getPinnedSessionKey(runtimeKey, '/repo', 'a');
+    if (!legacyKey) throw new Error('Missing legacy key');
+    storage.setItem('oc.sessions.pinned.v2', JSON.stringify({
+      version: 2,
+      sessions: { [legacyKey]: 12345 },
+    }));
+
+    useGlobalSessionsStore.getState().upsertSession(session('a', {
+      isPinned: true,
+      ohpichamber: { pinned: { at: 1000 } },
+    }));
+
+    spyOn(canonicalClient, 'patchSessionMetadata').mockImplementation(async (id, patch) => ({
+      sessionId: id,
+      revision: '2',
+      metadata: patch.changes.isPinned
+        ? { isPinned: true, ohpichamber: { pinned: { at: Date.now() } } }
+        : null,
+    }));
+
+    await toggleSessionPin({ directory: '/repo', sessionId: 'a' });
+    expect(isSessionPinnedInMetadata(useGlobalSessionsStore.getState().entityById.get('a'))).toBe(false);
+    expect(getLegacyPins(runtimeKey)).toHaveLength(0);
+
+    await migrateLegacyPins();
+    expect(isSessionPinnedInMetadata(useGlobalSessionsStore.getState().entityById.get('a'))).toBe(false);
   });
 });

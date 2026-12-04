@@ -63,7 +63,8 @@ const readFileOrNull = async (filePath) => {
   try {
     return await fsp.readFile(filePath);
   } catch (error) {
-    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return null;
+    const code = error instanceof Error && 'code' in error ? /** @type {NodeJS.ErrnoException} */ (error).code : undefined;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return null;
     throw error;
   }
 };

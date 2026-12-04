@@ -47,3 +47,18 @@ export const ProblemDetailsSchema = z.strictObject({
   }
 }, { message: 'Problem status must match the specified protocol status', path: ['status'] });
 export type ProblemDetails = z.infer<typeof ProblemDetailsSchema>;
+
+export const HostOnlyProblemCodeSchema = z.enum([
+  'FORBIDDEN', 'NOT_FOUND', 'CONFLICT', 'UNPROCESSABLE_CONTENT', 'OPERATION_FAILED',
+]);
+export type HostOnlyProblemCode = z.infer<typeof HostOnlyProblemCodeSchema>;
+export const HostProblemCodeSchema = z.union([HostOnlyProblemCodeSchema, ProblemCodeSchema]);
+export type HostProblemCode = z.infer<typeof HostProblemCodeSchema>;
+export const HostProblemDetailsSchema = z.strictObject({
+  type: z.string(), title: z.string().min(1), status: z.number().int().min(400).max(599),
+  detail: z.string().min(1), code: HostProblemCodeSchema, retryable: z.boolean(),
+  instance: z.string().optional(), details: JsonObjectSchema.optional(),
+}).refine((problem) => problem.type === `urn:ohpichamber:problem:${problem.code}`, {
+  message: 'Problem type must identify its code', path: ['type'],
+});
+export type HostProblemDetails = z.infer<typeof HostProblemDetailsSchema>;

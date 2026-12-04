@@ -1,6 +1,4 @@
-import { isGitArray, isGitString as isString } from './input-guards.js';
-import { isPlainObject } from '../shared/guards.js';
-import { hasSourceControlErrorCode } from '../source-control/input-guards.js';
+import { hasNumericCode, isPlainObject, isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { constants as fsConstants } from 'node:fs';
@@ -29,7 +27,7 @@ const invalidStore = () => Object.assign(new Error('Managed SSH credential store
 
 const isStore = (value: unknown): value is ManagedSshCredentialState => {
   if (!isPlainObject(value) || !hasExactKeys(value, ['version', 'keys']) || !('version' in value) || !('keys' in value)
-    || value.version !== 1 || !isGitArray(value.keys)) return false;
+    || value.version !== 1 || !Array.isArray(value.keys)) return false;
   const ids = new Set();
   return value.keys.every((record) => {
     if (!isPlainObject(record) || !('id' in record) || !('privateKeyPath' in record) || !('fingerprint' in record)
@@ -81,8 +79,8 @@ export function createManagedSshCredentialStore({ filePath, fsImpl = fs, lockWai
     try {
       handle = await fsImpl.open(filePath, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
     } catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'ENOENT') return Object.freeze({ version: 1, keys: Object.freeze([]) });
-      if (hasSourceControlErrorCode(error) && error.code === 'ELOOP') throw invalidStore();
+      if (hasNumericCode(error) && error.code === 'ENOENT') return Object.freeze({ version: 1, keys: Object.freeze([]) });
+      if (hasNumericCode(error) && error.code === 'ELOOP') throw invalidStore();
       throw error;
     }
     try {
@@ -92,7 +90,7 @@ export function createManagedSshCredentialStore({ filePath, fsImpl = fs, lockWai
       if (!isStore(value)) throw invalidStore();
       return parseStore(value);
     } catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'INVALID_MANAGED_SSH_CREDENTIAL_STORE') throw error;
+      if (hasNumericCode(error) && error.code === 'INVALID_MANAGED_SSH_CREDENTIAL_STORE') throw error;
       throw invalidStore();
     } finally {
       await handle.close();

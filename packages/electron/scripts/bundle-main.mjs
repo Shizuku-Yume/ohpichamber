@@ -25,7 +25,23 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const updaterE2eBuild = process.env.OHPICHAMBER_UPDATER_E2E_BUILD === '1';
 
-const result = await Bun.build({
+/**
+ * @typedef {{ success: boolean, logs: unknown[] }} BunBuildResult
+ * @typedef {(config: {
+ *   entrypoints: string[],
+ *   outdir: string,
+ *   target: string,
+ *   format: string,
+ *   external: string[],
+ *   minify: boolean,
+ *   sourcemap: string,
+ *   naming: string,
+ *   define: Record<string, string>,
+ * }) => Promise<BunBuildResult>} BunBuild
+ */
+const bunGlobal = /** @type {{ build?: BunBuild } | undefined} */ (/** @type {Record<string, unknown>} */ (globalThis).Bun);
+if (!bunGlobal?.build) throw new Error('bundle-main.mjs must run under Bun (bun ./scripts/bundle-main.mjs)');
+const result = await bunGlobal.build({
   entrypoints: [
     path.join(root, 'entry.mjs'),
     path.join(root, 'main.mjs'),

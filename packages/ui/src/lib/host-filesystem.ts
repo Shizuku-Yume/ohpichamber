@@ -8,6 +8,7 @@ import { getRuntimeKey } from './runtime-switch'
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry'
 import { normalizePath } from './pathNormalization'
 import { markStartupTrace } from './startupTrace'
+import { readHostError, throwHostError } from './hostProblem'
 
 type FilesystemEntry = {
   name: string
@@ -29,7 +30,6 @@ type DirectorySwitchResult = {
   path: string
 }
 type DirectoryAvailability = "available" | "missing" | "unknown"
-const directoryProbeErrorSchema = z.object({ reason: z.string().optional(), isDirectory: z.boolean().optional() })
 
 const normalizeFsPath = (path: string): string => path.replace(/\\/g, "/")
 const FS_LIST_CACHE_TTL_MS = 400
@@ -58,7 +58,6 @@ const filesystemEntrySchema = z.object({
 const mutationSchema = z.object({ success: z.boolean(), path: z.string() })
 const cloneSchema = mutationSchema.extend({ output: z.string().optional() })
 const directorySwitchSchema = mutationSchema.extend({ restarted: z.boolean() })
-const errorSchema = z.object({ error: z.string().optional(), reason: z.string().optional() })
 const searchHitSchema = z.object({ name: z.string(), path: z.string(), relativePath: z.string(), extension: z.string().optional() })
 
 
@@ -184,9 +183,12 @@ class HostFilesystem {
     }
     try {
       const response = await runtimeFetch("/api/fs/directory-stat", { query: { path: normalized } })
-      const body = directoryProbeErrorSchema.safeParse(await response.json().catch(() => null)).data
-      if (response.ok && body?.isDirectory === true) return "available"
-      const reason = parseFilesystemErrorReason(body?.reason)
+      if (response.ok) {
+        const body = z.object({ isDirectory: z.boolean().optional() }).safeParse(await response.json().catch(() => null)).data
+        return body?.isDirectory === true ? "available" : "unknown"
+      }
+      const hostError = await readHostError(response)
+      const reason = parseFilesystemErrorReason(hostError.reason)
       return reason === "not-found" || reason === "not-directory" ? "missing" : "unknown"
     } catch {
       return "unknown"
@@ -238,8 +240,7 @@ class HostFilesystem {
     })
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: "Failed to create directory" }))
-      throw new Error(error.error || "Failed to create directory")
+      await throwHostError(response)
     }
 
     return mutationSchema.parse(await response.json())
@@ -256,8 +257,7 @@ class HostFilesystem {
     })
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: "Failed to clone repository" }))
-      throw new Error(error.error || "Failed to clone repository")
+      await throwHostError(response)
     }
 
     return cloneSchema.parse(await response.json())
@@ -313,11 +313,10 @@ class HostFilesystem {
         const query = params.toString()
         const response = await runtimeFetch(`/api/fs/list${query ? `?${query}` : ""}`)
         if (!response.ok) {
-          const error = await response.json().catch(() => ({}))
-          const message = typeof error.error === "string" ? error.error : "Failed to list directory"
-          throw new FilesystemError(message, {
-            reason: parseFilesystemErrorReason(errorSchema.safeParse(error).data?.reason),
-            status: response.status,
+          const hostError = await readHostError(response)
+          throw new FilesystemError(hostError.message, {
+            reason: parseFilesystemErrorReason(hostError.reason),
+            status: hostError.status,
           })
         }
 
@@ -370,7 +369,7 @@ class HostFilesystem {
         },
         signal: controller.signal,
       })
-      if (!response.ok) throw new Error(errorSchema.safeParse(await response.json().catch(() => null)).data?.error || 'Failed to search files')
+      if (!response.ok) await throwHostError(response)
       return z.array(searchHitSchema).parse(await response.json()).map((hit) => ({
         ...hit,
         path: normalizeFsPath(hit.path),
@@ -414,10 +413,7 @@ class HostFilesystem {
       })
 
       if (!response.ok) {
-        const error = await response.json().catch(() => ({}))
-        const message =
-          typeof error.error === "string" && error.error.length > 0 ? error.error : "Failed to resolve home directory"
-        throw new Error(message)
+        await throwHostError(response)
       }
 
       const payload = await response.json()
@@ -441,7 +437,7 @@ class HostFilesystem {
       },
     })
     if (!response.ok) {
-      throw new Error(`Failed to resolve the chats root (${response.status})`)
+      await throwHostError(response)
     }
     return fsHomeResponseSchema.parse(await response.json())
   }

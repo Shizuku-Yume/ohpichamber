@@ -46,6 +46,7 @@ export async function checkAgentRuntimeArchive({ archive, outDir, version }) {
       platform: archive.platform,
       architecture: archive.architecture,
     });
+    if (!installed) throw new Error('Agent runtime install did not produce a payload');
     const manifest = JSON.parse(fs.readFileSync(path.join(installed, 'manifest.json'), 'utf8'));
     if (archive.platform === 'win32') verifyWindowsAgentLinks(installed, manifest, { create: true });
     return verifyAgentPayload(installed, { platform: archive.platform, architecture: archive.architecture });

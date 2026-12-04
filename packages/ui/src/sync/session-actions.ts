@@ -46,14 +46,18 @@ import { withoutSourceOwnedLinks } from "@/lib/sessionForkInheritance"
 import { canonicalClient, CanonicalApiError } from "@/api/canonicalClient"
 import { SessionMetadataSchema, SessionMetadataPatchSchema, PromptRequestSchema } from "@ohpichamber/agent-contract"
 import type { Session as CanonicalSession, Message as CanonicalMessage, SessionSnapshot, SessionBranchResult, SessionMetadataState, PromptRequest, ApprovalRequest as PermissionRequest, QuestionRequest as FormRequest, ApprovalReply, QuestionReply, JsonValue, JsonObject as Metadata, SessionMetadata, SessionCreateRequest, Run, Workspace, SteerAck, FollowUpAck } from "@ohpichamber/agent-contract"
-import { installHostSession, installRuntimeRun, installSessionMetadata, installSessionSnapshot, type RunControlBaseline } from "./event-reducer"
+import { installRuntimeRun, installSessionMetadata, installSessionSnapshot, type RunControlBaseline } from "./event-reducer"
+import { findPublishedSession, publishSessionRecord, publishSessionRecords } from "./session-publisher"
 import { clearSteerWait, registerSteerWait, steerWaitsForSession } from "./steer-wait-store"
 import { registerWorkspaceDirectory, resolveWorkspaceDirectory } from "@/stores/globalSessions"
 import type { State } from "./types"
+import { getActiveSyncActionDeps, type SyncActionDeps, type OptimisticAddInput, type OptimisticRemoveInput } from "./sync-runtime-registry"
+
 
 async function readCanonicalSession(sessionId: string, runtimeKey: string, runtimeRevision = getRuntimeSwitchRevision()): Promise<CanonicalSession> {
  if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
- const knownChild = getGlobalSessionSnapshot(sessionId) ?? findLiveSession(sessionId)
+ const deps = actionDeps()
+ const knownChild = findPublishedSession(actionStores(deps), sessionId)
  if (knownChild?.parentSessionId) {
   const history = await canonicalClient.getHistory(sessionId)
   if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
@@ -65,7 +69,7 @@ async function readCanonicalSession(sessionId: string, runtimeKey: string, runti
  const metadata = await canonicalClient.getSessionMetadata(sessionId)
  if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
  if (snapshot.session.sessionId !== sessionId || metadata.sessionId !== sessionId) throw new Error("Session response identified another session")
- let host = getGlobalSessionSnapshot(sessionId) ?? findLiveSession(sessionId)
+ let host = findPublishedSession(actionStores(deps), sessionId)
  if (!host) {
   const page = await canonicalClient.listSessions(snapshot.session.workspaceId)
   if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
@@ -80,62 +84,53 @@ async function readCanonicalSession(sessionId: string, runtimeKey: string, runti
  return session
 }
 
-function publishCanonicalSession(session: CanonicalSession, directory?: string): void {
- const ownedDirectory = resolveGlobalSessionDirectory(session) ?? directory
- if (ownedDirectory) registerSessionDirectory(session.sessionId, ownedDirectory)
- useGlobalSessionsStore.getState().upsertSession(session)
- for (const [candidateDirectory, store] of _childStores?.children ?? []) {
-  if (candidateDirectory !== ownedDirectory && !store.getState().session.some((candidate) => candidate.sessionId === session.sessionId)) continue
-  store.setState((state) => {
-   const next = installHostSession(state, session)
-   return next === state ? state : { ...next, ...sessionMutationPatch(state, session.sessionId, false) }
-  })
- }
+function actionDeps(): SyncActionDeps | null {
+ return getActiveSyncActionDeps()
 }
 
-function publishCanonicalMetadata(base: CanonicalSession, metadata: SessionMetadataState): CanonicalSession {
- const current = getGlobalSessionSnapshot(base.sessionId) ?? base
- const updated = mergeSessionDirectoryMetadata({ ...current, metadata: metadata.metadata, metadataRevision: metadata.revision }, current)
- useGlobalSessionsStore.getState().upsertSession(updated)
- for (const store of _childStores?.children.values() ?? []) {
-  store.setState((state) => {
-   const next = installSessionMetadata(state, metadata)
-   return next === state ? state : { ...next, ...sessionMutationPatch(state, base.sessionId, false) }
-  })
- }
- return updated
+function actionStores(deps: SyncActionDeps | null) {
+ return { childStores: deps?.childStores ?? null, globalSessions: useGlobalSessionsStore }
 }
+
+function publishCanonicalSession(deps: SyncActionDeps | null, session: CanonicalSession, directory?: string): void {
+ const ownedDirectory = resolveGlobalSessionDirectory(session) ?? directory
+ if (ownedDirectory) registerSessionDirectory(session.sessionId, ownedDirectory)
+ publishSessionRecord(actionStores(deps), session, { directory: ownedDirectory })
+}
+
+function publishCanonicalMetadata(deps: SyncActionDeps | null, base: CanonicalSession, metadata: SessionMetadataState): CanonicalSession {
+ const current = findPublishedSession(actionStores(deps), base.sessionId) ?? base
+ const updated = mergeSessionDirectoryMetadata({ ...current, metadata: metadata.metadata, metadataRevision: metadata.revision }, current)
+ for (const store of deps?.childStores.children.values() ?? []) {
+  store.setState((state) => installSessionMetadata(state, metadata))
+ }
+ return publishSessionRecord(actionStores(deps), updated)
+}
+
 export function applyCanonicalMetadataEvent(metadata: SessionMetadataState): void {
- let current = getGlobalSessionSnapshot(metadata.sessionId)
- if (!current && _childStores) {
-  for (const store of _childStores.children.values()) {
-   const candidate = store.getState().session.find((s) => s.sessionId === metadata.sessionId)
-   if (candidate) {
-    current = candidate
-    break
-   }
-  }
+ const deps = actionDeps()
+ const current = findPublishedSession(actionStores(deps), metadata.sessionId)
+ if (!current) {
+  return
  }
- if (current) {
-  const updated = mergeSessionDirectoryMetadata(
-   { ...current, metadata: metadata.metadata, metadataRevision: metadata.revision },
-   current,
-  )
-  useGlobalSessionsStore.getState().upsertSession(updated)
- }
+ const updated = mergeSessionDirectoryMetadata(
+  { ...current, metadata: metadata.metadata, metadataRevision: metadata.revision },
+  current,
+ )
  // No child holds it yet: the record's directory is unknown here, so it is
  // buffered in one store and released when that directory's list names the
  // session. Buffering it in every open store would accumulate copies that
  // belong to a directory whose list never changes.
  let buffered = false
- for (const store of _childStores?.children.values() ?? []) {
+ for (const store of deps?.childStores.children.values() ?? []) {
   const holdsSession = store.getState().session.some((candidate) => candidate.sessionId === metadata.sessionId)
   store.setState((state) => {
    const next = installSessionMetadata(state, metadata, { bufferUnknown: !buffered && !holdsSession })
    if (next !== state) buffered = true
-   return next === state ? state : { ...next, ...sessionMutationPatch(state, metadata.sessionId, false) }
+   return next
   })
  }
+ publishSessionRecord(actionStores(deps), updated)
 }
 
 export class AmbiguousSendAdoptedError extends Error {
@@ -231,15 +226,16 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
  if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
 
  const commandId = input.commandId ?? globalThis.crypto.randomUUID()
+ const deps = actionDeps()
  const isCurrentRuntime = () => !isStaleRuntime(runtimeKey) && runtimeRevision === getRuntimeSwitchRevision()
  const assertCanSend = () => {
   if (!isCurrentRuntime()) throw new Error("runtime changed")
  }
  return inSessionSendOrder(input.sessionId, isCurrentRuntime, async () => {
   if (input.mode === "steer" || input.mode === "follow-up") {
-   const steerDirectory = input.directory ?? getSessionDirectory(input.sessionId)
+   const steerDirectory = input.directory ?? getSessionDirectory(deps, input.sessionId)
    const isSteer = input.mode === "steer"
-   const canEcho = isSteer && Boolean(_optimisticAdd && _optimisticRemove)
+   const canEcho = isSteer && Boolean(deps?.optimisticAdd && deps.optimisticRemove)
    let pendingMessage: CanonicalMessage | undefined
    if (canEcho) {
     const parts: CanonicalMessage['parts'] = [{ type: "text", partId: `${commandId}:0`, content: request.input.text }]
@@ -265,7 +261,7 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
      createdAt: Date.now(),
      parts,
     }
-    _optimisticAdd!({ sessionId: input.sessionId, directory: steerDirectory, message: pendingMessage })
+    deps?.optimisticAdd!({ sessionId: input.sessionId, directory: steerDirectory, message: pendingMessage })
    }
    try {
     if (isSteer) {
@@ -274,7 +270,7 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
      if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
      if (ack.sessionId !== input.sessionId) throw new Error("Delivery acknowledgement identified another session")
      if (ack.messageId !== commandId) {
-      if (pendingMessage) _optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
+      if (pendingMessage) deps?.optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
       throw new Error("Delivery acknowledgement identified another message")
      }
      if (pendingMessage) {
@@ -291,10 +287,10 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
        context: (request.input.context ?? []).flatMap((item) => item.kind === "context" ? [{ kind: "context" as const, text: item.text, metadata: item.metadata }] : []),
       })
       confirmSteerEchoPromotion({
-       runtimeKey, sessionId: input.sessionId, directory: steerDirectory, pendingMessage, messageId: commandId,
+       deps, runtimeKey, sessionId: input.sessionId, directory: steerDirectory, pendingMessage, messageId: commandId,
       })
       watchSteerDelivery({
-       runtimeKey, sessionId: input.sessionId, directory: steerDirectory, messageId: commandId, runId: ack.runId,
+       deps, runtimeKey, sessionId: input.sessionId, directory: steerDirectory, messageId: commandId, runId: ack.runId,
       })
      }
      return null
@@ -306,7 +302,7 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
     return null
    } catch (error) {
     if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) {
-     if (pendingMessage) _optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
+     if (pendingMessage) deps?.optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
      throw error
     }
     if (isAmbiguousSendFailure(error)) {
@@ -317,7 +313,7 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
       removePendingEcho: pendingMessage
        ? () => {
         clearSteerWait(input.sessionId, commandId)
-        _optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
+        deps?.optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
        }
        : null,
       reconcileAccepted: echo ? (runId) => {
@@ -330,116 +326,117 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
         context: (request.input.context ?? []).flatMap((item) => item.kind === "context" ? [{ kind: "context" as const, text: item.text, metadata: item.metadata }] : []),
        })
        confirmSteerEchoPromotion({
-        runtimeKey, sessionId: input.sessionId, directory: steerDirectory, pendingMessage: echo, messageId: commandId,
+        deps, runtimeKey, sessionId: input.sessionId, directory: steerDirectory, pendingMessage: echo, messageId: commandId,
        })
-       watchSteerDelivery({ runtimeKey, sessionId: input.sessionId, directory: steerDirectory, messageId: commandId, runId })
+       watchSteerDelivery({ deps, runtimeKey, sessionId: input.sessionId, directory: steerDirectory, messageId: commandId, runId })
       } : null,
      })
     }
     if (pendingMessage) {
-     _optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
+     deps?.optimisticRemove?.({ sessionId: input.sessionId, directory: steerDirectory, messageId: commandId })
     }
     throw error
    }
   }
   {
-  const directory = input.directory ?? getSessionDirectory(input.sessionId)
-  const snapshot = directory ? _childStores?.getChild(directory)?.getState().snapshot[input.sessionId] : undefined
-  const refreshAfterAcceptance = !snapshot || snapshot.session.runtimeStatus === "unavailable"
-  _ensureSessionStream?.(input.sessionId, directory)
+   const directory = input.directory ?? getSessionDirectory(deps, input.sessionId)
+   const snapshot = directory ? deps?.childStores.getChild(directory)?.getState().snapshot[input.sessionId] : undefined
+   const refreshAfterAcceptance = !snapshot || snapshot.session.runtimeStatus === "unavailable"
+   deps?.ensureSessionStream?.(input.sessionId, directory)
 
-  const isOptimistic = Boolean(input.optimistic && _optimisticAdd && _optimisticRemove)
-  let pendingMessage: CanonicalMessage | undefined
-  let knownMessageIds: Set<string> | undefined
+   const isOptimistic = Boolean(input.optimistic && deps?.optimisticAdd && deps.optimisticRemove)
+   let pendingMessage: CanonicalMessage | undefined
+   let knownMessageIds: Set<string> | undefined
 
-  if (isOptimistic) {
-   const text = request.input.text
-   const parts: CanonicalMessage['parts'] = [{ type: "text", partId: `part_${globalThis.crypto.randomUUID()}`, content: text }]
-   for (const item of request.input.context ?? []) {
-    if (item.kind === "context") parts.push({ type: "text", partId: `part_${globalThis.crypto.randomUUID()}`, content: item.text, metadata: item.metadata })
-   }
-   for (const attachment of request.input.attachments ?? []) {
-    parts.push({
-     type: "attachment",
-     partId: `part_${globalThis.crypto.randomUUID()}`,
-     attachmentId: attachment.attachmentId,
-     name: attachment.name,
-     mediaType: attachment.mediaType,
-     size: attachment.size,
-     uri: attachment.uri,
-    })
-   }
-   pendingMessage = {
-    messageId: commandId,
-    sessionId: input.sessionId,
-    turnId: `turn_${globalThis.crypto.randomUUID()}`,
-    role: "user",
-    createdAt: Date.now(),
-    parts,
-   }
-   knownMessageIds = new Set(
-    (directory ? _childStores?.getChild(directory)?.getState().message[input.sessionId] : undefined)
-     ?.map((message) => message.messageId) ?? [],
-   )
-   _optimisticAdd!({ sessionId: input.sessionId, directory, message: pendingMessage })
-   input.onOptimisticInsert?.()
-  }
-
-  try {
-   const baselines = captureRunControlBaselines(input.sessionId)
-   const result = await resendWhileUndelivered(input.sessionId, () => canonicalClient.createRun(input.sessionId, request, commandId), assertCanSend)
-   if (result.run.sessionId !== input.sessionId) throw new Error("Run response identified another session")
-   if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
-   publishRuntimeRun(result.run, baselines)
-   if (refreshAfterAcceptance) _ensureSessionStream?.(input.sessionId, directory, { refreshSnapshot: true })
-
-   if (isOptimistic && pendingMessage && knownMessageIds) {
-    reconcileAcceptedSend({
-     runtimeKey,
-     sessionId: input.sessionId,
-     directory,
-     pendingMessage,
-     content: request.input.text,
-     runId: result.run.runId,
-     knownMessageIds,
-    })
-   }
-
-   return result.run
-  } catch (error) {
-   const runtimeCurrent = !isStaleRuntime(runtimeKey) && runtimeRevision === getRuntimeSwitchRevision()
-   if (isOptimistic && runtimeCurrent && isAmbiguousSendFailure(error) && pendingMessage && knownMessageIds) {
-    const echo = pendingMessage
-    const known = knownMessageIds
-    throw adoptAmbiguousSend({
-     runtimeKey,
-     runtimeRevision,
-     sessionId: input.sessionId,
-     directory,
-     correlationId: commandId,
-     content: request.input.text,
-     error,
-     removePendingEcho: () => _optimisticRemove?.({ sessionId: input.sessionId, directory, messageId: commandId }),
-     reconcileAccepted: (runId) => reconcileAcceptedSend({
-      runtimeKey, sessionId: input.sessionId, directory,
-      pendingMessage: echo, content: request.input.text, runId, knownMessageIds: known,
-     }),
-    })
-   }
-   if (isOptimistic && runtimeCurrent) {
-    _optimisticRemove!({ sessionId: input.sessionId, directory, messageId: commandId })
-    recordSendFailure({
-     sessionId: input.sessionId,
+   if (isOptimistic) {
+    const text = request.input.text
+    const parts: CanonicalMessage['parts'] = [{ type: "text", partId: `part_${globalThis.crypto.randomUUID()}`, content: text }]
+    for (const item of request.input.context ?? []) {
+     if (item.kind === "context") parts.push({ type: "text", partId: `part_${globalThis.crypto.randomUUID()}`, content: item.text, metadata: item.metadata })
+    }
+    for (const attachment of request.input.attachments ?? []) {
+     parts.push({
+      type: "attachment",
+      partId: `part_${globalThis.crypto.randomUUID()}`,
+      attachmentId: attachment.attachmentId,
+      name: attachment.name,
+      mediaType: attachment.mediaType,
+      size: attachment.size,
+      uri: attachment.uri,
+     })
+    }
+    pendingMessage = {
      messageId: commandId,
-     directory: directory ?? null,
-     status: getErrorStatus(error),
-     ambiguous: isAmbiguousSendFailure(error),
-     confirmationChecked: false,
-     reason: error instanceof Error ? error.message : String(error),
-    })
+     sessionId: input.sessionId,
+     turnId: `turn_${globalThis.crypto.randomUUID()}`,
+     role: "user",
+     createdAt: Date.now(),
+     parts,
+    }
+    knownMessageIds = new Set(
+     (directory ? deps?.childStores.getChild(directory)?.getState().message[input.sessionId] : undefined)
+      ?.map((message) => message.messageId) ?? [],
+    )
+    deps?.optimisticAdd!({ sessionId: input.sessionId, directory, message: pendingMessage })
+    input.onOptimisticInsert?.()
    }
-   throw error
-  }
+
+   try {
+    const baselines = captureRunControlBaselines(deps, input.sessionId)
+    const result = await resendWhileUndelivered(input.sessionId, () => canonicalClient.createRun(input.sessionId, request, commandId), assertCanSend)
+    if (result.run.sessionId !== input.sessionId) throw new Error("Run response identified another session")
+    if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
+    publishRuntimeRun(deps, result.run, baselines)
+    if (refreshAfterAcceptance) deps?.ensureSessionStream?.(input.sessionId, directory, { refreshSnapshot: true })
+
+    if (isOptimistic && pendingMessage && knownMessageIds) {
+     reconcileAcceptedSend({
+      deps,
+      runtimeKey,
+      sessionId: input.sessionId,
+      directory,
+      pendingMessage,
+      content: request.input.text,
+      runId: result.run.runId,
+      knownMessageIds,
+     })
+    }
+
+    return result.run
+   } catch (error) {
+    const runtimeCurrent = !isStaleRuntime(runtimeKey) && runtimeRevision === getRuntimeSwitchRevision()
+    if (isOptimistic && runtimeCurrent && isAmbiguousSendFailure(error) && pendingMessage && knownMessageIds) {
+     const echo = pendingMessage
+     const known = knownMessageIds
+     throw adoptAmbiguousSend({
+      runtimeKey,
+      runtimeRevision,
+      sessionId: input.sessionId,
+      directory,
+      correlationId: commandId,
+      content: request.input.text,
+      error,
+      removePendingEcho: () => deps?.optimisticRemove?.({ sessionId: input.sessionId, directory, messageId: commandId }),
+      reconcileAccepted: (runId) => reconcileAcceptedSend({
+       deps, runtimeKey, sessionId: input.sessionId, directory,
+       pendingMessage: echo, content: request.input.text, runId, knownMessageIds: known,
+      }),
+     })
+    }
+    if (isOptimistic && runtimeCurrent) {
+     deps?.optimisticRemove!({ sessionId: input.sessionId, directory, messageId: commandId })
+     recordSendFailure({
+      sessionId: input.sessionId,
+      messageId: commandId,
+      directory: directory ?? null,
+      status: getErrorStatus(error),
+      ambiguous: isAmbiguousSendFailure(error),
+      confirmationChecked: false,
+      reason: error instanceof Error ? error.message : String(error),
+     })
+    }
+    throw error
+   }
   }
  })
 }
@@ -447,9 +444,9 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
 type RunControlBaselines = ReadonlyMap<string, RunControlBaseline>
 
 /** Per-store live head authority captured before a native run request. */
-function captureRunControlBaselines(sessionId: string): RunControlBaselines {
+function captureRunControlBaselines(deps: SyncActionDeps | null, sessionId: string): RunControlBaselines {
  const baselines = new Map<string, RunControlBaseline>()
- for (const [directory, store] of _childStores?.children ?? []) {
+ for (const [directory, store] of deps?.childStores.children ?? []) {
   const state = store.getState()
   const session = state.snapshot[sessionId]?.session ?? state.session.find((item) => item.sessionId === sessionId)
   baselines.set(directory, session ? { epoch: session.epoch, headSequence: session.headSequence } : null)
@@ -463,30 +460,17 @@ function captureRunControlBaselines(sessionId: string): RunControlBaselines {
  * about has nothing to reconcile, and a guessed directory would be worse than
  * waiting for the authoritative snapshot.
  */
-function publishRuntimeRun(run: Run, baselines?: RunControlBaselines): void {
- for (const [directory, store] of _childStores?.children ?? []) {
+function publishRuntimeRun(deps: SyncActionDeps | null, run: Run, baselines?: RunControlBaselines): void {
+ for (const [directory, store] of deps?.childStores.children ?? []) {
   const state = store.getState()
   if (!state.snapshot[run.sessionId] && !state.session.some((session) => session.sessionId === run.sessionId)) continue
   store.setState((current) => installRuntimeRun(current, run, baselines?.get(directory) ?? null))
  }
 }
 
-// Reference set by SyncProvider — allows actions to access the stores
-let _childStores: ChildStoreManager | null = null
-let _getDirectory: () => string = () => ""
-let _enqueueSessionMaterialization: ((directory: string, sessionID: string, messageID: string) => void) | null = null
-let _ensureSessionStream: ((sessionId: string, directory?: string | null, options?: { refreshSnapshot: boolean }) => void) | null = null
-let _detachSessionStream: ((sessionId: string, directory: string) => void) | null = null
-export type OptimisticAddInput = { sessionId: string; directory?: string | null; message: CanonicalMessage }
-export type OptimisticRemoveInput = { sessionId: string; directory?: string | null; messageId: string }
-export type OptimisticConfirmInput = OptimisticRemoveInput
 
-let _optimisticAdd: ((input: OptimisticAddInput) => void) | null = null
-let _optimisticRemove: ((input: OptimisticRemoveInput) => void) | null = null
-let _optimisticConfirm: ((input: OptimisticConfirmInput) => void) | null = null
-
-export function optimisticAdd(input: OptimisticAddInput): void { _optimisticAdd?.(input) }
-export function optimisticRemove(input: OptimisticRemoveInput): void { _optimisticRemove?.(input) }
+export function optimisticAdd(input: OptimisticAddInput): void { actionDeps()?.optimisticAdd?.(input) }
+export function optimisticRemove(input: OptimisticRemoveInput): void { actionDeps()?.optimisticRemove?.(input) }
 /**
  * Revision patch for one or more sessions changing in the same store write.
  *
@@ -537,11 +521,11 @@ function purgeSessionCaches(state: State, ids: string[]) {
  return next
 }
 
-function invalidateSessionLoadBatch(ids: string[], directories: Iterable<string | null | undefined>, purgeStores = true): void {
- const loader = getImperativeSessionMessageLoader()
+function invalidateSessionLoadBatch(deps: SyncActionDeps | null, ids: string[], directories: Iterable<string | null | undefined>, purgeStores = true): void {
+ const loader = deps?.messageLoader ?? getImperativeSessionMessageLoader()
  const owned = new Set(directories)
  const sessionIds = new Set(ids)
- for (const [directory, store] of _childStores?.children ?? []) {
+ for (const [directory, store] of deps?.childStores.children ?? []) {
   const state = store.getState()
   if (state.session.some((session) => sessionIds.has(session.sessionId)) || ids.some((id) => state.snapshot[id] || state.message[id])) owned.add(directory)
  }
@@ -549,12 +533,12 @@ function invalidateSessionLoadBatch(ids: string[], directories: Iterable<string 
   if (!directory) continue
   clearSessionPrefetch(directory, ids, getRuntimeKey())
   for (const sessionId of ids) loader?.invalidateSession({ directory, sessionId })
-  if (purgeStores) _childStores?.getChild(directory)?.setState((state) => purgeSessionCaches(state, ids))
+  if (purgeStores) deps?.childStores.getChild(directory)?.setState((state) => purgeSessionCaches(state, ids))
  }
 }
 
-function invalidateSessionLoads(sessionId: string, directories: Iterable<string | null | undefined>): void {
- invalidateSessionLoadBatch([sessionId], directories)
+function invalidateSessionLoads(deps: SyncActionDeps | null, sessionId: string, directories: Iterable<string | null | undefined>): void {
+ invalidateSessionLoadBatch(deps, [sessionId], directories)
 }
 
 /**
@@ -564,56 +548,34 @@ function invalidateSessionLoads(sessionId: string, directories: Iterable<string 
  * pipeline keeps refreshing a transcript the service now answers 404 for.
  */
 export function retireRekeyedSession(previousSessionId: string, sessionId: string, directories: Iterable<string | null | undefined>): void {
+ const deps = actionDeps()
  const owned = new Set(directories)
- for (const directory of owned) if (directory) _detachSessionStream?.(previousSessionId, directory)
+ for (const directory of owned) if (directory) deps?.detachSessionStream?.(previousSessionId, directory)
  retireSessionIdentity(previousSessionId, sessionId)
- invalidateSessionLoadBatch([previousSessionId], owned, true)
+ invalidateSessionLoadBatch(deps, [previousSessionId], owned, true)
 }
 
 
-export function setActionRefs(
- childStores: ChildStoreManager,
- getDirectory: () => string,
- enqueueSessionMaterialization?: (directory: string, sessionID: string, messageID: string) => void,
- ensureSessionStream?: (sessionId: string, directory?: string | null, options?: { refreshSnapshot: boolean }) => void,
- detachSessionStream?: (sessionId: string, directory: string) => void,
-) {
- _childStores = childStores
- _getDirectory = getDirectory
- _enqueueSessionMaterialization = enqueueSessionMaterialization ?? null
- _ensureSessionStream = ensureSessionStream ?? null
- _detachSessionStream = detachSessionStream ?? null
-}
-
-export function setOptimisticRefs(
- add: (input: OptimisticAddInput) => void,
- remove: (input: OptimisticRemoveInput) => void,
- confirm?: (input: OptimisticConfirmInput) => void,
-) {
- _optimisticAdd = add
- _optimisticRemove = remove
- _optimisticConfirm = confirm ?? null
-}
-
-function dirStore() {
- if (!_childStores) throw new Error("Child stores not initialized")
- const d = _getDirectory()
+function dirStore(deps: SyncActionDeps | null) {
+ if (!deps) throw new Error("Child stores not initialized")
+ const d = deps.getDirectory()
  if (!d) throw new Error("No current directory")
- return _childStores.ensureChild(d)
+ return deps.childStores.ensureChild(d)
 }
 
-function dirStoreForDirectory(directory: string) {
- if (!_childStores) throw new Error("Child stores not initialized")
+function dirStoreForDirectory(deps: SyncActionDeps | null, directory: string) {
+ if (!deps) throw new Error("Child stores not initialized")
  if (!directory) throw new Error("No directory")
- return _childStores.ensureChild(directory)
+ return deps.childStores.ensureChild(directory)
 }
 
 export function dirStoreForSession(sessionId: string): { store: DirectoryStoreApi; directory?: string } {
- const directory = getSessionDirectory(sessionId)
+ const deps = actionDeps()
+ const directory = getSessionDirectory(deps, sessionId)
  if (directory) {
-  return { store: dirStoreForDirectory(directory), directory }
+  return { store: dirStoreForDirectory(deps, directory), directory }
  }
- return { store: dirStore(), directory: dir() }
+ return { store: dirStore(deps), directory: dir(deps) }
 }
 
 export function getSessionLastAssistantModel(sessionId: string): { providerID: string; modelID: string } | null {
@@ -633,33 +595,34 @@ export function getSessionLastAssistantModel(sessionId: string): { providerID: s
  }
 }
 
-async function acceptActionSnapshot(directory: string, snapshot: SessionSnapshot, runtimeKey: string): Promise<void> {
+async function acceptActionSnapshot(deps: SyncActionDeps | null, directory: string, snapshot: SessionSnapshot, runtimeKey: string): Promise<void> {
  const sessionId = snapshot.session.sessionId
- const loader = getImperativeSessionMessageLoader()
+ const loader = deps?.messageLoader ?? getImperativeSessionMessageLoader()
  if (loader) {
   await loader.refresh({ directory, sessionId }, snapshot)
   if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
   const loaded = loader.getSnapshot({ directory, sessionId })
   if (loaded.status === "error") throw loaded.error ?? new Error("Session snapshot recovery failed")
  } else {
-  dirStoreForDirectory(directory).setState((state) => installSessionSnapshot(purgeSessionCaches(state, [sessionId]), snapshot))
+  dirStoreForDirectory(deps, directory).setState((state) => installSessionSnapshot(purgeSessionCaches(state, [sessionId]), snapshot))
  }
 }
 
 async function installAuthoritativeBranch(sessionId: string, result: SessionBranchResult, runtimeKey: string, revertedParts?: readonly CanonicalMessage['parts'][number][]): Promise<void> {
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
- const { directory } = dirStoreForSession(sessionId)
+ const deps = actionDeps()
+ const directory = getSessionDirectory(deps, sessionId)
  // Fence pre-selection responses without erasing the last valid transcript
  // while authoritative recovery can still fail.
- invalidateSessionLoadBatch([sessionId], [directory], false)
+ invalidateSessionLoadBatch(deps, [sessionId], [directory], false)
  const snapshot = await canonicalClient.getSnapshot(sessionId)
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
  if (snapshot.session.sessionId !== sessionId || snapshot.branch.branchId !== result.branch.branchId || snapshot.branch.branchVersion !== result.branch.branchVersion)
   throw new Error("Branch snapshot does not match its acknowledged selection")
  if (!directory) throw new Error("Branch directory is unknown")
- await acceptActionSnapshot(directory, snapshot, runtimeKey)
- getImperativeSessionMessageLoader()?.dropOptimisticNotInSnapshot({ directory, sessionId })
- for (const [ownedDirectory, store] of _childStores?.children ?? []) {
+ await acceptActionSnapshot(deps, directory, snapshot, runtimeKey)
+ deps?.messageLoader?.dropOptimisticNotInSnapshot({ directory, sessionId })
+ for (const [ownedDirectory, store] of deps?.childStores.children ?? []) {
   if (ownedDirectory === directory) continue
   const state = store.getState()
   if (state.snapshot[sessionId] || state.message[sessionId]) store.setState(purgeSessionCaches(state, [sessionId]))
@@ -680,6 +643,7 @@ async function installAuthoritativeBranch(sessionId: string, result: SessionBran
 
 export async function moveSessionToDirectory(session: CanonicalSession, sourceDirectory: string, destinationDirectory: string, expectedRuntimeKey = getRuntimeKey()): Promise<void> {
  if (isStaleRuntime(expectedRuntimeKey)) throw new Error("runtime changed")
+ const deps = actionDeps()
  const source = normalizePath(sourceDirectory)
  const destination = normalizePath(destinationDirectory)
  if (!source || !destination) throw new Error("Session relocation directories are invalid")
@@ -691,10 +655,10 @@ export async function moveSessionToDirectory(session: CanonicalSession, sourceDi
  if (isStaleRuntime(expectedRuntimeKey)) throw new Error("runtime changed")
  if (result.sessions.some((member) => member.rootSessionId !== session.rootSessionId || member.projectId !== session.projectId)) throw new Error("Relocation response identified another session family")
  registerWorkspaceDirectory(workspace.workspaceId, destination)
- for (const moved of result.sessions) invalidateSessionLoads(moved.sessionId, [source, destination])
- removeSessionsFromLiveStores(result.sessions.map((member) => member.sessionId), source)
+ for (const moved of result.sessions) invalidateSessionLoads(deps, moved.sessionId, [source, destination])
+ removeSessionsFromLiveStores(deps, result.sessions.map((member) => member.sessionId), source)
  for (const moved of result.sessions) {
-  publishCanonicalSession(moved, destination)
+  publishCanonicalSession(deps, moved, destination)
   useSessionUIStore.getState().setSessionDirectory(moved.sessionId, destination)
  }
  const selectedId = useSessionUIStore.getState().currentSessionId
@@ -703,12 +667,12 @@ export async function moveSessionToDirectory(session: CanonicalSession, sourceDi
  const snapshot = await canonicalClient.getSnapshot(selected.sessionId)
  if (isStaleRuntime(expectedRuntimeKey)) throw new Error("runtime changed")
  if (snapshot.session.sessionId !== selected.sessionId || snapshot.session.workspaceId !== workspace.workspaceId || snapshot.session.rootSessionId !== session.rootSessionId) throw new Error("Relocation snapshot identified another destination owner")
- await acceptActionSnapshot(destination, snapshot, expectedRuntimeKey)
+ await acceptActionSnapshot(deps, destination, snapshot, expectedRuntimeKey)
 }
 
 
-function dir() {
- return _getDirectory() || undefined
+function dir(deps: SyncActionDeps | null) {
+ return deps?.getDirectory() || undefined
 }
 
 function connectionLostError(): ConnectionLostError {
@@ -752,7 +716,8 @@ type DirectoryStoreApi = ReturnType<ChildStoreManager["ensureChild"]>
 export type SessionLiveActivity = "unknown" | "idle" | "active"
 
 export function getSessionLiveActivity(sessionId: string): SessionLiveActivity {
- const stores = _childStores
+ const deps = actionDeps()
+ const stores = deps?.childStores ?? null
 
  if (stores) {
   for (const [, store] of stores.children) {
@@ -768,13 +733,13 @@ export function getSessionLiveActivity(sessionId: string): SessionLiveActivity {
  if (globalStatus.statusById.get(sessionId)?.status === "unavailable") return "unknown"
 
  if (!stores) return "unknown"
- return hasAuthoritativeIdleCoverage(sessionId, stores) ? "idle" : "unknown"
+ return hasAuthoritativeIdleCoverage(deps, sessionId, stores) ? "idle" : "unknown"
 }
 
-function hasAuthoritativeIdleCoverage(sessionId: string, stores: ChildStoreManager): boolean {
+function hasAuthoritativeIdleCoverage(deps: SyncActionDeps | null, sessionId: string, stores: ChildStoreManager): boolean {
  const directory = useSessionUIStore.getState().getDirectoryForSession(sessionId)
   ?? resolveKnownSessionDirectory(sessionId)
-  ?? findSessionDirectoryInChildStores(sessionId)
+  ?? findSessionDirectoryInChildStores(deps, sessionId)
  if (!directory) return false
  const state = stores.getChild(directory)?.getState()
  if (state?.session_status[sessionId] === "unavailable") return false
@@ -805,22 +770,13 @@ function getGlobalSessionSnapshot(sessionId: string): CanonicalSession | null {
  return useGlobalSessionsStore.getState().entityById.get(sessionId) ?? null
 }
 
-function findLiveSession(sessionId: string): CanonicalSession | null {
- if (!_childStores) return null
- for (const store of _childStores.children.values()) {
-  const session = store.getState().session.find((item) => item.sessionId === sessionId)
-  if (session) return session
- }
- return null
-}
-
 /**
  * The archive routes answer with stamps, not session records, so the stamp is
  * applied to the session the global store already holds. A session it does not
  * hold is left alone rather than inserted as a record without its fields.
  */
-function withArchivedAt(sessionId: string, archivedAt: number | null): CanonicalSession | null {
- const known = getGlobalSessionSnapshot(sessionId) ?? findLiveSession(sessionId)
+function withArchivedAt(deps: SyncActionDeps | null, sessionId: string, archivedAt: number | null): CanonicalSession | null {
+ const known = findPublishedSession(actionStores(deps), sessionId)
  if (!known) return null
  const updated = { ...known }
  if (archivedAt === null) delete updated.archivedAt
@@ -830,17 +786,17 @@ function withArchivedAt(sessionId: string, archivedAt: number | null): Canonical
 
 const toError = (error: unknown): Error => (error instanceof Error ? error : new Error(String(error)))
 
-function getSessionDirectory(sessionId: string): string | undefined {
+function getSessionDirectory(deps: SyncActionDeps | null, sessionId: string): string | undefined {
  const globalSession = getGlobalSessionSnapshot(sessionId)
  const globalDirectory = globalSession ? resolveGlobalSessionDirectory(globalSession) ?? undefined : undefined
  return globalDirectory
-  || findSessionDirectoryInChildStores(sessionId)
+  || findSessionDirectoryInChildStores(deps, sessionId)
   || useSessionUIStore.getState().getDirectoryForSession(sessionId)
-  || dir()
+  || dir(deps)
 }
 
-function findSessionDirectoryInChildStores(sessionId: string): string | null {
- const stores = _childStores
+function findSessionDirectoryInChildStores(deps: SyncActionDeps | null, sessionId: string): string | null {
+ const stores = deps?.childStores ?? null
  if (!stores || !sessionId) return null
 
  for (const [directory, store] of stores.children) {
@@ -870,19 +826,19 @@ function isPermissionRequestNotFoundError(error: unknown): boolean {
   && (error.problem.code === "APPROVAL_NOT_FOUND" || error.problem.code === "APPROVAL_EXPIRED")
 }
 
-function recoverStaleBlockingRequest(sessionId: string): void {
- if (!_childStores || !_enqueueSessionMaterialization) return
- for (const [directory, store] of _childStores.children) {
+function recoverStaleBlockingRequest(deps: SyncActionDeps | null, sessionId: string): void {
+ if (!deps?.enqueueSessionMaterialization) return
+ for (const [directory, store] of deps.childStores.children) {
   const messageId = store.getState().message[sessionId]?.at(-1)?.messageId
   if (messageId) {
-   _enqueueSessionMaterialization(directory, sessionId, messageId)
+   deps.enqueueSessionMaterialization(directory, sessionId, messageId)
    return
   }
  }
 }
 
-function removeFormRequestFromChildStores(sessionId: string, requestId: string): void {
- for (const store of _childStores?.children.values() ?? []) {
+function removeFormRequestFromChildStores(deps: SyncActionDeps | null, sessionId: string, requestId: string): void {
+ for (const store of deps?.childStores.children.values() ?? []) {
   store.setState((state) => {
    const current = state.form[sessionId]
    if (!current?.some((request) => request.questionId === requestId)) return state
@@ -895,8 +851,8 @@ function removeFormRequestFromChildStores(sessionId: string, requestId: string):
  }
 }
 
-function removePermissionRequestFromChildStores(sessionId: string, requestId: string): void {
- for (const store of _childStores?.children.values() ?? []) {
+function removePermissionRequestFromChildStores(deps: SyncActionDeps | null, sessionId: string, requestId: string): void {
+ for (const store of deps?.childStores.children.values() ?? []) {
   store.setState((state) => {
    const current = state.permission[sessionId]
    if (!current?.some((request) => request.approvalId === requestId)) return state
@@ -933,7 +889,8 @@ function restorePermissionRequest(store: DirectoryStoreApi, sessionId: string, p
 
 async function readPendingApproval(sessionId: string, requestId: string, runtimeKey: string): Promise<PermissionRequest> {
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
- for (const store of _childStores?.children.values() ?? []) {
+ const deps = actionDeps()
+ for (const store of deps?.childStores.children.values() ?? []) {
   const request = store.getState().permission[sessionId]?.find((candidate) => candidate.approvalId === requestId)
   if (request?.status === "pending") return request
  }
@@ -949,7 +906,8 @@ async function readPendingApproval(sessionId: string, requestId: string, runtime
 
 async function readPendingQuestion(sessionId: string, requestId: string, runtimeKey: string): Promise<FormRequest> {
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
- for (const store of _childStores?.children.values() ?? []) {
+ const deps = actionDeps()
+ for (const store of deps?.childStores.children.values() ?? []) {
   const request = store.getState().form[sessionId]?.find((candidate) => candidate.questionId === requestId)
   if (request?.status === "pending") return request
  }
@@ -965,6 +923,7 @@ async function readPendingQuestion(sessionId: string, requestId: string, runtime
 
 async function submitApproval(request: PermissionRequest, response: "once" | "always" | "reject", runtimeKey: string): Promise<void> {
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
+ const deps = actionDeps()
  const identity = { version: request.version, epoch: request.epoch, workerGeneration: request.workerGeneration }
  const reply: ApprovalReply = response === "always"
   ? { ...identity, decision: "always-allow", policyScope: "session" }
@@ -973,11 +932,11 @@ async function submitApproval(request: PermissionRequest, response: "once" | "al
   const result = await canonicalClient.respondApproval(request.sessionId, request.approvalId, reply)
   if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
   if (result.sessionId !== request.sessionId || result.approvalId !== request.approvalId) throw new Error("Approval response identified another request")
-  removePermissionRequestFromChildStores(request.sessionId, request.approvalId)
+  removePermissionRequestFromChildStores(deps, request.sessionId, request.approvalId)
  } catch (error) {
   if (!isStaleRuntime(runtimeKey) && isPermissionRequestNotFoundError(error)) {
-   removePermissionRequestFromChildStores(request.sessionId, request.approvalId)
-   recoverStaleBlockingRequest(request.sessionId)
+   removePermissionRequestFromChildStores(deps, request.sessionId, request.approvalId)
+   recoverStaleBlockingRequest(deps, request.sessionId)
   }
   throw error
  }
@@ -985,16 +944,17 @@ async function submitApproval(request: PermissionRequest, response: "once" | "al
 
 async function submitQuestion(request: FormRequest, action: { action: "answer" | "update"; response: JsonValue } | { action: "cancel" }, runtimeKey: string): Promise<void> {
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
+ const deps = actionDeps()
  const reply: QuestionReply = { version: request.version, epoch: request.epoch, workerGeneration: request.workerGeneration, ...action }
  try {
   const result = await canonicalClient.respondQuestion(request.sessionId, request.questionId, reply)
   if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
   if (result.sessionId !== request.sessionId || result.questionId !== request.questionId) throw new Error("Question response identified another request")
-  if (action.action !== "update") removeFormRequestFromChildStores(request.sessionId, request.questionId)
+  if (action.action !== "update") removeFormRequestFromChildStores(deps, request.sessionId, request.questionId)
  } catch (error) {
   if (!isStaleRuntime(runtimeKey) && isFormRequestNotFoundError(error)) {
-   removeFormRequestFromChildStores(request.sessionId, request.questionId)
-   recoverStaleBlockingRequest(request.sessionId)
+   removeFormRequestFromChildStores(deps, request.sessionId, request.questionId)
+   recoverStaleBlockingRequest(deps, request.sessionId)
   }
   throw error
  }
@@ -1019,8 +979,9 @@ export async function createSession(
 ): Promise<CanonicalSession | null> {
  const runtimeKey = getRuntimeKey()
  const runtimeRevision = getRuntimeSwitchRevision()
+ const deps = actionDeps()
  try {
-  const effectiveDirectory = directoryOverride ?? dir()
+  const effectiveDirectory = directoryOverride ?? dir(deps)
   if (!effectiveDirectory) throw new Error("No directory for session creation")
   const workspace = await resolveWorkspace(effectiveDirectory)
   if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) return null
@@ -1041,9 +1002,9 @@ export async function createSession(
   const { session } = await canonicalClient.createSession(createRequest)
   if (isStaleRuntime(runtimeKey) || runtimeRevision !== getRuntimeSwitchRevision()) return null
   registerWorkspaceDirectory(workspace.workspaceId, effectiveDirectory)
-  _childStores?.ensureChild(effectiveDirectory, { bootstrap: false })
-  publishCanonicalSession(session, effectiveDirectory)
-  getImperativeSessionMessageLoader()?.initializeCreatedSession({ directory: effectiveDirectory, sessionId: session.sessionId })
+  deps?.childStores.ensureChild(effectiveDirectory, { bootstrap: false })
+  publishCanonicalSession(deps, session, effectiveDirectory)
+  deps?.messageLoader?.initializeCreatedSession({ directory: effectiveDirectory, sessionId: session.sessionId })
   if (navigation === "open") useSessionUIStore.getState().setCurrentSession(session.sessionId, effectiveDirectory, selectionTransition)
   useSessionUIStore.getState().markSessionAsOhPiChamberCreated(session.sessionId)
   return session
@@ -1093,7 +1054,8 @@ export async function patchSessionMetadata(
 ): Promise<CanonicalSession> {
  const runtimeKey = expectedRuntimeKey ?? getRuntimeKey()
  if (isStaleRuntime(runtimeKey) || expectedRuntimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
- const current = getGlobalSessionSnapshot(sessionId) ?? await readCanonicalSession(sessionId, runtimeKey, expectedRuntimeRevision)
+ const deps = actionDeps()
+ const current = findPublishedSession(actionStores(deps), sessionId) ?? await readCanonicalSession(sessionId, runtimeKey, expectedRuntimeRevision)
  if (isStaleRuntime(runtimeKey) || expectedRuntimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
  for (let attempt = 0; ; attempt++) {
   const metadata = await canonicalClient.getSessionMetadata(sessionId)
@@ -1118,7 +1080,7 @@ export async function patchSessionMetadata(
   if (isStaleRuntime(runtimeKey) || expectedRuntimeRevision !== getRuntimeSwitchRevision()) throw new Error("runtime changed")
   if (result.sessionId !== sessionId) throw new Error("Metadata response identified another session")
   if (directory) registerSessionDirectory(sessionId, resolveGlobalSessionDirectory(current) ?? directory)
-  return publishCanonicalMetadata(current, result)
+  return publishCanonicalMetadata(deps, current, result)
  }
 }
 
@@ -1146,14 +1108,14 @@ async function updateLinkedIssues(
  linked: boolean,
 ): Promise<CanonicalSession> {
  const runtimeKey = getRuntimeKey()
- const targetDirectory = directory ?? getSessionDirectory(sessionId)
+ const deps = actionDeps()
+ const targetDirectory = directory ?? getSessionDirectory(deps, sessionId)
  // A session no store holds still needs a record for the mirroring, and the
  // read can fail: taken before the write, a failed read rejects with nothing
  // landed. The read is display-only — none of the link list comes from the
  // client — so its ordering is free, and it must not turn into a report of
  // a link that did land.
- const heldBeforeRequest = getGlobalSessionSnapshot(sessionId) !== null
-  || findLiveSession(sessionId) !== null
+ const heldBeforeRequest = findPublishedSession(actionStores(deps), sessionId) !== null
  const fallbackRecord = heldBeforeRequest
   ? null
   : await readCanonicalSession(sessionId, runtimeKey)
@@ -1168,10 +1130,9 @@ async function updateLinkedIssues(
  // it comes from the client. The route carries metadata, not a new revision:
  // the metadata broadcast owns that counter.
  const record = fallbackRecord
-  ?? getGlobalSessionSnapshot(sessionId)
-  ?? findLiveSession(sessionId)
+  ?? findPublishedSession(actionStores(deps), sessionId)
   ?? await readCanonicalSession(sessionId, runtimeKey)
- const updated = publishCanonicalMetadata(record, {
+ const updated = publishCanonicalMetadata(deps, record, {
   sessionId,
   revision: record.metadataRevision,
   metadata: result.metadata,
@@ -1203,7 +1164,7 @@ export async function setSessionPinned(
 ): Promise<CanonicalSession | null> {
  const runtimeKeyAtClick = getRuntimeKey()
  try {
-  const closesWork = pinned && await closesWorkOnPin(getGlobalSessionSnapshot(sessionId))
+  const closesWork = pinned && await closesWorkOnPin(findPublishedSession(actionStores(actionDeps()), sessionId))
   if (isStaleRuntime(runtimeKeyAtClick)) return null
   return await patchSessionMetadata(sessionId, directory, (metadata) =>
    withSessionPinChange(metadata, { pinned, list, closesWork, now: Date.now() }), runtimeKeyAtClick)
@@ -1234,7 +1195,8 @@ async function cleanupReviewMetadataBeforeDelete(
  // question without a round trip: `null` at revision 0 confirms none exists,
  // and a written object either carries the review marker or not. Only a
  // session no store holds needs the read.
- const known = getGlobalSessionSnapshot(sessionId) ?? findLiveSession(sessionId)
+ const deps = actionDeps()
+ const known = findPublishedSession(actionStores(deps), sessionId)
  let metadata: CanonicalSession["metadata"]
  if (known) {
   metadata = known.metadata ?? null
@@ -1249,7 +1211,7 @@ async function cleanupReviewMetadataBeforeDelete(
 
  const unlinkParent = async (originalSessionID: string, unlink: (metadata: SessionMetadataRecord) => SessionMetadataRecord) => {
   try {
-   await patchSessionMetadata(originalSessionID, directory ?? getSessionDirectory(originalSessionID), unlink, expectedRuntimeKey)
+   await patchSessionMetadata(originalSessionID, directory ?? getSessionDirectory(deps, originalSessionID), unlink, expectedRuntimeKey)
   } catch (error) {
    const message = error instanceof Error ? error.message : String(error)
    if (/not found/i.test(message)) return
@@ -1266,22 +1228,22 @@ async function cleanupReviewMetadataBeforeDelete(
 }
 
 /** Remove a server-confirmed session from every live child store that has it. */
-function removeSessionFromLiveStores(sessionId: string, preferredDirectory?: string): SessionListSnapshot[] {
- if (!_childStores) return []
+function removeSessionFromLiveStores(deps: SyncActionDeps | null, sessionId: string, preferredDirectory?: string): SessionListSnapshot[] {
+ if (!deps) return []
 
  const snapshots: SessionListSnapshot[] = []
  const visited = new Set<string>()
  const candidates: Array<[string, DirectoryStoreApi]> = []
 
  if (preferredDirectory) {
-  const preferredStore = _childStores.children.get(preferredDirectory)
+  const preferredStore = deps.childStores.children.get(preferredDirectory)
   if (preferredStore) {
    candidates.push([preferredDirectory, preferredStore])
    visited.add(preferredDirectory)
   }
  }
 
- for (const entry of _childStores.children.entries()) {
+ for (const entry of deps.childStores.children.entries()) {
   if (visited.has(entry[0])) continue
   candidates.push(entry)
  }
@@ -1302,9 +1264,9 @@ function removeSessionFromLiveStores(sessionId: string, preferredDirectory?: str
  return snapshots
 }
 
-function removeSessionsFromLiveStores(sessionIds: Iterable<string>, preferredDirectory?: string, archive = false): SessionListSnapshot[] {
+function removeSessionsFromLiveStores(deps: SyncActionDeps | null, sessionIds: Iterable<string>, preferredDirectory?: string, archive = false): SessionListSnapshot[] {
  const ids = new Set(sessionIds)
- if (!_childStores || ids.size === 0) return []
+ if (!deps || ids.size === 0) return []
  const cacheIds = [...ids]
 
  const snapshots: SessionListSnapshot[] = []
@@ -1312,14 +1274,14 @@ function removeSessionsFromLiveStores(sessionIds: Iterable<string>, preferredDir
  const candidates: Array<[string, DirectoryStoreApi]> = []
 
  if (preferredDirectory) {
-  const preferredStore = _childStores.children.get(preferredDirectory)
+  const preferredStore = deps.childStores.children.get(preferredDirectory)
   if (preferredStore) {
    candidates.push([preferredDirectory, preferredStore])
    visited.add(preferredDirectory)
   }
  }
 
- for (const entry of _childStores.children.entries()) {
+ for (const entry of deps.childStores.children.entries()) {
   if (visited.has(entry[0])) continue
   candidates.push(entry)
  }
@@ -1356,16 +1318,17 @@ function finalizeConfirmedSessionDeletion(
  sessionDirectory?: string,
  expectedRuntimeKey = getRuntimeKey(),
 ): void {
- const snapshots = removeSessionFromLiveStores(sessionId, sessionDirectory)
+ const deps = actionDeps()
+ const snapshots = removeSessionFromLiveStores(deps, sessionId, sessionDirectory)
  removeGlobalSessionStatuses([sessionId])
- for (const store of _childStores?.children.values() ?? []) {
+ for (const store of deps?.childStores.children.values() ?? []) {
   const invalidated = store.getState().sessionStatusInvalidated
   if (!invalidated?.[sessionId]) continue
   const next = { ...invalidated }
   delete next[sessionId]
   store.setState({ sessionStatusInvalidated: next })
  }
- invalidateSessionLoads(sessionId, [...snapshots.map((snapshot) => snapshot.directory), sessionDirectory])
+ invalidateSessionLoads(deps, sessionId, [...snapshots.map((snapshot) => snapshot.directory), sessionDirectory])
  useGlobalSessionsStore.getState().removeSessions([sessionId])
  const ui = useSessionUIStore.getState()
  if (ui.currentSessionId === sessionId) ui.setCurrentSession(null)
@@ -1437,7 +1400,8 @@ export type DeleteSessionOptions = {
 export async function deleteSession(sessionId: string, options?: DeleteSessionOptions): Promise<boolean> {
  const expectedRuntimeKey = options?.expectedRuntimeKey ?? getRuntimeKey()
  if (isStaleRuntime(expectedRuntimeKey)) return false
- const sessionDirectory = getSessionDirectory(sessionId)
+ const deps = actionDeps()
+ const sessionDirectory = getSessionDirectory(deps, sessionId)
  const chatDirectoryCleanup = planChatDirectoryCleanup(sessionId, getGlobalSessionSnapshot(sessionId), sessionDirectory)
  try {
   await cleanupReviewMetadataBeforeDelete(sessionId, sessionDirectory, expectedRuntimeKey)
@@ -1447,7 +1411,7 @@ export async function deleteSession(sessionId: string, options?: DeleteSessionOp
   if (deleted.sessionId !== sessionId || !deleted.deletedSessionIds.includes(sessionId)) {
    throw new Error("session.delete failed: server did not confirm deletion")
   }
-  for (const deletedId of deleted.deletedSessionIds) finalizeConfirmedSessionDeletion(deletedId, getSessionDirectory(deletedId), expectedRuntimeKey)
+  for (const deletedId of deleted.deletedSessionIds) finalizeConfirmedSessionDeletion(deletedId, getSessionDirectory(deps, deletedId), expectedRuntimeKey)
   await cleanupDeletedChatDirectory({ ...chatDirectoryCleanup, cascadeIds: new Set(deleted.deletedSessionIds) }, expectedRuntimeKey)
   return true
  } catch (error) {
@@ -1495,8 +1459,9 @@ export async function deleteSessions(
  // record is gone from every store, so a late re-check could not name its
  // directory at all.
  const cleanupPlanById = new Map<string, ChatDirectoryCleanupPlan>()
+ const bulkDeps = actionDeps()
  for (const id of ids) {
-  const directory = getSessionDirectory(id)
+  const directory = getSessionDirectory(bulkDeps, id)
   const snapshot = getGlobalSessionSnapshot(id)
   if (!snapshot || snapshot.parentSessionId != null || !directory) continue
   cleanupPlanById.set(id, { directory, rootDeleted: true, cascadeIds: new Set() })
@@ -1541,7 +1506,8 @@ const DELETE_CONCURRENCY = 4
 
 export async function archiveSession(sessionId: string, expectedRuntimeKey = getRuntimeKey()): Promise<boolean> {
  if (isStaleRuntime(expectedRuntimeKey)) return false
- const sessionDirectory = getSessionDirectory(sessionId)
+ const deps = actionDeps()
+ const sessionDirectory = getSessionDirectory(deps, sessionId)
  const archivedAt = Date.now()
  try {
   await cleanupReviewMetadataBeforeDelete(sessionId, sessionDirectory, expectedRuntimeKey)
@@ -1556,11 +1522,11 @@ export async function archiveSession(sessionId: string, expectedRuntimeKey = get
   if (!stamp) {
    throw new Error("archive failed: server did not return the archived session")
   }
-  const archived = withArchivedAt(sessionId, stamp.archivedAt)
-  const snapshots = removeSessionsFromLiveStores([sessionId], sessionDirectory, true)
+  const archived = withArchivedAt(deps, sessionId, stamp.archivedAt)
+  const snapshots = removeSessionsFromLiveStores(deps, [sessionId], sessionDirectory, true)
   removeGlobalSessionStatuses([sessionId])
-  invalidateSessionLoadBatch([sessionId], [...snapshots.map((snapshot) => snapshot.directory), sessionDirectory], false)
-  if (archived) useGlobalSessionsStore.getState().upsertSession(archived)
+  invalidateSessionLoadBatch(deps, [sessionId], [...snapshots.map((snapshot) => snapshot.directory), sessionDirectory], false)
+  if (archived) publishSessionRecord(actionStores(deps), archived)
   const ui = useSessionUIStore.getState()
   if (ui.currentSessionId === sessionId) ui.setCurrentSession(null)
   return true
@@ -1646,7 +1612,8 @@ function planArchiveBatches(ids: string[]) {
  for (const session of [...global.activeSessions, ...global.archivedSessions]) {
   knownSessions.set(session.sessionId, session)
  }
- for (const store of _childStores?.children.values() ?? []) {
+ const planDeps = actionDeps()
+ for (const store of planDeps?.childStores.children.values() ?? []) {
   for (const session of store.getState().session) knownSessions.set(session.sessionId, session)
  }
 
@@ -1656,7 +1623,7 @@ function planArchiveBatches(ids: string[]) {
  for (const id of ids) {
   const session = knownSessions.get(id)
   const directory = session
-   ? resolveGlobalSessionDirectory(session) ?? getSessionDirectory(id)
+   ? resolveGlobalSessionDirectory(session) ?? getSessionDirectory(planDeps, id)
    : undefined
   if (!session || !directory || hasLinkedSessionCleanup(session)) {
    individualIds.push(id)
@@ -1673,14 +1640,15 @@ function planArchiveBatches(ids: string[]) {
 function commitArchivedSessions(stamps: SessionArchiveStamp[], directory: string): void {
  if (stamps.length === 0) return
 
+ const deps = actionDeps()
  const ids = stamps.map((stamp) => stamp.id)
- const archived = stamps.flatMap((stamp) => withArchivedAt(stamp.id, stamp.archivedAt) ?? [])
- const snapshots = removeSessionsFromLiveStores(ids, directory, true)
+ const archived = stamps.flatMap((stamp) => withArchivedAt(deps, stamp.id, stamp.archivedAt) ?? [])
+ const snapshots = removeSessionsFromLiveStores(deps, ids, directory, true)
  removeGlobalSessionStatuses(ids)
  const directories = [...snapshots.map((snapshot) => snapshot.directory), directory]
- invalidateSessionLoadBatch(ids, directories, false)
+ invalidateSessionLoadBatch(deps, ids, directories, false)
 
- useGlobalSessionsStore.getState().upsertSessions(archived)
+ publishSessionRecords(actionStores(deps), archived)
 
  const ui = useSessionUIStore.getState()
  if (ui.currentSessionId && ids.includes(ui.currentSessionId)) ui.setCurrentSession(null)
@@ -1727,12 +1695,13 @@ const RESTORE_COMMIT_CONCURRENCY = 4
 async function commitRestoredSessions(ids: readonly string[], directories: ReadonlyMap<string, string | undefined>, expectedRuntimeKey: string): Promise<void> {
  // One mutation pass for the whole batch: a store update per session would
  // re-render every subscriber once per row.
+ const deps = actionDeps()
  const restoredRecords: CanonicalSession[] = []
  for (const id of ids) {
-  const restored = withArchivedAt(id, null)
+  const restored = withArchivedAt(deps, id, null)
   if (restored) restoredRecords.push(restored)
  }
- if (restoredRecords.length > 0) useGlobalSessionsStore.getState().upsertSessions(restoredRecords)
+ if (restoredRecords.length > 0) publishSessionRecords(actionStores(deps), restoredRecords)
  for (const id of ids) {
   const directory = directories.get(id)
   markSessionUnreadSeen(id)
@@ -1758,7 +1727,7 @@ async function commitRestoredSessions(ids: readonly string[], directories: Reado
  * is unknown, not an action failure or a reason to mark this session idle.
  */
 async function rereadRestoredSessionStatus(sessionId: string, sessionDirectory: string | undefined, expectedRuntimeKey: string): Promise<void> {
- const store = sessionDirectory ? _childStores?.getChild(sessionDirectory) : undefined
+ const store = sessionDirectory ? actionDeps()?.childStores.getChild(sessionDirectory) : undefined
  if (!store) return
  const before = store.getState()
  const snapshot = await canonicalClient.getSnapshot(sessionId).catch(() => null)
@@ -1840,7 +1809,8 @@ export async function unarchiveSessions(
   return { restoredIds, failedIds }
  }
 
- const directories = new Map(flatIds.map((id) => [id, getSessionDirectory(id)] as const))
+ const unarchiveDeps = actionDeps()
+ const directories = new Map(flatIds.map((id) => [id, getSessionDirectory(unarchiveDeps, id)] as const))
  // One batch for the whole selection: restore is a metadata move, so per-id
  // round trips only repeated the same write. The Host caps one batch at 500
  // ids; larger selections chunk, and one chunk's failure does not excuse the
@@ -1910,14 +1880,15 @@ export async function updateSessionTitle(
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
  options?.signal?.throwIfAborted()
  if (!options?.signal) cancelSessionTitleGeneration(sessionId)
- const current = getGlobalSessionSnapshot(sessionId) ?? await readCanonicalSession(sessionId, runtimeKey)
+ const deps = actionDeps()
+ const current = findPublishedSession(actionStores(deps), sessionId) ?? await readCanonicalSession(sessionId, runtimeKey)
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
  options?.signal?.throwIfAborted()
  const result = await canonicalClient.renameSession(sessionId, current.workspaceId, title)
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
  options?.signal?.throwIfAborted()
  if (result.sessionId !== sessionId || !result.title) throw new Error("Title response identified another session")
- publishCanonicalSession(result, options?.directory ?? undefined)
+ publishCanonicalSession(deps, result, options?.directory ?? undefined)
 }
 
 
@@ -1938,6 +1909,7 @@ const isUserMessageWithText = (message: CanonicalMessage, content: string): bool
  * two cannot both render.
  */
 function reconcileAcceptedSend(input: {
+ deps: SyncActionDeps | null
  runtimeKey: string
  sessionId: string
  directory?: string | null
@@ -1946,17 +1918,18 @@ function reconcileAcceptedSend(input: {
  runId: string | null
  knownMessageIds: ReadonlySet<string>
 }): void {
- const store = input.directory ? _childStores?.getChild(input.directory) : undefined
+ const deps = input.deps
+ const store = input.directory ? deps?.childStores.getChild(input.directory) : undefined
  if (!store) return
  const messageId = input.pendingMessage.messageId
- const removePending = () => _optimisticRemove?.({ sessionId: input.sessionId, directory: input.directory, messageId })
+ const removePending = () => deps?.optimisticRemove?.({ sessionId: input.sessionId, directory: input.directory, messageId })
  // A snapshot can promote an ID the server echoed by replacing the shadow
  // object with the authoritative record. That record is not ours to delete.
  const isPromoted = (messages: readonly CanonicalMessage[] | undefined) => {
   const visible = messages?.find((message) => message.messageId === messageId)
   return Boolean(visible && visible !== input.pendingMessage)
  }
- const confirmPromoted = () => _optimisticConfirm?.({ sessionId: input.sessionId, directory: input.directory, messageId })
+ const confirmPromoted = () => deps?.optimisticConfirm?.({ sessionId: input.sessionId, directory: input.directory, messageId })
  const hasCanonicalCounterpart = (state: State): boolean => {
   const messages = state.message[input.sessionId]
   if (!messages) return false
@@ -2006,20 +1979,22 @@ function reconcileAcceptedSend(input: {
 }
 
 function confirmSteerEchoPromotion(input: {
+ deps: SyncActionDeps | null
  runtimeKey: string
  sessionId: string
  directory?: string | null
  pendingMessage: CanonicalMessage
  messageId: string
 }): void {
- const store = input.directory ? _childStores?.getChild(input.directory) : undefined
+ const deps = input.deps
+ const store = input.directory ? deps?.childStores.getChild(input.directory) : undefined
  if (!store) return
  const promoted = (messages: readonly CanonicalMessage[] | undefined) => {
   const visible = messages?.find((message) => message.messageId === input.messageId)
   return Boolean(visible && visible !== input.pendingMessage)
  }
  if (promoted(store.getState().message[input.sessionId])) {
-  _optimisticConfirm?.({ sessionId: input.sessionId, directory: input.directory, messageId: input.messageId })
+  deps?.optimisticConfirm?.({ sessionId: input.sessionId, directory: input.directory, messageId: input.messageId })
   return
  }
  const unsubscribe = store.subscribe((state) => {
@@ -2033,7 +2008,7 @@ function confirmSteerEchoPromotion(input: {
   }
   if (!promoted(state.message[input.sessionId])) return
   unsubscribe()
-  _optimisticConfirm?.({ sessionId: input.sessionId, directory: input.directory, messageId: input.messageId })
+  deps?.optimisticConfirm?.({ sessionId: input.sessionId, directory: input.directory, messageId: input.messageId })
  })
 }
 
@@ -2045,6 +2020,7 @@ export function resetRestoredSteerWatchesForTests(): void {
 }
 
 function watchSteerDelivery(input: {
+ deps: SyncActionDeps | null
  runtimeKey: string
  sessionId: string
  directory?: string | null
@@ -2053,7 +2029,8 @@ function watchSteerDelivery(input: {
  onEnd?: () => void
 }): () => void {
  const endWatch = () => input.onEnd?.()
- const store = input.directory ? _childStores?.getChild(input.directory) : undefined
+ const deps = input.deps
+ const store = input.directory ? deps?.childStores.getChild(input.directory) : undefined
  if (!store) {
   endWatch()
   return () => { }
@@ -2073,7 +2050,7 @@ function watchSteerDelivery(input: {
   }
   if (runEnded(state)) {
    clearSteerWait(input.sessionId, input.messageId)
-   _optimisticRemove?.({ sessionId: input.sessionId, directory: input.directory, messageId: input.messageId })
+   deps?.optimisticRemove?.({ sessionId: input.sessionId, directory: input.directory, messageId: input.messageId })
    return true
   }
   return false
@@ -2108,6 +2085,7 @@ function releaseRestoredSteerWatch(sessionId: string, messageId: string): void {
 }
 
 function armRestoredSteerWatch(input: {
+ deps: SyncActionDeps | null
  runtimeKey: string
  sessionId: string
  directory?: string | null
@@ -2133,7 +2111,8 @@ function armRestoredSteerWatch(input: {
 }
 
 export function settleSteerWaitsForRunEnd(sessionId: string, directory: string, runId: string): void {
- const store = _childStores?.getChild(directory)
+ const deps = actionDeps()
+ const store = deps?.childStores.getChild(directory)
  if (!store) return
  const turns = store.getState().snapshot[sessionId]?.turns ?? []
  for (const record of steerWaitsForSession(sessionId)) {
@@ -2146,14 +2125,15 @@ export function settleSteerWaitsForRunEnd(sessionId: string, directory: string, 
   }
   releaseRestoredSteerWatch(sessionId, record.messageId)
   clearSteerWait(sessionId, record.messageId)
-  _optimisticRemove?.({ sessionId, directory, messageId: record.messageId })
+  deps?.optimisticRemove?.({ sessionId, directory, messageId: record.messageId })
  }
 }
 
 
 export function restoreQueuedSteers(sessionId: string, directory?: string | null): void {
- const store = directory ? _childStores?.getChild(directory) : undefined
- if (!store || !_optimisticAdd) return
+ const deps = actionDeps()
+ const store = directory ? deps?.childStores.getChild(directory) : undefined
+ if (!store || !deps?.optimisticAdd) return
  const records = steerWaitsForSession(sessionId)
  if (records.length === 0) return
  const state = store.getState()
@@ -2171,7 +2151,7 @@ export function restoreQueuedSteers(sessionId: string, directory?: string | null
   if (snapshot.session.activeRunId !== record.runId) {
    releaseRestoredSteerWatch(sessionId, record.messageId)
    clearSteerWait(sessionId, record.messageId)
-   _optimisticRemove?.({ sessionId, directory, messageId: record.messageId })
+   deps.optimisticRemove?.({ sessionId, directory, messageId: record.messageId })
    continue
   }
   if (!visible.some((message) => message.messageId === record.messageId)) {
@@ -2190,7 +2170,7 @@ export function restoreQueuedSteers(sessionId: string, directory?: string | null
      uri: attachment.uri,
     })
    }
-   _optimisticAdd({
+   deps.optimisticAdd({
     sessionId,
     directory,
     message: {
@@ -2204,7 +2184,7 @@ export function restoreQueuedSteers(sessionId: string, directory?: string | null
    })
   }
   armRestoredSteerWatch({
-   runtimeKey: getRuntimeKey(), sessionId, directory, messageId: record.messageId, runId: record.runId,
+   deps, runtimeKey: getRuntimeKey(), sessionId, directory, messageId: record.messageId, runId: record.runId,
   })
  }
 }
@@ -2224,7 +2204,8 @@ export async function optimisticSend(input: {
  beforeOptimisticInsert?: () => void
  send: (messageID: string, context: SyntheticContextInput[]) => Promise<Run | null>
 }): Promise<void> {
- if (!_optimisticAdd || !_optimisticRemove) {
+ const deps = actionDeps()
+ if (!deps?.optimisticAdd || !deps.optimisticRemove) {
   throw new Error("Optimistic refs not set — is useSync() mounted?")
  }
  const runtimeKey = input.runtimeKey ?? getRuntimeKey()
@@ -2235,7 +2216,7 @@ export async function optimisticSend(input: {
  assertRuntimeUnchanged()
  await waitForConnectionOrThrow({ intent: 'prompt' })
  assertRuntimeUnchanged()
- const directory = input.directory ?? getSessionDirectory(input.sessionId)
+ const directory = input.directory ?? getSessionDirectory(deps, input.sessionId)
  const context = (input.context ?? []).filter((item) => item.text.trim())
  const leading = await input.leadingContext
  assertRuntimeUnchanged()
@@ -2251,13 +2232,13 @@ export async function optimisticSend(input: {
   parts: [{ type: "text", partId: `part_${globalThis.crypto.randomUUID()}`, content: input.content }],
  }
  const knownMessageIds = new Set(
-  (directory ? _childStores?.getChild(directory)?.getState().message[input.sessionId] : undefined)
+  (directory ? deps.childStores.getChild(directory)?.getState().message[input.sessionId] : undefined)
    ?.map((message) => message.messageId) ?? [],
  )
  input.onMessageID?.(correlationId)
  input.appendSubmissions?.()
  input.beforeOptimisticInsert?.()
- _optimisticAdd({ sessionId: input.sessionId, directory, message: pendingMessage })
+ deps.optimisticAdd({ sessionId: input.sessionId, directory, message: pendingMessage })
  input.onOptimisticInsert?.()
  let acceptedRun: Run | null = null
  try {
@@ -2275,13 +2256,13 @@ export async function optimisticSend(input: {
      correlationId,
      content: input.content,
      error,
-     removePendingEcho: () => _optimisticRemove?.({ sessionId: input.sessionId, directory, messageId: correlationId }),
+     removePendingEcho: () => deps.optimisticRemove?.({ sessionId: input.sessionId, directory, messageId: correlationId }),
      reconcileAccepted: (runId) => reconcileAcceptedSend({
-      runtimeKey, sessionId: input.sessionId, directory, pendingMessage, content: input.content, runId, knownMessageIds,
+      deps, runtimeKey, sessionId: input.sessionId, directory, pendingMessage, content: input.content, runId, knownMessageIds,
      }),
     })
    }
-   _optimisticRemove({ sessionId: input.sessionId, directory, messageId: correlationId })
+   deps.optimisticRemove({ sessionId: input.sessionId, directory, messageId: correlationId })
    recordSendFailure({
     sessionId: input.sessionId, messageId: correlationId, directory: directory ?? null,
     status: getErrorStatus(error), ambiguous: isAmbiguousSendFailure(error), confirmationChecked: false,
@@ -2301,7 +2282,7 @@ export async function optimisticSend(input: {
   console.warn("[session-actions] accepted review send history refresh failed", error)
  }
  reconcileAcceptedSend({
-  runtimeKey, sessionId: input.sessionId, directory, pendingMessage, content: input.content,
+  deps, runtimeKey, sessionId: input.sessionId, directory, pendingMessage, content: input.content,
   runId: acceptedRun?.runId ?? null, knownMessageIds,
  })
 }
@@ -2327,7 +2308,7 @@ export async function abortCurrentOperation(sessionId: string): Promise<void> {
  if (result.run.sessionId !== sessionId || result.run.runId !== snapshot.activeRun.runId) throw new Error("Abort response identified another run")
  // The abort ack is the native terminal record for this run; publish it so
  // the stop control clears without waiting for the event stream to recover.
- publishRuntimeRun(result.run)
+ publishRuntimeRun(actionDeps(), result.run)
 }
 export async function compactSession(sessionId: string, instructions?: string): Promise<void> {
  const runtimeKey = getRuntimeKey()
@@ -2362,10 +2343,11 @@ export async function dismissPermission(sessionId: string, requestId: string): P
 }
 
 export async function dismissOpenPermissionsForSession(sessionId: string): Promise<boolean> {
- if (!sessionId || !_childStores) return false
+ const deps = actionDeps()
+ if (!sessionId || !deps) return false
  const runtimeKey = getRuntimeKey()
  const toDismiss = new Map<string, { permission: PermissionRequest; stores: DirectoryStoreApi[] }>()
- for (const store of _childStores.children.values()) {
+ for (const store of deps.childStores.children.values()) {
   const state = store.getState()
   for (const scopedId of computeSubtreeIds(state.session, sessionId)) {
    for (const permission of state.permission[scopedId] ?? []) {
@@ -2379,7 +2361,7 @@ export async function dismissOpenPermissionsForSession(sessionId: string): Promi
  }
  if (toDismiss.size === 0) return false
  for (const { permission } of toDismiss.values()) {
-  removePermissionRequestFromChildStores(permission.sessionId, permission.approvalId)
+  removePermissionRequestFromChildStores(deps, permission.sessionId, permission.approvalId)
  }
  await Promise.all([...toDismiss.values()].map(async ({ permission, stores }) => {
   try {
@@ -2424,10 +2406,11 @@ export async function updateForm(sessionId: string, formId: string, response: Js
 
 /** Cancel pending subtree questions once, restoring unresolved cards on failure. */
 export async function dismissOpenFormsForSession(sessionId: string): Promise<boolean> {
- if (!sessionId || !_childStores) return false
+ const deps = actionDeps()
+ if (!sessionId || !deps) return false
  const runtimeKey = getRuntimeKey()
  const toDismiss = new Map<string, { form: FormRequest; stores: DirectoryStoreApi[] }>()
- for (const store of _childStores.children.values()) {
+ for (const store of deps.childStores.children.values()) {
   const state = store.getState()
   for (const scopedId of computeSubtreeIds(state.session, sessionId)) {
    for (const form of state.form[scopedId] ?? []) {
@@ -2441,7 +2424,7 @@ export async function dismissOpenFormsForSession(sessionId: string): Promise<boo
  }
  if (toDismiss.size === 0) return false
  for (const { form } of toDismiss.values()) {
-  removeFormRequestFromChildStores(form.sessionId, form.questionId)
+  removeFormRequestFromChildStores(deps, form.sessionId, form.questionId)
  }
  await Promise.all([...toDismiss.values()].map(async ({ form, stores }) => {
   try {
@@ -2473,8 +2456,10 @@ export async function revertToMessage(sessionId: string, messageId: string): Pro
 
 export async function refetchSessionMessages(sessionId: string): Promise<void> {
  const runtimeKey = getRuntimeKey()
- const { store, directory } = dirStoreForSession(sessionId)
- const loader = getImperativeSessionMessageLoader()
+ const deps = actionDeps()
+ const directory = getSessionDirectory(deps, sessionId)
+ const store = directory ? dirStoreForDirectory(deps, directory) : dirStore(deps)
+ const loader = deps?.messageLoader ?? getImperativeSessionMessageLoader()
  if (loader && directory) {
   await loader.refresh({ directory, sessionId })
   if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
@@ -2491,8 +2476,9 @@ export async function refetchSessionMessages(sessionId: string): Promise<void> {
 
 /** Insert the fork into the child store so the sidebar updates immediately, then switch to it. */
 function openForkedSession(_store: DirectoryStoreApi, forkedSession: CanonicalSession, directory: string | null | undefined) {
- if (directory) _childStores?.ensureChild(directory, { bootstrap: false })
- publishCanonicalSession(forkedSession, directory ?? undefined)
+ const deps = actionDeps()
+ if (directory) deps?.childStores.ensureChild(directory, { bootstrap: false })
+ publishCanonicalSession(deps, forkedSession, directory ?? undefined)
  useSessionUIStore.getState().setCurrentSession(forkedSession.sessionId, directory)
 }
 
@@ -2594,7 +2580,7 @@ export async function forkFromMessage(sessionId: string, messageId: string): Pro
 }
 
 export async function fetchMessagesForSession(sessionId: string, directory?: string | null): Promise<void> {
- const resolvedDir = directory ?? dir()
+ const resolvedDir = directory ?? dir(actionDeps())
  if (!resolvedDir) return
  await getImperativeSessionMessageLoader()?.ensure(
   { directory: resolvedDir, sessionId },

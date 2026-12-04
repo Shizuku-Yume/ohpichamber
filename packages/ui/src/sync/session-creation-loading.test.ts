@@ -5,10 +5,11 @@ import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/li
 import { resetWorkspaceDirectories } from "@/stores/globalSessions"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { ChildStoreManager } from "./child-store"
-import { createSession, setActionRefs } from "./session-actions"
+import { createSession } from "./session-actions"
 import { SessionMessageLoader, setImperativeSessionMessageLoader } from "./session-message-loader"
 import { deferred, nativeClient, nativeMessage, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { useSessionUIStore } from "./session-ui-store"
+import { createSyncActionDeps, installSyncActionDepsForTests } from "./sync-runtime-registry"
 
 const originalUI = useSessionUIStore.getState()
 const originalGlobal = useGlobalSessionsStore.getState()
@@ -19,6 +20,7 @@ const session: Session = { ...nativeSnapshot("session-created", []).session, tit
 let childStores: ChildStoreManager
 let loader: SessionMessageLoader
 let requests: number
+let releaseActionDeps: (() => void) | null
 
 beforeEach(() => {
   resetWorkspaceDirectories()
@@ -27,7 +29,7 @@ beforeEach(() => {
   requests = 0
   childStores = new ChildStoreManager()
   loader = new SessionMessageLoader(childStores, { client: nativeClient({ getSnapshot: async () => { requests += 1; throw new Error("history unavailable") } }), runtimeKey: getRuntimeKey() })
-  setActionRefs(childStores, () => "/current")
+  releaseActionDeps = installSyncActionDepsForTests(createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores, messageLoader: loader, getDirectory: () => "/current" }))
   setImperativeSessionMessageLoader(loader)
   spyOn(canonicalClient, "resolveWorkspace").mockResolvedValue({ workspaceId: session.workspaceId, projectId: session.projectId, name: "Workspace" })
   spyOn(canonicalClient, "createSession").mockResolvedValue({ session })
@@ -38,6 +40,8 @@ beforeEach(() => {
 
 afterEach(() => {
   setImperativeSessionMessageLoader(null)
+  releaseActionDeps?.()
+  releaseActionDeps = null
   loader.dispose()
   childStores.disposeAll()
   mock.restore()
@@ -76,7 +80,7 @@ describe("native confirmed session creation", () => {
     expect(canonicalClient.createSession).toHaveBeenCalledWith({
       projectId: session.projectId, workspaceId: session.workspaceId,
       options: { providerId: "provider-a", modelId: "model-a", agentId: "agent-a", variant: "variant-a", reasoningEffort: "high" },
-      title: "Chosen title", metadata: {notes: "Keep"},
+      title: "Chosen title", metadata: { notes: "Keep" },
     })
   })
 

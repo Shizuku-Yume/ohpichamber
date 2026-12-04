@@ -1,3 +1,4 @@
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -44,6 +45,41 @@ describe('user merge follows', () => {
     await runtime.stop();
     expect(JSON.parse(await fs.readFile(path.join(dataDir, 'github-merge-follow.json'), 'utf8')).entries).toEqual([]);
   });
+  it('rejects the caller and logs once when a follow update does not persist, and the chain keeps working', async () => {
+    const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-merge-follow-')); folders.push(dataDir);
+    const warnings = [];
+    const realWarn = console.warn;
+    console.warn = (...args) => { warnings.push(args.map((part) => String(part)).join(' ')); };
+    try {
+      const notify = vi.fn(); const tracked = service();
+      const runtime = createMergeFollowRuntime({ dataDir, notify, now: () => 100 });
+      await runtime.attach(tracked);
+      await runtime.onMutationSucceeded(mutation());
+      const rename = fsSync.promises.rename.bind(fsSync.promises);
+      let blocked = true;
+      vi.spyOn(fsSync.promises, 'rename').mockImplementation(async (from, to) => {
+        if (blocked && String(from).includes('github-merge-follow.json')) {
+          throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+        }
+        return rename(from, to);
+      });
+      try {
+        await expect(runtime.accept(update({ ...queued, checks: { state: 'failure' } }))).rejects.toBeDefined();
+      } finally {
+        blocked = false;
+        vi.mocked(fsSync.promises.rename).mockRestore();
+      }
+      const logged = warnings.filter((line) => line.includes('[merge-follow]'));
+      expect(logged.filter((line) => line.includes('queued update failed'))).toHaveLength(1);
+      // The failed update rolled memory back, so the follow is still there and a later pass still applies.
+      await runtime.accept(update({ ...queued, checks: { state: 'failure' } }, 300));
+      expect(notify.mock.calls.map(([entry]) => entry.event)).toEqual(['checks-failed']);
+      await runtime.stop();
+    } finally {
+      console.warn = realWarn;
+    }
+  });
+
   it('does not infer removal from an unknown merging baseline or start from replay', async () => {
     const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-merge-follow-')); folders.push(dataDir);
     const notify = vi.fn(); const tracked = service();

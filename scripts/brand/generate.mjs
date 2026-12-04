@@ -334,7 +334,7 @@ const generate = async () => {
   execFileSync('bun', ['run', at('scripts/generate-icon-sprite.mjs')], { stdio: 'inherit' });
 
   if (hasIconComposerTools()) {
-    execFileSync('node', [at('packages/electron/scripts/generate-macos-icon-assets.cjs')], { stdio: 'inherit' });
+    execFileSync('node', [at('packages/electron/scripts/generate-macos-icon-assets.mjs')], { stdio: 'inherit' });
     writeFile(join(ELECTRON_ICONS, 'dev-icon.png'), await macDevDockIcon());
     console.log('Wrote dev-icon.png.');
   } else {

@@ -1,9 +1,11 @@
-import { isPlainObject, isString } from '../shared/guards.js';
-import type { Application, QueryValue } from '../shared/http-contracts.js';
+import { z } from 'zod';
+import { parseBody, parseQuery, problem } from '../shared/http-problem.js';
+import type { Application, Response } from '../shared/http-contracts.js';
 import type { createBindingService } from '../source-control/binding-service.js';
 import type * as gitIndex from './index.js';
 import type { createNetworkOperations } from './network-operations.js';
 import type { RemoteBranchFetcher } from './refresh-remote-ref.js';
+import { redactGitText } from './redaction.js';
 
 type GitLibraries = typeof gitIndex;
 
@@ -12,21 +14,47 @@ export interface GitRangeRouteDependencies {
   getSourceControlBinding?: ReturnType<typeof createBindingService>['get'] | undefined;
 }
 
-const resolveQueryString = (value: QueryValue | undefined): string | null => {
-  if (isString(value)) {
-    const trimmed = value.trim();
-    return trimmed || null;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (isString(item) && item.trim()) return item.trim();
-    }
-  }
-  return null;
-};
+const truthyQueryFlag = z.enum(['true', 'false', '1', '0']).transform((value) => value === 'true' || value === '1');
 
-const formatErrorMessage = (fallback: string, error: Error | null): string =>
-  error?.message || fallback;
+const rangeDiffQuerySchema = z.object({
+  directory: z.string().trim().min(1),
+  base: z.string().trim().min(1),
+  head: z.string().trim().min(1),
+  path: z.string().optional(),
+  previousPath: z.string().optional(),
+  context: z.coerce.number().int().min(0).optional(),
+  includeWorkingTree: truthyQueryFlag.optional(),
+});
+
+const rangeFileVersionsQuerySchema = z.object({
+  directory: z.string().trim().min(1),
+  base: z.string().trim().min(1),
+  head: z.string().trim().min(1),
+  path: z.string().min(1),
+  previousPath: z.string().optional(),
+  includeWorkingTree: truthyQueryFlag.optional(),
+});
+
+const branchBaseQuerySchema = z.object({
+  directory: z.string().trim().min(1),
+  branch: z.string().trim().min(1),
+});
+
+const rangeFilesQuerySchema = z.object({
+  directory: z.string().trim().min(1),
+  base: z.string().trim().min(1),
+  head: z.string().trim().min(1),
+  includeWorkingTree: truthyQueryFlag.optional(),
+});
+
+const refreshRemoteRefBodySchema = z.object({
+  ref: z.string().trim().min(1),
+  force: z.boolean().optional(),
+}).loose();
+
+const refreshRemoteRefQuerySchema = z.object({
+  directory: z.string().trim().min(1),
+}).loose();
 
 const createBoundRemoteBranchFetcher = ({
   networkOperations,
@@ -64,6 +92,12 @@ const createBoundRemoteBranchFetcher = ({
   };
 };
 
+const failOperation = <Cause>(res: Response, logMessage: string, detail: string, error: Cause, directory?: string) => {
+  const secrets = directory ? [directory] : [];
+  console.error(`${logMessage}:`, redactGitText(error, { secrets }));
+  problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
+};
+
 export function registerGitRangeRoutes(
   app: Application,
   getGitLibraries: () => Promise<GitLibraries>,
@@ -72,120 +106,79 @@ export function registerGitRangeRoutes(
   const fetchBranch = createBoundRemoteBranchFetcher(dependencies);
 
   app.get('/api/git/range-diff', async (req, res) => {
-    const { getRangeDiff } = await getGitLibraries();
+    const query = parseQuery(rangeDiffQuerySchema, req, res);
+    if (!query) return;
     try {
-      const directory = req.query.directory;
-      if (!directory || !isString(directory)) {
-        return res.status(400).json({ error: 'directory parameter is required' });
-      }
-
-      const base = req.query.base;
-      const head = req.query.head;
-      if (!base || !isString(base) || !head || !isString(head)) {
-        return res.status(400).json({ error: 'base and head parameters are required' });
-      }
-
-      const pathParam = isString(req.query.path) && req.query.path ? req.query.path : undefined;
-      const context = req.query.context ? parseInt(String(req.query.context), 10) : undefined;
-      const previousPath = String(req.query.previousPath ?? '') || undefined;
-
-      const diff = await getRangeDiff(directory, {
-        base,
-        head,
-        includeWorkingTree: req.query.includeWorkingTree === 'true',
-        path: pathParam,
-        previousPath,
-        contextLines: Number.isFinite(context) ? context : 3,
+      const { getRangeDiff } = await getGitLibraries();
+      const diff = await getRangeDiff(query.directory, {
+        base: query.base,
+        head: query.head,
+        includeWorkingTree: query.includeWorkingTree === true,
+        path: query.path || undefined,
+        previousPath: query.previousPath || undefined,
+        contextLines: query.context ?? 3,
       });
-
       res.json({ diff });
     } catch (error) {
-      console.error('Failed to get git range diff:', error);
-      res.status(500).json({ error: formatErrorMessage('Failed to get git range diff', error instanceof Error ? error : null) });
+      failOperation(res, 'Failed to get git range diff', 'The git range diff could not be read.', error, query.directory);
     }
   });
 
   app.get('/api/git/range-file-versions', async (req, res) => {
-    const { getRangeFileVersions } = await getGitLibraries();
+    const query = parseQuery(rangeFileVersionsQuerySchema, req, res);
+    if (!query) return;
     try {
-      const directory = resolveQueryString(req.query.directory);
-      const [base, head, filePath] = [req.query.base, req.query.head, req.query.path].map((value) => String(value ?? ''));
-      if (!directory) {
-        return res.status(400).json({ error: 'directory parameter is required' });
-      }
-      if (!base || !head || !filePath) {
-        return res.status(400).json({ error: 'base, head and path parameters are required' });
-      }
-      const previousPath = String(req.query.previousPath ?? '') || undefined;
-      res.json(await getRangeFileVersions(directory, { base, head, path: filePath, previousPath, includeWorkingTree: req.query.includeWorkingTree === 'true' }));
+      const { getRangeFileVersions } = await getGitLibraries();
+      res.json(await getRangeFileVersions(query.directory, {
+        base: query.base,
+        head: query.head,
+        path: query.path,
+        previousPath: query.previousPath || undefined,
+        includeWorkingTree: query.includeWorkingTree === true,
+      }));
     } catch (error) {
-      console.error('Failed to read file versions:', error);
-      res.status(500).json({ error: formatErrorMessage('Failed to read file versions', error instanceof Error ? error : null) });
+      failOperation(res, 'Failed to read file versions', 'The file versions could not be read.', error, query.directory);
     }
   });
 
   app.get('/api/git/branch-base', async (req, res) => {
-    const { getBranchBase } = await getGitLibraries();
+    const query = parseQuery(branchBaseQuerySchema, req, res);
+    if (!query) return;
     try {
-      const directory = resolveQueryString(req.query.directory);
-      if (!directory) {
-        return res.status(400).json({ error: 'directory parameter is required' });
-      }
-
-      const branch = resolveQueryString(req.query.branch);
-      if (!branch) {
-        return res.status(400).json({ error: 'branch parameter is required' });
-      }
-
-      const result = await getBranchBase(directory, branch);
-      res.json(result);
+      const { getBranchBase } = await getGitLibraries();
+      res.json(await getBranchBase(query.directory, query.branch));
     } catch (error) {
-      console.error('Failed to get branch base:', error);
-      res.status(500).json({ error: formatErrorMessage('Failed to get branch base', error instanceof Error ? error : null) });
+      failOperation(res, 'Failed to get branch base', 'The branch base could not be read.', error, query.directory);
     }
   });
 
   app.get('/api/git/range-files', async (req, res) => {
-    const { getRangeFiles } = await getGitLibraries();
+    const query = parseQuery(rangeFilesQuerySchema, req, res);
+    if (!query) return;
     try {
-      const directory = resolveQueryString(req.query.directory);
-      if (!directory) {
-        return res.status(400).json({ error: 'directory parameter is required' });
-      }
-
-      const base = resolveQueryString(req.query.base);
-      const head = resolveQueryString(req.query.head);
-      if (!base || !head) {
-        return res.status(400).json({ error: 'base and head parameters are required' });
-      }
-
-      const files = await getRangeFiles(directory, { base, head, includeWorkingTree: req.query.includeWorkingTree === 'true' });
+      const { getRangeFiles } = await getGitLibraries();
+      const files = await getRangeFiles(query.directory, {
+        base: query.base,
+        head: query.head,
+        includeWorkingTree: query.includeWorkingTree === true,
+      });
       res.json({ files });
     } catch (error) {
-      console.error('Failed to get git range files:', error);
-      res.status(500).json({ error: formatErrorMessage('Failed to get git range files', error instanceof Error ? error : null) });
+      failOperation(res, 'Failed to get git range files', 'The git range files could not be read.', error, query.directory);
     }
   });
 
   app.post('/api/git/refresh-remote-ref', async (req, res) => {
-    const { refreshRemoteRef } = await getGitLibraries();
+    const query = parseQuery(refreshRemoteRefQuerySchema, req, res);
+    if (!query) return;
+    const body = parseBody(refreshRemoteRefBodySchema, req, res);
+    if (!body) return;
     try {
-      const directory = resolveQueryString(req.query.directory);
-      if (!directory) {
-        return res.status(400).json({ error: 'directory parameter is required' });
-      }
-
-      const body = isPlainObject(req.body) ? req.body : {};
-      const ref = body.ref;
-      if (!ref || !isString(ref)) {
-        return res.status(400).json({ error: 'ref parameter is required' });
-      }
-
-      const result = await refreshRemoteRef(directory, ref, { force: body.force === true, fetchBranch });
+      const { refreshRemoteRef } = await getGitLibraries();
+      const result = await refreshRemoteRef(query.directory, body.ref, { force: body.force === true, fetchBranch });
       res.json(result);
     } catch (error) {
-      console.error('Failed to refresh remote git ref:', error);
-      res.status(500).json({ error: formatErrorMessage('Failed to refresh remote git ref', error instanceof Error ? error : null) });
+      failOperation(res, 'Failed to refresh remote git ref', 'The remote ref could not be refreshed.', error, query.directory);
     }
   });
 }

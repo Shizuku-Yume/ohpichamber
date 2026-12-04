@@ -4,7 +4,7 @@ import { createMessageQueueTarget, useMessageQueueStore } from '@/stores/message
 import { createInputHistoryIdentity, useInputHistoryStore } from '@/stores/useInputHistoryStore';
 import { useSessionFoldersStore } from '@/stores/useSessionFoldersStore';
 import { useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { clearPinnedSession } from '@/stores/useSessionPinnedStore';
 import { useSessionMultiSelectStore } from '@/stores/useSessionMultiSelectStore';
 import { useSessionTabsStore } from '@/stores/useSessionTabsStore';
 import { clearSteerWaitsForSession } from './steer-wait-store';
@@ -25,7 +25,7 @@ export const cleanupPersistedSessionState = (identity: {
   useSessionMultiSelectStore.getState().removeMany([identity.sessionId]);
   useSessionTabsStore.getState().removeTabs([identity.sessionId], identity.runtimeKey);
   useInlineCommentDraftStore.getState().clearSessionDrafts(identity.runtimeKey, identity.directory, identity.sessionId);
-  useSessionPinnedStore.getState().clearPinnedSession(identity.runtimeKey, identity.directory, identity.sessionId);
+  clearPinnedSession(identity.runtimeKey, identity.directory, identity.sessionId);
   clearSteerWaitsForSession(identity.sessionId);
   const inputHistoryIdentity = createInputHistoryIdentity(identity.runtimeKey, identity.directory, identity.sessionId);
   if (inputHistoryIdentity) useInputHistoryStore.getState().clearSession(inputHistoryIdentity);

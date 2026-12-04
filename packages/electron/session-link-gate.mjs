@@ -1,9 +1,10 @@
 export const createSessionLinkGate = ({ fallbackMs, onFallback }) => {
   let listening = false;
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let fallbackTimer = null;
 
   const cancelFallback = () => {
-    clearTimeout(fallbackTimer);
+    clearTimeout(fallbackTimer ?? undefined);
     fallbackTimer = null;
   };
 

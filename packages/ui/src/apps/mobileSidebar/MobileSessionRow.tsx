@@ -29,7 +29,7 @@ import { collectSessionWorkInWork } from '@/components/session/sidebar/works/sid
 import { cn } from '@/lib/utils';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { usePinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionTurnActivity } from '@/sync/global-session-status';
 import { findBlockingRequestTarget, openBlockingRequestTarget, type BlockingRequestKind } from '@/sync/blocking-request-target';
@@ -95,7 +95,7 @@ export const MobileSessionRow: React.FC<{
   const highlighted = active || showsOpenHiddenSession;
   const topLevel = !session.parentSessionId;
   const sessionWorkEnabled = useUIStore((state) => state.sessionWorkEnabled);
-  const pinned = useSessionPinnedStore((state) => isSessionPinned(state.ids, directory || null, session.sessionId));
+  const pinned = isSessionPinned(usePinnedSessionIds(), directory || null, session.sessionId);
   const pinnedInWork = useSessionDisplayStore((state) => state.pinnedInWork);
   const ownsTrackableWork = sessionWorkEnabled && row.ownsWork && topLevel && !isChatDirectoryPath(directory);
   const pinBlocksWork = ownsTrackableWork && pinned && !pinnedInWork;

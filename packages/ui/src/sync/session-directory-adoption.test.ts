@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { Session } from "@ohpichamber/agent-contract"
 
 import { ChildStoreManager } from "./child-store"
-import { setSyncRefs } from "./sync-refs"
+import { createSyncActionDeps, installSyncActionDepsForTests } from "./sync-runtime-registry"
 import { useSessionUIStore } from "./session-ui-store"
+import { getRuntimeKey } from "@/lib/runtime-switch"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from "@/stores/globalSessions"
 import { useProjectsStore } from "@/stores/useProjectsStore"
@@ -56,15 +57,20 @@ const indexSessionIn = (
 }
 
 let manager: ChildStoreManager
+let releaseActionDeps: (() => void) | null
 
 beforeEach(() => {
   manager = new ChildStoreManager()
   resetWorkspaceDirectories()
-  setSyncRefs(manager, PARENT)
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => PARENT })
+  deps.defaultDirectory = PARENT
+  releaseActionDeps = installSyncActionDepsForTests(deps)
   useSessionUIStore.getState().setCurrentSession(null)
 })
 
 afterEach(() => {
+  releaseActionDeps?.()
+  releaseActionDeps = null
   useSessionUIStore.getState().setCurrentSession(null)
   manager.disposeAll()
   resetWorkspaceDirectories()

@@ -33,6 +33,25 @@ their owners.
 - `asNonEmptyString(value)`: trims primitive strings and returns the trimmed
   string, or `null` for non-strings and empty/whitespace-only strings.
 - `isPresent(value)` and `hasProperties(value)`: `Boolean(value)` and `value != null`.
+- `isTagString(value)`: `Object.prototype.toString.call(value) === '[object String]'`.
+  Accepts boxed `String` objects (and forged `Symbol.toStringTag` strings), which
+  `isString` rejects. Input layers validating provider/persisted payloads as one
+  strict layer use this spelling deliberately.
+- `isSafeInteger(value)`: `Number.isSafeInteger(value)`; `isFiniteNumber(value)`:
+  `Number.isFinite(value)`. Both reject non-numbers without coercion.
+- `hasErrorCode(value)`, `hasErrorMessage(value)`, `hasErrorName(value)`,
+  `hasStatusCode(value)`: true when the value is a non-null object or function
+  carrying the named property (any type). `hasStringCode(value)` narrows further
+  to a string `code`; `hasNumericCode(value)` to a string-or-number `code`;
+  `hasErrorCodeIn(value, codes)` true when `code` strictly equals a listed code.
+- `isJsonObject(value)`: any non-null non-array object, array-excluding;
+  `isJsonContainer(value)` also accepts arrays. Neither checks the prototype,
+  unlike `isPlainObject`.
+- `errorFieldsOf(value)`: the value itself when not null/undefined, else
+  `undefined`, typed for optional-chaining reads of `code` and
+  `managedSshRecordCommitted` off unknown caught errors. Distinct from
+  `error-fields.ts`'s zod-parsing `errorFieldsOf(cause)`, which extracts
+  validated string fields.
 ## Behavior matrix
 
 | input | `isString` | `isStrictString` | `isPlainObject` | `isPlainOrNullPrototypeObject` | `isRecord` / `isObjectRecord` | `isNonNullObject` | `isBoolean` | `asNonEmptyString` |
@@ -57,8 +76,8 @@ their owners.
 
 Adjacent predicates with different semantics stay local to their owners:
 
-- `guests/input-guards.ts` (`isJsonObject`, aliased as `isPlainObject` in `guests/oauth.ts`): a `JsonValue`-union narrow, array-excluding; the narrowing type is domain-specific.
-- `source-control/input-guards.ts` (`isSourceControlString`) and the `[object String]` tag checks in `github/mappers.ts`, `github/repo/fork-detection.ts`, `tracked-items/items.ts` and `source-control/binding-contract.ts`: the tag check accepts boxed `String` objects, which `isString` rejects. These modules validate provider/persisted payloads as one strict layer and keep the spelling deliberately.
+- The `[object String]` tag checks in `github/mappers.ts`, `github/repo/fork-detection.ts`, `tracked-items/items.ts` and `source-control/binding-contract.ts`: the tag check accepts boxed `String` objects, which `isString` rejects. Where a module needs the same acceptance as a shared export it uses `isTagString`; these modules validate provider/persisted payloads as one strict layer and keep the inline spelling deliberately.
+- `guests/oauth.ts` aliases the shared `isJsonObject` as `isPlainObject` at import: the narrow is array-excluding and prototype-agnostic, unlike the shared `isPlainObject`.
 - `appearance/provider-logo-routes.ts`, `gitlab/resources.ts`, `git/storage-process.fixture.ts`: `value != null` gates that accept primitives; they guard property access, not object shape.
 - `gerrit/client.ts` and `gerrit/verify.ts` (`errorRecord`): accept functions alongside objects for error-property reads.
 - `trackers/registry.ts` (`isFreezable`): `Array.isArray(value) || isPlainObject(value)`; deep-freeze must skip class instances, dates and maps whose methods depend on mutable internal state.
@@ -159,6 +178,37 @@ import paths and function identity. The standalone Node fixture in
 `fs/routes.test.js` compiles `object-guards.ts` and copies `guards.ts` as
 `guards.js`. The entry has no type syntax, so the copy runs as JavaScript
 without the source resolver.
+
+## Host problem responses
+
+`http-problem.ts` owns the single error-response shape for Host-owned routes.
+`problem(res, status, code, detail, options?)` answers
+`application/problem+json` with `Cache-Control: no-store`, validated against
+`HostProblemDetailsSchema` from `@ohpichamber/agent-contract`. The body carries
+`type` (`urn:ohpichamber:problem:<code>`), `title`, `status`, `detail`, `code`,
+and `retryable` (`true` for 5xx). `title` is one of two fixed literals:
+`Host request failed` (default) or `Host operation failed`; neither is
+client-display copy. `detail` is a fixed category sentence written at the call
+site — never raw error text, stderr, or exception messages, which belong in the
+server log so paths and credentials cannot leak to clients. `options.details`
+merges a JSON object of machine-readable context (for example the failing input
+path). `code` is a `HostProblemCode`: the small generic Host-only set
+(`FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UNPROCESSABLE_CONTENT`,
+`OPERATION_FAILED`) unioned with the canonical `ProblemCode` set, because
+`/api/agent/v1` proxy routes legitimately emit canonical-coded problems. New
+Host routes use the generic codes and the canonical generic codes
+(`INVALID_REQUEST`, `UNAUTHORIZED`, `UNSUPPORTED_MEDIA_TYPE`,
+`PAYLOAD_TOO_LARGE`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`).
+
+`parseBody(schema, req, res)` and `parseQuery(schema, req, res)` validate
+`req.body` / `req.query` with one zod schema. On success they return the parsed
+data. On failure they answer a `400` `INVALID_REQUEST` problem whose
+`details.path` is the dotted zod path of the first issue (`details` is omitted
+when the failure is at the root) and whose `detail` is the first issue message,
+then return `undefined`. Callers bail out in one line:
+`const body = parseBody(schema, req, res); if (!body) return;`. The schema is
+the single source of validation truth: routes do not hand-check types after
+parsing.
 
 ## HTTP and WebSocket contracts
 

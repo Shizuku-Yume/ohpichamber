@@ -4,7 +4,16 @@ import { ChildStoreManager } from './child-store';
 import { applyGlobalBlockingRequestEvents, resetGlobalBlockingRequests } from './global-blocking-requests';
 import { findBlockingRequestTarget, openBlockingRequestTarget } from './blocking-request-target';
 import { subscribeRequestReveal } from './request-reveal';
-import { setSyncRefs } from './sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from './sync-runtime-registry';
+import { getRuntimeKey } from '@/lib/runtime-switch';
+
+let releaseSyncDeps: (() => void) | null = null;
+const installRefs = (childStores: ChildStoreManager, directory: string): void => {
+  releaseSyncDeps?.();
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores, messageLoader: null, getDirectory: () => directory });
+  deps.defaultDirectory = directory;
+  releaseSyncDeps = installSyncActionDepsForTests(deps);
+};
 
 const approval = (approvalId: string, sessionId: string): ApprovalRequest => ({ version: '1', epoch: 'epoch_1', workerGeneration: 'worker_1', approvalId, sessionId, turnId: 'turn_1', toolCallId: `tool_${approvalId}`, toolName: 'bash', actionType: 'bash_command', commandSummary: 'ls', details: {}, status: 'pending', requestedAt: 1 });
 const question = (questionId: string, sessionId: string): QuestionRequest => ({ version: '1', epoch: 'epoch_1', workerGeneration: 'worker_1', questionId, sessionId, turnId: 'turn_1', prompt: 'Continue?', status: 'pending', requestedAt: 1 });
@@ -34,7 +43,7 @@ const family = (): { sessionID: string; directory: string }[] => [
 
 beforeEach(() => {
   resetGlobalBlockingRequests();
-  setSyncRefs(new ChildStoreManager(), '');
+  installRefs(new ChildStoreManager(), '');
 });
 
 describe('the session a row badge opens', () => {
@@ -68,7 +77,7 @@ describe('the session a row badge opens', () => {
 
   test('a directory store that finished loading answers alone, as the badge does', () => {
     const childStores = new ChildStoreManager();
-    setSyncRefs(childStores, '');
+    installRefs(childStores, '');
     askPermission('/repo', 'sub-a');
     const store = childStores.ensureChild('/repo', { bootstrap: false });
     store.setState({ status: 'complete' });
@@ -81,7 +90,7 @@ describe('the session a row badge opens', () => {
 
   test('a directory given with a trailing slash reads the same store the badge reads', () => {
     const childStores = new ChildStoreManager();
-    setSyncRefs(childStores, '');
+    installRefs(childStores, '');
     childStores.ensureChild('/repo', { bootstrap: false }).setState({
       status: 'complete',
       permission: { parent: [approval('approval_store', 'parent')] },

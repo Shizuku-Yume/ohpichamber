@@ -1039,10 +1039,22 @@ describe.runIf(canRunGit())('diffs for status paths that are not plain files', (
   let body;
   await routes.get(`/api/git/${endpoint}`)({ query, body: requestBody }, {
    status(value) { status = value; return this; },
+   header() { return this; },
+   type() { return this; },
    json(value) { body = value; },
   });
   return { status, body };
  };
+
+ const pathProblem = (status, code, detail, reason) => ({
+  type: `urn:ohpichamber:problem:${code}`,
+  title: 'Host request failed',
+  status,
+  detail,
+  code,
+  retryable: false,
+  details: { reason },
+ });
 
  const createRepositoryWithSubmodule = () => {
   const { repository } = createRepositoryWithRemote();
@@ -1063,7 +1075,8 @@ describe.runIf(canRunGit())('diffs for status paths that are not plain files', (
   for (const endpoint of ['diff', 'file-diff']) {
    const { status, body } = await callDiffRoute(endpoint, { directory: repository, path: 'removed.txt' });
    expect(status).toBe(404);
-   expect(body).toEqual({ code: 'path_not_found', error: 'Path not found in working tree, index, or HEAD: removed.txt' });
+   expect(body).toEqual(pathProblem(404, 'NOT_FOUND', 'The path does not exist in the repository.', 'path_not_found'));
+   expect(JSON.stringify(body)).not.toContain('removed.txt');
   }
  });
 
@@ -1078,7 +1091,7 @@ describe.runIf(canRunGit())('diffs for status paths that are not plain files', (
   for (const endpoint of ['diff', 'file-diff']) {
    const { status, body } = await callDiffRoute(endpoint, { directory: repository, path: 'nested/' });
    expect(status).toBe(422);
-   expect(body.code).toBe('nested_repository');
+   expect(body).toEqual(pathProblem(422, 'UNPROCESSABLE_CONTENT', 'The path is a nested repository.', 'nested_repository'));
   }
   await expect(revertFile(repository, 'nested/')).rejects.toMatchObject({ code: 'nested_repository' });
   expect(fs.existsSync(path.join(nested, 'inner.txt'))).toBe(true);
@@ -1101,6 +1114,8 @@ describe.runIf(canRunGit())('diffs for status paths that are not plain files', (
    let payload;
    await routes.get('/api/git/diffs')({ query: { directory: repository }, body }, {
     status(value) { status = value; return this; },
+    header() { return this; },
+    type() { return this; },
     json(value) { payload = value; },
    });
    return { status, payload };
@@ -1140,7 +1155,18 @@ describe.runIf(canRunGit())('diffs for status paths that are not plain files', (
   try {
    for (const endpoint of ['diff', 'file-diff', 'diffs']) {
     const result = await callDiffRoute(endpoint, { directory, path: 'notes.md' }, { paths: ['z.md', 'a.md'] });
-    expect(result).toEqual({ status: 409, body: { error: 'This directory is not a Git repository.', code: 'not_repository' } });
+    expect(result).toEqual({
+     status: 409,
+     body: {
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'This directory is not a Git repository.',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: 'not_repository' },
+     },
+    });
    }
    expect(warn).not.toHaveBeenCalled();
    expect(error).not.toHaveBeenCalled();
@@ -7566,6 +7592,8 @@ describe('getStatus untracked directories', () => {
   let body;
   await routes.get(`/api/git/${endpoint}`)({ query }, {
    status(value) { status = value; return this; },
+   header() { return this; },
+   type() { return this; },
    json(value) { body = value; },
   });
   return { status, body };
@@ -7623,7 +7651,16 @@ describe('getStatus untracked directories', () => {
   for (const endpoint of ['diff', 'file-diff']) {
    const { status: httpStatus, body } = await callDiffRoute(endpoint, { directory: repo, path: 'node_modules/' });
    expect(httpStatus).toBe(422);
-   expect(body).toEqual({ code: 'untracked_directory', error: 'Path is a directory of untracked files: node_modules/' });
+   expect(body).toEqual({
+    type: 'urn:ohpichamber:problem:UNPROCESSABLE_CONTENT',
+    title: 'Host request failed',
+    status: 422,
+    detail: 'The path is an untracked directory.',
+    code: 'UNPROCESSABLE_CONTENT',
+    retryable: false,
+    details: { reason: 'untracked_directory' },
+   });
+   expect(JSON.stringify(body)).not.toContain('node_modules');
   }
 
   await stageFiles(repo, ['node_modules/']);

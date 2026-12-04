@@ -14,7 +14,7 @@ import {
 import { compareSessionsByLifecycleOrder, useSessionOrderingStore } from '@/sync/session-ordering';
 import { isSessionUnread, isSessionUnreadWithError, isUnreadTurn } from '@/sync/session-unread';
 import { useNotificationStore } from '@/sync/notification-store';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { readPinnedSessionIds, useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
 import { respondToPermission } from '@/sync/session-actions';
 import {
   useGlobalSessionsStore,
@@ -104,7 +104,7 @@ const compareSessionOrder = (left: Session, right: Session): number => (
   compareSessionsByLifecycleOrder(
     left,
     right,
-    useSessionPinnedStore.getState().ids,
+    readPinnedSessionIds(),
     useSessionOrderingStore.getState().rankById,
   )
 );

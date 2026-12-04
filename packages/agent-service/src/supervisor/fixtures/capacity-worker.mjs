@@ -69,7 +69,7 @@ process.on('message', message => {
     send({ type: 'operation.error', workerGeneration: message.workerGeneration, commandId: message.commandId, code: 'NOT_IMPLEMENTED', status: 501, detail: 'The fixture worker does not implement this operation' });
     return;
   }
-  if (message.type === 'stop') process.exit(0);
+  if (message.type === 'stop' && !process.env.WORKER_IGNORE_STOP) process.exit(0);
 });
-process.on('disconnect', () => process.exit(0));
-process.on('SIGTERM', () => process.exit(0));
+process.on('disconnect', () => { if (!process.env.WORKER_IGNORE_STOP) process.exit(0); });
+process.on('SIGTERM', () => { if (!process.env.WORKER_IGNORE_STOP) process.exit(0); });

@@ -11,7 +11,7 @@ import type { HostCallbackRoute } from './host-callback.js';
 import type { SessionControlExecute, SessionReadAction, TextMessage } from '../ohpichamber-control/contracts.js';
 import type { createGuestInstructions } from './instructions.js';
 import type { createGuestMarks } from './marks.js';
-import { hasErrorMessage } from './input-guards.js';
+import { hasErrorMessage } from '../shared/guards.js';
 
 export interface ServiceHostControl {
   execute: SessionControlExecute;

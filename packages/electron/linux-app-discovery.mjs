@@ -4,6 +4,21 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+/**
+ * @typedef {object} LinuxDesktopEntry
+ * @property {string} id
+ * @property {string} name
+ * @property {string} exec
+ * @property {string} rawExec
+ * @property {string | null} icon
+ * @property {string[]} categories
+ * @property {string} filePath
+ */
+
+/**
+ * @typedef {(file: string, args: string[], options: object) => string | Buffer} ExecFileSyncImpl
+ */
+
 const DEFAULT_XDG_DATA_DIRS = ['/usr/local/share', '/usr/share'];
 const TARGET_FIELD_CODES = new Set(['f', 'F', 'u', 'U']);
 const TERMINAL_APP_IDS = new Set(['terminal', 'iterm2', 'ghostty']);
@@ -55,7 +70,7 @@ const normalizeComparable = (value) => String(value || '')
 const normalizeCompactComparable = (value) => normalizeComparable(value).replace(/\s+/g, '');
 
 const stripDesktopExecFieldCodes = (execValue) => String(execValue || '')
-  .replace(/%%/g, '\^@')
+  .replace(/%%/g, '^@')
   .replace(/%[fFuUdDnNickvm]/g, '')
   .replace(/%./g, '')
   .replace(/\^@/g, '%')
@@ -106,6 +121,11 @@ const desktopIdFromPath = (filePath) => path.basename(filePath || '').replace(/\
 
 const hidesDesktopEntry = (values) => desktopBoolean(values.get('NoDisplay')) || desktopBoolean(values.get('Hidden'));
 
+/**
+ * @param {Map<string, string>} values
+ * @param {string} [filePath]
+ * @returns {LinuxDesktopEntry | null}
+ */
 const desktopEntryFromValues = (values, filePath = '') => {
   if ((values.get('Type') || 'Application') !== 'Application') return null;
   if (hidesDesktopEntry(values)) return null;
@@ -145,6 +165,13 @@ const collectDesktopFiles = async (dir) => {
   return files;
 };
 
+/**
+ * @param {object} [options]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {string} [options.homeDir]
+ * @param {string[]} [options.applicationDirs]
+ * @returns {Promise<LinuxDesktopEntry[]>}
+ */
 export const readLinuxDesktopEntries = async (options = {}) => {
   const dirs = Array.isArray(options.applicationDirs) ? options.applicationDirs : linuxApplicationDirs(options);
   const files = [];
@@ -164,6 +191,7 @@ export const readLinuxDesktopEntries = async (options = {}) => {
       seen.add(parsed.id);
       entries.push(parsed);
     } catch {
+      void 0;
     }
   }
   return entries.sort((left, right) => left.name.localeCompare(right.name));
@@ -180,6 +208,7 @@ const desktopEntryMatchesApp = (entry, appName, appId = '') => {
 const parseExecCommand = (exec) => {
   const args = [];
   let current = '';
+  /** @type {string | null} */
   let quote = null;
   let escaped = false;
   for (const char of String(exec || '')) {
@@ -248,6 +277,7 @@ const resolveCommandPath = (program, env = process.env) => {
       fs.accessSync(candidate, fs.constants.X_OK);
       return candidate;
     } catch {
+      void 0;
     }
   }
   return null;
@@ -280,6 +310,7 @@ const buildTerminalEntrySpec = (entry, directory) => {
 };
 
 const readExecutableContents = async (filePath) => {
+  /** @type {import('node:fs/promises').FileHandle | null} */
   let handle = null;
   try {
     handle = await fsp.open(filePath, 'r');
@@ -288,16 +319,19 @@ const readExecutableContents = async (filePath) => {
   } catch {
     return null;
   } finally {
-    await handle?.close().catch(() => {});
+    await handle?.close().catch(() => { });
   }
 };
 
 const queryDefaultTerminalSelection = (env) => new Promise((resolve) => {
   const child = spawn('xdg-terminal-exec', ['--print-id'], { env, stdio: 'ignore', detached: true });
   const timer = setTimeout(() => {
-    try {
-      process.kill(-child.pid, 'SIGKILL');
-    } catch {
+    if (child.pid !== undefined) {
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        void 0;
+      }
     }
     resolve(false);
   }, DEFAULT_TERMINAL_PROBE_TIMEOUT_MS);
@@ -329,6 +363,15 @@ const canUseDefaultTerminal = async (env) => {
   return queryDefaultTerminalSelection(env);
 };
 
+/**
+ * @param {object} options
+ * @param {string} options.targetPath
+ * @param {string} options.appId
+ * @param {string} options.appName
+ * @param {string} [options.targetKind]
+ * @param {LinuxDesktopEntry[]} [options.entries]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ */
 export const buildLinuxOpenSpecs = ({ targetPath, appId, appName, targetKind = 'path', entries = [], env = process.env }) => {
   if (appId === 'finder') {
     return [{ kind: 'default', targetKind, targetPath }];
@@ -390,7 +433,8 @@ const spawnDetachedLinux = (spec, env) => new Promise((resolve, reject) => {
     cwd: spec.cwd,
   });
   let settled = false;
-  let settleTimer = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let settleTimer = undefined;
   const finish = (callback, value) => {
     if (settled) return;
     settled = true;
@@ -441,6 +485,14 @@ export const runLinuxSpecChain = async (specs, appName, { shell, env = process.e
   throw new Error(`Failed to open in ${appName}: ${failures.join('; ')}`);
 };
 
+/**
+ * @param {string[]} apps
+ * @param {object} [options]
+ * @param {LinuxDesktopEntry[]} [options.entries]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {string} [options.homeDir]
+ * @param {string[]} [options.applicationDirs]
+ */
 export const filterLinuxInstalledApps = async (apps, options = {}) => {
   const entries = options.entries || await readLinuxDesktopEntries(options);
   const requested = Array.isArray(apps) ? apps : [];
@@ -527,7 +579,9 @@ const listThemeNames = (iconsRoot) => {
 };
 
 const lookForIconInTheme = (themeRoot, iconName) => {
+  /** @type {string | null} */
   let pngMatch = null;
+  /** @type {string | null} */
   let svgMatch = null;
   for (const size of ICON_SIZE_DIRS) {
     for (const category of ICON_CATEGORIES) {
@@ -578,6 +632,11 @@ export const resolveLinuxIconFile = (iconName, options = {}) => {
   return null;
 };
 
+/**
+ * @param {object} [options]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {ExecFileSyncImpl} [options.execFileSyncImpl]
+ */
 const resolveDefaultLinuxFileManagerId = ({ env = process.env, execFileSyncImpl = execFileSync } = {}) => {
   try {
     const output = String(execFileSyncImpl('xdg-mime', ['query', 'default', 'inode/directory'], {
@@ -592,6 +651,13 @@ const resolveDefaultLinuxFileManagerId = ({ env = process.env, execFileSyncImpl 
   }
 };
 
+/**
+ * @param {LinuxDesktopEntry[]} entries
+ * @param {object} [options]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {ExecFileSyncImpl} [options.execFileSyncImpl]
+ * @returns {LinuxDesktopEntry | null}
+ */
 export const findLinuxFileManagerEntry = (entries, options = {}) => {
   const list = Array.isArray(entries) ? entries : [];
   const defaultId = resolveDefaultLinuxFileManagerId(options);
@@ -658,6 +724,16 @@ const knownLinuxAppIdForName = (name) => {
   })?.[0] || null;
 };
 
+/**
+ * @param {string[]} apps
+ * @param {object} [options]
+ * @param {LinuxDesktopEntry[]} [options.entries]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {string} [options.homeDir]
+ * @param {string[]} [options.applicationDirs]
+ * @param {ExecFileSyncImpl} [options.execFileSyncImpl]
+ * @returns {Promise<{ name: string, iconDataUrl: string | null }[]>}
+ */
 export const buildLinuxInstalledApps = async (apps, options = {}) => {
   const entries = options.entries || await readLinuxDesktopEntries(options);
   const env = options.env || process.env;
@@ -674,6 +750,7 @@ export const buildLinuxInstalledApps = async (apps, options = {}) => {
       return Boolean(cli && commandExists(cli, env));
     })
     .map((name) => {
+      /** @type {string | null} */
       let iconDataUrl = null;
       if (isLinuxFileManagerName(name)) {
         iconDataUrl = resolveIconDataUrlForName([
@@ -697,6 +774,16 @@ export const buildLinuxInstalledApps = async (apps, options = {}) => {
     });
 };
 
+/**
+ * @param {string[]} [apps]
+ * @param {object} [options]
+ * @param {LinuxDesktopEntry[]} [options.entries]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {string} [options.homeDir]
+ * @param {string[]} [options.applicationDirs]
+ * @param {ExecFileSyncImpl} [options.execFileSyncImpl]
+ * @returns {Promise<{ app: string, data_url: string | null }[]>}
+ */
 export const fetchLinuxAppIcons = async (apps = [], options = {}) => {
   const infos = await buildLinuxInstalledApps(apps, options);
   return infos

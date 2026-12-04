@@ -1,5 +1,5 @@
 import { resolveHydrationSource } from './hydration-source.js';
-import { isGitString as isString } from './input-guards.js';
+import { isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';

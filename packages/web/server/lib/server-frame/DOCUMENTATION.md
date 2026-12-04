@@ -55,6 +55,26 @@ A server embedded in Desktop or launched manually may have no supervisor to rest
 
 The endpoint serves both unauthenticated liveness/identity probes and local Agent Service diagnostics. Remote, tunnel, relay, and reverse-proxied callers need only liveness and `serverId`, not the Agent Service's PID, internal port, OMP version, or host mode flags. `isLocalPeer` rejects non-loopback sockets, `x-ohpichamber-relay-connection`, any `Forwarded`/`X-Real-IP`/`X-Forwarded-*` header, and non-local tunnel scopes for both `/health` and `/api/diagnostics/local-files`.
 
+### Why one terminal error middleware owns unexpected route failures
+
+Express 5 forwards sync throws and async rejections from route handlers to the
+error middleware chain. Before this middleware existed, an unhandled failure
+fell to Express's default handler, which answers an HTML error page that JSON
+clients cannot parse — so a route author forgetting a local `try/catch`
+produced an off-contract failure. `createTerminalErrorHandler` is registered
+once, after static routes in the startup pipeline (the last middleware before
+the listener starts), so every feature route sits upstream of it regardless of
+registration order elsewhere. It logs the failure server-side with the request
+method and URL, piping the message through `../git/redaction.ts` first because
+an uncaught error escaping a Git route can carry credential-bearing URLs, then
+answers the shared problem shape (`500` `INTERNAL_ERROR`, fixed detail
+sentence) so exception messages, stacks, paths, and secrets never reach the
+client. When the response has already started streaming it destroys
+the socket instead, because a half-sent success cannot become a problem
+document. Routes keep their own `try/catch` only where they map a failure to a
+specific status or code; the terminal middleware is the backstop, not the
+mapping layer.
+
 ## Modules
 
 - `cli-options.ts`: CLI and environment option parsing for server startup.
@@ -67,6 +87,7 @@ The endpoint serves both unauthenticated liveness/identity probes and local Agen
 - `server-utils-runtime.ts`: `createServerUtilsRuntime` exporting `buildAugmentedPath`, `searchPathFor`, and `isExecutable`.
 - `static-routes-runtime.ts`: `createStaticRoutesRuntime` serving dist assets, SPA fallback, PWA manifest, and API-only headless page.
 - `feature-routes-runtime.ts`: `createFeatureRoutesRuntime` composing feature routes and lazy `hydrateBoundCheckout`.
+- `error-middleware.ts`: `createTerminalErrorHandler`, the terminal Express error middleware registered after static routes in the startup pipeline.
 - `startup-pipeline-runtime.ts`: `createStartupPipelineRuntime` wiring terminal, dictation, message-stream WS, static routes, HTTP listener, and `startAgentService()`.
 - `server-startup-runtime.ts`: `createServerStartupRuntime` (`resolveBindHost`, `startListeningAndMaybeTunnel`, `attachProcessHandlers`).
 - `shutdown-runtime.ts`: `createGracefulShutdownRuntime` (`gracefulShutdown`, `trackServerConnections`).

@@ -71,6 +71,7 @@ listings across sidebar toggles.
   tree-only zones shrink to the tree while the bottom zone keeps its width.
 - Fit calculations use the workspace row width, the other zone's stored size,
   and `sidebarPendingWidth` rather than measuring a departing zone mid-animation.
+- `zoneFitWatch`'s store slice must name every `useUIStore` input of `sidesShown`/`anyZoneExpanded`/`canZoneExpand`; extending those helpers without extending the slice leaves the watch blind to the new input.
 - `ZoneFitArbiter` restores displaced zones only in their original project and
   restores a folded sidebar only if the user has not toggled it. Expanded folds
   persist across restarts; zone transfers retain the fold until released.

@@ -232,7 +232,6 @@ export function useRouter(): void {
   const unsubscribe = useUIStore.subscribe(
    (state) => ({ open: state.isSettingsDialogOpen, page: state.settingsPage }),
    () => {
-    // Skip if we're currently applying a route
     if (isApplyingRouteRef.current) {
      return;
     }

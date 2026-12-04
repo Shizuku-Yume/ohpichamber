@@ -109,6 +109,7 @@ const createRuntime = async ({ dataDir, catalog = [guest()], service = createSer
   // `catalogError` set: the catalog read fails with it.
   const state = { catalog, catalogError: null };
   const updates = eventLog();
+  const warnings = [];
   const runtime = createExtensionWaitsRuntime({
     broadcastUiEvent: updates.publish,
     listGuests: async () => {
@@ -122,7 +123,7 @@ const createRuntime = async ({ dataDir, catalog = [guest()], service = createSer
     now: () => clock.now,
     quietMs: 0,
     retryDelayMs,
-    warn: () => { },
+    warn: (...args) => { warnings.push(args.map((part) => String(part)).join(' ')); },
     timers,
     scriptWaitsEnabled,
   });
@@ -139,6 +140,7 @@ const createRuntime = async ({ dataDir, catalog = [guest()], service = createSer
     agent,
     clock,
     state,
+    warnings,
     broadcasts: updates.events,
     retainSession,
     removed: (sessionID = SESSION) => updates.waitFor((event) => event.properties.sessionID === sessionID && event.properties.waits.length === 0),
@@ -653,6 +655,32 @@ describe('createExtensionWaitsRuntime', () => {
     const savedIds = saved.flatMap((content) => JSON.parse(content).waits.map((wait) => wait.wake?.messageID).filter(Boolean));
     expect(savedIds).toContain(agent.state.admitted[0].id);
     expect((await runtime.listWaits(SESSION)).waiting).toHaveLength(0);
+  });
+
+  it('logs the failure when the wake a check applied in memory does not persist, and never reports it durable', async () => {
+    // Held-back timers: the wake is armed but never delivered, so the test isolates the persist failure of the check result.
+    const timers = {
+      setTimeout: () => ({ unref: () => { } }),
+      clearTimeout: () => { },
+    };
+    const dataDir = await makeDataDir();
+    const service = createService({ check: (body) => ({ results: body.waits.map((wait) => ({ id: wait.id, fired: true, summary: 'Done' })) }) });
+    const first = await createRuntime({ dataDir, service, timers });
+    await first.runtime.startWait({ sessionID: SESSION, directory: DIRECTORY, source: 'wait-kit/timer', args: { seconds: 5 } });
+    failWrites({ count: 1, matches: (content) => /"outcome":"fired"/.test(content) });
+
+    await first.advance();
+
+    expect(first.warnings.some((line) => line.includes('the outcome of 1 wait(s) stays in memory'))).toBe(true);
+    first.runtime.stop();
+    await first.runtime.flush();
+    vi.mocked(fsSync.promises.rename).mockRestore();
+
+    // The fired wake never reached the disk, so the wait on disk is still pending and a restart re-checks it instead of losing the wake.
+    const second = await createRuntime({ dataDir, service, timers });
+    const onDisk = JSON.parse(await fs.readFile(path.join(dataDir, 'extension-waits.json'), 'utf8'));
+    expect(onDisk.waits.every((wait) => wait.wake === null || wait.wake === undefined)).toBe(true);
+    expect((await second.runtime.listWaits(SESSION)).waiting).toMatchObject([{ status: 'waiting' }]);
   });
 
   it('holds both caps against starts that race past the service', async () => {

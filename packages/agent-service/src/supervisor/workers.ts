@@ -11,6 +11,7 @@ import type { CompletionWorkerBootstrap, WorkerBootstrap, WorkerInfo, WorkerOper
 import type { ProjectionSeed, ProjectionInput } from '../projection/protocol.ts';
 import type { HostActionRequest, HostActionResult } from './host-protocol.ts';
 import type { JsonObject, ProblemCode } from '@ohpichamber/agent-contract';
+import { reapLeftoverWorkers, reportWorkerStopFailure, stopWorkerWithEscalation, workerStopFailureDiagnostic } from './stop-escalation.ts';
 
 /** `message` is the cause a reader sees in the problem response; it is required
  * and never a placeholder. Argument order matches `ProjectionError`. */
@@ -247,7 +248,7 @@ async function waitWithin(operation: Promise<void>, milliseconds: number): Promi
   }
 }
 
-type WindowsWorkerProcess = { pid: number; parentPid: number; creationDate: string };
+export type WindowsWorkerProcess = { pid: number; parentPid: number; creationDate: string };
 
 const TH32CS_SNAPPROCESS = 0x2;
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
@@ -376,6 +377,7 @@ export class WorkerRegistry {
   // publish their own flat `entries` map, which must not shadow the live
   // process entries the reaper and lifecycle paths own.
   private readonly workerEntries = new Map<string, WorkerEntry>();
+  private readonly leftoverWorkers = new Set<ChildProcess>();
   private readonly retiredSessionIds = new Map<string, string[]>();
   private readonly mutations = new Map<string, Promise<void>>();
   private readonly actions = new Map<string, ActionHandle>();
@@ -1116,6 +1118,8 @@ export class WorkerRegistry {
       if (spare.child.exitCode === null && spare.child.signalCode === null) spare.child.kill('SIGTERM');
     }
     await Promise.all([...this.workerEntries.values()].map(entry => this.stopEntry(entry)));
+    reapLeftoverWorkers(this.leftoverWorkers);
+    this.leftoverWorkers.clear();
     await Promise.all(this.mutations.values());
   }
 
@@ -1461,24 +1465,20 @@ export class WorkerRegistry {
       entry.info.state = 'stopping';
       for (const [requestId, handle] of this.actions) if (handle.entry === entry) { this.actions.delete(requestId); handle.controller.abort(); }
       if (wasStarting) entry.rejectReady(new Error('SDK worker is stopping'));
-      let descendants: WindowsWorkerProcess[] = [];
-      let descendantsStopped = true;
-      if (process.platform === 'win32' && cooperativeGraceMs > 0) {
-        try { descendants = await snapshotWorkerDescendants(entry.child.pid); } catch { descendantsStopped = false; }
-      }
-      if (entry.child.connected) entry.child.send({ type: 'stop', workerGeneration: entry.info.workerGeneration });
-      let stopped: boolean;
-      try {
-        stopped = await stopWorkerProcess(entry.child, entry.exited, { cooperativeGraceMs, stopTimeoutMs: this.options.stopTimeoutMs });
-      } finally {
-        const cleaned = await cleanupWorkerDescendants(descendants);
-        descendantsStopped = descendantsStopped && cleaned;
-      }
+      const outcome = await stopWorkerWithEscalation({
+        child: entry.child, exited: entry.exited, cooperativeGraceMs,
+        stopMessage: { type: 'stop', workerGeneration: entry.info.workerGeneration },
+        stopTimeoutMs: this.options.stopTimeoutMs ?? 5_000, platform: process.platform,
+      });
       for (const pending of entry.pending.values()) pending.reject(new WorkerOperationError(503, 'SERVICE_UNAVAILABLE', 'The worker stopped before the pending operation was answered'));
       entry.pending.clear();
       entry.info.state = 'stopped';
       if (this.workerEntries.get(entry.info.rootSessionId) === entry) this.workerEntries.delete(entry.info.rootSessionId);
-      return stopped && descendantsStopped;
+      if (!outcome.successful) {
+        if (outcome.aliveAtEnd) this.leftoverWorkers.add(entry.child);
+        reportWorkerStopFailure(this.options.onDiagnostic, workerStopFailureDiagnostic(entry.info.rootSessionId, entry.info.workerGeneration, outcome));
+      }
+      return outcome.successful;
     })();
     return entry.stopping;
   }

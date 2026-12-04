@@ -34,6 +34,7 @@ export interface RegistryOptions {
   now?: () => number;
   cancelChild?: (child: ChildProcess) => void;
   store?: ReturnType<typeof createGitNetworkOperationStore> | undefined;
+  logger?: Pick<Console, 'warn'>;
 }
 interface RegistryEntry {
   internalPlan: ExecutionPlan | undefined;
@@ -283,6 +284,7 @@ export function createNetworkOperationRegistry({
   now = Date.now,
   cancelChild = (child) => child.kill(),
   store,
+  logger = console,
 }: RegistryOptions = {}) {
   if (!Number.isInteger(maxEntries) || maxEntries < 1
     || !Number.isFinite(terminalRetentionMs) || terminalRetentionMs < 0
@@ -325,8 +327,7 @@ export function createNetworkOperationRegistry({
         && entry.createdAt <= plannedCutoff) {
         entry.cancellationRequested = true;
         try {
-          Promise.resolve(finish(operationId, plannedCancellation(entry, 'Git network operation plan expired before it started')))
-            .catch(() => { });
+          void finish(operationId, plannedCancellation(entry, 'Git network operation plan expired before it started'));
         } catch { void 0; }
         continue;
       }
@@ -435,7 +436,13 @@ export function createNetworkOperationRegistry({
   };
   const persistDurabilityBlock = async (entry: RegistryEntry) => {
     const blocked = blockForDurability(entry);
-    try { await persist(entry, blocked); } catch { void 0; }
+    try { await persist(entry, blocked); }
+    catch (cause) {
+      try {
+        logger.warn(`[git] network operation ${entry.publicPlan.operationId} durable state could not be recorded; the operation outcome is unknown on disk:`,
+          cause instanceof Error ? cause.message : cause);
+      } catch { void 0; }
+    }
     return blocked;
   };
   const finishLocal = (operationId: string, completion: RegistryCompletion) => {

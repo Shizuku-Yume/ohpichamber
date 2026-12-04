@@ -65,7 +65,9 @@ export function createMergeFollowRuntime({ dataDir, notify, now = Date.now }: Me
   };
   const serialize = (operation: () => Promise<void>) => {
     const result = queue.then(operation);
-    queue = result.catch(() => {});
+    queue = result.catch((cause: GitHubEnvelope['data']) => {
+      console.warn('[merge-follow] a queued update failed; its in-memory change was rolled back:', errorField(cause, 'message'));
+    });
     return result;
   };
   const loaded = (async () => {
@@ -127,7 +129,7 @@ export function createMergeFollowRuntime({ dataDir, notify, now = Date.now }: Me
       stopped = false;
       trackedItems = service;
       unsubscribe?.();
-      unsubscribe = service.subscribe((states) => { void accept(states).catch((error: GitHubEnvelope['data']) => console.warn('[merge-follow] update failed:', errorField(error, 'message'))); });
+      unsubscribe = service.subscribe((states) => { void accept(states).catch(() => undefined); });
       return serialize(async () => { await loaded; interest(); attachedService().refresh([...entries.values()].map((entry) => entry.item)); });
     },
     onMutationStarting({ context, kind, input, target }: MergeMutation & { target?: ResolvedMutationTarget }) {

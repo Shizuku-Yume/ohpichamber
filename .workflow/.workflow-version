@@ -1,0 +1,42 @@
+version: 2.13.0
+installed: 2026-12-04T18:08:07Z
+claude: yes
+skills:
+  - flow-architect
+  - flow-break
+  - flow-close
+  - flow-grill
+  - flow-implement
+  - flow-retro
+  - flow-spec
+  - flow-start
+  - flow-verify
+managed:
+  3645275783 .agents/agents/design-advisor.md
+  1127014906 .agents/agents/oracle.md
+  3300851704 .agents/skills/flow-architect/SKILL.md
+  3097089431 .agents/skills/flow-break/SKILL.md
+  1166584858 .agents/skills/flow-close/SKILL.md
+  2945049568 .agents/skills/flow-grill/SKILL.md
+  1038919575 .agents/skills/flow-implement/SKILL.md
+  4184859751 .agents/skills/flow-retro/SKILL.md
+  2692924289 .agents/skills/flow-spec/SKILL.md
+  2871224252 .agents/skills/flow-start/SKILL.md
+  3043398414 .agents/skills/flow-verify/SKILL.md
+  3609810432 .claude/agents/design-advisor.md
+  439218495 .claude/agents/oracle.md
+  3300851704 .claude/skills/flow-architect/SKILL.md
+  3097089431 .claude/skills/flow-break/SKILL.md
+  1166584858 .claude/skills/flow-close/SKILL.md
+  2945049568 .claude/skills/flow-grill/SKILL.md
+  1038919575 .claude/skills/flow-implement/SKILL.md
+  4184859751 .claude/skills/flow-retro/SKILL.md
+  2692924289 .claude/skills/flow-spec/SKILL.md
+  2871224252 .claude/skills/flow-start/SKILL.md
+  3043398414 .claude/skills/flow-verify/SKILL.md
+  4008674659 .workflow/CONVENTIONS.md
+  3093806405 .workflow/STYLE.md
+  657048788 .workflow/bin/workflow
+  4165038518 .workflow/bin/workflow-core.py
+  2731050569 AGENTS.md#workflow-block
+  1826075349 CLAUDE.md#workflow-block

@@ -1,6 +1,5 @@
-# Agent & local workflow state
+# Agent state (workflow docs stay local via .workflow/.gitignore)
 .graymatter/
-.workflow/
 .omp-m0-*/
 
 # Logs

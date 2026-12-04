@@ -11,11 +11,13 @@ For multi-task or architecturally open work. Clear 1–3 task work goes straight
 
 ## 1. Confirm scope is settled
 
-Core user flows, failure handling, and non-goals must be decided. If real trade-offs remain, run a short `flow-grill` round instead of inventing answers. Reuse `.workflow/decisions.md` and `.workflow/glossary.md`.
+Core user flows, failure handling, and non-goals must be decided. If real trade-offs remain, run a short `flow-grill` round instead of inventing answers. Reuse `.workflow/decisions.md` and `.workflow/glossary.md`. An unresolved high-impact design call goes to `oracle`, visual direction for new screens to `design-advisor` (CONVENTIONS §3) — before the spec, not during implementation.
 
 ## 2. Write `.workflow/specs/<effort>.md`
 
-Omit sections like `What it must not do`, `What was considered and rejected`, and `Open questions` when empty—never pad a spec with `None` or `TBD`. A spec is the contract: no dated remediation journals (those go in tasks or research notes), and long background goes in a linked research note (CONVENTIONS §2.1).
+Omit sections like `What it must not do`, `What was considered and rejected`, and `Open questions` when empty—never pad a spec with `None` or `TBD`. Add optional `**Blocked by:** <effort>` (or `<effort>/<NN>`) when the effort must wait for an upstream effort to finish, and `**Integration branch:** <effort>/integration` when tasks integrate off main before landing together (CONVENTIONS §2, §7). A spec is the contract: no dated remediation journals (those go in tasks or research notes), and long background goes in a linked research note (CONVENTIONS §2.1).
+
+When the effort touches visible UI, name the design-system sources from the `Design:` line in `standards.md` inside `How it is built`, so tasks and reviews share one reference.
 
 ```markdown
 # <Title>

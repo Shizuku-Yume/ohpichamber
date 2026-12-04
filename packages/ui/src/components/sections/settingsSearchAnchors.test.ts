@@ -59,6 +59,7 @@ function collectAnchorsFromSources(sources: ReadonlyArray<{ readonly file: strin
   // attribute: the variable's template claims its static prefix namespace.
   const CONST_NAMESPACE = /(?:settingsItem|itemAnchor|anchor)\s*=\s*`([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)\.\$\{/g;
   for (const { file, source } of sources) {
+    const liveSource = stripComments(source);
     for (const match of source.matchAll(ATTRIBUTE)) {
       const literal = match[1] ?? match[3];
       const template = match[2];
@@ -91,7 +92,7 @@ function collectAnchorsFromSources(sources: ReadonlyArray<{ readonly file: strin
       // binding selects stays a gap.
       const member = expr.trim().match(/^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/);
       if (member) {
-        for (const id of collectRenderedRowAnchors(source, member[1]!, member[2]!)) {
+        for (const id of collectRenderedRowAnchors(liveSource, member[1]!, member[2]!)) {
           anchors.push({ id, file });
         }
       }
@@ -115,6 +116,47 @@ function collectAnchorsFromSources(sources: ReadonlyArray<{ readonly file: strin
 // `collectRenderedRowAnchors` in `scripts/lib/upstream-gaps/audit-settings.mjs`:
 // iteration over the table, an index read, a keyed find, or a file-local lookup
 // factory called with a literal key — nothing else.
+
+/** Blank out line and block comments, keeping string literals and line breaks. */
+function stripComments(source: string): string {
+  let out = '';
+  let index = 0;
+  while (index < source.length) {
+    const char = source[index]!;
+    const next = source[index + 1];
+    if (char === "'" || char === '"' || char === '`') {
+      const end = skipString(source, index);
+      out += source.slice(index, end);
+      index = end;
+    } else if (char === '/' && next === '/') {
+      while (index < source.length && source[index] !== '\n') {
+        out += ' ';
+        index++;
+      }
+    } else if (char === '/' && next === '*') {
+      const close = source.indexOf('*/', index + 2);
+      const end = close === -1 ? source.length : close + 2;
+      out += source.slice(index, end).replace(/[^\n]/g, ' ');
+      index = end;
+    } else {
+      out += char;
+      index++;
+    }
+  }
+  return out;
+}
+
+/** Index just past the string literal that opens at `start`. */
+function skipString(source: string, start: number): number {
+  const quote = source[start];
+  let index = start + 1;
+  while (index < source.length) {
+    if (source[index] === '\\') { index += 2; continue; }
+    if (source[index] === quote) return index + 1;
+    index++;
+  }
+  return source.length;
+}
 
 /** Find the index of the closer matching the opener at `startIndex`. */
 function findMatchingDelimiter(source: string, startIndex: number, openChar: string, closeChar: string): number {
@@ -623,6 +665,23 @@ describe('settings search anchors', () => {
       expect(findUnindexedAnchors(injected, SETTINGS_SEARCH_ITEMS)).toEqual([
         'probe.rendered-row (agents/AgentsPage.tsx)',
       ]);
+    });
+
+    test('a commented-out table row or binding is not a rendered member-read anchor', () => {
+      const source = [
+        'const ROWS = [',
+        "  { key: 'rendered', settingsItem: 'probe.rendered-row' },",
+        "  { key: 'retired', settingsItem: 'probe.retired-row' },",
+        '];',
+        "/* const OLD = [{ key: 'old', settingsItem: 'probe.old-row' }]; */",
+        'const rowFor = (key) => ROWS.find((row) => row.key === key);',
+        "const view = <Row settingsItem={definition.settingsItem} />;",
+        "const rendered = <Row definition={rowFor('rendered')} />;",
+        "// const retired = <Row definition={rowFor('retired')} />;",
+        '// const definition = OLD[0];',
+      ].join('\n');
+      const injected = collectAnchorsFromSources([{ file: 'agents/AgentsPage.tsx', source }]);
+      expect(injected.map((anchor) => anchor.id)).toEqual(['probe.rendered-row']);
     });
 
     test('a registry item on the wrong page is rejected by the reverse check', () => {

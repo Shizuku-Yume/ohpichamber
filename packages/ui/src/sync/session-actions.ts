@@ -51,7 +51,7 @@ import { findPublishedSession, publishSessionRecord, publishSessionRecords } fro
 import { clearSteerWait, registerSteerWait, steerWaitsForSession } from "./steer-wait-store"
 import { registerWorkspaceDirectory, resolveWorkspaceDirectory } from "@/stores/globalSessions"
 import type { State } from "./types"
-import { getActiveSyncActionDeps, type SyncActionDeps, type OptimisticAddInput, type OptimisticConfirmInput, type OptimisticRemoveInput } from "./sync-runtime-registry"
+import { getActiveSyncActionDeps, type SyncActionDeps, type OptimisticAddInput, type OptimisticRemoveInput } from "./sync-runtime-registry"
 
 
 async function readCanonicalSession(sessionId: string, runtimeKey: string, runtimeRevision = getRuntimeSwitchRevision()): Promise<CanonicalSession> {

@@ -111,11 +111,9 @@ if (bundledAgentRuntime) adoptAgentRuntime(bundledAgentRuntime);
 async function ensureAgentRuntime(options: OutputOptions) {
   if (bundledAgentRuntime) return;
   await installAgentRuntimeForCli(options, { packageRoot: webPackagePaths.root, setCancelCleanup });
-  // Also when a concurrent start installed it: this process still has to adopt it.
   bundledAgentRuntime = resolveWebAgentRuntime(webPackagePaths.root);
   if (!bundledAgentRuntime) return;
   adoptAgentRuntime(bundledAgentRuntime);
-  // The launcher install at startup found no runtime to point at.
   await ensureOmpCommandForCli(options);
 }
 
@@ -149,7 +147,6 @@ function boldText(text: string) {
   return `${ANSI.bold}${text}${ANSI.unbold}`;
 }
 
-// Read at each use: a first start installs the runtime after this module loads.
 function getBunBinary() {
   if (isString(process.env.BUN_BINARY) && process.env.BUN_BINARY.trim().length > 0) {
     return process.env.BUN_BINARY.trim();

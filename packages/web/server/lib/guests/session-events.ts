@@ -20,12 +20,21 @@ import type {
   GuestSessionEventType,
   GuestSessionLinkedItem,
   GuestFormField,
+  GuestSessionTitleContent,
 } from 'ohpichamber-sdk';
 import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { GuestRecord } from './contracts.js';
 import type { proxyGuestServiceRequest } from './service.js';
 import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 import type { SessionMetadata } from '../ohpichamber-sessions/session-metadata-store.js';
+
+import { parseApprovalDetails } from '../shared/approval-details.js';
+import { errorFieldsOf } from '../shared/error-fields.js';
+import { isString } from '../shared/object-guards.js';
+import { parseOmpAskControl, parseOmpAskSchema } from '../shared/omp-ask.js';
+import { parseSessionLinkedIssueEntry, parseSessionLinkedIssueList } from '../shared/session-linked-issues.js';
+import type { ApprovalDetailFields } from '../shared/approval-details.js';
+import type { OmpAskControl } from '../shared/omp-ask.js';
 
 export const SESSION_EVENT_FAILURE_BACKOFF_MS = 30_000;
 export const SESSION_EVENT_IDLE_DEDUPE_MS = 5_000;
@@ -121,6 +130,15 @@ interface SessionCacheEntry {
 
 type SessionAsk = Extract<GuestSessionEventContent, { type: 'question-asked' }>['ask'];
 
+interface ObservedSessionEntry {
+  lease?: { release: () => Promise<void> | void } | undefined;
+  retaining: boolean;
+}
+
+interface PreparationEntry {
+  items: PreparedSessionEvent[] | null;
+}
+
 const bound = <T>(map: Map<string, T>) => {
   if (map.size >= TRACKED_SESSIONS_MAX) {
     const oldest = map.keys().next().value;
@@ -137,73 +155,63 @@ const boundSet = <T>(set: Set<T>, max = SESSION_EVENT_RETAINED_MAX) => {
 };
 
 const linkedItemsOf = (metadata: SessionMetadata | null | undefined): GuestSessionLinkedItem[] => {
-  const ohpichamber = metadata?.ohpichamber;
-  if (!ohpichamber || typeof ohpichamber !== 'object') return [];
-  const linked = (ohpichamber as Record<string, unknown>).linked_issues;
-  if (!Array.isArray(linked)) return [];
+  const linked = parseSessionLinkedIssueList(metadata);
+  if (!linked) return [];
   const items: GuestSessionLinkedItem[] = [];
   for (const entry of linked) {
     if (items.length >= SESSION_EVENT_LINKED_MAX) break;
-    if (!entry || typeof entry !== 'object') continue;
-    const record = entry as Record<string, unknown>;
-    if (!isText(record.id) || !isText(record.kind) || !isText(record.url)) continue;
-    const item: GuestSessionLinkedItem = { id: capText(record.id), kind: capText(record.kind), url: capText(record.url) };
-    if (isText(record.provider)) item.provider = capText(record.provider);
-    if (isText(record.identifier)) item.identifier = capText(record.identifier);
-    if (Number.isSafeInteger(record.number)) item.number = record.number as number;
+    const parsed = parseSessionLinkedIssueEntry(entry);
+    if (!parsed) continue;
+    const item: GuestSessionLinkedItem = { id: capText(parsed.id), kind: capText(parsed.kind), url: capText(parsed.url) };
+    if (parsed.provider !== undefined) item.provider = capText(parsed.provider);
+    if (parsed.identifier !== undefined) item.identifier = capText(parsed.identifier);
+    if (parsed.number !== undefined && Number.isSafeInteger(parsed.number)) item.number = parsed.number;
     items.push(item);
   }
   return items;
 };
 
-type AskControl = {
-  id: string;
-  question?: string | undefined;
-  header?: string | undefined;
-  context?: string | undefined;
-  options: Array<{ label: string; displayLabel?: string | undefined; disabled?: boolean | undefined }>;
-  multi?: boolean | undefined;
-  required?: boolean | undefined;
-  allowCustom?: boolean | undefined;
-};
-
-const formFieldOf = (control: AskControl): GuestFormField | null => {
+const formFieldOf = (control: OmpAskControl): GuestFormField | null => {
   if (control.id.length > SESSION_EVENT_FORM_KEY_MAX) return null;
   const options: Array<{ value: string; label: string }> = [];
   for (const option of control.options) {
     if (options.length >= SESSION_EVENT_FORM_OPTIONS_MAX) break;
-    if (!isText(option?.label)) continue;
     if (option.disabled === true) continue;
     if (option.label.length > SESSION_EVENT_FORM_OPTION_VALUE_MAX) continue;
-    options.push({ value: option.label, label: capText(isText(option.displayLabel) ? option.displayLabel : option.label) });
+    options.push({ value: option.label, label: capText(option.displayLabel ?? option.label) });
   }
-  const required = control.multi === true ? control.required === true : control.required !== false;
-  return {
+  const multi = control.multi === true;
+  const required = multi ? control.required === true : control.required !== false;
+  const field: GuestFormField = {
     key: control.id,
-    type: control.multi === true ? 'multiselect' : 'string',
-    title: capText(isText(control.header) ? control.header : isText(control.question) ? control.question : ''),
-    description: isText(control.context) ? capText(control.context) : null,
+    type: multi ? 'multiselect' : 'string',
+    title: capText(control.header ?? control.question ?? ''),
+    description: control.context !== undefined ? capText(control.context) : null,
     required,
-    ...(options.length > 0 ? { options } : {}),
-    ...(control.multi === true && control.allowCustom === true ? { custom: true } : {}),
   };
+  if (options.length > 0) field.options = options;
+  if (multi && control.allowCustom === true) field.custom = true;
+  return field;
 };
 
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
+const askControlFields = (controls: unknown[]): GuestFormField[] => {
+  const fields: GuestFormField[] = [];
+  for (const entry of controls) {
+    const control = parseOmpAskControl(entry);
+    if (!control) continue;
+    const field = formFieldOf(control);
+    if (field) fields.push(field);
   }
+  return fields;
 };
 
-const errorFields = (cause: unknown): { code: string | undefined; message: string | undefined } => {
-  if (!cause || typeof cause !== 'object') return { code: undefined, message: undefined };
-  const record = cause as Record<string, unknown>;
-  return {
-    code: typeof record.code === 'string' ? record.code : undefined,
-    message: typeof record.message === 'string' ? record.message : undefined,
-  };
+const parseSessionEventResult = (body: string) => {
+  try {
+    const parsed = sessionEventResultSchema.safeParse(JSON.parse(body));
+    return parsed.success ? parsed : null;
+  } catch {
+    return null;
+  }
 };
 
 export const createExtensionSessionEvents = ({
@@ -239,7 +247,7 @@ export const createExtensionSessionEvents = ({
   const announcedRuns = new Set<string>();
   const evaluatingRuns = new Set<string>();
   const startedRuns = new Set<string>();
-  const observedSessions = new Map<string, { lease?: { release: () => Promise<void> | void } | undefined; retaining: boolean }>();
+  const observedSessions = new Map<string, ObservedSessionEntry>();
   let sweepTimer: ReturnType<typeof setTimeout> | undefined;
   const archivedSessions = new Map<string, number>();
   const createdSessions = new Map<string, true>();
@@ -337,7 +345,7 @@ export const createExtensionSessionEvents = ({
     withDeadline(Promise.resolve().then(() => isPermissionAutoAnswered(sessionId, permissionId, directory)), false);
 
   const observeSession = (sessionId: string): void => {
-    if (stopped || !eventHub || typeof eventHub.retainSession !== 'function' || !isText(sessionId)) return;
+    if (stopped || eventHub === null || !isText(sessionId)) return;
     if (observedSessions.has(sessionId)) return;
     if (observedSessions.size >= TRACKED_SESSIONS_MAX) {
       const deferred = new Set([...deferredTurnEnds.values()].map((deferral) => deferral.sessionId));
@@ -348,7 +356,7 @@ export const createExtensionSessionEvents = ({
       if (victim === undefined) return;
       releaseObservation(victim);
     }
-    const entry: { lease?: { release: () => Promise<void> | void } | undefined; retaining: boolean } = { retaining: true };
+    const entry: ObservedSessionEntry = { retaining: true };
     observedSessions.set(sessionId, entry);
     scheduleSweep();
     void Promise.resolve()
@@ -451,7 +459,7 @@ export const createExtensionSessionEvents = ({
   };
 
   const readMetadata = async (sessionId: string): Promise<SessionMetadata | null> => {
-    if (stopped || typeof readSessionMetadata !== 'function') return null;
+    if (stopped || readSessionMetadata === null) return null;
     return (await withDeadline(Promise.resolve(readSessionMetadata(sessionId)), null)) ?? null;
   };
 
@@ -491,7 +499,7 @@ export const createExtensionSessionEvents = ({
     try {
       guests = await listGuests();
     } catch (error) {
-      warn('[session-events] the extension catalog could not be read:', errorFields(error).message ?? error);
+      warn('[session-events] the extension catalog could not be read:', errorFieldsOf(error).message ?? error);
       return null;
     }
     if (!Array.isArray(guests)) return [];
@@ -535,7 +543,7 @@ export const createExtensionSessionEvents = ({
     if (question) event.question = question;
     const content = wantsContent ? await contentOf(record) : null;
     if (stopped) return [];
-    if (content && typeof content.sessionTitle === 'string') content.sessionTitle = capText(content.sessionTitle);
+    if (content && content.sessionTitle !== null) content.sessionTitle = capText(content.sessionTitle);
     const prepared: PreparedSessionEvent[] = [];
     for (const guest of subscribers) {
       const request: GuestSessionEventRequest = { v: SESSION_EVENTS_WIRE_VERSION, requestId: createId(), event };
@@ -577,7 +585,7 @@ export const createExtensionSessionEvents = ({
     warn(`[session-events] ${queue.guest.id}: delivering ${type} failed (${reason}); its events are dropped for the next ${SESSION_EVENT_FAILURE_BACKOFF_MS / 1000} s`);
   };
 
-  const explainNoService = async (queue: SessionEventQueue, error: unknown) => {
+  const explainNoService = async (queue: SessionEventQueue, cause: unknown) => {
     if (queue.warnedNoService) return;
     let guests;
     try {
@@ -587,7 +595,7 @@ export const createExtensionSessionEvents = ({
     }
     if (!Array.isArray(guests) || !guests.some((guest) => guest.id === queue.guest.id && isSessionEventSubscriber(guest))) return;
     queue.warnedNoService = true;
-    warn(`[session-events] ${queue.guest.id}: its service cannot be started (${errorFields(error).message ?? error}); no event reaches it until that is fixed`);
+    warn(`[session-events] ${queue.guest.id}: its service cannot be started (${errorFieldsOf(cause).message ?? cause}); no event reaches it until that is fixed`);
   };
 
   const deliver = async (queue: SessionEventQueue, { type, body, hasContent }: { type: GuestSessionEventType; body: string; hasContent: boolean }): Promise<'done' | 'pause'> => {
@@ -627,7 +635,7 @@ export const createExtensionSessionEvents = ({
         responseMax: RESULT_MAX,
       });
     } catch (error) {
-      const { code } = errorFields(error);
+      const { code } = errorFieldsOf(error);
       if (code !== undefined && INELIGIBLE_CODES.has(code)) {
         queue.items.length = 0;
         if (code === 'NO_SERVICE') await explainNoService(queue, error);
@@ -636,7 +644,7 @@ export const createExtensionSessionEvents = ({
       fail(queue, type, code ?? 'error');
       return 'done';
     }
-    const parsed = answer.status === 200 ? sessionEventResultSchema.safeParse(parseJson(answer.body)) : null;
+    const parsed = answer.status === 200 ? parseSessionEventResult(answer.body) : null;
     if (parsed?.success && parsed.data.ok) {
       queue.warnedNoService = false;
       return 'done';
@@ -660,7 +668,7 @@ export const createExtensionSessionEvents = ({
     }
   };
 
-  const preparations: Array<{ items: PreparedSessionEvent[] | null }> = [];
+  const preparations: PreparationEntry[] = [];
   let warnedPreparationFull = false;
   const prepareInOrder = (prepare: (admitted: boolean) => Promise<PreparedSessionEvent[] | undefined | void> | undefined) => {
     if (stopped) return;
@@ -672,11 +680,12 @@ export const createExtensionSessionEvents = ({
       Promise.resolve(prepare(false)).catch(reportFailure);
       return;
     }
-    const entry: { items: PreparedSessionEvent[] | null } = { items: null };
+    const entry: PreparationEntry = { items: null };
     preparations.push(entry);
+    const emptyItems: PreparedSessionEvent[] = [];
     Promise.resolve()
       .then(() => prepare(true))
-      .catch((error) => { reportFailure(error); return [] as PreparedSessionEvent[]; })
+      .catch((error) => { reportFailure(error); return emptyItems; })
       .then((items) => {
         if (stopped) return;
         entry.items = items ?? [];
@@ -690,8 +699,8 @@ export const createExtensionSessionEvents = ({
       .catch(reportFailure);
   };
 
-  const reportFailure = (error: unknown) => {
-    warn('[session-events] an event could not be handled:', errorFields(error).message ?? error);
+  const reportFailure = (cause: unknown) => {
+    warn('[session-events] an event could not be handled:', errorFieldsOf(cause).message ?? cause);
   };
 
   const directoryOfScope = (scope: EventScope): string | null => (isText(scope?.cwd) && scope.cwd !== 'global' ? scope.cwd : null);
@@ -713,7 +722,7 @@ export const createExtensionSessionEvents = ({
     }
     if (!isText(messageId)) return null;
     const raw = await withDeadline(fetchLastAssistantMessageText(sessionId, messageId, SESSION_EVENT_REPLY_MAX + 1), null);
-    return typeof raw === 'string' ? raw : null;
+    return raw;
   };
 
   const NO_SUBSCRIBER = 'no-subscriber';
@@ -741,7 +750,7 @@ export const createExtensionSessionEvents = ({
       snapshot,
       contentOf: async (record) => {
         const raw = await replyOfRun(sessionId, runId, record);
-        if (typeof raw !== 'string') return null;
+        if (raw === null) return null;
         const truncated = raw.length > SESSION_EVENT_REPLY_MAX;
         return {
           type: 'turn-finished',
@@ -862,18 +871,18 @@ export const createExtensionSessionEvents = ({
       contentOf: async (record) => ({
         type: 'turn-failed',
         sessionTitle: record?.session.title ?? null,
-        error: { type: 'Error', message: capText(typeof event.error === 'string' ? event.error : '') },
+        error: { type: 'Error', message: capText(event.error) },
       }),
     });
   };
 
-  const approvalResourcesOf = (details: Record<string, unknown> | undefined): string[] => {
+  const approvalResourcesOf = (details: ApprovalDetailFields | undefined): string[] => {
     if (!details) return [];
     const resources: string[] = [];
-    if (isText(details.command)) resources.push(capText(details.command));
-    else if (isText(details.path)) resources.push(capText(details.path));
-    if (Array.isArray(details.options)) {
-      for (const option of details.options) if (typeof option === 'string' && !resources.includes(capText(option))) resources.push(capText(option));
+    if (details.command !== undefined) resources.push(capText(details.command));
+    else if (details.path !== undefined) resources.push(capText(details.path));
+    for (const option of details.options) {
+      if (isString(option) && !resources.includes(capText(option))) resources.push(capText(option));
     }
     return resources;
   };
@@ -904,7 +913,7 @@ export const createExtensionSessionEvents = ({
         const subscribers = await subscribersFor('permission-asked');
         markPermissionDelivered(key);
         if (subscribers.length === 0) return;
-        const details = approval.details as Record<string, unknown> | undefined;
+        const details = parseApprovalDetails(approval.details) ?? undefined;
         return announce({
           type: 'permission-asked',
           sessionId,
@@ -916,9 +925,9 @@ export const createExtensionSessionEvents = ({
           contentOf: async (record) => ({
             type: 'permission-asked',
             sessionTitle: record?.session.title ?? null,
-            action: capText(isText(approval.actionType) ? approval.actionType : ''),
+            action: capText(approval.actionType),
             resources: approvalResourcesOf(details),
-            message: capText(isText(details?.reason) ? details.reason : isText(approval.commandSummary) ? approval.commandSummary : '') || null,
+            message: capText(details?.reason ?? approval.commandSummary) || null,
           }),
         });
       });
@@ -946,26 +955,13 @@ export const createExtensionSessionEvents = ({
     reevaluateDeferralsAfterAsk(sessionId);
   };
 
-  const questionAskOf = (question: Extract<CanonicalEvent, { type: 'question.requested' }>['question']): { askKey: string; ask: SessionAsk } => {
-    const schema = question.schema as { type?: unknown; form?: unknown; questions?: unknown } | undefined;
-    if (schema?.type === 'omp.ask' && Array.isArray(schema.questions)) {
-      return {
-        askKey: `question:${question.questionId}`,
-        ask: {
-          kind: 'form',
-          id: question.questionId,
-          title: capText(isText(question.prompt) ? question.prompt : ''),
-          fields: (schema.questions as AskControl[])
-            .filter((control) => control && isText(control.id))
-            .map(formFieldOf)
-            .filter((field): field is GuestFormField => field !== null),
-        },
-      };
-    }
-    return {
-      askKey: `question:${question.questionId}`,
-      ask: { kind: 'form', id: question.questionId, title: capText(isText(question.prompt) ? question.prompt : ''), fields: [] },
-    };
+  const questionAskOf = (question: Extract<CanonicalEvent, { type: 'question.requested' }>['question']) => {
+    const askKey = `question:${question.questionId}`;
+    const title = capText(question.prompt);
+    const parsed = parseOmpAskSchema(question.schema);
+    const fields = parsed ? askControlFields(parsed.questions) : [];
+    const ask: SessionAsk = { kind: 'form', id: question.questionId, title, fields };
+    return { askKey, ask };
   };
 
   const onQuestionRequested = async (event: CanonicalEvent & { type: 'question.requested' }, scope: EventScope, admitted: boolean) => {
@@ -993,7 +989,7 @@ export const createExtensionSessionEvents = ({
   };
 
   const onLifecycle = async (
-    type: GuestSessionEventType,
+    type: GuestSessionTitleContent['type'],
     sessionId: string,
     at: number,
     directory: string | null,
@@ -1009,7 +1005,7 @@ export const createExtensionSessionEvents = ({
       at,
       directory,
       subscribers,
-      contentOf: async (record) => ({ type, sessionTitle: record?.session.title ?? null } as GuestSessionEventContent),
+      contentOf: async (record) => ({ type, sessionTitle: record?.session.title ?? null }),
     });
   };
 
@@ -1083,7 +1079,7 @@ export const createExtensionSessionEvents = ({
   ]);
 
   const processCanonicalEvent = (event: CanonicalEvent, scope?: EventScope) => {
-    if (stopped || !event || typeof event !== 'object') return;
+    if (stopped) return;
     if (!isText(event.sessionId) && event.type !== 'session.deleted') return;
     if (event.type === 'run.completed' || event.type === 'run.failed' || event.type === 'run.cancelled') {
       busySessions.delete(event.sessionId);
@@ -1234,7 +1230,7 @@ export const createExtensionSessionEvents = ({
     for (const [id, queue] of queues) {
       const guest = subscribers.get(id);
       if (guest) {
-        queue.guest = guest as SessionEventGuestRecord;
+        queue.guest = guest;
         queue.backoffUntil = 0;
         queue.warnedNoService = false;
         if (queue.items.length > 0) void pump(queue);

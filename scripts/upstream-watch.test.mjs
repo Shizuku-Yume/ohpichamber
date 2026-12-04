@@ -280,7 +280,7 @@ test('fixture run lists releases, ported commits, and newer OMP versions', async
   });
 
   assert.equal(result.status, 0, `stderr: ${result.stderr}`);
-  assert.match(result.stdout, /OhPiChamber releases after v2\.8\.0/);
+  assert.match(result.stdout, /OpenChamber releases after v2\.8\.0/);
   assert.match(result.stdout, /v2\.8\.1 \(2026-11-27\)/);
   assert.match(result.stdout, /ported commits: 1\/2/);
   assert.match(result.stdout, new RegExp(`${portedUpstreamSha.slice(0, 10)} ported in`));
@@ -316,8 +316,8 @@ test('a failed source exits 1, names the source, and still prints the other', as
   });
 
   assert.equal(result.status, 1, `stdout: ${result.stdout} stderr: ${result.stderr}`);
-  assert.match(result.stderr, /could not read OhPiChamber releases/);
-  assert.match(result.stderr, /failed sources: OhPiChamber releases/);
+  assert.match(result.stderr, /could not read OpenChamber releases/);
+  assert.match(result.stderr, /failed sources: OpenChamber releases/);
   assert.match(result.stdout, /@oh-my-pi\/pi-coding-agent versions newer than pinned 19\.1\.0/);
   assert.match(result.stdout, /19\.2\.0 \(2026-11-26\)/);
   assert.doesNotMatch(result.stdout, /v2\.8\.1/);
@@ -378,8 +378,8 @@ test('a release-range failure fails the OhPiChamber source and still prints npm'
   });
 
   assert.equal(result.status, 1, `stdout: ${result.stdout} stderr: ${result.stderr}`);
-  assert.match(result.stderr, /could not read OhPiChamber releases/);
-  assert.match(result.stderr, /failed sources: OhPiChamber releases/);
+  assert.match(result.stderr, /could not read OpenChamber releases/);
+  assert.match(result.stderr, /failed sources: OpenChamber releases/);
   assert.match(result.stdout, /@oh-my-pi\/pi-coding-agent versions newer than pinned 19\.1\.0/);
   assert.match(result.stdout, /19\.2\.0 \(2026-11-26\)/);
 });

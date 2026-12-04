@@ -8,7 +8,7 @@ describe('parseIssueReference', () => {
   });
 
   test('parses GitHub issue URLs', () => {
-    expect(parseIssueReference('https://github.com/openchamber/openchamber/issues/42')).toEqual({
+    expect(parseIssueReference('https://github.com/ohpichamber/ohpichamber/issues/42')).toEqual({
       number: 42,
       identity: { provider: 'github', instance: 'github.com' },
       project: { owner: 'ohpichamber', name: 'ohpichamber' },
@@ -24,7 +24,7 @@ describe('parseIssueReference', () => {
   });
 
   test('rejects unrelated and invalid references', () => {
-    expect(parseIssueReference('https://github.com/openchamber/openchamber/pull/42')).toBeNull();
+    expect(parseIssueReference('https://github.com/ohpichamber/ohpichamber/pull/42')).toBeNull();
     expect(parseIssueReference('#0')).toBeNull();
     expect(parseIssueReference('issue 42')).toBeNull();
   });

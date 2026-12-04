@@ -746,11 +746,6 @@ describe('settings helpers', () => {
       ).toEqual({ hiddenModels: [] });
     });
 
-    it('persists only boolean system prompt optimization values', () => {
-      const helpers = createTestHelpersWithRealSanitizers();
-
-    });
-
     it('survives a full settings.json payload containing the model selector fields (regression)', () => {
       const helpers = createTestHelpersWithRealSanitizers();
       const payload = {

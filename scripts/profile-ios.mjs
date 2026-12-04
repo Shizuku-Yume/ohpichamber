@@ -174,7 +174,7 @@ const frames = async ({ evaluate }) => {
   if (!log.some((entry) => entry.tag === "keyboard-start")) fail("the keyboard never started (oc:keyboard-anim did not fire)")
   let previous = null
   for (const entry of log) {
-    const { tag, t, ...position } = entry
+    const { tag, t: _t, ...position } = entry
     const key = JSON.stringify(position)
     if (tag !== "frame" || key !== previous) console.log(JSON.stringify(entry))
     previous = key

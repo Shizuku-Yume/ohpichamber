@@ -57,7 +57,6 @@ const parseArgs = (argv) => {
 }
 
 const LOWER = true
-const HIGHER = false
 // A workload metric is not better or worse; a difference means the two sides
 // did not measure the same thing.
 const WORKLOAD = null

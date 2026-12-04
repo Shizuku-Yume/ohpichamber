@@ -12,20 +12,20 @@ const urls = createRepositoryUrlMatcher([githubLikeDescriptor(), gitlabLikeDescr
 const trackers = createTrackerUrlMatcher([linearLikeTrackerDescriptor()]);
 
 const issue: ComposerReference = {
-    kind: 'repository-issue', provider: 'github', number: 6649, title: 'Pasted links stay text', url: 'https://github.com/openchamber/openchamber/issues/6649', contextText: 'issue',
+    kind: 'repository-issue', provider: 'github', number: 6649, title: 'Pasted links stay text', url: 'https://github.com/ohpichamber/ohpichamber/issues/6649', contextText: 'issue',
 };
 
 describe('findReferenceLinks', () => {
     test('finds issue, change request and tracker links, once each, without the punctuation after them', () => {
         const text = [
-            'see https://github.com/openchamber/openchamber/issues/6649, and',
+            'see https://github.com/ohpichamber/ohpichamber/issues/6649, and',
             'https://gitlab.com/group/sub/app/-/merge_requests/7.',
             'https://linear.app/ohpichamber/issue/ope-282/some-title',
-            'https://github.com/openchamber/openchamber/issues/6649',
+            'https://github.com/ohpichamber/ohpichamber/issues/6649',
         ].join(' ');
         expect(findReferenceLinks(text, urls, trackers)).toEqual([
             {
-                link: 'https://github.com/openchamber/openchamber/issues/6649',
+                link: 'https://github.com/ohpichamber/ohpichamber/issues/6649',
                 target: { source: 'repository', provider: 'github', instance: 'github.com', owner: 'ohpichamber', repo: 'ohpichamber', kind: 'issue', number: 6649 },
             },
             {
@@ -40,7 +40,7 @@ describe('findReferenceLinks', () => {
     });
 
     test('leaves other links and discussions as text', () => {
-        const text = 'https://example.com/tickets/12 https://github.com/openchamber/openchamber https://github.com/openchamber/openchamber/discussions/5';
+        const text = 'https://example.com/tickets/12 https://github.com/ohpichamber/ohpichamber https://github.com/ohpichamber/ohpichamber/discussions/5';
         expect(findReferenceLinks(text, urls, trackers)).toEqual([]);
     });
 });

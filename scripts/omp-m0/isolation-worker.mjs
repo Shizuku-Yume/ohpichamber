@@ -5,7 +5,7 @@ import { loadFixtureSDK } from './fixture.mjs';
 import { connectWorkerChannel } from './worker-channel.mjs';
 
 const send = message => channel.send(message);
-let instances = [];
+const instances = [];
 let closed = false;
 let eventCount = 0;
 let lateEvents = 0;
@@ -44,10 +44,12 @@ async function initialize(input) {
       // otherwise install before creating a session. No host environment is read.
       process.chdir(workspace);
       process.env.OMP_M0_OVERLAY = label;
-      const model = sdk.createMockModel({ provider: 'local', responses: [
-        { content: [{ type: 'toolCall', name: 'isolation_observe', arguments: {} }] },
-        { content: ['Controlled isolation turn complete.'] },
-      ] });
+      const model = sdk.createMockModel({
+        provider: 'local', responses: [
+          { content: [{ type: 'toolCall', name: 'isolation_observe', arguments: {} }] },
+          { content: ['Controlled isolation turn complete.'] },
+        ]
+      });
       const authStorage = await sdk.AuthStorage.create(':memory:');
       const registry = new sdk.ModelRegistry(authStorage, join(agentDir, 'models.yml'), {
         ignoreLocalModelConfig: true, cacheDbPath: join(agentDir, 'catalog.db'),

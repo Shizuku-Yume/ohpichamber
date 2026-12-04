@@ -160,7 +160,7 @@ const SCHEDULE_UPDATE_VALUE_FLAGS: [string, keyof CliOptions][] = [
   ['timezone', 'timezone'], ['goal-token-budget', 'goalTokenBudget'],
 ];
 
-export interface ParsedCliArgs {
+interface ParsedCliArgs {
   command: string;
   subcommand: string | null;
   tunnelAction: string | null;

@@ -182,7 +182,7 @@ const FILES = {
   'packages/web/server/lib/opencode/feature.js': [
     "import { createSettingsRuntime } from '../settings/settings-runtime.js';",
     "import { createThemeRuntime } from '../appearance/theme-runtime.js';",
-    "import { registerSettingsUtilityRoutes } from '@openchamber/web/server/lib/server-frame/core-routes.js';",
+    "import { registerSettingsUtilityRoutes } from '@ohpichamber/web/server/lib/server-frame/core-routes.js';",
     "export const routes = () => import('../self-update/ohpichamber-routes.js');",
     "export * from '../snippets/snippets.js';",
     "import { buildRestartNotification } from '../notifications/restart-notification.js';",

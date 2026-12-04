@@ -160,7 +160,7 @@ describe('turn duration against the Host metadata store', () => {
     const store = createSessionMetadataStore({ dataDir: makeDataDir() });
     const events = [];
     const recorder = createTurnDurationRecorder({
-      persistSessionMetadataPatch: async (sessionID, patch, { directory }) => {
+      persistSessionMetadataPatch: async (sessionID, patch, { directory: _directory }) => {
         const result = await store.setSessionMetadata(sessionID, patch);
         const state = SessionMetadataStateSchema.parse({ sessionId: sessionID, revision: result.revision, metadata: result.metadata });
         if (result.changed) events.push(state);

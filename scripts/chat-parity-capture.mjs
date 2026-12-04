@@ -18,7 +18,6 @@ import { randomUUID } from "node:crypto"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import process from "node:process"
-import { fileURLToPath } from "node:url"
 import { deflateSync } from "node:zlib"
 
 import { SessionManager } from "../packages/agent-service/node_modules/@oh-my-pi/pi-coding-agent/src/session/session-manager.ts"
@@ -28,7 +27,6 @@ import { openApprovalPolicyStore } from "../packages/web/server/lib/host/approva
 import {
   CdpClient,
   createPageTarget,
-  evaluateValue,
   launchChrome,
   reservePort,
   resolveChrome as resolvePerfChrome,
@@ -539,7 +537,7 @@ const populateMarkdownReasoningErrors = async ({ sessionFile, sessionsDir, proje
   await manager.close()
 }
 
-const populateCoreToolsAndDiff = async ({ sessionFile, sessionsDir, projectDir, sessionId }) => {
+const populateCoreToolsAndDiff = async ({ sessionFile, sessionsDir, projectDir }) => {
   const baseTs = Date.parse("2026-11-26T10:20:00Z")
   const manager = await SessionManager.open(sessionFile, sessionsDir, undefined, { initialCwd: projectDir, throwIfMissing: true })
   await manager.setSessionName("02 Core Tools & Last-Turn Diff", "user")

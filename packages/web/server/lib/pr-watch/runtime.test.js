@@ -32,8 +32,6 @@ const makeDataDir = async () => {
   return directory;
 };
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-
 const pull = (extra = {}) => ({
   owner: 'acme', repo: 'app', number: 7, state: 'open', title: 'Fix it', headSha: 'a1',
   mergeableState: 'clean', checks: { state: 'pending' }, activity: 2, ...extra,

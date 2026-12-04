@@ -1,7 +1,6 @@
 #!/usr/bin/env bun
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { finishEnvelope, ProbeError, probeResult, safeError, serializeEnvelope } from './envelope.mjs';
@@ -64,7 +63,7 @@ try {
   const sourceDir = process.env.OMP_SOURCE_DIR ? resolve(process.env.OMP_SOURCE_DIR) : null;
   let sourceKind = '<unset>';
   if (sourceDir) {
-    try { sourceKind = statSync(sourceDir).isDirectory() ? '<directory>' : '<not-a-directory>'; }
+    try { sourceKind = (await stat(sourceDir)).isDirectory() ? '<directory>' : '<not-a-directory>'; }
     catch { sourceKind = '<missing>'; }
   }
   if (sourceKind !== '<directory>') throw new ProbeError('SOURCE_NOT_SELECTED', 'unavailable');

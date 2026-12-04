@@ -23,7 +23,7 @@ try {
   const failure = identified
     ? probeResult('sdk-import', 'SDK or suite availability', status, {}, [code])
     : probeResult('source-identity', 'source/package identity', status, {}, [code]);
-  probes = probes ? [...probes, failure] : [failure];
+  probes = [failure];
 }
 try {
   await writeFile(join(context.sandbox, 'result.json'), serializeEnvelope({ probes }));

@@ -180,7 +180,7 @@ describe('an extension as a Git host, end to end', () => {
     expect(approved.status).toBe(200);
     const listed = (await request('GET', '/api/source-control/providers')).body.providers;
     expect(listed.map(({ id }) => id)).toEqual(['github', 'gitlab', 'gitea', 'gerrit', 'forgejo', PROVIDER]);
-    expect(listed.at(-1)).toMatchObject({ label: 'Teahouse', extension: { guestId: GUEST, name: 'Teahouse Git host', version: '1.0.0' } });
+    expect(listed.at(-1)).toMatchObject({ label: 'Teahouse', extension: { guestId: GUEST, name: 'Teahouse Git host', version: '1.1.0' } });
     expect(changes).toBe(1);
   });
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env bun
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { finishEnvelope, identifySource, ProbeError, probeResult, safeError, serializeEnvelope } from './envelope.mjs';
+import { finishEnvelope, ProbeError, probeResult, safeError, serializeEnvelope } from './envelope.mjs';
 import { captureProcessGroup, cleanupProcessGroup, enableWorkerSubreaper, restoreWorkerSubreaper } from './process-group.mjs';
 
 const directory = dirname(fileURLToPath(import.meta.url));
@@ -61,10 +62,13 @@ try {
     killWorker();
   }, timeoutMs);
   const sourceDir = process.env.OMP_SOURCE_DIR ? resolve(process.env.OMP_SOURCE_DIR) : null;
-  const expected = JSON.parse(await readFile(join(directory, '../../.workflow/omp-migration/m0/source-identity.json'), 'utf8'));
-  Object.assign(run, await identifySource(sourceDir, expected, cancellation.signal));
+  let sourceKind = '<unset>';
+  if (sourceDir) {
+    try { sourceKind = statSync(sourceDir).isDirectory() ? '<directory>' : '<not-a-directory>'; }
+    catch { sourceKind = '<missing>'; }
+  }
+  if (sourceKind !== '<directory>') throw new ProbeError('SOURCE_NOT_SELECTED', 'unavailable');
   if (interrupted || timedOut) throw new ProbeError(interrupted ? 'RUN_INTERRUPTED' : 'SUITE_TIMEOUT');
-  probes.push(probeResult('source-identity', 'source/package identity', 'passed', { fingerprintMatched: true, timeoutMs, exitCode: 0, cleanup: { resourcesCreated: false } }));
   // Deliberately stays inside the selected working tree and is removed on every exit.
   sandbox = await mkdtemp(join(process.cwd(), '.omp-m0-'));
   for (const name of ['home', 'agent', 'workspace', 'tmp']) await mkdir(join(sandbox, name));
@@ -76,7 +80,7 @@ try {
       if (process.env[name]) providerEnv[name] = process.env[name];
     }
   }
-  await writeFile(join(sandbox, 'input.json'), JSON.stringify({ sourceDir, sandbox, suite, timeoutMs, realProvider }));
+  await writeFile(join(sandbox, 'input.json'), JSON.stringify({ sourceDir, identityFile: join(directory, '../../.workflow/omp-migration/m0/source-identity.json'), sandbox, suite, timeoutMs, realProvider }));
   if (interrupted || timedOut) throw new ProbeError(interrupted ? 'RUN_INTERRUPTED' : 'SUITE_TIMEOUT');
   if (process.platform !== 'linux') throw new ProbeError('PROCESS_GROUP_INSPECTION_UNAVAILABLE', 'unavailable');
   try { enableWorkerSubreaper(); }

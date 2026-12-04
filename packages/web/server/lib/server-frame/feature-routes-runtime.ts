@@ -23,7 +23,7 @@ import { registerMessageQueueRoutes } from '../message-queue/runtime.js';
 import { registerPermissionAutoAcceptRoutes } from '../permission-auto-accept/runtime.js';
 import { registerSettingsUtilityRoutes } from './core-routes.js';
 import { createThemeFolderWatch } from '../appearance/theme-watch.js';
-import { registerProjectIconRoutes } from '../appearance/project-icon-routes.js';
+import { projectIconSavedSettingsToJson, registerProjectIconRoutes } from '../appearance/project-icon-routes.js';
 import { registerScheduledTaskRoutes } from '../scheduled-tasks/routes.js';
 import { fillScheduledWorktreeBridge } from '../scheduled-tasks/worktree-bridge.js';
 import { createTrackedItemsService } from '../tracked-items/service.js';
@@ -394,8 +394,8 @@ export const createFeatureRoutesRuntime = () => {
       ohpichamberDataDir,
       sanitizeProjects,
       readSettingsFromDiskMigrated,
-      persistSettings,
-      persistResolvedSettings: routeDependencies.persistResolvedSettings,
+      persistSettings: (changes) => persistSettings(projectIconSavedSettingsToJson(changes)),
+      persistResolvedSettings: (resolve) => routeDependencies.persistResolvedSettings((current) => projectIconSavedSettingsToJson(resolve(current))),
       createFsSearchRuntime,
       spawn,
       resolveGitBinaryForSpawn,

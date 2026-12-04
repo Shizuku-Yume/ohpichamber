@@ -1,4 +1,4 @@
-import type { JsonValue } from '../shared/json-values.js';
+import type { JsonObject, JsonValue } from '../shared/json-values.js';
 import type { PermissionMode } from './modes.js';
 
 export interface PermissionPolicy {
@@ -17,6 +17,8 @@ export interface PermissionSettings {
   permissionDefaultMode?: JsonValue;
 }
 
+export type PermissionSettingsPersistChanges = JsonObject;
+
 export type PermissionDirectory = JsonValue | undefined;
 export type PermissionOutcome = 'ignored' | 'replied' | 'failed';
 
@@ -25,7 +27,7 @@ export type PermissionUiEvent =
 
 export interface PermissionAutoAcceptOptions {
   readSettingsFromDiskMigrated: () => Promise<PermissionSettings | null | undefined>;
-  persistSettings: (changes: { permissionAutoAccept: PermissionPolicy }) => Promise<PermissionSettings | void>;
+  persistSettings: (changes: PermissionSettingsPersistChanges) => Promise<JsonObject>;
   broadcastGlobalUiEvent?: ((event: PermissionUiEvent) => void) | undefined;
   onSessionPolicyChanged?: ((sessionId: string, mode: PermissionMode, directory: PermissionDirectory) => Promise<void> | void) | null | undefined;
   resolveSessionParent?: ((sessionId: string, directory?: PermissionDirectory) => Promise<string | null | undefined> | string | null | undefined) | undefined;

@@ -22,7 +22,7 @@ test('writes a forward-slash file: override for a Windows path into an empty man
     write(directory, {});
     pointSdkAtArchive(directory, 'C:\\Users\\dev\\ohpichamber\\ohpichamber-sdk-1.24.2.tgz');
     assert.deepEqual(read(directory), {
-      overrides: { 'ohpichamber-sdk': 'file:C:/Users/dev/openchamber/openchamber-sdk-1.24.2.tgz' },
+      overrides: { 'ohpichamber-sdk': 'file:C:/Users/dev/ohpichamber/ohpichamber-sdk-1.24.2.tgz' },
     });
   });
 });

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstat, open, readdir } from 'node:fs/promises';
+import { lstat, open, readFile, readdir } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
 
@@ -33,14 +33,17 @@ export function finishEnvelope(run, probes, cleanup, exitCode) {
 export function serializeEnvelope(envelope) {
   const text = JSON.stringify(envelope, (key, value) => {
     if (/^(apiKey|authorization|password|secret|token|prompt|response|content|delta|stack)$/i.test(key)) throw new ProbeError('UNSAFE_REPORT_FIELD');
-    if (/(?:[a-z]+:\/\/|bearer\s|(?:^|[\s"'=(])[A-Za-z]:[\\/]|(?:^|[\s"'=(])\/[\w.])/i.test(value)) throw new ProbeError('UNSAFE_REPORT_VALUE');
+    if (/(?:[a-z]+:\/\/|bearer\s|(?:^|[\s"'=(])[A-Za-z]:[\\/]|(?:^|[\s"'=(])\/[\w.])/i.test(key)) throw new ProbeError('UNSAFE_REPORT_FIELD');
+    if (Object.prototype.toString.call(value) === '[object String]' && /(?:[a-z]+:\/\/|bearer\s|(?:^|[\s"'=(])[A-Za-z]:[\\/]|(?:^|[\s"'=(])\/[\w.])/i.test(value)) throw new ProbeError('UNSAFE_REPORT_VALUE');
     return value;
   }, 2);
   return `${text}\n`;
 }
 
-export async function identifySource(sourceDir, expected, signal) {
-  if (!sourceDir) throw new ProbeError('SOURCE_NOT_SELECTED', 'unavailable');
+export async function identifySource(sourceDir, identityFile, signal) {
+  let expected;
+  try { expected = JSON.parse(await readFile(identityFile, 'utf8')); } catch { expected = null; }
+  if (!sourceDir || !expected) throw new ProbeError('SOURCE_NOT_SELECTED', 'unavailable');
   let files;
   try {
     async function sourceBytes(relative) {
@@ -81,7 +84,7 @@ export async function identifySource(sourceDir, expected, signal) {
     }
     const pkg = JSON.parse((await sourceBytes('packages/coding-agent/package.json')).toString('utf8'));
     if (pkg.name !== expected.packageName || pkg.version !== expected.packageVersion || hash.digest('hex') !== expected.sourceFingerprint || files.length !== expected.fingerprintFileCount) throw new ProbeError('SOURCE_IDENTITY_MISMATCH', 'unavailable');
-    return { sourceRevision: expected.sourceRevision, packageVersion: pkg.version, packageName: pkg.name, sourceFingerprint: expected.sourceFingerprint, sourceFingerprintScope: expected.fingerprintScope, fingerprintFileCount: files.length, identityMethod: 'pinned authored-source fingerprint; generated artifacts hashed separately; snapshot without Git history', acquisitionArchiveSha256: expected.acquisitionArchiveSha256, archiveVerification: 'unavailable; original acquisition archive not retained', generatedArtifacts };
+    return { sourceRevision: expected.sourceRevision ?? null, packageVersion: pkg.version, packageName: pkg.name, fingerprintMatched: true, generatedArtifacts };
   } catch (error) {
     if (error instanceof ProbeError) throw error;
     throw new ProbeError('SOURCE_IDENTITY_UNAVAILABLE', 'unavailable');

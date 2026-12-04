@@ -102,11 +102,12 @@ export const createFixtureServer = ({ directory, port = 0 }) => {
     server.once('error', reject);
     server.listen(Number(port), '127.0.0.1', () => {
       const address = server.address();
-      if (!address || typeof address === 'string') {
+      if (!address || !('port' in Object(address))) {
         reject(new Error('fixture server did not expose a TCP port'));
         return;
       }
-      resolve({ server, url: `http://127.0.0.1:${address.port}/` });
+      const tcpAddress = /** @type {import('node:net').AddressInfo} */ (Object(address));
+      resolve({ server, url: `http://127.0.0.1:${tcpAddress.port}/` });
     });
   }));
 };

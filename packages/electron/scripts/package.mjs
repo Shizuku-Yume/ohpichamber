@@ -130,7 +130,7 @@ const run = () => {
     process.env.npm_execpath,
     process.env.BUN_INSTALL ? path.join(process.env.BUN_INSTALL, 'bin', process.platform === 'win32' ? 'bun.exe' : 'bun') : null,
     process.platform === 'win32' ? 'bun.exe' : 'bun',
-  ].filter((candidate) => typeof candidate === 'string' && candidate.length > 0));
+  ].filter((candidate) => candidate != null && candidate.length > 0));
 
   const bunBinary = bunBinaryCandidates.find((candidate) => {
     if (path.basename(candidate).toLowerCase().startsWith('bun')) {

@@ -1,5 +1,4 @@
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, MessageChannelMain, nativeTheme, net as electronNet, Notification, powerMonitor, powerSaveBlocker, screen, session, shell, systemPreferences, webContents } from 'electron';
-import contextMenu from 'electron-context-menu';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, MessageChannelMain, nativeTheme, net as electronNet, Notification, powerMonitor, screen, session, shell, systemPreferences, webContents } from 'electron';
 import log from 'electron-log/main.js';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
@@ -109,11 +108,13 @@ import {
   readQuakeModeSettings,
   selectQuakeToggleAction,
 } from './quake-mode.mjs';
-import { createContextMenuLabels, menuLabel, normalizeMenuLocale, roleMenuItem } from './menu-locales.mjs';
+import { menuLabel, normalizeMenuLocale, roleMenuItem } from './menu-locales.mjs';
 import { menuAccelerator, normalizeMenuShortcuts } from './menu-shortcuts.mjs';
-import { createCopyLinkMenuHook } from './context-menu-clipboard.mjs';
 import { createCopyMenuAction } from './menu-copy-action.mjs';
-import { createHistoryMenuAction, createHistoryMenuItems, createHistoryContextMenuItems } from './menu-history-action.mjs';
+import { createHistoryMenuAction, createHistoryMenuItems } from './menu-history-action.mjs';
+import { readDesktopKeepAwakeStatus, setDesktopKeepAwakeActive } from './keep-awake.mjs';
+import { registerDesktopContextMenu } from './context-menu-registration.mjs';
+import { createBrowserPanelPopups } from './browser-panel-popups.mjs';
 import {
   PRODUCTION_UPDATER_FEED,
   resolveUpdaterFeed,
@@ -137,7 +138,6 @@ import { keepSessionCookies } from './browser-panel-cookies.mjs';
 import {
   applyBrowserPanelUserAgent,
   browserPanelPermissionAuditDetails,
-  browserPanelWindowOpenTarget,
   shouldAllowBrowserPanelCertificateError,
   shouldAllowBrowserPanelPermission,
 } from './browser-panel-security.mjs';
@@ -367,31 +367,6 @@ const state = {
   keepAwakeBlockerId: null,
 };
 
-const setDesktopKeepAwakeActive = (enabled) => {
-  const currentId = state.keepAwakeBlockerId;
-  const isActive = typeof currentId === 'number' && powerSaveBlocker.isStarted(currentId);
-
-  if (enabled) {
-    if (!isActive) {
-      state.keepAwakeBlockerId = powerSaveBlocker.start('prevent-app-suspension');
-    }
-    return typeof state.keepAwakeBlockerId === 'number' && powerSaveBlocker.isStarted(state.keepAwakeBlockerId);
-  }
-
-  if (isActive) {
-    powerSaveBlocker.stop(currentId);
-  }
-  state.keepAwakeBlockerId = null;
-  return false;
-};
-
-const readDesktopKeepAwakeStatus = () => {
-  const enabled = readSettingsRoot().desktopKeepAwakeEnabled === true;
-  const currentId = state.keepAwakeBlockerId;
-  const active = typeof currentId === 'number' && powerSaveBlocker.isStarted(currentId);
-  return { supported: true, enabled, active };
-};
-
 const readDesktopMinimizeToTrayStatus = () => {
   const supported = process.platform === 'win32' || process.platform === 'linux';
   return {
@@ -443,7 +418,7 @@ const quitConfirmationMessage = () => {
 
 const shutdownBackgroundServices = () => {
   if (!state.backgroundShutdownPromise) {
-    setDesktopKeepAwakeActive(false);
+    setDesktopKeepAwakeActive(state, false);
     shellEnvironmentAbort.abort();
     state.backgroundShutdownPromise = Promise.all([
       startShellEnvironmentProbe().catch(() => { }),
@@ -547,7 +522,7 @@ const prepareForQuit = () => {
     }
   }
 
-  setDesktopKeepAwakeActive(false);
+  setDesktopKeepAwakeActive(state, false);
 
   return Promise.all([flushRendererStorage(), shutdownBackgroundServices()]);
 };
@@ -1114,9 +1089,7 @@ const hardenPanelSession = (panelSession) => {
   applyBrowserPanelUserAgent(panelSession, process.versions.electron);
 
   panelSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-    const requestingUrl = details && typeof details === 'object' && 'requestingUrl' in details
-      ? String(details.requestingUrl || '')
-      : '';
+    const requestingUrl = details?.requestingUrl || '';
     const allowed = shouldAllowBrowserPanelPermission({
       permission,
       requestingUrl,
@@ -1445,7 +1418,7 @@ const spawnLocalServer = async () => {
   // so phones/tablets on the same Wi-Fi can reach the app. UI shows a clear
   // warning and persists the flag via /api/config/settings.
   const lanAccessEnabled = settings.desktopLanAccessEnabled === true;
-  setDesktopKeepAwakeActive(settings.desktopKeepAwakeEnabled === true);
+  setDesktopKeepAwakeActive(state, settings.desktopKeepAwakeEnabled === true);
   const desktopUiPassword = typeof settings.desktopUiPassword === 'string' ? settings.desktopUiPassword.trim() : '';
   const lanAccessBlockedByMissingPassword = lanAccessEnabled && !desktopUiPassword;
   const effectiveLanAccessEnabled = lanAccessEnabled && !lanAccessBlockedByMissingPassword;
@@ -4205,7 +4178,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     }
 
     case 'desktop_get_keep_awake': {
-      return readDesktopKeepAwakeStatus();
+      return readDesktopKeepAwakeStatus(state);
     }
 
     case 'desktop_set_keep_awake': {
@@ -4213,7 +4186,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       await mutateSettingsRoot((root) => {
         root.desktopKeepAwakeEnabled = enabled;
       });
-      const active = setDesktopKeepAwakeActive(enabled);
+      const active = setDesktopKeepAwakeActive(state, enabled);
       return { supported: true, enabled, active };
     }
 
@@ -5294,9 +5267,8 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
 
     case 'desktop_set_locale': {
       if (typeof args.locale === 'string') {
-        contextMenuLocale = normalizeMenuLocale(args.locale);
         appMenuLocale = normalizeMenuLocale(args.locale);
-        setContextMenuLocale(args.locale);
+        desktopContextMenu.setLocale(appMenuLocale);
         if (process.platform === 'darwin') {
           applyApplicationMenu();
         }
@@ -5586,121 +5558,19 @@ const buildAutoHiddenMenu = (locale = 'en') => {
   ]);
 };
 
-const { labels: contextMenuLabels, apply: setContextMenuLocale } = createContextMenuLabels();
-let contextMenuLocale = 'en';
-const prependCopyLinkMenuItems = createCopyLinkMenuHook({
+const desktopContextMenu = registerDesktopContextMenu({
   clipboard,
   ClipboardItem,
-  onError: () => log.warn('[context-menu] Failed to copy link to clipboard'),
-});
-
-contextMenu({
-  labels: contextMenuLabels,
-  prepend: (/**
-    * @param {any} defaultActions
-    * @param {any} properties
-    * @param {any} browserWindow
-    * @returns {import('electron').MenuItemConstructorOptions[]}
-    */
-    (defaultActions, properties, browserWindow) => {
-      // `browserWindow` is a WebContents rather than a window when the menu
-      // opens on a webview or a BrowserView; those carry no `.webContents`.
-      const target = 'webContents' in browserWindow ? browserWindow.webContents : browserWindow;
-      return [
-        .../** @type {import('electron').MenuItemConstructorOptions[]} */ (prependCopyLinkMenuItems(defaultActions, properties)),
-        .../** @type {import('electron').MenuItemConstructorOptions[]} */ (createHistoryContextMenuItems(properties, contextMenuLocale, process.platform, action => handleHistoryAction(action, target))),
-      ];
-    }),
+  logCopyError: () => log.warn('[context-menu] Failed to copy link to clipboard'),
+  onHistoryAction: handleHistoryAction,
   showInspectElement: isDev,
-  showSaveImageAs: true,
-  showCopyImage: true,
-  showCopyLink: true,
 });
 
-const loadUrlInsideWebContents = (contents, rawUrl, loadOptions) => {
-  try {
-    const url = new URL(rawUrl);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-    if (contents.isDestroyed()) return false;
-    void contents.loadURL(url.toString(), loadOptions).catch((error) => {
-      log.warn('[webview] failed to load popup URL in place:', error);
-    });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-/**
- * Sign-in popups opened by pages of the user's browser panel. They are app
- * windows to Electron, so the checks that decide whether the app still has a
- * window of its own leave them out, and they close with the window that holds
- * the panel.
- */
-const browserPanelPopups = new WeakSet();
-const isBrowserPanelPopup = (browserWindow) => browserPanelPopups.has(browserWindow);
-
-const BROWSER_PANEL_POPUP_WEB_PREFERENCES = {
-  sandbox: true,
-  contextIsolation: true,
-  nodeIntegration: false,
-};
-
-const openBrowserPanelTab = (contents, { url, background, referrer }) => {
-  const host = contents.hostWebContents;
-  if (!host || host.isDestroyed()) {
-    loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
-    return;
-  }
-  host.send('ohpichamber:emit', {
-    event: 'ohpichamber:browser-panel-open-tab',
-    detail: { webContentsId: contents.id, url, background, referrer },
-  });
-};
-
-const trackBrowserPanelPopup = (contents, popup) => {
-  browserPanelPopups.add(popup);
-  // The popup may open nothing of its own: a page asking for one more window
-  // gets it in place.
-  popup.webContents.setWindowOpenHandler(({ url }) => {
-    loadUrlInsideWebContents(popup.webContents, url);
-    return { action: 'deny' };
-  });
-  const hostWindow = contents.hostWebContents ? BrowserWindow.fromWebContents(contents.hostWebContents) : null;
-  if (!hostWindow) return;
-  const closePopup = () => {
-    if (!popup.isDestroyed()) popup.close();
-  };
-  hostWindow.once('closed', closePopup);
-  popup.once('closed', () => {
-    if (!hostWindow.isDestroyed()) hostWindow.removeListener('closed', closePopup);
-  });
-};
-
-/**
- * Gives a popup the panel's user agent. The popup already runs in the panel's
- * session, but Electron applies that session's user agent to a window.open
- * window only on navigations the app starts (electron/electron#45897): the
- * opener's own navigation sends Electron's default agent, and every later
- * navigation in the popup inherits it. So the first navigation is cancelled
- * before it sends anything and started again from here. A form posted into a
- * new window keeps Electron's agent: starting it again would drop the form.
- */
-const loadBrowserPanelPopupWithPanelUserAgent = (popup, { url, referrer }) => {
-  const contents = popup.webContents;
-  contents.once('will-navigate', (event, navigationUrl) => {
-    if (navigationUrl !== url) return;
-    event.preventDefault();
-    setImmediate(() => {
-      // The page may close its popup before this runs.
-      if (contents.isDestroyed()) return;
-      loadUrlInsideWebContents(contents, url, {
-        userAgent: contents.session.getUserAgent(),
-        httpReferrer: referrer,
-      });
-    });
-  });
-};
+const browserPanelPopups = createBrowserPanelPopups({
+  partition: BROWSER_PANEL_PARTITION,
+  logLoadError: (message, error) => log.warn(message, error),
+});
+const isBrowserPanelPopup = browserPanelPopups.isBrowserPanelPopup;
 
 app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() === 'window') {
@@ -5708,38 +5578,7 @@ app.on('web-contents-created', (_event, contents) => {
     return;
   }
   if (contents.getType() !== 'webview') return;
-
-  const isUserPanelPage = () => contents.session === session.fromPartition(BROWSER_PANEL_PARTITION);
-
-  contents.setWindowOpenHandler(({ url, disposition, postBody, referrer }) => {
-    const target = isUserPanelPage()
-      ? browserPanelWindowOpenTarget({ url, disposition, hasPostBody: Boolean(postBody) })
-      : 'in-place';
-    if (target === 'popup') {
-      const hostWindow = contents.hostWebContents ? BrowserWindow.fromWebContents(contents.hostWebContents) : null;
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          parent: hostWindow ?? undefined,
-          autoHideMenuBar: true,
-          webPreferences: BROWSER_PANEL_POPUP_WEB_PREFERENCES,
-        },
-        // Created here so the window is tied to this request and its form body.
-        createWindow: (options) => {
-          const popup = new BrowserWindow(options);
-          trackBrowserPanelPopup(contents, popup);
-          if (!postBody) loadBrowserPanelPopupWithPanelUserAgent(popup, { url, referrer });
-          return popup.webContents;
-        },
-      };
-    }
-    if (target === 'tab' || target === 'background-tab') {
-      openBrowserPanelTab(contents, { url, background: target === 'background-tab', referrer });
-    } else if (target === 'in-place') {
-      loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
-    }
-    return { action: 'deny' };
-  });
+  browserPanelPopups.attachPopupRouting(contents);
 });
 
 // All desktop_* IPC and dialog:open run with full Electron main privileges

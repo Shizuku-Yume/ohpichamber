@@ -266,7 +266,7 @@ test('settings sanitizer coverage follows its TypeScript owner after relocation'
   files['packages/ui/src/lib/settings/registry.ts'] = `export const SETTINGS_REGISTRY = {
   terminalCloseOnExit: field({scope: 'profile', effect: ['ui'], ui: uiStore('terminalCloseOnExit')}),
 };\n`;
-  const registry = JSON.stringify({fields: {terminalCloseOnExit: {type: 'boolean'}}});
+  const registry = JSON.stringify({ fields: { terminalCloseOnExit: { type: 'boolean' } } });
   const helpers = `export const sanitizeSettingsUpdate = (candidate) => {
   const result = {};
   if (typeof candidate.terminalCloseOnExit === 'boolean') result.terminalCloseOnExit = candidate.terminalCloseOnExit;
@@ -473,6 +473,199 @@ test('a search entry the row template cannot reach is still a gap', () => {
   assert.match(result.output, /\[settings-search\] omp\.bash\.removed/);
 });
 
+test("a row table's settingsItem property values count as stamped anchors", () => {
+  // A settings page that drives rows from one literal table passes the anchor
+  // as a member read (`settingsItem={definition.settingsItem}`). The audit must
+  // collect the values that property takes in the file, or every row the page
+  // renders is reported as a missing anchor.
+  const tableRows = `const ROWS = [
+  { key: 'agentControlToolEnabled', settingsItem: 'sessions.agent-control-tool' },
+];
+export const Tools = () => {
+  const definition = ROWS[0];
+  return <Row settingsItem={definition.settingsItem} />;
+};
+`;
+  const searchItems = `export const SETTINGS_SEARCH_ITEMS = [
+  { id: 'sessions.agent-control-tool', page: 'general' },
+];
+`;
+  const files = {
+    ...baseFiles(),
+    'packages/ui/src/components/ToolsSettings.tsx': tableRows,
+    'packages/ui/src/lib/settings/search.ts': searchItems,
+  };
+  // Upstream stamps the same anchor as a literal; the fork's table-driven row
+  // must read as present, not half-present.
+  files['packages/ui/src/components/ToolsSettings.tsx'] = `export const Tools = () => <Row settingsItem="sessions.agent-control-tool" />;\n`;
+  const fixture = makeFixture(files);
+  fixture.fork('packages/ui/src/components/ToolsSettings.tsx', tableRows);
+  const covered = runGuardrail(fixture);
+  assert.equal(covered.status, 0, covered.output);
+  // And a search entry the table never stamps is still a gap.
+  fixture.fork('packages/ui/src/lib/settings/search.ts', searchItems.replace('agent-control-tool', 'agent-removed-tool'));
+  const missing = runGuardrail(fixture);
+  assert.equal(missing.status, 1, missing.output);
+  assert.match(missing.output, /\[settings-search\] sessions\.agent-removed-tool/);
+});
+
+test('a same-named property on an unrelated object does not hide a missing anchor', () => {
+  // The member read reaches only the entries of the table its receiver is
+  // bound from. An unrelated object in the same file carrying the same
+  // property name is not a row the component renders.
+  const misleading = `interface RowDef { key: string; settingsItem: string }
+const ROWS: readonly RowDef[] = [
+  { key: 'agentScheduleToolEnabled', settingsItem: 'sessions.agent-schedule-tool' },
+];
+const unrelated = { settingsItem: 'sessions.agent-control-tool' };
+const Row = ({ definition }: { definition: RowDef }) => <div data-settings-item={definition.settingsItem} />;
+export const Tools = () => <Row definition={ROWS[0]} />;
+void unrelated;
+`;
+  const searchItems = `export const SETTINGS_SEARCH_ITEMS = [
+  { id: 'sessions.agent-control-tool', page: 'general' },
+  { id: 'sessions.agent-schedule-tool', page: 'general' },
+];
+`;
+  const files = {
+    ...baseFiles(),
+    'packages/ui/src/components/ToolsSettings.tsx': `export const Tools = () => <Row settingsItem="sessions.agent-control-tool" />;\n`,
+    'packages/ui/src/lib/settings/search.ts': searchItems,
+  };
+  const fixture = makeFixture(files);
+  fixture.fork('packages/ui/src/components/ToolsSettings.tsx', misleading);
+  const result = runGuardrail(fixture);
+  assert.equal(result.status, 1, result.output);
+  // The rendered schedule row stays covered; the control row hidden behind an
+  // unrelated object's property must still be a gap.
+  assert.match(result.output, /\[settings-item\] sessions\.agent-control-tool/);
+  assert.doesNotMatch(result.output, /\[settings-item\] sessions\.agent-schedule-tool/);
+});
+
+test('the anchor text inside a string does not hide a missing anchor', () => {
+  const misleading = `interface RowDef { key: string; settingsItem: string }
+const ROWS: readonly RowDef[] = [
+  { key: 'agentScheduleToolEnabled', settingsItem: 'sessions.agent-schedule-tool' },
+];
+const hint = "the removed row used settingsItem: 'sessions.agent-control-tool' here";
+const Row = ({ definition }: { definition: RowDef }) => <div data-settings-item={definition.settingsItem} />;
+export const Tools = () => <Row definition={ROWS[0]} />;
+void hint;
+`;
+  const searchItems = `export const SETTINGS_SEARCH_ITEMS = [
+  { id: 'sessions.agent-control-tool', page: 'general' },
+  { id: 'sessions.agent-schedule-tool', page: 'general' },
+];
+`;
+  const files = {
+    ...baseFiles(),
+    'packages/ui/src/components/ToolsSettings.tsx': `export const Tools = () => <Row settingsItem="sessions.agent-control-tool" />;\n`,
+    'packages/ui/src/lib/settings/search.ts': searchItems,
+  };
+  const fixture = makeFixture(files);
+  fixture.fork('packages/ui/src/components/ToolsSettings.tsx', misleading);
+  const result = runGuardrail(fixture);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /\[settings-item\] sessions\.agent-control-tool/);
+});
+
+test('a declared but never rendered row table does not hide a missing anchor', () => {
+  // A table that exists but no iteration, typed element or lookup renders is
+  // not a rendered row: its anchors must not cover the member read.
+  const misleading = `interface RowDef { key: string; settingsItem: string }
+const ROWS: readonly RowDef[] = [
+  { key: 'agentControlToolEnabled', settingsItem: 'sessions.agent-control-tool' },
+];
+const Row = ({ definition }: { definition: RowDef }) => <div data-settings-item={definition.settingsItem} />;
+export const Tools = () => {
+  const definition = { key: 'fallback', settingsItem: 'sessions.agent-schedule-tool' } as RowDef;
+  return <Row definition={definition} />;
+};
+void ROWS;
+`;
+  const searchItems = `export const SETTINGS_SEARCH_ITEMS = [
+  { id: 'sessions.agent-control-tool', page: 'general' },
+];
+`;
+  const files = {
+    ...baseFiles(),
+    'packages/ui/src/components/ToolsSettings.tsx': `export const Tools = () => <Row settingsItem="sessions.agent-control-tool" />;\n`,
+    'packages/ui/src/lib/settings/search.ts': searchItems,
+  };
+  const fixture = makeFixture(files);
+  fixture.fork('packages/ui/src/components/ToolsSettings.tsx', misleading);
+  const result = runGuardrail(fixture);
+  assert.equal(result.status, 1, result.output);
+  // The read binds to a local object literal, not the declared table: the
+  // control anchor hidden in the unrendered table is still a gap.
+  assert.match(result.output, /\[settings-item\] sessions\.agent-control-tool/);
+});
+
+const LOOKUP_ROWS = (rendered) => `interface RowDef { key: string; settingsItem: string }
+const ROWS: readonly RowDef[] = [
+  { key: 'agentControlToolEnabled', settingsItem: 'sessions.agent-control-tool' },
+  { key: 'agentScheduleToolEnabled', settingsItem: 'sessions.agent-schedule-tool' },
+];
+const Row: React.FC<{ definition: RowDef }> = ({ definition }) => <div data-settings-item={definition.settingsItem} />;
+const rowFor = (key: RowDef['key']): RowDef => {
+  const definition = ROWS.find((candidate) => candidate.key === key);
+  if (!definition) throw new Error(key);
+  return definition;
+};
+export const Tools = () => (
+  <>
+${rendered.map((key) => `    <Row definition={rowFor('${key}')} />`).join('\n')}
+  </>
+);
+`;
+
+const lookupFixture = (rendered) => {
+  const searchItems = `export const SETTINGS_SEARCH_ITEMS = [
+  { id: 'sessions.agent-control-tool', page: 'general' },
+  { id: 'sessions.agent-schedule-tool', page: 'general' },
+];
+`;
+  const fixture = makeFixture({
+    ...baseFiles(),
+    'packages/ui/src/components/ToolsSettings.tsx': `export const Tools = () => <>
+  <Row settingsItem="sessions.agent-control-tool" />
+  <Row settingsItem="sessions.agent-schedule-tool" />
+</>;
+`,
+    'packages/ui/src/lib/settings/search.ts': searchItems,
+  });
+  fixture.fork('packages/ui/src/components/ToolsSettings.tsx', LOOKUP_ROWS(rendered));
+  return runGuardrail(fixture);
+};
+
+test('rows rendered through a keyed lookup factory count as stamped anchors', () => {
+  const result = lookupFixture(['agentControlToolEnabled', 'agentScheduleToolEnabled']);
+  assert.equal(result.status, 0, result.output);
+});
+
+test('a table row no lookup renders is still a missing anchor', () => {
+  const result = lookupFixture(['agentScheduleToolEnabled']);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /\[settings-item\] sessions\.agent-control-tool/);
+  assert.doesNotMatch(result.output, /\[settings-item\] sessions\.agent-schedule-tool/);
+});
+
+test('a table iterated into the row component stamps every entry', () => {
+  const iterated = `const ROWS = [
+  { key: 'agentControlToolEnabled', settingsItem: 'sessions.agent-control-tool' },
+];
+export const Tools = () => <>{ROWS.map((definition) => <div key={definition.key} data-settings-item={definition.settingsItem} />)}</>;
+`;
+  const fixture = makeFixture({
+    ...baseFiles(),
+    'packages/ui/src/components/ToolsSettings.tsx': `export const Tools = () => <Row settingsItem="sessions.agent-control-tool" />;\n`,
+    'packages/ui/src/lib/settings/search.ts': `export const SETTINGS_SEARCH_ITEMS = [\n  { id: 'sessions.agent-control-tool', page: 'general' },\n];\n`,
+  });
+  fixture.fork('packages/ui/src/components/ToolsSettings.tsx', iterated);
+  const result = runGuardrail(fixture);
+  assert.equal(result.status, 0, result.output);
+});
+
 const REGISTRY_UPSTREAM = `export const SETTINGS_REGISTRY = {
   staleMemoryFlag: field({
     scope: 'instance',
@@ -579,7 +772,7 @@ test('sanitizer coverage follows an extracted sibling-module delegate', () => {
   files['packages/ui/src/lib/settings/registry.ts'] = `export const SETTINGS_REGISTRY = {
   terminalCloseOnExit: field({scope: 'profile', effect: ['ui'], ui: uiStore('terminalCloseOnExit')}),
 };\n`;
-  const registry = JSON.stringify({fields: {terminalCloseOnExit: {type: 'boolean'}}});
+  const registry = JSON.stringify({ fields: { terminalCloseOnExit: { type: 'boolean' } } });
   files['packages/web/server/lib/host/settings-registry.json'] = registry;
   files['packages/web/server/lib/host/settings-helpers.js'] = `export const sanitizeSettingsUpdate = (candidate) => {
   const result = {};

@@ -84,12 +84,6 @@ async function readCanonicalSession(sessionId: string, runtimeKey: string, runti
  return session
 }
 
-/**
- * The dependency bag of the runtime an action or reader belongs to. Async
- * actions capture it once at entry so post-await writes cannot land in a
- * replacement runtime's stores; synchronous readers resolve the active
- * provider's bag at call time.
- */
 function actionDeps(): SyncActionDeps | null {
  return getActiveSyncActionDeps()
 }
@@ -117,8 +111,6 @@ export function applyCanonicalMetadataEvent(metadata: SessionMetadataState): voi
  const deps = actionDeps()
  const current = findPublishedSession(actionStores(deps), metadata.sessionId)
  if (!current) {
-  // Events for sessions no store holds are dropped rather than fabricating a
-  // record without its runtime fields.
   return
  }
  const updated = mergeSessionDirectoryMetadata(

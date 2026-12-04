@@ -8,7 +8,7 @@ import { useSessionAutoCleanup } from '@/hooks/useSessionAutoCleanup';
 import { useMergedWorktreeCleanup } from '@/hooks/useMergedWorktreeCleanup';
 import { useWindowControlsOverlayLayout } from '@/hooks/useWindowControlsOverlayLayout';
 import { markSessionViewed } from '@/sync/notification-store';
-import { setExternallyViewedSession } from '@/sync/sync-context';
+import { setExternallyViewedSession } from '@/sync/stream-lifecycle';
 import { useSessionWarmingSync } from '@/sync/session-warming-sync';
 
 const MINI_CHAT_PRESENCE_CHANNEL = 'ohpichamber:mini-chat-presence';

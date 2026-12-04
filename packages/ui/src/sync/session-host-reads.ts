@@ -1,27 +1,22 @@
 import type { CanonicalClient } from "@/api/canonicalClient"
+import { afterDelay } from "@/lib/timing/afterDelay"
 import { installHostSession, installQueue, installSessionMetadata } from "./event-reducer"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import type { State } from "./types"
 
-// Archiving tombstones a session in its directory store; an archived session is still readable.
 export const isArchivedSession = (sessionId: string): boolean => Boolean(useGlobalSessionsStore.getState().entityById.get(sessionId)?.archivedAt)
 
 const HOST_READ_RETRY_DELAYS_MS = [500, 1000, 2000] as const
 
-/**
- * Retry state for one session's independent Host reads. `failures` counts
- * failed read rounds within one snapshot load, so the retry budget stays
- * bounded no matter how the three reads combine their outcomes.
- */
 export type HostReadTracking = {
   failures: number
-  retry?: { timer: ReturnType<typeof setTimeout> }
+  retry?: { cancel: () => void }
 }
 
 export const createHostReadTracking = (): HostReadTracking => ({ failures: 0 })
 
 export const clearHostReadRetry = (tracking: HostReadTracking): void => {
-  if (tracking.retry) clearTimeout(tracking.retry.timer)
+  tracking.retry?.cancel()
   tracking.retry = undefined
   tracking.failures = 0
 }
@@ -36,12 +31,6 @@ const outcome = <T,>(read: Promise<T>): Promise<{ ok: true; value: T } | { ok: f
   () => ({ ok: false as const }),
 )
 
-/**
- * Metadata, queue, and the missing-session list are independent authorities:
- * each read reports its own outcome, a failure never installs empty data, and
- * any failure schedules one bounded backoff round against the same snapshot.
- * `guards` re-verifies generation, runtime, and store identity at fire time.
- */
 export async function loadHostState(
   sessionId: string,
   workspaceId: string,
@@ -62,12 +51,13 @@ export async function loadHostState(
     tracking.failures += 1
     const spent = tracking.failures - 1
     if (!tracking.retry && spent < HOST_READ_RETRY_DELAYS_MS.length) {
-      const timer = setTimeout(() => {
-        if (tracking.retry?.timer === timer) tracking.retry = undefined
-        if (!guards()) return
-        void loadHostState(sessionId, workspaceId, store, client, isCurrent, tracking, guards)
-      }, HOST_READ_RETRY_DELAYS_MS[spent])
-      tracking.retry = { timer }
+      tracking.retry = {
+        cancel: afterDelay(HOST_READ_RETRY_DELAYS_MS[spent], () => {
+          tracking.retry = undefined
+          if (!guards()) return
+          void loadHostState(sessionId, workspaceId, store, client, isCurrent, tracking, guards)
+        }),
+      }
     }
   } else {
     tracking.failures = 0

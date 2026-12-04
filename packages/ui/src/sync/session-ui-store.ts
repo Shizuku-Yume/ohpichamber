@@ -55,7 +55,7 @@ import {
 } from "./session-directory-resolution"
 import { markSessionViewed } from "./notification-store"
 import { releaseKeptUnreadMarks } from "./session-unread"
-import { setActiveSession } from "./sync-context"
+import { setActiveSession } from "./stream-lifecycle"
 import { registerSessionDirectory } from "./sync-refs"
 import { getImperativeSessionMessageLoader } from "./session-message-loader"
 import {

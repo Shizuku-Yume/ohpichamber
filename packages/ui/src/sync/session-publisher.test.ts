@@ -22,9 +22,14 @@ const runtime = (overrides: Partial<RuntimeSession> = {}): RuntimeSession => ({
 })
 
 const session = (overrides: Partial<Session> = {}): Session => {
-  const base = { ...runtime(), metadata: null, metadataRevision: "0", archiveRevision: "0", ...overrides } as Session
-  if ((overrides.metadataRevision ?? "0") !== "0" && overrides.metadata === undefined) base.metadata = {}
-  return base
+  const { metadata, metadataRevision, archiveRevision, ...rest } = overrides
+  const revision = metadataRevision ?? "0"
+  return {
+    ...runtime(rest),
+    metadata: metadata ?? (revision === "0" ? null : {}),
+    metadataRevision: revision,
+    archiveRevision: archiveRevision ?? "0",
+  }
 }
 
 const snapshotFor = (record: Session, headSequence?: string): SessionSnapshot => {
@@ -33,7 +38,7 @@ const snapshotFor = (record: Session, headSequence?: string): SessionSnapshot =>
   return { ...base, session: nextRuntime }
 }
 
-const pinnedMetadata = { isPinned: true, ohpichamber: { pinned: { at: 1000 } } } as never
+const pinnedMetadata: Session["metadata"] = { isPinned: true, ohpichamber: { pinned: { at: 1000 } } }
 
 describe("session publisher", () => {
   let childStores: ChildStoreManager
@@ -46,7 +51,7 @@ describe("session publisher", () => {
     }))
   }
 
-  const originalLocalStorage = (globalThis as { localStorage?: unknown }).localStorage
+  const originalLocalStorage = globalThis.localStorage
 
   const installMemoryStorage = () => {
     const memory = new Map<string, string>()
@@ -64,13 +69,10 @@ describe("session publisher", () => {
   }
 
   beforeEach(() => {
-    // Drain writes the previous test scheduled into throwaway storage before
-    // this test's storage exists, then start empty.
     installMemoryStorage()
     flushPendingSessionWrites()
     installMemoryStorage()
     useGlobalSessionsStore.getState().resetForRuntimeSwitch()
-    useGlobalSessionsStore.setState({ recordEpochBySessionId: new Map() } as never)
     useGlobalSessionsStore.getState().applySnapshot([], [], "idle")
     resetWorkspaceDirectories()
     registerWorkspaceDirectory("workspace-1", "/repo")
@@ -103,10 +105,6 @@ describe("session publisher", () => {
       const row = childStores.getChild(directory)?.getState().session.find((item) => item.sessionId === "session-1")
       expect(row?.metadataRevision).toBe("7")
     }
-    // The snapshot row is runtime-only by contract; metadata lives on the
-    // store-independent rows. What the publish must synchronize is the
-    // runtime frame: here the merged runtime fields are unchanged, so the
-    // snapshot reference is preserved exactly.
     const snapshotRow = childStores.getChild("/repo")?.getState().snapshot["session-1"]?.session
     expect(snapshotRow?.epoch).toBe("epoch-1")
     expect(globalRow).not.toBeUndefined()
@@ -235,9 +233,6 @@ describe("session publisher", () => {
     installRow("/repo", liveChild)
     useGlobalSessionsStore.getState().upsertSession(session({ metadataRevision: "1" }))
 
-    // The pin patch the server confirmed was built from the stale global row
-    // (revision 2); the child store has since moved to revision 9 through
-    // events. Publishing it must not hide the pin the live row carries.
     publishSessionRecord(stores, session({ metadata: pinnedMetadata, metadataRevision: "2" }))
 
     const globalRow = useGlobalSessionsStore.getState().entityById.get("session-1")
@@ -246,8 +241,6 @@ describe("session publisher", () => {
     expect(directory).toBe("/repo")
     const key = directory ? getPinnedSessionKey(getRuntimeKey(), directory, "session-1") : null
     expect(key).not.toBeNull()
-    // The pin contract: whichever record the publisher installs, the live
-    // metadata wins, and the pin survives in it.
     expect(globalRow?.metadata?.isPinned).toBe(true)
     const ids = new Set<string>(key ? [key] : [])
     expect(isSessionPinned(ids, directory, "session-1")).toBe(true)
@@ -264,8 +257,6 @@ describe("session publisher", () => {
   })
 
   test("a publish never resurrects run control into a terminal snapshot", () => {
-    // The snapshot finished its run through live events; a stale discovery row
-    // still showing the run must not write it back into the snapshot copy.
     installRow("/repo", session({ headSequence: "2", runtimeStatus: "idle", activeRunId: null }))
     childStores.getChild("/repo")?.setState((state) =>
       installSessionSnapshot(state, snapshotFor(session({ headSequence: "3", runtimeStatus: "idle", activeRunId: null }))))

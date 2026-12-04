@@ -90,7 +90,7 @@ export const getLegacyPins = (runtimeKey: string): LegacyPin[] => (
   [...readLegacyPins().values()].filter((pin) => pin.runtimeKey === runtimeKey)
 );
 
-export const forgetLegacyPins = (keys: readonly string[]): void => {
+const forgetLegacyPins = (keys: readonly string[]): void => {
   const storage = getDeferredSafeStorage();
   const current = readLegacyPins();
   let changed = false;
@@ -103,11 +103,6 @@ export const forgetLegacyPins = (keys: readonly string[]): void => {
 const migratedRuntimes = new Set<string>();
 const migratingRuntimes = new Set<string>();
 
-/**
- * Pins used to live on each device only. Once per runtime boot, this device's
- * old pins for that server move into session metadata; a pin whose session is
- * gone is dropped, and one that fails to write stays local for the next boot.
- */
 export async function migrateLegacyPins(): Promise<void> {
   const state = useGlobalSessionsStore.getState();
   if (!state.hasLoaded || state.status !== 'ready') return;

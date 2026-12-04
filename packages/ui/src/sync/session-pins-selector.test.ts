@@ -57,11 +57,12 @@ describe('pins follow the newest session record copy', () => {
 
   test('a pin write then a page reload keeps the pin', async () => {
     useGlobalSessionsStore.getState().applySnapshot([session('a', '1', false)], [], 'ready');
+    const metadata: SessionMetadata = { isPinned: true, ohpichamber: { pinned: { at: Date.now() } } };
     spyOn(canonicalClient, 'getSessionMetadata').mockResolvedValue({ sessionId: 'a', revision: '1', metadata: null });
     spyOn(canonicalClient, 'patchSessionMetadata').mockImplementation(async (id) => ({
       sessionId: id,
       revision: '2',
-      metadata: { isPinned: true, ohpichamber: { pinned: { at: Date.now() } } } as unknown as SessionMetadata,
+      metadata,
     }));
 
     await toggleSessionPin({ directory: '/repo', sessionId: 'a' });
@@ -79,10 +80,11 @@ describe('pins follow the newest session record copy', () => {
     if (!key) throw new Error('missing key');
     storage.setItem('oc.sessions.pinned.v2', JSON.stringify({ version: 2, sessions: { [key]: 1 } }));
 
+    const metadata: SessionMetadata = { isPinned: true, ohpichamber: { pinned: { at: Date.now() } } };
     const patch = spyOn(canonicalClient, 'patchSessionMetadata').mockImplementation(async (id) => ({
       sessionId: id,
       revision: '2',
-      metadata: { isPinned: true, ohpichamber: { pinned: { at: Date.now() } } } as unknown as SessionMetadata,
+      metadata,
     }));
     spyOn(canonicalClient, 'getSessionMetadata').mockResolvedValue({ sessionId: 'a', revision: '1', metadata: null });
 

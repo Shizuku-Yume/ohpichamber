@@ -1,9 +1,10 @@
+import type { QueuedContextPart } from '@/stores/messageQueueHydration';
 import { describe, expect, test } from 'bun:test';
 
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import { CONTEXT_METADATA_KEY, contextPayloadFromDraft, readContextPart } from '@/lib/messages/contextParts';
-import type { QueuedContextPart, QueuedMessage } from '@/stores/messageQueueStore';
+import type { QueuedMessage } from '@/stores/messageQueueStore';
 import {
     buildComposerContext,
     buildOutgoingMessage,

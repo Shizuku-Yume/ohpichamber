@@ -8,13 +8,6 @@ export type OptimisticAddInput = { sessionId: string; directory?: string | null;
 export type OptimisticRemoveInput = { sessionId: string; directory?: string | null; messageId: string }
 export type OptimisticConfirmInput = OptimisticRemoveInput
 
-/**
- * Dependencies an action or reader needs from the SyncProvider that was
- * active when the work started. One bag exists per mounted provider instance;
- * the token distinguishes providers sharing a runtimeKey across remounts
- * (including same-key switches and A→B→A endpoint hops), so a captured bag
- * can never be mistaken for its replacement.
- */
 export type SyncActionDeps = {
   readonly token: object
   readonly runtimeKey: string
@@ -72,12 +65,6 @@ function lookupActive(): SyncActionDeps | null {
   return deps
 }
 
-/**
- * A captured bag is current only while its runtimeKey is the active endpoint
- * and the bag is still the registered instance for that key. Anything weaker
- * lets a callback surviving an A→B→A switch write into the replacement
- * provider's stores.
- */
 export function isActiveSyncDeps(deps: SyncActionDeps): boolean {
   return deps.runtimeKey === getRuntimeKey() && depsByRuntimeKey.get(deps.runtimeKey) === deps
 }
@@ -90,22 +77,16 @@ export function registerSyncActionDeps(deps: SyncActionDeps): () => void {
   }
 }
 
-/** Active provider's bag, or null before the provider mounts / after it unmounts. */
 export function getActiveSyncActionDeps(): SyncActionDeps | null {
   return lookupActive()
 }
 
-/** Active provider's bag, throwing when no provider is mounted for this runtime. */
 export function requireSyncActionDeps(): SyncActionDeps {
   const deps = lookupActive()
   if (!deps) throw new Error("ChildStoreManager not initialized for this runtime — is SyncProvider mounted?")
   return deps
 }
 
-/**
- * Test hook: installs a bag as the active runtime's deps without mounting a
- * provider. Returns a release that restores the previous binding.
- */
 export function installSyncActionDepsForTests(deps: SyncActionDeps): () => void {
   return registerSyncActionDeps(deps)
 }

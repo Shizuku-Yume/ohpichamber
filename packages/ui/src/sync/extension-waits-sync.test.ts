@@ -1,19 +1,25 @@
-import { afterEach, beforeEach, describe, expect, jest, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test';
+import * as ohpichamberEvents from '@/lib/ohpichamberEvents';
 import { configureRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolver } from '@/lib/runtime-url';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
-let emit: (event: unknown) => void = () => { };
-mock.module('@/lib/ohpichamberEvents', () => ({
-  subscribeOhpichamberEvents: (listener: (event: unknown) => void) => {
-    emit = listener;
-    return () => { emit = () => { }; };
-  },
-}));
+type Listener = Parameters<typeof ohpichamberEvents.subscribeOhpichamberEvents>[0];
+type ListenedEvent = Parameters<Listener>[0];
+type WaitsUpdatedEvent = Extract<ListenedEvent, { type: 'ohpichamber:extension-waits.updated' }>;
 
-// The seed reads the full session surface; the hydrate outcome must not depend on it.
-mock.module('./host-session-status-seed', () => ({
-  seedGlobalSessionStatusFromHost: () => Promise.resolve(),
-}));
+let emit: (event: WaitsUpdatedEvent) => void = () => { };
+let emitStreamReady: (connectionId: string | null) => void = () => { };
+
+const captureEvents: typeof ohpichamberEvents.subscribeOhpichamberEvents = (listener) => {
+  emit = (event) => listener(event);
+  emitStreamReady = (connectionId) => listener({ type: 'event-stream-ready', connectionId });
+  return () => {
+    emit = () => { };
+    emitStreamReady = () => { };
+  };
+};
+
+spyOn(ohpichamberEvents, 'subscribeOhpichamberEvents').mockImplementation(captureEvents);
 
 import {
   resetExtensionWaitsForRuntimeSwitch,
@@ -130,7 +136,7 @@ describe('subscribeExtensionWaitsSync', () => {
     expect(useExtensionWaitsStore.getState().bySession.size).toBe(1);
 
     answer = () => Response.json({ error: 'busy' }, { status: 503 });
-    emit({ type: 'event-stream-ready', connectionId: 'conn-2' });
+    emitStreamReady('conn-2');
     await flushMicrotasks();
     await advance(500);
     await advance(1000);
@@ -139,7 +145,7 @@ describe('subscribeExtensionWaitsSync', () => {
     expect(useExtensionWaitsStore.getState().bySession.get('ses_a')?.map((entry) => entry.status)).toEqual(['waiting']);
 
     answer = () => Response.json({ revision: 2, waits: [wait('ses_a'), wait('ses_b')] });
-    emit({ type: 'event-stream-ready', connectionId: 'conn-3' });
+    emitStreamReady('conn-3');
     await flushMicrotasks();
     expect(useExtensionWaitsStore.getState().status).toBe('ready');
     expect(useExtensionWaitsStore.getState().bySession.get('ses_b')?.map((entry) => entry.status)).toEqual(['waiting']);
@@ -157,8 +163,8 @@ describe('subscribeExtensionWaitsSync', () => {
   test('concurrent hydrate triggers share one in-flight fetch', async () => {
     answer = () => Response.json({ revision: 1, waits: [] });
     subscribe();
-    emit({ type: 'event-stream-ready', connectionId: 'conn-2' });
-    emit({ type: 'event-stream-ready', connectionId: 'conn-3' });
+    emitStreamReady('conn-2');
+    emitStreamReady('conn-3');
     await flushMicrotasks();
     expect(fetchCalls).toBe(1);
     expect(useExtensionWaitsStore.getState().status).toBe('ready');

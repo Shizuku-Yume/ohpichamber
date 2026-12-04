@@ -6,13 +6,6 @@ import { getActiveSyncActionDeps, requireSyncActionDeps, type SyncActionDeps } f
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { useSubagentsStore } from "@/stores/useSubagentsStore"
 
-/**
- * Session reads outside React resolve the mounted provider's dependency bag
- * for the active runtime. A bag is replaced wholesale when its provider
- * unmounts — nothing here survives into a replacement runtime's stores.
- */
-
-/** Remember explicit session routing before directory discovery catches up. */
 export function registerSessionDirectory(sessionId: string, directory: string) {
   if (!sessionId || !directory) return
   getActiveSyncActionDeps()?.sessionDirectories.set(sessionId, directory)
@@ -30,21 +23,6 @@ export function getDirectoryState(directory?: string): State | undefined {
   return deps.childStores.getState(dir)
 }
 
-/**
- * Re-read initialized directories' canonical environments after a settings
- * write moved a fact they all derive: the model catalog carries
- * `planRoleAvailable`, which reads `modelRoles.plan`, and the composer disables
- * Plan from that value.
- *
- * `modelRoles` is one record in the shared agent directory, so a write changes
- * `planRoleAvailable` for every workspace. The Settings page names its own
- * directory, which is not necessarily the one a composer reads — a session in
- * a managed-chat or another project's directory kept the pre-write catalog, and
- * Plan stayed disabled while every catalog the settings page could see said the
- * role existed. Invalidating the fact therefore means re-running the bootstrap
- * lane for every directory the client has initialized; the lane owns the read,
- * so this asks for a forced run instead of fetching catalogs beside it.
- */
 export function refreshDirectoryCatalogs(): void {
   const deps = getActiveSyncActionDeps()
   if (!deps) return
@@ -53,7 +31,6 @@ export function refreshDirectoryCatalogs(): void {
   }
 }
 
-/** Read sessions from current directory's child store */
 export function getSyncSessions(directory?: string): State["session"] {
   return getDirectoryState(directory)?.session ?? []
 }
@@ -70,7 +47,6 @@ export function getSyncMessageSlices(): Array<readonly [string, State["message"]
   return Array.from(deps.childStores.children, ([directory, store]) => [directory, store.getState().message] as const)
 }
 
-/** Read sessions across all initialized child stores */
 export function getAllSyncSessions(): State["session"] {
   return Array.from(getAllSyncSessionMap().values())
 }
@@ -117,19 +93,16 @@ export function getSyncSessionDirectory(sessionId: string): string | null {
   return deps.sessionDirectories.get(sessionId) ?? deps.cachedSessionDirectoryById.get(sessionId) ?? null
 }
 
-/** Read messages for a session from current directory's child store */
 export function getSyncMessages(sessionId: string, directory?: string): State["message"][string] {
   return getDirectoryState(directory)?.message[sessionId] ?? []
 }
 
-/** Read renderability of a session snapshot from current directory's child store */
 export function getSyncSessionMaterializationStatus(sessionId: string, directory?: string): SessionMaterializationStatus {
   const state = getDirectoryState(directory)
   if (!state) return { hasMessages: false, renderable: false, missingPartMessageIDs: [] }
   return getSessionMaterializationStatus(state, sessionId)
 }
 
-/** Read parts for a message from current directory's child store */
 export function getSyncParts(messageId: string, directory?: string): Part[] {
   const messages = getDirectoryState(directory)?.message
   if (!messages) return []

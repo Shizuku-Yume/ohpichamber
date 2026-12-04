@@ -4,18 +4,15 @@ export const HYDRATE_RETRY_DELAYS_MS = [500, 1000, 2000] as const;
 
 type HydrateEpisode = { retriesLeft: number; live: boolean };
 
-/**
- * Bounded backoff retry driver for hydrate-once snapshot reads. Each trigger
- * (subscribe, stream reconnect, failed mutation recovery) opens an episode
- * with a fresh retry budget, sharing a read only while it is still pending
- * because the snapshot is authoritative whenever it is read. An episode ended
- * by unsubscribe or runtime switch is inert: its continuations can neither
- * publish status nor reschedule, and they do not block the next episode.
- */
+type HydrateRetrier = {
+  runEpisode: (isCurrent: () => boolean) => void;
+  endEpisodes: () => void;
+};
+
 export const createHydrateRetrier = (
   read: () => Promise<void>,
   setStatus: (status: 'loading' | 'ready' | 'error') => void,
-): { runEpisode: (isCurrent: () => boolean) => void; endEpisodes: () => void } => {
+): HydrateRetrier => {
   let cancelPending: (() => void) | null = null;
   let currentEpisode: HydrateEpisode | null = null;
   let inFlight: Promise<void> | null = null;

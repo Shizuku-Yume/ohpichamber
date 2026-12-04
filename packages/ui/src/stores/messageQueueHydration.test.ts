@@ -28,7 +28,7 @@ const locateSession = (directory: string) => {
 }
 const { createMessageQueueTarget, getMessageQueueKey, useMessageQueueStore } = await import("./messageQueueStore")
 
-const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } })
+const json = (value: { items: QueueState[]; revision: string; errors: unknown[] }, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } })
 
 const target = createMessageQueueTarget("session-1", "/repo", "runtime-a")!
 const key = getMessageQueueKey(target)

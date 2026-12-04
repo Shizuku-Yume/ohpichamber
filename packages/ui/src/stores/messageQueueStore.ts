@@ -36,14 +36,6 @@ import {
     type QueuedMessageInput,
     type QueuedMessageSendConfig,
 } from './messageQueueHydration';
-export type {
-    MessageQueueHydrationStatus,
-    MessageQueueTarget,
-    QueuedContextPart,
-    QueuedMessageGoal,
-    QueuedMessageInput,
-    QueuedMessageSendConfig,
-} from './messageQueueHydration';
 const encodeAttachmentFile = async (file: Blob): Promise<string> => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let binary = '';
@@ -420,7 +412,6 @@ interface MessageQueueState {
     quarantinedLegacyMessages: Record<string, QueuedMessage[]>;
     followUpBehavior: FollowUpBehavior;
     sendingIds: Record<string, string[]>;
-    /** Hydration lifecycle of the server-owned projection; never persisted, never cleared by failures. */
     status: MessageQueueHydrationStatus;
 }
 

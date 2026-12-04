@@ -134,7 +134,6 @@ describe('git route problem contract', () => {
 
   it('answers an unexpected service throw inside a git route as OPERATION_FAILED problem+json without the raw message', async () => {
     const directory = createRepository();
-    const corruption = 'stash reflog corruption secret-detail';
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => { });
     try {
       const response = await request(appWith())

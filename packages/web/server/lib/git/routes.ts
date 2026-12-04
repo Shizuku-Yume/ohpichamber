@@ -13,7 +13,6 @@ import { parsePublicGitIdentityProfile, toPublicGitIdentityProfile } from './ide
 import { WorktreeCreationError, createWorktreeCreation, hasClientContributorAuthority } from './worktree-creation.js';
 import type { Application, NextFunction, Request, Response } from '../shared/http-contracts.js';
 import type { JsonObject as ContractJsonObject, JsonValue as ContractJsonValue } from '@ohpichamber/agent-contract';
-import type { JsonValue } from '../shared/json-values.js';
 import type { registerSourceControlRoutes } from '../source-control/routes.js';
 import type { createBindingService } from '../source-control/binding-service.js';
 import type { ContributorProvenance, createContributorProvenanceStore } from './contributor-provenance-storage.js';

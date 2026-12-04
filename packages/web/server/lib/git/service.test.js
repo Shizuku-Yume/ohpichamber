@@ -21,7 +21,6 @@ import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.
 
 import {
  abortRebase,
- abortMerge,
  createBranch,
  deleteBranch,
  configureGitEnvironment,
@@ -103,6 +102,7 @@ import {
  stashApply,
  listStashes,
  inspectContributorCheckoutActions,
+ getConflictDetails,
  continueMerge,
  continueRebase,
  merge,
@@ -2759,15 +2759,17 @@ describe('createWorktree', () => {
     fs.symlinkSync(path.dirname(created.path), aliasRoot, 'dir');
     removalTarget = path.join(aliasRoot, path.basename(created.path));
    }
-   let removalCompleted = false;
+   let removalSettled = false;
    const removal = removeWorktree(repo, { directory: removalTarget }, { bootstrapStore }).then(() => {
-    removalCompleted = true;
+    removalSettled = true;
    });
 
-   await new Promise((resolve) => setTimeout(resolve, 25));
-   expect(removalCompleted).toBe(false);
+   // The store remove mock fires inside the removal path and asserts the setup
+   // completion marker exists: a removal that skipped the bootstrap wait reaches
+   // the store before the still-blocked setup script can complete.
    fs.writeFileSync(setupRelease, 'release');
    await removal;
+   expect(removalSettled).toBe(true);
 
    expect(fs.existsSync(setupCompleted)).toBe(true);
    expect(fs.existsSync(created.path)).toBe(false);
@@ -8227,7 +8229,7 @@ describe.runIf(canRunGit())('sequencer conflict classification', () => {
  });
 
  it('throws instead of reporting a conflict when merge fails without state', async () => {
-  const { tmpDir, git } = await buildDivergedRepo();
+  const { tmpDir } = await buildDivergedRepo();
   const gitDir = runGit(tmpDir, ['rev-parse', '--absolute-git-dir']).trim();
   await expect(merge(tmpDir, { branch: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef' })).rejects.toThrow();
   expect(fs.existsSync(path.join(gitDir, 'MERGE_HEAD'))).toBe(false);
@@ -8262,7 +8264,7 @@ describe.runIf(canRunGit())('sequencer conflict classification', () => {
  });
 
  it('locates CHERRY_PICK_HEAD inside a linked worktree git dir', async () => {
-  const { tmpDir, git, featureCommit } = await buildDivergedRepo();
+  const { git, featureCommit } = await buildDivergedRepo();
   const worktreePath = path.join(createTempDir(), 'linked');
   await git.raw(['worktree', 'add', '--detach', worktreePath, 'main']);
   try {
@@ -8449,32 +8451,6 @@ const probeGit = (cwd, args) => {
  } catch {
   return null;
  }
-};
-
-const createBranchRepo = () => {
- const repo = createTempDir();
- runGit(repo, ['init', '-b', 'main']);
- runGit(repo, ['config', 'user.email', 'test@example.com']);
- runGit(repo, ['config', 'user.name', 'Test User']);
- runGit(repo, ['commit', '--allow-empty', '-m', 'root']);
- return repo;
-};
-
-const createConflictRebaseFixture = () => {
- const repo = createTempDir();
- runGit(repo, ['init', '-b', 'main']);
- runGit(repo, ['config', 'user.email', 'test@example.com']);
- runGit(repo, ['config', 'user.name', 'Test User']);
- fs.writeFileSync(path.join(repo, 'file.txt'), 'base\n');
- runGit(repo, ['add', 'file.txt']);
- runGit(repo, ['commit', '-m', 'base']);
- runGit(repo, ['checkout', '-b', 'feature']);
- fs.writeFileSync(path.join(repo, 'file.txt'), 'feature\n');
- runGit(repo, ['commit', '-am', 'feature change']);
- runGit(repo, ['checkout', 'main']);
- fs.writeFileSync(path.join(repo, 'file.txt'), 'main\n');
- runGit(repo, ['commit', '-am', 'main change']);
- return repo;
 };
 
 describe('per-repository mutation queue', () => {

@@ -29,16 +29,18 @@ import { resolveWorktreeDirectory } from './worktree-directory.js';
 
 import { normalizeGitOutputPath } from './output-path.js';
 import { resolveSequencerFailure } from './conflict-classification.js';
+import { canonicalPath, createGitMutationQueueRunner, normalizeDirectoryPath, toCanonicalRepositoryDirectoryKey, toRepositoryDirectoryKey } from './mutation-queue.js';
+import { parseGitErrorText } from '../shared/git-error-text.js';
 
 import { overlayEnvironment } from '../environment/variables.js';
 import { DIRECTORY_UNREACHABLE, directoryReachability, directoryUnreachableError } from '../directory-reachability/index.js';
-import { assertLinkedRepositoryReachable, assertPathReachable, assertRepositoryReachable, directoryExists, execFileAsync, realpathOf } from './reachable-disk.js';
+import { assertLinkedRepositoryReachable, assertPathReachable, assertRepositoryReachable, directoryExists, execFileAsync } from './reachable-disk.js';
 import { GIT_LAUNCH_DIRECTORY, gitArgsIn, launchesFrom } from './git-launch.js';
 import { readWorktreeTopologyFingerprint } from './worktree-fingerprint.js';
 import { createWorktreeRegistry } from './worktree-registry.js';
 import { killProcessTree as killSharedProcessTree } from '../shared/kill-process-tree.js';
 
-import { primaryWorktreeRootFromGitDir, unsupportedRepositoryRootReason } from './repository-root.js';
+import { primaryWorktreeRootFromGitDir, resolveGitRepositoryRoot, unsupportedRepositoryRootReason } from './repository-root.js';
 import { createRemoteRefRefresher } from './refresh-remote-ref.js';
 import { parseRemoteBranchRef } from './existing-branch-refs.js';
 import { resolveSshAuthSock } from './ssh-auth-sock.js';
@@ -93,9 +95,6 @@ const SIMPLE_GIT_UNSAFE_BINARY_WARNING = 'Invalid value supplied for custom bina
 
 const REMOTE_EXISTENCE_CACHE_TTL_MS = 30_000;
 
-const gitRepositoryMutationQueues = new Map<string, Promise<unknown>>();
-
-
 const WORKTREE_BOOTSTRAP_PENDING = 'pending';
 
 const WORKTREE_BOOTSTRAP_READY = 'ready';
@@ -129,29 +128,6 @@ const WORKTREE_INDEX_LOCK_RETRY_DELAY_MS = 250;
 const WORKTREE_INDEX_LOCK_STALE_DELAY_MS = 750;
 
 const WORKTREE_COMMAND_OUTPUT_MAX_CHARS = 20 * 1024 * 1024;
-
-const toRepositoryDirectoryKey = (directory: string) => {
-  const normalized = normalizeDirectoryPath(directory);
-  if (!normalized) {
-    return '';
-  }
-  return path.resolve(normalized);
-};
-
-const canonicalPath = async (input: string) => {
-  const absolutePath = path.resolve(input);
-  const realPath = await realpathOf(absolutePath).catch(() => absolutePath);
-  const normalized = path.normalize(realPath);
-  return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
-};
-
-const toCanonicalRepositoryDirectoryKey = async (directory: string) => {
-  const key = toRepositoryDirectoryKey(directory);
-  if (!key) {
-    return '';
-  }
-  return canonicalPath(key);
-};
 
 const createWorktreeBootstrapState = <ErrorValue, Hydration, ErrorCode>(status: string, phase: string, error: ErrorValue | null = null, hydration?: Hydration, errorCode?: ErrorCode) => {
   const safeError = isString(error)
@@ -587,26 +563,6 @@ const createGit = async (directory: string, { stallTimeoutMs, optionalLocks = tr
 
 const createGitForGlobalConfig = async () => createGit(os.homedir());
 
-const normalizeDirectoryPath = <Value>(value: Value) => {
-  if (!isString(value)) {
-    return value;
-  }
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return trimmed;
-  }
-
-  if (trimmed === '~') {
-    return os.homedir();
-  }
-
-  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) {
-    return path.join(os.homedir(), trimmed.slice(2));
-  }
-
-  return trimmed;
-};
-
 const normalizePath = <Value>(value: Value) => {
   const normalized = normalizeDirectoryPath(value);
   if (!isString(normalized)) {
@@ -615,40 +571,7 @@ const normalizePath = <Value>(value: Value) => {
   return normalized.replace(/\\/g, '/');
 };
 
-const enqueueGitRepositoryMutation = <Result>(key: string, task: () => Promise<Result>) => {
-  const previous = gitRepositoryMutationQueues.get(key) || Promise.resolve();
-  const current = previous.catch(() => { }).then(task);
-  const tail = current.catch(() => { });
-  gitRepositoryMutationQueues.set(key, tail);
-  const clearWhenSettled = () => {
-    if (gitRepositoryMutationQueues.get(key) === tail) {
-      gitRepositoryMutationQueues.delete(key);
-    }
-  };
-  void current.then(clearWhenSettled, clearWhenSettled);
-  return current;
-};
-
-const withGitRepositoryMutationQueue = async <Result>(directory: string, task: () => Promise<Result>) => {
-  let key = toRepositoryDirectoryKey(directory);
-  let isRepository = false;
-  try {
-    const directoryPath = normalizeDirectoryPath(directory);
-    if (directoryPath) {
-      const git = await createGit(directoryPath);
-      const repoRoot = await resolveGitRepositoryRoot(directoryPath, git);
-      key = await canonicalPath(repoRoot);
-      isRepository = true;
-    }
-  } catch {
-    void 0;
-  }
-  if (!key || !isRepository) {
-    return task();
-  }
-
-  return enqueueGitRepositoryMutation(key, task);
-};
+const withGitRepositoryMutationQueue = createGitMutationQueueRunner({ createGit });
 
 const normalizeFilePathList = <Paths>(paths: Paths) => Array.from(new Set<string>(
   (Array.isArray(paths) ? paths : [paths])
@@ -675,14 +598,6 @@ const isInsideOrSameDirectory = (root: string, target: string) => {
 };
 
 const toRepositoryRoot = (directoryPath: string, topLevel: string) => {
-  const normalizedTopLevel = normalizeGitOutputPath(topLevel.trim());
-  return path.isAbsolute(normalizedTopLevel)
-    ? path.resolve(normalizedTopLevel)
-    : path.resolve(directoryPath, normalizedTopLevel);
-};
-
-const resolveGitRepositoryRoot = async (directoryPath: string, git: SimpleGit) => {
-  const topLevel = await git.raw(['rev-parse', '--show-toplevel']);
   const normalizedTopLevel = normalizeGitOutputPath(topLevel.trim());
   return path.isAbsolute(normalizedTopLevel)
     ? path.resolve(normalizedTopLevel)
@@ -1012,23 +927,6 @@ const hasBootstrapStateFields = (value: unknown): value is {
   status?: unknown; phase?: unknown; error?: unknown; updatedAt?: unknown; hydration?: unknown;
 } => value !== null && value !== undefined;
 
-const parseGitErrorText = <Failure>(error: Failure) => {
-  const rawStderr = errorField(error, 'stderr');
-  const rawStdout = errorField(error, 'stdout');
-  const rawMessage = errorField(error, 'message');
-  const stderr = isString(rawStderr) ? rawStderr : '';
-  const stdout = isString(rawStdout) ? rawStdout : '';
-  const message = isString(rawMessage) ? rawMessage : '';
-  const fallback = !message && error != null ? String(error) : '';
-  const chunks = [stderr, stdout, message, fallback]
-    .map((chunk) => String(chunk || '').trim())
-    .filter(Boolean);
-  return chunks
-    .filter((chunk, index) => !chunks.some((other, otherIndex) => otherIndex !== index && other.length > chunk.length && other.includes(chunk)))
-    .join('\n')
-    .trim();
-};
-
 const parseAheadBehindCounts = (value: string) => {
   const [aheadRaw, behindRaw] = String(value || '').trim().split(/\s+/);
   const ahead = parseInt(String(aheadRaw), 10);
@@ -1121,7 +1019,7 @@ const getRemoteBranchComparison = async (git: SimpleGit, remoteName: string, bra
 
 const isNotGitRepositoryError = <Failure>(error: Failure) => {
   const text = parseGitErrorText(error);
-  return /not a git repository/i.test(text);
+  return text !== null && /not a git repository/i.test(text);
 };
 
 const isMissingDirectoryError = <Failure>(error: Failure) => {
@@ -1130,10 +1028,10 @@ const isMissingDirectoryError = <Failure>(error: Failure) => {
     return true;
   }
   const text = parseGitErrorText(error);
-  return /directory that does not exist|does not exist|no such file or directory/i.test(text);
+  return text !== null && /directory that does not exist|does not exist|no such file or directory/i.test(text);
 };
 
-const asAbsentOnFsMiss = <Value>(absent: Value) => (error: unknown) => {
+const asAbsentOnFsMiss = <Value>(absent: Value) => <Failure>(error: Failure) => {
   if (errorField(error, 'code') === 'ENOENT' || errorField(error, 'code') === 'ENOTDIR') {
     return absent;
   }
@@ -1171,7 +1069,7 @@ const runGitCommand = async (cwd: string, args: string[], { env: envOverride, ti
       exitCode: isInteger(code) ? code : null,
       stdout: String(errorField(error, 'stdout') || ''),
       stderr: String(errorField(error, 'stderr') || ''),
-      message: parseGitErrorText(error),
+      message: parseGitErrorText(error) ?? '',
       timedOut: errorField(error, 'killed') === true,
       spawnFailed: code === 'ENOENT' || code === 'EACCES',
     };
@@ -1903,11 +1801,11 @@ const runWorktreeStartCommand = async (directory: string, command: string | unde
       signal?.removeEventListener('abort', cancel);
       resolve({ ...result, ...output });
     };
-    child.once('error', (error) => finish({ success: false, message: parseGitErrorText(error) }));
+    child.once('error', (error) => finish({ success: false, message: parseGitErrorText(error) ?? '' }));
     child.once('close', (code) => {
       if (stopReason) finish({ success: false, message: stopReason });
       else if (code === 0) finish({ success: true });
-      else finish({ success: false, message: parseGitErrorText({ ...output, message: `Command failed: ${text}\n${output.stderr}` }) });
+      else finish({ success: false, message: parseGitErrorText({ ...output, message: `Command failed: ${text}\n${output.stderr}` }) ?? '' });
     });
   });
 };
@@ -3790,9 +3688,7 @@ export async function revertFile(directory: string, filePath: string, options: {
     const { absolutePath, repoPath } = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot);
     const git = await createGit(repoRoot);
 
-    const listing = await git.raw(['ls-files', '-z', '--', repoPath]).catch((error: unknown) => {
-      // A failed probe is not proof the path is untracked: deleting the file through the
-      // untracked branch on a probe failure would silently destroy tracked content.
+    const listing = await git.raw(['ls-files', '-z', '--', repoPath]).catch((error) => {
       throw new Error('Failed to inspect the index before reverting', { cause: error });
     });
     const isTracked = String(listing || '').split('\0').some((entry) => entry.trim().length > 0);
@@ -3944,7 +3840,7 @@ export async function applyHunk(directory: string, filePath: string, options: { 
       try {
         await git.raw(['apply', ...flags, '--check', tmpPath]);
       } catch (checkError) {
-        const text = parseGitErrorText(checkError);
+        const text = parseGitErrorText(checkError) ?? '';
         throw new Error(
           text
             ? `Hunk no longer applies — refresh and try again.\n${text}`
@@ -4091,7 +3987,7 @@ export async function stageFiles<Paths>(directory: string, paths: Paths) {
     }))));
     validateRepositoryFilePaths(repoRoot, repoPaths);
     await git.raw(['add', '--', ...repoPaths]).catch(async (error) => {
-      const gitErrorText = parseGitErrorText(error);
+      const gitErrorText = parseGitErrorText(error) ?? '';
       const isPathspecError = gitErrorText.includes('pathspec') && gitErrorText.includes('did not match any files');
       if (!isPathspecError) {
         throw error;
@@ -4099,7 +3995,7 @@ export async function stageFiles<Paths>(directory: string, paths: Paths) {
 
       for (const repoPath of repoPaths) {
         await git.raw(['add', '--', repoPath]).catch((perPathError) => {
-          const perPathText = parseGitErrorText(perPathError);
+          const perPathText = parseGitErrorText(perPathError) ?? '';
           const perPathIsPathspecError =
             perPathText.includes('pathspec') && perPathText.includes('did not match any files');
           if (!perPathIsPathspecError) {
@@ -4317,7 +4213,7 @@ export async function commit(directory: string, message: string, options: Commit
       try {
         result = await git.commit(message, commitArgs);
       } catch (error) {
-        const gitErrorText = parseGitErrorText(error);
+        const gitErrorText = parseGitErrorText(error) ?? '';
         const isPathspecError = gitErrorText.includes('pathspec') && gitErrorText.includes('did not match any files');
         if (!isPathspecError || !commitArgs || commitArgs.length === 0) {
           throw error;

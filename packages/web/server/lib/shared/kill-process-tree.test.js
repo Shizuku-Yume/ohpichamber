@@ -19,7 +19,7 @@ const waitForExit = (pid) => new Promise((resolve, reject) => {
       reject(new Error(`pid ${pid} still alive after 10s`));
       return;
     }
-    setTimeout(probe, 15);
+    setImmediate(probe);
   };
   probe();
 });

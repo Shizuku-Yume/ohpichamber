@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import type { SimpleGit } from 'simple-git';
 import { normalizeGitOutputPath } from './output-path.js';
+import { parseGitErrorText } from '../shared/git-error-text.js';
 
 const fsp = fs.promises;
 
@@ -12,12 +13,12 @@ export type SequencerFailureResolution =
   | { outcome: 'error' }
   | { outcome: 'inconclusive' };
 
-const SEQUENCER_STATE_FILES: Record<SequencerOperation, readonly string[]> = {
+const SEQUENCER_STATE_FILES = {
   'cherry-pick': ['CHERRY_PICK_HEAD'],
   revert: ['REVERT_HEAD'],
   merge: ['MERGE_HEAD'],
   rebase: ['rebase-merge', 'rebase-apply'],
-};
+} as const satisfies Record<SequencerOperation, readonly string[]>;
 
 const resolveGitInternalPath = async (repoRoot: string, git: SimpleGit, gitPath: string) => {
   const resolved = await git.raw(['rev-parse', '--git-path', gitPath]);
@@ -32,21 +33,8 @@ const operationStateExists = async (repoRoot: string, git: SimpleGit, operation:
   return false;
 };
 
-const errorTextOf = (error: unknown) => {
-  let stderr = '';
-  let stdout = '';
-  let message = '';
-  if (error !== null && typeof error === 'object') {
-    if ('stderr' in error && typeof error.stderr === 'string') stderr = error.stderr;
-    if ('stdout' in error && typeof error.stdout === 'string') stdout = error.stdout;
-    if ('message' in error && typeof error.message === 'string') message = error.message;
-  }
-  const fallback = !message && error != null ? String(error) : '';
-  return [stderr, stdout, message, fallback].filter(Boolean).join('\n').toLowerCase();
-};
-
-const messageLooksLikeSequencerConflict = (error: unknown) => {
-  const text = errorTextOf(error);
+const messageLooksLikeSequencerConflict = (errorText: string) => {
+  const text = errorText.toLowerCase();
   return text.includes('conflict')
     || text.includes('could not apply')
     || text.includes('patch does not apply')
@@ -68,14 +56,14 @@ const readConflictedFiles = async (git: SimpleGit) => {
   return String(listing || '').split('\0').map((line) => line.trim()).filter(Boolean);
 };
 
-export const resolveSequencerFailure = async (
+export const resolveSequencerFailure = async <Failure>(
   git: SimpleGit,
   repoRoot: string,
   operation: SequencerOperation,
-  error: unknown,
+  error: Failure,
   headBefore?: string | null,
 ): Promise<SequencerFailureResolution> => {
-  const messageSaysConflict = messageLooksLikeSequencerConflict(error);
+  const messageSaysConflict = messageLooksLikeSequencerConflict(parseGitErrorText(error) ?? '');
   let stateProbeFailed = false;
   let state = false;
   try {

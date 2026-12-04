@@ -13,7 +13,7 @@ import {
 import type { ServiceScheduleEntry } from 'ohpichamber-sdk';
 import type { GuestRecord } from './contracts.js';
 import type { GuestServiceRequest } from './service.js';
-import { hasErrorCode } from './input-guards.js';
+import { hasErrorCode } from '../shared/guards.js';
 
 
 const CHECK_INTERVAL_MS = 15_000;

@@ -1,5 +1,4 @@
-import { isPlainObject } from '../shared/guards.js';
-import { isGitString as isString, gitCredentialErrorFields, hasGitCredentialErrorCode, credentialDependency } from './input-guards.js';
+import { errorFieldsOf, hasErrorCodeIn, isPlainObject, isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -16,7 +15,13 @@ import type {
   CredentialResolverOptions, CredentialProcessControls, SshInspectionOptions, SshPassphrases, SshSnapshotOptions,
 } from './credential-contracts.js';
 
-const errorCode = <Failure>(value: Failure) => gitCredentialErrorFields(value)?.code;
+export const credentialDependency = <Value>(value: Value | null | undefined, member: string): Value => {
+  if (value === undefined || value === null) {
+    throw new TypeError(`Cannot read properties of ${String(value)} (reading '${member}')`);
+  }
+  return value;
+};
+const errorCode = <Failure>(value: Failure) => errorFieldsOf(value)?.code;
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 const occupied = <Value>(value: Value | undefined | null): Value => {
   if (value === undefined || value === null) throw new TypeError('Git credential invariant is missing');
@@ -295,7 +300,7 @@ export const snapshotSshPrivateKey = async ({
     requestedStats = identity;
   } catch (error) {
     privateKey?.fill(0);
-    if (hasGitCredentialErrorCode(error, ['SSH_KEY_CHANGED', 'SSH_KEY_NOT_PRIVATE', 'SSH_KEY_INSECURE_PERMISSIONS'])) throw error;
+    if (hasErrorCodeIn(error, ['SSH_KEY_CHANGED', 'SSH_KEY_NOT_PRIVATE', 'SSH_KEY_INSECURE_PERMISSIONS'])) throw error;
     throw Object.assign(new Error('Managed SSH key is unavailable'), { code: 'SSH_KEY_UNREADABLE' });
   } finally {
     await sourceHandle?.close().catch(() => { });
@@ -347,7 +352,7 @@ export const snapshotSshPrivateKey = async ({
     try {
       publicKey = (await execute('ssh-keygen', ['-y', '-P', '', '-f', snapshotPath], { deadline, controls })).stdout;
     } catch (error) {
-      if (!passphrase || hasGitCredentialErrorCode(error, ['EACCES', 'EPERM', 'ENOENT'])) throw error;
+      if (!passphrase || hasErrorCodeIn(error, ['EACCES', 'EPERM', 'ENOENT'])) throw error;
       const windows = process.platform === 'win32';
       const windowsRoot = process.env.SystemRoot || 'C:\\Windows';
       const helperPath = `${snapshotPath}.askpass${windows ? '.ps1' : ''}`;
@@ -374,7 +379,7 @@ export const snapshotSshPrivateKey = async ({
     fingerprintOutput = (await execute('ssh-keygen', ['-lf', '-', '-E', 'sha256'], { input: publicKey, deadline, controls })).stdout;
   } catch (error) {
     if (!await cleanup()) throw new Error('Managed SSH key cleanup failed');
-    if (hasGitCredentialErrorCode(error, ['EACCES', 'EPERM', 'ENOENT'])) {
+    if (hasErrorCodeIn(error, ['EACCES', 'EPERM', 'ENOENT'])) {
       throw new Error('Managed SSH key verification is unavailable', { cause: error });
     }
     throw Object.assign(new Error('Managed SSH key is encrypted or unverifiable'), { code: 'SSH_KEY_UNVERIFIABLE' });

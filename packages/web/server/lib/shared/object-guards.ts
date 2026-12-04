@@ -43,3 +43,43 @@ export function isNonNullObject(value: unknown): value is Record<string, unknown
 export const isPresent = <Value>(value: Value): value is NonNullable<Value> => Boolean(value);
 
 export const hasProperties = <Value>(value: Value): value is Value & Readonly<Record<string, unknown>> => value != null;
+
+export const isTagString = (value: unknown): value is string => Object.prototype.toString.call(value) === '[object String]';
+
+export const isSafeInteger = (value: unknown): value is number => Number.isSafeInteger(value);
+
+export const isFiniteNumber = (value: unknown): value is number => Number.isFinite(value);
+
+export const hasErrorCode = (value: unknown): value is { code: unknown } => value !== null
+  && (typeof value === 'object' || typeof value === 'function')
+  && 'code' in value;
+
+export const hasStringCode = (value: unknown): value is { code: string } =>
+  hasErrorCode(value) && typeof value.code === 'string';
+
+export const hasNumericCode = (value: unknown): value is { code: string | number } =>
+  hasErrorCode(value) && (typeof value.code === 'string' || typeof value.code === 'number');
+
+export const hasErrorMessage = (value: unknown): value is { message: unknown } => value !== null
+  && (typeof value === 'object' || typeof value === 'function')
+  && 'message' in value;
+
+export const hasErrorName = (value: unknown): value is { name: unknown } => value !== null
+  && (typeof value === 'object' || typeof value === 'function')
+  && 'name' in value;
+
+export const hasStatusCode = (value: unknown): value is { statusCode: unknown } => value !== null
+  && (typeof value === 'object' || typeof value === 'function')
+  && 'statusCode' in value;
+
+export const isJsonObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+export const isJsonContainer = (value: unknown): value is Record<string, unknown> | unknown[] => Boolean(value) && typeof value === 'object';
+
+export const errorFieldsOf = <Value>(value: Value): { code?: unknown; managedSshRecordCommitted?: unknown } | undefined =>
+  // SAFETY: the unchecked widening is the point of this helper — callers probe
+  // error-shaped fields off arbitrary caught values through optional chaining.
+  value !== null && value !== undefined ? value as { code?: unknown; managedSshRecordCommitted?: unknown } : undefined;
+
+export const hasErrorCodeIn = (value: unknown, codes: readonly string[]): value is { code: string } =>
+  hasStringCode(value) && codes.some((candidate) => candidate === value.code);

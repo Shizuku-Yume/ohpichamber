@@ -663,6 +663,7 @@ runtime-constructor	createInsideSpaceTaskNaming	## 2026-12-03 - Isolated spaces 
 runtime-constructor	createSpaceArchive	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
 runtime-constructor	createSpacesHost	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
 runtime-constructor	createSwitchController	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the upstream space machinery has no fork owner and is never constructed.
+runtime-constructor	createGitReadCacheTtlMs	OMP packages/web/server/lib/fs/exec-command.ts	The fork dropped the TTL-cached git-read layer entirely: fs routes run git reads through runCommandInDirectory per request and /api/fs/exec always executes the user command against the live repository, so there is no cache constructor left to call.
 settings-item	general.isolated-spaces	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
 settings-search	general.isolated-spaces	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.
 settings-item	general.isolated-spaces-idle-stop	## 2026-12-03 - Isolated spaces are deleted	Isolated spaces are deleted end to end; the setting has no owner and no UI surface.

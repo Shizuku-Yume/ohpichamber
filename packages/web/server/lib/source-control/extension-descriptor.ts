@@ -1,4 +1,4 @@
-import { isSourceControlString as isString } from './input-guards.js';
+import { isTagString } from '../shared/guards.js';
 import { normalizeOriginInstance } from './origin-instance.js';
 import { builtInDefaultHosts } from './provider-descriptors.js';
 import { extensionProviderId } from './provider-id.js';
@@ -20,7 +20,7 @@ const invalidContribution = (guestId: string, reason: string) => new Error(`Sour
 const escapeLiteral = (segment: string) => segment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const templateSource = (template: string, fail: (reason: string) => never) => {
-  if (!isString(template) || !template.startsWith('/') || template.length > TEMPLATE_MAX) fail('URL template must be a path');
+  if (!isTagString(template) || !template.startsWith('/') || template.length > TEMPLATE_MAX) fail('URL template must be a path');
   const seen: string[] = [];
   let source = '';
   for (const segment of template.split('/').slice(1)) {

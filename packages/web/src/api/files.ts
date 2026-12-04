@@ -4,14 +4,20 @@ import type {
   FileSearchResult,
   FilesAPI,
 } from '@ohpichamber/ui/lib/api/types';
+import { z } from 'zod';
 import {
   FilesystemError,
   parseFilesystemErrorReason,
-  type FilesystemErrorReason,
 } from '@ohpichamber/ui/lib/api/files-errors';
 import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
 import { hostFilesystem } from '@ohpichamber/ui/lib/host-filesystem';
 import { shareFileFromNativeApp } from '@ohpichamber/ui/lib/nativeFileShare';
+import { readHostError } from '@ohpichamber/ui/lib/hostProblem';
+
+const mutationMaxBytesSchema = z.number().int().positive();
+
+const mutationMaxBytes = (value: unknown): number | undefined =>
+  typeof value === 'number' && mutationMaxBytesSchema.safeParse(value).success ? value : undefined;
 
 const normalizePath = (path: string): string => path.replace(/\\/g, '/');
 
@@ -37,9 +43,6 @@ type WebDirectoryListResponse = {
 type WebFileMutationResponse = {
   success?: boolean;
   path?: string;
-  error?: string;
-  reason?: FilesystemErrorReason;
-  maxBytes?: number;
 };
 
 const toDirectoryListResult = (fallbackDirectory: string, payload: WebDirectoryListResponse): DirectoryListResult => {
@@ -90,17 +93,11 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText })) as {
-        error?: string;
-        reason?: unknown;
-      };
-      throw new FilesystemError(
-        error.error || 'Failed to list directory',
-        {
-          reason: parseFilesystemErrorReason(error.reason),
-          status: response.status,
-        },
-      );
+      const hostError = await readHostError(response);
+      throw new FilesystemError(hostError.message, {
+        reason: parseFilesystemErrorReason(hostError.reason),
+        status: hostError.status,
+      });
     }
 
     const result = (await response.json()) as WebDirectoryListResponse;
@@ -129,8 +126,7 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText }));
-      throw new Error((error as { error?: string }).error || 'Failed to create directory');
+      throw await readHostError(response);
     }
 
     const result = await response.json();
@@ -155,8 +151,7 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText }));
-      throw new Error((error as { error?: string }).error || 'Failed to stat file');
+      throw await readHostError(response);
     }
 
     const result = await response.json().catch(() => ({}));
@@ -187,8 +182,7 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText }));
-      throw new Error((error as { error?: string }).error || 'Failed to read file');
+      throw await readHostError(response);
     }
 
     const content = await response.text();
@@ -206,8 +200,7 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText }));
-      throw new Error((error as { error?: string }).error || 'Failed to write file');
+      throw await readHostError(response);
     }
 
     const result = await response.json().catch(() => ({}));
@@ -233,11 +226,11 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     });
 
     if (!response.ok) {
-      const error: WebFileMutationResponse = await response.json().catch(() => ({ error: response.statusText }));
-      throw new FilesystemError(error.error || 'Failed to upload file', {
-        reason: parseFilesystemErrorReason(error.reason),
-        status: response.status,
-        maxBytes: error.maxBytes,
+      const hostError = await readHostError(response);
+      throw new FilesystemError(hostError.message, {
+        reason: parseFilesystemErrorReason(hostError.reason),
+        status: hostError.status,
+        maxBytes: mutationMaxBytes(hostError.problem.details?.maxBytes),
       });
     }
 
@@ -259,8 +252,7 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText }));
-      throw new Error((error as { error?: string }).error || 'Failed to delete file');
+      throw await readHostError(response);
     }
 
     const result = await response.json().catch(() => ({}));
@@ -277,10 +269,10 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     });
 
     if (!response.ok) {
-      const error: WebFileMutationResponse = await response.json().catch(() => ({ error: response.statusText }));
-      throw new FilesystemError(error.error || 'Failed to rename file', {
-        reason: parseFilesystemErrorReason(error.reason),
-        status: response.status,
+      const hostError = await readHostError(response);
+      throw new FilesystemError(hostError.message, {
+        reason: parseFilesystemErrorReason(hostError.reason),
+        status: hostError.status,
       });
     }
 
@@ -301,8 +293,7 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText }));
-      throw new Error((error as { error?: string }).error || 'Failed to reveal path');
+      throw await readHostError(response);
     }
 
     const result = await response.json().catch(() => ({}));

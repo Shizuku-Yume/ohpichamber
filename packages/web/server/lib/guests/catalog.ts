@@ -17,8 +17,7 @@ import { resolveOpenCodePluginFolder } from './opencode-plugin.js';
 import { toPublicLinks } from './links.js';
 import type { AttachMode, GuestCapability } from 'ohpichamber-sdk';
 import type { GuestPackage, GuestRecord } from './contracts.js';
-import { hasErrorMessage } from './input-guards.js';
-import { isString } from '../shared/guards.js';
+import { hasErrorMessage, isString } from '../shared/guards.js';
 
 const rawPluginManifestSchema = z.object({
   ohpichamber: z.object({ contributes: z.object({ opencodePlugin: z.string().optional() }).optional() }).optional(),

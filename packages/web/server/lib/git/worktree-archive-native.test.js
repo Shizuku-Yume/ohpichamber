@@ -116,7 +116,17 @@ it('archives and restores real native sessions through the registered Host Git r
     loseDeleteReply = true;
     const lost = await request(app).delete('/api/git/worktrees/archives').query({ directory: project }).send({ id: 'native-delete' });
     expect(lost.status).toBeGreaterThanOrEqual(400);
-    expect(lost.body.error).toContain('Simulated lost native delete response');
+    expect(lost.status).toBe(500);
+    expect(lost.body).toEqual({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 500,
+      detail: 'The worktree archive could not be deleted.',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+    });
+    // The simulated transport failure names no client: raw error text never leaves the host.
+    expect(JSON.stringify(lost.body)).not.toContain('Simulated lost native delete response');
     expect(refused.map((response) => response.status)).toEqual([409, 409, 409, 409, 409]);
     expect(await store.getSession(deletedSession.sessionId)).not.toBeNull();
     expect(await store.getWorktreeArchive({ hostProjectId: 'host-project', archiveId: 'native-delete' })).not.toBeNull();

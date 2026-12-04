@@ -1,10 +1,11 @@
+import { isTagString } from '../shared/guards.js';
 const PROVIDER_ID = /^[a-z][a-z0-9-]{0,31}$/;
 
 export type ProviderId = string;
 
 const RESERVED_PROVIDER_IDS = Object.freeze(['guest', 'link', 'external', 'repository']);
 
-export const isProviderId = (value: unknown): value is ProviderId => string(value)
+export const isProviderId = (value: unknown): value is ProviderId => isTagString(value)
   && PROVIDER_ID.test(value);
 
 export const isReservedProviderId = (value: string) => RESERVED_PROVIDER_IDS.includes(value);
@@ -26,6 +27,5 @@ export function extensionProviderId(guestId: string) {
   return isProviderId(id) ? id : null;
 }
 
-export const isProviderUsername = (value: unknown): value is string => string(value)
+export const isProviderUsername = (value: unknown): value is string => isTagString(value)
   && /^[\x20-\x39\x3b-\x7e]{1,256}$/.test(value) && value.trim() === value;
-import { isSourceControlString as string } from './input-guards.js';

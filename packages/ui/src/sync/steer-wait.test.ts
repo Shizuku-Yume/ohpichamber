@@ -11,8 +11,8 @@ import { applyDirectoryEvent } from "./event-reducer"
 import { useConfigStore } from "@/stores/useConfigStore"
 import { nativeClient, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { SessionMessageLoader, setImperativeSessionMessageLoader } from "./session-message-loader"
-import { setSyncRefs } from "./sync-refs"
-import { restoreQueuedSteers, sendMessage, setActionRefs, setOptimisticRefs, resetRestoredSteerWatchesForTests } from "./session-actions"
+import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from "./sync-runtime-registry"
+import { restoreQueuedSteers, sendMessage, resetRestoredSteerWatchesForTests } from "./session-actions"
 import { resetSendReconciliationForTests, setSendReconciliationTestClock } from "./send-reconciliation"
 import { clearSteerWait, registerSteerWait, setSteerWaitClockForTests, steerWaitsForSession, useSteerWaitStore } from "./steer-wait-store"
 
@@ -22,6 +22,8 @@ const directory = "/native/steer-wait"
 let manager: ChildStoreManager
 let loader: SessionMessageLoader | null
 
+let testDeps: SyncActionDeps
+let releaseActionDeps: (() => void) | null
 const promptRequest: PromptRequest = {
     input: { text: "Steer this way", attachments: [], context: [] },
     options: { providerId: "provider-a", modelId: "model-a", agentId: null, variant: null, reasoningEffort: null },
@@ -51,11 +53,9 @@ function useOptimisticLoader(): void {
     })
     loader = optimisticLoader
     setImperativeSessionMessageLoader(optimisticLoader)
-    setOptimisticRefs(
-        (input) => optimisticLoader.optimisticAdd({ ...input, directory: input.directory || directory }),
-        (input) => optimisticLoader.optimisticRemove({ ...input, directory: input.directory || directory }),
-        (input) => optimisticLoader.optimisticConfirm({ ...input, directory: input.directory || directory }),
-    )
+    testDeps.optimisticAdd = (input) => optimisticLoader.optimisticAdd({ ...input, directory: input.directory || directory })
+    testDeps.optimisticRemove = (input) => optimisticLoader.optimisticRemove({ ...input, directory: input.directory || directory })
+    testDeps.optimisticConfirm = (input) => optimisticLoader.optimisticConfirm({ ...input, directory: input.directory || directory })
 }
 
 function steerTurn(messageId: string) {
@@ -80,8 +80,9 @@ beforeEach(() => {
     spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected network request"))
     manager = new ChildStoreManager()
     loader = null
-    setActionRefs(manager, () => directory)
-    setSyncRefs(manager, directory)
+    testDeps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => directory })
+    testDeps.defaultDirectory = directory
+    releaseActionDeps = installSyncActionDepsForTests(testDeps)
     setImperativeSessionMessageLoader(null)
     setSteerWaitClockForTests(() => Date.now())
     resetRestoredSteerWatchesForTests()
@@ -90,11 +91,15 @@ beforeEach(() => {
 afterEach(() => {
     resetRestoredSteerWatchesForTests()
     setSteerWaitClockForTests(null)
-    setOptimisticRefs(() => { }, () => { }, () => { })
+    testDeps.optimisticAdd = null
+    testDeps.optimisticRemove = null
+    testDeps.optimisticConfirm = null
     resetSendReconciliationForTests()
     setImperativeSessionMessageLoader(null)
     useSteerWaitStore.setState({ records: new Map() })
     loader?.dispose()
+    releaseActionDeps?.()
+    releaseActionDeps = null
     manager.disposeAll()
     mock.restore()
     resetWorkspaceDirectories()

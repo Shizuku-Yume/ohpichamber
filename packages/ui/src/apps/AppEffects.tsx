@@ -7,10 +7,8 @@ import { useMessageQueueHoldSync } from '@/hooks/useMessageQueueHoldSync';
 import { useSessionAutoCleanup } from '@/hooks/useSessionAutoCleanup';
 import { useMergedWorktreeCleanup } from '@/hooks/useMergedWorktreeCleanup';
 import { useWindowControlsOverlayLayout } from '@/hooks/useWindowControlsOverlayLayout';
-import { setOptimisticRefs } from '@/sync/session-actions';
 import { markSessionViewed } from '@/sync/notification-store';
 import { setExternallyViewedSession } from '@/sync/sync-context';
-import { useSync } from '@/sync/use-sync';
 import { useSessionWarmingSync } from '@/sync/session-warming-sync';
 
 const MINI_CHAT_PRESENCE_CHANNEL = 'ohpichamber:mini-chat-presence';
@@ -20,26 +18,6 @@ type MiniChatPresenceMessage = {
   sessionId?: string;
   directory?: string;
   viewed?: boolean;
-};
-
-const SyncOptimisticBridge: React.FC = () => {
-  const sync = useSync();
-  const addRef = React.useRef(sync.optimistic.add);
-  const removeRef = React.useRef(sync.optimistic.remove);
-  const confirmRef = React.useRef(sync.optimistic.confirm);
-  addRef.current = sync.optimistic.add;
-  removeRef.current = sync.optimistic.remove;
-  confirmRef.current = sync.optimistic.confirm;
-
-  React.useEffect(() => {
-    setOptimisticRefs(
-      (input) => addRef.current(input),
-      (input) => removeRef.current(input),
-      (input) => confirmRef.current(input),
-    );
-  }, []);
-
-  return null;
 };
 
 const MiniChatPresenceBridge: React.FC = () => {
@@ -75,7 +53,7 @@ export function SyncRuntimeEffects({ backgroundWorkEnabled }: {
   useSessionWarmingSync();
   useSettingsFileSync();
 
-  return <SyncOptimisticBridge />;
+  return null;
 }
 
 export function SyncAppEffects({ backgroundWorkEnabled }: {

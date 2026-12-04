@@ -13,8 +13,8 @@ import { useAuthSessionStore } from '@/lib/runtime-auth-expiry';
 import { useCommandsStore } from '@/stores/useCommandsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { ChildStoreManager } from '@/sync/child-store';
-import { setActionRefs } from '@/sync/session-actions';
-import { setSyncRefs } from '@/sync/sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from '@/sync/sync-runtime-registry';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
@@ -118,6 +118,8 @@ describe('useComposerSubmission control command draft retention', () => {
     let infoToasts: string[];
     let errorToasts: string[];
     let manager: ChildStoreManager | null = null;
+    let testDeps: SyncActionDeps | null = null;
+    let releaseActionDeps: (() => void) | null = null;
     const originalUI = useSessionUIStore.getState();
     const originalGlobal = useGlobalSessionsStore.getState();
     const previousGlobals = new Map<string, PropertyDescriptor | undefined>();
@@ -307,6 +309,8 @@ describe('useComposerSubmission control command draft retention', () => {
     afterEach(async () => {
         await act(async () => { root.unmount(); });
         host.remove();
+        releaseActionDeps?.();
+        releaseActionDeps = null;
         manager?.disposeAll();
         manager = null;
         resetWorkspaceDirectories();
@@ -441,8 +445,10 @@ describe('useComposerSubmission control command draft retention', () => {
         const store = manager.ensureChild('/repo', { bootstrap: false });
         store.setState({ session: [sourceSession] });
         useGlobalSessionsStore.getState().upsertSessions([sourceSession]);
-        setActionRefs(manager, () => '/repo');
-        setSyncRefs(manager, '/repo');
+        testDeps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => '/repo' });
+        testDeps.defaultDirectory = '/repo';
+        releaseActionDeps?.();
+        releaseActionDeps = installSyncActionDepsForTests(testDeps);
         spy(useSessionUIStore.getState(), 'setCurrentSession', (sessionId, hint) => {
             useSessionUIStore.setState({ currentSessionId: sessionId, currentSessionDirectory: hint ?? null });
         });

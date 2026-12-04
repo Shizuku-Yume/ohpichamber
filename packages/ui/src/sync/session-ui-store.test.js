@@ -15,8 +15,8 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
 import { ChildStoreManager } from './child-store';
-import { setSyncRefs } from './sync-refs';
-import { AmbiguousSendAdoptedError, setActionRefs, setOptimisticRefs } from './session-actions';
+import { AmbiguousSendAdoptedError } from './session-actions';
+import { createSyncActionDeps, installSyncActionDepsForTests } from './sync-runtime-registry';
 import { useSessionWorktreeStore } from './session-worktree-store';
 import { routeMessage, useSessionUIStore } from './session-ui-store';
 import { resetSendReconciliationForTests, setSendReconciliationTestClock } from './send-reconciliation';
@@ -33,6 +33,8 @@ const originalCommands = useCommandsStore.getState();
 const originalProjects = useProjectsStore.getState();
 const originalDirectory = useDirectoryStore.getState();
 let manager;
+let testDeps;
+let releaseActionDeps;
 let restorers = [];
 let resolvedDirectories = [];
 let runCalls = [];
@@ -102,8 +104,9 @@ beforeEach(async () => {
   }));
   await ensureChatsRootDirectory();
   manager = new ChildStoreManager();
-  setSyncRefs(manager, '/repo');
-  setActionRefs(manager, () => '/repo');
+  testDeps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => '/repo' });
+  testDeps.defaultDirectory = '/repo';
+  releaseActionDeps = installSyncActionDepsForTests(testDeps);
   resetWorkspaceDirectories();
   useGlobalSessionsStore.getState().resetForRuntimeSwitch();
   useSessionWorktreeStore.setState({ attachments: new Map() });
@@ -149,7 +152,11 @@ beforeEach(async () => {
 afterEach(() => {
   resetSendReconciliationForTests();
   manager.disposeAll();
-  setOptimisticRefs(() => { }, () => { }, () => { });
+  testDeps.optimisticAdd = null;
+  testDeps.optimisticRemove = null;
+  testDeps.optimisticConfirm = null;
+  releaseActionDeps?.();
+  releaseActionDeps = null;
   for (const restore of restorers.splice(0).reverse()) restore();
   globalThis.fetch = originalFetch;
   useSkillsStore.setState(originalSkills);
@@ -1406,7 +1413,9 @@ describe('native UI submit lifecycle', () => {
     expect(runCalls).toEqual([]);
   });
   test('an adopted ambiguous draft send does not restore the draft shell', async () => {
-    setOptimisticRefs(() => { }, () => { }, () => { });
+    testDeps.optimisticAdd = () => { };
+    testDeps.optimisticRemove = () => { };
+    testDeps.optimisticConfirm = () => { };
     const draft = { draftId: 42, open: true, target: 'project', directoryOverride: '/alpha', preserveDirectoryOverride: true };
     useSessionUIStore.setState({ currentSessionId: null, newSessionDraft: draft });
     stub(canonicalClient, 'createSession', async () => ({ session: hostSession('materialized-chat-session', 'workspace-a') }));
@@ -1435,17 +1444,16 @@ describe('native UI submit lifecycle', () => {
 
   test('a new chat renders the user bubble before POST /sessions resolves', async () => {
     const optimisticMessages = new Map();
-    setOptimisticRefs(
-      (input) => {
-        const list = optimisticMessages.get(input.sessionId) ?? [];
-        list.push(input.message);
-        optimisticMessages.set(input.sessionId, list);
-      },
-      (input) => {
-        const list = optimisticMessages.get(input.sessionId) ?? [];
-        optimisticMessages.set(input.sessionId, list.filter(m => m.messageId !== input.messageId));
-      },
-    );
+    testDeps.optimisticAdd = (input) => {
+      const list = optimisticMessages.get(input.sessionId) ?? [];
+      list.push(input.message);
+      optimisticMessages.set(input.sessionId, list);
+    };
+    testDeps.optimisticRemove = (input) => {
+      const list = optimisticMessages.get(input.sessionId) ?? [];
+      optimisticMessages.set(input.sessionId, list.filter(m => m.messageId !== input.messageId));
+    };
+    testDeps.optimisticConfirm = null;
 
     const draft = { draftId: 42, open: true, target: 'project', directoryOverride: '/alpha', preserveDirectoryOverride: true };
     useSessionUIStore.setState({ currentSessionId: null, newSessionDraft: draft });

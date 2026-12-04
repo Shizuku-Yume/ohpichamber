@@ -15,7 +15,7 @@ import {
 import { createInputHistoryIdentity, createInputHistorySubmission, useInputHistoryStore } from './useInputHistoryStore';
 import { createDeferredSafeJSONStorage } from './utils/safeStorage';
 import type { AttachedFile } from './types/sessionTypes';
-import { contextPartMetadataSchema, type ContextPartMetadata } from '@/lib/messages/contextParts';
+import { contextPartMetadataSchema } from '@/lib/messages/contextParts';
 import { updateDesktopSettings } from '@/lib/persistence';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { runtimeFetch, type RuntimeFetchOptions } from '@/lib/runtime-fetch';
@@ -27,6 +27,23 @@ import { prepareAttachmentsHeldForSend } from '@/sync/held-attachments';
 import { withOriginalAttachment } from './messageQueueAttachments';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from './useGlobalSessionsStore';
 import { subscribeWorkspaceDirectories } from './globalSessions';
+import {
+    startHydrateEpisode,
+    type MessageQueueHydrationStatus,
+    type MessageQueueTarget,
+    type QueuedContextPart,
+    type QueuedMessageGoal,
+    type QueuedMessageInput,
+    type QueuedMessageSendConfig,
+} from './messageQueueHydration';
+export type {
+    MessageQueueHydrationStatus,
+    MessageQueueTarget,
+    QueuedContextPart,
+    QueuedMessageGoal,
+    QueuedMessageInput,
+    QueuedMessageSendConfig,
+} from './messageQueueHydration';
 const encodeAttachmentFile = async (file: Blob): Promise<string> => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let binary = '';
@@ -142,34 +159,8 @@ const normalizeFollowUpBehavior = (
     return DEFAULT_FOLLOW_UP_BEHAVIOR;
 };
 
-export interface QueuedMessageSendConfig {
-    providerID: string;
-    modelID: string;
-    agent?: string;
-    variant?: string;
-    reasoningEffort?: string;
-}
 
-export interface QueuedMessageGoal {
-    objective?: string;
-    tokenBudget: number | null;
-}
 
-export type QueuedContextPart =
-    | {
-        kind: 'context';
-        text: string;
-        metadata: ContextPartMetadata;
-        instructions?: string;
-    }
-    | {
-        kind: 'instruction';
-        text: string;
-    }
-    | {
-        kind: 'synthetic';
-        text: string;
-    };
 
 export interface QueuedMessage {
     id: string;
@@ -192,21 +183,7 @@ export type TakeQueuedItemResult =
     | { status: 'refused' }
     | { status: 'missing' };
 
-interface QueuedMessageInput {
-    content: string;
-    text?: string;
-    agentMention?: string;
-    attachments?: AttachedFile[];
-    context?: QueuedContextPart[];
-    sendConfig?: QueuedMessageSendConfig;
-    goal?: QueuedMessageGoal;
-}
 
-export type MessageQueueTarget = {
-    runtimeKey: string;
-    directory: string;
-    sessionId: string;
-};
 
 const MAX_QUEUE_TARGETS = 50;
 const MAX_MESSAGES_PER_QUEUE = 20;
@@ -443,6 +420,8 @@ interface MessageQueueState {
     quarantinedLegacyMessages: Record<string, QueuedMessage[]>;
     followUpBehavior: FollowUpBehavior;
     sendingIds: Record<string, string[]>;
+    /** Hydration lifecycle of the server-owned projection; never persisted, never cleared by failures. */
+    status: MessageQueueHydrationStatus;
 }
 
 interface MessageQueueActions {
@@ -562,8 +541,49 @@ export const useMessageQueueStore = create<MessageQueueStore>()(
     devtools(
         persist(
             (set, get) => {
-                let hydration: { runtimeKey: string; promise: Promise<void> } | null = null;
+                let hydration: { runtimeKey: string; promise: Promise<void>; interruptBackoff: () => void } | null = null;
                 let resyncRequested = false;
+                const interruptEpisodeBackoff = () => {
+                    if (hydration?.runtimeKey === getRuntimeKey()) hydration.interruptBackoff();
+                };
+                const readAndApplySnapshot = async (isCurrent: () => boolean, runtimeKey: string): Promise<void> => {
+                    const snapshot = await readQueueSnapshot(AbortSignal.timeout(15_000));
+                    if (!isCurrent()) return;
+                    serverOwnedRuntimeKeys.add(runtimeKey);
+                    applyQueueSnapshot(snapshot, runtimeKey);
+                };
+                const legacyMigrationFor = (runtimeKey: string): LegacyQueueMigration => {
+                    const existing = legacyMigrations.get(runtimeKey);
+                    if (existing) return existing;
+                    const items = Object.entries(get().queuedMessages).flatMap(([key, queue]) => {
+                        const target = parseMessageQueueKey(key);
+                        if (!target || target.runtimeKey !== runtimeKey) return [];
+                        return queue.map((message) => ({ target, message }));
+                    });
+                    const migration: LegacyQueueMigration = { items, pending: null };
+                    legacyMigrations.set(runtimeKey, migration);
+                    return migration;
+                };
+                const migrateLegacyFor = (isCurrent: () => boolean, runtimeKey: string): Promise<void> => (async () => {
+                    const migration = legacyMigrationFor(runtimeKey);
+                    while (migration.pending || migration.items.length > 0) {
+                        if (!isCurrent()) return;
+                        if (migration.pending) {
+                            await migration.pending;
+                            continue;
+                        }
+                        const next = migration.items.shift();
+                        if (!next?.message.sendConfig) continue;
+                        const { target, message } = next;
+                        const upload = get().addToQueue(target, message).catch((error) => {
+                            console.warn('[queue] failed to migrate a locally queued message to the server:', error);
+                        });
+                        migration.pending = upload;
+                        const owner = migration;
+                        void upload.then(() => { if (owner.pending === upload) owner.pending = null; });
+                        await upload;
+                    }
+                })();
                 const applyServerSession = (
                     queueState: QueueState,
                     _revisionInput?: number | string,
@@ -673,6 +693,7 @@ export const useMessageQueueStore = create<MessageQueueStore>()(
                     quarantinedLegacyMessages: {},
                     followUpBehavior: DEFAULT_FOLLOW_UP_BEHAVIOR,
                     sendingIds: {},
+                    status: 'idle',
 
                     addToQueue: async (target, message) => {
                         if (!message.sendConfig?.providerID || !message.sendConfig?.modelID) {
@@ -954,60 +975,30 @@ export const useMessageQueueStore = create<MessageQueueStore>()(
                         if (hydration?.runtimeKey === runtimeKey) return hydration.promise;
                         const generation = ++hydrationGeneration;
                         const isCurrent = () => generation === hydrationGeneration && runtimeKey === getRuntimeKey();
-                        const promise = (async () => {
-                            let migration = legacyMigrations.get(runtimeKey);
-                            if (!migration) {
-                                const items = Object.entries(get().queuedMessages).flatMap(([key, queue]) => {
-                                    const target = parseMessageQueueKey(key);
-                                    if (!target || target.runtimeKey !== runtimeKey) return [];
-                                    return queue.map((message) => ({ target, message }));
-                                });
-                                migration = { items, pending: null };
-                                legacyMigrations.set(runtimeKey, migration);
-                            }
-                            while (migration.pending || migration.items.length > 0) {
-                                if (!isCurrent()) return;
-                                if (migration.pending) {
-                                    await migration.pending;
-                                    continue;
-                                }
-                                const next = migration.items.shift();
-                                if (!next?.message.sendConfig) continue;
-                                const { target, message } = next;
-                                const upload = get().addToQueue(target, message).catch((error) => {
-                                    console.warn('[queue] failed to migrate a locally queued message to the server:', error);
-                                });
-                                migration.pending = upload;
-                                const owner = migration;
-                                void upload.then(() => { if (owner.pending === upload) owner.pending = null; });
-                                await upload;
-                            }
-                            if (!isCurrent()) return;
-
-                            do {
-                                resyncRequested = false;
-                                let snapshot: OwnerQueueSnapshot;
-                                try {
-                                    snapshot = await readQueueSnapshot(AbortSignal.timeout(15_000));
-                                } catch (error) {
-                                    if (!isCurrent()) return;
-                                    if (resyncRequested) continue;
-                                    throw error;
-                                }
-                                if (!isCurrent()) return;
-                                serverOwnedRuntimeKeys.add(runtimeKey);
-                                if (!applyQueueSnapshot(snapshot, runtimeKey)) continue;
-                            } while (resyncRequested && isCurrent());
-                        })();
-                        const run = { runtimeKey, promise };
-                        hydration = run;
+                        const episode = startHydrateEpisode({
+                            migrateLegacy: () => migrateLegacyFor(isCurrent, runtimeKey),
+                            hasLegacyWork: () => {
+                                const migration = legacyMigrationFor(runtimeKey);
+                                return Boolean(migration.pending || migration.items.length > 0);
+                            },
+                            readCycle: () => readAndApplySnapshot(isCurrent, runtimeKey),
+                            isCurrent,
+                            resyncRequested: () => resyncRequested,
+                            consumeResyncRequest: () => { resyncRequested = false; },
+                            setStatus: (status) => set({ status }),
+                        });
+                        hydration = { runtimeKey, promise: episode.promise, interruptBackoff: episode.interruptBackoff };
+                        const run = hydration;
                         const release = () => { if (hydration === run) hydration = null; };
-                        void promise.then(release, release);
-                        return promise;
+                        void episode.promise.then(release, release);
+                        return episode.promise;
                     },
 
                     resync: () => {
-                        if (hydration?.runtimeKey === getRuntimeKey()) resyncRequested = true;
+                        if (hydration?.runtimeKey === getRuntimeKey()) {
+                            resyncRequested = true;
+                            interruptEpisodeBackoff();
+                        }
                         return get().hydrate();
                     },
 
@@ -1023,6 +1014,7 @@ export const useMessageQueueStore = create<MessageQueueStore>()(
                         hydrationGeneration += 1;
                         hydration = null;
                         resyncRequested = false;
+                        set({ status: 'idle' });
                         if (previousRuntimeKey) {
                             for (const key of appliedRevisions.keys()) {
                                 if (parseMessageQueueKey(key)?.runtimeKey === previousRuntimeKey) appliedRevisions.delete(key);

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getSafeStorage } from '@/stores/utils/safeStorage';
 import type { Session } from '@ohpichamber/agent-contract';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
-import { isSessionPinned, useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { isSessionPinned, readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore, type SessionRetentionAction } from '@/stores/useUIStore';
 import { useSessionUIStore } from './session-ui-store';
@@ -118,7 +118,7 @@ export const inWorkKeepsSessions = (settings: { sessionWorkEnabled: boolean; ses
 
 export const isSessionKeptByUser = (
   session: Session,
-  pinnedIds: Set<string> = useSessionPinnedStore.getState().ids,
+  pinnedIds: Set<string> = readPinnedSessionIds(),
   directory: string | null = resolveGlobalSessionDirectory(session),
   workKeeps: boolean = inWorkKeepsSessions(useUIStore.getState()),
 ): boolean => (

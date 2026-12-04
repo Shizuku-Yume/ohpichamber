@@ -6,7 +6,8 @@ import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/
 import type { Session } from '@ohpichamber/agent-contract';
 import { installHookTestDom } from '../test-utils/testDom';
 import { ChildStoreManager } from '@/sync/child-store';
-import { setActionRefs } from '@/sync/session-actions';
+import { createSyncActionDeps, installSyncActionDepsForTests } from '@/sync/sync-runtime-registry';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 const { useAuthoritativeSessionCleanup } = await import('./useAuthoritativeSessionCleanup');
@@ -31,12 +32,18 @@ describe('authoritative session cleanup reconciles the deletion', () => {
   let root: Root;
   let dom: ReturnType<typeof installHookTestDom>;
   let childStores: ChildStoreManager;
+  let releaseActionDeps: (() => void) | null = null;
 
   beforeEach(() => {
     dom = installHookTestDom();
     root = createRoot(dom.container);
     childStores = new ChildStoreManager();
-    setActionRefs(childStores, () => '/repo');
+    releaseActionDeps = installSyncActionDepsForTests(createSyncActionDeps({
+      runtimeKey: getRuntimeKey(),
+      childStores,
+      messageLoader: null,
+      getDirectory: () => '/repo',
+    }));
     const store = childStores.ensureChild('/repo', { bootstrap: false });
     store.setState({ session: [session('deleted'), session('retained')] });
     useGlobalSessionsStore.getState().applySnapshot([session('deleted'), session('retained')], [], 'ready');
@@ -46,6 +53,8 @@ describe('authoritative session cleanup reconciles the deletion', () => {
   afterEach(() => {
     act(() => root.unmount());
     dom.restore();
+    releaseActionDeps?.();
+    releaseActionDeps = null;
     childStores.disposeAll();
     useGlobalSessionsStore.getState().resetForRuntimeSwitch();
     useSessionUIStore.getState().setCurrentSession(null);

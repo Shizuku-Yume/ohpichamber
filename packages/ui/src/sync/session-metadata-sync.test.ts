@@ -1,10 +1,10 @@
 import { describe, expect, test, beforeEach, afterEach, mock } from 'bun:test';
 import { subscribeSessionMetadataSync } from './session-metadata-sync';
-import { applyCanonicalMetadataEvent, setActionRefs } from './session-actions';
+import { applyCanonicalMetadataEvent } from './session-actions';
 import { getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { ChildStoreManager } from './child-store';
-import { setSyncRefs } from './sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from './sync-runtime-registry';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
 import type { Session, SessionMetadataState } from '@ohpichamber/agent-contract';
 
@@ -13,6 +13,7 @@ describe('session-metadata-sync and applyCanonicalMetadataEvent', () => {
   const directory = '/repo/assist-test';
   const sessionId = 'ses_meta_test_1';
   let runtimeKey: string;
+  let releaseActionDeps: (() => void) | null;
 
   const initialSession: Session = {
     sessionId,
@@ -38,8 +39,9 @@ describe('session-metadata-sync and applyCanonicalMetadataEvent', () => {
     resetWorkspaceDirectories();
     registerWorkspaceDirectory('ws_1', directory);
     manager = new ChildStoreManager();
-    setActionRefs(manager, () => directory);
-    setSyncRefs(manager, directory);
+    const deps = createSyncActionDeps({ runtimeKey, childStores: manager, messageLoader: null, getDirectory: () => directory });
+    deps.defaultDirectory = directory;
+    releaseActionDeps = installSyncActionDepsForTests(deps);
 
     const store = manager.ensureChild(directory, { bootstrap: false });
     store.setState({ session: [initialSession] });
@@ -47,6 +49,8 @@ describe('session-metadata-sync and applyCanonicalMetadataEvent', () => {
   });
 
   afterEach(() => {
+    releaseActionDeps?.();
+    releaseActionDeps = null;
     manager.disposeAll();
     mock.restore();
   });

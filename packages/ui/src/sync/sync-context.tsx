@@ -16,7 +16,7 @@ import { bootstrapDirectory, bootstrapGlobal } from "./bootstrap"
 import { BootstrapFailureError } from "./retry"
 import { notifyFirstCanonicalBootstrap } from "./first-server-connect"
 import { useGlobalSyncStore } from "./global-sync-store"
-import { applyDirectoryEvent, compareCounters, installSessionList, mergeHostSession } from "./event-reducer"
+import { applyDirectoryEvent, compareCounters, installSessionList } from "./event-reducer"
 import { useBtwStore } from "@/stores/useBtwStore"
 import { useSubagentsStore } from "@/stores/useSubagentsStore"
 import { useSessionRecapStore } from "@/stores/useSessionRecapStore"
@@ -39,10 +39,12 @@ import { subscribeAutoReviewSync } from "./auto-review-sync";
 import { getImperativeSessionMessageLoader, setImperativeSessionMessageLoader, type SessionMessageLoadState, type SessionMessageTarget } from "./session-message-loader"
 import { createSyncStores, takePrefetchedSyncStores } from './sync-stores'
 export { prefetchSessionBeforeMount } from './sync-stores'
-import { getSyncSessionDirectory, setSyncRefs, syncSubagentUpdate } from "./sync-refs"
+import { getSyncSessionDirectory, syncSubagentUpdate } from "./sync-refs"
+import { createSyncActionDeps, registerSyncActionDeps } from "./sync-runtime-registry"
 import { noteLiveSessionCostChange } from "./session-cost-alerts"
 import { readSessionCostSettings } from "@/stores/useSessionCostSettingsStore"
-import { setActionRefs, setOptimisticRefs, restoreQueuedSteers, settleSteerWaitsForRunEnd } from "./session-actions"
+import { restoreQueuedSteers, settleSteerWaitsForRunEnd } from "./session-actions"
+import { mergePublishedRecord, publishSessionRecord, publishSessionRecords, type PublishedSessionStores } from "./session-publisher"
 import { aggregateLiveSessions, aggregateLiveSessionStatuses, areSessionListsEquivalent, areStatusMapsEquivalent, findLiveSession } from "./live-aggregate"
 import { applyGlobalSessionStatusEvents, applyGlobalSessionStatusSnapshot, setSessionParentResolver } from "./global-session-status"
 import { applyGlobalBlockingRequestEvents, replaceGlobalBlockingRequestSnapshot, settleSeededBlockingRequestsForSettledSessions, useGlobalBlockingRequestsStore } from "./global-blocking-requests"
@@ -328,7 +330,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     applyGlobalSessionStatusSnapshot(target.directory, { [target.sessionId]: snapshot.session.runtimeStatus }, [target.sessionId], { [target.sessionId]: snapshot.session.activeRunId })
     replaceGlobalBlockingRequestSnapshot(target.directory, snapshot)
     const session = store.getState().session.find((item) => item.sessionId === target.sessionId)
-    if (session) useGlobalSessionsStore.getState().upsertSession(session)
+    if (session) publishSessionRecord({ childStores, globalSessions: useGlobalSessionsStore }, session)
     if (wantsStream(target, snapshot.session.runtimeStatus)) pipelineRef.current?.attach(target, snapshot)
     else parkStreamRef.current?.(target)
     reconcileOffscreenRef.current?.()
@@ -379,12 +381,15 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
     const request = client.listSessions(workspace.workspaceId).then(async (listed) => {
       if (isStale()) return
       const prior = store.getState()
+      const publishedStores: PublishedSessionStores = { childStores, globalSessions: useGlobalSessionsStore }
       const previousById = new Map(prior.session.map((session) => [session.sessionId, session]))
       const byId = new Map<string, Session>()
-      for (const session of listed.items) {
-        if (session.workspaceId !== workspace.workspaceId || (prior.sessionDeletedRevision?.[session.sessionId] ?? 0) > revision) continue
-        const previous = previousById.get(session.sessionId)
-        byId.set(session.sessionId, (prior.sessionEventRevision?.[session.sessionId] ?? 0) > revision && previous ? previous : mergeHostSession(session, previous))
+      for (const item of listed.items) {
+        if (item.workspaceId !== workspace.workspaceId || (prior.sessionDeletedRevision?.[item.sessionId] ?? 0) > revision) continue
+        const previous = previousById.get(item.sessionId)
+        // A mutation that landed after this read started outranks the whole
+        // fetched row; otherwise the publisher merges every holder's copy.
+        byId.set(item.sessionId, (prior.sessionEventRevision?.[item.sessionId] ?? 0) > revision && previous ? previous : mergePublishedRecord(publishedStores, item))
       }
       for (const previous of prior.session) if ((prior.sessionEventRevision?.[previous.sessionId] ?? 0) > revision || previous.sessionId in listed.errors || workspace.workspaceId in listed.errors || workspace.projectId in listed.errors) byId.set(previous.sessionId, previous)
       const rows = [...byId.values()].filter((item) => item.archivedAt === undefined)
@@ -394,7 +399,7 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
       const session = listedState.session
       const unchanged = session.length === prior.session.length && session.every((item, index) => item === prior.session[index])
       store.setState({ ...listedState, session: unchanged ? prior.session : session, sessionTotal: session.length, limit: Math.max(prior.limit, session.length), sessionListSource: Object.keys(listed.errors).length ? "live" : "authoritative", discoveryErrors: listed.errors })
-      useGlobalSessionsStore.getState().upsertSessions([...byId.values()])
+      publishSessionRecords(publishedStores, [...byId.values()], { directory })
       if (Object.keys(listed.errors).length === 0) useGlobalSessionsStore.getState().clearWorkspaceDiscoveryErrors(workspace.workspaceId)
       // Only a root session has a snapshot to materialize; a child is read
       // through its history when it is opened.
@@ -694,51 +699,55 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
   useEffect(() => {
     const directory = currentDirectoryRef.current
     if (directory) childStores.ensureChild(directory, { priority: "selected", reason: "current-directory" })
-    setSyncRefs(childStores, directory)
-    setActionRefs(
+    const actionDeps = createSyncActionDeps({
+      runtimeKey: props.runtimeKey,
       childStores,
-      () => currentDirectoryRef.current,
-      (targetDirectory, sessionId) => {
-        if (isCurrent()) void messageLoader.refresh({ directory: targetDirectory, sessionId }).catch(() => { })
-      },
-      (sessionId, targetDirectory, options) => {
-        if (!isCurrent()) return
-        const dir = targetDirectory || currentDirectoryRef.current
-        if (isKnownChildSession(dir, sessionId)) {
-          pipelineRef.current?.detach({ directory: dir, sessionId })
-          return
-        }
-        streamRequests.set(`${dir}\n${sessionId}`, Date.now() + STREAM_PARK_DELAY_MS)
-        if (options?.refreshSnapshot) {
-          void messageLoader.refresh({ directory: dir, sessionId }, undefined, { recovered: true, requireAvailable: true })
-          return
-        }
-        const store = childStores.getChild(dir)
-        const snapshot = store?.getState().snapshot[sessionId]
-        if (snapshot) {
-          pipelineRef.current?.attach({ directory: dir, sessionId }, snapshot)
-          return
-        }
-        const session = store?.getState().session.find(s => s.sessionId === sessionId)
-          ?? useGlobalSessionsStore.getState().entityById.get(sessionId)
-        if (session) {
-          const cursor = `${session.epoch}:${session.headSequence}`
-          pipelineRef.current?.attach({ directory: dir, sessionId }, { cursor, session: { sessionId, runtimeStatus: session.runtimeStatus } })
-        }
-      },
-      (sessionId, targetDirectory) => {
-        if (!isCurrent()) return
-        pipelineRef.current?.detach({ directory: targetDirectory, sessionId })
-      },
-    )
-    setOptimisticRefs(
-      (input) => { if (isCurrent()) messageLoader.optimisticAdd({ ...input, directory: input.directory || currentDirectoryRef.current }) },
-      (input) => { if (isCurrent()) messageLoader.optimisticRemove({ ...input, directory: input.directory || currentDirectoryRef.current }) },
-      (input) => { if (isCurrent()) messageLoader.optimisticConfirm({ ...input, directory: input.directory || currentDirectoryRef.current }) },
-    )
+      messageLoader,
+      getDirectory: () => currentDirectoryRef.current,
+    })
+    actionDeps.defaultDirectory = directory
+    actionDeps.enqueueSessionMaterialization = (targetDirectory, sessionId) => {
+      if (isCurrent()) void messageLoader.refresh({ directory: targetDirectory, sessionId }).catch(() => { })
+    }
+    actionDeps.ensureSessionStream = (sessionId, targetDirectory, options) => {
+      if (!isCurrent()) return
+      const dir = targetDirectory || currentDirectoryRef.current
+      if (isKnownChildSession(dir, sessionId)) {
+        pipelineRef.current?.detach({ directory: dir, sessionId })
+        return
+      }
+      streamRequests.set(`${dir}\n${sessionId}`, Date.now() + STREAM_PARK_DELAY_MS)
+      if (options?.refreshSnapshot) {
+        void messageLoader.refresh({ directory: dir, sessionId }, undefined, { recovered: true, requireAvailable: true })
+        return
+      }
+      const store = childStores.getChild(dir)
+      const snapshot = store?.getState().snapshot[sessionId]
+      if (snapshot) {
+        pipelineRef.current?.attach({ directory: dir, sessionId }, snapshot)
+        return
+      }
+      const session = store?.getState().session.find(s => s.sessionId === sessionId)
+        ?? useGlobalSessionsStore.getState().entityById.get(sessionId)
+      if (session) {
+        const cursor = `${session.epoch}:${session.headSequence}`
+        pipelineRef.current?.attach({ directory: dir, sessionId }, { cursor, session: { sessionId, runtimeStatus: session.runtimeStatus } })
+      }
+    }
+    actionDeps.detachSessionStream = (sessionId, targetDirectory) => {
+      if (!isCurrent()) return
+      pipelineRef.current?.detach({ directory: targetDirectory, sessionId })
+    }
+    actionDeps.optimisticAdd = (input) => { if (isCurrent()) messageLoader.optimisticAdd({ ...input, directory: input.directory || currentDirectoryRef.current }) }
+    actionDeps.optimisticRemove = (input) => { if (isCurrent()) messageLoader.optimisticRemove({ ...input, directory: input.directory || currentDirectoryRef.current }) }
+    actionDeps.optimisticConfirm = (input) => { if (isCurrent()) messageLoader.optimisticConfirm({ ...input, directory: input.directory || currentDirectoryRef.current }) }
+    const unregister = registerSyncActionDeps(actionDeps)
     setImperativeSessionMessageLoader(messageLoader)
-    return () => { if (getImperativeSessionMessageLoader() === messageLoader) setImperativeSessionMessageLoader(null) }
-  }, [childStores, isCurrent, isKnownChildSession, messageLoader, props.directory])
+    return () => {
+      unregister()
+      if (getImperativeSessionMessageLoader() === messageLoader) setImperativeSessionMessageLoader(null)
+    }
+  }, [childStores, isCurrent, isKnownChildSession, messageLoader, props.directory, props.runtimeKey])
 
   useEffect(() => messageLoader.startCacheRetention({
     isCurrent,

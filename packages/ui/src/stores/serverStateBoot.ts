@@ -33,6 +33,8 @@ import { useSkillsStore } from './useSkillsStore';
 import { useWebSearchStore } from './useWebSearchStore';
 import type { LoadPhase } from './loadPhase';
 import { policySnapshotFromWire } from './utils/permissionAutoAccept';
+import { migrateLegacyPins } from '@/sync/session-pins';
+import { useGlobalSessionsStore } from './useGlobalSessionsStore';
 
 type ServerStateBootEntry = {
   /** Stable id, also the key in the phase record. */
@@ -79,6 +81,15 @@ export const SERVER_STATE_BOOT_ENTRIES: readonly ServerStateBootEntry[] = [
       await quota.ensureLoadedForRuntime({ visibleOnly: true });
     },
     reset: () => useQuotaStore.getState().resetForRuntimeSwitch(),
+  },
+  {
+    id: 'session-pins',
+    hydrate: async () => {
+      const global = useGlobalSessionsStore.getState();
+      if (!global.hasLoaded) await global.loadSessions();
+      await migrateLegacyPins();
+    },
+    reset: () => { },
   },
   {
     id: 'session-folders',

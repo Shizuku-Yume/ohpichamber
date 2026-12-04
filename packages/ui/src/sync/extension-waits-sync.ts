@@ -2,15 +2,17 @@ import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { seedGlobalSessionStatusFromHost } from './host-session-status-seed';
+import { createHydrateRetrier } from './hydrate-retry';
 import {
   applyExtensionWaits,
   applyExtensionWaitsSnapshot,
   extensionWaitsSnapshotSchema,
   restoreExtensionWaits,
+  setExtensionWaitsStatus,
   takeExtensionWaits,
 } from './extension-waits';
 
-const hydrateExtensionWaits = async (): Promise<void> => {
+const fetchExtensionWaitsSnapshot = async (): Promise<void> => {
   const isCurrent = captureRuntimeInstance();
   const response = await runtimeFetch('/api/extension-waits', { signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`Extension waits failed to load (${response.status})`);
@@ -21,24 +23,31 @@ const hydrateExtensionWaits = async (): Promise<void> => {
   if (parsed.data.waits.length > 0) void seedGlobalSessionStatusFromHost().catch(() => undefined);
 };
 
+const retrier = createHydrateRetrier(fetchExtensionWaitsSnapshot, setExtensionWaitsStatus);
+
 export const subscribeExtensionWaitsSync = (runtimeKey: string): (() => void) => {
   const isCurrent = captureRuntimeInstance();
-  void hydrateExtensionWaits().catch(() => undefined);
-  return subscribeOhpichamberEvents((event) => {
+  retrier.runEpisode(isCurrent);
+  const unsubscribeEvents = subscribeOhpichamberEvents((event) => {
     if (runtimeKey !== getRuntimeKey() || !isCurrent()) return;
-    if (event.type === 'event-stream-ready') void hydrateExtensionWaits().catch(() => undefined);
+    if (event.type === 'event-stream-ready') retrier.runEpisode(isCurrent);
     else if (event.type === 'ohpichamber:extension-waits.updated') {
       const { revision, sessionID, waits } = event.properties;
       applyExtensionWaits(revision, sessionID, waits);
     }
   });
+  return () => {
+    unsubscribeEvents();
+    retrier.endEpisodes();
+  };
 };
 
 export const stopExtensionWaits = async (sessionID: string): Promise<void> => {
+  const isCurrent = captureRuntimeInstance();
   const previous = takeExtensionWaits(sessionID);
   const response = await runtimeFetch(`/api/extension-waits/sessions/${encodeURIComponent(sessionID)}`, { method: 'DELETE' }).catch(() => null);
   if (response?.ok) return;
   if (previous) restoreExtensionWaits(previous);
-  await hydrateExtensionWaits().catch(() => undefined);
+  retrier.runEpisode(isCurrent);
   throw new Error(`Stopping the extension waits failed (${response?.status ?? 'network'})`);
 };

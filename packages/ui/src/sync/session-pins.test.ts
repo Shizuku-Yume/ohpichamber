@@ -5,9 +5,9 @@ import { getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { getPinnedSessionKey, isSessionPinned, isSessionPinnedInMetadata } from '@/lib/sessionPins';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { getLegacyPins, useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
-import { migrateLegacyPins, setSessionPinList, toggleSessionPin } from './session-pins';
+import { getLegacyPins, migrateLegacyPins, resetLegacyPinMigrationForRuntimeSwitch, setSessionPinList, toggleSessionPin } from './session-pins';
 
 const session = (id: string, metadata: SessionMetadata | null = null): Session => ({
   sessionId: id,
@@ -27,12 +27,13 @@ const session = (id: string, metadata: SessionMetadata | null = null): Session =
   metadata,
 });
 
-const pinned = (sessionId: string) => isSessionPinned(useSessionPinnedStore.getState().ids, '/repo', sessionId);
+const pinned = (sessionId: string) => isSessionPinned(readPinnedSessionIds(), '/repo', sessionId);
 
 describe('toggleSessionPin', () => {
   beforeEach(() => {
     switchRuntimeEndpoint({ apiBaseUrl: 'https://session-pins.test', runtimeKey: 'session-pins-test' });
     useGlobalSessionsStore.getState().resetForRuntimeSwitch();
+    resetLegacyPinMigrationForRuntimeSwitch();
     registerWorkspaceDirectory('workspace', '/repo');
     useGlobalSessionsStore.getState().applySnapshot([session('a')], [], 'ready');
     spyOn(canonicalClient, 'getSessionMetadata').mockResolvedValue({

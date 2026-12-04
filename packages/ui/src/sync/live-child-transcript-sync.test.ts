@@ -6,7 +6,16 @@ import { ChildStoreManager } from './child-store';
 import { createLiveChildTranscriptSync } from './event-pipeline';
 import { SessionMessageLoader } from './session-message-loader';
 import { handleEvents } from './sync-context';
-import { setSyncRefs } from './sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from './sync-runtime-registry';
+import { getRuntimeKey } from '@/lib/runtime-switch';
+
+let releaseSyncDeps: (() => void) | null = null;
+const installRefs = (childStores: ChildStoreManager, directory: string): void => {
+  releaseSyncDeps?.();
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores, messageLoader: null, getDirectory: () => directory });
+  deps.defaultDirectory = directory;
+  releaseSyncDeps = installSyncActionDepsForTests(deps);
+};
 
 const rootRecord = (sessionId: string): Session => ({
   sessionId,
@@ -60,6 +69,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  releaseSyncDeps?.();
+  releaseSyncDeps = null;
   for (const cleanup of cleanups) cleanup();
 });
 
@@ -71,7 +82,7 @@ const mountRoot = (directory: string, record: Session) => {
     snapshot: { [record.sessionId]: snapshotFor(record) },
     message: { [record.sessionId]: [] },
   });
-  setSyncRefs(childStores, directory);
+  installRefs(childStores, directory);
   cleanups.push(() => childStores.disposeAll());
   return { childStores, store };
 };

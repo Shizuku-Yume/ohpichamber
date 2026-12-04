@@ -183,9 +183,10 @@ interface IntegrateCheckoutDependencies {
   publishChange(repoRoot: string): Promise<void>;
   registry: WorktreeRegistry;
   getDataDir?: () => string;
+  mutationTimeoutMs?: () => number;
 }
 
-export const createIntegrateCheckouts = ({ runGit, runGitOrThrow, publishChange, registry, getDataDir }: IntegrateCheckoutDependencies): IntegrateCheckouts => {
+export const createIntegrateCheckouts = ({ runGit, runGitOrThrow, publishChange, registry, getDataDir, mutationTimeoutMs }: IntegrateCheckoutDependencies): IntegrateCheckouts => {
   const readGitDirectory = async (checkout: string) =>
     normalizeGitOutputPath((await runGitOrThrow(checkout, ['rev-parse', '--absolute-git-dir'], 'Failed to read the temporary checkout')).stdout.trim());
 
@@ -206,7 +207,7 @@ export const createIntegrateCheckouts = ({ runGit, runGitOrThrow, publishChange,
     const key = await comparablePath(tmpDir);
     creating.add(key);
     try {
-      await registry.add(repoRoot, ['worktree', 'add', '--detach', tmpDir, startSha], tmpDir, 'Failed to create temp worktree');
+      await registry.add(repoRoot, ['worktree', 'add', '--detach', tmpDir, startSha], tmpDir, 'Failed to create temp worktree', mutationTimeoutMs ? { timeoutMs: mutationTimeoutMs() } : undefined);
       await writeRecord(await readGitDirectory(tmpDir), { version: 1, phase: 'picking', pid: process.pid, host: os.hostname(), at: Date.now() });
       return tmpDir;
     } catch (error) {

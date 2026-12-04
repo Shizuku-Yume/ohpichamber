@@ -1624,6 +1624,17 @@ except Exception:
   fi
   say ""
 }
+
+# ignore_rules ROOT PATH... - the ignore rules matching PATHs as
+# "<file>:<line>:<pattern>", comma-separated (root .gitignore, .git/info/exclude
+# or core.excludesFile), so doctor can name what to delete.
+ignore_rules() {
+  local root="$1"; shift
+  git -C "$root" check-ignore -v --no-index -- "$@" 2>/dev/null |
+    awk -F '\t' '{ print $1 }' | sort -u |
+    awk 'NR > 1 { printf ", " } { printf "%s", $0 } END { if (NR) print "" }'
+}
+
 # doctor_check_ignore_layout ROOT COUNTER - the .gitignore layout both real
 # projects ended up with (whole `.workflow/` and `.agents/` in the root
 # .gitignore) silently breaks the shared machinery: skills, agents, CLI and
@@ -1643,7 +1654,8 @@ doctor_check_ignore_layout() {
     fi
   done
   if [ -n "$ignored_any" ]; then
-    warn "shared workflow files are ignored by git:${ignored_any} — remove the .workflow/ and .agents/ lines from the root .gitignore and use 'Docs: local' (workflow update --local-docs)"
+    # shellcheck disable=SC2086 # probe paths contain no spaces
+    warn "shared workflow files are ignored by git:${ignored_any} (rule: $(ignore_rules "$root" $ignored_any)) — delete that rule and use 'Docs: local' (workflow update --local-docs)"
     bump "$counter"
   fi
 
@@ -1655,7 +1667,8 @@ doctor_check_ignore_layout() {
       fi
     done
     if [ -n "$docs_ignored" ]; then
-      warn "docs are ignored by git in Docs: tracked mode:${docs_ignored} — remove the ignore rules, or switch to 'Docs: local' (workflow update --local-docs)"
+      # shellcheck disable=SC2086
+      warn "docs are ignored by git in Docs: tracked mode:${docs_ignored} (rule: $(ignore_rules "$root" $docs_ignored)) — delete that rule, or switch to 'Docs: local' (workflow update --local-docs)"
       bump "$counter"
     fi
     return 0

@@ -97,7 +97,7 @@ const NativeEntryResponseSchema = z.object({
 });
 
 
-interface SpeculativeSessionEntry {
+export interface SpeculativeSessionEntry {
   promise: Promise<RuntimeSession>;
   timer: ReturnType<typeof setTimeout>;
   sessionId: string | null;

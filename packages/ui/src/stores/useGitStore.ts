@@ -16,6 +16,14 @@ import { GitDirectoriesUnsupportedError, listGitDirectories } from '@/lib/gitApi
 import { notifyGitStatusInvalidated, subscribeGitStatusInvalidations } from '@/lib/gitStatusInvalidation';
 import { GitRepositoryUnreadableError } from '@/lib/gitRepositoryUnreadable';
 import { getWorktreeBootstrapState } from '@/lib/worktrees/worktreeBootstrap';
+import {
+  abortAllInFlightDiffFetches,
+  bumpDiffFetchGeneration,
+  countReservedDiffSlots,
+  fetchDiffWithTimeout,
+  getDiffFetchGeneration,
+  getInFlightDiffs,
+} from '@/stores/gitDiffPrefetch';
 
 const LOG_STALE_THRESHOLD = 10000;
 const REPO_CHECK_STALE_THRESHOLD = 60_000;
@@ -122,9 +130,6 @@ interface GitAPI {
   getGitFileDiff?: (directory: string, options: { path: string; staged?: boolean; previousPath?: string; signal?: AbortSignal }) => Promise<GitFileDiffResponse>;
 }
 
-type InFlightDiffFetch = { controller: AbortController; settled: boolean };
-const inFlightDiffFetchesByDirectory = new Map<string, Map<string, InFlightDiffFetch>>();
-const diffFetchGenerationByDirectory = new Map<string, number>();
 const inFlightStatusFetches = new Map<string, { promise: Promise<boolean>; statusMutationRevision: number }>();
 const inFlightEnsureAllByDirectory = new Map<string, Promise<void>>();
 const unreadableReadsInARow = new Map<string, number>();
@@ -186,34 +191,6 @@ const getStatusMutationRevision = (runtimeKey: string, directory: string): numbe
 subscribeGitStatusInvalidations((directory) => {
   bumpStatusMutationRevision(getRuntimeKey(), directory);
 });
-
-const getDiffFetchGeneration = (directory: string): number =>
-  diffFetchGenerationByDirectory.get(runtimeDirectoryKey(getRuntimeKey(), directory)) ?? 0;
-
-const bumpDiffFetchGeneration = (directory: string): number => {
-  const next = getDiffFetchGeneration(directory) + 1;
-  diffFetchGenerationByDirectory.set(runtimeDirectoryKey(getRuntimeKey(), directory), next);
-  return next;
-};
-
-const getInFlightDiffs = (directory: string): Map<string, InFlightDiffFetch> => {
-  const key = runtimeDirectoryKey(getRuntimeKey(), directory);
-  const existing = inFlightDiffFetchesByDirectory.get(key);
-  if (existing) {
-    return existing;
-  }
-  const created = new Map<string, InFlightDiffFetch>();
-  inFlightDiffFetchesByDirectory.set(key, created);
-  return created;
-};
-
-const countReservedDiffSlots = (fetches: Map<string, InFlightDiffFetch>): number => {
-  let count = 0;
-  for (const fetch of fetches.values()) {
-    if (!fetch.settled && !fetch.controller.signal.aborted) count += 1;
-  }
-  return count;
-};
 
 const createEmptyDirectoryState = (): DirectoryGitState => ({
   isGitRepo: null,
@@ -702,11 +679,7 @@ export const useGitStore = create<GitStore>()(
         directoriesAskingRemotes.clear();
         inFlightNestedRepoDiscovery.clear();
         unreadableReadsInARow.clear();
-        for (const fetches of inFlightDiffFetchesByDirectory.values()) {
-          for (const fetch of fetches.values()) fetch.controller.abort();
-        }
-        inFlightDiffFetchesByDirectory.clear();
-        diffFetchGenerationByDirectory.clear();
+        abortAllInFlightDiffFetches();
         set({
           runtimeKey,
           directories: seedDirectoriesFromBranchCache(runtimeKey),
@@ -1276,38 +1249,8 @@ export const useGitStore = create<GitStore>()(
           return current < limitedFilePaths.length ? limitedFilePaths[current] : null;
         };
 
-        const fetchWithTimeout = async (filePath: string) => {
-          const record: InFlightDiffFetch = { controller: new AbortController(), settled: false };
-          inFlight.set(filePath, record);
-          const fetchPromise = (async () => {
-            try {
-              return await git.getGitFileDiff!(directory, { path: filePath, previousPath: previousPaths.get(filePath), signal: record.controller.signal });
-            } finally {
-              record.settled = true;
-              if (inFlight.get(filePath) === record) inFlight.delete(filePath);
-            }
-          })();
-          let timeout: ReturnType<typeof setTimeout> | undefined;
-          const timeoutPromise = new Promise<never>((_, reject) => {
-            timeout = setTimeout(() => reject(new Error(`Timed out after ${DIFF_PREFETCH_TIMEOUT_MS}ms`)), DIFF_PREFETCH_TIMEOUT_MS);
-          });
-          const abortPromise = new Promise<never>((_, reject) => {
-            if (record.controller.signal.aborted) {
-              reject(new Error('Diff prefetch aborted'));
-              return;
-            }
-            record.controller.signal.addEventListener('abort', () => reject(new Error('Diff prefetch aborted')), { once: true });
-          });
-          try {
-            const response = await Promise.race([fetchPromise, timeoutPromise, abortPromise]);
-            return {
-              path: filePath,
-              diff: { original: response.original ?? '', modified: response.modified ?? '', isBinary: response.isBinary, submodule: response.submodule },
-            };
-          } finally {
-            clearTimeout(timeout);
-          }
-        };
+        const fetchWithTimeout = async (filePath: string) =>
+          fetchDiffWithTimeout(git.getGitFileDiff!, directory, filePath, previousPaths.get(filePath), inFlight, DIFF_PREFETCH_TIMEOUT_MS);
 
         const worker = async () => {
           for (; ;) {

@@ -5,7 +5,8 @@ import { Window } from 'happy-dom';
 import type { Session } from '@ohpichamber/agent-contract';
 import { useTraySync } from './useTraySync';
 import { ChildStoreManager } from '@/sync/child-store';
-import { setSyncRefs } from '@/sync/sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from '@/sync/sync-runtime-registry';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 import { initializeRuntimeEndpoint } from '@/lib/runtime-switch';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -32,6 +33,7 @@ describe('tray flush follows child store changes without a rebind interval', () 
   let dom: Window;
   let root: Root;
   let childStores: ChildStoreManager;
+  let releaseActionDeps: (() => void) | undefined;
   let intervalCount: number;
   let fetchSpy: Mock<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>;
   const updates: TrayUpdatePayload[] = [];
@@ -79,7 +81,12 @@ describe('tray flush follows child store changes without a rebind interval', () 
     initializeRuntimeEndpoint({ apiBaseUrl: 'http://localhost:3000', runtimeKey: 'local' });
     fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('unexpected request', { status: 500 }));
     childStores = new ChildStoreManager();
-    setSyncRefs(childStores, '/project');
+    releaseActionDeps = installSyncActionDepsForTests(createSyncActionDeps({
+      runtimeKey: getRuntimeKey(),
+      childStores,
+      messageLoader: null,
+      getDirectory: () => '/project',
+    }));
     useGlobalSessionsStore.setState({ activeSessions: [], entityById: new Map() });
     useUIStore.setState({ dockBadgeEnabled: false, notifyOnSubtasks: false });
     updates.length = 0;
@@ -91,6 +98,8 @@ describe('tray flush follows child store changes without a rebind interval', () 
 
   afterEach(async () => {
     await act(async () => root.unmount());
+    releaseActionDeps?.();
+    releaseActionDeps = undefined;
     childStores.disposeAll();
     fetchSpy.mockRestore();
     await dom.happyDOM.close();

@@ -1,5 +1,12 @@
 import { isServerOffline } from '@/lib/server-offline';
-import { z } from 'zod';
+import {
+  createSharedHydration,
+  folderTombstonesSchema,
+  hydrateSessionFolders,
+  readFolderServerResult,
+  type FolderServerResult,
+  type FolderTombstones,
+} from './sessionFoldersHydration';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { getDeferredSafeStorage, getSafeStorage } from './utils/safeStorage';
@@ -13,11 +20,9 @@ import {
   collectFolderSubtree,
   chatPlacement,
   folderChangeSchema,
-  folderSnapshotSchema,
   type FolderChange,
   type FolderSnapshot,
 } from '@/lib/sessionFolders/folderChanges';
-
 
 export interface SessionFolder {
   id: string;
@@ -145,9 +150,6 @@ export const createSessionFoldersStore = (runtime: SessionFoldersRuntime) => {
     }
     touchRuntimeStorage(runtimeKey, 0);
   };
-
-  const folderTombstonesSchema = z.record(z.string(), z.number().finite());
-  type FolderTombstones = z.infer<typeof folderTombstonesSchema>;
 
   // Malformed tombstones are treated as none: they can only ever remove folders.
   const readLegacyDeletions = (runtimeKey: string): FolderTombstones => {
@@ -337,37 +339,19 @@ export const createSessionFoldersStore = (runtime: SessionFoldersRuntime) => {
     return `folder_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   };
 
-const pruneCollapsed = (foldersMap: SessionFoldersMap, collapsedFolderIds: Set<string>): Set<string> | null => {
-  if (collapsedFolderIds.size === 0) return null;
-  const known = new Set(Object.values(foldersMap).flatMap((folders) => folders.map((folder) => folder.id)));
-  let next: Set<string> | null = null;
-  for (const folderId of collapsedFolderIds) {
-    if (known.has(folderId)) continue;
-    next ??= new Set(collapsedFolderIds);
-    next.delete(folderId);
-  }
-  return next;
-};
-
-
-type ServerResult =
-  | { kind: 'snapshot'; snapshot: FolderSnapshot }
-  | { kind: 'legacy' }
-  | { kind: 'rejected' }
-  | { kind: 'failed' };
-
-  const readServerResult = async (request: Promise<Response>): Promise<ServerResult> => {
-    const response = await request.catch(() => null);
-    if (!response) return { kind: 'failed' };
-    if (response.status === 404 || response.status === 405) return { kind: 'legacy' };
-    if (response.status === 400 || response.status === 413) return { kind: 'rejected' };
-    if (!response.ok) return { kind: 'failed' };
-    const body: unknown = await response.json().catch(() => null);
-    const parsed = folderSnapshotSchema.safeParse(body);
-    return parsed.success ? { kind: 'snapshot', snapshot: parsed.data } : { kind: 'failed' };
+  const pruneCollapsed = (foldersMap: SessionFoldersMap, collapsedFolderIds: Set<string>): Set<string> | null => {
+    if (collapsedFolderIds.size === 0) return null;
+    const known = new Set(Object.values(foldersMap).flatMap((folders) => folders.map((folder) => folder.id)));
+    let next: Set<string> | null = null;
+    for (const folderId of collapsedFolderIds) {
+      if (known.has(folderId)) continue;
+      next ??= new Set(collapsedFolderIds);
+      next.delete(folderId);
+    }
+    return next;
   };
 
-  const sendChanges = (changes: readonly unknown[]): Promise<ServerResult> => readServerResult(runtime.fetch(SESSION_FOLDERS_API_PATH, {
+  const sendChanges = (changes: readonly unknown[]): Promise<FolderServerResult> => readFolderServerResult(runtime.fetch(SESSION_FOLDERS_API_PATH, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ changes }),
@@ -393,7 +377,6 @@ type ServerResult =
   let inflightChanges: readonly FolderChange[] = [];
   let serverRevision = 0;
   let serverHydrated = false;
-  let hydrationPromise: Promise<void> | null = null;
   let legacyServer = false;
   let refreshInFlight = false;
   let refreshAgain = false;
@@ -529,7 +512,7 @@ type ServerResult =
     try {
       do {
         refreshAgain = false;
-        const result = await readServerResult(runtime.fetch(SESSION_FOLDERS_API_PATH));
+        const result = await readFolderServerResult(runtime.fetch(SESSION_FOLDERS_API_PATH));
         if (!isCurrent(runtimeKey, generation)) return;
         if (result.kind === 'snapshot') adoptServerSnapshot(result.snapshot);
       } while (refreshAgain);
@@ -539,90 +522,45 @@ type ServerResult =
   };
 
   /**
-   * First contact with this server: once per server, this device's own folders
-   * from the time each device kept its own go to the server, which merges them
-   * in; then the server's folders replace the local copy. Until that succeeds
-   * the local copy stays as it is and changes wait.
-   */
-  const hydrateFromServerImpl = async (): Promise<void> => {
-    if (!isServerSyncAvailable() || serverHydrated) return;
-    const runtimeKey = activeFolderRuntimeKey;
-    const generation = folderRuntimeGeneration;
-    if (!isFolderSharingDone(runtimeKey)) {
-      const localFolders = store.getState().foldersMap;
-      const localDeletions = readLegacyDeletions(runtimeKey);
-      // Folders made, renamed, filed or deleted before this first contact are
-      // already in the copy the import sends, deletions as tombstones. Sent
-      // again as changes, a new folder the server joins by name would come
-      // back as a second one under its local id, taking the chats with it.
-      const importedAt = Date.now();
-      for (const change of pendingChanges) {
-        if (change.type === 'delete') for (const folderId of change.folderIds) localDeletions[folderId] = importedAt;
-      }
-      const coveredByImport = new Set<FolderChange>(pendingChanges.filter((change) => (
-        change.type === 'create' || change.type === 'rename' || change.type === 'assign' || change.type === 'delete'
-      )));
-      const hasLocal = Object.values(localFolders).some((folders) => folders.length > 0) || Object.keys(localDeletions).length > 0;
-      const dropCoveredChanges = (): void => {
-        if (coveredByImport.size === 0) return;
-        pendingChanges = pendingChanges.filter((change) => !coveredByImport.has(change));
-        writePendingChanges(runtimeKey, pendingChanges);
-      };
-      if (hasLocal) {
-        const result = await sendChanges([{ type: 'import', foldersMap: localFolders, deletedFolderIds: localDeletions }]);
-        if (!isCurrent(runtimeKey, generation)) return;
-        if (result.kind === 'legacy') {
-          legacyServer = true;
-          const stored = await sendLegacySnapshot(localFolders, localDeletions);
-          if (!isCurrent(runtimeKey, generation)) return;
-          if (!stored) {
-            scheduleRetry();
-            return;
-          }
-        } else if (result.kind !== 'snapshot') {
-          // A rejected import would never pass; the folders stay on this device.
-          if (result.kind === 'failed') scheduleRetry();
-          return;
-        }
-      }
-      dropCoveredChanges();
-      markFolderSharingDone(runtimeKey);
-    }
-
-    const result = await readServerResult(runtime.fetch(SESSION_FOLDERS_API_PATH));
-    if (!isCurrent(runtimeKey, generation)) return;
-    if (result.kind !== 'snapshot') {
-      // A failed read keeps this device's copy and never claims it is the
-      // server's; the next connection reads again.
-      if (store.getState().serverPhase === 'unknown') store.setState({ serverPhase: 'error' });
-      scheduleRetry();
-      throw new Error('Session folders could not be read from the server');
-    }
-    // A missing file on a server that stores shared folders is an empty
-    // folder list: this device's folders are already on it.
-    adoptServerSnapshot(result.snapshot);
-    serverHydrated = true;
-    retryAttempt = 0;
-    store.setState({ serverPhase: 'ready' });
-    scheduleFlush();
-  };
-
-  /**
    * First contact with the server, shared by every caller while it runs: the
    * boot registry, the reconnecting stream and a runtime switch all observe
    * the same outcome, so a failed read reaches each instead of only the one
    * that happened to start it.
    */
-  const hydrateFromServer = (): Promise<void> => {
-    if (hydrationPromise) return hydrationPromise;
-    const promise = hydrateFromServerImpl();
-    hydrationPromise = promise;
-    void promise.then(
-      () => { if (hydrationPromise === promise) hydrationPromise = null; },
-      () => { if (hydrationPromise === promise) hydrationPromise = null; },
-    );
-    return promise;
-  };
+  const hydrateFromServer = createSharedHydration(() => hydrateSessionFolders({
+    isServerSyncAvailable,
+    isHydrated: () => serverHydrated,
+    getRuntimeKey: () => activeFolderRuntimeKey,
+    getGeneration: () => folderRuntimeGeneration,
+    isCurrent,
+    isFolderSharingDone,
+    markFolderSharingDone,
+    getFoldersMap: () => store.getState().foldersMap,
+    getServerPhase: () => store.getState().serverPhase,
+    setServerPhase: (serverPhase) => store.setState({ serverPhase }),
+    readLegacyDeletions,
+    getPendingChanges: () => pendingChanges,
+    setPendingChanges: (runtimeKey, changes) => {
+      pendingChanges = changes;
+      writePendingChanges(runtimeKey, changes);
+    },
+    sendChanges,
+    sendLegacySnapshot,
+    markLegacyServer: () => {
+      legacyServer = true;
+    },
+    readServerResult: readFolderServerResult,
+    fetchServer: (path) => runtime.fetch(path),
+    adoptServerSnapshot,
+    markHydrated: () => {
+      serverHydrated = true;
+    },
+    resetRetryAttempt: () => {
+      retryAttempt = 0;
+    },
+    scheduleRetry,
+    scheduleFlush,
+  }));
 
   /** Another client changed the folders; read them unless this answer is already shown. */
   const handleSessionFoldersChanged = (updatedAt: number): void => {

@@ -9,9 +9,7 @@ import type {
   GetGitRangeDiffOptions,
   GetGitRangeFilesOptions,
   GetGitCommitDiffOptions,
-  GitFileDiffResponse,
   GitPathDiffResponse,
-  GetGitFileDiffOptions,
   GitBranch,
   GitBranchListOptions,
   GitUnpushedBranchCounts,
@@ -72,7 +70,8 @@ import { getRuntimeUrlResolver } from './runtime-url';
 import { getRuntimeKey } from './runtime-switch';
 import { notifyGitStatusInvalidated, subscribeGitStatusInvalidations } from './gitStatusInvalidation';
 import { notifyGitPush } from './gitPushEvents';
-import { GitPathUnavailableError, gitSubmoduleStateSchema } from './api/git-path-diff';
+import { gitSubmoduleStateSchema, pathDiffResponseError } from './api/git-path-diff';
+export { getGitFileDiff } from './api/git-file-diff';
 import { GIT_REPOSITORY_UNREADABLE, GitRepositoryUnreadableError } from './gitRepositoryUnreadable';
 import { readHostError, throwHostError } from './hostProblem';
 
@@ -100,15 +99,6 @@ const gitPathDiffsSchema = z.object({
     z.object({ path: z.string(), error: z.string(), code: z.enum(['path_not_found', 'nested_repository', 'untracked_directory']).nullable() }),
   ])),
 });
-const gitFileDiffSchema = z.object({
-  original: z.string(),
-  modified: z.string(),
-  path: z.string(),
-  isBinary: z.boolean().optional(),
-  submodule: gitSubmoduleStateSchema.nullable().default(null),
-});
-
-const gitPathUnavailableReasonSchema = z.enum(['path_not_found', 'nested_repository', 'untracked_directory']);
 const commitExtrasFailureSchema = z.object({
   error: z.string(),
   code: z.literal('COMMIT_EXTRAS_FAILED'),
@@ -120,18 +110,6 @@ const commitExtrasFailureSchema = z.object({
     failed: z.array(z.object({ extra: z.enum(['changeId', 'notes']), code: z.string(), message: z.string() })),
   }),
 });
-
-async function pathDiffResponseError(response: Response): Promise<Error> {
-  const hostError = await readHostError(response);
-  if (response.status === 409 && hostError.reason === 'not_repository') {
-    return new Error(hostError.message);
-  }
-  const reason = gitPathUnavailableReasonSchema.safeParse(hostError.reason);
-  if (reason.success && (response.status === 404 || response.status === 422)) {
-    return new GitPathUnavailableError(hostError.message, reason.data);
-  }
-  return hostError;
-}
 
 async function rangeResponseError(response: Response): Promise<Error> {
   return readHostError(response);
@@ -1262,28 +1240,6 @@ export async function getBranchBase(
   if (!response.ok) await throwHostError(response);
 
   return response.json();
-}
-
-export async function getGitFileDiff(directory: string, options: GetGitFileDiffOptions): Promise<GitFileDiffResponse> {
-  const { path, staged, previousPath, signal } = options;
-  if (!path) {
-    throw new Error('path is required to fetch git file diff');
-  }
-
-  const response = await runtimeFetch(
-    buildUrl(`${API_BASE}/file-diff`, directory, {
-      path,
-      staged: staged ? 'true' : undefined,
-      previousPath: previousPath || undefined,
-    }),
-    signal ? { signal } : undefined,
-  );
-
-  if (!response.ok) {
-    throw await pathDiffResponseError(response);
-  }
-
-  return gitFileDiffSchema.parse(await response.json());
 }
 
 export async function revertGitFile(

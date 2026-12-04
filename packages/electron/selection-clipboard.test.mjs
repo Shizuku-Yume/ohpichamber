@@ -64,7 +64,10 @@ test('native write rejection rejects the command response', async () => {
 
 test('invalid text and unsupported platforms never write PRIMARY', async () => {
   const selection = { writeText: () => assert.fail('unexpected write') };
-  assert.equal(await createInvoke(selection)(null, 'desktop_clipboard_write_selection', { text: 42 }), false);
+  await assert.rejects(
+    createInvoke(selection)(null, 'desktop_clipboard_write_selection', { text: 42 }),
+    /Invalid arguments for desktop_clipboard_write_selection/,
+  );
   assert.equal(await createInvoke(selection, 'darwin')(null, 'desktop_clipboard_write_selection', { text: 'text' }), false);
   assert.equal(await createInvoke(selection, 'win32')(null, 'desktop_clipboard_write_selection', { text: 'text' }), false);
   assert.equal(await createInvoke(undefined)(null, 'desktop_clipboard_write_selection', { text: 'text' }), false);

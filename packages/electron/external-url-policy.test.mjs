@@ -6,22 +6,27 @@ import vm from 'node:vm';
 
 test('the native external URL command opens a confirmed application link', async () => {
   const main = readFileSync(new URL('./main.mjs', import.meta.url), 'utf8');
-  const start = main.indexOf('const handleInvoke = async ');
-  const end = main.indexOf('\n};', start);
+  const handlerMatch = main.match(/'desktop_open_external_url': async \((?:_?browserWindow, )?args\) => \{/);
+  const handlerStart = handlerMatch ? handlerMatch.index : -1;
+  assert.notEqual(handlerStart, -1);
+  const bodyStart = main.indexOf('\n', handlerStart) + 1;
+  const end = main.indexOf('\n  },', bodyStart);
+  const body = main.slice(bodyStart, end);
   const opened = [];
-  const invoke = vm.runInNewContext(`${main.slice(start, end + 3)}\nhandleInvoke;`, {
+  const invoke = vm.runInNewContext(`(async (browserWindow, args) => {\n${body}\n  })`, {
     tryParseExternalUrl,
     findConfiguredHostForUrl: () => null,
+    sessionRouteFromUrl: () => null,
+    openHostWindow: async () => null,
     shell: { openExternal: async (url) => { opened.push(url); } },
-    contextWindowController: { handles: () => false, invoke: async () => null },
   });
   const url = 'vscode://file/tmp/project/index.ts:10';
-  await invoke(null, 'desktop_open_external_url', { url });
+  await invoke(null, { url });
   assert.deepEqual(opened, [url]);
-  await assert.rejects(invoke(null, 'desktop_open_external_url', { url: 'file:///tmp/project/index.ts' }), /scheme/);
+  await assert.rejects(invoke(null, { url: 'file:///tmp/project/index.ts' }), /scheme/);
   assert.deepEqual(opened, [url]);
-  await assert.rejects(invoke(null, 'desktop_open_external_url', { url: 'mailto:user@example.test?attach=/etc/passwd' }), /scheme/);
-  await invoke(null, 'desktop_open_external_url', { url: 'mailto:user@example.test?subject=Hi' });
+  await assert.rejects(invoke(null, { url: 'mailto:user@example.test?attach=/etc/passwd' }), /scheme/);
+  await invoke(null, { url: 'mailto:user@example.test?subject=Hi' });
   assert.deepEqual(opened, [url, 'mailto:user@example.test?subject=Hi']);
 });
 

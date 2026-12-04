@@ -1091,7 +1091,7 @@ const receivedPagesRuntime = createReceivedPagesRuntime({
 });
 const permissionAutoAcceptRuntime = createPermissionAutoAcceptRuntime({
  readSettingsFromDiskMigrated,
- persistSettings,
+ persistSettings: (changes) => persistSettings(changes),
  broadcastGlobalUiEvent: broadcastOhPiChamberUiEvent,
  resolveSessionParent: async (sessionId) => {
   try {

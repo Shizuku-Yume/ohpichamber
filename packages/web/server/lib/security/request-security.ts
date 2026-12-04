@@ -1,7 +1,7 @@
 import { sessionCookieNameForRequest } from '../ui-auth/session-cookie.js';
 import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
-import type { RequestHandler } from 'express';
+import type { RequestHandler } from '../shared/http-contracts.js';
 import { isString } from '../shared/guards.js';
 
 export interface SecurityRequest {

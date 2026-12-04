@@ -58,6 +58,13 @@ const errorMessageOf = (cause: Parameters<typeof controlErrorFields>[0]): string
   return isString(message) ? message : undefined;
 };
 
+const policyToJson = (policy: PermissionPolicy): JsonValue => ({
+  sessions: Object.fromEntries(
+    Object.entries(policy.sessions).filter((entry): entry is [string, PermissionMode] => entry[1] !== undefined),
+  ),
+  revision: policy.revision,
+});
+
 export interface ObservedPermissionSession {
   sessionId: string;
   parentSessionId?: string | null | undefined;
@@ -104,7 +111,7 @@ export function createPermissionAutoAcceptRuntime({
     const settings = await readSettingsFromDiskMigrated();
     const stored = settings?.[SETTINGS_KEY];
     const { policy: next, hadLegacy } = normalizePolicy(stored);
-    if (hadLegacy) await persistSettings({ [SETTINGS_KEY]: next });
+    if (hadLegacy) await persistSettings({ permissionAutoAccept: policyToJson(next) });
     return next;
   };
 
@@ -125,7 +132,7 @@ export function createPermissionAutoAcceptRuntime({
   const persistUpdate = (update: (current: PermissionPolicy) => PermissionPolicy): Promise<PermissionPolicySnapshot> => {
     const result = writePromise.then(async () => {
       const next = update(policy);
-      await persistSettings({ [SETTINGS_KEY]: next });
+      await persistSettings({ permissionAutoAccept: policyToJson(next) });
       policy = next;
       loaded = true;
       broadcastGlobalUiEvent?.({

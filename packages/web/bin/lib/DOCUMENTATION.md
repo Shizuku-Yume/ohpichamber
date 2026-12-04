@@ -81,6 +81,7 @@ it never replaces unreadable settings with an empty document.
 
 These modules hold reusable, non-presentational logic for commands.
 
+- `cli-agent-runtime.ts`: first-start download and install of the platform Agent runtime for the npm package, with progress rendering and cancel cleanup. Two starts racing the same install both converge: the early manifest check covers an already-present runtime, and an install result other than `installed` means the concurrent start finished first, so the loser only stops its progress display. Ctrl+C during the download never surfaces an error from this module: the SIGINT handler awaits the registered cancel cleanup and exits 130 itself, so the aborted install stays pending rather than throwing past the handler. After any install, the caller re-resolves and adopts the runtime even when this process did not install it — a concurrent start's runtime still has to be linked into this process — and re-runs the `omp` launcher install, because the first launcher pass before command dispatch found no runtime to point at. For the same reason `cli-runtime.ts` reads the runtime's Bun path at each use instead of caching it at module load: a first start installs the runtime after the module was evaluated.
 - `cli-args.ts`: argument parsing, defaults, help text, completion script generation, and typo suggestions.
 - `cli-errors.ts`: CLI exit codes and typed tunnel CLI errors.
 - `cli-paths.ts`: data, run, log, settings, tunnel profile, and managed-local config paths.

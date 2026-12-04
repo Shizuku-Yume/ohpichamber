@@ -11,8 +11,6 @@ interface AgentRuntimeInstallDependencies {
   setCancelCleanup: (handler: (() => Promise<void>) | null) => void;
 }
 
-// npm installs carry only an index of per-platform runtimes; the first server
-// start downloads this version's runtime into the data directory.
 export async function installAgentRuntimeForCli(
   options: OutputOptions,
   { packageRoot, setCancelCleanup }: AgentRuntimeInstallDependencies,
@@ -51,7 +49,6 @@ export async function installAgentRuntimeForCli(
   });
   try {
     const result = await install;
-    // Another start installed it while this one downloaded.
     if (result.status !== 'installed') {
       bar?.stop('Agent runtime ready');
       return;
@@ -60,7 +57,6 @@ export async function installAgentRuntimeForCli(
     if (bar) bar.stop(line);
     else if (human) console.log(line);
   } catch (error) {
-    // Ctrl+C: the SIGINT handler awaits this install's cleanup and exits 130.
     if (controller.signal.aborted) await new Promise(() => undefined);
     bar?.error('Agent runtime download failed');
     throw error;

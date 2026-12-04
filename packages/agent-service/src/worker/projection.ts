@@ -592,18 +592,12 @@ export class WorkerProjection {
     const branchMessageId = lastEntry
       ? (nativeReferences(this.manager).get(lastEntry.id)?.messageId ?? opaqueNativeId('message', this.sessionId, lastEntry.id))
       : null;
-    const targetMessageId = this.message?.messageId
-      ?? this.pending.at(-1)?.messageId
-      ?? branchMessageId;
-
+    const targetMessageId = this.message?.messageId ?? this.pending.at(-1)?.messageId ?? branchMessageId;
     const noticePartId = targetMessageId
       ? `${targetMessageId}:notice:${randomUUID()}`
       : `${this.sessionId}:notice:${randomUUID()}`;
 
-    const noticePart = NoticePartSchema.parse({
-      ...notice,
-      partId: noticePartId,
-    });
+    const noticePart = NoticePartSchema.parse({ ...notice, partId: noticePartId });
 
     this.manager.appendCustomEntry('ohpichamber.notice.v1', {
       messageId: targetMessageId,
@@ -848,6 +842,11 @@ export class WorkerProjection {
     return { timestamp, event: { type: 'session.updated', todos } };
   }
 
+  publishNotice(notice: NoticePartInput, timestamp: number): ProjectionInput[] {
+    const result: ProjectionInput[] = [];
+    this.persistAndPublishNotice(notice, timestamp, event => { result.push({ timestamp, event }); });
+    return this.publicEvents(result);
+  }
   seed(): ProjectionSeed { return this.readHistory(); }
   resetSelection(): void {
     this.entryOffset = this.manager.getBranch().length;

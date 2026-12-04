@@ -36,10 +36,8 @@ import { MAGIC_KEYWORDS, type MagicKeywordContext } from '@oh-my-pi/pi-coding-ag
 import { containsMagicKeyword } from '@oh-my-pi/pi-coding-agent/session/magic-keywords';
 import { parseTurnBudget } from '@oh-my-pi/pi-coding-agent/modes/turn-budget';
 import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-coding-agent/thinking/levels';
-import { SessionBranchRequestSchema, type AdvisorNote, type Agent, type CapturedSendOptions, type LoopState, type Run, type RunOrigin, type SessionBranchRequest, type Subagent } from '@ohpichamber/agent-contract';
-import { parseLoopArgs } from '@oh-my-pi/pi-coding-agent/modes/loop-limit';
-import { evaluateLoopCondition, describeLoopCondition } from '@oh-my-pi/pi-coding-agent/modes/loop-condition';
-type LoopConditionConfig = { command: string; until: boolean };
+import { SessionBranchRequestSchema, type AdvisorNote, type Agent, type CapturedSendOptions, type Run, type RunOrigin, type SessionBranchRequest, type Subagent } from '@ohpichamber/agent-contract';
+import { WorkerLoopController } from './loop.ts';
 import { parseGeneratedRule, sanitizeRuleName } from '@oh-my-pi/pi-coding-agent/modes/controllers/omfg-rule';
 import { runCleanse, type CleanseRunUi } from '@oh-my-pi/pi-coding-agent/cleanse/index';
 import { cfgTaskAgentIdleTtlMs } from '@oh-my-pi/pi-coding-agent/task/settings';
@@ -216,10 +214,7 @@ export class WorkerSession {
   get completedRewindState(): CompletedRewindState | undefined {
     return this.session.getLastCompletedRewind();
   }
-  private loopState: LoopState = { active: false, iteration: 0 };
-  private loopCondition?: LoopConditionConfig;
-  private loopDurationMs?: number;
-  private loopStartedAtMs?: number;
+  private readonly loop: WorkerLoopController;
   private advisorActive = false;
   private pendingAdvisorNotes: AdvisorNote[] = [];
   private readonly activeTanSessions = new Map<string, { session: AgentSession; abort: () => Promise<void>; dispose: () => Promise<void> }>();
@@ -255,6 +250,15 @@ export class WorkerSession {
     );
     this.subagentProjector = new SubagentProjector(this._sessionId, this.liveSubagents, this.pendingSubagentEvents, this.toolCallToSubagentId, inputs => this.emit(inputs), inputs => this.publish(inputs), payload => this.onSubagent(payload));
     this.projection = new WorkerProjection(session.sessionManager, this._sessionId, [], () => session.getTodoPhases(), sanitizeProviderError);
+    this.loop = new WorkerLoopController({
+      emit: inputs => this.emit(inputs),
+      closed: () => this.closed,
+      cwd: () => this.cwd,
+      sessionId: () => this.sessionId,
+      prompt: text => this.session.prompt(text, { throwOnDrop: true }),
+      publishNotice: (notice, timestamp) => { this.emit(this.projection.publishNotice(notice, timestamp)); },
+      sanitizeProviderError,
+    });
     this.defaultToolNames = session.getActiveToolNames();
     this.defaultMountedNames = session.getMountedToolCommandNames();
     this.defaultRegisteredNames = session.getAllToolNames();
@@ -395,7 +399,7 @@ export class WorkerSession {
         // Settle this turn's spend into `stats.db`; the analytics index must
         // follow live work instead of waiting for an offline rescan.
         void settleUsageSession(this._sessionFile).catch(() => undefined);
-        if (this.loopState.active) void this.handleLoopTurnEnd();
+        if (this.loop.active) void this.loop.handleTurnEnd();
       }
       if (
         (event.type === 'message_start' || event.type === 'message_end') &&
@@ -759,7 +763,7 @@ export class WorkerSession {
 
   seed(): ProjectionSeed {
     const seed = this.projection.seed();
-    return this.loopState.active ? { ...seed, loop: this.loopState } : seed;
+    return this.loop.active ? { ...seed, loop: this.loop.state()! } : seed;
   }
   get continuationPending(): boolean { return this.modeController.goal.continuationPending; }
   mode() { return this.modeController.mode(); }
@@ -881,7 +885,7 @@ export class WorkerSession {
 
   /** A loop with turns left keeps IdleMaintenance waiting rather than recapping a partial run. */
   private scheduledTurn(): boolean {
-    return this.loopState.active || this.publishedContinuationPending;
+    return this.loop.active || this.publishedContinuationPending;
   }
 
   /** Live refs plus persisted ones, scoped to this session's artifact tree. */
@@ -1000,38 +1004,7 @@ export class WorkerSession {
   }
 
 
-  private async handleLoopTurnEnd(): Promise<void> {
-    if (!this.loopState.active) return;
-    if (this.loopState.maxIterations && this.loopState.iteration >= this.loopState.maxIterations) {
-      this.loopState = { ...this.loopState, active: false };
-      this.emit([{ timestamp: Date.now(), event: { type: 'session.updated', loop: this.loopState } }]);
-      return;
-    }
-    if (this.loopDurationMs && this.loopStartedAtMs && (Date.now() - this.loopStartedAtMs >= this.loopDurationMs)) {
-      this.loopState = { ...this.loopState, active: false };
-      this.emit([{ timestamp: Date.now(), event: { type: 'session.updated', loop: this.loopState } }]);
-      return;
-    }
-    if (this.loopCondition) {
-      const verdict = await evaluateLoopCondition(this.loopCondition, {
-        cwd: this.cwd,
-        timeoutMs: 30000,
-        sessionId: this.sessionId,
-      });
-      if (verdict.kind === 'halt' || verdict.kind === 'error') {
-        this.loopState = { ...this.loopState, active: false };
-        this.emit([{ timestamp: Date.now(), event: { type: 'session.updated', loop: this.loopState } }]);
-        return;
-      }
-    }
-    this.loopState = { ...this.loopState, iteration: this.loopState.iteration + 1 };
-    this.emit([{ timestamp: Date.now(), event: { type: 'session.updated', loop: this.loopState } }]);
-    if (this.loopState.prompt) {
-      setTimeout(() => {
-        void this.session.prompt(this.loopState.prompt!).catch(() => { });
-      }, 50);
-    }
-  }
+
 
   private async prepare(operation: PromptOperation): Promise<PreparedPrompt> {
     const { input, options } = operation.request;
@@ -1684,9 +1657,7 @@ export class WorkerSession {
         return { type: 'subagents.tree-cost', cost: this.hubTreeCost() };
 
       case 'loop.stop': {
-        this.loopState = { active: false, iteration: 0 };
-        this.loopCondition = undefined;
-        this.emit([{ timestamp: Date.now(), event: { type: 'session.updated', loop: this.loopState } }]);
+        this.loop.stop();
         return { type: 'loop.stop', stopped: true };
       }
       case 'command': {
@@ -1698,40 +1669,11 @@ export class WorkerSession {
         if (active && parsed.name === 'usage' && parsed.args.startsWith('reset')) throw new ProjectionError(409, 'RUN_ACTIVE', 'A run is already active');
         if (active && parsed.name === 'todo' && parsed.args) throw new ProjectionError(409, 'RUN_ACTIVE', 'A run is already active');
         if (parsed.name === 'loop') {
-          if (this.loopState.active && !parsed.args.trim()) {
-            this.loopState = { active: false, iteration: 0 };
-            this.loopCondition = undefined;
-            this.emit([{ timestamp: Date.now(), event: { type: 'session.updated', loop: this.loopState } }]);
-            return { type: 'command', output: 'Loop mode disabled.' };
+          try {
+            return { type: 'command', output: this.loop.applyCommand(parsed.args) };
+          } catch (error) {
+            throw new ProjectionError(400, 'INVALID_REQUEST', error instanceof Error ? error.message : String(error));
           }
-          const loopArgs = parseLoopArgs(parsed.args);
-          if (typeof loopArgs === 'string') {
-            throw new ProjectionError(400, 'INVALID_REQUEST', loopArgs);
-          }
-          const maxIterations = loopArgs.limit?.kind === 'iterations' ? loopArgs.limit.iterations : undefined;
-          const durationMs = loopArgs.limit?.kind === 'duration' ? loopArgs.limit.durationMs : undefined;
-          this.loopCondition = loopArgs.condition;
-          this.loopDurationMs = durationMs;
-          this.loopStartedAtMs = Date.now();
-          const conditionDesc = loopArgs.condition ? describeLoopCondition(loopArgs.condition) : undefined;
-          this.loopState = {
-            active: true,
-            iteration: 1,
-            maxIterations,
-            condition: conditionDesc,
-            prompt: loopArgs.prompt,
-          };
-          this.emit([{ timestamp: Date.now(), event: { type: 'session.updated', loop: this.loopState } }]);
-          if (loopArgs.prompt) {
-            setTimeout(() => {
-              void this.session.prompt(loopArgs.prompt!).catch(() => { });
-            }, 10);
-          }
-          const desc = [
-            loopArgs.limit ? (loopArgs.limit.kind === 'iterations' ? `${loopArgs.limit.iterations} iterations` : `${loopArgs.limit.durationMs / 1000}s`) : undefined,
-            conditionDesc,
-          ].filter(Boolean).join(', ');
-          return { type: 'command', output: `Loop mode enabled${desc ? ` (${desc})` : ''}.` };
         }
         if (parsed.name === 'omfg') {
           const complaint = parsed.args.trim();

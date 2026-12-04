@@ -484,7 +484,7 @@ describe('generation stages', () => {
   });
 
   it('reports retrying only when a provider rejects the schema', async () => {
-    let seen = [];
+    const seen = [];
     let attempt = 0;
     generateSmallModelText.mockImplementation(async () => {
       attempt += 1;

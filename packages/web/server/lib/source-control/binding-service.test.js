@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createBindingService } from './binding-service.js';
 import { fingerprintRemoteUrl, redactRemoteUrl } from './url-redaction.js';
 import { createBindingStore } from './binding-storage.js';
-import { createHttpsCredentialReference, createSshCredentialReference, normalizeGitRemoteEndpoint } from '../git/credential-resolver.js';
+import { createHttpsCredentialReference, createSshCredentialReference } from '../git/credential-resolver.js';
 import { parseBinding, parseBindingResponse, resolveBindingReadiness } from './binding-contract.js';
 import { sourceControlProviderDescriptors } from './provider-descriptors.js';
 import { detachExtensionDescriptors } from './provider-descriptors.test-support.js';

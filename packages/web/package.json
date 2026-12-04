@@ -39,7 +39,7 @@
     "build:watch": "bun ../../scripts/build-builtin-extensions.mjs && vite build --watch",
     "prepack": "bun run build:server && node ./scripts/prepack.mjs",
     "type-check": "bun check -b && bun run type-check:server",
-    "lint": "oxlint -c ../../oxlint.config.ts --report-unused-disable-directives src && bun run lint:server",
+    "lint": "oxlint -c ../../oxlint.config.ts --report-unused-disable-directives src server bin scripts && bun run lint:server",
     "test": "vitest run",
     "start": "node bin/cli.js serve",
     "postpack": "node ./scripts/postpack.mjs",

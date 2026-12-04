@@ -14,13 +14,17 @@ export function resolveBunExecutable(specified) {
   if (specified && path.isAbsolute(specified) && fs.existsSync(specified)) return specified;
   if (process.env.OHPICHAMBER_BUN && fs.existsSync(process.env.OHPICHAMBER_BUN)) return process.env.OHPICHAMBER_BUN;
   if (typeof globalThis.Bun !== 'undefined') return process.execPath;
-  try {
-    const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['bun'], { encoding: 'utf8', windowsHide: true });
-    if (which.status === 0 && which.stdout.trim()) {
-      const line = which.stdout.trim().split(/\r?\n/)[0];
-      if (fs.existsSync(line)) return line;
+  const which = (() => {
+    try {
+      return spawnSync(process.platform === 'win32' ? 'where' : 'which', ['bun'], { encoding: 'utf8', windowsHide: true });
+    } catch {
+      return null;
     }
-  } catch { }
+  })();
+  if (which?.status === 0 && which.stdout.trim()) {
+    const line = which.stdout.trim().split(/\r?\n/)[0];
+    if (fs.existsSync(line)) return line;
+  }
   return 'bun';
 }
 

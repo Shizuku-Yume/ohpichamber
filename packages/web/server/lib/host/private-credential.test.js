@@ -38,7 +38,7 @@ describe('selected private credential boundary', () => {
     expect(requests[0].body.cwd).toBeUndefined();
   });
   it('refuses mismatched private responses and sanitizes secret-bearing failures', async () => {
-    let result = { ...selection, credentialRef: 'sibling-ref', credential: { type: 'api_key', key: 'private-marker' } };
+    const result = { ...selection, credentialRef: 'sibling-ref', credential: { type: 'api_key', key: 'private-marker' } };
     const service = { getState: () => ({ phase: 'ready' }), request: async () => Response.json(result) };
     const resolve = createSelectedCredentialResolver({ service, resolveWorkspaceScope: async () => scope });
     await expect(resolve(selection)).rejects.toMatchObject({ status: 403, code: 'UNAUTHORIZED' });

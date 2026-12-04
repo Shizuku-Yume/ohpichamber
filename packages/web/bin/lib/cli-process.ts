@@ -22,7 +22,7 @@ export type InstanceFileFields = {
   runtime?: JsonValue;
 };
 
-export interface InstanceOptionsInput {
+interface InstanceOptionsInput {
   port: number;
   host?: string | undefined;
   launchMode?: 'foreground' | 'daemon' | undefined;
@@ -36,12 +36,12 @@ export interface ProcessStateOptions {
   readProcessCmdline?: (pid: number) => string | null;
 }
 
-export interface TerminateProcessOptions {
+interface TerminateProcessOptions {
   gracefulTimeoutMs?: number | undefined;
   forceTimeoutMs?: number | undefined;
 }
 
-export interface StopInstanceOptions extends TerminateProcessOptions {
+interface StopInstanceOptions extends TerminateProcessOptions {
   shutdownWaitMs?: number | undefined;
 }
 

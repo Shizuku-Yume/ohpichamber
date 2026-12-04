@@ -21,7 +21,7 @@
 
 import { createReadStream } from "node:fs"
 import { createServer } from "node:http"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import process from "node:process"
 

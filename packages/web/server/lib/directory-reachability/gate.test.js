@@ -1,7 +1,7 @@
 import express from 'express';
 import os from 'node:os';
 import request from 'supertest';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, it, vi } from 'vitest';
 
 import { directoryGate } from './gate.js';
 import { directoryReachability } from './index.js';

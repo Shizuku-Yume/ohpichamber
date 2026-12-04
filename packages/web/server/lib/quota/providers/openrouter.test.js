@@ -117,8 +117,6 @@ describe('OpenRouter quota provider', () => {
     })));
 
     const result = await fetchQuota({ credential });
-    const window = result.usage.windows.monthly;
-
     const total = result.usage.windows.monthly_total;
     expect(result.usage.windows.monthly).toBeUndefined();
     expect(total.usedPercent).toBeNull();

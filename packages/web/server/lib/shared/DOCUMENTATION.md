@@ -183,3 +183,55 @@ frames. The compiler includes ES2023 array declarations while retaining the
 existing ES2022 emit target and browser web API types. Native fetch's explicit
 undefined body and the DOM/Node `Readable.fromWeb` type mismatch remain separate
 platform declaration boundaries.
+
+## Process-tree kill
+
+`kill-process-tree.ts` owns the single process-tree kill implementation shared
+by `run-command.ts`, `fs/exec-command.ts`, `git/service.ts` and
+`git/network-operations.ts` (previously four copies with subtly different
+guards).
+
+### Why one module with per-call-site options
+
+The mechanism — signal the POSIX process group (`kill(-pid)`) or run Windows
+`taskkill` — is identical at every site; only the policy differs. The options
+express each site's documented semantics instead of forking the mechanism:
+
+- `killProcessTree(child, options)` kills one tree and resolves whether a
+  signal was sent. Options:
+  - `signal` (default `SIGKILL`) and `escalationMs`: when escalation is set and
+    the signal is `SIGKILL`, the first pass is `SIGTERM` and `SIGKILL` follows
+    after `escalationMs` (git network operations, 1 s by default).
+  - `posixGroupKill` (default true): POSIX signals the negative pid process
+    group, falling back to `child.kill` when the group signal fails. The fs
+    exec route and worktree start commands spawn detached shells and need the
+    group kill to reach descendants; the untracked-listing `git ls-files`
+    launcher passes `posixGroupKill: false` because killing `git.exe` lets the
+    underlying git finish, so no tree kill is wanted.
+  - Windows: `forceTaskkill` picks `/T /F /PID` over `/t /pid`;
+    `windowsBackground` fires the taskkill without awaiting it (worktree start
+    commands, network operation escalation, untracked listing) instead of
+    waiting up to `waitMs` (default 5 s) like the fs exec shutdown path;
+    `bareTaskkill` resolves `taskkill` from `PATH` instead of
+    `%SystemRoot%\System32\taskkill.exe` for sites that always did so;
+    `fallbackOnTaskkillExit` kills the shell when taskkill exits non-zero
+    (fs exec semantics; `run-command.ts` treats any taskkill completion as
+    done, matching its previous copy).
+  - `skipIfExited` skips signalling when the child already exited, and cancels
+    a pending escalation on `close` (network operation cancellation).
+  - `unref` unrefs escalation timers and background taskkill spawns so they
+    never hold the server open.
+  - `invalidPid`: `'fallback'` (default) kills only the child when the pid is
+    unusable; `'nothing'` signals nothing.
+- `killLiveTrees({ children, ... })` synchronously kills every valid tree —
+  used for `process.on('exit')` cleanup where async work is impossible — and
+  returns how many were signalled.
+- `isValidPid(value)` is the shared guard: only a safe integer greater than 1
+  and different from the server's own pid may be signalled. `0`, `1`,
+  non-integers, `NaN` and negative pids are rejected so `kill(-0)` or
+  `kill(-1)` can never hit the server's own process group or every process it
+  may signal.
+
+`kill-process-tree.test.js` covers the invalid-pid guard (no signal is ever
+sent), POSIX group kill of a detached child with a grandchild, escalation,
+Windows taskkill shapes and the live-tree sweep.

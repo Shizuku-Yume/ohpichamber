@@ -1,3 +1,16 @@
+/**
+ * @param {object} options
+ * @param {() => Promise<{ state: string } | null | undefined>} options.readIdle
+ * @param {(snapshot: object) => void} [options.onChange]
+ * @param {(snapshot: object) => void} options.openCountdown
+ * @param {(snapshot: object) => void} options.updateCountdown
+ * @param {() => void} options.closeCountdown
+ * @param {() => unknown} options.install
+ * @param {number} [options.countdownMs]
+ * @param {number} [options.pollMs]
+ * @param {typeof setTimeout} [options.setTimer]
+ * @param {typeof clearTimeout} [options.clearTimer]
+ */
 export const createIdleUpdateQueue = ({
   readIdle,
   onChange,
@@ -17,12 +30,12 @@ export const createIdleUpdateQueue = ({
   /** @type {string | null} */
   let reason = null;
   let remainingMs = 0;
-  /** @type {any} */
-  let pollTimer = null;
-  /** @type {any} */
-  let countTimer = null;
+  /** @type {ReturnType<typeof setTimer> | undefined} */
+  let pollTimer;
+  /** @type {ReturnType<typeof setTimer> | undefined} */
+  let countTimer;
   let chain = Promise.resolve();
-  /** @type {Promise<any> | null} */
+  /** @type {Promise<unknown> | null} */
   let installPromise = null;
   let suspended = false;
   let stopped = false;

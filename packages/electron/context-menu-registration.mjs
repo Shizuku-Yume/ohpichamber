@@ -25,9 +25,9 @@ export const registerDesktopContextMenu = ({ clipboard, ClipboardItem, logCopyEr
   contextMenu({
     labels,
     prepend: (/**
-      * @param {any} defaultActions
-      * @param {any} properties
-      * @param {any} browserWindow
+      * @param {import('electron-context-menu').Actions} defaultActions
+      * @param {import('electron').ContextMenuParams} properties
+      * @param {import('electron').BrowserWindow | import('electron').BrowserView | import('electron').WebContentsView | import('electron').WebviewTag | import('electron').WebContents} browserWindow
       * @returns {import('electron').MenuItemConstructorOptions[]}
       */
       (defaultActions, properties, browserWindow) => {

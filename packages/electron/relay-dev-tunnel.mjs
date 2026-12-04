@@ -23,11 +23,12 @@ const messageData = (event) => {
 };
 
 /**
- * @param {object} options
- * @param {() => { port1: import('electron').MessagePortMain, port2: import('electron').MessagePortMain }} options.createMessageChannel
+ * @param {object} [options]
+ * @param {() => { port1: import('electron').MessagePortMain, port2: import('electron').MessagePortMain }} [options.createMessageChannel]
  * @param {{ warn?: (...args: unknown[]) => void }} [options.logger]
  */
-export const createRelayDevTunnelBridge = ({ createMessageChannel, logger = console }) => {
+export const createRelayDevTunnelBridge = ({ createMessageChannel, logger = console } = {}) => {
+  if (!createMessageChannel) throw new Error('createRelayDevTunnelBridge requires a createMessageChannel factory');
   const tunnels = new Map();
 
   const closeTunnel = (key) => {

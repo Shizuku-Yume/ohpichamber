@@ -12,12 +12,12 @@ These scripts own desktop asset staging, Electron bundling and native-module rep
 - `type-check` type-checks every production `*.mjs`/`*.cjs` module with
   `checkJs` (`strict`, `noImplicitAny: false`) through
   `scripts/check-types.mjs`. `tsc` resolves `ohpichamber/*` imports into the
-  web server's TypeScript sources and checks them as part of the program;
-  under `noImplicitAny: false` its evolving-array inference is disabled, so
-  server modules that pass their own strict check produce false-positive
-  `never`-assignability diagnostics. Those belong to the web package's
-  `type-check:server` (which keeps `noImplicitAny` enabled), so the wrapper
-  fails only on diagnostics inside `packages/electron` and filters the rest.
+  web server's TypeScript sources and also type-checks those transitively
+  imported files as part of the program. They belong to the web package and
+  are covered by its own strict `type-check:server`, so diagnostics located
+  outside `packages/electron` are out of scope for this check by ownership:
+  the wrapper fails on any diagnostic inside `packages/electron` and on any
+  config-level error, and filters the rest.
 
 - Development preloads the web package's `register-server-sources.mjs` before
   the launcher and Electron entry load. It resolves converted source modules

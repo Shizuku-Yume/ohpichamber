@@ -213,9 +213,11 @@ export const createBrowserPanelDriver = () => {
     /** @type {AnnotationChannel} */
     const annotation = { sessionId, contextId: null, messages: [], waiters: new Set() };
     state.annotation = annotation;
-    /** @type {(value?: any) => void} */
+    /** @type {() => void} */
     let ended = () => { };
-    state.annotationEnded = new Promise((resolve) => { ended = resolve; });
+    /** @type {Promise<void>} */
+    const annotationEnded = new Promise((resolve) => { ended = resolve; });
+    state.annotationEnded = annotationEnded;
     try {
       const [top] = await listFrames(state);
       annotationSessions += 1;

@@ -117,6 +117,37 @@ shared folder. A parser must be directly exported, take exactly one plain
 any return branches, internal helpers, extra parameters and nested callbacks
 do not receive the exception.
 
+## Lenient zod payload parsers
+
+Four modules parse external payloads with zod under one leniency contract: a
+wrong-typed field behaves as a missing field, and a wrong-typed container
+behaves as an empty container. Each optional field uses
+`z.union([T, z.undefined()]).catch(undefined)` and each array uses
+`.catch([])`, so malformed entries never reject the surrounding payload.
+Schemas are `.loose()`, keeping unrecognized fields out of the verdict.
+
+- `error-fields.ts`: `errorFieldsOf(cause)` reads `code` and `message` off a
+  thrown cause. Unparseable input yields a fresh empty object, so callers never
+  share a mutable singleton.
+- `session-linked-issues.ts`: `parseSessionLinkedIssueList(metadata)` reaches
+  `metadata.ohpichamber.linked_issues` (wrong-typed or absent container →
+  empty list, non-object metadata → `null`), and
+  `parseSessionLinkedIssueEntry(value)` keeps entries whose `id`, `kind` and
+  `url` are non-empty strings; `provider`, `identifier` and `number` are
+  optional under the leniency contract.
+- `omp-ask.ts`: `parseOmpAskSchema(schema)` accepts the `omp.ask` envelope
+  with a `questions` array, and `parseOmpAskControl(value)` reads one control
+  (`id` required; `question`, `header`, `context` and the boolean flags
+  optional), dropping malformed options individually.
+- `approval-details.ts`: `parseApprovalDetails(details)` reads optional
+  `command`, `path` and `reason` strings plus an `options` array off an
+  approval request, returning `null` for non-object input.
+
+These modules live in this folder because the anti-slop `allowInParsers` path
+pattern (see `oxlint.anti-slop.config.ts`) covers only TypeScript files
+directly in `shared/`, admitting the `unknown` parameters and narrowing a
+parser boundary needs. Helpers not imported anywhere stay unexported.
+
 ### Why the entry has only re-exports
 
 `guards.ts` re-exports the original functions, so callers keep their `.js`

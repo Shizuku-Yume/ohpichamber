@@ -5,7 +5,7 @@ describe('change-request references', () => {
   test('accepts GitHub and GitLab change-request references', () => {
     expect(parseChangeRequestReference('#12')).toEqual({ number: 12 });
     expect(parseChangeRequestReference('!13')).toEqual({ number: 13 });
-    expect(parseChangeRequestReference('https://github.com/openchamber/openchamber/pull/14')).toEqual({
+    expect(parseChangeRequestReference('https://github.com/ohpichamber/ohpichamber/pull/14')).toEqual({
       number: 14,
       identity: { provider: 'github', instance: 'github.com' },
       project: { owner: 'ohpichamber', name: 'ohpichamber' },

@@ -143,7 +143,7 @@ describe('settings runtime', () => {
     });
 
     it('keeps the last valid enablement snapshot across a settings read failure', async () => {
-      const { runtime, settingsFilePath, tempRoot, cleanup } = await merging();
+      const { runtime, tempRoot, cleanup } = await merging();
       const preferencesFile = path.join(tempRoot, 'preferences.json');
       try {
         await runtime.persistSettings({ agentTerminalToolEnabled: true, desktopKeepAwakeEnabled: true });
@@ -360,7 +360,7 @@ describe('settings runtime', () => {
   });
 
   it('does not migrate a legacy last directory whose folder does not answer', async () => {
-    const { runtime, tempRoot, cleanup } = await createRuntime();
+    const { runtime, cleanup } = await createRuntime();
     const spy = vi.spyOn(directoryReachability, 'isUnreachable').mockImplementation(async (directory) => directory.startsWith('/offline'));
     try {
       await runtime.writeSettingsToDisk({ projects: [], lastDirectory: '/offline/share/project' });
@@ -379,14 +379,13 @@ describe('settings runtime', () => {
     // clobbering the addition with its pre-refresh copy.
     let outside;
     let injected = false;
-    let harness;
     const refreshCanonicalPaths = async () => {
       if (injected) return;
       injected = true;
       const current = JSON.parse(await fsPromises.readFile(harness.settingsFilePath, 'utf8'));
       await harness.runtime.writeSettingsToDisk({ ...current, projects: [{ id: 'outside', path: outside, addedAt: 1, lastOpenedAt: 1 }] });
     };
-    harness = await createRuntime({ refreshCanonicalPaths });
+    const harness = await createRuntime({ refreshCanonicalPaths });
     try {
       outside = path.join(harness.tempRoot, 'outside-project');
       await fsPromises.mkdir(outside, { recursive: true });
@@ -424,7 +423,7 @@ describe('settings runtime', () => {
   });
 
   it('preserves explicit overlapping projects and promotes ordinary directories beside or aliased outside the managed root', async () => {
-    const { runtime, tempRoot, managedChatsRoot, cleanup } = await createRuntime();
+    const { runtime, managedChatsRoot, cleanup } = await createRuntime();
     try {
       await fsPromises.mkdir(managedChatsRoot);
       const explicit = { id: createProjectIdFromPath(managedChatsRoot), path: managedChatsRoot, addedAt: 1, lastOpenedAt: 1 };
@@ -733,7 +732,7 @@ describe('settings runtime', () => {
   });
 
   it('cleans up orphaned settings.json.tmp files during startup migration', async () => {
-    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime();
+    const { runtime, settingsFilePath, cleanup } = await createRuntime();
     try {
       const settingsDir = path.dirname(settingsFilePath);
       const orphan1 = path.join(settingsDir, 'settings.json.tmp-1234-11111-abc');
@@ -831,7 +830,7 @@ describe('settings runtime', () => {
     let capturedTmp = null;
     const wrappedFs = {
       ...fsPromises,
-      rename: async (src, dst) => {
+      rename: async (src) => {
         capturedTmp = src;
         const error = new Error('unexpected disk failure');
         error.code = 'EIO';

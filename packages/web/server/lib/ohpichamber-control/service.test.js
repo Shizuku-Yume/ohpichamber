@@ -148,7 +148,7 @@ describe('OhPiChamber control service canonical consumers', () => {
     const { control, sessionService } = createHarness(settings, {
       now: () => 100,
       isWorktreePinned: async () => true,
-      updateSessionMetadata: async (id, decide, options) => { patches.push(decide({ ohpichamber: { pinned: { at: 1 } } })); return { changed: true }; },
+      updateSessionMetadata: async (id, decide) => { patches.push(decide({ ohpichamber: { pinned: { at: 1 } } })); return { changed: true }; },
     });
     sessionService.open = async () => ({ session: { sessionId: 'session-1', rootSessionId: 'session-1' } });
     sessionService.getMetadata = async () => ({ metadata: { ohpichamber: { pinned: { at: 1 } } } });

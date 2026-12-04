@@ -25,17 +25,6 @@ function isExecutable(filePath: string) {
   }
 }
 
-function resolveExplicitBinary(candidate: string | null | undefined) {
-  if (!candidate) {
-    return null;
-  }
-  if (candidate.includes(path.sep) || path.isAbsolute(candidate)) {
-    const resolved = path.isAbsolute(candidate) ? candidate : path.resolve(candidate);
-    return isExecutable(resolved) ? resolved : null;
-  }
-  return null;
-}
-
 function searchPathFor(command: string) {
   const pathValue = process.env.PATH || '';
   const segments = pathValue.split(path.delimiter).filter(Boolean);
@@ -51,4 +40,4 @@ function searchPathFor(command: string) {
   return null;
 }
 
-export { resolveExplicitBinary, searchPathFor };
+export { searchPathFor };

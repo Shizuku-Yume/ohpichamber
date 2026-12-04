@@ -3566,7 +3566,6 @@ process.exit(safe ? 0 : 1);
     const files = Array.from({ length: 2 * LFS_DISCOVERY_LIMITS.fileBatchSize + 1 }, (_, index) => `file-${index}`);
     const content = 'ordinary';
     let metadataBatches = 0;
-    let plan;
     if (interruption === 'TIMEOUT') vi.useFakeTimers();
     const operation = setup({
       timeoutMs: 10_000,
@@ -3599,7 +3598,7 @@ process.exit(safe ? 0 : 1);
         return { code: 0 };
       },
     });
-    plan = await operation.service.plan({ operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination, transportMode: 'system', unverifiedConfirmed: true });
+    const plan = await operation.service.plan({ operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination, transportMode: 'system', unverifiedConfirmed: true });
     const result = await operation.service.execute(plan.operationId);
     expect(result).toMatchObject(interruption === 'overflow'
       ? {
@@ -4467,9 +4466,7 @@ process.exit(safe ? 0 : 1);
       'submodule.alpha.path\nvendor/alpha\0', 'submodule.alpha.url\n../alpha.git\0',
       'submodule.beta.path\nvendor/beta\0', 'submodule.beta.url\n../beta.git\0',
     ].join('');
-    let plan;
-    let setupValue;
-    setupValue = setup({
+    const setupValue = setup({
       spawnResponder: ({ args, options }) => {
         const command = args.join(' ');
         if (args.includes('clone') && args.includes(ENDPOINT)) {
@@ -4493,7 +4490,7 @@ process.exit(safe ? 0 : 1);
         return { code: 0 };
       },
     });
-    plan = await setupValue.service.plan({
+    const plan = await setupValue.service.plan({
       operation: 'clone', remoteUrl: ENDPOINT, destinationPath: destination,
       transportMode: 'managed', credentialAccount: CLONE_ACCOUNT,
       auxiliaryGrants: [alphaEndpoint, betaEndpoint].map((endpoint) => ({

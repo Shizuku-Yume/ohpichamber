@@ -94,7 +94,9 @@ that Node, Git, or child processes invoke directly by filename: `bin/cli.js`,
   `bin/` with `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,
   `noImplicitOverride`, and `erasableSyntaxOnly`. `type-check:server` rejects
   paired `.d.ts` files and unconverted `.js` implementations; `lint:server` runs
-  oxlint and anti-slop rules across all server/CLI `.ts` files.
+  oxlint and anti-slop rules across all server/CLI `.ts` files. The package
+  `lint` script additionally runs oxlint over `server/`, `bin/` and `scripts/`,
+  which covers the `.js` entries and test files.
 
 ## Decisions
 

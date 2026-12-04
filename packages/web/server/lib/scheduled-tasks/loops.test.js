@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { mkdtemp, rm, writeFile, mkdir } from 'fs/promises';

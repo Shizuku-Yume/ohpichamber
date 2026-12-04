@@ -17,7 +17,7 @@ export interface JsonRequestHeaders {
   authorization?: string;
 }
 
-export interface HealthWaitOptions {
+interface HealthWaitOptions {
   timeoutMs?: number;
   intervalMs?: number;
   onTick?: (tick: { elapsedMs: number; timeoutMs: number; complete?: boolean; timedOut?: boolean }) => void;

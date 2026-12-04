@@ -100,7 +100,6 @@ import {
  stashApply,
  listStashes,
  inspectContributorCheckoutActions,
- getConflictDetails,
  continueMerge,
  continueRebase,
  merge,

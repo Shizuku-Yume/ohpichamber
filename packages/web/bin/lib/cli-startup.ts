@@ -12,9 +12,9 @@ import { isString } from '../../server/lib/shared/object-guards.js';
 
 const STARTUP_SERVICE_ID = 'dev.ohpichamber.web';
 
-export type StartupServiceOptions = Partial<Pick<CliOptions, 'port' | 'host' | 'uiPassword' | 'apiOnly' | 'envSnapshot'>>;
+type StartupServiceOptions = Partial<Pick<CliOptions, 'port' | 'host' | 'uiPassword' | 'apiOnly' | 'envSnapshot'>>;
 
-export type StartupStatus = {
+type StartupStatus = {
   supported: boolean;
   platform: string;
   enabled: boolean;

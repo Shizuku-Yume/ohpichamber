@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from '../host/session-state.js';
 import { snapshot } from '../event-stream/canonical-test-fixtures.js';
-import { createOhPiChamberSessionService } from './routes.js';
+import { createOhPiChamberSessionService } from './canonical-session-service.js';
 
 const fixtures = [];
 afterEach(async () => {

@@ -9,7 +9,7 @@ import request from 'supertest';
 import { expect, it } from 'vitest';
 import { createAgentServiceSupervisor } from '../host/agent-service-supervisor.js';
 import { createHostSessionState } from '../host/session-state.js';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import { registerGitRoutes } from './routes.js';
 
 it('archives and restores real native sessions through the registered Host Git routes', async () => {

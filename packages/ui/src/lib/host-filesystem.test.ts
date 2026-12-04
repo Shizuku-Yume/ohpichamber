@@ -37,8 +37,15 @@ describe('Host filesystem boundary without an agent SDK', () => {
   });
 
   test('authoritative home failure is not an older Host omitting chat roots', async () => {
-    responses.push(new Response(null, { status: 503 }));
-    await expect(hostFilesystem.getFilesystemHomeInfo()).rejects.toThrow('(503)');
+    responses.push(Response.json({
+      type: 'urn:ohpichamber:problem:INTERNAL_ERROR',
+      title: 'Host operation failed',
+      status: 503,
+      detail: 'Failed to stat directory.',
+      code: 'INTERNAL_ERROR',
+      retryable: true,
+    }, { status: 503 }));
+    await expect(hostFilesystem.getFilesystemHomeInfo()).rejects.toThrow('Failed to stat directory.');
     responses.push(Response.json({ home: '/home/user' }));
     expect(await hostFilesystem.getFilesystemHomeInfo()).toEqual({ home: '/home/user' });
     responses.push(Response.json({ home: 'relative' }));
@@ -46,9 +53,25 @@ describe('Host filesystem boundary without an agent SDK', () => {
   });
 
   test('missing, unavailable and present directories remain distinct', async () => {
-    responses.push(Response.json({ reason: 'not-found' }, { status: 404 }));
+    responses.push(Response.json({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      title: 'Host request failed',
+      status: 404,
+      detail: 'Directory not found',
+      code: 'NOT_FOUND',
+      retryable: false,
+      details: { reason: 'not-found' },
+    }, { status: 404 }));
     expect(await hostFilesystem.getDirectoryAvailability('/missing')).toBe('missing');
-    responses.push(Response.json({ reason: 'os-permission' }, { status: 403 }));
+    responses.push(Response.json({
+      type: 'urn:ohpichamber:problem:FORBIDDEN',
+      title: 'Host request failed',
+      status: 403,
+      detail: 'Access to directory denied',
+      code: 'FORBIDDEN',
+      retryable: false,
+      details: { reason: 'os-permission' },
+    }, { status: 403 }));
     expect(await hostFilesystem.getDirectoryAvailability('/locked')).toBe('unknown');
     responses.push(Response.json({ isDirectory: true }));
     expect(await hostFilesystem.getDirectoryAvailability('/present')).toBe('available');

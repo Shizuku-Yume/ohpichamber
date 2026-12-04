@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 
 import { z } from 'zod';
 import type { ExecFileOptionsWithStringEncoding } from 'node:child_process';
-import { hasErrorCode, hasErrorMessage } from './input-guards.js';
+import { hasErrorCode, hasErrorMessage } from '../shared/guards.js';
 
 export interface GuestServiceRegistryOptions {
   fs?: typeof fsp;

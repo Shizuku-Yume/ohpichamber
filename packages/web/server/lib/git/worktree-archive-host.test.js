@@ -432,7 +432,8 @@ describe('Host-owned worktree archive capture', () => {
     const overlapRetry = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: project })
       .send({ id: 'overlap-fixture', recovery: { mode: 'same_target', revision: overlap.revision } });
     expect(overlapRetry.status).toBe(409);
-    expect(overlapRetry.body.code).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
+    expect(overlapRetry.body.code).toBe('CONFLICT');
+    expect(overlapRetry.body.details?.reason).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
     const finalSource = path.join(root, 'final-source');
     git(project, 'worktree', 'add', '-q', '-b', 'final-fixture', finalSource);
     fs.writeFileSync(path.join(finalSource, 'final.txt'), 'retained change\n');
@@ -454,7 +455,8 @@ describe('Host-owned worktree archive capture', () => {
     git(project, 'update-ref', 'refs/ohpichamber/archive/final-fixture', finalBinding.snapshotCommit);
     const spuriousRefRes = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: finalTarget }).send({ id: 'final-fixture' });
     expect(spuriousRefRes.status).toBe(409);
-    expect(spuriousRefRes.body.code).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
+    expect(spuriousRefRes.body.code).toBe('CONFLICT');
+    expect(spuriousRefRes.body.details?.reason).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
     expect((await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'final-fixture' })).phase).toBe('finalizing');
     git(project, 'update-ref', '-d', 'refs/ohpichamber/archive/final-fixture');
     const recoveredCleanup = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: finalTarget }).send({ id: 'final-fixture' });
@@ -484,12 +486,14 @@ describe('Host-owned worktree archive capture', () => {
     git(project, 'update-ref', 'refs/ohpichamber/archive/retry-fixture', baseCommit);
     const mismatchRes = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: retryTarget }).send({ id: 'retry-fixture' });
     expect(mismatchRes.status).toBe(409);
-    expect(mismatchRes.body.code).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
+    expect(mismatchRes.body.code).toBe('CONFLICT');
+    expect(mismatchRes.body.details?.reason).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
     expect((await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'retry-fixture' })).phase).toBe('finalizing');
     git(project, 'update-ref', '-d', 'refs/ohpichamber/archive/retry-fixture');
     const absentRes = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: retryTarget }).send({ id: 'retry-fixture' });
     expect(absentRes.status).toBe(409);
-    expect(absentRes.body.code).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
+    expect(absentRes.body.code).toBe('CONFLICT');
+    expect(absentRes.body.details?.reason).toBe('WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED');
     expect((await store.getWorktreeArchive({ hostProjectId: 'settings-project', archiveId: 'retry-fixture' })).phase).toBe('finalizing');
     git(project, 'update-ref', 'refs/ohpichamber/archive/retry-fixture', realCommit);
     const retryRecovered = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: retryTarget }).send({ id: 'retry-fixture' });

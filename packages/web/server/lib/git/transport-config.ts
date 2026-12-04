@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { hasSourceControlErrorCode } from '../source-control/input-guards.js';
+import { hasNumericCode } from '../shared/guards.js';
 import type { ExecFileOptionsWithBufferEncoding } from 'node:child_process';
 
 const execFileAsync = promisify(execFile);
@@ -69,7 +69,7 @@ export interface TransportRevisionOptions {
 }
 
 const hasExecutionDetails = (value: unknown): value is { code: number; killed?: unknown; signal?: unknown } =>
-  hasSourceControlErrorCode(value) && typeof value.code === 'number';
+  hasNumericCode(value) && typeof value.code === 'number';
 
 const hasExecutionStderr = (value: unknown): value is { stderr: string | Buffer } =>
   value !== null && typeof value === 'object' && 'stderr' in value

@@ -326,12 +326,12 @@ describe('connected-server managed SSH inventory', () => {
       { operation: 'import', privateKey: 'PRIVATE KEY' },
       { operation: 'import', candidateId: 'candidate', expectedFingerprint: record.fingerprint, confirmed: false }]) {
       const response = await request(app).post('/api/git/managed-ssh-credentials').send(body).expect(400);
-      expect(response.body).toEqual({ code: 'INVALID_REQUEST', error: 'Invalid managed SSH inventory request' });
+      expect(response.body).toMatchObject({ code: 'INVALID_REQUEST', type: 'urn:ohpichamber:problem:INVALID_REQUEST', status: 400, retryable: false });
     }
     await store.replace([record]);
     await fs.writeFile(filePath, 'private-invalid-sentinel');
     const response = await request(app).post('/api/git/managed-ssh-credentials').send({ operation: 'inventory' }).expect(500);
-    expect(response.body).toEqual({ code: 'UNKNOWN', error: 'Managed SSH inventory could not be read' });
+    expect(response.body).toMatchObject({ code: 'OPERATION_FAILED', type: 'urn:ohpichamber:problem:OPERATION_FAILED', status: 500, detail: 'The managed SSH inventory could not be read.', retryable: true });
     expect(response.body).not.toHaveProperty('credentials');
     const failing = createManagedSshInventory({ store: { read: async () => { throw new Error('denied'); } },
       snapshotRoot: path.join(record.privateKeyPath, 'snapshots'), discoveryRoot: path.dirname(record.privateKeyPath),

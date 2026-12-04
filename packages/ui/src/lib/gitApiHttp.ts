@@ -72,15 +72,14 @@ import { getRuntimeUrlResolver } from './runtime-url';
 import { getRuntimeKey } from './runtime-switch';
 import { notifyGitStatusInvalidated, subscribeGitStatusInvalidations } from './gitStatusInvalidation';
 import { notifyGitPush } from './gitPushEvents';
-import { GitPathUnavailableError, gitPathUnavailableBodySchema, gitSubmoduleStateSchema } from './api/git-path-diff';
+import { GitPathUnavailableError, gitSubmoduleStateSchema } from './api/git-path-diff';
 import { GIT_REPOSITORY_UNREADABLE, GitRepositoryUnreadableError } from './gitRepositoryUnreadable';
+import { readHostError, throwHostError } from './hostProblem';
 
 const API_BASE = '/api/git';
 const gitFileVersionsSchema = z.object({ original: z.string(), modified: z.string() });
 const gitRangeDiffSchema = z.object({ diff: z.string() });
 const gitRangeFilesSchema = z.object({ files: z.array(z.object({ path: z.string(), status: z.string(), previousPath: z.string().optional(), revision: z.string().optional() })) });
-const gitRangeErrorSchema = z.object({ error: z.string() });
-const gitRepositoryUnreadableBodySchema = z.object({ error: z.string(), code: z.literal(GIT_REPOSITORY_UNREADABLE) });
 const gitCommitFilesSchema = z.object({
   files: z.array(z.object({
     path: z.string(), previousPath: z.string().optional(), changeType: z.string(),
@@ -109,22 +108,33 @@ const gitFileDiffSchema = z.object({
   submodule: gitSubmoduleStateSchema.nullable().default(null),
 });
 
-async function pathDiffResponseError(response: Response, fallback: string): Promise<Error> {
-  const body: unknown = await response.json().catch(() => null);
-  const nonRepository = z.object({ code: z.literal('not_repository'), error: z.string() }).safeParse(body);
-  if (response.status === 409 && nonRepository.success) {
-    return new Error(nonRepository.data.error);
+const gitPathUnavailableReasonSchema = z.enum(['path_not_found', 'nested_repository', 'untracked_directory']);
+const commitExtrasFailureSchema = z.object({
+  error: z.string(),
+  code: z.literal('COMMIT_EXTRAS_FAILED'),
+  commit: z.string(),
+  branch: z.string(),
+  extras: z.object({
+    changeId: z.string().nullable(),
+    notes: z.boolean(),
+    failed: z.array(z.object({ extra: z.enum(['changeId', 'notes']), code: z.string(), message: z.string() })),
+  }),
+});
+
+async function pathDiffResponseError(response: Response): Promise<Error> {
+  const hostError = await readHostError(response);
+  if (response.status === 409 && hostError.reason === 'not_repository') {
+    return new Error(hostError.message);
   }
-  const parsed = gitPathUnavailableBodySchema.safeParse(body);
-  if (parsed.success && (response.status === 404 || response.status === 422)) {
-    return new GitPathUnavailableError(parsed.data.error, parsed.data.code);
+  const reason = gitPathUnavailableReasonSchema.safeParse(hostError.reason);
+  if (reason.success && (response.status === 404 || response.status === 422)) {
+    return new GitPathUnavailableError(hostError.message, reason.data);
   }
-  return new Error(`${fallback}: ${response.statusText}`);
+  return hostError;
 }
 
-async function rangeResponseError(response: Response, fallback: string): Promise<Error> {
-  const parsed = gitRangeErrorSchema.safeParse(await response.json().catch(() => null));
-  return new Error(parsed.success ? parsed.data.error : `${fallback}: ${response.statusText}`);
+async function rangeResponseError(response: Response): Promise<Error> {
+  return readHostError(response);
 }
 const GIT_STATUS_CACHE_TTL_MS = 1200;
 const GIT_REPO_CHECK_CACHE_TTL_MS = 5000;
@@ -454,10 +464,6 @@ const worktreeBootstrapStatusSchema = z.object({
     context.addIssue({ code: 'custom', message: 'Only failed worktree bootstrap status may include failure details' });
   }
 });
-const routeErrorSchema = z.object({
-  error: boundedString(NETWORK_OPERATION_ERROR_MESSAGE_MAX_CHARS),
-  code: operationErrorCodeSchema,
-}).strict();
 const operationBaseFields = {
   operationId: operationIdSchema,
   runtimeIdentity: runtimeIdentitySchema,
@@ -894,9 +900,7 @@ const flushProjectOverviews = async (batchKey: string): Promise<void> => {
         headers: { 'Content-Type': 'application/json' },
         body: projectOverviewBody(batch.field, chunk),
       });
-      if (!response.ok) {
-        throw new Error(`Failed to read project repositories: ${response.statusText}`);
-      }
+      if (!response.ok) await throwHostError(response);
       // SAFETY: this shape is produced by this app's own `/api/git/projects` and
       // `/api/git/project-worktrees` handlers.
       const payload = await response.json() as { projects?: ProjectOverviewResponse[] } | null;
@@ -976,11 +980,7 @@ export async function prefetchProjectStatuses(directories: string[]): Promise<vo
 
 export async function initializeGit(directory: string): Promise<void> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/init`, directory), { method: 'POST' });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    const message = body && typeof body.error === 'string' ? body.error : `Failed to initialize Git: ${response.statusText}`;
-    throw new Error(message);
-  }
+  if (!response.ok) await throwHostError(response);
   invalidateGitStatusCache(directory);
 }
 
@@ -1029,9 +1029,7 @@ export async function listGitDirectories(root: string): Promise<string[]> {
   if (response.status === 501) {
     throw new GitDirectoriesUnsupportedError();
   }
-  if (!response.ok) {
-    throw new Error(`Failed to list git directories: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   // SAFETY: the route is ours (`GET /api/fs/git-dirs`) and answers this exact
   // shape on every 2xx; a malformed body fails the array check below.
   const data = await response.json() as { repositories?: Array<{ path?: string | null }> };
@@ -1066,9 +1064,9 @@ export async function getGitStatus(directory: string, options?: { mode?: 'light'
     const result = await readGitStatus(directory, mode, async (signal) => {
       const response = await runtimeFetch(buildUrl(`${API_BASE}/status`, directory, mode ? { mode } : undefined), { signal });
       if (!response.ok) {
-        const unreadable = gitRepositoryUnreadableBodySchema.safeParse(await response.json().catch(() => null));
-        if (unreadable.success) throw new GitRepositoryUnreadableError(unreadable.data.error);
-        throw new Error(`Failed to get git status: ${response.statusText}`);
+        const hostError = await readHostError(response);
+        if (hostError.reason === GIT_REPOSITORY_UNREADABLE) throw new GitRepositoryUnreadableError(hostError.message);
+        throw hostError;
       }
       // SAFETY: `/api/git/status` is this app's own route; its body is a GitStatus.
       return await response.json() as GitStatus;
@@ -1104,9 +1102,7 @@ export async function resolveGitPrimaryRoot(directory: string): Promise<{ root: 
 
 export async function resolveGitRepositoryPrefix(directory: string): Promise<string> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/toplevel`, directory));
-  if (!response.ok) {
-    throw new Error(`Failed to resolve the repository folder: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   // SAFETY: the route answers `{ root, prefix }`; a body that is not that object leaves `prefix` undefined, and anything but a string is rejected below.
   const payload = await response.json().catch(() => ({})) as { prefix?: string | null };
   if (payload.prefix === undefined || payload.prefix === null) {
@@ -1117,9 +1113,7 @@ export async function resolveGitRepositoryPrefix(directory: string): Promise<str
 
 export async function resolveGitTopLevel(directory: string): Promise<{ root: string }> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/toplevel`, directory));
-  if (!response.ok) {
-    throw new Error(`Failed to resolve git toplevel: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   const payload = await response.json().catch(() => ({})) as { root?: string };
   return { root: typeof payload.root === 'string' && payload.root ? payload.root : directory };
 }
@@ -1133,9 +1127,7 @@ export async function getGitCommitSummaries(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ shas }),
   });
-  if (!response.ok) {
-    throw new Error(`Failed to get git commit summaries: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   const payload = await response.json().catch(() => ({})) as {
     commits?: Array<{ sha?: string; short?: string; subject?: string }>;
   };
@@ -1168,7 +1160,7 @@ export async function getGitDiff(directory: string, options: GetGitDiffOptions):
   );
 
   if (!response.ok) {
-    throw await pathDiffResponseError(response, 'Failed to get git diff');
+    throw await pathDiffResponseError(response);
   }
 
   return gitPathDiffSchema.parse(await response.json());
@@ -1186,7 +1178,7 @@ export async function getGitDiffs(directory: string, options: GetGitDiffsOptions
       body: JSON.stringify({ paths: paths.slice(start, start + GIT_DIFFS_MAX_PATHS), staged: staged === true, context: contextLines }),
     });
     if (!response.ok) {
-      throw await pathDiffResponseError(response, 'Failed to get git diffs');
+      throw await pathDiffResponseError(response);
     }
     for (const entry of gitPathDiffsSchema.parse(await response.json()).diffs) {
       entries.push('diff' in entry
@@ -1218,7 +1210,7 @@ export async function getGitRangeDiff(
   );
 
   if (!response.ok) {
-    throw await rangeResponseError(response, 'Failed to get git range diff');
+    throw await rangeResponseError(response);
   }
 
   return gitRangeDiffSchema.parse(await response.json());
@@ -1231,7 +1223,7 @@ export async function getGitCommitDiff(directory: string, options: GetGitCommitD
     previousPath: options.previousPath,
     context: options.contextLines,
   }));
-  if (!response.ok) throw await rangeResponseError(response, 'Failed to get commit diff');
+  if (!response.ok) throw await rangeResponseError(response);
   return gitRangeDiffSchema.parse(await response.json());
 }
 
@@ -1249,7 +1241,7 @@ export async function getGitRangeFiles(
   );
 
   if (!response.ok) {
-    throw await rangeResponseError(response, 'Failed to get git range files');
+    throw await rangeResponseError(response);
   }
 
   return gitRangeFilesSchema.parse(await response.json()).files;
@@ -1267,9 +1259,7 @@ export async function getBranchBase(
     buildUrl(`${API_BASE}/branch-base`, directory, { branch })
   );
 
-  if (!response.ok) {
-    throw new Error(`Failed to get branch base: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
 
   return response.json();
 }
@@ -1289,7 +1279,7 @@ export async function getGitFileDiff(directory: string, options: GetGitFileDiffO
   );
 
   if (!response.ok) {
-    throw await pathDiffResponseError(response, 'Failed to get git file diff');
+    throw await pathDiffResponseError(response);
   }
 
   return gitFileDiffSchema.parse(await response.json());
@@ -1310,12 +1300,7 @@ export async function revertGitFile(
     body: JSON.stringify({ path: filePath, scope: options?.scope }),
   });
 
-  if (!response.ok) {
-    const message = await response
-      .json()
-      .catch(() => ({ error: response.statusText }));
-    throw new Error(message.error || 'Failed to revert git changes');
-  }
+  if (!response.ok) await throwHostError(response);
 
   invalidateGitStatusCache(directory);
 }
@@ -1337,10 +1322,7 @@ export async function stageGitFiles(directory: string, filePaths: string[]): Pro
     body: JSON.stringify({ paths }),
   });
 
-  if (!response.ok) {
-    const message = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(message.error || 'Failed to stage git changes');
-  }
+  if (!response.ok) await throwHostError(response);
 
   invalidateGitStatusCache(directory);
 }
@@ -1362,10 +1344,7 @@ export async function unstageGitFiles(directory: string, filePaths: string[]): P
     body: JSON.stringify({ paths }),
   });
 
-  if (!response.ok) {
-    const message = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(message.error || 'Failed to unstage git changes');
-  }
+  if (!response.ok) await throwHostError(response);
 
   invalidateGitStatusCache(directory);
 }
@@ -1401,10 +1380,7 @@ async function applyGitHunk(
     body: JSON.stringify({ path: filePath, patch, action }),
   });
 
-  if (!response.ok) {
-    const message = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(message.error || 'Failed to apply git hunk');
-  }
+  if (!response.ok) await throwHostError(response);
 
   invalidateGitStatusCache(directory);
 }
@@ -1414,18 +1390,14 @@ export async function isLinkedWorktree(directory: string): Promise<boolean> {
     return false;
   }
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktree-type`, directory));
-  if (!response.ok) {
-    throw new Error(`Failed to detect worktree type: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   const data = await response.json();
   return Boolean(data.linked);
 }
 
 export async function getGitBranches(directory: string, options?: GitBranchListOptions): Promise<GitBranch> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/branches`, directory, options?.remote ? { remote: options.remote } : undefined));
-  if (!response.ok) {
-    throw new Error(`Failed to get branches: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   return response.json();
 }
 
@@ -1435,7 +1407,7 @@ export async function getGitUnpushedBranchCounts(directory: string, branches: st
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ branches }),
   });
-  if (!response.ok) throw new Error(`Failed to get branch push status: ${response.statusText}`);
+  if (!response.ok) await throwHostError(response);
   return response.json();
 }
 
@@ -1450,10 +1422,7 @@ export async function deleteGitBranch(directory: string, payload: GitDeleteBranc
     body: JSON.stringify(payload),
   });
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to delete branch');
-  }
+  if (!response.ok) await throwHostError(response);
 
   return completeStatusMutation(directory, response);
 }
@@ -1471,10 +1440,7 @@ export async function removeRemote(directory: string, payload: GitRemoveRemotePa
     body: JSON.stringify({ remote }),
   });
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to remove remote');
-  }
+  if (!response.ok) await throwHostError(response);
 
   return completeStatusMutation(directory, response);
 }
@@ -1491,20 +1457,14 @@ export async function validateGitWorktree(directory: string, payload: CreateGitW
     body: JSON.stringify(payload ?? {}),
   });
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to validate worktree');
-  }
+  if (!response.ok) await throwHostError(response);
 
   return response.json();
 }
 
 export async function getGitWorktreeBootstrapStatus(directory: string): Promise<import('./api/types').GitWorktreeBootstrapStatus> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/bootstrap-status`, directory));
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to get worktree bootstrap status');
-  }
+  if (!response.ok) await throwHostError(response);
   return worktreeBootstrapStatusSchema.parse(await response.json());
 }
 
@@ -1515,10 +1475,7 @@ export async function previewGitWorktree(directory: string, payload: CreateGitWo
     body: JSON.stringify(payload ?? {}),
   });
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to preview worktree');
-  }
+  if (!response.ok) await throwHostError(response);
 
   return response.json();
 }
@@ -1531,13 +1488,10 @@ export async function createGitWorktree(directory: string, payload: CreateGitWor
   });
 
   if (!response.ok) {
-    const error = z.object({
-      error: z.string().optional(),
-      code: z.string().optional(),
-      remoteName: z.string().optional(),
-    }).strict().parse(await response.json().catch(() => ({ error: response.statusText })));
+    const hostError = await readHostError(response);
+    const remoteName = z.string().min(1).safeParse(hostError.problem.details?.remoteName);
     throw new GitWorktreeRequestError(
-      error.code || 'UNKNOWN', error.error || 'Failed to create worktree', response.status, error.remoteName,
+      hostError.reason || 'UNKNOWN', hostError.message, response.status, remoteName.success ? remoteName.data : undefined,
     );
   }
 
@@ -1551,7 +1505,7 @@ export async function deleteGitWorktree(directory: string, payload: RemoveGitWor
     body: JSON.stringify(payload ?? {}),
   });
 
-  if (!response.ok) await throwWorktreeTeardownAwareError(response, 'Failed to delete worktree');
+  if (!response.ok) await throwWorktreeTeardownAwareError(response);
 
   return response.json();
 }
@@ -1562,15 +1516,13 @@ export async function teardownGitWorktree(directory: string, payload: TeardownGi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!response.ok) await throwWorktreeTeardownAwareError(response, 'Failed to tear down worktree');
+  if (!response.ok) await throwWorktreeTeardownAwareError(response);
   return response.json();
 }
 
-const throwWorktreeTeardownAwareError = async (response: Response, fallback: string): Promise<never> => {
-  const body = z.object({ error: z.string().optional(), code: z.string().optional() }).catch({})
-    .parse(await response.json().catch(() => null));
-  const message = body.error || response.statusText || fallback;
-  throw body.code ? new GitWorktreeRequestError(body.code, message, response.status) : new Error(message);
+const throwWorktreeTeardownAwareError = async (response: Response): Promise<never> => {
+  const hostError = await readHostError(response);
+  throw hostError.reason ? new GitWorktreeRequestError(hostError.reason, hostError.message, response.status) : hostError;
 };
 
 const worktreeTitleResultSchema = z.object({ title: z.string(), branch: z.string() });
@@ -1581,11 +1533,8 @@ export async function setGitWorktreeTitle(directory: string, title: string, by: 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title, by }),
   });
+  if (!response.ok) await throwHostError(response);
   const body = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = z.object({ error: z.string() }).safeParse(body).data?.error;
-    throw new Error(message || 'Failed to rename the task');
-  }
   const parsed = worktreeTitleResultSchema.safeParse(body);
   if (!parsed.success) throw new Error('Malformed task title response');
   return parsed.data;
@@ -1599,11 +1548,8 @@ export async function setGitWorktreePinned(directory: string, pinned: boolean, l
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(list ? { pinned, list } : { pinned }),
   });
+  if (!response.ok) await throwHostError(response);
   const body = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = z.object({ error: z.string() }).safeParse(body).data?.error;
-    throw new Error(message || 'Failed to pin the task');
-  }
   const parsed = worktreePinResultSchema.safeParse(body);
   if (!parsed.success) throw new Error('Malformed pin response');
   return parsed.data;
@@ -1629,34 +1575,32 @@ const worktreeArchiveSchema = z.object({
   }),
 });
 
-const worktreeArchiveRequest = async <T>(path: string, directory: string, init: RequestInit, schema: z.ZodType<T>, fallback: string): Promise<T> => {
+const worktreeArchiveRequest = async <T>(path: string, directory: string, init: RequestInit, schema: z.ZodType<T>): Promise<T> => {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/archives${path}`, directory), {
     ...init,
     headers: init.body ? { 'Content-Type': 'application/json' } : undefined,
   });
   if (!response.ok) {
-    const body = z.object({ error: z.string().optional(), code: z.string().optional() }).catch({})
-      .parse(await response.json().catch(() => null));
-    const message = body.error || response.statusText || fallback;
-    throw body.code ? new GitWorktreeRequestError(body.code, message, response.status) : new Error(message);
+    const hostError = await readHostError(response);
+    throw hostError.reason ? new GitWorktreeRequestError(hostError.reason, hostError.message, response.status) : hostError;
   }
   return schema.parse(await response.json());
 };
 
 export const archiveGitWorktree = (directory: string, payload: ArchiveGitWorktreePayload): Promise<GitWorktreeArchive> => (
-  worktreeArchiveRequest('', directory, { method: 'POST', body: JSON.stringify(payload) }, worktreeArchiveSchema, 'Failed to archive worktree')
+  worktreeArchiveRequest('', directory, { method: 'POST', body: JSON.stringify(payload) }, worktreeArchiveSchema)
 );
 
 export const listGitWorktreeArchives = async (directory: string): Promise<GitWorktreeArchive[]> => (
-  (await worktreeArchiveRequest('', directory, { method: 'GET' }, z.object({ archives: z.array(worktreeArchiveSchema) }), 'Failed to list worktree archives')).archives
+  (await worktreeArchiveRequest('', directory, { method: 'GET' }, z.object({ archives: z.array(worktreeArchiveSchema) }))).archives
 );
 
 export const restoreGitWorktreeArchive = (directory: string, id: string): Promise<GitWorktreeArchiveRestoreResult> => (
-  worktreeArchiveRequest('/restore', directory, { method: 'POST', body: JSON.stringify({ id }) }, z.object({ id: z.string(), conflicts: z.boolean() }), 'Failed to restore worktree archive')
+  worktreeArchiveRequest('/restore', directory, { method: 'POST', body: JSON.stringify({ id }) }, z.object({ id: z.string(), conflicts: z.boolean() }))
 );
 
 export const deleteGitWorktreeArchive = (directory: string, payload: DeleteGitWorktreeArchivePayload): Promise<{ id: string; branchDeleted: boolean }> => (
-  worktreeArchiveRequest('', directory, { method: 'DELETE', body: JSON.stringify(payload) }, z.object({ id: z.string(), branchDeleted: z.boolean() }), 'Failed to delete worktree archive')
+  worktreeArchiveRequest('', directory, { method: 'DELETE', body: JSON.stringify(payload) }, z.object({ id: z.string(), branchDeleted: z.boolean() }))
 );
 
 const worktreeSnapshotResultSchema = z.object({
@@ -1671,10 +1615,7 @@ export async function snapshotGitWorktree(directory: string, payload: GitWorktre
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to snapshot worktree');
-  }
+  if (!response.ok) await throwHostError(response);
   return worktreeSnapshotResultSchema.parse(await response.json());
 }
 
@@ -1698,15 +1639,21 @@ export async function createGitCommit(
     }),
   });
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText })) as Partial<GitCommitExtrasFailure> & { error?: string };
-    // A commit that exists with extras that did not apply is its own outcome:
-    // the status cache still moved, and the caller must name the partial result
-    // instead of reporting a plain failure.
-    if (error?.code === 'COMMIT_EXTRAS_FAILED') {
-      invalidateGitStatusCache(directory);
-      throw new GitCommitExtrasError(error as GitCommitExtrasFailure);
+    const hostError = await readHostError(response);
+    if (hostError.reason === 'COMMIT_EXTRAS_FAILED') {
+      const failure = commitExtrasFailureSchema.safeParse({
+        error: hostError.message,
+        code: 'COMMIT_EXTRAS_FAILED',
+        commit: hostError.problem.details?.commit,
+        branch: hostError.problem.details?.branch,
+        extras: hostError.problem.details?.extras,
+      });
+      if (failure.success) {
+        invalidateGitStatusCache(directory);
+        throw new GitCommitExtrasError(failure.data);
+      }
     }
-    throw new Error(error.error || 'Failed to create commit');
+    throw hostError;
   }
   return completeStatusMutation(directory, response);
 }
@@ -1721,10 +1668,7 @@ export async function gitPush(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to push');
-  }
+  if (!response.ok) await throwHostError(response);
   const result = await completeStatusMutation<GitPushResult>(directory, response);
   if (result.success) notifyGitPush(directory, runtimeKey);
   return result;
@@ -1739,10 +1683,7 @@ export async function gitPull(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to pull');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -1755,10 +1696,7 @@ export async function gitFetch(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to fetch');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -1769,11 +1707,13 @@ const requestNetworkOperation = async (
 ): Promise<GitNetworkOperation> => {
   const response = await runtimeFetch(path, init);
   if (!response.ok) {
-    const envelope = routeErrorSchema.parse(await response.json());
-    if (envelope.code === 'NOT_FOUND' && trackedRequest) {
+    const hostError = await readHostError(response);
+    const parsedCode = operationErrorCodeSchema.safeParse(hostError.reason);
+    const operationCode = parsedCode.success ? parsedCode.data : 'UNKNOWN';
+    if (operationCode === 'NOT_FOUND' && trackedRequest) {
       removeNetworkOperationTracking(trackedRequest.runtimeKey, trackedRequest.operationId);
     }
-    throw new GitNetworkOperationRequestError(envelope.code, envelope.error, response.status);
+    throw new GitNetworkOperationRequestError(operationCode, hostError.message, response.status);
   }
   return gitNetworkOperationSchema.parse(await response.json());
 };
@@ -1873,8 +1813,9 @@ export async function issueContributorDestination(
     body: JSON.stringify(request),
   });
   if (!response.ok) {
-    const envelope = routeErrorSchema.parse(await response.json());
-    throw new GitNetworkOperationRequestError(envelope.code, envelope.error, response.status);
+    const hostError = await readHostError(response);
+    const parsedCode = operationErrorCodeSchema.safeParse(hostError.reason);
+    throw new GitNetworkOperationRequestError(parsedCode.success ? parsedCode.data : 'UNKNOWN', hostError.message, response.status);
   }
   return contributorDestinationSchema.parse(await response.json());
 }
@@ -1883,8 +1824,9 @@ export async function listContributorDestinations(directory: string): Promise<Gi
   const runtimeKey = getRuntimeKey();
   const response = await runtimeFetch(buildUrl(`${API_BASE}/contributor-destinations`, directory));
   if (!response.ok) {
-    const envelope = routeErrorSchema.parse(await response.json());
-    throw new GitNetworkOperationRequestError(envelope.code, envelope.error, response.status);
+    const hostError = await readHostError(response);
+    const parsedCode = operationErrorCodeSchema.safeParse(hostError.reason);
+    throw new GitNetworkOperationRequestError(parsedCode.success ? parsedCode.data : 'UNKNOWN', hostError.message, response.status);
   }
   const result = contributorDestinationCandidatesSchema.parse(await response.json());
   if (getRuntimeKey() !== runtimeKey) throw new Error('Contributor destinations belong to a stale runtime');
@@ -1893,7 +1835,7 @@ export async function listContributorDestinations(directory: string): Promise<Gi
 
 export async function inspectCheckoutTrust(directory: string): Promise<GitCheckoutTrustInspection> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/checkout-trust`, directory));
-  if (!response.ok) throw new Error((await response.json()).error || 'Failed to inspect checkout actions');
+  if (!response.ok) await throwHostError(response);
   return checkoutTrustSchema.parse(await response.json());
 }
 
@@ -1905,7 +1847,7 @@ export async function decideCheckoutTrust(
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/checkout-trust`, directory), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ digest, decision }),
   });
-  if (!response.ok) throw new Error((await response.json()).error || 'Failed to apply checkout trust decision');
+  if (!response.ok) await throwHostError(response);
   return z.object({ state: z.string().min(1) }).passthrough().parse(await response.json());
 }
 
@@ -1939,10 +1881,7 @@ export async function cancelNetworkOperation(operationId: string): Promise<GitNe
 
 export async function listGitStashes(directory: string): Promise<{ stashes: GitStashEntry[] }> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/stashes`, directory));
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to list stashes');
-  }
+  if (!response.ok) await throwHostError(response);
   return response.json();
 }
 
@@ -1952,10 +1891,7 @@ export async function countGitStashFiles(directory: string, refs: string[]): Pro
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refs }),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to count stash files');
-  }
+  if (!response.ok) await throwHostError(response);
   return response.json();
 }
 
@@ -1965,10 +1901,7 @@ export async function stashGitChanges(directory: string, options: { message?: st
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to stash changes');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -1978,10 +1911,7 @@ const postStashRef = async (directory: string, path: string, options: { ref: str
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || `Failed to ${path}`);
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 };
 
@@ -1995,10 +1925,7 @@ export async function checkoutBranch(directory: string, branch: string): Promise
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ branch }),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to checkout branch');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2012,10 +1939,7 @@ export async function createBranch(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, startPoint }),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to create branch');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2029,10 +1953,7 @@ export async function renameBranch(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ oldName, newName }),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to rename branch');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2049,10 +1970,7 @@ export async function getGitLog(
       all: options.all ? 'true' : undefined,
     })
   );
-  if (!response.ok) {
-    const errorBody = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(`Failed to get git log: ${errorBody.error || response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   return gitLogSchema.parse(await response.json());
 }
 
@@ -2064,10 +1982,7 @@ export async function addChangeIdToHead(directory: string, expectedHead: string)
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ expectedHead }),
   });
-  if (!response.ok) {
-    const message = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(message.error || 'Failed to add a Change-Id');
-  }
+  if (!response.ok) await throwHostError(response);
   invalidateGitStatusCache(directory);
   return changeIdAmendSchema.parse(await response.json());
 }
@@ -2080,7 +1995,7 @@ export async function getCommitFiles(
     buildUrl(`${API_BASE}/commit-files`, directory, { hash })
   );
   if (!response.ok) {
-    throw await rangeResponseError(response, 'Failed to get commit files');
+    throw await rangeResponseError(response);
   }
   return gitCommitFilesSchema.parse(await response.json());
 }
@@ -2097,7 +2012,7 @@ export async function getGitRangeFileVersions(
     previousPath,
     includeWorkingTree: includeWorkingTree ? 'true' : undefined,
   }));
-  if (!response.ok) throw await rangeResponseError(response, 'Failed to read file versions');
+  if (!response.ok) throw await rangeResponseError(response);
   return gitFileVersionsSchema.parse(await response.json());
 }
 
@@ -2116,17 +2031,13 @@ export async function getCommitFileDiff(
       previousPath,
     })
   );
-  if (!response.ok) {
-    throw new Error(`Failed to get commit file diff: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   return response.json();
 }
 
 export async function getGitIdentities(): Promise<GitIdentityProfile[]> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/identities`, undefined));
-  if (!response.ok) {
-    throw new Error(`Failed to get git identities: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   return gitIdentityProfilesSchema.parse(await response.json());
 }
 
@@ -2137,10 +2048,7 @@ export async function createGitIdentity(profile: GitIdentityProfile): Promise<Gi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to create git identity');
-  }
+  if (!response.ok) await throwHostError(response);
   return gitIdentityProfileSchema.parse(await response.json());
 }
 
@@ -2152,10 +2060,7 @@ export async function updateGitIdentity(id: string, updates: GitIdentityProfile)
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to update git identity');
-  }
+  if (!response.ok) await throwHostError(response);
   return gitIdentityProfileSchema.parse(await response.json());
 }
 
@@ -2163,10 +2068,7 @@ export async function deleteGitIdentity(id: string): Promise<void> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/identities/${id}`, undefined), {
     method: 'DELETE',
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to delete git identity');
-  }
+  if (!response.ok) await throwHostError(response);
 }
 
 export async function getCurrentGitIdentity(directory: string): Promise<GitIdentitySummary | null> {
@@ -2174,9 +2076,7 @@ export async function getCurrentGitIdentity(directory: string): Promise<GitIdent
     return null;
   }
   const response = await runtimeFetch(buildUrl(`${API_BASE}/current-identity`, directory));
-  if (!response.ok) {
-    throw new Error(`Failed to get current git identity: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   const data = await response.json();
   if (!data) {
     return null;
@@ -2189,18 +2089,14 @@ export async function hasLocalIdentity(directory: string): Promise<boolean> {
     return false;
   }
   const response = await runtimeFetch(buildUrl(`${API_BASE}/has-local-identity`, directory));
-  if (!response.ok) {
-    throw new Error(`Failed to check local identity: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   const data = await response.json().catch(() => null);
   return data?.hasLocalIdentity === true;
 }
 
 export async function getGlobalGitIdentity(): Promise<GitIdentitySummary | null> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/global-identity`, undefined));
-  if (!response.ok) {
-    throw new Error(`Failed to get global git identity: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   const data = await response.json();
   if (!data) {
     return null;
@@ -2218,18 +2114,13 @@ export async function setGitIdentity(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ profileId }),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to set git identity');
-  }
+  if (!response.ok) await throwHostError(response);
   return gitIdentityMutationResultSchema.parse(await response.json());
 }
 
 export async function getRemotes(directory: string): Promise<GitRemote[]> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/remotes`, directory));
-  if (!response.ok) {
-    throw new Error(`Failed to get remotes: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   return gitRemoteListSchema.parse(await response.json());
 }
 
@@ -2242,10 +2133,7 @@ export async function rebase(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to rebase');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2253,10 +2141,7 @@ export async function abortRebase(directory: string): Promise<{ success: boolean
   const response = await runtimeFetch(buildUrl(`${API_BASE}/rebase/abort`, directory), {
     method: 'POST',
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to abort rebase');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2269,10 +2154,7 @@ export async function merge(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to merge');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2285,10 +2167,7 @@ export async function checkoutCommit(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ hash }),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to checkout commit');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2301,10 +2180,7 @@ export async function cherryPick(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ hash }),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to cherry-pick');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2317,10 +2193,7 @@ export async function revertCommit(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ hash }),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to revert commit');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2335,10 +2208,7 @@ export async function resetToCommit(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ hash, mode, force }),
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to reset');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2346,10 +2216,7 @@ export async function abortMerge(directory: string): Promise<{ success: boolean 
   const response = await runtimeFetch(buildUrl(`${API_BASE}/merge/abort`, directory), {
     method: 'POST',
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to abort merge');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2357,10 +2224,7 @@ export async function continueRebase(directory: string): Promise<{ success: bool
   const response = await runtimeFetch(buildUrl(`${API_BASE}/rebase/continue`, directory), {
     method: 'POST',
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to continue rebase');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2368,10 +2232,7 @@ export async function continueMerge(directory: string): Promise<{ success: boole
   const response = await runtimeFetch(buildUrl(`${API_BASE}/merge/continue`, directory), {
     method: 'POST',
   });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: response.statusText }));
-    throw new Error(error.error || 'Failed to continue merge');
-  }
+  if (!response.ok) await throwHostError(response);
   return completeStatusMutation(directory, response);
 }
 
@@ -2390,9 +2251,7 @@ export async function stashPop(directory: string): Promise<{ success: boolean }>
 
 export async function getConflictDetails(directory: string): Promise<MergeConflictDetails> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/conflict-details`, directory));
-  if (!response.ok) {
-    throw new Error(`Failed to get conflict details: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   return response.json();
 }
 
@@ -2410,9 +2269,7 @@ export async function validateWorktreeDirectory(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ directory, worktreeRoot }),
   });
-  if (!response.ok) {
-    throw new Error(`Failed to validate worktree directory: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   return response.json();
 }
 
@@ -2433,8 +2290,6 @@ export async function canonicalizeWorktreeState(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ directory }),
   });
-  if (!response.ok) {
-    throw new Error(`Failed to canonicalize worktree state: ${response.statusText}`);
-  }
+  if (!response.ok) await throwHostError(response);
   return response.json();
 }

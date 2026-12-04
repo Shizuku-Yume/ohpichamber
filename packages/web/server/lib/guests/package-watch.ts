@@ -6,7 +6,7 @@ import { parseManifestJson } from 'ohpichamber-sdk/schemas';
 
 import { listRelativeGuestAssetHrefs, resolveGuestHtmlRelativePath } from './html-tokens.js';
 import { createFolderChangeWatch } from '../fs/folder-change-watch.js';
-import { hasErrorMessage } from './input-guards.js';
+import { hasErrorMessage } from '../shared/guards.js';
 
 const POLL_MS = 500;
 const SCRIPT_MODULE = /\.[cm]?js$/;

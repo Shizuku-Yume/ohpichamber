@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { createRealpathCache } from '../path-realpath-cache.js';
 import { GIT_LAUNCH_DIRECTORY, gitArgsIn } from '../git/git-launch.js';
 import { whileReachable } from '../directory-reachability/while-reachable.js';
@@ -10,7 +11,7 @@ import { redactGitText } from '../git/redaction.js';
 import { resolveByteRange } from './byte-range.js';
 
 import { openWindowsFolder, selectInWindowsExplorer } from './windows-shell-open.js';
-import { runCommandInDirectory, type CapturedCommandResult, type CommandOptions } from './exec-command.js';
+import { runCommandInDirectory, type CommandOptions } from './exec-command.js';
 import { createExecJobStore, type CommandResult } from './exec-jobs.js';
 import { EXEC_JOB_MAX_OUTPUT_BYTES } from './exec-output.js';
 import { injectPreviewBridge } from './preview-bridge.js';
@@ -26,6 +27,7 @@ import {
   createContentSearchRuntime,
 } from './content-search.js';
 
+import { parseBody, parseQuery, problem } from '../shared/http-problem.js';
 
 import nodeFsPromises from 'node:fs/promises';
 
@@ -42,26 +44,7 @@ import type { Application, Request, Response } from '../shared/http-contracts.js
 import type { EnvironmentRuntime } from '../environment/runtime.js';
 
 import type { createNetworkOperations } from '../git/network-operations.js';
-import { isString } from '../shared/guards.js';
-
-interface FsBody {
-  path?: unknown;
-  allowOutsideWorkspace?: unknown;
-  unverifiedConfirmed?: unknown;
-  remoteUrl?: unknown;
-  destinationPath?: unknown;
-  gitIdentityId?: unknown;
-  paths?: unknown;
-  content?: unknown;
-  mustExist?: unknown;
-  oldPath?: unknown;
-  newPath?: unknown;
-  commands?: unknown;
-  cwd?: unknown;
-  background?: unknown;
-}
-
-const hasBodyFields = (value: unknown): value is FsBody => value !== null && value !== undefined;
+import { isRecord, isString } from '../shared/guards.js';
 
 const hasErrorFields = (value: unknown): value is {
   message?: unknown; code?: unknown; status?: unknown; uploadTooLarge?: unknown;
@@ -84,9 +67,6 @@ interface DirectoryNormalizer {
   (value: string): string;
   <Value>(value: Value): Value | string;
 }
-
-const isBoxedString = (value: unknown): value is { trim(): string } =>
-  Object.prototype.toString.call(value) === '[object String]';
 
 export interface FsRouteDependencies {
   os: Pick<typeof nodeOs, 'homedir'>;
@@ -141,6 +121,101 @@ interface OutsideFileGrant {
   expiresAt: number;
 }
 
+const nonEmptyString = z.string().min(1).refine((value) => value.trim().length > 0, { message: 'Must not be empty' });
+
+const mkdirBodySchema = z.object({
+  path: nonEmptyString,
+  allowOutsideWorkspace: z.boolean().optional(),
+}).loose();
+
+const cloneBodySchema = z.object({
+  remoteUrl: nonEmptyString,
+  destinationPath: nonEmptyString,
+  gitIdentityId: z.string().optional(),
+  unverifiedConfirmed: z.literal(true),
+}).loose();
+
+const previewBodySchema = z.object({
+  path: z.string().optional(),
+}).loose();
+
+const writeBodySchema = z.object({
+  path: nonEmptyString,
+  content: z.string(),
+  mustExist: z.boolean().optional(),
+}).loose();
+
+const deleteBodySchema = z.object({
+  path: nonEmptyString,
+}).loose();
+
+const renameBodySchema = z.object({
+  oldPath: nonEmptyString,
+  newPath: nonEmptyString,
+}).loose();
+
+const revealBodySchema = z.object({
+  path: nonEmptyString,
+}).loose();
+
+const execBodySchema = z.object({
+  commands: z.array(z.unknown()).min(1),
+  cwd: nonEmptyString,
+  background: z.boolean().optional(),
+}).loose();
+
+const directoryStatsBodySchema = z.object({
+  paths: z.array(z.unknown()).min(1).max(200),
+}).loose();
+
+const directoryStatQuerySchema = z.object({
+  path: nonEmptyString,
+}).loose();
+
+const findByNameQuerySchema = z.object({
+  name: z.string().trim().min(1).max(255).refine(
+    (value) => value !== '.' && value !== '..' && !/[/\\*?[\]:]/.test(value),
+    { message: 'A plain file name is required' },
+  ),
+}).loose();
+
+const searchQuerySchema = z.object({
+  directory: z.string().optional(),
+  query: z.string().optional(),
+  limit: z.string().optional(),
+  type: z.string().optional(),
+  includeHidden: z.string().optional(),
+  respectGitignore: z.string().optional(),
+}).loose();
+
+const findInFilesQuerySchema = z.object({
+  query: z.string().trim().min(1).max(CONTENT_SEARCH_MAX_QUERY_LENGTH),
+  regex: z.string().optional(),
+  limit: z.string().optional(),
+  includeHidden: z.string().optional(),
+  respectGitignore: z.string().optional(),
+}).loose();
+
+const filePathQuerySchema = z.object({
+  path: nonEmptyString,
+  optional: z.string().optional(),
+  allowOutsideWorkspace: z.string().optional(),
+  download: z.string().optional(),
+}).loose();
+
+const listQuerySchema = z.object({
+  path: z.string().optional(),
+  respectGitignore: z.string().optional(),
+}).loose();
+
+const uploadQuerySchema = z.object({
+  path: nonEmptyString,
+  overwrite: z.string().optional(),
+}).loose();
+
+const gitDirsQuerySchema = z.object({
+  path: nonEmptyString,
+}).loose();
 
 const OUTSIDE_FILE_GRANT_TTL_MS = 10 * 60 * 1000;
 
@@ -207,8 +282,12 @@ const isOsPermissionError = (error: unknown): error is { code: 'EACCES' | 'EPERM
 );
 
 const sendOsPermissionDenied = (res: Response, message: string) => (
-  res.status(403).json({ error: message, reason: 'os-permission' })
+  problem(res, 403, 'FORBIDDEN', message, { details: { reason: 'os-permission' } })
 );
+
+const logUnexpected = <Cause>(context: string, cause: Cause) => {
+  console.error(context, redactGitText(cause));
+};
 
 export const mintOutsideFileGrant = async (targetPath: string, {
   scopes = ['stat', 'read', 'raw'],
@@ -262,11 +341,6 @@ const createCommandTimeoutMs = () => {
   return 5 * 60 * 1000;
 };
 
-const createGitReadCacheTtlMs = () => {
-  const raw = Number(process.env.OHPICHAMBER_GIT_READ_CACHE_TTL_MS);
-  if (Number.isFinite(raw) && raw >= 0) return raw;
-  return 30 * 1000;
-};
 
 const createUploadMaxBytes = () => {
   const raw = Number(process.env.OHPICHAMBER_FS_UPLOAD_MAX_BYTES);
@@ -343,14 +417,6 @@ const streamUploadBody = async (req: Request, handle: FileHandle, maxBytes: numb
   }
 };
 
-const CACHEABLE_GIT_READ_COMMAND = /^git rev-parse(?: --(?:absolute-git-dir|git-common-dir|show-toplevel)){1,3}$/;
-
-const GIT_READ_CACHE_MAX_ENTRIES = 500;
-
-const GIT_READ_CACHE_MAX_BYTES = 1024 * 1024;
-
-const gitReadEntryBytes = (key: string, result: CommandResult) =>
-  key.length + (result?.stdout?.length || 0) + (result?.stderr?.length || 0);
 
 const resolveWorkspacePath = ({ targetPath, baseDirectory, path, os, normalizeDirectoryPath, managedRoots }: WorkspacePathOptions & { managedRoots: string[] }): WorkspacePathResult => {
   const normalized = normalizeDirectoryPath(targetPath);
@@ -678,95 +744,18 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
 
   const commandTimeoutMs = createCommandTimeoutMs();
 
-  const gitReadCacheTtlMs = createGitReadCacheTtlMs();
-
   const gitCheckIgnoreTimeoutMs = createGitCheckIgnoreTimeoutMs();
 
-  const gitReadCache = new Map<string, { result: CapturedCommandResult; at: number; sequence: number }>();
 
-  const inFlightGitReadCache = new Map<string, Promise<CapturedCommandResult>>();
 
-  let gitReadSequence = 0;
-
-  const pruneGitReadCache = () => {
-    if (gitReadCacheTtlMs <= 0) {
-      return;
-    }
-    const now = Date.now();
-    for (const [key, entry] of gitReadCache.entries()) {
-      if (!entry || now - entry.at > gitReadCacheTtlMs) {
-        gitReadCache.delete(key);
-      }
-    }
-  };
-
-  const setGitReadCacheEntry = (key: string, result: CapturedCommandResult, sequence: number) => {
-    if ((gitReadCache.get(key)?.sequence ?? -1) > sequence) return;
-    gitReadCache.delete(key);
-    gitReadCache.set(key, { result, at: Date.now(), sequence });
-
-    let totalBytes = 0;
-    for (const [k, entry] of gitReadCache) {
-      totalBytes += gitReadEntryBytes(k, entry.result);
-    }
-    while (
-      gitReadCache.size > GIT_READ_CACHE_MAX_ENTRIES ||
-      (totalBytes > GIT_READ_CACHE_MAX_BYTES && gitReadCache.size > 1)
-    ) {
-      const oldest = gitReadCache.entries().next().value;
-      if (!oldest) {
-        break;
-      }
-      totalBytes -= gitReadEntryBytes(oldest[0], oldest[1].result);
-      gitReadCache.delete(oldest[0]);
-    }
-  };
-
-  const runCommandWithGitReadCache = async (options: CommandOptions) => {
-    const { command, resolvedCwd, maxOutputBytes } = options;
-    const normalizedCommand = command.trim().replace(/\s+/g, ' ');
-    const gitRead = CACHEABLE_GIT_READ_COMMAND.test(normalizedCommand);
-    const run = async () => runCommandInDirectory({
-      ...options,
-      spawn,
-      execEnv: environmentRuntime
-        ? await environmentRuntime.applyToDirectory(resolvedCwd, { ...process.env, PATH: buildAugmentedPath() }, { refresh: !gitRead })
-        : { ...process.env, PATH: buildAugmentedPath() },
-      commandTimeoutMs,
-    });
-    if (!gitRead || gitReadCacheTtlMs <= 0) return run();
-
-    const cacheKey = `${resolvedCwd}${normalizedCommand}`;
-    const cached = gitReadCache.get(cacheKey);
-    if (cached) {
-      if (Date.now() - cached.at >= gitReadCacheTtlMs) {
-        gitReadCache.delete(cacheKey);
-      } else if (cached.result.capturedBytes <= maxOutputBytes) {
-        gitReadCache.delete(cacheKey);
-        gitReadCache.set(cacheKey, cached);
-        return { ...cached.result, command };
-      }
-    }
-
-    const inFlightKey = `${maxOutputBytes}:${cacheKey}`;
-    const inFlight = inFlightGitReadCache.get(inFlightKey);
-    if (inFlight) {
-      const result = await inFlight;
-      return { ...result, command };
-    }
-
-    const sequence = ++gitReadSequence;
-    const runPromise = run().then((result) => {
-      if (result.success && !result.outputTruncated) {
-        setGitReadCacheEntry(cacheKey, result, sequence);
-      }
-      return result;
-    }).finally(() => {
-      inFlightGitReadCache.delete(inFlightKey);
-    });
-    inFlightGitReadCache.set(inFlightKey, runPromise);
-    return runPromise;
-  };
+  const runUserCommand = async (options: CommandOptions) => runCommandInDirectory({
+    ...options,
+    spawn,
+    execEnv: environmentRuntime
+      ? await environmentRuntime.applyToDirectory(options.resolvedCwd, { ...process.env, PATH: buildAugmentedPath() }, { refresh: true })
+      : { ...process.env, PATH: buildAugmentedPath() },
+    commandTimeoutMs,
+  });
 
   const runExecJob = async (commands: unknown[], options: Omit<CommandOptions, 'command' | 'maxOutputBytes'>) => {
     const results: CommandResult[] = [];
@@ -778,7 +767,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       }
 
       try {
-        const { capturedBytes, ...result } = await runCommandWithGitReadCache({ ...options, command, maxOutputBytes });
+        const { capturedBytes, ...result } = await runUserCommand({ ...options, command, maxOutputBytes });
         maxOutputBytes -= capturedBytes;
         results.push(result);
       } catch (error) {
@@ -796,7 +785,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     try {
       const home = os.homedir();
       if (!home || !isString(home) || home.length === 0) {
-        return res.status(500).json({ error: 'Failed to resolve home directory' });
+        return problem(res, 500, 'INTERNAL_ERROR', 'Failed to resolve home directory.', { title: 'Host operation failed' });
       }
       const [canonicalChatsRoot, canonicalLegacyChatsRoot] = await Promise.all([
         canonicalDirectoryPath(chatsRoot, fsPromises, path),
@@ -807,28 +796,25 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       ]);
       return res.json({ home, chatsRoot, canonicalChatsRoot, canonicalLegacyChatsRoot });
     } catch (error) {
-      console.error('Failed to resolve home directory:', error);
-      const message = errorFields(error)?.message;
-      return res.status(500).json({ error: (isString(message) && message) || 'Failed to resolve home directory' });
+      logUnexpected('Failed to resolve home directory:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to resolve home directory.', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/fs/mkdir', async (req, res) => {
     try {
-      const { path: dirPath, allowOutsideWorkspace } = hasBodyFields(req.body) ? req.body : {};
-      if (!isString(dirPath) || !dirPath.trim()) {
-        return res.status(400).json({ error: 'Path is required' });
-      }
+      const body = parseBody(mkdirBodySchema, req, res);
+      if (!body) return;
 
       let resolvedPath = '';
-      if (allowOutsideWorkspace) {
+      if (body.allowOutsideWorkspace) {
         console.warn('Rejected outside-workspace mkdir without trusted directory grant');
-        return res.status(403).json({ error: 'Outside workspace directory creation requires a grant' });
+        return problem(res, 403, 'FORBIDDEN', 'Outside workspace directory creation requires a grant.');
       } else {
         const resolved = await resolveWorkspacePathFromContext({
           fsPromises,
           req,
-          targetPath: dirPath,
+          targetPath: body.path,
           resolveProjectDirectory,
           path,
           os,
@@ -837,7 +823,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
           chatsRoots,
         });
         if (!resolved.ok) {
-          return res.status(400).json({ error: resolved.error });
+          return problem(res, 400, 'INVALID_REQUEST', resolved.error);
         }
         const canonicalTarget = await canonicalDirectoryPath(resolved.resolved, fsPromises, path);
         let authorized = false;
@@ -855,7 +841,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         }
         if (!authorized) {
           if (resolutionError) throw resolutionError;
-          return res.status(400).json({ error: 'Path is outside of active workspace' });
+          return problem(res, 400, 'INVALID_REQUEST', 'Path is outside of active workspace');
         }
         resolvedPath = canonicalTarget;
       }
@@ -866,32 +852,30 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       if (isOsPermissionError(error)) {
         return sendOsPermissionDenied(res, 'Access denied');
       }
-      console.error('Failed to create directory:', error);
-      const message = errorFields(error)?.message;
-      return res.status(500).json({ error: (isString(message) && message) || 'Failed to create directory' });
+      logUnexpected('Failed to create directory:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to create directory.', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/fs/clone', async (req, res) => {
-    if (!hasBodyFields(req.body) || req.body.unverifiedConfirmed !== true) {
-      return res.status(409).json({
-        code: 'GIT_NETWORK_OPERATION_REQUIRED',
-        error: 'Use a planned clone with explicit transport selection, or explicitly confirm unverified System Git.'
+    const isLegacy = !(
+      isRecord(req.body)
+      && 'unverifiedConfirmed' in req.body
+      && req.body.unverifiedConfirmed === true
+    );
+    if (isLegacy) {
+      return problem(res, 409, 'CONFLICT', 'Use a planned clone with explicit transport selection, or explicitly confirm unverified System Git.', {
+        details: { code: 'GIT_NETWORK_OPERATION_REQUIRED' },
       });
     }
+    const body = parseBody(cloneBodySchema, req, res);
+    if (!body) return;
     try {
-      const { remoteUrl, destinationPath, gitIdentityId } = req.body;
-      const remote = isString(remoteUrl) ? remoteUrl.trim() : '';
-      const destination = isString(destinationPath) ? destinationPath.trim() : '';
-      const selectedGitIdentityId = isBoxedString(gitIdentityId)
-        ? gitIdentityId.trim() || undefined
+      const remote = body.remoteUrl.trim();
+      const destination = body.destinationPath.trim();
+      const selectedGitIdentityId = isString(body.gitIdentityId)
+        ? body.gitIdentityId.trim() || undefined
         : undefined;
-      if (!remote) {
-        return res.status(400).json({ error: 'Repository URL is required' });
-      }
-      if (!destination) {
-        return res.status(400).json({ error: 'Destination path is required' });
-      }
 
       let resolvedDestination = path.resolve(normalizeDirectoryPath(destination));
       let parentPath = path.dirname(resolvedDestination);
@@ -901,7 +885,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       if (cloneIntoDestinationDirectory) {
         const inferredName = deriveCloneDirectoryName(remote);
         if (!inferredName) {
-          return res.status(400).json({ error: 'Could not infer repository directory name from URL' });
+          return problem(res, 400, 'INVALID_REQUEST', 'Could not infer repository directory name from URL');
         }
         parentPath = resolvedDestination;
         directoryName = inferredName;
@@ -912,7 +896,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
           if (stat.isDirectory()) {
             const inferredName = deriveCloneDirectoryName(remote);
             if (!inferredName) {
-              return res.status(400).json({ error: 'Could not infer repository directory name from URL' });
+              return problem(res, 400, 'INVALID_REQUEST', 'Could not infer repository directory name from URL');
             }
             parentPath = resolvedDestination;
             directoryName = inferredName;
@@ -925,12 +909,12 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         }
       }
       if (!directoryName || directoryName === '.' || directoryName === '..') {
-        return res.status(400).json({ error: 'Destination path must include a directory name' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Destination path must include a directory name');
       }
 
       try {
         await fsPromises.access(resolvedDestination);
-        return res.status(409).json({ error: 'Destination path already exists' });
+        return problem(res, 409, 'CONFLICT', 'Destination path already exists');
       } catch (error) {
         if (!error || errorFields(error)?.code !== 'ENOENT') {
           throw error;
@@ -938,7 +922,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       }
 
       if (!(cloneRepository instanceof Function)) {
-        return res.status(501).json({ error: 'Repository cloning is unavailable' });
+        return problem(res, 501, 'NOT_IMPLEMENTED', 'Repository cloning is unavailable');
       }
       const result = await cloneRepository({
         remoteUrl: remote,
@@ -955,12 +939,14 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       }
       if (result.state !== 'succeeded') {
         const conflict = result.error?.code === 'CONFLICT';
-        const message = conflict
-          ? 'Destination path already exists'
-          : redactGitText(result.error?.message || 'Failed to clone repository', {
-            secrets: [remote, resolvedDestination],
-          });
-        return res.status(conflict ? 409 : 500).json({ error: message });
+        if (conflict) {
+          return problem(res, 409, 'CONFLICT', 'Destination path already exists');
+        }
+        const redacted = redactGitText(result.error?.message || 'Failed to clone repository', {
+          secrets: [remote, resolvedDestination],
+        });
+        logUnexpected('Failed to clone repository:', redacted);
+        return problem(res, 500, 'OPERATION_FAILED', 'Failed to clone repository.', { title: 'Host operation failed' });
       }
 
       return res.json({
@@ -970,80 +956,86 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       });
     } catch (error) {
       if (errorFields(error)?.code === 'INVALID_GIT_IDENTITY') {
-        return res.status(400).json({ error: 'Selected Git identity is unavailable' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Selected Git identity is unavailable');
       }
       if (errorFields(error)?.status === 400 || errorFields(error)?.code === 'INVALID_GIT_NETWORK_OPERATION') {
-        return res.status(400).json({ error: 'Repository URL is invalid' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Repository URL is invalid');
       }
       if (errorFields(error)?.code === 'CONFLICT' || errorFields(error)?.status === 409) {
-        return res.status(409).json({ error: 'Destination path already exists' });
+        return problem(res, 409, 'CONFLICT', 'Destination path already exists');
       }
-      return res.status(500).json({ error: 'Failed to clone repository' });
+      logUnexpected('Failed to clone repository:', error);
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to clone repository.', { title: 'Host operation failed' });
     }
   });
 
   app.get('/api/fs/directory-stat', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const paths = new URL(String(req.url), 'http://ohpichamber.local').searchParams.getAll('path');
-    const directoryPath = paths.length === 1 ? paths[0]?.trim() : '';
-    if (!directoryPath) {
-      return res.status(400).json({ error: 'Path is required' });
+    const rawPaths = new URL(String(req.url), 'http://ohpichamber.local').searchParams.getAll('path');
+    const parsedQuery = directoryStatQuerySchema.safeParse({ path: rawPaths.length === 1 ? rawPaths[0] : undefined });
+    if (!parsedQuery.success) {
+      const issue = parsedQuery.error.issues[0];
+      return problem(res, 400, 'INVALID_REQUEST', issue?.message ?? 'The request input is invalid', {
+        details: { path: 'path' },
+      });
     }
+    const directoryPath = parsedQuery.data.path.trim();
 
     try {
       const resolvedPath = path.resolve(normalizeDirectoryPath(directoryPath));
       const stats = await whileReachable(resolvedPath, () => fsPromises.stat(resolvedPath));
       if (!stats.isDirectory()) {
-        return res.status(400).json({ error: 'Specified path is not a directory', reason: 'not-directory' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a directory', { details: { reason: 'not-directory' } });
       }
       return res.json({ isDirectory: true });
     } catch (error) {
       if (errorFields(error)?.code === 'ENOENT' || errorFields(error)?.code === 'ENOTDIR') {
-        return res.status(errorFields(error)?.code === 'ENOENT' ? 404 : 400).json({
-          error: errorFields(error)?.code === 'ENOENT' ? 'Directory not found' : 'Specified path is not a directory',
-          reason: errorFields(error)?.code === 'ENOENT' ? 'not-found' : 'not-directory',
+        const missing = errorFields(error)?.code === 'ENOENT';
+        return problem(res, missing ? 404 : 400, missing ? 'NOT_FOUND' : 'INVALID_REQUEST', missing ? 'Directory not found' : 'Specified path is not a directory', {
+          details: { reason: missing ? 'not-found' : 'not-directory' },
         });
       }
       if (isOsPermissionError(error)) {
         return sendOsPermissionDenied(res, 'Access to directory denied');
       }
-      return res.status(500).json({ error: 'Failed to stat directory' });
+      logUnexpected('Failed to stat directory:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to stat directory.', { title: 'Host operation failed' });
     }
   });
 
   const workspaceFileNames = createWorkspaceFileNameIndex({ spawn, resolveGitBinary: resolveGitBinaryForSpawn });
 
   app.get('/api/fs/find-by-name', async (req, res) => {
-    const name = isString(req.query.name) ? req.query.name.trim() : '';
-    if (!name || name.length > 255 || name === '.' || name === '..' || /[/\\*?[\]:]/.test(name)) {
-      return res.status(400).json({ error: 'A plain file name is required' });
-    }
+    const query = parseQuery(findByNameQuerySchema, req, res);
+    if (!query) return;
     const project = await resolveProjectDirectory(req);
     if (!project.directory) {
-      return res.status(400).json({ error: project.error || 'Active workspace is required' });
+      return problem(res, 400, 'INVALID_REQUEST', project.error || 'Active workspace is required');
     }
-    return res.json({ paths: await workspaceFileNames.find(project.directory, name) });
+    return res.json({ paths: await workspaceFileNames.find(project.directory, query.name) });
   });
 
   const filesystemSearch = createFsSearchRuntime({ fsPromises, path, spawn, resolveGitBinaryForSpawn, workspaceSearch: true });
 
   app.get('/api/fs/search', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const query = isString(req.query.query) ? String(req.query.query) : '';
-    const type = req.query.type === 'directory' ? 'directory' : 'file';
-    const requestedLimit = isString(req.query.limit) ? Number.parseInt(String(req.query.limit), 10) : Number.NaN;
+    const queryInput = parseQuery(searchQuerySchema, req, res);
+    if (!queryInput) return;
+    const query = isString(queryInput.query) ? queryInput.query : '';
+    const type = queryInput.type === 'directory' ? 'directory' : 'file';
+    const requestedLimit = isString(queryInput.limit) ? Number.parseInt(queryInput.limit, 10) : Number.NaN;
     const limit = Number.isInteger(requestedLimit)
       ? Math.min(Math.max(1, requestedLimit), 500)
       : 60;
-    const includeHidden = req.query.includeHidden === 'true';
-    const respectGitignore = req.query.respectGitignore !== 'false';
+    const includeHidden = queryInput.includeHidden === 'true';
+    const respectGitignore = queryInput.respectGitignore !== 'false';
 
     const project = await resolveProjectDirectory(req);
-    const rawPath = isString(req.query.directory) && req.query.directory.trim().length > 0
-      ? req.query.directory.trim()
+    const rawPath = isString(queryInput.directory) && queryInput.directory.trim().length > 0
+      ? queryInput.directory.trim()
       : project.requestedDirectory || project.directory;
     if (!rawPath) {
-      return res.status(400).json({ error: project.error || 'Active workspace is required' });
+      return problem(res, 400, 'INVALID_REQUEST', project.error || 'Active workspace is required');
     }
 
     const abort = new AbortController();
@@ -1077,10 +1069,10 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
           break;
         }
       }
-      if (!authorized) return res.status(400).json({ error: 'Path is outside of active workspace' });
+      if (!authorized) return problem(res, 400, 'INVALID_REQUEST', 'Path is outside of active workspace');
       const stats = await fsPromises.stat(canonicalRoot);
       if (!stats.isDirectory()) {
-        return res.status(400).json({ error: 'Specified path is not a directory', reason: 'not-directory' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a directory', { details: { reason: 'not-directory' } });
       }
       if (abort.signal.aborted) return undefined;
       const hits = await filesystemSearch.searchFilesystemFiles(canonicalRoot, {
@@ -1093,10 +1085,10 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       if (isOsPermissionError(error)) return sendOsPermissionDenied(res, 'Access to directory denied');
       const errorCode = errorFields(error)?.code;
       if (errorCode === 'ENOENT' || errorCode === 'ENOTDIR') {
-        return res.status(404).json({ error: 'Directory not found', reason: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'Directory not found', { details: { reason: 'not-found' } });
       }
-      const message = errorFields(error)?.message;
-      return res.status(500).json({ error: (isString(message) && message) || 'Failed to search files' });
+      logUnexpected('Failed to search files:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to search files.', { title: 'Host operation failed' });
     }
   });
 
@@ -1104,17 +1096,16 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
 
   app.get('/api/fs/find-in-files', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const query = isString(req.query.query) ? String(req.query.query) : '';
-    if (!query.trim() || query.length > CONTENT_SEARCH_MAX_QUERY_LENGTH) {
-      return res.status(400).json({ error: 'A search query is required' });
-    }
-    const requestedLimit = isString(req.query.limit) ? Number.parseInt(String(req.query.limit), 10) : Number.NaN;
+    const queryInput = parseQuery(findInFilesQuerySchema, req, res);
+    if (!queryInput) return;
+    const query = queryInput.query;
+    const requestedLimit = isString(queryInput.limit) ? Number.parseInt(queryInput.limit, 10) : Number.NaN;
     const limit = Number.isInteger(requestedLimit)
       ? Math.min(Math.max(1, requestedLimit), CONTENT_SEARCH_MAX_LIMIT)
       : CONTENT_SEARCH_DEFAULT_LIMIT;
     const project = await resolveProjectDirectory(req);
     if (!project.directory) {
-      return res.status(400).json({ error: project.error || 'Active workspace is required' });
+      return problem(res, 400, 'INVALID_REQUEST', project.error || 'Active workspace is required');
     }
 
     const abort = new AbortController();
@@ -1122,41 +1113,37 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     const result = await contentSearch.searchFileContents(project.directory, {
       resultRoot: project.requestedDirectory,
       query,
-      regex: req.query.regex === 'true',
+      regex: queryInput.regex === 'true',
       limit,
-      includeHidden: req.query.includeHidden === 'true',
-      respectGitignore: req.query.respectGitignore !== 'false',
+      includeHidden: queryInput.includeHidden === 'true',
+      respectGitignore: queryInput.respectGitignore !== 'false',
       signal: abort.signal,
     });
     switch (result.status) {
       case 'ok':
         return res.json({ matches: result.matches, stopped: result.stopped });
       case 'unavailable':
-        return res.status(501).json({ error: 'ripgrep is not available on this server', reason: 'search-unavailable' });
+        return problem(res, 501, 'NOT_IMPLEMENTED', 'ripgrep is not available on this server', { details: { reason: 'search-unavailable' } });
       case 'invalid-pattern':
-        return res.status(400).json({ error: result.message, reason: 'invalid-pattern' });
+        return problem(res, 400, 'INVALID_REQUEST', result.message, { details: { reason: 'invalid-pattern' } });
       case 'aborted':
         return undefined;
       default:
-        return res.status(500).json({ error: result.message, reason: 'search-failed' });
+        logUnexpected('Failed to search file contents:', result.message);
+        return problem(res, 500, 'OPERATION_FAILED', 'File content search failed.', { title: 'Host operation failed', details: { reason: 'search-failed' } });
     }
   });
 
   app.post('/api/fs/directory-stats', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const paths = hasBodyFields(req.body) ? req.body.paths : undefined;
-    const requested: unknown[] | null = Array.isArray(paths) ? paths : null;
-    const directoryPaths = requested
-      ? requested
-        .filter((value) => value !== null && value !== undefined)
-        .map((value) => String(value).trim())
-        .filter((value) => value.length > 0)
-      : [];
+    const body = parseBody(directoryStatsBodySchema, req, res);
+    if (!body) return;
+    const directoryPaths = body.paths
+      .filter((value) => value !== null && value !== undefined)
+      .map((value) => String(value).trim())
+      .filter((value) => value.length > 0);
     if (directoryPaths.length === 0) {
-      return res.status(400).json({ error: 'paths array is required' });
-    }
-    if (directoryPaths.length > 200) {
-      return res.status(400).json({ error: 'Too many paths' });
+      return problem(res, 400, 'INVALID_REQUEST', 'paths array is required', { details: { path: 'paths' } });
     }
 
     const results = await Promise.all(directoryPaths.map(async (directoryPath) => {
@@ -1185,11 +1172,10 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
   });
 
   app.get('/api/fs/stat', async (req, res) => {
-    const filePath = isString(req.query.path) ? req.query.path : '';
-    const optional = req.query.optional === 'true';
-    if (!filePath) {
-      return res.status(400).json({ error: 'Path is required' });
-    }
+    const query = parseQuery(filePathQuerySchema, req, res);
+    if (!query) return;
+    const filePath = query.path;
+    const optional = query.optional === 'true';
 
     try {
       const resolved = await resolveReadPathFromContext({
@@ -1205,10 +1191,10 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolved.ok) {
-        if (req.query?.allowOutsideWorkspace === 'true') {
+        if (query.allowOutsideWorkspace === 'true') {
           console.warn(`Rejected outside-workspace stat: ${resolved.error}`);
         }
-        return res.status(400).json({ error: resolved.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolved.error);
       }
 
       let canonicalPath;
@@ -1223,7 +1209,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         throw error;
       }
       if (!stats.isFile()) {
-        return res.status(400).json({ error: 'Specified path is not a file' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a file');
       }
 
       return res.json({ path: canonicalPath, isFile: true, size: stats.size, mtimeMs: stats.mtimeMs });
@@ -1233,22 +1219,21 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         if (optional) {
           return res.json({ path: filePath, exists: false });
         }
-        return res.status(404).json({ error: 'File not found' });
+        return problem(res, 404, 'NOT_FOUND', 'File not found');
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access to file denied');
       }
-      console.error('Failed to stat file:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to stat file' });
+      logUnexpected('Failed to stat file:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to stat file.', { title: 'Host operation failed' });
     }
   });
 
   app.get('/api/fs/read', async (req, res) => {
-    const filePath = isString(req.query.path) ? req.query.path : '';
-    const optional = req.query.optional === 'true';
-    if (!filePath) {
-      return res.status(400).json({ error: 'Path is required' });
-    }
+    const query = parseQuery(filePathQuerySchema, req, res);
+    if (!query) return;
+    const filePath = query.path;
+    const optional = query.optional === 'true';
 
     try {
       const resolved = await resolveReadPathFromContext({
@@ -1264,17 +1249,17 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolved.ok) {
-        if (req.query?.allowOutsideWorkspace === 'true') {
+        if (query.allowOutsideWorkspace === 'true') {
           console.warn(`Rejected outside-workspace read: ${resolved.error}`);
         }
-        return res.status(400).json({ error: resolved.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolved.error);
       }
 
       const canonicalPath = await fsPromises.realpath(resolved.resolved);
 
       const stats = await fsPromises.stat(canonicalPath);
       if (!stats.isFile()) {
-        return res.status(400).json({ error: 'Specified path is not a file' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a file');
       }
 
       let content = await fsPromises.readFile(canonicalPath, 'utf8');
@@ -1295,21 +1280,20 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         if (optional) {
           return res.type('text/plain').send('');
         }
-        return res.status(404).json({ error: 'File not found' });
+        return problem(res, 404, 'NOT_FOUND', 'File not found');
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access to file denied');
       }
-      console.error('Failed to read file:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to read file' });
+      logUnexpected('Failed to read file:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to read file.', { title: 'Host operation failed' });
     }
   });
 
   app.get('/api/fs/raw', async (req, res) => {
-    const filePath = isString(req.query.path) ? req.query.path : '';
-    if (!filePath) {
-      return res.status(400).json({ error: 'Path is required' });
-    }
+    const query = parseQuery(filePathQuerySchema, req, res);
+    if (!query) return;
+    const filePath = query.path;
 
     try {
       const resolved = await resolveReadPathFromContext({
@@ -1325,23 +1309,23 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolved.ok) {
-        if (req.query?.allowOutsideWorkspace === 'true') {
+        if (query.allowOutsideWorkspace === 'true') {
           console.warn(`Rejected outside-workspace raw read: ${resolved.error}`);
         }
-        return res.status(400).json({ error: resolved.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolved.error);
       }
 
       const canonicalPath = await fsPromises.realpath(resolved.resolved);
 
       const stats = await fsPromises.stat(canonicalPath);
       if (!stats.isFile()) {
-        return res.status(400).json({ error: 'Specified path is not a file' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a file');
       }
 
       const ext = path.extname(canonicalPath).toLowerCase();
       const mimeType = FILE_MIME_MAP[ext] || 'application/octet-stream';
 
-      const download = req.query.download === 'true';
+      const download = query.download === 'true';
       if (download) {
         const fileName = path.basename(canonicalPath);
         const asciiOnly = fileName.replace(/[^\p{ASCII}]/gu, '');
@@ -1365,6 +1349,12 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         return res.end();
       }
       const handle = await fsPromises.open(canonicalPath, 'r');
+      let handleOpen = true;
+      const closeHandle = () => {
+        if (!handleOpen) return;
+        handleOpen = false;
+        void handle.close().catch(() => { });
+      };
       const span = range.kind === 'range' ? range : { start: 0, end: stats.size - 1 };
       if (range.kind === 'range') {
         res.status(206);
@@ -1373,11 +1363,12 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       res.setHeader('Content-Length', String(span.end - span.start + 1));
       try {
         const stream = handle.createReadStream({ start: span.start, end: span.end });
+        stream.once('close', closeHandle);
         const onResponseClose = () => stream.destroy();
         res.once('close', onResponseClose);
         stream.once('close', () => res.removeListener('close', onResponseClose));
         stream.on('error', (error) => {
-          console.error('Failed to stream raw file:', error);
+          logUnexpected('Failed to stream raw file:', error);
           res.destroy(error);
         });
         if (res.destroyed) {
@@ -1386,28 +1377,30 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
           stream.pipe(res);
         }
       } catch (error) {
-        await handle.close();
+        closeHandle();
         throw error;
       }
       return undefined;
     } catch (error) {
       const err = error;
       if (isErrorObject(err) && err.code === 'ENOENT') {
-        return res.status(404).json({ error: 'File not found' });
+        return problem(res, 404, 'NOT_FOUND', 'File not found');
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access to file denied');
       }
-      console.error('Failed to read raw file:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to read file' });
+      logUnexpected('Failed to read raw file:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to read file.', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/fs/preview', async (req, res) => {
     try {
+      const body = parseBody(previewBodySchema, req, res);
+      if (!body) return;
       const resolved = await resolveReadPathFromContext({
         req,
-        targetPath: hasBodyFields(req.body) ? req.body.path : undefined,
+        targetPath: body.path,
         resolveProjectDirectory,
         path,
         os,
@@ -1417,12 +1410,12 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolved.ok) {
-        return res.status(400).json({ error: resolved.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolved.error);
       }
       const canonicalPage = await fsPromises.realpath(resolved.resolved);
       const stats = await fsPromises.stat(canonicalPage);
       if (!stats.isFile()) {
-        return res.status(400).json({ error: 'Specified path is not a file' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a file');
       }
       const isManagedBase = managedRoots.some((root) => path.resolve(root) === resolved.base);
       const readRoot = isManagedBase
@@ -1431,20 +1424,20 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       return res.json(previewGrants.mint({ base: resolved.base, readRoot }));
     } catch (error) {
       if (error instanceof Error && errorFields(error)?.code === 'ENOENT') {
-        return res.status(404).json({ error: 'File not found' });
+        return problem(res, 404, 'NOT_FOUND', 'File not found');
       }
       if (isOsPermissionError(error)) {
         return sendOsPermissionDenied(res, 'Access to file denied');
       }
-      console.error('Failed to grant file preview:', error);
-      return res.status(500).json({ error: 'Failed to grant file preview' });
+      logUnexpected('Failed to grant file preview:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to grant file preview.', { title: 'Host operation failed' });
     }
   });
 
   app.get<unknown, { 0: string; 1: string }>(/^\/api\/fs\/preview\/([^/]+)\/(.+)$/, async (req, res) => {
     const grant = previewGrants.use(req.params[0]);
     if (!grant) {
-      return res.status(403).json({ error: 'Preview grant is invalid or expired' });
+      return problem(res, 403, 'FORBIDDEN', 'Preview grant is invalid or expired');
     }
 
     try {
@@ -1457,17 +1450,17 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         managedRoots,
       });
       if (!resolved.ok) {
-        return res.status(400).json({ error: resolved.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolved.error);
       }
 
       const canonicalPath = await fsPromises.realpath(resolved.resolved);
 
       const stats = await fsPromises.stat(canonicalPath);
       if (!stats.isFile()) {
-        return res.status(400).json({ error: 'Specified path is not a file' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a file');
       }
       if (stats.size > MAX_SERVE_BYTES) {
-        return res.status(413).json({ error: 'File too large to serve' });
+        return problem(res, 413, 'PAYLOAD_TOO_LARGE', 'File too large to serve');
       }
 
       const ext = path.extname(canonicalPath).toLowerCase();
@@ -1484,27 +1477,22 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     } catch (error) {
       const err = error;
       if (isErrorObject(err) && err.code === 'ENOENT') {
-        return res.status(404).json({ error: 'File not found' });
+        return problem(res, 404, 'NOT_FOUND', 'File not found');
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access to file denied');
       }
-      console.error('Failed to serve file:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to serve file' });
+      logUnexpected('Failed to serve file:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to serve file.', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/fs/write', async (req, res) => {
-    const bodyFields = hasBodyFields(req.body) ? req.body : {};
-    const filePath = bodyFields.path;
-    const content = bodyFields.content;
-    const mustExist = bodyFields.mustExist;
-    if (!filePath || !isString(filePath)) {
-      return res.status(400).json({ error: 'Path is required' });
-    }
-    if (!isString(content)) {
-      return res.status(400).json({ error: 'Content is required' });
-    }
+    const body = parseBody(writeBodySchema, req, res);
+    if (!body) return;
+    const filePath = body.path;
+    const content = body.content;
+    const mustExist = body.mustExist;
     try {
       const resolved = await resolveWorkspacePathFromContext({
         fsPromises,
@@ -1518,20 +1506,20 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolved.ok) {
-        return res.status(400).json({ error: resolved.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolved.error);
       }
 
       const missingMessage = `File no longer exists at ${filePath}. It may have been renamed or deleted outside the app.`;
       const writePath = await containedWritePath(resolved, { fsPromises, path, os });
       if (!writePath) {
-        return res.status(403).json({ error: 'Access denied' });
+        return problem(res, 403, 'FORBIDDEN', 'Access denied');
       }
       if (mustExist === true) {
         const exists = await fsPromises.realpath(writePath).catch((error) => {
           if (errorFields(error)?.code === 'ENOENT') return null;
           throw error;
         });
-        if (!exists) return res.status(409).json({ error: missingMessage });
+        if (!exists) return problem(res, 409, 'CONFLICT', missingMessage);
       }
 
       const existing = await fsPromises.readFile(writePath, 'utf8').catch(() => null);
@@ -1549,7 +1537,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
           } catch (error) {
             if (errorFields(error)?.code === 'ENOENT') {
               await fsPromises.unlink(tmp);
-              return res.status(409).json({ error: missingMessage });
+              return problem(res, 409, 'CONFLICT', missingMessage);
             }
             throw error;
           }
@@ -1564,30 +1552,26 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       if (isOsPermissionError(error)) {
         return sendOsPermissionDenied(res, 'Access denied');
       }
-      console.error('Failed to write file:', error);
-      const message = errorFields(error)?.message;
-      return res.status(500).json({ error: (isString(message) && message) || 'Failed to write file' });
+      logUnexpected('Failed to write file:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to write file.', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/fs/upload', async (req, res) => {
-    const filePath = isString(req.query?.path) ? req.query.path.trim() : '';
-    const overwrite = req.query?.overwrite === 'true';
-    if (!filePath) {
-      return res.status(400).json({ error: 'Path is required' });
-    }
+    const query = parseQuery(uploadQuerySchema, req, res);
+    if (!query) return;
+    const filePath = query.path.trim();
+    const overwrite = query.overwrite === 'true';
     if (!String(req.headers?.['content-type'] || '').toLowerCase().startsWith('application/octet-stream')) {
-      return res.status(415).json({ error: 'Content-Type must be application/octet-stream' });
+      return problem(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Content-Type must be application/octet-stream');
     }
 
     const maxUploadBytes = createUploadMaxBytes();
     const declaredSize = Number(req.headers?.['content-length']);
     if (Number.isFinite(declaredSize) && declaredSize > maxUploadBytes) {
       req.resume?.();
-      return res.status(413).json({
-        error: `File exceeds maximum size of ${maxUploadBytes} bytes`,
-        reason: 'too-large',
-        maxBytes: maxUploadBytes,
+      return problem(res, 413, 'PAYLOAD_TOO_LARGE', `File exceeds maximum size of ${maxUploadBytes} bytes`, {
+        details: { reason: 'too-large', maxBytes: maxUploadBytes },
       });
     }
 
@@ -1604,14 +1588,14 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolved.ok) {
-        return res.status(400).json({ error: resolved.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolved.error);
       }
 
       const canonicalBase = await fsPromises.realpath(resolved.base).catch(() => path.resolve(resolved.base));
       const requestedParent = path.dirname(resolved.resolved);
       const canonicalParent = await fsPromises.realpath(requestedParent);
       if (!isPathWithinRoot(canonicalParent, canonicalBase, path, os)) {
-        return res.status(403).json({ error: 'Access denied', reason: 'outside-workspace' });
+        return problem(res, 403, 'FORBIDDEN', 'Access denied', { details: { reason: 'outside-workspace' } });
       }
 
       const existingPath = await fsPromises.realpath(resolved.resolved).catch((error) => {
@@ -1622,17 +1606,17 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       });
       const writePath = existingPath || path.join(canonicalParent, path.basename(resolved.resolved));
       if (!isPathWithinRoot(writePath, canonicalBase, path, os)) {
-        return res.status(403).json({ error: 'Access denied', reason: 'outside-workspace' });
+        return problem(res, 403, 'FORBIDDEN', 'Access denied', { details: { reason: 'outside-workspace' } });
       }
 
       if (existingPath) {
         const stats = await fsPromises.stat(existingPath);
         if (stats.isDirectory()) {
-          return res.status(400).json({ error: 'Specified path is a directory' });
+          return problem(res, 400, 'INVALID_REQUEST', 'Specified path is a directory');
         }
         if (!overwrite) {
           req.resume?.();
-          return res.status(409).json({ error: 'File already exists', reason: 'already-exists' });
+          return problem(res, 409, 'CONFLICT', 'File already exists', { details: { reason: 'already-exists' } });
         }
       }
 
@@ -1672,34 +1656,31 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     } catch (error) {
       const err = error;
       if (isErrorObject(err) && err.code === 'EEXIST') {
-        return res.status(409).json({ error: 'File already exists', reason: 'already-exists' });
+        return problem(res, 409, 'CONFLICT', 'File already exists', { details: { reason: 'already-exists' } });
       }
       if (isErrorObject(err) && err.code === 'ENOENT') {
-        return res.status(404).json({ error: 'Destination directory not found', reason: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'Destination directory not found', { details: { reason: 'not-found' } });
       }
       if (isErrorObject(err) && err.uploadTooLarge) {
-        return res.status(413).json({
-          error: `File exceeds maximum size of ${maxUploadBytes} bytes`,
-          reason: 'too-large',
-          maxBytes: maxUploadBytes,
+        return problem(res, 413, 'PAYLOAD_TOO_LARGE', `File exceeds maximum size of ${maxUploadBytes} bytes`, {
+          details: { reason: 'too-large', maxBytes: maxUploadBytes },
         });
       }
       if (isErrorObject(err) && (err.code === 'EISDIR' || err.code === 'ENOTDIR')) {
-        return res.status(400).json({ error: 'Specified path is a directory' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is a directory');
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access denied');
       }
-      console.error('Failed to upload file:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to upload file' });
+      logUnexpected('Failed to upload file:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to upload file.', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/fs/delete', async (req, res) => {
-    const { path: targetPath } = hasBodyFields(req.body) ? req.body : {};
-    if (!targetPath || !isString(targetPath)) {
-      return res.status(400).json({ error: 'Path is required' });
-    }
+    const body = parseBody(deleteBodySchema, req, res);
+    if (!body) return;
+    const targetPath = body.path;
 
     try {
       const resolved = await resolveWorkspacePathFromContext({
@@ -1714,34 +1695,30 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolved.ok) {
-        return res.status(400).json({ error: resolved.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolved.error);
       }
 
       const deletePath = await containedPathOrChatFolder(resolved, chatsRoots, { fsPromises, path, os });
-      if (!deletePath) return res.status(403).json({ error: 'Access denied' });
+      if (!deletePath) return problem(res, 403, 'FORBIDDEN', 'Access denied');
       await fsPromises.rm(deletePath, { recursive: true, force: true });
       return res.json({ success: true, path: resolved.resolved });
     } catch (error) {
       const err = error;
       if (isErrorObject(err) && err.code === 'ENOENT') {
-        return res.status(404).json({ error: 'File or directory not found' });
+        return problem(res, 404, 'NOT_FOUND', 'File or directory not found');
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access denied');
       }
-      console.error('Failed to delete path:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to delete path' });
+      logUnexpected('Failed to delete path:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to delete path.', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/fs/rename', async (req, res) => {
-    const { oldPath, newPath } = hasBodyFields(req.body) ? req.body : {};
-    if (!oldPath || !isString(oldPath)) {
-      return res.status(400).json({ error: 'oldPath is required' });
-    }
-    if (!newPath || !isString(newPath)) {
-      return res.status(400).json({ error: 'newPath is required' });
-    }
+    const body = parseBody(renameBodySchema, req, res);
+    if (!body) return;
+    const { oldPath, newPath } = body;
 
     try {
       const resolvedOld = await resolveWorkspacePathFromContext({
@@ -1756,7 +1733,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolvedOld.ok) {
-        return res.status(400).json({ error: resolvedOld.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolvedOld.error);
       }
 
       const resolvedNew = await resolveWorkspacePathFromContext({
@@ -1771,21 +1748,21 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolvedNew.ok) {
-        return res.status(400).json({ error: resolvedNew.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolvedNew.error);
       }
 
       if (resolvedOld.base !== resolvedNew.base) {
-        return res.status(400).json({ error: 'Source and destination must share the same workspace root' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Source and destination must share the same workspace root');
       }
 
       const renamePaths = await containedRenamePaths(resolvedOld, resolvedNew, { fsPromises, path, os });
-      if (!renamePaths) return res.status(403).json({ error: 'Access denied' });
+      if (!renamePaths) return problem(res, 403, 'FORBIDDEN', 'Access denied');
 
       if (
         resolvedOld.resolved !== resolvedNew.resolved
         && isPathWithinRoot(resolvedNew.resolved, resolvedOld.resolved, path, os)
       ) {
-        return res.status(400).json({ error: 'Cannot move a folder into itself' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Cannot move a folder into itself');
       }
 
       const [sourceStats, destinationStats] = await Promise.all([
@@ -1796,7 +1773,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         }),
       ]);
       if (destinationStats && (destinationStats.dev !== sourceStats.dev || destinationStats.ino !== sourceStats.ino)) {
-        return res.status(409).json({ error: 'Destination path already exists', reason: 'already-exists' });
+        return problem(res, 409, 'CONFLICT', 'Destination path already exists', { details: { reason: 'already-exists' } });
       }
 
       await fsPromises.rename(renamePaths.sourcePath, renamePaths.destinationPath);
@@ -1804,21 +1781,20 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     } catch (error) {
       const err = error;
       if (isErrorObject(err) && err.code === 'ENOENT') {
-        return res.status(404).json({ error: 'Source path not found', reason: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'Source path not found', { details: { reason: 'not-found' } });
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access denied');
       }
-      console.error('Failed to rename path:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to rename path' });
+      logUnexpected('Failed to rename path:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to rename path.', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/fs/reveal', async (req, res) => {
-    const { path: targetPath } = hasBodyFields(req.body) ? req.body : {};
-    if (!targetPath || !isString(targetPath)) {
-      return res.status(400).json({ error: 'Path is required' });
-    }
+    const body = parseBody(revealBodySchema, req, res);
+    if (!body) return;
+    const targetPath = body.path;
 
     try {
       const resolved = path.resolve(targetPath.trim());
@@ -1848,31 +1824,25 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     } catch (error) {
       const err = error;
       if (isErrorObject(err) && err.code === 'ENOENT') {
-        return res.status(404).json({ error: 'Path not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Path not found');
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access to path denied');
       }
-      console.error('Failed to reveal path:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to reveal path' });
+      logUnexpected('Failed to reveal path:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to reveal path.', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/fs/exec', async (req, res) => {
-    const { commands, cwd, background } = hasBodyFields(req.body) ? req.body : {};
-    if (!Array.isArray(commands) || commands.length === 0) {
-      return res.status(400).json({ error: 'Commands array is required' });
-    }
-    if (!cwd || !isString(cwd)) {
-      return res.status(400).json({ error: 'Working directory (cwd) is required' });
-    }
-
-    pruneGitReadCache();
+    const body = parseBody(execBodySchema, req, res);
+    if (!body) return;
+    const { commands, cwd } = body;
 
     try {
-      if (background === true) {
+      if (body.background === true) {
         console.warn('Rejected background /api/fs/exec request');
-        return res.status(400).json({ error: 'Background command execution is not allowed' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Background command execution is not allowed');
       }
       const resolvedCwdCandidate = path.resolve(normalizeDirectoryPath(cwd));
       const resolvedForWorkspace = await resolveWorkspacePathFromContext({
@@ -1888,12 +1858,12 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       });
       if (!resolvedForWorkspace.ok) {
         console.warn(`Rejected /api/fs/exec outside workspace: ${resolvedForWorkspace.error}`);
-        return res.status(403).json({ error: resolvedForWorkspace.error });
+        return problem(res, 403, 'FORBIDDEN', resolvedForWorkspace.error);
       }
       const resolvedCwd = resolvedForWorkspace.resolved;
       const stats = await fsPromises.stat(resolvedCwd);
       if (!stats.isDirectory()) {
-        return res.status(400).json({ error: 'Specified cwd is not a directory' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified cwd is not a directory');
       }
 
       const shell = process.env.SHELL || (process.platform === 'win32' ? 'cmd.exe' : '/bin/sh');
@@ -1903,39 +1873,35 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       const results = await runExecJob(commands, { shell, shellFlag, resolvedCwd });
       return res.type('application/json').send(execJobs.complete(jobId, results));
     } catch (error) {
-      console.error('Failed to execute commands:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to execute commands' });
+      logUnexpected('Failed to execute commands:', error);
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to execute commands.', { title: 'Host operation failed' });
     }
   });
 
   app.get('/api/fs/exec/:jobId', (req, res) => {
     const jobId = isString(req.params?.jobId) ? req.params.jobId : '';
     if (!jobId) {
-      return res.status(400).json({ error: 'Job id is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Job id is required');
     }
 
 
     const body = execJobs.get(jobId);
     if (!body) {
-      return res.status(404).json({ error: 'Job not found' });
+      return problem(res, 404, 'NOT_FOUND', 'Job not found');
     }
 
     return res.type('application/json').send(body);
   });
 
   app.get('/api/fs/list', async (req, res) => {
-    const rawPath = isString(req.query.path) && req.query.path.trim().length > 0
-      ? req.query.path.trim()
+    const query = parseQuery(listQuerySchema, req, res);
+    if (!query) return;
+    const rawPath = isString(query.path) && query.path.trim().length > 0
+      ? query.path.trim()
       : os.homedir();
-    const respectGitignore = req.query.respectGitignore === 'true';
+    const respectGitignore = query.respectGitignore === 'true';
     let requestedPath = '';
     let resolvedPath = '';
-
-    const isPlansDirectory = (value: string) => {
-      if (!value) return false;
-      const normalized = value.replace(/\\/g, '/').replace(/\/+$/, '');
-      return normalized.endsWith('/.opencode/plans') || normalized.endsWith('.opencode/plans');
-    };
 
     try {
       requestedPath = path.resolve(normalizeDirectoryPath(rawPath));
@@ -1943,7 +1909,7 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
 
       const stats = await fsPromises.stat(resolvedPath);
       if (!stats.isDirectory()) {
-        return res.status(400).json({ error: 'Specified path is not a directory', reason: 'not-directory' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a directory', { details: { reason: 'not-directory' } });
       }
 
       const dirents = await fsPromises.readdir(resolvedPath, { withFileTypes: true });
@@ -2035,34 +2001,23 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
     } catch (error) {
       const err = error;
       const code = isErrorObject(err) && 'code' in err ? err.code : undefined;
-      const isPlansPath = code === 'ENOENT' && (
-        isPlansDirectory(resolvedPath)
-        || isPlansDirectory(requestedPath)
-        || isPlansDirectory(rawPath)
-      );
       if (code !== 'ENOENT') {
-        console.error('Failed to list directory:', error);
+        logUnexpected('Failed to list directory:', error);
       }
       if (code === 'ENOENT') {
-        if (isPlansPath) {
-          return res.json({ path: requestedPath || resolvedPath || rawPath, entries: [] });
-        }
-        return res.status(404).json({ error: 'Directory not found', reason: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'Directory not found', { details: { reason: 'not-found' } });
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access to directory denied');
       }
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to list directory' });
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to list directory.', { title: 'Host operation failed' });
     }
   });
 
   app.get('/api/fs/git-dirs', async (req, res) => {
-    const rawPath = isString(req.query.path) && req.query.path.trim().length > 0
-      ? req.query.path.trim()
-      : '';
-    if (!rawPath) {
-      return res.status(400).json({ error: 'Path is required' });
-    }
+    const query = parseQuery(gitDirsQuerySchema, req, res);
+    if (!query) return;
+    const rawPath = query.path.trim();
 
     try {
       const resolved = await resolveWorkspacePathFromContext({
@@ -2077,12 +2032,12 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
         chatsRoots,
       });
       if (!resolved.ok) {
-        return res.status(400).json({ error: resolved.error });
+        return problem(res, 400, 'INVALID_REQUEST', resolved.error);
       }
 
       const stats = await fsPromises.stat(resolved.resolved);
       if (!stats.isDirectory()) {
-        return res.status(400).json({ error: 'Specified path is not a directory', reason: 'not-directory' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a directory', { details: { reason: 'not-directory' } });
       }
 
       const repositories = await findGitDirectories({
@@ -2104,13 +2059,13 @@ export const registerFsRoutes = (app: Application, dependencies: FsRouteDependen
       const err = error;
       const code = isErrorObject(err) && 'code' in err ? err.code : undefined;
       if (code === 'ENOENT') {
-        return res.status(404).json({ error: 'Directory not found', reason: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'Directory not found', { details: { reason: 'not-found' } });
       }
       if (isOsPermissionError(err)) {
         return sendOsPermissionDenied(res, 'Access to directory denied');
       }
-      console.error('Failed to find git directories:', error);
-      return res.status(500).json({ error: (error && errorFields(error)?.message) || 'Failed to find git directories' });
+      logUnexpected('Failed to find git directories:', error);
+      return problem(res, 500, 'INTERNAL_ERROR', 'Failed to find git directories.', { title: 'Host operation failed' });
     }
   });
 };

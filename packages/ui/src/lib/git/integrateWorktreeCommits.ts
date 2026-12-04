@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { throwHostError } from '../hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
 export type IntegratePlan = {
@@ -115,8 +116,6 @@ const integrateAbortResultSchema = z.discriminatedUnion('kind', [
   integrateConflictSchema,
 ]);
 
-const errorPayloadSchema = z.object({ error: z.string().optional() });
-
 type IntegrateRequestBody =
   | IntegratePlan
   | IntegrateInProgress
@@ -124,6 +123,7 @@ type IntegrateRequestBody =
   | { directory: string }
   | { plan: IntegratePlan }
   | { state: IntegrateInProgress };
+
 const postIntegrate = async <T>(action: string, body: IntegrateRequestBody, schema: z.ZodType<T>): Promise<T> => {
   const response = await runtimeFetch(`/api/git/integrate/${action}`, {
     method: 'POST',
@@ -131,8 +131,7 @@ const postIntegrate = async <T>(action: string, body: IntegrateRequestBody, sche
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    const parsed = errorPayloadSchema.safeParse(await response.json().catch(() => null));
-    throw new Error(parsed.success ? parsed.data.error || `Git integrate request failed: ${response.statusText}` : `Git integrate request failed: ${response.statusText}`);
+    await throwHostError(response);
   }
   return schema.parse(await response.json());
 };

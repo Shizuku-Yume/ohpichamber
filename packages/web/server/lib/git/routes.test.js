@@ -47,7 +47,7 @@ vi.mock('./index.js', () => ({
   stageFiles: gitLibraries.stageFiles,
   unstageFiles: gitLibraries.unstageFiles,
   isGitRepository: gitLibraries.isGitRepository,
-    initializeRepository: gitLibraries.initializeRepository,
+  initializeRepository: gitLibraries.initializeRepository,
   getStatus: gitLibraries.getStatus,
   createWorktree: gitLibraries.createWorktree,
   seedBranchTaskTitle: gitLibraries.seedBranchTaskTitle,
@@ -115,6 +115,12 @@ const createMockResponse = () => {
     set() {
       return this;
     },
+    header() {
+      return this;
+    },
+    type() {
+      return this;
+    },
     json(payload) {
       body = payload;
     },
@@ -138,7 +144,7 @@ it('streams a complete non-repository status beside valid repository statuses', 
   gitLibraries.isGitRepository.mockClear();
   const lines = [];
   const response = Object.assign(new EventEmitter(), {
-    setHeader() {}, flushHeaders() {}, end() {},
+    setHeader() { }, flushHeaders() { }, end() { },
     write(line) { lines.push(JSON.parse(line)); return true; },
   });
   await getRoute('POST', '/api/git/status/batch')({ body: { directories: ['/plain-folder', '/repo'] } }, response);
@@ -166,6 +172,15 @@ describe('worktree title ownership', () => {
     const calls = gitLibraries.setWorktreeTaskTitle.mock.calls.length;
     await getRoute('PUT', '/api/git/worktrees/title')({ query: { directory: '/wt' }, body: { title: 'Task', by: 'unknown' } }, response);
     expect(response.statusCode).toBe(400);
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Invalid option: expected one of "user"|"agent"',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { path: 'by' },
+    });
     expect(gitLibraries.setWorktreeTaskTitle.mock.calls.length).toBe(calls);
   });
 });
@@ -180,26 +195,52 @@ describe('git diff failures', () => {
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app);
     const response = createMockResponse();
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => { });
+    const detail = {
+      diff: 'The git diff could not be read.',
+      'file-diff': 'The file diff could not be read.',
+      diffs: 'The git diffs could not be read.',
+    }[endpoint];
     try {
       await getRoute(method, `/api/git/${endpoint}`)({ query: { directory: '/repo', path: 'file.txt' }, body: { paths: ['file.txt'] } }, response);
       expect(response.statusCode).toBe(500);
-      expect(response.body).toEqual({ error: 'permission denied' });
+      expect(response.body).toEqual({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+        title: 'Host operation failed',
+        status: 500,
+        detail,
+        code: 'OPERATION_FAILED',
+        retryable: true,
+      });
+      expect(JSON.stringify(response.body)).not.toContain('permission denied');
       expect(error).toHaveBeenCalledOnce();
     } finally {
       error.mockRestore();
     }
   });
 
-  it.each([['path_not_found', 404], ['nested_repository', 422], ['untracked_directory', 422]])('preserves %s path errors', async (code, status) => {
+  it.each([
+    ['path_not_found', 404, 'NOT_FOUND', 'The path does not exist in the repository.'],
+    ['nested_repository', 422, 'UNPROCESSABLE_CONTENT', 'The path is a nested repository.'],
+    ['untracked_directory', 422, 'UNPROCESSABLE_CONTENT', 'The path is an untracked directory.'],
+  ])('preserves %s path errors', async (reason, status, problemCode, detail) => {
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app);
     for (const [endpoint, operation] of [['diff', 'getPathDiff'], ['file-diff', 'getFileDiff']]) {
-      gitLibraries[operation].mockRejectedValueOnce(Object.assign(new Error('Path unavailable'), { code }));
+      gitLibraries[operation].mockRejectedValueOnce(Object.assign(new Error('Path unavailable'), { code: reason }));
       const response = createMockResponse();
       await getRoute('GET', `/api/git/${endpoint}`)({ query: { directory: '/repo', path: 'file.txt' } }, response);
       expect(response.statusCode).toBe(status);
-      expect(response.body).toEqual({ code, error: 'Path unavailable' });
+      expect(response.body).toEqual({
+        type: `urn:ohpichamber:problem:${problemCode}`,
+        title: 'Host request failed',
+        status,
+        detail,
+        code: problemCode,
+        retryable: false,
+        details: { reason },
+      });
+      expect(JSON.stringify(response.body)).not.toContain('Path unavailable');
     }
   });
 });
@@ -329,8 +370,17 @@ describe('git route renderer DTOs', () => {
       params: { id: profile.id }, body: { ...profile, authType: 'token', host: 'legacy.example' },
     }, updateResponse);
 
+    const rejected = {
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    };
     expect(createResponse.statusCode).toBe(400);
+    expect(createResponse.body).toEqual({ ...rejected, detail: 'The git identity profile could not be created' });
     expect(updateResponse.statusCode).toBe(400);
+    expect(updateResponse.body).toEqual({ ...rejected, detail: 'The git identity profile could not be updated' });
     expect(gitLibraries.createProfile).not.toHaveBeenCalled();
     expect(gitLibraries.updateProfile).not.toHaveBeenCalled();
   });
@@ -411,12 +461,20 @@ describe('git log errors', () => {
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app);
     gitLibraries.getLog.mockRejectedValueOnce(Object.assign(new Error("Revision 'feature' not found"), { code: 'revision_not_found' }));
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'error').mockImplementation(() => { });
     try {
       const res = createMockResponse();
       await getRoute('GET', '/api/git/log')({ query: { directory: '/repo', to: 'feature' } }, res);
       expect(res.statusCode).toBe(404);
-      expect(res.body).toMatchObject({ code: 'revision_not_found' });
+      expect(res.body).toEqual({
+        type: 'urn:ohpichamber:problem:NOT_FOUND',
+        title: 'Host request failed',
+        status: 404,
+        detail: 'The revision was not found.',
+        code: 'NOT_FOUND',
+        retryable: false,
+        details: { reason: 'revision_not_found' },
+      });
       expect(log).not.toHaveBeenCalled();
     } finally {
       log.mockRestore();
@@ -427,11 +485,20 @@ describe('git log errors', () => {
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app);
     gitLibraries.getLog.mockRejectedValueOnce(new Error('Git failed'));
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'error').mockImplementation(() => { });
     try {
       const res = createMockResponse();
       await getRoute('GET', '/api/git/log')({ query: { directory: '/repo', to: 'feature' } }, res);
       expect(res.statusCode).toBe(500);
+      expect(res.body).toEqual({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+        title: 'Host operation failed',
+        status: 500,
+        detail: 'The commit log could not be read.',
+        code: 'OPERATION_FAILED',
+        retryable: true,
+      });
+      expect(JSON.stringify(res.body)).not.toContain('Git failed');
       expect(log).toHaveBeenCalledOnce();
     } finally {
       log.mockRestore();
@@ -514,7 +581,15 @@ describe('git routes index mutations', () => {
     );
 
     expect(response.statusCode).toBe(400);
-    expect(response.body).toEqual({ error: 'path parameter is required' });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'path parameter is required',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { path: 'path' },
+    });
     expect(gitLibraries.stageFiles).not.toHaveBeenCalled();
   });
 });
@@ -559,7 +634,15 @@ describe('contributor worktree authority', () => {
       const response = createMockResponse();
       await getRoute(method, '/api/git/worktrees/checkout-trust')({ query: { directory: '/repo' }, body }, response);
       expect(response.statusCode).toBe(409);
-      expect(response.body).toEqual({ error: 'Git repository configuration changed', code: 'STALE_CONFIG' });
+      expect(response.body).toEqual({
+        type: 'urn:ohpichamber:problem:CONFLICT',
+        title: 'Host request failed',
+        status: 409,
+        detail: 'Git repository configuration changed',
+        code: 'CONFLICT',
+        retryable: false,
+        details: { reason: 'STALE_CONFIG' },
+      });
     }
     expect(decideCheckoutTrust).not.toHaveBeenCalled();
   });
@@ -753,6 +836,15 @@ describe('contributor worktree authority', () => {
       body: { contributorFork: true, ensureRemoteUrl: 'https://attacker.example/repository.git' },
     }, response);
     expect(response.statusCode).toBe(400);
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Invalid contributor worktree request',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { reason: 'INVALID_CONTRIBUTOR_WORKTREE' },
+    });
     expect(gitLibraries.createWorktree).not.toHaveBeenCalled();
   });
 });
@@ -812,7 +904,7 @@ describe('git worktree topology routes', () => {
   });
 
   it('observes topology after a repository listing and reports listing failures', async () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
     gitLibraries.getWorktrees
       .mockResolvedValueOnce([{ path: '/repo', branch: 'main' }])
       .mockResolvedValueOnce([])
@@ -832,7 +924,15 @@ describe('git worktree topology routes', () => {
     const failed = createMockResponse();
     await route({ query: { directory: '/repo' } }, failed);
     expect(failed.statusCode).toBe(500);
-    expect(failed.body).toEqual({ error: 'git failed' });
+    expect(failed.body).toEqual({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 500,
+      detail: 'The worktrees could not be read.',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+    });
+    expect(JSON.stringify(failed.body)).not.toContain('git failed');
     errorSpy.mockRestore();
   });
 
@@ -889,6 +989,15 @@ describe('git worktree archive routes', () => {
     const response = createMockResponse();
     await getRoute('DELETE', '/api/git/worktrees/archives')({ query: { directory: '/repo' }, body: { id: 'gone' } }, response);
     expect(response.statusCode).toBe(404);
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      title: 'Host request failed',
+      status: 404,
+      detail: 'The worktree archive could not be deleted.',
+      code: 'NOT_FOUND',
+      retryable: false,
+      details: { reason: 'WORKTREE_ARCHIVE_NOT_FOUND' },
+    });
   });
 
   it('lists the archives of the project', async () => {
@@ -941,15 +1050,27 @@ describe('git worktree teardown routes', () => {
     gitLibraries.teardownWorktree.mockRejectedValue(teardownFailure());
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app, { worktreeBootstrapStore });
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => { });
     try {
       const removal = createMockResponse();
       await getRoute('DELETE', '/api/git/worktrees')({ query: { directory: '/repo' }, body: { directory: '/repo/wt', teardownCommand: 'docker compose down' } }, removal);
       const teardown = createMockResponse();
       await getRoute('POST', '/api/git/worktrees/teardown')({ query: { directory: '/repo' }, body: { directory: '/repo/wt', teardownCommand: 'docker compose down' } }, teardown);
-      for (const response of [removal, teardown]) {
+      for (const [response, detail] of [
+        [removal, 'The worktree could not be removed.'],
+        [teardown, 'The worktree teardown command failed, so the worktree was kept.'],
+      ]) {
         expect(response.statusCode).toBe(500);
-        expect(response.body).toEqual({ error: 'Worktree teardown command failed, so the worktree was kept: no compose file', code: 'WORKTREE_TEARDOWN_FAILED' });
+        expect(response.body).toEqual({
+          type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+          title: 'Host operation failed',
+          status: 500,
+          detail,
+          code: 'OPERATION_FAILED',
+          retryable: true,
+          details: { reason: 'WORKTREE_TEARDOWN_FAILED' },
+        });
+        expect(JSON.stringify(response.body)).not.toContain('no compose file');
       }
       expect(gitLibraries.teardownWorktree).toHaveBeenCalledWith('/repo', expect.objectContaining({ directory: '/repo/wt', teardownCommand: 'docker compose down' }));
     } finally {
@@ -964,19 +1085,37 @@ describe('git worktree teardown routes', () => {
     const response = createMockResponse();
     await getRoute('DELETE', '/api/git/worktrees')({ query: { directory: '/repo' }, body: { directory: '/repo/wt' } }, response);
     expect(response.statusCode).toBe(409);
-    expect(response.body).toEqual({ error: 'The worktree lease was refused', code });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'The worktree could not be removed.',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: code },
+    });
+    expect(JSON.stringify(response.body)).not.toContain('lease was refused');
   });
 
   it('reports when Git unregistered the worktree but folder cleanup failed', async () => {
     gitLibraries.removeWorktree.mockRejectedValue(Object.assign(new Error('Folder is still in use'), { code: 'WORKTREE_UNREGISTERED' }));
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app, { worktreeBootstrapStore });
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => { });
     try {
       const response = createMockResponse();
       await getRoute('DELETE', '/api/git/worktrees')({ query: { directory: '/repo' }, body: { directory: '/repo/wt' } }, response);
       expect(response.statusCode).toBe(500);
-      expect(response.body).toEqual({ error: 'Folder is still in use', code: 'WORKTREE_UNREGISTERED' });
+      expect(response.body).toEqual({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+        title: 'Host operation failed',
+        status: 500,
+        detail: 'The worktree could not be removed.',
+        code: 'OPERATION_FAILED',
+        retryable: true,
+        details: { reason: 'WORKTREE_UNREGISTERED' },
+      });
+      expect(JSON.stringify(response.body)).not.toContain('Folder is still in use');
     } finally {
       consoleError.mockRestore();
     }
@@ -1059,7 +1198,10 @@ describe('git routes status discovery', () => {
     expect(gitLibraries.getStatus).toHaveBeenCalledWith('/opened/project', { mode: undefined });
   });
 
-  it('uses the opened project path from query arrays without falling back to cwd', async () => {
+  it('rejects a repeated directory query parameter as absent instead of reading it', async () => {
+    // Repeated query params arrive as an array. The documented contract treats
+    // non-string fields as absent, so the route must refuse the input rather
+    // than guess one element or fall back to the process cwd.
     gitLibraries.isGitRepository.mockResolvedValue(true);
     gitLibraries.getStatus.mockResolvedValue({ current: 'main', files: [], isClean: true, ahead: 0, behind: 0 });
     const { app, getRoute } = createRouteRegistry();
@@ -1071,28 +1213,55 @@ describe('git routes status discovery', () => {
       response,
     );
 
-    expect(response.statusCode).toBe(200);
-    expect(gitLibraries.isGitRepository).toHaveBeenCalledWith('/opened/git-project', { failOnGitError: true });
-    expect(gitLibraries.getStatus).toHaveBeenCalledWith('/opened/git-project', { mode: undefined });
-    expect(response.body).toMatchObject({ current: 'main' });
+    expect(response.statusCode).toBe(400);
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Invalid input: expected string, received array',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { path: 'directory' },
+    });
+    expect(gitLibraries.isGitRepository).not.toHaveBeenCalled();
+    expect(gitLibraries.getStatus).not.toHaveBeenCalled();
   });
 
-  it("answers Git's own message when Git could not tell whether the folder is a repository", async () => {
+  it('hides Git output behind the fixed unreadable-repository problem', async () => {
     const message = "fatal: detected dubious ownership in repository at 'E:/Gitea/app'";
     gitLibraries.isGitRepository.mockRejectedValue(Object.assign(new Error(message), { code: 'GIT_REPOSITORY_UNREADABLE' }));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => { });
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app);
 
-    const status = createMockResponse();
-    await getRoute('GET', '/api/git/status')({ query: { directory: '/opened/project' } }, status);
-    expect(status.statusCode).toBe(500);
-    expect(status.body).toEqual({ error: message, code: 'GIT_REPOSITORY_UNREADABLE' });
+    const unreadable = {
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 500,
+      detail: 'The repository could not be read.',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+      details: { reason: 'GIT_REPOSITORY_UNREADABLE' },
+    };
+    try {
+      const status = createMockResponse();
+      await getRoute('GET', '/api/git/status')({ query: { directory: '/opened/project' } }, status);
+      expect(status.statusCode).toBe(500);
+      expect(status.body).toEqual(unreadable);
 
-    const check = createMockResponse();
-    await getRoute('GET', '/api/git/check')({ query: { directory: '/opened/project' } }, check);
-    expect(check.statusCode).toBe(500);
-    expect(check.body).toEqual({ error: message, code: 'GIT_REPOSITORY_UNREADABLE' });
-    expect(gitLibraries.getStatus).not.toHaveBeenCalled();
+      const check = createMockResponse();
+      await getRoute('GET', '/api/git/check')({ query: { directory: '/opened/project' } }, check);
+      expect(check.statusCode).toBe(500);
+      expect(check.body).toEqual(unreadable);
+      // Git's own message, including the path it names, never leaves the host.
+      for (const response of [status, check]) {
+        expect(JSON.stringify(response.body)).not.toContain('fatal');
+        expect(JSON.stringify(response.body)).not.toContain('E:/Gitea/app');
+      }
+      expect(gitLibraries.getStatus).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 
@@ -1163,20 +1332,28 @@ describe('git network operation routes', () => {
       },
     };
     const remotes = ['contributor', 'upstream', 'mine', 'other', 'system'].map((name) => {
-      const endpoint = { displayUrl: `https://example.com/${name}/app.git`,
-        fingerprint: name === 'contributor' ? contributorFingerprint : name.repeat(8) };
+      const endpoint = {
+        displayUrl: `https://example.com/${name}/app.git`,
+        fingerprint: name === 'contributor' ? contributorFingerprint : name.repeat(8)
+      };
       return { name, fetch: endpoint, push: endpoint };
     });
     const repository = { repositoryId: 'repo-one', configRevision: 'config-current', bare: false, remotes };
     const binding = {
       state: 'needs-attention', repositoryId: 'repo-one', revision: 7, configRevision: 'config-old', auxiliary: [],
       providers: [
-        { provider: 'github', instance: 'github.com', accountId: 'account-one', primaryRemote: 'upstream', repository: { owner: 'team', name: 'app' },
-          readiness: 'ready', endpoint: remotes[1].fetch },
-        { provider: 'github', instance: 'github.com', accountId: 'account-one', primaryRemote: 'mine', repository: { owner: 'alice', name: 'app' },
-          readiness: 'ready', endpoint: remotes[2].fetch },
-        { provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'removed', primaryRemote: 'other',
-          readiness: 'account-unavailable', endpoint: remotes[3].fetch },
+        {
+          provider: 'github', instance: 'github.com', accountId: 'account-one', primaryRemote: 'upstream', repository: { owner: 'team', name: 'app' },
+          readiness: 'ready', endpoint: remotes[1].fetch
+        },
+        {
+          provider: 'github', instance: 'github.com', accountId: 'account-one', primaryRemote: 'mine', repository: { owner: 'alice', name: 'app' },
+          readiness: 'ready', endpoint: remotes[2].fetch
+        },
+        {
+          provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'removed', primaryRemote: 'other',
+          readiness: 'account-unavailable', endpoint: remotes[3].fetch
+        },
       ],
       remotes: remotes.map((remote) => remote.name === 'system' ? { ...remote, mode: 'system', readiness: 'ready' }
         : { ...remote, mode: 'managed', credentialId: `credential-${remote.name}`, readiness: 'ready' }),
@@ -1200,12 +1377,14 @@ describe('git network operation routes', () => {
     const fixture = contributorListingFixture();
     const response = await fixture.list();
     expect(response.statusCode).toBe(200);
-    expect(response.body).toMatchObject({ kind: 'contributor', configRevision: 'config-current', bindingRevision: 7, provenanceRevision: 4, candidates: [
-      { remote: { name: 'contributor' }, classification: 'contributor-fork' },
-      { remote: { name: 'upstream' }, classification: 'bound-repository' },
-      { remote: { name: 'mine' }, classification: 'own-fork' },
-      { remote: { name: 'other' }, classification: 'other' },
-    ] });
+    expect(response.body).toMatchObject({
+      kind: 'contributor', configRevision: 'config-current', bindingRevision: 7, provenanceRevision: 4, candidates: [
+        { remote: { name: 'contributor' }, classification: 'contributor-fork' },
+        { remote: { name: 'upstream' }, classification: 'bound-repository' },
+        { remote: { name: 'mine' }, classification: 'own-fork' },
+        { remote: { name: 'other' }, classification: 'other' },
+      ]
+    });
     expect(fixture.resolveSourceControlAccount).toHaveBeenCalledTimes(1);
     expect(fixture.resolveSourceControlAccount).toHaveBeenCalledWith(fixture.binding.providers[1]);
     expect(JSON.stringify(response.body)).not.toContain('credential-');
@@ -1256,7 +1435,15 @@ describe('git network operation routes', () => {
       if (condition === 'revision-mismatch') fixture.read.revision += 1;
       const response = await fixture.list();
       expect(response.statusCode).toBe(409);
-      expect(response.body.code).toBe('DESTINATION_SELECTION_REQUIRED');
+      expect(response.body).toEqual({
+        type: 'urn:ohpichamber:problem:CONFLICT',
+        title: 'Host request failed',
+        status: 409,
+        detail: 'Contributor push destination selection is required',
+        code: 'CONFLICT',
+        retryable: false,
+        details: { reason: 'DESTINATION_SELECTION_REQUIRED' },
+      });
       expect(fixture.resolveSourceControlAccount).not.toHaveBeenCalled();
     });
 
@@ -1279,10 +1466,26 @@ describe('git network operation routes', () => {
     const invalidId = createMockResponse();
     await getRoute('POST', '/api/git/network-operations/:id/execute')({ params: { id: '../secret' }, body: {} }, invalidId);
     expect(invalidId.statusCode).toBe(400);
+    expect(invalidId.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'The Git network operation request is invalid',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    });
 
     const invalidBody = createMockResponse();
     await getRoute('POST', '/api/git/network-operations/:id/cancel')({ params: { id: 'git_one' }, body: { retry: true } }, invalidBody);
     expect(invalidBody.statusCode).toBe(400);
+    expect(invalidBody.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'The request body must be empty',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    });
     expect(networkOperations.execute).not.toHaveBeenCalled();
     expect(networkOperations.cancel).not.toHaveBeenCalled();
   });
@@ -1296,7 +1499,15 @@ describe('git network operation routes', () => {
     const response = createMockResponse();
     await getRoute('GET', '/api/git/network-operations/:id')({ params: { id: 'git_missing' } }, response);
     expect(response.statusCode).toBe(404);
-    expect(response.body.code).toBe('NOT_FOUND');
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      title: 'Host request failed',
+      status: 404,
+      detail: 'Git network operation was not found',
+      code: 'NOT_FOUND',
+      retryable: false,
+      details: { reason: 'NOT_FOUND' },
+    });
     expect(JSON.stringify(response.body)).not.toContain('secret');
   });
 
@@ -1320,12 +1531,20 @@ describe('git network operation routes', () => {
     await getRoute('POST', '/api/git/network-operations')({ body: { operation: 'fetch' } }, response);
 
     expect(response.statusCode).toBe(408);
-    expect(response.body).toEqual({ error: 'Git network operation timed out', code: 'TIMEOUT' });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host request failed',
+      status: 408,
+      detail: 'Git network operation timed out',
+      code: 'OPERATION_FAILED',
+      retryable: false,
+      details: { reason: 'TIMEOUT' },
+    });
   });
 
   it('says what was wrong with a refused request', async () => {
     const error = Object.assign(new Error('Pull destination is not the checked out branch'), { code: 'INVALID_GIT_NETWORK_OPERATION', status: 400 });
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app, { networkOperations: { plan: vi.fn(async () => { throw error; }) } });
     const response = createMockResponse();
@@ -1333,13 +1552,23 @@ describe('git network operation routes', () => {
     await getRoute('POST', '/api/git/network-operations')({ body: { operation: 'pull' } }, response);
 
     expect(response.statusCode).toBe(400);
-    expect(response.body).toEqual({ error: 'Pull destination is not the checked out branch', code: 'INVALID_REQUEST' });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Invalid Git network operation request',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { reason: 'INVALID_REQUEST' },
+    });
+    // The planner's own explanation stays in the host log, out of the answer.
+    expect(JSON.stringify(response.body)).not.toContain('Pull destination is not the checked out branch');
     logged.mockRestore();
   });
 
   it('names the fix for a remote URL with a name before @', async () => {
     const error = Object.assign(new Error('Git remote URL has a name before @'), { code: 'INVALID_GIT_REMOTE_USERINFO', status: 400 });
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app, { networkOperations: { plan: vi.fn(async () => { throw error; }) } });
     const response = createMockResponse();
@@ -1347,14 +1576,22 @@ describe('git network operation routes', () => {
     await getRoute('POST', '/api/git/network-operations')({ body: { operation: 'sync' } }, response);
 
     expect(response.statusCode).toBe(400);
-    expect(response.body).toEqual({ error: 'Remove the name before @ from remote URL', code: 'REMOTE_URL_USERINFO' });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Remove the name before @ from remote URL',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { reason: 'REMOTE_URL_USERINFO' },
+    });
     logged.mockRestore();
   });
 
   it('does not expose native planning paths in responses or logs', async () => {
     const secretPath = '/private/ohpichamber-store/git-network-operations.json';
     const error = Object.assign(new Error(`ENOENT: no such file or directory, open '${secretPath}'`), { code: 'ENOENT' });
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app, {
       networkOperations: { plan: vi.fn(async () => { throw error; }) },
@@ -1362,7 +1599,15 @@ describe('git network operation routes', () => {
     });
     const response = createMockResponse();
     await getRoute('POST', '/api/git/network-operations')({ body: { operation: 'fetch' } }, response);
-    expect(response.body).toEqual({ error: 'Git network operation request failed', code: 'UNKNOWN' });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 500,
+      detail: 'Git network operation request failed',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+      details: { reason: 'UNKNOWN' },
+    });
     expect(JSON.stringify(response.body)).not.toContain(secretPath);
     expect(JSON.stringify(logged.mock.calls)).not.toContain(secretPath);
     logged.mockRestore();
@@ -1385,8 +1630,13 @@ describe('legacy git network route binding gate', () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.body).toEqual({
-      error: 'Git network operations require the planned operation API',
-      code: 'GIT_NETWORK_OPERATION_REQUIRED',
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'Git network operations require the planned operation API',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: 'GIT_NETWORK_OPERATION_REQUIRED' },
     });
   });
 
@@ -1401,8 +1651,13 @@ describe('legacy git network route binding gate', () => {
     await getRoute('POST', '/api/git/push')({ query: { directory: '/repo' }, body: {} }, response);
     expect(response.statusCode).toBe(409);
     expect(response.body).toEqual({
-      error: 'Contributor worktrees require an exact managed destination selection',
-      code: 'DESTINATION_SELECTION_REQUIRED',
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'Contributor worktrees require an exact managed destination selection',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: 'DESTINATION_SELECTION_REQUIRED' },
     });
     expect(getSourceControlBinding).not.toHaveBeenCalled();
   });
@@ -1438,8 +1693,13 @@ describe('legacy git network route binding gate', () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.body).toEqual({
-      error: 'Git network operations require the planned operation API',
-      code: 'GIT_NETWORK_OPERATION_REQUIRED',
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'Git network operations require the planned operation API',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: 'GIT_NETWORK_OPERATION_REQUIRED' },
     });
   });
 });
@@ -1466,11 +1726,13 @@ describe('batched project reads', () => {
     await getRoute('POST', '/api/git/projects')({ body: { directories: ['/repo-a', '/plain', '/repo-b'], fields: ['status', 'root'] } }, response);
 
     expect(response.statusCode).toBe(200);
-    expect(response.body).toEqual({ projects: [
-      { directory: '/repo-a', isGitRepository: true, status: { isGitRepository: true, branch: 'b-/repo-a', files: [], ahead: 0, behind: 0 }, root: '/repo-a/root' },
-      { directory: '/plain', isGitRepository: false, status: { isGitRepository: false, files: [], branch: null, ahead: 0, behind: 0 }, root: null },
-      { directory: '/repo-b', isGitRepository: true, status: { isGitRepository: true, branch: 'b-/repo-b', files: [], ahead: 0, behind: 0 }, root: '/repo-b/root' },
-    ] });
+    expect(response.body).toEqual({
+      projects: [
+        { directory: '/repo-a', isGitRepository: true, status: { isGitRepository: true, branch: 'b-/repo-a', files: [], ahead: 0, behind: 0 }, root: '/repo-a/root' },
+        { directory: '/plain', isGitRepository: false, status: { isGitRepository: false, files: [], branch: null, ahead: 0, behind: 0 }, root: null },
+        { directory: '/repo-b', isGitRepository: true, status: { isGitRepository: true, branch: 'b-/repo-b', files: [], ahead: 0, behind: 0 }, root: '/repo-b/root' },
+      ]
+    });
     expect(gitLibraries.getStatus).toHaveBeenCalledWith('/repo-a');
     expect(gitLibraries.getStatus).toHaveBeenCalledWith('/repo-b');
   });
@@ -1492,7 +1754,7 @@ describe('batched project reads', () => {
     expect(response.body.projects[1]).toEqual({ directory: '/broken', isGitRepository: true, status: null, root: null, errors: ['status'] });
   });
 
-  it("reports Git's message for the one directory Git could not read, beside complete ones", async () => {
+  it('hides the unreadable directory behind the fixed message, beside complete ones', async () => {
     const message = "fatal: detected dubious ownership in repository at '/shared'";
     gitLibraries.isGitRepository.mockImplementation(async (directory) => {
       if (directory === '/shared') throw Object.assign(new Error(message), { code: 'GIT_REPOSITORY_UNREADABLE' });
@@ -1504,10 +1766,13 @@ describe('batched project reads', () => {
 
     await getRoute('POST', '/api/git/projects')({ body: { directories: ['/repo', '/shared'] } }, response);
 
-    expect(response.body).toEqual({ projects: [
-      { directory: '/repo', isGitRepository: true },
-      { directory: '/shared', error: message, code: 'GIT_REPOSITORY_UNREADABLE' },
-    ] });
+    expect(response.body).toEqual({
+      projects: [
+        { directory: '/repo', isGitRepository: true },
+        { directory: '/shared', error: 'The repository could not be read.', code: 'GIT_REPOSITORY_UNREADABLE' },
+      ]
+    });
+    expect(JSON.stringify(response.body)).not.toContain('fatal');
     expect(gitLibraries.isGitRepository).toHaveBeenCalledWith('/shared', { failOnGitError: true });
   });
 
@@ -1519,10 +1784,12 @@ describe('batched project reads', () => {
 
     await getRoute('POST', '/api/git/projects')({ body: { directories: ['/repo', '/plain'] } }, response);
 
-    expect(response.body).toEqual({ projects: [
-      { directory: '/repo', isGitRepository: true },
-      { directory: '/plain', isGitRepository: false },
-    ] });
+    expect(response.body).toEqual({
+      projects: [
+        { directory: '/repo', isGitRepository: true },
+        { directory: '/plain', isGitRepository: false },
+      ]
+    });
     expect(gitLibraries.getStatus).not.toHaveBeenCalled();
     expect(gitLibraries.resolvePrimaryWorktreeRoot).not.toHaveBeenCalled();
   });
@@ -1547,9 +1814,27 @@ describe('batched project reads', () => {
     const missing = createMockResponse();
     await handler({ body: {} }, missing);
     expect(missing.statusCode).toBe(400);
+    expect(missing.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Invalid input: expected array, received undefined',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { path: 'directories' },
+    });
     const empty = createMockResponse();
     await handler({ body: { directories: [] } }, empty);
     expect(empty.statusCode).toBe(400);
+    expect(empty.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Too small: expected array to have >=1 items',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { path: 'directories' },
+    });
   });
 
   it('lists worktrees for many directories on the worktree endpoint', async () => {
@@ -1560,10 +1845,12 @@ describe('batched project reads', () => {
 
     await getRoute('POST', '/api/git/project-worktrees')({ body: { directories: ['/repo-a', '/repo-b'] } }, response);
 
-    expect(response.body).toEqual({ projects: [
-      { directory: '/repo-a', worktrees: [{ path: '/repo-a/w', label: 'w' }] },
-      { directory: '/repo-b', worktrees: [{ path: '/repo-b/w', label: 'w' }] },
-    ] });
+    expect(response.body).toEqual({
+      projects: [
+        { directory: '/repo-a', worktrees: [{ path: '/repo-a/w', label: 'w' }] },
+        { directory: '/repo-b', worktrees: [{ path: '/repo-b/w', label: 'w' }] },
+      ]
+    });
   });
 
   it('reports a worktree failure per directory without failing the others', async () => {
@@ -1694,15 +1981,30 @@ describe('project repository batch routes', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body.projects.map((entry) => entry.directory)).toEqual(['/repo', '/other']);
 
-    for (const body of [{}, { directories: [] }, { directories: 'repo' }]) {
+    const invalidProblem = (detail) => ({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail,
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { path: 'directories' },
+    });
+    for (const [body, detail] of [
+      [{}, 'Invalid input: expected array, received undefined'],
+      [{ directories: [] }, 'Too small: expected array to have >=1 items'],
+      [{ directories: 'repo' }, 'Invalid input: expected array, received string'],
+    ]) {
       const invalid = createMockResponse();
       await handler({ body }, invalid);
       expect(invalid.statusCode).toBe(400);
+      expect(invalid.body).toEqual(invalidProblem(detail));
     }
 
     const oversized = createMockResponse();
     await handler({ body: { directories: Array.from({ length: 201 }, (_, index) => `/repo-${index}`) } }, oversized);
     expect(oversized.statusCode).toBe(400);
+    expect(oversized.body).toEqual(invalidProblem('At most 200 directories may be read at once'));
 
     const maximum = createMockResponse();
     await handler({ body: { directories: Array.from({ length: 200 }, (_, index) => `/repo-${index}`) } }, maximum);
@@ -1848,7 +2150,10 @@ describe('git routes status discovery', () => {
     expect(gitLibraries.getStatus).toHaveBeenCalledWith('/opened/project', { mode: undefined });
   });
 
-  it('uses the opened project path from query arrays without falling back to cwd', async () => {
+  it('rejects a repeated directory query parameter as absent instead of reading it', async () => {
+    // Repeated query params arrive as an array. The documented contract treats
+    // non-string fields as absent, so the route must refuse the input rather
+    // than guess one element or fall back to the process cwd.
     gitLibraries.isGitRepository.mockResolvedValue(true);
     gitLibraries.getStatus.mockResolvedValue({ current: 'main', files: [], isClean: true, ahead: 0, behind: 0 });
     const { app, getRoute } = createRouteRegistry();
@@ -1860,10 +2165,18 @@ describe('git routes status discovery', () => {
       response,
     );
 
-    expect(response.statusCode).toBe(200);
-    expect(gitLibraries.isGitRepository).toHaveBeenCalledWith('/opened/git-project', { failOnGitError: true });
-    expect(gitLibraries.getStatus).toHaveBeenCalledWith('/opened/git-project', { mode: undefined });
-    expect(response.body).toMatchObject({ current: 'main' });
+    expect(response.statusCode).toBe(400);
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Invalid input: expected string, received array',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { path: 'directory' },
+    });
+    expect(gitLibraries.isGitRepository).not.toHaveBeenCalled();
+    expect(gitLibraries.getStatus).not.toHaveBeenCalled();
   });
 });
 
@@ -1934,20 +2247,28 @@ describe('git network operation routes', () => {
       },
     };
     const remotes = ['contributor', 'upstream', 'mine', 'other', 'system'].map((name) => {
-      const endpoint = { displayUrl: `https://example.com/${name}/app.git`,
-        fingerprint: name === 'contributor' ? contributorFingerprint : name.repeat(8) };
+      const endpoint = {
+        displayUrl: `https://example.com/${name}/app.git`,
+        fingerprint: name === 'contributor' ? contributorFingerprint : name.repeat(8)
+      };
       return { name, fetch: endpoint, push: endpoint };
     });
     const repository = { repositoryId: 'repo-one', configRevision: 'config-current', bare: false, remotes };
     const binding = {
       state: 'needs-attention', repositoryId: 'repo-one', revision: 7, configRevision: 'config-old', auxiliary: [],
       providers: [
-        { provider: 'github', instance: 'github.com', accountId: 'account-one', primaryRemote: 'upstream', repository: { owner: 'team', name: 'app' },
-          readiness: 'ready', endpoint: remotes[1].fetch },
-        { provider: 'github', instance: 'github.com', accountId: 'account-one', primaryRemote: 'mine', repository: { owner: 'alice', name: 'app' },
-          readiness: 'ready', endpoint: remotes[2].fetch },
-        { provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'removed', primaryRemote: 'other',
-          readiness: 'account-unavailable', endpoint: remotes[3].fetch },
+        {
+          provider: 'github', instance: 'github.com', accountId: 'account-one', primaryRemote: 'upstream', repository: { owner: 'team', name: 'app' },
+          readiness: 'ready', endpoint: remotes[1].fetch
+        },
+        {
+          provider: 'github', instance: 'github.com', accountId: 'account-one', primaryRemote: 'mine', repository: { owner: 'alice', name: 'app' },
+          readiness: 'ready', endpoint: remotes[2].fetch
+        },
+        {
+          provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'removed', primaryRemote: 'other',
+          readiness: 'account-unavailable', endpoint: remotes[3].fetch
+        },
       ],
       remotes: remotes.map((remote) => remote.name === 'system' ? { ...remote, mode: 'system', readiness: 'ready' }
         : { ...remote, mode: 'managed', credentialId: `credential-${remote.name}`, readiness: 'ready' }),
@@ -1971,12 +2292,14 @@ describe('git network operation routes', () => {
     const fixture = contributorListingFixture();
     const response = await fixture.list();
     expect(response.statusCode).toBe(200);
-    expect(response.body).toMatchObject({ kind: 'contributor', configRevision: 'config-current', bindingRevision: 7, provenanceRevision: 4, candidates: [
-      { remote: { name: 'contributor' }, classification: 'contributor-fork' },
-      { remote: { name: 'upstream' }, classification: 'bound-repository' },
-      { remote: { name: 'mine' }, classification: 'own-fork' },
-      { remote: { name: 'other' }, classification: 'other' },
-    ] });
+    expect(response.body).toMatchObject({
+      kind: 'contributor', configRevision: 'config-current', bindingRevision: 7, provenanceRevision: 4, candidates: [
+        { remote: { name: 'contributor' }, classification: 'contributor-fork' },
+        { remote: { name: 'upstream' }, classification: 'bound-repository' },
+        { remote: { name: 'mine' }, classification: 'own-fork' },
+        { remote: { name: 'other' }, classification: 'other' },
+      ]
+    });
     expect(fixture.resolveSourceControlAccount).toHaveBeenCalledTimes(1);
     expect(fixture.resolveSourceControlAccount).toHaveBeenCalledWith(fixture.binding.providers[1]);
     expect(JSON.stringify(response.body)).not.toContain('credential-');
@@ -2027,7 +2350,15 @@ describe('git network operation routes', () => {
       if (condition === 'revision-mismatch') fixture.read.revision += 1;
       const response = await fixture.list();
       expect(response.statusCode).toBe(409);
-      expect(response.body.code).toBe('DESTINATION_SELECTION_REQUIRED');
+      expect(response.body).toEqual({
+        type: 'urn:ohpichamber:problem:CONFLICT',
+        title: 'Host request failed',
+        status: 409,
+        detail: 'Contributor push destination selection is required',
+        code: 'CONFLICT',
+        retryable: false,
+        details: { reason: 'DESTINATION_SELECTION_REQUIRED' },
+      });
       expect(fixture.resolveSourceControlAccount).not.toHaveBeenCalled();
     });
 
@@ -2050,10 +2381,26 @@ describe('git network operation routes', () => {
     const invalidId = createMockResponse();
     await getRoute('POST', '/api/git/network-operations/:id/execute')({ params: { id: '../secret' }, body: {} }, invalidId);
     expect(invalidId.statusCode).toBe(400);
+    expect(invalidId.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'The Git network operation request is invalid',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    });
 
     const invalidBody = createMockResponse();
     await getRoute('POST', '/api/git/network-operations/:id/cancel')({ params: { id: 'git_one' }, body: { retry: true } }, invalidBody);
     expect(invalidBody.statusCode).toBe(400);
+    expect(invalidBody.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'The request body must be empty',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    });
     expect(networkOperations.execute).not.toHaveBeenCalled();
     expect(networkOperations.cancel).not.toHaveBeenCalled();
   });
@@ -2067,7 +2414,15 @@ describe('git network operation routes', () => {
     const response = createMockResponse();
     await getRoute('GET', '/api/git/network-operations/:id')({ params: { id: 'git_missing' } }, response);
     expect(response.statusCode).toBe(404);
-    expect(response.body.code).toBe('NOT_FOUND');
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      title: 'Host request failed',
+      status: 404,
+      detail: 'Git network operation was not found',
+      code: 'NOT_FOUND',
+      retryable: false,
+      details: { reason: 'NOT_FOUND' },
+    });
     expect(JSON.stringify(response.body)).not.toContain('secret');
   });
 
@@ -2091,12 +2446,20 @@ describe('git network operation routes', () => {
     await getRoute('POST', '/api/git/network-operations')({ body: { operation: 'fetch' } }, response);
 
     expect(response.statusCode).toBe(408);
-    expect(response.body).toEqual({ error: 'Git network operation timed out', code: 'TIMEOUT' });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host request failed',
+      status: 408,
+      detail: 'Git network operation timed out',
+      code: 'OPERATION_FAILED',
+      retryable: false,
+      details: { reason: 'TIMEOUT' },
+    });
   });
 
   it('says what was wrong with a refused request', async () => {
     const error = Object.assign(new Error('Pull destination is not the checked out branch'), { code: 'INVALID_GIT_NETWORK_OPERATION', status: 400 });
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app, { networkOperations: { plan: vi.fn(async () => { throw error; }) } });
     const response = createMockResponse();
@@ -2104,14 +2467,24 @@ describe('git network operation routes', () => {
     await getRoute('POST', '/api/git/network-operations')({ body: { operation: 'pull' } }, response);
 
     expect(response.statusCode).toBe(400);
-    expect(response.body).toEqual({ error: 'Pull destination is not the checked out branch', code: 'INVALID_REQUEST' });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Invalid Git network operation request',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { reason: 'INVALID_REQUEST' },
+    });
+    // The planner's own explanation stays in the host log, out of the answer.
+    expect(JSON.stringify(response.body)).not.toContain('Pull destination is not the checked out branch');
     logged.mockRestore();
   });
 
   it('does not expose native planning paths in responses or logs', async () => {
     const secretPath = '/private/ohpichamber-store/git-network-operations.json';
     const error = Object.assign(new Error(`ENOENT: no such file or directory, open '${secretPath}'`), { code: 'ENOENT' });
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app, {
       networkOperations: { plan: vi.fn(async () => { throw error; }) },
@@ -2119,7 +2492,15 @@ describe('git network operation routes', () => {
     });
     const response = createMockResponse();
     await getRoute('POST', '/api/git/network-operations')({ body: { operation: 'fetch' } }, response);
-    expect(response.body).toEqual({ error: 'Git network operation request failed', code: 'UNKNOWN' });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 500,
+      detail: 'Git network operation request failed',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+      details: { reason: 'UNKNOWN' },
+    });
     expect(JSON.stringify(response.body)).not.toContain(secretPath);
     expect(JSON.stringify(logged.mock.calls)).not.toContain(secretPath);
     logged.mockRestore();
@@ -2142,8 +2523,13 @@ describe('legacy git network route binding gate', () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.body).toEqual({
-      error: 'Git network operations require the planned operation API',
-      code: 'GIT_NETWORK_OPERATION_REQUIRED',
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'Git network operations require the planned operation API',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: 'GIT_NETWORK_OPERATION_REQUIRED' },
     });
   });
 
@@ -2158,8 +2544,13 @@ describe('legacy git network route binding gate', () => {
     await getRoute('POST', '/api/git/push')({ query: { directory: '/repo' }, body: {} }, response);
     expect(response.statusCode).toBe(409);
     expect(response.body).toEqual({
-      error: 'Contributor worktrees require an exact managed destination selection',
-      code: 'DESTINATION_SELECTION_REQUIRED',
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'Contributor worktrees require an exact managed destination selection',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: 'DESTINATION_SELECTION_REQUIRED' },
     });
     expect(getSourceControlBinding).not.toHaveBeenCalled();
   });
@@ -2195,8 +2586,13 @@ describe('legacy git network route binding gate', () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.body).toEqual({
-      error: 'Git network operations require the planned operation API',
-      code: 'GIT_NETWORK_OPERATION_REQUIRED',
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'Git network operations require the planned operation API',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: 'GIT_NETWORK_OPERATION_REQUIRED' },
     });
   });
 });

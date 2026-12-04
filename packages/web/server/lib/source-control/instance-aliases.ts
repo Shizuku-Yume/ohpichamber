@@ -1,8 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { hasSourceControlErrorCode, isSourceControlString as isString } from './input-guards.js';
-import { isPlainObject } from '../shared/guards.js';
+import { hasNumericCode, isPlainObject, isTagString } from '../shared/guards.js';
 import { withSourceControlFileLock } from './file-lock.js';
 import { normalizeOriginInstance } from './origin-instance.js';
 import { isProviderId } from './provider-id.js';
@@ -40,7 +39,7 @@ const normalizeHostAlias = (raw: string) => {
 };
 
 export function normalizeInstanceAlias(form: ProviderDescriptor['instance']['form'], value: string) {
-  const raw = isString(value) ? value.trim() : '';
+  const raw = isTagString(value) ? value.trim() : '';
   if (!raw) throw invalidAlias(String(value ?? ''));
   if (form === 'host') return normalizeHostAlias(raw);
   try { return normalizeOriginInstance(raw, { label: 'Alias' }); }
@@ -54,7 +53,7 @@ export function instanceHostname(instance: string) {
 
 const validAliases = (aliases: unknown): aliases is string[] => Array.isArray(aliases) && aliases.length > 0
   && aliases.length <= MAX_INSTANCE_ALIASES
-  && !aliases.some((alias) => !isString(alias) || !alias || alias.trim() !== alias);
+  && !aliases.some((alias) => !isTagString(alias) || !alias || alias.trim() !== alias);
 
 const isAliasSnapshot = (value: unknown): value is InstanceAliasSnapshot => {
   if (!isPlainObject(value) || !('version' in value) || !('providers' in value)
@@ -92,7 +91,7 @@ export function createInstanceAliasStore({ filePath, fsImpl = fs, lockWaitMs = 2
     let encoded;
     try { encoded = await fsImpl.readFile(filePath, 'utf8'); }
     catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'ENOENT') return { version: VERSION, providers: {} };
+      if (hasNumericCode(error) && error.code === 'ENOENT') return { version: VERSION, providers: {} };
       throw error;
     }
     let value: unknown;

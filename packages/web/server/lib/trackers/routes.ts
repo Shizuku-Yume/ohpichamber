@@ -1,9 +1,8 @@
 import express from 'express';
 
 import { renderOauthCallbackPage, requestOrigin } from '../guests/routes.js';
-import { isPlainObject, isString } from '../shared/guards.js';
+import { hasErrorMessage, isPlainObject, isString } from '../shared/guards.js';
 import { TrackerRouteError } from './route-error.js';
-import { hasErrorMessage } from '../guests/input-guards.js';
 
 import type { Application, Request, RequestHandler } from '../shared/http-contracts.js';
 import type { TrackerRegistry, TrackerDescriptor, TrackerPeopleFilter, TrackerPriorityFilter, TrackerSessionStatusInput, TrackerSessionStatusKind } from './tracker-contract.js';

@@ -9,6 +9,7 @@ import {
   SelectedCredentialHandoffResultSchema,
 } from '@ohpichamber/agent-service/private-protocol';
 import type { Application, ErrorRequestHandler, ExpressFactory, Response, Router } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 import type { SelectedCredentialHandoffRequest, SelectedCredentialHandoffResult } from './private-credential.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { RequestOriginChecker } from '../security/request-security.js';
@@ -266,16 +267,6 @@ const AGENT_ROUTES: CanonicalAgentRoute[] = [
   { method: 'POST', pattern: /^\/sessions\/(?<sessionId>[^/]+)\/shell\/jobs\/[^/]+\/stdin$/, request: C.ShellStdinRequestSchema, response: C.ShellStdinResultSchema, shellObservation: true },
 ];
 
-function problem(res: Response, status: number, code: C.ProblemCode, detail: string): Response {
-  return res.status(status).type('application/problem+json').json(C.ProblemDetailsSchema.parse({
-    type: `urn:ohpichamber:problem:${code}`,
-    title: status >= 500 ? 'Agent Service unavailable' : 'Request refused',
-    status,
-    code,
-    detail,
-    retryable: status >= 500,
-  }));
-}
 
 function credentialProblem(res: Response, cause: unknown): Response {
   const parsed = CredentialErrorSchema.parse(cause);

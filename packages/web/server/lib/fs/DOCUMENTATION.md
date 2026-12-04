@@ -215,6 +215,33 @@ diagnostics never fill an unread pipe and deadlock the child, and kill
 `OHPICHAMBER_GIT_CHECK_IGNORE_TIMEOUT_MS` (default `2500` ms, `0` disables),
 continuing with no ignored names (`git-process.test.js`).
 
+## Error contract
+
+Every `/api/fs/*` error response is `application/problem+json` in the shared
+Host problem shape (`../shared/http-problem.ts`, built on the agent-contract
+`HostProblemDetails`): `{ type, title, status, detail, code, retryable,
+details? }`. Route bodies and queries are validated with zod schemas through
+`parseBody`/`parseQuery`; a validation failure answers `400 INVALID_REQUEST`
+with the first zod issue message in `detail` and the dotted issue path in
+`details.path`. Domain failures map to a small code set: `400 INVALID_REQUEST`,
+`403 FORBIDDEN`, `404 NOT_FOUND`, `409 CONFLICT`, `413 PAYLOAD_TOO_LARGE`,
+`415 UNSUPPORTED_MEDIA_TYPE`, `500 INTERNAL_ERROR` (unexpected filesystem
+failures) or `500 OPERATION_FAILED` (an operation that ran and failed, such as
+clone, exec, or content search), `501 NOT_IMPLEMENTED`.
+
+Machine-readable markers the UI consumes travel in `details` rather than as
+top-level fields: `details.reason` (`os-permission`, `not-found`,
+`not-directory`, `already-exists`, `outside-workspace`, `too-large`,
+`invalid-pattern`, `search-unavailable`, `search-failed`), `details.maxBytes`
+for upload size limits, and `details.code: 'GIT_NETWORK_OPERATION_REQUIRED'`
+for the legacy-clone confirmation conflict.
+
+500 responses carry a fixed category sentence in `detail` (for example
+`Failed to write file.`); raw error text never enters the response. The server
+log line for an unexpected failure passes the caught error through
+`redactGitText`, which strips credentials embedded in URLs, bearer tokens, and
+`token=`/`password=` patterns before writing.
+
 ## Composition contract with `feature-routes-runtime.ts`
 
 - `../server-frame/feature-routes-runtime.ts` supplies composition-time
@@ -275,10 +302,12 @@ contract.
 
 ### Why bare Node imports constrain dependencies
 
-`routes.ts` and the sibling modules it imports use only Node built-ins and
-`../shared/guards.ts` so `routes.test.js` can load copies in a bare Node process
-without `node_modules`. Any new sibling module imported by `routes.ts` must be
-added to that test's copy list.
+`routes.ts` and the sibling modules it imports use Node built-ins,
+`../shared/guards.ts`, and `../shared/http-problem.ts` so `routes.test.js` can
+load copies in a bare Node process. `http-problem.ts` imports `zod` and
+`@ohpichamber/agent-contract`, which the test stages into the copy's
+`node_modules` exactly as the packaged install does. Any new sibling module
+imported by `routes.ts` must be added to that test's copy list.
 
 ### Why project discovery uses JavaScript realpath and not native realpath
 
@@ -286,11 +315,14 @@ Project probes use JavaScript `fs.realpath` to match settings storage; native
 `realpath` resolves Windows `subst` and mapped drives, breaking recognition of
 already-added projects.
 
-### Why Git path reads share a bounded cache and not arbitrary exec results
+### Why `/api/fs/exec` never caches command results
 
-Only successful, allowlisted, side-effect-free `rev-parse` reads enter the
-bounded LRU cache (only when output fits completely within budget, sharing
-in-flight reads only when budgets match); transient failures remain retryable.
+`POST /api/fs/exec` runs user-typed shell commands and always executes them:
+no result is ever served from a cache. A synchronous exec API that answers
+from a cache returns stale output indistinguishable from a fresh run (a script
+running `git commit … && git rev-parse HEAD` in one batch could read its own
+pre-commit output). Internal Git operations use the Git service directly, so
+the endpoint has no server-internal read consumer to optimize.
 
 ### Why exec keeps draining output after the capture limit
 

@@ -1,11 +1,23 @@
 import { describe, expect, test } from 'bun:test';
 import { isRemoteSafeCommand, parseTrayLocale, isSplashColor, redactHostsConfigForRemote } from './remote-page-policy.mjs';
+import { createIpcRegistry } from './ipc-registry.mjs';
+import { shellCommandSpecs } from './ipc-commands-shell.mjs';
+import { hostCommandSpecs } from './ipc-commands-host.mjs';
 
+
+
+
+const remoteSafeCommandsForSpecs = (specs) => {
+  const handlers = Object.fromEntries(Object.keys(specs).map((command) => [command, () => null]));
+  return createIpcRegistry(specs, handlers).remoteSafeCommands;
+};
+const remoteSafeCommands = remoteSafeCommandsForSpecs({ ...shellCommandSpecs, ...hostCommandSpecs });
+const isSafe = (command) => isRemoteSafeCommand(command, remoteSafeCommands);
 
 describe('isRemoteSafeCommand', () => {
   test('does not expose privileged probes to remote renderers', () => {
-    expect(isRemoteSafeCommand('desktop_hosts_get')).toBe(true);
-    expect(isRemoteSafeCommand('desktop_host_probe')).toBe(false);
+    expect(isSafe('desktop_hosts_get')).toBe(true);
+    expect(isSafe('desktop_host_probe')).toBe(false);
   });
 });
 describe('isSplashColor', () => {
@@ -56,24 +68,24 @@ describe('redactHostsConfigForRemote', () => {
 
 describe('remote tray commands', () => {
   test('lets a remote page move the tray to its language but not the native menus', () => {
-    expect(isRemoteSafeCommand('desktop_set_tray_locale')).toBe(true);
-    expect(isRemoteSafeCommand('desktop_set_locale')).toBe(false);
+    expect(isSafe('desktop_set_tray_locale')).toBe(true);
+    expect(isSafe('desktop_set_locale')).toBe(false);
   });
 
   test('exposes only the read-only context window commands to remote pages', () => {
-    expect(isRemoteSafeCommand('desktop_open_context_window')).toBe(true);
-    expect(isRemoteSafeCommand('desktop_reveal_context_window')).toBe(true);
-    expect(isRemoteSafeCommand('desktop_take_context_window_restore')).toBe(true);
-    expect(isRemoteSafeCommand('desktop_save_context_window_restore')).toBe(false);
+    expect(isSafe('desktop_open_context_window')).toBe(true);
+    expect(isSafe('desktop_reveal_context_window')).toBe(true);
+    expect(isSafe('desktop_take_context_window_restore')).toBe(true);
+    expect(isSafe('desktop_save_context_window_restore')).toBe(false);
   });
 
   test('keeps update install and preference commands local-only', () => {
-    expect(isRemoteSafeCommand('desktop_queue_idle_update')).toBe(false);
-    expect(isRemoteSafeCommand('desktop_cancel_idle_update')).toBe(false);
-    expect(isRemoteSafeCommand('desktop_get_idle_update')).toBe(false);
-    expect(isRemoteSafeCommand('desktop_get_auto_update')).toBe(false);
-    expect(isRemoteSafeCommand('desktop_set_auto_update')).toBe(false);
-    expect(isRemoteSafeCommand('desktop_open_in_app_over_ssh')).toBe(false);
+    expect(isSafe('desktop_queue_idle_update')).toBe(false);
+    expect(isSafe('desktop_cancel_idle_update')).toBe(false);
+    expect(isSafe('desktop_get_idle_update')).toBe(false);
+    expect(isSafe('desktop_get_auto_update')).toBe(false);
+    expect(isSafe('desktop_set_auto_update')).toBe(false);
+    expect(isSafe('desktop_open_in_app_over_ssh')).toBe(false);
   });
 });
 

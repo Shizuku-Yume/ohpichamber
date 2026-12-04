@@ -16,4 +16,4 @@ Server side of the diagnostic timeline exported from Ctrl/Cmd+Shift+L (client fo
 
 ## Access
 
-`GET /api/diagnostics/local-files` (`../server-frame/core-routes.js`) serves direct loopback requests without proxy forwarding headers (`Forwarded`, `X-Real-IP`, `X-Forwarded-*`) after UI auth, refusing tunnel and relay connections. Desktop reads use the local-page-gated `desktop_collect_local_diagnostics` IPC (excluded from `COMMANDS_SAFE_FOR_REMOTE`).
+`GET /api/diagnostics/local-files` (`../server-frame/core-routes.js`) serves direct loopback requests without proxy forwarding headers (`Forwarded`, `X-Real-IP`, `X-Forwarded-*`) after UI auth, refusing tunnel and relay connections. Desktop reads use the local-page-gated `desktop_collect_local_diagnostics` IPC, which is not part of the remote-safe set: that set is the commands whose spec carries `remoteSafe: true` in `packages/electron/ipc-commands-*.mjs`.

@@ -1,34 +1,17 @@
 import { TRAY_LOCALE_DICTIONARIES } from './tray-locales.mjs';
 
-// Payloads from remote renderers cross into the local Electron process. Keep
-// this command allowlist here so IPC authorization and its tests share one policy.
+// Payloads from remote renderers cross into the local Electron process. The
+// allowlist itself lives on the command specs: each `desktop_*` command declares
+// `remoteSafe` in `ipc-commands-shell.mjs`/`ipc-commands-host.mjs`, the registry
+// (`ipc-registry.mjs`) exposes the derived set as `remoteSafeCommands`, and this
+// module's check consumes that set so IPC authorization and its tests share one policy.
 
-const REMOTE_SAFE_COMMANDS = new Set([
-  // Probes accept arbitrary URLs and credentials, so remote pages must not call them.
-  'desktop_hosts_get',
-  'desktop_new_window',
-  'desktop_new_window_at_url',
-  'desktop_new_window_for_host',
-  'desktop_set_window_title',
-  'desktop_set_window_theme',
-  'desktop_set_close_tab_target',
-  'desktop_is_window_fullscreen',
-  'desktop_start_window_drag',
-  'desktop_minimize_current_window',
-  'desktop_toggle_current_window_maximized',
-  'desktop_close_current_window',
-  'desktop_get_current_window_state',
-  'desktop_get_app_version',
-  'desktop_get_lan_address',
-  'desktop_capture_page_rect',
-  'desktop_tray_update',
-  'desktop_set_tray_locale',
-  'desktop_open_context_window',
-  'desktop_reveal_context_window',
-  'desktop_take_context_window_restore',
-]);
+/**
+ * @param {string} command
+ * @param {ReadonlySet<string>} remoteSafeCommands registry-derived set of commands remote pages may invoke.
+ */
+export const isRemoteSafeCommand = (command, remoteSafeCommands) => remoteSafeCommands.has(command);
 
-export const isRemoteSafeCommand = (command) => REMOTE_SAFE_COMMANDS.has(command);
 
 const SPLASH_COLOR_PATTERN = /^(?:#[\da-f]{3,8}|(?:rgba?|hsla?|oklch|oklab)\([\d.,%\s/+-]*\))$/i;
 

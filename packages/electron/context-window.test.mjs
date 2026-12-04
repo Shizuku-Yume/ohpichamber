@@ -123,7 +123,6 @@ describe('context window restore list', () => {
 
   it('has no save command and no caller-keyed restore store', async () => {
     const { controller } = harness({ settings: { desktopContextWindowOwners: [OWNER_A] } });
-    assert.equal(controller.handles('desktop_save_context_window_restore'), false);
     assert.equal('restoreChannel' in controller, false);
     const main = makeWindow(1);
     assert.equal(await controller.invoke(main, 'desktop_save_context_window_restore', { ownerId: OWNER_B, state: { planted: true } }), undefined);

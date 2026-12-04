@@ -128,15 +128,32 @@ describe('POST /api/git/commit extras', () => {
   process.env.GIT_NOTES_REF = 'bad..ref';
 
   const response = await post(appWith(), { message: 'feat: partial extras', files: ['a.txt'], changeId: true, notes: true }).expect(409);
-  expect(response.body.code).toBe('COMMIT_EXTRAS_FAILED');
-  expect(response.body.commit).toBe(git('rev-parse', 'HEAD'));
-  expect(response.body.extras.changeId).toMatch(/^I[0-9a-f]{40}$/);
-  expect(response.body.extras.notes).toBe(false);
-  expect(response.body.extras.failed).toEqual([
+  expect(response.body).toEqual({
+   type: 'urn:ohpichamber:problem:CONFLICT',
+   title: 'Host request failed',
+   status: 409,
+   detail: 'The commit was created but not every requested extra was applied.',
+   code: 'CONFLICT',
+   retryable: false,
+   details: {
+    reason: 'COMMIT_EXTRAS_FAILED',
+    commit: git('rev-parse', 'HEAD'),
+    branch: 'main',
+    extras: {
+     changeId: expect.stringMatching(/^I[0-9a-f]{40}$/),
+     notes: false,
+     failed: [expect.objectContaining({ extra: 'notes', code: 'GIT_NOTES_FAILED' })],
+    },
+   },
+  });
+  expect(response.body.details.commit).toBe(git('rev-parse', 'HEAD'));
+  expect(response.body.details.extras.changeId).toMatch(/^I[0-9a-f]{40}$/);
+  expect(response.body.details.extras.notes).toBe(false);
+  expect(response.body.details.extras.failed).toEqual([
    expect.objectContaining({ extra: 'notes', code: 'GIT_NOTES_FAILED' }),
   ]);
   // The commit and its Change-Id landed; only the note is missing.
-  expect(git('log', '-1', '--format=%B')).toContain(`Change-Id: ${response.body.extras.changeId}`);
+  expect(git('log', '-1', '--format=%B')).toContain(`Change-Id: ${response.body.details.extras.changeId}`);
  });
 
  it('rejects non-boolean extras without touching the repository', async () => {

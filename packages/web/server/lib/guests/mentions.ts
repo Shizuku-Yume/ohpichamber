@@ -14,7 +14,7 @@ import { mentionItemSchema, mentionsResolveResultSchema } from 'ohpichamber-sdk/
 import { proxyGuestServiceRequest } from './service.js';
 import type { GuestServiceRequest } from './service.js';
 import type { GuestRecord, JsonValue } from './contracts.js';
-import { isJsonObject } from './input-guards.js';
+import { isJsonObject } from '../shared/guards.js';
 
 
 const RESOLVE_ANSWER_MAX = MENTION_TEXT_MAX * 6 + 1_024;

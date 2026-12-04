@@ -1,8 +1,8 @@
-import { isPlainObject } from '../shared/guards.js';
+import { isPlainObject, isSafeInteger, isTagString } from '../shared/guards.js';
 import {
   assertExactStrings, assertRequiredString, bindingInputError, isOneOf, mutationContextError, readContextError, requiredString,
 } from './binding-input.js';
-import { isSourceControlString as isString, isSourceControlInteger as isSafeInteger } from './input-guards.js';
+
 import { normalizeSourceControlProviderInstance } from './provider-instance.js';
 import { isExtensionProviderId, isProviderId, isProviderUsername } from './provider-id.js';
 import { sourceControlProviderDescriptors } from './provider-descriptors.js';
@@ -24,7 +24,7 @@ import type {
   RemoteBindingInput, AuxiliaryBindingInput,
 } from './binding-service-contracts.js';
 
-const safePresentationText = (value: unknown, maximum = 512): value is string => isString(value) && value.length > 0
+const safePresentationText = (value: unknown, maximum = 512): value is string => isTagString(value) && value.length > 0
   && value.length <= maximum && value.trim() === value && !/[\0\r\n]/.test(value);
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 const hasExactKeys = <Value extends object>(value: Value, required: string[], optional: string[] = []) => {
@@ -35,7 +35,7 @@ const hasExactKeys = <Value extends object>(value: Value, required: string[], op
 
 const requiredIdentityString = <Value>(value: Value, name: string, provider: string, makeError = bindingInputError) => {
   if (!isExtensionProviderId(provider)) return requiredString(value, name, makeError);
-  if (!isString(value) || !value.length) throw makeError(`${name} is required`);
+  if (!isTagString(value) || !value.length) throw makeError(`${name} is required`);
   return value;
 };
 
@@ -67,7 +67,7 @@ const providerRepositoryForEndpoint = async (provider: string, instance: string,
   const path = descriptor?.projectPathOfRemote instanceof Function
     ? descriptor.projectPathOfRemote({ protocol: normalized.protocol, path: normalized.path })
     : normalized.path.replace(/\.git$/i, '');
-  const parts = isString(path) ? path.split('/') : [];
+  const parts = isTagString(path) ? path.split('/') : [];
   const minimum = allowsTopLevelProjects(descriptor) ? 1 : 2;
   if (parts.length < minimum || parts.some((part) => !part)) throw bindingInputError('provider repository path is invalid');
   return splitProjectPath(path);
@@ -392,7 +392,7 @@ export function createBindingService({
   };
   const sshUrlsFor = async (providers: ReadonlyArray<{ provider: unknown; instance: unknown }>) => (Array.isArray(providers) ? readSshUrls(providers.map((entry): [unknown, unknown] => {
     let instance = entry.instance;
-    if (isString(entry.provider)) {
+    if (isTagString(entry.provider)) {
       try { instance = normalizeProviderInstance(entry.provider, entry.instance); }
       catch { instance = entry.instance; }
     }
@@ -418,14 +418,14 @@ export function createBindingService({
   };
   const unavailablePresentation = (): SourceControlManagedCredentialPresentation => ({ status: 'unavailable' });
   const resolveCredentialPresentation = async (credentialId: string | undefined, deadline: number): Promise<SourceControlManagedCredentialPresentation> => {
-    if (!isString(credentialId)) return unavailablePresentation();
+    if (!isTagString(credentialId)) return unavailablePresentation();
     let reference;
     try { reference = parseGitCredentialReference(credentialId); }
     catch { return unavailablePresentation(); }
     try {
       if (reference.transport === 'ssh') {
         const metadata = await readManagedSshCredentialPresentation?.(credentialId, deadline);
-        return metadata && isString(metadata.fingerprint) && /^SHA256:[A-Za-z0-9+/]{43}=?$/.test(metadata.fingerprint)
+        return metadata && isTagString(metadata.fingerprint) && /^SHA256:[A-Za-z0-9+/]{43}=?$/.test(metadata.fingerprint)
           ? { status: 'available', transport: 'ssh', fingerprint: metadata.fingerprint }
           : unavailablePresentation();
       }
@@ -444,7 +444,7 @@ export function createBindingService({
         || account.providerUserId !== reference.providerUserId
         || !safePresentationText(account.providerUserId)
         || account.status !== 'valid' || !['oauth', 'pat', 'cli'].includes(account.source)
-        || !(isExtensionProviderId(reference.provider) && isString(account.user?.id)
+        || !(isExtensionProviderId(reference.provider) && isTagString(account.user?.id)
           ? account.user.id.length > 0 && account.user.id.length <= 256
           : isInteger(account.user?.id) && account.user.id >= 0)
         || !isProviderUsername(account.user.login)
@@ -651,7 +651,7 @@ export function createBindingService({
       throw conflict('Git auxiliary binding changed');
     }
     const fingerprint = fingerprintRemoteUrl(rawEndpoint);
-    const saved = savedAuxiliaryGrant(current.binding?.auxiliary ?? [], input.kind, rawEndpoint, isString(input.derivedFromRemote) ? input.derivedFromRemote : undefined);
+    const saved = savedAuxiliaryGrant(current.binding?.auxiliary ?? [], input.kind, rawEndpoint, isTagString(input.derivedFromRemote) ? input.derivedFromRemote : undefined);
     const grant = saved === undefined ? inheritedAuxiliaryGrant(current.binding, input.parentRemote, rawEndpoint) : saved;
     if (!grant || grant.readiness !== 'ready') throw readContextError('GIT_AUXILIARY_AUTHORIZATION_REQUIRED', 'Git auxiliary endpoint authorization is required', 409);
     const authority: AuxiliaryAuthority = {
@@ -765,7 +765,7 @@ export function createBindingService({
       if (input.transport === 'https') {
         const account = input.credentialAccount;
         if (!isPlainObject(account) || !hasExactKeys(account, ['provider', 'instance', 'accountId'])
-          || !isString(account.provider) || !sourceControlProviderDescriptors.has(account.provider)) throw bindingInputError('Credential account is invalid');
+          || !isTagString(account.provider) || !sourceControlProviderDescriptors.has(account.provider)) throw bindingInputError('Credential account is invalid');
         const reference = {
           provider: account.provider,
           instance: normalizeProviderInstance(account.provider, account.instance),
@@ -788,8 +788,8 @@ export function createBindingService({
         const secret = resolved?.secret;
         if (id !== reference.accountId || resolved?.status !== 'valid'
           || !isSafeInteger(revision) || revision < 1
-          || !isString(providerUserId) || !providerUserId.startsWith(`${reference.instance}#`)
-          || !isString(secret) || !secret || /[\r\n\0]/.test(secret)) {
+          || !isTagString(providerUserId) || !providerUserId.startsWith(`${reference.instance}#`)
+          || !isTagString(secret) || !secret || /[\r\n\0]/.test(secret)) {
           throw bindingInputError('Selected credential account is unavailable');
         }
         credentialId = createHttpsCredentialReference({
@@ -950,7 +950,7 @@ export function createBindingService({
           if (!['https', 'http'].includes(endpointProtocol)) throw bindingInputError('Managed HTTPS credentials require an HTTPS endpoint');
           const account = input.credentialAccount;
           if (!isPlainObject(account) || !hasExactKeys(account, ['provider', 'instance', 'accountId'])
-            || !isString(account.provider) || !sourceControlProviderDescriptors.has(account.provider)) throw bindingInputError('Credential account is invalid');
+            || !isTagString(account.provider) || !sourceControlProviderDescriptors.has(account.provider)) throw bindingInputError('Credential account is invalid');
           const reference = {
             provider: account.provider,
             instance: normalizeProviderInstance(account.provider, account.instance),
@@ -966,8 +966,8 @@ export function createBindingService({
           const secret = resolved?.secret;
           if (resolved?.credentialId !== reference.accountId || resolved?.status !== 'valid'
             || !Number.isSafeInteger(resolved?.credentialRevision) || resolved.credentialRevision < 1
-            || !isString(resolved?.providerUserId) || !resolved.providerUserId.startsWith(`${reference.instance}#`)
-            || !isString(secret) || !secret || /[\r\n\0]/.test(secret)) {
+            || !isTagString(resolved?.providerUserId) || !resolved.providerUserId.startsWith(`${reference.instance}#`)
+            || !isTagString(secret) || !secret || /[\r\n\0]/.test(secret)) {
             throw bindingInputError('Selected credential account is unavailable');
           }
           credentialId = createHttpsCredentialReference({

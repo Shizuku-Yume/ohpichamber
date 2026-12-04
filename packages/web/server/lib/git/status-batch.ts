@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Application } from '../shared/http-contracts.js';
+import { parseBody } from '../shared/http-problem.js';
 import type { getStatus } from './service.js';
 
 export type NonRepositoryStatus = { current: ''; tracking: null; ahead: 0; behind: 0; files: []; isClean: true };
@@ -21,9 +22,9 @@ export function registerGitStatusBatchRoute(
   readDirectory: (directory: string, mode: 'light' | undefined) => Promise<StatusBatchDirectoryResult>,
 ) {
   app.post('/api/git/status/batch', async (req, res) => {
-    const parsed = requestSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: 'Expected 1 to 200 directories and an optional light mode' });
-    const directories = [...new Set(parsed.data.directories)];
+    const parsed = parseBody(requestSchema, req, res);
+    if (!parsed) return;
+    const directories = [...new Set(parsed.directories)];
     let closed = false;
     let next = 0;
     const onClose = () => { closed = true; };
@@ -38,7 +39,7 @@ export function registerGitStatusBatchRoute(
         if (directory === undefined) return;
         let entry;
         try {
-          entry = { directory, ...await readDirectory(directory, parsed.data.mode) };
+          entry = { directory, ...await readDirectory(directory, parsed.mode) };
         } catch (error) {
           if (!hasErrorFields(error)) throw new TypeError(`Cannot read properties of ${String(error)} (reading 'message')`);
           entry = { directory, error: error.message || 'Git status failed', code: error.code ?? null };

@@ -8,6 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { problemMessage } from '@/lib/problemMessage';
 import { normalizePath, isPathWithinRoot, getDisplayPath } from './fileViewPaths';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { throwHostError } from '@/lib/hostProblem';
 import { isBinaryFile, isDrawioFile } from '@/lib/toolHelpers';
 import { shouldAllowFileDraftSave, shouldScheduleFileAutosave } from '@/lib/fileEditorAutosave';
 import { prepareFileEditorContent, serializeEditorContent } from '../../fileEditorContent';
@@ -75,11 +76,10 @@ export function useFileSaving({ canvasState, diagram, draft, fileDocument, scope
       { cache: cacheOptions?.fresh ? 'no-store' : 'default', signal: AbortSignal.timeout(30_000) },
     );
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText }));
-      throw new Error((error as { error?: string }).error || t('filesView.error.readFileFailed'));
+      await throwHostError(response);
     }
     return response.text();
-  }, [files, resolveFileReadOptions, root, t]);
+  }, [files, resolveFileReadOptions, root]);
 
   const readFileStat = React.useCallback(async (path: string): Promise<FileStatSnapshot | null> => {
     if (files.statFile) {

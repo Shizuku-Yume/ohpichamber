@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { providerTargetKind } from './audit-storage.js';
-import { isPlainOrNullPrototypeObject } from '../shared/guards.js';
-import { isSourceControlInteger } from './input-guards.js';
+import { isPlainOrNullPrototypeObject, isSafeInteger } from '../shared/guards.js';
 import type { AuditPlan, AuditRuntime, createSourceControlAuditStore } from './audit-storage.js';
 import type { MutationClaim, MutationCompletionInput, MutationRecord, createMutationStore } from './mutation-storage.js';
 
@@ -76,7 +75,7 @@ const isPrefixMethod = (value: unknown): value is (prefix: string) => NonNullabl
 const failureResult = (cause: unknown) => {
   const error = hasFailureFields(cause) ? cause : undefined;
   const result: NonNullable<MutationCompletionInput['result']> = {};
-  if (isSourceControlInteger(error?.status) && error.status >= 400 && error.status <= 599) {
+  if (isSafeInteger(error?.status) && error.status >= 400 && error.status <= 599) {
     result.failureStatus = error.status;
   }
   if (valueTag(error?.code) === '[object String]' && hasCodeFields(error?.code) && Number(error.code.length) > 0) {

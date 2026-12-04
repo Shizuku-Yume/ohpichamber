@@ -1,4 +1,4 @@
-import { isGitString as isString } from './input-guards.js';
+import { isString } from '../shared/guards.js';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
-import { hasSourceControlErrorCode, hasSourceControlStringCode, isSourceControlInteger } from './input-guards.js';
+import { hasNumericCode, hasStringCode, isSafeInteger } from '../shared/guards.js';
 import type { BigIntStats } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 
@@ -34,12 +34,12 @@ const ownerRecord = () => `${JSON.stringify({ pid: process.pid, host: os.hostnam
 
 const processAlive = (pid: number) => {
   try { process.kill(pid, 0); return true; }
-  catch (error) { return hasSourceControlErrorCode(error) && error.code === 'EPERM'; }
+  catch (error) { return hasNumericCode(error) && error.code === 'EPERM'; }
 };
 
 const isLocalLockOwner = (value: unknown): value is { pid: number; host: string } =>
   value !== null && typeof value === 'object' && 'pid' in value && 'host' in value
-  && isSourceControlInteger(value.pid) && value.pid > 0 && value.host === os.hostname();
+  && isSafeInteger(value.pid) && value.pid > 0 && value.host === os.hostname();
 
 const isAbandoned = (content: string, mtimeMs: number, now = Date.now()) => {
   let owner: unknown;
@@ -83,7 +83,7 @@ const unlinkReleased = async (fsImpl: typeof fs, lockPath: string, owned: Pick<B
       await fsImpl.unlink(lockPath);
       return;
     } catch (error) {
-      if (!hasSourceControlErrorCode(error) || !TRANSIENT_UNLINK_CODES.has(error.code) || attempt === RELEASE_ATTEMPTS) throw error;
+      if (!hasNumericCode(error) || !TRANSIENT_UNLINK_CODES.has(error.code) || attempt === RELEASE_ATTEMPTS) throw error;
       await delay(25 * attempt);
     }
   }
@@ -125,7 +125,7 @@ async function withReclaimGuard(fsImpl: typeof fs, lockPath: string, deadline: n
     try {
       handle = await fsImpl.open(guard, 'wx', 0o600);
     } catch (error) {
-      if (!hasSourceControlErrorCode(error) || error.code !== 'EEXIST') return false;
+      if (!hasNumericCode(error) || error.code !== 'EEXIST') return false;
       try {
         const stats = await fsImpl.lstat(guard);
         if (Date.now() - stats.mtimeMs > GUARD_STALE_MS) {
@@ -154,7 +154,7 @@ function withReclaimGuardSync(fsImpl: typeof fsSync, lockPath: string, deadline:
     try {
       handle = fsImpl.openSync(guard, 'wx', 0o600);
     } catch (error) {
-      if (!hasSourceControlErrorCode(error) || error.code !== 'EEXIST') return false;
+      if (!hasNumericCode(error) || error.code !== 'EEXIST') return false;
       try {
         const stats = fsImpl.lstatSync(guard);
         if (Date.now() - stats.mtimeMs > GUARD_STALE_MS) {
@@ -226,7 +226,7 @@ export async function withSourceControlFileLock<Result>(lockPath: string, operat
       try {
         handle = await fsImpl.open(lockPath, 'wx', 0o600);
       } catch (error) {
-        if (!hasSourceControlErrorCode(error) || error.code !== 'EEXIST') throw lockError(lockPath, false, error);
+        if (!hasNumericCode(error) || error.code !== 'EEXIST') throw lockError(lockPath, false, error);
         if (!reclaimed) {
           reclaimed = await withReclaimGuard(fsImpl, lockPath, deadline, () => reclaimAbandoned(fsImpl, lockPath));
           if (reclaimed) continue;
@@ -237,7 +237,7 @@ export async function withSourceControlFileLock<Result>(lockPath: string, operat
       }
     }
   } catch (error) {
-    if (hasSourceControlStringCode(error) && error.code.startsWith('SOURCE_CONTROL_LOCK_')) throw error;
+    if (hasStringCode(error) && error.code.startsWith('SOURCE_CONTROL_LOCK_')) throw error;
     throw lockError(lockPath, false, error);
   }
 
@@ -265,7 +265,7 @@ export function withSourceControlFileLockSync<Result>(lockPath: string, operatio
       try {
         handle = fsImpl.openSync(lockPath, 'wx', 0o600);
       } catch (error) {
-        if (!hasSourceControlErrorCode(error) || error.code !== 'EEXIST') throw lockError(lockPath, false, error);
+        if (!hasNumericCode(error) || error.code !== 'EEXIST') throw lockError(lockPath, false, error);
         if (!reclaimed) {
           reclaimed = withReclaimGuardSync(fsImpl, lockPath, deadline, () => reclaimAbandonedSync(fsImpl, lockPath));
           if (reclaimed) continue;
@@ -276,7 +276,7 @@ export function withSourceControlFileLockSync<Result>(lockPath: string, operatio
       }
     }
   } catch (error) {
-    if (hasSourceControlStringCode(error) && error.code.startsWith('SOURCE_CONTROL_LOCK_')) throw error;
+    if (hasStringCode(error) && error.code.startsWith('SOURCE_CONTROL_LOCK_')) throw error;
     throw lockError(lockPath, false, error);
   }
 

@@ -41,9 +41,13 @@ Named sanitizer key lists support TypeScript annotations and count only when
 the sanitizer iterates them. A declared but unused list is not coverage, and
 properties of unrelated project-normalization helpers are not settings keys.
 A `settingsItem` passed as a member read (`definition.settingsItem`) resolves
-to the values that property takes in the file's literal row tables, the same
-way a file-local const anchor resolves: rows a settings page demonstrably
-renders are not missing anchors.
+only to the table entries its receiver is bound to: every entry of a table it
+iterates (`TABLE.map((definition) => …)`, `for…of`), or the one entry a
+binding or same-named JSX prop selects (`TABLE[0]`, `TABLE.find((c) => c.key
+=== 'x')`, or a file-local lookup factory called with a literal key). A table
+entry no binding selects, an unrelated object with the same property, text
+inside a string and inline object literals stay unresolved, so the audit
+reports the gap rather than hiding it.
 
 Run `node --test scripts/upstream-gaps.test.mjs` and
 `node scripts/upstream-gaps.mjs --check`.

@@ -250,6 +250,97 @@ function extractQuotedLiterals(text) {
   return lits;
 }
 
+/**
+ * Resolve a member read (`definition.settingsItem`) to the `settingsItem`
+ * values of the table entries the receiver is actually bound to. Only these
+ * bindings resolve, entry by entry:
+ *   - iteration: `TABLE.map((receiver) => …)` / `for (const receiver of TABLE)`
+ *     reaches every entry of TABLE;
+ *   - a binding `const receiver = EXPR` or a JSX prop `receiver={EXPR}` (the
+ *     row component destructures the prop under the same name), where EXPR is
+ *     `TABLE[<index>]`, `TABLE.find((c) => c.key === '<value>')`, a file-local
+ *     lookup factory called with a literal (`rowFor('<value>')`, whose body
+ *     does `TABLE.find((c) => c.key === <param>)`), or an iteration variable
+ *     over TABLE.
+ * Same-named properties anywhere else (an unrelated object, a table entry no
+ * binding selects, text inside a string, an inline object literal) are not
+ * stamped anchors: a read that resolves to nothing leaves the gap reported.
+ */
+function collectRenderedRowAnchors(src, receiver, property) {
+  const ident = '[A-Za-z_$][\\w$]*';
+  const tables = new Map();
+  for (const decl of src.matchAll(new RegExp(`\\bconst\\s+(${ident})\\s*(?::[^=\\n]+)?=\\s*\\[`, 'g'))) {
+    const bracket = decl.index + decl[0].lastIndexOf('[');
+    const close = findMatching(src, bracket, '[', ']');
+    if (close <= bracket) continue;
+    const entries = [];
+    for (const entry of splitTopLevel(src.slice(bracket + 1, close), [','])) {
+      const text = entry.text.trim();
+      if (!text.startsWith('{')) continue;
+      const end = findMatching(text, 0, '{', '}');
+      if (end > 0) entries.push(text.slice(0, end + 1));
+    }
+    tables.set(decl[1], entries);
+  }
+  const valueOf = (entry, name) => entry.match(new RegExp(`\\b${name}\\s*:\\s*(['"])([^'"]*)\\1`))?.[2];
+  const entriesWhere = (table, keyProp, value) => (tables.get(table) ?? []).filter((entry) => valueOf(entry, keyProp) === value);
+
+  const factories = new Map();
+  for (const find of src.matchAll(new RegExp(`\\b(${ident})\\s*\\.\\s*find\\s*\\(\\s*\\(?\\s*(${ident})\\s*\\)?\\s*=>\\s*\\2\\s*\\.\\s*(${ident})\\s*===\\s*(${ident})\\s*\\)`, 'g'))) {
+    const [, table, , keyProp, param] = find;
+    if (!tables.has(table)) continue;
+    const before = src.slice(0, find.index);
+    const heads = [...before.matchAll(new RegExp(`(?:\\bconst\\s+(${ident})\\s*=\\s*\\(\\s*${param}\\b|\\bfunction\\s+(${ident})\\s*\\(\\s*${param}\\b)`, 'g'))];
+    const head = heads.at(-1);
+    if (head) factories.set(head[1] ?? head[2], { table, keyProp });
+  }
+
+  const iteratedTable = (variable) => {
+    for (const iter of src.matchAll(new RegExp(`\\b(${ident})\\s*\\.\\s*(?:map|forEach|flatMap)\\s*\\(\\s*\\(?\\s*${variable}\\b`, 'g'))) {
+      if (tables.has(iter[1])) return iter[1];
+    }
+    for (const iter of src.matchAll(new RegExp(`\\bfor\\s*\\(\\s*(?:const|let)\\s+${variable}\\s+of\\s+(${ident})\\s*\\)`, 'g'))) {
+      if (tables.has(iter[1])) return iter[1];
+    }
+    return null;
+  };
+  const resolve = (expr) => {
+    const text = expr.trim();
+    let m = text.match(new RegExp(`^(${ident})\\s*\\[\\s*(\\d+)\\s*\\]$`));
+    if (m && tables.has(m[1])) return tables.get(m[1]).slice(Number(m[2]), Number(m[2]) + 1);
+    m = text.match(new RegExp(`^(${ident})\\s*\\.\\s*find\\s*\\(\\s*\\(?\\s*(${ident})\\s*\\)?\\s*=>\\s*\\2\\s*\\.\\s*(${ident})\\s*===\\s*(['"])([^'"]*)\\4\\s*\\)$`));
+    if (m) return entriesWhere(m[1], m[3], m[5]);
+    m = text.match(new RegExp(`^(${ident})\\s*\\(\\s*(['"])([^'"]*)\\2\\s*\\)$`));
+    if (m && factories.has(m[1])) {
+      const { table, keyProp } = factories.get(m[1]);
+      return entriesWhere(table, keyProp, m[3]);
+    }
+    if (new RegExp(`^${ident}$`).test(text)) {
+      const table = iteratedTable(text);
+      if (table) return tables.get(table);
+    }
+    return [];
+  };
+
+  const reached = [];
+  const ownTable = iteratedTable(receiver);
+  if (ownTable) reached.push(...tables.get(ownTable));
+  for (const bind of src.matchAll(new RegExp(`\\b(?:const|let)\\s+${receiver}\\s*=\\s*([^;\\n]+)`, 'g'))) {
+    reached.push(...resolve(bind[1]));
+  }
+  for (const attr of src.matchAll(new RegExp(`\\s${receiver}\\s*=\\s*\\{`, 'g'))) {
+    const open = attr.index + attr[0].length - 1;
+    const close = findMatching(src, open, '{', '}');
+    if (close > open) reached.push(...resolve(src.slice(open + 1, close)));
+  }
+  const ids = new Set();
+  for (const entry of reached) {
+    const value = valueOf(entry, property);
+    if (value && value.includes('.')) ids.add(value);
+  }
+  return ids;
+}
+
 // ---------------------------------------------------------------------------
 // 1. settings-item extractor
 // ---------------------------------------------------------------------------
@@ -396,21 +487,17 @@ function extractSettingsItems(ref) {
               for (const lit of lits) {
                 addItem(lit, { file, line: ln, attr, kind: 'conditional', expr });
               }
-              // A member read (`definition.settingsItem`) passes one property
-              // of a definition object the file declares as a literal table
-              // (`{ settingsItem: 'sessions.agent-x-tool', ... }`). Every value
-              // that property takes in this file is a stamped anchor, so collect
-              // the property values the same way the bare-identifier branch
-              // collects a file-local const: a grep that only reads attribute
-              // literals would report rows the settings page demonstrably
-              // renders as missing.
-              if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/.test(expr)) {
-                const property = expr.slice(expr.lastIndexOf('.') + 1);
-                const propertyRe = new RegExp(`\\b${property}\\s*:\\s*(['"])([^'"]+)\\1`, 'g');
-                for (const decl of src.matchAll(propertyRe)) {
-                  if (decl[2].includes('.')) {
-                    addItem(decl[2], { file, line: lineAt(src, decl.index), attr, kind: 'member-property', expr });
-                  }
+              // A member read (`definition.settingsItem`) stamps the anchors
+              // of the row entries the read can actually reach — the table a
+              // `.map`/`for…of` iterates, a typed element parameter's array,
+              // or the array a lookup selects from. Anything narrower than a
+              // whole-file property scan: a same-named property on an
+              // unrelated object or inside a string is not a rendered row,
+              // and a read the file cannot resolve stays a gap.
+              const memberMatch = expr.match(/^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/);
+              if (memberMatch) {
+                for (const id of collectRenderedRowAnchors(src, memberMatch[1], memberMatch[2])) {
+                  addItem(id, { file, line: ln, attr, kind: 'member-property', expr });
                 }
               }
             }

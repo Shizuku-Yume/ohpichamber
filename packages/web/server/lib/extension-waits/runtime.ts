@@ -27,7 +27,7 @@ import type { GuestWaitParam, WaitContribution } from 'ohpichamber-sdk';
 import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { GuestRecord } from '../guests/contracts.js';
 import type { proxyGuestServiceRequest } from '../guests/service.js';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { WaitArgs, WakingWait } from './wake-message.js';
 

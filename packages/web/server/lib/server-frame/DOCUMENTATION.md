@@ -78,6 +78,7 @@ mapping layer.
 ## Modules
 
 - `cli-options.ts`: CLI and environment option parsing for server startup.
+- `env-flags.ts`: process environment feature detection owned by the frame — `isEnvFlagEnabled`/`isEnvFlagDisabled` coercion, desktop-notification detection (`OHPICHAMBER_DESKTOP_NOTIFY`, desktop runtime, or the `ohpichamber-server` binary argv), plan-mode experiment flags, and the API compression skip precedence (explicit skip flag beats enable override, enable override beats the desktop-runtime default).
 - `cli-entry-runtime.ts`: direct-execution detection, option parsing, and server bootstrap.
 - `bootstrap-runtime.ts`: `createBootstrapRuntime` wiring base routes, `uiAuthController`, canonical host routes, `/api` directory gate, notifications, TTS, and ohpichamber routes.
 - `api-auth-gate.ts`: `isRouteGatedApiRequest` and `createApiAuthGate` middleware.

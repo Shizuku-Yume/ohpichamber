@@ -4,6 +4,23 @@
 
 This directory owns Host metadata and archive persistence, linked-item helpers, task naming, unread/duration projections, and worktree-move coordination. Agent execution, history, and live status belong to the Canonical Agent API and the Agent Service. Git owns checkout creation, bootstrap, and removal.
 
+## Canonical session service composition
+
+`createCanonicalSessionService` lives in `canonical-session-service.ts` and is the single composition point: it validates the injected dependencies, builds the shared Agent Service `request` helper, and wires the focused modules. `routes.ts` only registers HTTP routes and keeps route-layer concerns (problem-details shaping, query serialization, admission-not-ready responses). The service surface is split by domain ownership:
+
+- `session-service-core.ts` owns admission and liveness lifecycle (speculative prepares, `withSessionAdmission`, reopen, scope resolution) plus create/fork/prepare. It composes the four smaller surfaces below through constructor injection; the circular-looking edges are constructor-injected (`scopeFor`/`reopen`/`hostScopeFor`/`metadata`/`updateMetadata`/`withSessionAdmission` are passed down, never imported back).
+- `session-prompt-delivery.ts` owns send/steer/follow-up dispatch, delivery claims, cold-refusal retry, and acceptance receipts.
+- `session-listing.ts` owns workspace inventory projection with per-session error isolation.
+- `session-metadata-surface.ts` owns archive/unarchive, metadata get/set, rename, and session links, including the metadata write broadcast fallback.
+- `session-operations.ts` owns abort/control, branch selection, BTW rekey, and family deletion.
+- `session-queries.ts` owns read-only snapshot/history/receipt projections with out-of-scope validation.
+- `session-relocation.ts` owns relocation recovery/commit/rollback and move-to-worktree. It never imports core; `assertWritableScope` is a pure helper in `session-service-types.ts` and liveness invalidation arrives as the injected `forgetLive`.
+- `worktree-archive-lifecycle.ts` owns worktree-archive capture/finish/rollback, restore pin/finalize/cleanup, delete claim/finalize, archived-session listing, and the claim generation token. The relocate edge for restore moves is injected.
+- `session-service-types.ts` holds every cross-module type plus stateless helpers (`parseCommand`, `assertWritableScope`, archive batch parsing) and the few zod schemas shared across module boundaries. It has no closures or state.
+
+The composition creates two shared mutable collections once — `relocationControls` (in-flight relocation serialization, read by both core scope resolution and relocation) and `liveRootSessions` (liveness truth, mutated through injected `rememberLive`/`forgetLive` closures) — because their writers and readers span modules. Everything else is single-owner state inside its factory. The flat service object shape returned to callers is unchanged; the composition assembles it property-for-property.
+
+
 ## Persistence
 
 - Canonical metadata patches may supply `expectedRevision`. The Host checks it inside the SQLite transaction and returns `409 METADATA_CONFLICT` without mutating or broadcasting stale writes; omitting it preserves merge-patch behavior.

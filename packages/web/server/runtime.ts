@@ -83,6 +83,7 @@ import { createSettingsFolderWatch } from './lib/server-frame/feature-folder-wat
 import { preferencesFilePathFor } from './lib/settings/settings-files.js';
 import { registerSettingsRoutes } from './lib/host/settings-routes.js';
 import { createSessionRuntime } from './lib/host/session-runtime.js';
+import { createHostEventPipeline } from './lib/host/event-pipeline.js';
 import { createServerUtilsRuntime } from './lib/server-frame/server-utils-runtime.js';
 import { createFeatureRoutesRuntime } from './lib/server-frame/feature-routes-runtime.js';
 import { createBootstrapRuntime } from './lib/server-frame/bootstrap-runtime.js';
@@ -148,7 +149,8 @@ import { createDevServerScanner } from './lib/dev-servers/routes.js';
 import { createDevTunnelRuntime } from './lib/dev-tunnel/runtime.js';
 import { registerBrowserControlRoutes } from './lib/browser-control/routes.js';
 import { createUploadStore, registerUploadRoute } from './lib/browser-control/uploads.js';
-import { createOhPiChamberSessionService, registerCanonicalSessionRoutes } from './lib/ohpichamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from './lib/ohpichamber-sessions/canonical-session-service.js';
+import { registerCanonicalSessionRoutes } from './lib/ohpichamber-sessions/routes.js';
 import { createHostSessionState } from './lib/host/session-state.js';
 import { createHostAgentScopeRuntime } from './lib/host/agent-scope-runtime.js';
 import { createHostAgentRuntime } from './lib/host/agent-runtime.js';
@@ -199,6 +201,8 @@ import { createClientPushAccess } from './lib/notifications/client-push-access.j
 import { proxyGuestServiceRequest } from './lib/guests/service.js';
 import { setHostCallbackRoute } from './lib/guests/host-callback.js';
 import { registerGuestServiceHost } from './lib/guests/service-host.js';
+import { detectDesktopNotify, detectPlanModeExperiment, isEnvFlagEnabled, shouldSkipApiCompression } from './lib/server-frame/env-flags.js';
+import { createSessionObservation, type SessionObservation } from './lib/event-stream/session-observation.js';
 applyConnectAttemptTimeout();
 applySystemCertificates();
 applyOutboundProxyFromEnv();
@@ -324,7 +328,7 @@ function shouldSkipCompression(req: Request, res: Response): boolean {
  }
 
  const pathname = req.path || req.url || '';
- if ((pathname === '/api' || pathname.startsWith('/api/')) && shouldSkipApiCompression()) {
+ if ((pathname === '/api' || pathname.startsWith('/api/')) && shouldSkipApiCompression(process)) {
   return true;
  }
 
@@ -352,32 +356,11 @@ const OHPICHAMBER_VERSION = (() => {
  return 'unknown';
 })();
 
-const isEnvFlagEnabled = (value: string | boolean | number | undefined): boolean => {
- if (value === true || value === 1) return true;
- if (!isString(value)) return false;
- const normalized = value.trim().toLowerCase();
- return normalized === '1' || normalized === 'true';
-};
-
-const isEnvFlagDisabled = (value: string | boolean | number | undefined): boolean => {
- if (value === false || value === 0) return true;
- if (!isString(value)) return false;
- const normalized = value.trim().toLowerCase();
- return normalized === '0' || normalized === 'false';
-};
-
-const shouldSkipApiCompression = (): boolean => {
- if (isEnvFlagEnabled(process.env.OHPICHAMBER_SKIP_API_COMPRESSION)) return true;
- if (isEnvFlagEnabled(process.env.OHPICHAMBER_COMPRESS_API)) return false;
- if (isEnvFlagDisabled(process.env.OHPICHAMBER_COMPRESS_API)) return true;
- return process.env.OHPICHAMBER_RUNTIME === 'desktop';
-};
-
 const OHPICHAMBER_VERBOSE_REQUEST_LOGS = isEnvFlagEnabled(process.env.OHPICHAMBER_VERBOSE_REQUEST_LOGS);
 
-const PLAN_MODE_EXPERIMENT_ENABLED =
- isEnvFlagEnabled(process.env.OPENCODE_EXPERIMENTAL_PLAN_MODE)
- || isEnvFlagEnabled(process.env.OPENCODE_EXPERIMENTAL);
+const PLAN_MODE_EXPERIMENT_ENABLED = detectPlanModeExperiment(process);
+
+const ENV_DESKTOP_NOTIFY = detectDesktopNotify(process);
 
 const fsPromises = fs.promises;
 
@@ -784,6 +767,18 @@ const updateSessionMetadataWith = async (
  }
  return result;
 };
+let sessionLifecycleObservation: SessionObservation | null = null;
+const getSessionLifecycleObservation = () => {
+ if (sessionLifecycleObservation === null) {
+  sessionLifecycleObservation = createSessionObservation({
+   hub: globalMessageStreamHub,
+   extensionSessionEvents,
+   controlService: ohPiChamberControlService,
+   agentScopeStore,
+  });
+ }
+ return sessionLifecycleObservation;
+};
 const sessionWorktreeMoveBridge = createUnregisteredSessionWorktreeMoveBridge();
 const ohPiChamberSessionService = createOhPiChamberSessionService({
  service: hostAgentRuntime.service,
@@ -823,39 +818,14 @@ const ohPiChamberSessionService = createOhPiChamberSessionService({
  capturePrompt: (scope, request) => hostPromptDeliveryRuntime.capturePrompt(scope, request),
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch(scope, capture.request),
  onPromptAccepted: async (scope, capture, receipt) => {
-  if (receipt && 'run' in receipt && receipt.run) extensionSessionEvents.runAccepted({ sessionId: scope.sessionId, runId: receipt.run.runId, directory: scope.cwd ?? null });
+  const observation = getSessionLifecycleObservation();
+  if (receipt && 'run' in receipt && receipt.run) observation.notifyRunAccepted({ sessionId: scope.sessionId, runId: receipt.run.runId, directory: scope.cwd ?? null });
   const result = await hostPromptDeliveryRuntime.onPromptAccepted(scope, capture.request, receipt);
-  try {
-   if (globalMessageStreamHub.retainSession) {
-    await globalMessageStreamHub.retainSession(scope.sessionId, 'run');
-   } else {
-    await globalMessageStreamHub.subscribeSession(scope.sessionId);
-   }
-  } catch (error) {
-   console.warn('[agent-events] session observation failed:', errorDetailsSchema.safeParse(error).data?.code ?? 'SERVICE_UNAVAILABLE');
-  }
+  await observation.observeAcceptedRun(scope.sessionId);
   return result;
  },
  publishSessionEvent: (event) => {
-  const sessionId = event?.properties?.sessionId;
-  if (isString(sessionId)) {
-   if (globalMessageStreamHub.retainSession) {
-    void globalMessageStreamHub.retainSession(sessionId, 'session-created')
-     .then((lease) => lease?.release?.())
-     .catch((error) => console.warn('[agent-events] session observation failed:', errorDetailsSchema.safeParse(error).data?.code ?? 'SERVICE_UNAVAILABLE'));
-   } else {
-    void globalMessageStreamHub.subscribeSession(sessionId)
-     .catch((error) => console.warn('[agent-events] session observation failed:', errorDetailsSchema.safeParse(error).data?.code ?? 'SERVICE_UNAVAILABLE'));
-   }
-   if (event?.type === 'ohpichamber:session-created') {
-    const properties = z.object({ directory: z.string().optional(), parentSessionId: z.string().optional() }).passthrough().safeParse(event?.properties).data;
-    extensionSessionEvents.sessionCreated({
-     sessionId,
-     directory: properties?.directory ?? null,
-     parentId: properties?.parentSessionId ?? null,
-    });
-   }
-  }
+  getSessionLifecycleObservation().publishSessionEvent(event);
  },
  sessionMetadataStore,
  directCommandAdmissionStore: hostSessionState.directCommandAdmissionStore,
@@ -863,24 +833,10 @@ const ohPiChamberSessionService = createOhPiChamberSessionService({
  persistSessionMetadata: persistSessionMetadataPatch,
  updateSessionMetadata: updateSessionMetadataWith,
  broadcastGlobalUiEvent: broadcastOhPiChamberUiEvent,
- onArchiveDeleted: async (scope, ack) => {
-  await agentScopeStore.removeSessionFamily(scope.rootSessionId);
-  void globalMessageStreamHub.unsubscribeSession(ack.sessionId).catch(() => { });
- },
- onSessionsRetired: (sessionIds) => {
-  for (const sessionId of sessionIds) {
-   void ohPiChamberControlService.stopProjectActionRuns(sessionId).catch(() => { });
-  }
- },
- onSessionArchiveChanged: ({ archived }) => {
-  for (const entry of archived) {
-   if (entry.archivedAt === null) extensionSessionEvents.sessionUnarchived({ sessionId: entry.id });
-   else extensionSessionEvents.sessionArchived({ sessionId: entry.id, archivedAt: entry.archivedAt, directory: entry.directory ?? null });
-  }
- },
- onSessionDeleted: ({ sessionIds, directory }) => {
-  extensionSessionEvents.sessionDeleted({ sessionIds, directory });
- },
+ onArchiveDeleted: (scope, ack) => getSessionLifecycleObservation().onArchiveDeleted(scope, ack),
+ onSessionsRetired: (sessionIds) => getSessionLifecycleObservation().onSessionsRetired(sessionIds),
+ onSessionArchiveChanged: (change) => getSessionLifecycleObservation().onSessionArchiveChanged(change),
+ onSessionDeleted: (deleted) => getSessionLifecycleObservation().onSessionDeleted(deleted),
 });
 
 const sessionRuntime = createSessionRuntime({
@@ -918,22 +874,6 @@ const projectContextRuntime = createProjectContextRuntime({
  }),
 });
 
-
-
-
-const ENV_DESKTOP_NOTIFY = (() => {
- if (process.env.OHPICHAMBER_DESKTOP_NOTIFY === 'true') {
-  return true;
- }
-
- if (process.env.OHPICHAMBER_RUNTIME === 'desktop') {
-  return true;
- }
-
- const argv0 = isString(process.argv?.[0]) ? process.argv[0] : '';
- const argv1 = isString(process.argv?.[1]) ? process.argv[1] : '';
- return /ohpichamber-server/i.test(argv0) || /ohpichamber-server/i.test(argv1);
-})();
 configureAgentService(hostAgentRuntime.service, {
  resolveWorkspaceScope: hostAgentRuntime.resolveWorkspaceScope,
 });
@@ -1225,26 +1165,21 @@ const turnDurationRuntime = createTurnDurationRecorder({
 globalMessageStreamHub.subscribeSnapshot((snapshot, scope) => {
  sessionRuntime.applySnapshot(snapshot, scope);
 });
-globalMessageStreamHub.subscribeEvent(async (event, scope) => {
- if (event.type === 'session.deleted') {
-  for (const id of event.deletedSessionIds ?? []) {
-   void globalMessageStreamHub.unsubscribeSession(id).catch(() => { });
-  }
- }
- sessionRuntime.processCanonicalEvent(event, scope);
- await messageQueueRuntime.observe({ ...scope, sessionId: event.sessionId }, event);
- sessionLineage.observe(event);
- if (event.type === 'session.updated' && event.session) permissionAutoAcceptRuntime.observeSession(event.session);
- turnDurationRuntime.processCanonicalEvent(event, scope);
- const eventSessionId = scope.sessionId ?? event.sessionId;
- const eventScope = eventSessionId ? { ...scope, sessionId: eventSessionId } : undefined;
- sessionAssistRuntime.processCanonicalEvent(event, eventScope);
- sessionWorkRuntime.processCanonicalEvent(event, eventScope);
- contextObligatoryRuntime.processCanonicalEvent(event, eventScope);
- linearSessionStatusRuntime.processCanonicalEvent(event);
- await dispatchResultsRuntime.processCanonicalEvent(event, eventScope);
- await notificationTriggerRuntime.processCanonicalEvent(event, scope);
+const hostEventPipeline = createHostEventPipeline({
+ unsubscribeSession: (sessionId) => globalMessageStreamHub.unsubscribeSession(sessionId),
+ sessionRuntime,
+ messageQueueRuntime,
+ sessionLineage,
+ permissionAutoAcceptRuntime,
+ turnDurationRuntime,
+ sessionAssistRuntime,
+ sessionWorkRuntime,
+ contextObligatoryRuntime,
+ linearSessionStatusRuntime,
+ dispatchResultsRuntime,
+ notificationTriggerRuntime,
 });
+globalMessageStreamHub.subscribeEvent(hostEventPipeline.processCanonicalEvent);
 
 
 

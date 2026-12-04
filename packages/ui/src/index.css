@@ -1351,14 +1351,6 @@ diffs-container {
    Minimal overrides - fonts only, using Streamdown defaults
    ============================================ */
 
-/* VS Code webviews can inject default pre/code backgrounds; tool input/output should inherit the card surface. */
-.tool-input-surface pre,
-.tool-input-surface code,
-.tool-input-text {
-  background: transparent !important;
-  background-color: transparent !important;
-}
-
 /* Plain-text prose in an expanded tool (a subagent's prompt), set like tool and reasoning markdown. */
 .tool-prose-text {
   font-family: var(--font-sans);

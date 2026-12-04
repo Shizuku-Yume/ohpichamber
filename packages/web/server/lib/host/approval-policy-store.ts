@@ -139,11 +139,6 @@ const APPROVAL_POLICY_MIGRATIONS: Array<(db: DatabaseSync) => void> = [
       CREATE INDEX IF NOT EXISTS approval_policies_workspace ON approval_policies(workspace_id);
     `);
   },
-  // Migration 2 was a one-shot purge of pre-2026-11-30 session allowances
-  // (`DELETE … WHERE scope = 'session' AND decision = 'allow'`). The rows it
-  // deleted are already gone from every database that ever ran v2, and a fresh
-  // store never writes them, so the step is now a no-op kept only to preserve
-  // the schema-version sequence.
   () => { },
 ];
 

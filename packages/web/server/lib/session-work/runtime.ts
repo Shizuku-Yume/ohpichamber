@@ -345,9 +345,6 @@ export function createSessionWorkRuntime({
       if (!request) return background === true && ask.nextStep ? { recap: true, suggestion: false } : null;
       const judgment = await judge(scope.workspaceId, request);
       if (stopped) return null;
-      // A judge with no answer is the same unknown the catch path treats a throw
-      // as: when the work waits on background tasks and a next step was expected,
-      // the recap gate still applies instead of being skipped.
       if (judgment === null) return background === true && ask.nextStep ? { recap: true, suggestion: false } : null;
       const { answers } = judgment;
       if (ask.open && decideOpen(answers)) {

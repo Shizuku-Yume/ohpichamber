@@ -454,13 +454,7 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
         return;
       }
       void (async () => {
-        let reply: { type: 'permission.mode'; requestId: string; mode: 'ask' | 'auto' };
-        try {
-          const mode = await resolveHostPermissionMode(sessionId);
-          reply = { type: 'permission.mode', requestId: parsedRequest.requestId, mode };
-        } catch {
-          reply = { type: 'permission.mode', requestId: parsedRequest.requestId, mode: 'ask' };
-        }
+        const reply = { type: 'permission.mode' as const, requestId: parsedRequest.requestId, mode: await resolveHostPermissionMode(sessionId).catch(() => 'ask' as const) };
         if (child !== launched) return;
         if (HostPermissionModeReplySchema.safeParse(reply).success) sendVerdict(reply);
       })();

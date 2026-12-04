@@ -15,8 +15,6 @@ import type { JsonValue } from '../shared/json-values.js';
 const SETTINGS_KEY = 'permissionAutoAccept';
 const DEFAULT_MODE_SETTINGS_KEY = 'permissionDefaultMode';
 
-// A stored entry may be a legacy boolean, a current mode, or the retired
-// `safety` string; `toPermissionMode` migrates the latter to `ask` on read.
 const storedEntrySchema = z.union([z.boolean(), z.string()]).nullable().catch(null);
 const storedPolicySchema = z.object({
   sessions: z.record(z.string().min(1), storedEntrySchema).catch({}).default({}),
@@ -105,8 +103,6 @@ export function createPermissionAutoAcceptRuntime({
   const readPolicy = async (): Promise<PermissionPolicy> => {
     const settings = await readSettingsFromDiskMigrated();
     const stored = settings?.[SETTINGS_KEY];
-    // A legacy boolean `true` always converts to `auto` (the retired safety net
-    // that once made it `safety` is gone), so no per-install mode is resolved.
     const { policy: next, hadLegacy } = normalizePolicy(stored);
     if (hadLegacy) await persistSettings({ [SETTINGS_KEY]: next });
     return next;
@@ -180,6 +176,7 @@ export function createPermissionAutoAcceptRuntime({
 
   const readDefaultMode = async (): Promise<PermissionMode> => {
     const mode = (await readSettingsFromDiskMigrated())?.[DEFAULT_MODE_SETTINGS_KEY];
+    // SAFETY: the disjunction narrows `mode` to PermissionMode | 'safety', both of which toPermissionMode accepts.
     return toPermissionMode(isPermissionMode(mode) || mode === 'safety' ? (mode as PermissionMode) : null) ?? 'ask';
   };
 
@@ -222,8 +219,6 @@ export function createPermissionAutoAcceptRuntime({
   const isSessionAutoAccepting = async (sessionId: string, directory?: PermissionDirectory): Promise<boolean> =>
     isAutoAnsweringMode(await resolveSessionMode(sessionId, directory));
 
-  // The worker auto-answers every `auto` request itself, so an approval is
-  // auto-answered exactly when the session's resolved mode is `auto`.
   const isPermissionAutoAnswered = async (
     sessionId: string,
     permissionId?: string | null,

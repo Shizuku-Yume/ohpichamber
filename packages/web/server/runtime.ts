@@ -824,9 +824,6 @@ const ohPiChamberSessionService = createOhPiChamberSessionService({
  capturePrompt: (scope, request) => hostPromptDeliveryRuntime.capturePrompt(scope, request),
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch(scope, capture.request),
  onPromptAccepted: async (scope, capture, receipt) => {
-  // A run was accepted at the real dispatch boundary: observe the session
-  // before its first frames can pass. `steer`/`followUp` ride the session's
-  // existing lease (`receipt.run` is present only on a fresh `send` run).
   if (receipt && 'run' in receipt && receipt.run) extensionSessionEvents.runAccepted({ sessionId: scope.sessionId, runId: receipt.run.runId, directory: scope.cwd ?? null });
   const result = await hostPromptDeliveryRuntime.onPromptAccepted(scope, capture.request, receipt);
   try {
@@ -852,11 +849,11 @@ const ohPiChamberSessionService = createOhPiChamberSessionService({
      .catch((error) => console.warn('[agent-events] session observation failed:', errorDetailsSchema.safeParse(error).data?.code ?? 'SERVICE_UNAVAILABLE'));
    }
    if (event?.type === 'ohpichamber:session-created') {
-    const properties = event?.properties as { sessionId?: unknown; directory?: unknown; parentSessionId?: unknown } | undefined;
+    const properties = z.object({ directory: z.string().optional(), parentSessionId: z.string().optional() }).passthrough().safeParse(event?.properties).data;
     extensionSessionEvents.sessionCreated({
      sessionId,
-     directory: typeof properties?.directory === 'string' ? properties.directory : null,
-     parentId: typeof properties?.parentSessionId === 'string' ? properties.parentSessionId : null,
+     directory: properties?.directory ?? null,
+     parentId: properties?.parentSessionId ?? null,
     });
    }
   }
@@ -1162,8 +1159,6 @@ const messageQueueRuntime = createCanonicalQueueRuntime({
  capturePrompt: (scope, request) => hostPromptDeliveryRuntime.capturePrompt({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, request),
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request),
  onPromptAccepted: (scope, capture) => {
-  // The queue dispatches fresh runs only (`type: 'prompt'` with its own
-  // run id): its acceptance is the same dispatch boundary as a direct send.
   extensionSessionEvents.runAccepted({ sessionId: scope.sessionId, runId: capture.runId, directory: scope.cwd ?? null });
   return hostPromptDeliveryRuntime.onPromptAccepted({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request, { runId: capture.runId });
  },

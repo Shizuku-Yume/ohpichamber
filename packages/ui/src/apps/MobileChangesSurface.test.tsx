@@ -13,7 +13,7 @@ const hostProblem = (
   details?: Record<string, unknown>,
 ): Response => Response.json({
   type: `urn:ohpichamber:problem:${code}`, title: 'Host request failed', status, detail, code,
-  retryable: status >= 500, ...(details ? { details } : {}),
+  retryable: status >= 500, details,
 }, { status });
 
 // These cases cover the repository panes, not the transcript: the turn scope's

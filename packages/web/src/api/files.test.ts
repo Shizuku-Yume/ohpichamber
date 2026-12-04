@@ -41,7 +41,7 @@ const hostProblem = (
   detail,
   code,
   retryable: status >= 500,
-  ...(details ? { details } : {}),
+  details,
 }, { status });
 
 describe('createWebFilesAPI', () => {

@@ -28,7 +28,7 @@ environment.respond(async (url) => {
       detail: missing ? 'Directory not found' : 'Failed to stat directory.',
       code,
       retryable: !missing,
-      ...(missing ? { details: { reason: 'not-found' } } : {}),
+      details: missing ? { reason: 'not-found' } : undefined,
     }, { status });
   }
   if (url.pathname === '/api/location' || url.pathname === '/api/session') return Response.json({}, { status: 401 });

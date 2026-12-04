@@ -29,6 +29,21 @@ const urls: RuntimeUrlResolver = {
   websocket: toUrl,
 };
 
+const hostProblem = (
+  status: number,
+  code: string,
+  detail: string,
+  details?: Record<string, unknown>,
+): Response => Response.json({
+  type: `urn:ohpichamber:problem:${code}`,
+  title: 'Host request failed',
+  status,
+  detail,
+  code,
+  retryable: status >= 500,
+  ...(details ? { details } : {}),
+}, { status });
+
 describe('createWebFilesAPI', () => {
   it('searches through the scoped Host filesystem contract', async () => {
     // Import after the transport mock is registered to exercise the runtime boundary.
@@ -49,17 +64,14 @@ describe('createWebFilesAPI', () => {
     // Import after transport mocking, as above.
     const { createWebFilesAPI } = await import('./files');
     const api = createWebFilesAPI({ urls });
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ error: 'Access to directory denied' }, { status: 403 }));
+    runtimeFetchMock.mockResolvedValueOnce(hostProblem(403, 'FORBIDDEN', 'Access to directory denied', { reason: 'os-permission' }));
     await expect(api.search({ directory: '/workspace', query: 'file' })).rejects.toThrow('Access to directory denied');
   });
 
   it('preserves the directory permission failure contract', async () => {
     const { createWebFilesAPI } = await import('./files');
     const api = createWebFilesAPI({ urls, getDirectory: () => '/workspace' });
-    runtimeFetchMock.mockResolvedValueOnce(Response.json(
-      { error: 'Access to directory denied', reason: 'os-permission' },
-      { status: 403 },
-    ));
+    runtimeFetchMock.mockResolvedValueOnce(hostProblem(403, 'FORBIDDEN', 'Access to directory denied', { reason: 'os-permission' }));
 
     const error = await api.listDirectory('/protected').catch((caught) => caught);
 
@@ -217,7 +229,7 @@ describe('createWebFilesAPI', () => {
       body: JSON.stringify({ path: '/workspace/file.txt', content: '', mustExist: true }),
     }));
     const message = 'File no longer exists. It may have been renamed or deleted outside the app.';
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ error: message }, { status: 409 }));
+    runtimeFetchMock.mockResolvedValueOnce(hostProblem(409, 'CONFLICT', message));
     await expect(api.writeFile?.('/workspace/file.txt', 'edited', { mustExist: true })).rejects.toThrow(message);
   });
 
@@ -281,10 +293,7 @@ describe('createWebFilesAPI', () => {
   it('preserves upload conflict details for explicit overwrite handling', async () => {
     const { createWebFilesAPI } = await import('./files');
     const api = createWebFilesAPI({ urls, getDirectory: () => '/workspace' });
-    runtimeFetchMock.mockResolvedValueOnce(Response.json(
-      { error: 'File already exists', reason: 'already-exists' },
-      { status: 409 },
-    ));
+    runtimeFetchMock.mockResolvedValueOnce(hostProblem(409, 'CONFLICT', 'File already exists', { reason: 'already-exists' }));
 
     await expect(api.uploadFile?.('/workspace/file.txt', new Blob(['new']))).rejects.toMatchObject({
       reason: 'already-exists',
@@ -295,10 +304,7 @@ describe('createWebFilesAPI', () => {
   it('reports a rename onto an existing name as a conflict', async () => {
     const { createWebFilesAPI } = await import('./files');
     const api = createWebFilesAPI({ urls, getDirectory: () => '/workspace' });
-    runtimeFetchMock.mockResolvedValueOnce(Response.json(
-      { error: 'Destination already exists', reason: 'already-exists' },
-      { status: 409 },
-    ));
+    runtimeFetchMock.mockResolvedValueOnce(hostProblem(409, 'CONFLICT', 'Destination path already exists', { reason: 'already-exists' }));
 
     await expect(api.rename?.('/workspace/src/a.ts', '/workspace/lib/a.ts')).rejects.toMatchObject({
       reason: 'already-exists',

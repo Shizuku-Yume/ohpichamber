@@ -6,6 +6,16 @@ import { commitAndSwitchDirtyBranch } from '@/lib/source-control/dirty-branch-sw
 import type { SourceControlAuthStatus, SourceControlUser } from '@/lib/source-control/types';
 import { closeTopmostBackLayer, registerBackLayer } from '@/lib/mobileBackLayers';
 
+const hostProblem = (
+  status: number,
+  code: string,
+  detail: string,
+  details?: Record<string, unknown>,
+): Response => Response.json({
+  type: `urn:ohpichamber:problem:${code}`, title: 'Host request failed', status, detail, code,
+  retryable: status >= 500, ...(details ? { details } : {}),
+}, { status });
+
 // These cases cover the repository panes, not the transcript: the turn scope's
 // sync read is answered empty rather than standing up a provider for it.
 const actualSyncContext = await import('@/sync/sync-context');
@@ -99,11 +109,11 @@ test('mobile comparisons drill into files, retry, resume, change source, and yie
     switch (url.pathname) {
       case '/api/git/remotes': return Response.json([]);
       case '/api/git/projects': return Response.json({ projects: [{ directory: '/repo', isGitRepository: true }] });
-      case '/api/git/status': return statusFailure
-        ? Response.json(statusFailure === 'timeout'
-          ? { error: 'Git did not answer within 30 seconds.', code: 'GIT_REPOSITORY_UNREADABLE' }
-          : { error: 'Host unavailable' }, { status: 500 })
-        : Response.json(refreshedStatus ?? status);
+      case '/api/git/status': return statusFailure === 'timeout'
+        ? hostProblem(500, 'OPERATION_FAILED', 'The repository could not be read.', { reason: 'GIT_REPOSITORY_UNREADABLE' })
+        : statusFailure === 'host'
+          ? hostProblem(500, 'OPERATION_FAILED', 'The git status could not be read.')
+          : Response.json(refreshedStatus ?? status);
       case '/api/walkthrough': return Response.json({
         source: { kind: 'working-tree', scope: 'all' }, generatedAt: '2026-11-19T12:00:00Z',
         hunks: [], hunkCount: 0,
@@ -143,7 +153,7 @@ test('mobile comparisons drill into files, retry, resume, change source, and yie
       case '/api/git/range-diff':
         if (url.searchParams.get('path') === 'docs/moved.md') return Response.json({ diff: pureRenamePatch('docs/orig.md', 'docs/moved.md') });
         return failBranchDiff
-          ? Response.json({ error: 'Branch diff failed' }, { status: 500 })
+          ? hostProblem(500, 'OPERATION_FAILED', 'Branch diff failed')
           : Response.json({ diff: 'Binary files a/branch.png and b/branch.png differ' });
       case '/api/git/log': return Response.json({ all: commits, latest: commits[0], total: commits.length });
       case '/api/git/commit-files': return Response.json({
@@ -158,7 +168,7 @@ test('mobile comparisons drill into files, retry, resume, change source, and yie
       });
       case '/api/git/file-diff':
         if (url.searchParams.get('path') === 'nested/' && nestedIsRepository) {
-          return Response.json({ error: 'Path is a separate Git repository: nested/', code: 'nested_repository' }, { status: 422 });
+          return hostProblem(422, 'UNPROCESSABLE_CONTENT', 'The path is a nested repository.', { reason: 'nested_repository' });
         }
         // A staged pure rename: the file-version read answers equal versions and no patch.
         if (url.searchParams.get('path') === 'docs/moved.md') return Response.json({ path: 'docs/moved.md', original: 'same\n', modified: 'same\n', isBinary: false });

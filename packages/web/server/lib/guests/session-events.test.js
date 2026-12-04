@@ -291,13 +291,12 @@ describe('turn-finished', () => {
 
 describe('turn-failed', () => {
   test('carries the error and never a reply', async () => {
-    const replyReads = 0;
+    let replyReads = 0;
     const h = harness({
       catalog: [reader()],
       sessions: { ses_1: snap('ses_1', { title: 'Child', parentId: 'ses_parent' }) },
+      reads: { reply: async () => { replyReads += 1; return 'Done.'; } },
     });
-    const originalFetch = h.runtime;
-    void originalFetch;
     h.runtime.processCanonicalEvent(runStarted());
     h.runtime.processCanonicalEvent(runFailed());
     await settle();

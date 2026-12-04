@@ -28,7 +28,7 @@ const versionBeforeRename = app.getVersion();
 app.setName('OhPiChamber');
 // external: https://github.com/electron/electron/blob/main/default_app/main.ts Preserve the version before renaming an unpackaged app; Electron default_app uses setVersion for package versions.
 if (app.getVersion() !== versionBeforeRename) {
-  app.setVersion(versionBeforeRename);
+  (/** @type {import('electron').App & { setVersion(version: string): void }} */ (app)).setVersion(versionBeforeRename);
 }
 if (process.platform === 'linux') {
   app.setDesktopName('ohpichamber.desktop');
@@ -85,11 +85,11 @@ deferAppEventsUntilMainLoads();
 
 app.whenReady().then(async () => {
   recordEarlyStartupMark('electron.app.ready');
-  if (!shellEnvironmentProbeDelaysWindow) void startShellEnvironmentProbe().catch(() => {});
+  if (!shellEnvironmentProbeDelaysWindow) void startShellEnvironmentProbe().catch(() => { });
   if (!shouldStartInBackground()) {
     await createEarlyWindow().whenShown;
   }
-  if (shellEnvironmentProbeDelaysWindow) void startShellEnvironmentProbe().catch(() => {});
+  if (shellEnvironmentProbeDelaysWindow) void startShellEnvironmentProbe().catch(() => { });
   const hmrStartFile = process.env.OHPICHAMBER_ELECTRON_HMR_START_FILE;
   if (!app.isPackaged && hmrStartFile) {
     const deadline = Date.now() + 75_000;

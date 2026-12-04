@@ -27,6 +27,7 @@ export const normalizeTargetArchitecture = (value, source = 'target architecture
   return ARCHITECTURES[normalized];
 };
 
+/** @param {string[]} [args] */
 export const readElectronBuilderArchitecture = (args = []) => {
   const requested = [];
   for (let index = 0; index < args.length; index += 1) {
@@ -44,6 +45,13 @@ export const readElectronBuilderArchitecture = (args = []) => {
   return [...architectures][0];
 };
 
+/**
+ * @param {object} [options]
+ * @param {string} [options.platform]
+ * @param {string} [options.hostArchitecture]
+ * @param {NodeJS.ProcessEnv} [options.environment]
+ * @param {string[]} [options.builderArgs]
+ */
 export const resolveTargetArchitecture = ({
   platform = process.platform,
   hostArchitecture = process.arch,

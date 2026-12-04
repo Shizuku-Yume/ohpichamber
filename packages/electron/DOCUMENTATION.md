@@ -132,3 +132,19 @@ SSH projects open via editor URL handlers (`vscode://vscode-remote/ssh-remote+â€
 - `-i`, `-J`, or `-F` flags in the saved command are refused unless `~/.ssh/config` resolves identically; Remote-SSH uses the `~/.ssh/config` port for aliases mapped to another `HostName` (so saved `-p` overrides are refused for VS Code, while Zed accepts the link port).
 - Conflicting editor-side SSH config (Remote-SSH custom config path or Zed `ssh_connections` args) is outside app visibility.
 - Returns `instance-changed`, `unsupported`, `unresolved`, or `settings-mismatch` on refusal, reserving `launch-failed` for missing OS URL handlers.
+
+### Why the package type-checks outside the root `tsc -b` project graph
+
+The root `tsconfig.json` references the ui, web and sdk projects but not this package. Electron's `tsconfig.json` resolves `ohpichamber/*` imports into the web server's sources (`customConditions: ["ohpichamber-source"]` plus `paths` fallbacks) so `checkJs` can verify real call signatures; with the project inside the umbrella build graph, TypeScript 7.0 shares those server source files across project programs and their inference state leaks into `packages/web`'s own stricter project, producing hundreds of false `never`-inference errors in files electron never touches (`server/lib/git/service.ts`, `branch-restack.ts`, `binding-service.ts`). Root `type-check` covers this package through its own `bun run --cwd packages/electron type-check` step instead, where `scripts/check-types.mjs` runs `tsc` standalone over the package and fails only on diagnostics inside it (the mandated `noImplicitAny: false` disables evolving-array inference in the server sources the compiler pulls in, so their diagnostics are false positives here â€” the web package's own `type-check:server` owns them).
+
+### Why sign-in popups reissue their first navigation with the panel user agent
+
+A browser-panel popup already runs in the panel's session, but Electron applies the session user agent to a `window.open` window only on navigations the app starts (electron/electron#45897): the opener's own first navigation sends Electron's default agent and every later navigation in the popup inherits it. `browser-panel-popups.mjs` therefore cancels the first `will-navigate` before it sends anything and starts it again with the session user agent. A form posted into a new window keeps Electron's agent, because replaying that navigation would drop the form body; such POST navigations open in place instead.
+
+### Why the context menu resolves its target WebContents defensively
+
+When `electron-context-menu` opens on a `<webview>` or a `BrowserView`, its third callback argument is the guest `WebContents` rather than a `BrowserWindow`, and guests carry no `.webContents`. `context-menu-registration.mjs` unwraps the target with `resolveMenuWebContents` so history actions (undo/redo) land on the contents the user actually clicked.
+
+### Why the updater end-to-end fixture is a compile-time define
+
+`scripts/bundle-main.mjs` injects `__OHPICHAMBER_UPDATER_E2E_BUILD__` through esbuild's `define`; it is `true` only in the updater end-to-end fixture build (`OHPICHAMBER_UPDATER_E2E_BUILD=1`), where the embedded auto-updater reads the fixture feed instead of the production release feed. Declaring it in `electron-types.d.ts` keeps `checkJs` aware of the global without a runtime probe.

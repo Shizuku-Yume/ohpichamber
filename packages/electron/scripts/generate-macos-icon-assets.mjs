@@ -1,11 +1,12 @@
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const iconName = 'AppIcon';
 // scripts/brand runs this for the release icons; an argument selects another icon set.
-const iconsDir = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, '..', 'resources', 'icons');
+const iconsDir = process.argv[2] ? path.resolve(process.argv[2]) : fileURLToPath(new URL('../resources/icons', import.meta.url));
 const sourceIconPath = path.join(iconsDir, `${iconName}.icon`);
 const outputAssetsPath = path.join(iconsDir, 'Assets.car');
 const outputIcnsPath = path.join(iconsDir, 'icon.icns');

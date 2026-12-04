@@ -3,6 +3,12 @@ import { BrowserWindow } from 'electron';
 import { createIdleUpdateQueue } from './idle-update.mjs';
 import { countdownText, idleUpdateWindowHtml } from './idle-update-locales.mjs';
 
+/**
+ * @typedef {import('electron').BrowserWindow & {
+ *   __ocIdleUpdate?: boolean,
+ *   __ocRuntimeConfig?: { apiBaseUrl?: string, clientToken?: string, requestHeaders?: Record<string, string>, relayHostId?: string },
+ * }} DesktopWindow
+ */
 const asString = (value, fallback) => (Object.prototype.toString.call(value) === '[object String]' && value ? value : fallback);
 
 export const createDesktopIdleUpdate = ({
@@ -12,6 +18,7 @@ export const createDesktopIdleUpdate = ({
   install,
   locale,
 }) => {
+  /** @type {import('electron').BrowserWindow | null} */
   let idleUpdateWindow = null;
   let idleUpdateWindowSuppressClose = false;
 
@@ -57,7 +64,8 @@ export const createDesktopIdleUpdate = ({
 
   const openCountdown = (snapshot) => {
     if (!idleUpdateWindow || idleUpdateWindow.isDestroyed()) {
-      idleUpdateWindow = new BrowserWindow({
+      /** @type {DesktopWindow} */
+      const window = new BrowserWindow({
         width: 420,
         height: 230,
         show: false,
@@ -75,21 +83,22 @@ export const createDesktopIdleUpdate = ({
           sandbox: true,
         },
       });
-      idleUpdateWindow.__ocIdleUpdate = true;
-      idleUpdateWindow.setMenuBarVisibility(false);
-      idleUpdateWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-      idleUpdateWindow.webContents.on('will-navigate', (event, url) => {
+      idleUpdateWindow = window;
+      window.__ocIdleUpdate = true;
+      window.setMenuBarVisibility(false);
+      window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      window.webContents.on('will-navigate', (event, url) => {
         if (url.startsWith('data:')) return;
         event.preventDefault();
         if (url.startsWith('https://idle-update.invalid/cancel')) void controller.cancel();
       });
-      idleUpdateWindow.webContents.on('before-input-event', (event, input) => {
+      window.webContents.on('before-input-event', (event, input) => {
         if (input.type === 'keyDown' && input.key === 'Escape') {
           event.preventDefault();
           void controller.cancel();
         }
       });
-      idleUpdateWindow.on('close', (event) => {
+      window.on('close', (event) => {
         if (idleUpdateWindowSuppressClose) return;
         event.preventDefault();
         void controller.cancel();

@@ -92,6 +92,7 @@ export const registerGuestFrameNavigationGuard = (webContents, isAppOrigin, onBl
     try {
       host = new URL(details.url).host || host;
     } catch {
+      void 0;
     }
     onBlocked(host);
   });

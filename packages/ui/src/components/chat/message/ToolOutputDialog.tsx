@@ -967,13 +967,13 @@ const ToolOutputDialog: React.FC<ToolOutputDialogProps> = ({ popup, onOpenChange
                     </div>
                 </div>
                 <div className="flex-1 min-h-0 rounded-xl border border-border/30 bg-muted/10 overflow-hidden">
-                    <div className="tool-output-surface h-full max-h-[75vh] overflow-y-auto px-3 pr-4">
+                    <div className="h-full max-h-[75vh] overflow-y-auto px-3 pr-4">
                         {hasPopupInput ? (
                             <div className="border-b border-border/20 p-4">
                                 <div className="mb-2 typography-ui-label font-medium text-muted-foreground">
                                     {t('chat.toolOutputDialog.arguments')}
                                 </div>
-                                <div className="tool-input-surface bg-transparent rounded-xl border border-border/20">
+                                <div className="bg-transparent rounded-xl border border-border/20">
                                     <HighlightedCode
                                         language="json"
                                         code={argumentsText}

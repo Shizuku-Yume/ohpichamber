@@ -62,7 +62,7 @@ export const ToolScrollableSection: React.FC<ToolScrollableSectionProps> = ({
                 }
                 lastScrollTopRef.current = element.scrollTop;
             }}
-            className={cn('tool-output-surface p-2 rounded-xl min-w-0', className)}
+            className={cn('p-2 rounded-xl min-w-0', className)}
         >
             <div className="w-full min-w-0">
                 {children}

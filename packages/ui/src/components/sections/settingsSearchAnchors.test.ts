@@ -86,6 +86,15 @@ function collectAnchorsFromSources(sources: ReadonlyArray<{ readonly file: strin
       for (const id of literals) {
         anchors.push({ id, file });
       }
+      // A member read (`definition.settingsItem`) stamps the anchors of the
+      // row entries the receiver is bound to — nothing broader, so a read no
+      // binding selects stays a gap.
+      const member = expr.trim().match(/^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/);
+      if (member) {
+        for (const id of collectRenderedRowAnchors(source, member[1]!, member[2]!)) {
+          anchors.push({ id, file });
+        }
+      }
     }
     for (const match of source.matchAll(CONST_NAMESPACE)) {
       anchors.push({ id: `${match[1]}.`, file, namespace: true });
@@ -96,6 +105,175 @@ function collectAnchorsFromSources(sources: ReadonlyArray<{ readonly file: strin
     }
   }
   return anchors;
+}
+
+// --- member-read resolution ---------------------------------------------------
+//
+// A row component fed a table entry (`<Row settingsItem={definition.settingsItem} />`)
+// hides its literal anchors from the attribute scan. The resolver below binds the
+// read to the entries the receiver can actually hold, using the same rule as
+// `collectRenderedRowAnchors` in `scripts/lib/upstream-gaps/audit-settings.mjs`:
+// iteration over the table, an index read, a keyed find, or a file-local lookup
+// factory called with a literal key — nothing else.
+
+/** Find the index of the closer matching the opener at `startIndex`. */
+function findMatchingDelimiter(source: string, startIndex: number, openChar: string, closeChar: string): number {
+  let depth = 0;
+  let index = startIndex;
+  while (index < source.length) {
+    const char = source[index]!;
+    if (char === "'" || char === '"' || char === '`') {
+      const quote = char;
+      index++;
+      while (index < source.length) {
+        if (source[index] === '\\') { index += 2; continue; }
+        if (source[index] === quote) { index++; break; }
+        if (quote === '`' && source[index] === '$' && source[index + 1] === '{') {
+          const endExpr = findMatchingDelimiter(source, index + 1, '{', '}');
+          index = endExpr + 1;
+          continue;
+        }
+        index++;
+      }
+      continue;
+    }
+    if (char === openChar) depth++;
+    else if (char === closeChar) {
+      depth--;
+      if (depth === 0) return index;
+    }
+    index++;
+  }
+  return -1;
+}
+
+/** Top-level entries of a bracketed body, split on `separators` outside every nested pair. */
+function splitTopLevelEntries(inner: string, separators: readonly string[]): Array<{ text: string }> {
+  const entries: Array<{ text: string }> = [];
+  let start = 0;
+  let brace = 0;
+  let paren = 0;
+  let bracket = 0;
+  let index = 0;
+  while (index < inner.length) {
+    const char = inner[index]!;
+    if (char === "'" || char === '"' || char === '`') {
+      const quote = char;
+      index++;
+      while (index < inner.length) {
+        if (inner[index] === '\\') { index += 2; continue; }
+        if (inner[index] === quote) { index++; break; }
+        if (quote === '`' && inner[index] === '$' && inner[index + 1] === '{') {
+          const endExpr = findMatchingDelimiter(inner, index + 1, '{', '}');
+          index = endExpr >= 0 ? endExpr + 1 : index + 2;
+          continue;
+        }
+        index++;
+      }
+      continue;
+    }
+    if (char === '{') brace++;
+    else if (char === '}') brace--;
+    else if (char === '(') paren++;
+    else if (char === ')') paren--;
+    else if (char === '[') bracket++;
+    else if (char === ']') bracket--;
+    else if (brace === 0 && paren === 0 && bracket === 0 && separators.includes(char)) {
+      const chunk = inner.slice(start, index);
+      if (chunk.trim()) entries.push({ text: chunk });
+      start = index + 1;
+    }
+    index++;
+  }
+  const tail = inner.slice(start);
+  if (tail.trim()) entries.push({ text: tail });
+  return entries;
+}
+
+const ROW_IDENT = '[A-Za-z_$][\\w$]*';
+
+/**
+ * The `property` values of the table entries a `receiver.property` read can
+ * reach, entry by entry: the table an iteration binds the receiver to, plus
+ * every `const receiver = EXPR` / `receiver={EXPR}` binding whose expression
+ * is an index read, a keyed find, a file-local lookup factory called with a
+ * literal key, or an iteration variable. A read that resolves to nothing
+ * yields no anchors — the gap stays reported.
+ */
+function collectRenderedRowAnchors(source: string, receiver: string, property: string): Set<string> {
+  const tables = new Map<string, string[]>();
+  for (const decl of source.matchAll(new RegExp(`\\bconst\\s+(${ROW_IDENT})\\s*(?::[^=\\n]+)?=\\s*\\[`, 'g'))) {
+    const bracket = decl.index! + decl[0].lastIndexOf('[');
+    const close = findMatchingDelimiter(source, bracket, '[', ']');
+    if (close <= bracket) continue;
+    const entries: string[] = [];
+    for (const entry of splitTopLevelEntries(source.slice(bracket + 1, close), [','])) {
+      const text = entry.text.trim();
+      if (!text.startsWith('{')) continue;
+      const end = findMatchingDelimiter(text, 0, '{', '}');
+      if (end > 0) entries.push(text.slice(0, end + 1));
+    }
+    tables.set(decl[1]!, entries);
+  }
+  const valueOf = (entry: string, name: string): string | undefined =>
+    entry.match(new RegExp(`\\b${name}\\s*:\\s*(['"])([^'"]*)\\1`))?.[2];
+  const entriesWhere = (table: string, keyProp: string, value: string): string[] =>
+    (tables.get(table) ?? []).filter((entry) => valueOf(entry, keyProp) === value);
+
+  const factories = new Map<string, { table: string; keyProp: string }>();
+  for (const find of source.matchAll(new RegExp(`\\b(${ROW_IDENT})\\s*\\.\\s*find\\s*\\(\\s*\\(?\\s*(${ROW_IDENT})\\s*\\)?\\s*=>\\s*\\2\\s*\\.\\s*(${ROW_IDENT})\\s*===\\s*(${ROW_IDENT})\\s*\\)`, 'g'))) {
+    const [, table, , keyProp, param] = find;
+    if (!tables.has(table!)) continue;
+    const before = source.slice(0, find.index);
+    const heads = [...before.matchAll(new RegExp(`(?:\\bconst\\s+(${ROW_IDENT})\\s*=\\s*\\(\\s*${param}\\b|\\bfunction\\s+(${ROW_IDENT})\\s*\\(\\s*${param}\\b)`, 'g'))];
+    const head = heads.at(-1);
+    if (head) factories.set(head[1] ?? head[2]!, { table: table!, keyProp: keyProp! });
+  }
+
+  const iteratedTable = (variable: string): string | null => {
+    for (const iter of source.matchAll(new RegExp(`\\b(${ROW_IDENT})\\s*\\.\\s*(?:map|forEach|flatMap)\\s*\\(\\s*\\(?\\s*${variable}\\b`, 'g'))) {
+      if (tables.has(iter[1]!)) return iter[1]!;
+    }
+    for (const iter of source.matchAll(new RegExp(`\\bfor\\s*\\(\\s*(?:const|let)\\s+${variable}\\s+of\\s+(${ROW_IDENT})\\s*\\)`, 'g'))) {
+      if (tables.has(iter[1]!)) return iter[1]!;
+    }
+    return null;
+  };
+  const resolve = (expr: string): string[] => {
+    const text = expr.trim();
+    let match = text.match(new RegExp(`^(${ROW_IDENT})\\s*\\[\\s*(\\d+)\\s*\\]$`));
+    if (match && tables.has(match[1]!)) return tables.get(match[1]!)!.slice(Number(match[2]), Number(match[2]) + 1);
+    match = text.match(new RegExp(`^(${ROW_IDENT})\\s*\\.\\s*find\\s*\\(\\s*\\(?\\s*(${ROW_IDENT})\\s*\\)?\\s*=>\\s*\\2\\s*\\.\\s*(${ROW_IDENT})\\s*===\\s*(['"])([^'"]*)\\4\\s*\\)$`));
+    if (match) return entriesWhere(match[1]!, match[3]!, match[5]!);
+    match = text.match(new RegExp(`^(${ROW_IDENT})\\s*\\(\\s*(['"])([^'"]*)\\2\\s*\\)$`));
+    if (match && factories.has(match[1]!)) {
+      const { table, keyProp } = factories.get(match[1]!)!;
+      return entriesWhere(table, keyProp, match[3]!);
+    }
+    if (new RegExp(`^${ROW_IDENT}$`).test(text)) {
+      const table = iteratedTable(text);
+      if (table) return tables.get(table)!;
+    }
+    return [];
+  };
+
+  const reached: string[] = [];
+  const ownTable = iteratedTable(receiver);
+  if (ownTable) reached.push(...tables.get(ownTable)!);
+  for (const bind of source.matchAll(new RegExp(`\\b(?:const|let)\\s+${receiver}\\s*=\\s*([^;\\n]+)`, 'g'))) {
+    reached.push(...resolve(bind[1]!));
+  }
+  for (const attr of source.matchAll(new RegExp(`\\s${receiver}\\s*=\\s*\\{`, 'g'))) {
+    const open = attr.index! + attr[0].length - 1;
+    const close = findMatchingDelimiter(source, open, '{', '}');
+    if (close > open) reached.push(...resolve(source.slice(open + 1, close)));
+  }
+  const ids = new Set<string>();
+  for (const entry of reached) {
+    const value = valueOf(entry, property);
+    if (value && value.includes('.')) ids.add(value);
+  }
+  return ids;
 }
 
 function collectAnchors(): Anchor[] {
@@ -427,6 +605,23 @@ describe('settings search anchors', () => {
       ]);
       expect(findUnindexedAnchors(injected, SETTINGS_SEARCH_ITEMS)).toEqual([
         'probe.unindexed-anchor (agents/AgentsPage.tsx)',
+      ]);
+    });
+
+    test('a member-read anchor resolves through a lookup factory, but only for rows a binding selects', () => {
+      const source = [
+        'const ROWS = [',
+        "  { key: 'rendered', settingsItem: 'probe.rendered-row' },",
+        "  { key: 'orphan', settingsItem: 'probe.orphan-row' },",
+        '];',
+        'const rowFor = (key) => ROWS.find((row) => row.key === key);',
+        "const view = <Row settingsItem={definition.settingsItem} />;",
+        "const rendered = <Row definition={rowFor('rendered')} />;",
+      ].join('\n');
+      const injected = collectAnchorsFromSources([{ file: 'agents/AgentsPage.tsx', source }]);
+      expect(injected.map((anchor) => anchor.id)).toEqual(['probe.rendered-row']);
+      expect(findUnindexedAnchors(injected, SETTINGS_SEARCH_ITEMS)).toEqual([
+        'probe.rendered-row (agents/AgentsPage.tsx)',
       ]);
     });
 

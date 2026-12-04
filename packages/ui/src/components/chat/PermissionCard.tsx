@@ -92,7 +92,7 @@ export const PermissionRequestContent: React.FC<{ permission: ApprovalRequest }>
 
             {preview ? (
                 <div className="mb-2">
-                    <ScrollableOverlay outerClassName="max-h-[60vh]" className="tool-output-surface p-1 rounded-xl border border-edge-muted bg-transparent">
+                    <ScrollableOverlay outerClassName="max-h-[60vh]" className="p-1 rounded-xl border border-edge-muted bg-transparent">
                         <HighlightedCode
                             language={command ? 'bash' : 'json'}
                             code={preview}

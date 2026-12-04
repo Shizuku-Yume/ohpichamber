@@ -56,6 +56,8 @@ const MARKER_CLASSES = new Map([
   ['external-link', 'markdown link marker read by the prose link rules'],
   ['toaster', 'sonner container marker read by the toast rules'],
   ['change-scope__label', 'truncation probe measured by useToolbarFit through gitPanelHeaderFit clippedText'],
+  ['tool-input-surface', 'input preview block marker selected by the write row diff test'],
+  ['tool-input-text', 'plain-text tool input marker selected by the ToolPart tests'],
 ]);
 
 const isGroupOrPeer = (token) => /^(group|peer)(\/[\w./-]+)?$/.test(token);

@@ -15,7 +15,7 @@ Wired in `server/index.js` after the message queue, passed to `ohpichamber-contr
 
 `<data-dir>/dispatch-results.json` (`0o600`, atomic temp-write + rename, serialized write chain): `{ version: 1, entries: [{ id, parentSessionId, sessionId, dispatchedAt, afterIdleId?, messageId? }] }`.
 
-- `register` persists before resolving; failed writes drop the entry and propagate so the caller knows no result will arrive.
+- `register` persists before resolving; failed writes drop the entry and propagate so the caller knows no result will arrive. The fire-and-forget write that clears a deleted parent's entries inside `processCanonicalEvent` has no awaiting caller, so its failure is caught and logged rather than left as an unhandled rejection; because that clearing never reached the disk, the entries survive for a restart and are never reported durable.
 - Missing files load empty; non-JSON or missing `entries` arrays move aside to `dispatch-results.json.corrupt-<timestamp>`; failed reads hold writes off until a load succeeds; malformed individual entries are dropped alone.
 - Capped at `200` entries (oldest by `dispatchedAt` evicted with a warning). Timers, retry counts, and in-flight flags are memory-only; `start()` re-arms pending entries on startup.
 

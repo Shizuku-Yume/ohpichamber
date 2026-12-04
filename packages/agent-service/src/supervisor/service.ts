@@ -24,8 +24,7 @@ import type {
   SessionRecapListResponse, SubagentListResponse, SubagentTranscriptResponse, SubagentTreeCostResponse,
   SessionToolsCatalog,
 } from '@ohpichamber/agent-contract';
-import { HostStreamingPromptRequestSchema, WorkerBootstrapSchema, WorkerOperationSchema } from '../protocol.ts';
-import type { WorkerBootstrap, WorkerInfo } from '../protocol.ts';
+import { HostStreamingPromptRequestSchema, WorkerBootstrapSchema, WorkerOperationSchema, type WorkerBootstrap, type WorkerInfo } from '../protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import { RequestError, readBody, identity } from './service-http.ts';
 import { SessionRegistry, type NativeEntryResult, type SessionForkResult, type SessionList } from '../sessions/registry.ts';
@@ -33,6 +32,7 @@ import type { ApprovalPolicyCommit, ApprovalPolicyLoad } from '../interaction/ma
 import { SessionReferenceError } from '../sessions/references.ts';
 import { sessionSurfaceRoute } from '../sessions/routes.ts';
 import { WorkerOperationError, WorkerRegistry, type RegisteredWorkerInfo, type WorkerDiagnostic, type WorkerCapacityPolicy, type WorktreeLeaseAcquireResult } from './workers.ts';
+import { watchCallerStop } from './stop-escalation.ts';
 import { deliverSessionStream } from './event-stream.ts';
 import { CatalogCoordinator, CatalogCoordinatorError, type CatalogAdmission, type CatalogBootstrap } from './catalog.ts';
 import { WorkspaceCatalogs } from './workspaces.ts';
@@ -171,7 +171,7 @@ export class AgentService {
         onSubagent: (...args) => {
           void this.sessions.onSubagent(...args).catch(error => {
             this.options.onDiagnostic?.({ level: 'error', rootSessionId: args[0], workerGeneration: args[1], message: `Subagent lifecycle update failed; stopping the worker (${typeof error} ${error instanceof Error ? `${error.name}::${error.message}::${String(error.stack).slice(0, 300)}` : JSON.stringify(error)?.slice(0, 300) ?? String(error)})` });
-            void this.workers.stop(args[0]).catch(() => { });
+            watchCallerStop(this.workers.stop(args[0]), this.options.onDiagnostic, args[0], args[1], 'a subagent lifecycle failure');
           });
         },
       },
@@ -210,9 +210,7 @@ export class AgentService {
     this.sessions = new SessionRegistry(
       options.stateDirectory,
       this.workers,
-      options.approvalPolicyCommit,
-      options.approvalPolicyLoad,
-      options.permissionAuthority,
+      options.approvalPolicyCommit, options.approvalPolicyLoad, options.permissionAuthority,
       sessionIds => this.sessionWarming.clear(sessionIds),
       // A completed /btw branch rekeys the session inside its worker. The
       // catalog and warming owners live outside the registry, so they follow
@@ -221,6 +219,7 @@ export class AgentService {
         this.catalog.rekey(previousSessionId, sessionId);
         await this.sessionWarming.rekey(previousSessionId, sessionId);
       },
+      options.onDiagnostic,
     );
     this.webSearch = new WebSearchCoordinator(this.workspaceCatalogs, this.workers);
     this.workspaceRoutes = new WorkspaceRoutes(this.workspaceCatalogs, this.workers, this.catalog,
@@ -281,7 +280,7 @@ export class AgentService {
           const code = error instanceof WorkerOperationError || error instanceof CatalogCoordinatorError ? error.code : 'SERVICE_UNAVAILABLE';
           this.sessions.registrationFailed(bootstrap.rootSessionId, generation, cause);
           this.options.onDiagnostic?.({ level: 'error', rootSessionId: bootstrap.rootSessionId, workerGeneration: generation, message: `Catalog registration failed (${code}): ${cause}` });
-          await this.workers.stopGeneration(bootstrap.rootSessionId, generation).catch(() => { });
+          watchCallerStop(this.workers.stopGeneration(bootstrap.rootSessionId, generation), this.options.onDiagnostic, bootstrap.rootSessionId, generation, 'a catalog registration failure');
         });
         return result;
       } catch (error) {

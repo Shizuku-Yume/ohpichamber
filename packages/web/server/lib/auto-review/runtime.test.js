@@ -7,15 +7,14 @@ import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.
 import { createHostSessionState } from '../host/session-state.js';
 import { runtimeSession, turn, message, snapshot as snapshotFixture, history as historyFixture } from '../event-stream/canonical-test-fixtures.js';
 
+import { createAutoReviewRuntime, MAX_ROUNDS } from './runtime.js';
 import {
   FINAL_MARKER_CLEAN,
   FINAL_MARKER_DISPUTED,
   LOOP_RULES,
-  MAX_ROUNDS,
-  createAutoReviewRuntime,
   readDisputeSummary,
   readReviewVerdict,
-} from './runtime.js';
+} from './verdict.js';
 
 const ORIGINAL = 'ses_original';
 const REVIEW = 'ses_review';
@@ -379,6 +378,40 @@ describe('createAutoReviewRuntime', () => {
       type: 'ohpichamber:auto-review.updated',
       properties: { originalSessionID: ORIGINAL, directory: DIRECTORY, run: null },
     });
+  });
+
+  it('keeps a run whose removal did not persist, here and after a restart, and logs the failure', async () => {
+    const dataDir = await makeDataDir();
+    const warnings = [];
+    const realWarn = console.warn;
+    console.warn = (...args) => { warnings.push(args.map((part) => String(part)).join(' ')); };
+    try {
+      const { runtime, sessionService, broadcasts } = await createRuntime({ dataDir });
+      sessionService.sessions.get(ORIGINAL).runtimeStatus = 'running';
+      runtime.start();
+      await runtime.startRun(startInput());
+      expect(runtime.isRunning(ORIGINAL)).toBe(true);
+
+      // Fail only the removal write: the file on disk keeps the run.
+      const renameSpy = vi.spyOn(fs, 'rename').mockRejectedValueOnce(Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }));
+      await expect(runtime.removeRun(ORIGINAL)).rejects.toThrow();
+      expect(renameSpy).toHaveBeenCalled();
+      renameSpy.mockRestore();
+
+      // The caller's rejection is the failure surface: exactly one persist-failure warning fires anywhere, from nothing.
+      expect(warnings.filter((line) => line.includes('persist'))).toEqual([]);
+      // The removal never reached the disk, so the run is still here and neither memory nor the clients report it as removed.
+      expect(runtime.snapshot().runs.some((run) => run.originalSessionID === ORIGINAL)).toBe(true);
+      expect(broadcasts.at(-1).properties.run).toMatchObject({ originalSessionID: ORIGINAL });
+      runtime.stop();
+      await runtime.flush();
+
+      const restored = await createRuntime({ dataDir, sessionService });
+      await restored.runtime.load();
+      expect(restored.runtime.snapshot().runs.some((run) => run.originalSessionID === ORIGINAL)).toBe(true);
+    } finally {
+      console.warn = realWarn;
+    }
   });
 
   it('releases observation leases, unsubscribes hub listeners, and ignores events after stop()', async () => {

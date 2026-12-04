@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createEnvironmentStore, EnvironmentPatchError, EnvironmentStoreError } from './store.js';
 
@@ -99,6 +99,38 @@ describe('environment store', () => {
     const fresh = createEnvironmentStore({ filePath });
     expect(fresh.userVariables()).toEqual({ A: '1', C: '3' });
     expect(fresh.projectEntry('path_p').variables).toEqual({ B: '2' });
+  });
+
+  it('rejects a failed write to the caller, logs it once, and never reports undurable state as readable', async () => {
+    const logger = { warn: vi.fn() };
+    const store = createEnvironmentStore({ filePath, logger });
+    await store.updateUser({ variables: { KEEP: 'x' } });
+    fs.rmSync(filePath);
+    fs.mkdirSync(filePath);
+
+    await expect(store.updateUser({ variables: { LOST: 'y' } })).rejects.toThrow();
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(String(logger.warn.mock.calls[0][0])).toContain('environment.json');
+
+    expect(() => store.userVariables()).toThrow(EnvironmentStoreError);
+    expect(() => store.describeUser()).toThrow(EnvironmentStoreError);
+    await expect(store.updateUser({ variables: { LATER: 'z' } })).rejects.toBeInstanceOf(EnvironmentStoreError);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+
+    const fresh = createEnvironmentStore({ filePath: path.join(directory, 'other.json') });
+    expect(fresh.userVariables()).toEqual({});
+  });
+
+  it('keeps the original write rejection reaching every queued caller', async () => {
+    const store = createEnvironmentStore({ filePath });
+    await store.updateUser({ variables: { KEEP: 'x' } });
+    fs.rmSync(filePath);
+    fs.mkdirSync(filePath);
+
+    const failing = store.updateUser({ variables: { LOST: 'y' } });
+    const queued = store.updateUser({ variables: { QUEUED: 'z' } });
+    await expect(failing).rejects.toThrow();
+    await expect(queued).rejects.toBeInstanceOf(EnvironmentStoreError);
   });
 
   it('reads only own project entries for names inherited from Object', async () => {

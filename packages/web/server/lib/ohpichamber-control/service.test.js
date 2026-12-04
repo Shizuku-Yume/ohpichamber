@@ -8,7 +8,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { SessionJournal } from '../../../../agent-service/src/projection/journal.ts';
 import { createOhPiChamberControlService } from './service.js';
 import { registerOhPiChamberControlRoutes } from './routes.js';
-import { createPrWatchRuntime, parsePullRequestUrl } from '../pr-watch/runtime.js';
+import { createPrWatchRuntime } from '../pr-watch/runtime.js';
+import { parsePullRequestUrl } from '../pr-watch/wake-events.js';
 import { trackedItemKey } from '../tracked-items/items.js';
 import { createUploadStore } from '../browser-control/uploads.js';
 

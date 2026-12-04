@@ -797,7 +797,7 @@ describe('GET /api/source-control/github/references', () => {
     // A mixed-host request groups by host: the untrusted host's group drops (no
     // credential exists for it) while the github.com group still answers in
     // full — one failed group never erases another.
-    const ghe = serveGitHub(() => response({
+    serveGitHub(() => response({
       data: {
         a0: {
           pullRequest: {
@@ -1289,7 +1289,7 @@ describe('POST /api/source-control/github/auth/cli toggles a GitHub Enterprise i
       .expect(200)
       .expect((res) => expect(res.body).toEqual({ available: false, disabled: true }));
 
-    const { isGhCliDisabledForHost, isGhCliDisabled, setGhCliDisabled } = await import('../github/auth.js');
+    const { isGhCliDisabledForHost, setGhCliDisabled } = await import('../github/auth.js');
     expect(await isGhCliDisabledForHost('github.example.com')).toBe(true);
     setGhCliDisabled(false);
     expect(await isGhCliDisabledForHost('github.com')).toBe(false);
@@ -1521,8 +1521,7 @@ describe('POST /api/source-control/github/auth/token (GitHub Enterprise PAT)', (
   });
 
   it('trusts a host the user registered with a PAT even with no gh login and no environment', async () => {
-    const fetch = vi.fn(async (url, init) => {
-      const authorization = new Headers(init?.headers).get('authorization');
+    const fetch = vi.fn(async (url) => {
       if (String(url) === 'https://untrusted.example.com/api/v3/user') {
         return response({ id: 1, login: 'nobody' });
       }

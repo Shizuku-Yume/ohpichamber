@@ -551,11 +551,11 @@ describe('createWebSourceControlAPI', () => {
     runtimeFetchMock.mockResolvedValueOnce(Response.json({
       items: [{
         ...githubIdentity,
-        id: 'openchamber/openchamber#17',
+        id: 'ohpichamber/ohpichamber#17',
         number: 17,
         project: githubProject('ohpichamber', 'ohpichamber'),
         title: 'Migrate source control',
-        url: 'https://github.com/openchamber/openchamber/issues/17',
+        url: 'https://github.com/ohpichamber/ohpichamber/issues/17',
         state: 'open',
         author: { ...githubUser('7', 'octocat'), avatarUrl: 'https://avatars.example/7' },
         labels: [{ name: 'migration', color: '123456' }],
@@ -585,18 +585,18 @@ describe('createWebSourceControlAPI', () => {
       items: [{
         provider: 'github',
         instance: 'github.com',
-        id: 'openchamber/openchamber#17',
+        id: 'ohpichamber/ohpichamber#17',
         number: 17,
         project: {
           provider: 'github',
           instance: 'github.com',
-          id: 'openchamber/openchamber',
+          id: 'ohpichamber/ohpichamber',
           owner: 'ohpichamber',
           name: 'ohpichamber',
-          url: 'https://github.com/openchamber/openchamber',
+          url: 'https://github.com/ohpichamber/ohpichamber',
         },
         title: 'Migrate source control',
-        url: 'https://github.com/openchamber/openchamber/issues/17',
+        url: 'https://github.com/ohpichamber/ohpichamber/issues/17',
         state: 'open',
         author: {
           provider: 'github',
@@ -978,12 +978,12 @@ describe('createWebSourceControlAPI', () => {
       project: githubProject('ohpichamber', 'ohpichamber'),
       changeRequest: {
         ...githubIdentity,
-        id: 'openchamber/openchamber#4',
+        id: 'ohpichamber/ohpichamber#4',
         number: 4,
         project: githubProject('ohpichamber', 'ohpichamber'),
         title: 'Generic adapter',
         body: 'Body',
-        url: 'https://github.com/openchamber/openchamber/pull/4',
+        url: 'https://github.com/ohpichamber/ohpichamber/pull/4',
         state: 'open',
         draft: false,
         base: 'main',
@@ -1022,8 +1022,8 @@ describe('createWebSourceControlAPI', () => {
       }),
       headers: { Accept: 'application/json' },
     });
-    expect(result).toMatchObject({ identity: githubIdentity, fetchedAt: 42, diff: 'diff text', project: { id: 'openchamber/openchamber' } });
-    expect(result.changeRequest).toMatchObject({ id: 'openchamber/openchamber#4', headSha: 'abc', author: { id: '7', username: 'octocat' } });
+    expect(result).toMatchObject({ identity: githubIdentity, fetchedAt: 42, diff: 'diff text', project: { id: 'ohpichamber/ohpichamber' } });
+    expect(result.changeRequest).toMatchObject({ id: 'ohpichamber/ohpichamber#4', headSha: 'abc', author: { id: '7', username: 'octocat' } });
     expect(result.issueComments[0]).toMatchObject({ id: '10', author: { id: '9', username: 'reviewer' }, canUpdate: true, canDelete: false });
     expect(result.reviewComments[0]).toMatchObject({ id: '11', path: 'api.ts', line: 5, position: null });
     expect(result.files).toEqual([{ path: 'api.ts', status: 'modified', additions: 8, deletions: 2, changes: 10, patch: '@@' }]);
@@ -1094,8 +1094,8 @@ describe('createWebSourceControlAPI', () => {
       identity: githubIdentity,
       project: githubProject('ohpichamber', 'ohpichamber'),
       changeRequest: {
-        ...githubIdentity, id: 'openchamber/openchamber#4', number: 4, project: githubProject('ohpichamber', 'ohpichamber'),
-        title: 'Generic adapter', url: 'https://github.com/openchamber/openchamber/pull/4',
+        ...githubIdentity, id: 'ohpichamber/ohpichamber#4', number: 4, project: githubProject('ohpichamber', 'ohpichamber'),
+        title: 'Generic adapter', url: 'https://github.com/ohpichamber/ohpichamber/pull/4',
         state: 'open', draft: false, base: 'main', head: 'source-control',
       },
       issueComments: [],
@@ -1427,7 +1427,7 @@ describe('createWebSourceControlAPI', () => {
 
   it.each([
     ['a provider payload without a receipt', {
-      number: 5, title: 'Legacy response', url: 'https://github.com/openchamber/openchamber/pull/5',
+      number: 5, title: 'Legacy response', url: 'https://github.com/ohpichamber/ohpichamber/pull/5',
       state: 'open', draft: false, base: 'main', head: 'feature',
     }],
     ['an invalid actor', { ...mutationReceipt(), actor: { provider: 'github', instance: 'github.com', providerAccountId: '' } }],

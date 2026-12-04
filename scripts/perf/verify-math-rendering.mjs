@@ -7,12 +7,11 @@
  *   3. a screenshot of the rendered math is saved for visual review.
  *
  * Usage: node scripts/perf/verify-math-rendering.mjs --url http://127.0.0.1:5471 \
- *          --session <sessionId> --shot <path.png>
+ *          --shot <path.png>
  */
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { CdpClient, createPageTarget, launchChrome, reservePort, resolveChrome, wait } from './cdp.mjs';
 
@@ -22,7 +21,6 @@ function argValue(flag, fallback) {
   return idx === -1 ? fallback : args[idx + 1];
 }
 const URL = argValue('--url', 'http://127.0.0.1:5471');
-const SESSION = argValue('--session', 'c329c27d-e6e1-4cb1-bac8-136abd793065');
 const SHOT = argValue('--shot', '/tmp/math-render.png');
 
 const chrome = resolveChrome(null);
@@ -106,9 +104,9 @@ try {
   writeFileSync(SHOT, Buffer.from(shot.data, 'base64'));
   console.log('screenshot:', SHOT);
 
-  try { client.socket.close(); } catch { }
+  try { client.socket.close(); } catch { void 0; }
 } finally {
-  try { child.kill('SIGKILL'); } catch { }
+  try { child.kill('SIGKILL'); } catch { void 0; }
   rmSync(profile, { recursive: true, force: true });
 }
 

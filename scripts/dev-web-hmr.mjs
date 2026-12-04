@@ -59,11 +59,13 @@ function signalChild(child, signal) {
       return;
     }
   } catch {
+    void 0;
   }
 
   try {
     child.kill(signal);
   } catch {
+    void 0;
   }
 }
 

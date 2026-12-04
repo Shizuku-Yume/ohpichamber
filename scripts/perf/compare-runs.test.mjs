@@ -32,8 +32,8 @@ test("the primary metric gets a verdict from paired runs: better, WORSE, same or
     assert.match(verdict("same"), /\| 8 \| same \|$/)
     assert.match(verdict("faster"), /-50% \[-50% … -50%\] \| 8 \| better \|$/)
     assert.match(verdict("slower"), /\| 8 \| WORSE \|$/)
-    assert.match(verdict("spread"), /\| 8 \|  \|$/)
-    assert.match(verdict("few"), /\| 3 \|  \|$/)
+    assert.match(verdict("spread"), /\| 8 \| {2}\|$/)
+    assert.match(verdict("few"), /\| 3 \| {2}\|$/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -69,7 +69,7 @@ test("toggle runs pool measured toggles per type and drop a run that failed vali
     write("after", "toggle-1", run([17, 17, 18]))
     write("after", "toggle-2", run([90, 90, 90], { toggleValidity: { ok: false, failures: ["1 of 4 toggles invalid"] } }))
     const table = compareResultDirs(join(root, "before"), join(root, "after"))
-    assert.match(primaryRow(table, "panel-open worst frame ms"), /\| 32 \/ 34 \(3\) \| 17 \/ 18 \(3\) \| -46\.9% .* \| 1 \|  \|$/)
+    assert.match(primaryRow(table, "panel-open worst frame ms"), /\| 32 \/ 34 \(3\) \| 17 \/ 18 \(3\) \| -46\.9% .* \| 1 \| {2}\|$/)
     assert.match(table, /after: excluded 1 of 2 runs: toggle-2 \(toggle validity failed: 1 of 4 toggles invalid\)/)
     assert.match(row(table, "mounted messages (workload)"), /\| 40 \/ 40 \(1\) \| 40 \/ 40 \(1\) \|/)
   } finally {
@@ -104,7 +104,7 @@ test("secondaries read only after the primary has a verdict, and exact counts al
     assert.match(row(moved, "tasks/s"), /\| better \|$/)
     assert.match(row(moved, "requests"), /-75% exact \| 8 \| better \|$/)
     const unmoved = compareResultDirs(join(root, "before"), join(root, "unmoved"))
-    assert.match(row(unmoved, "tasks/s"), /\| 8 \|  \|$/)
+    assert.match(row(unmoved, "tasks/s"), /\| 8 \| {2}\|$/)
     assert.match(row(unmoved, "requests"), /\| better \|$/)
   } finally {
     rmSync(root, { recursive: true, force: true })

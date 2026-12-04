@@ -80,4 +80,4 @@ Limits: 20 items per session, 50 sessions, 200,000 characters of content/text pe
 
 ## Tests
 
-`runtime.test.js` and `sqlite-store.test.js` cover delivery, idleness gates, retries, leases, `take` atomicity, claim/take races, revisions, and legacy conversion.
+`runtime.test.js` and `sqlite-store.test.ts` cover delivery, idleness gates, retries, leases, `take` atomicity, claim/take races, revisions, and legacy conversion.

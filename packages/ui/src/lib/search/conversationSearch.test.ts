@@ -14,7 +14,7 @@ test('matches title abbreviations by subsequence and returns title ranges', () =
 
 test('requires every token across title and metadata fields', () => {
   const results = rankConversationMetadata([
-    { sessionId: 'ses_mixed', title: 'Token refresh', projectLabel: 'OhPiChamber', worktreeLabel: null, directory: null, archived: false },
+    { sessionId: 'ses_mixed', title: 'Token refresh', projectLabel: 'openchamber', worktreeLabel: null, directory: null, archived: false },
     { sessionId: 'ses_title', title: 'Token Open refresh', projectLabel: null, worktreeLabel: null, directory: null, archived: false },
     { sessionId: 'ses_partial', title: 'Token refresh', projectLabel: 'Other project', worktreeLabel: null, directory: null, archived: false },
   ], 'token open');
@@ -24,7 +24,7 @@ test('requires every token across title and metadata fields', () => {
 
 test('ranks title matches first and keeps title ranges for metadata matches', () => {
   const results = rankConversationMetadata([
-    { sessionId: 'ses_metadata', title: 'Token refresh', projectLabel: 'OhPiChamber', worktreeLabel: null, directory: null, archived: false },
+    { sessionId: 'ses_metadata', title: 'Token refresh', projectLabel: 'openchamber', worktreeLabel: null, directory: null, archived: false },
     { sessionId: 'ses_title', title: 'Open Token', projectLabel: null, worktreeLabel: null, directory: null, archived: false },
   ], 'open');
   expect(results.map((match) => match.sessionId)).toEqual(['ses_title', 'ses_metadata']);

@@ -580,7 +580,6 @@ class Page {
 
 const MAIN_PROMPT = DESIGN_SESSIONS[0].turns[0].prompt
 const FIX_PROMPT = DESIGN_SESSIONS[0].turns[1].prompt
-const MAIN_TITLE = DESIGN_SESSIONS[0].title
 
 /** Opens the app at `query` and waits until the sidebar lists the seeded sessions. */
 const openApp = async (page, ctx, query = "") => {

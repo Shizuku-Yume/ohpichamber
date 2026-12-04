@@ -219,7 +219,7 @@ describe('Host native session control saga', () => {
     expect(native.calls.length).toBe(before);
   });
   it('retains an uncertain fork admission across Host restart', async () => {
-    const { owner, root, store, source, native, makeService } = await fixture();
+    const { owner, root, source, native, makeService } = await fixture();
     native.failPath = '/internal/sessions/public-root/fork';
     await expect(makeService().fork('public-root', { mode: 'selected', messageId: 'message-7' })).rejects.toMatchObject({ code: 'COMMAND_IN_FLIGHT', retryable: false });
     await expect(makeService().fork('public-root', { mode: 'selected', messageId: 'message-7' })).rejects.toMatchObject({ code: 'COMMAND_IN_FLIGHT' });

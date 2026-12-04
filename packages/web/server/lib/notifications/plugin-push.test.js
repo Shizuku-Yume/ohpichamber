@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNotificationTriggerRuntime } from './runtime.js';
 import { createNotificationTemplateRuntime } from './template-runtime.js';
 import { prepareNotificationLastMessage } from './message.js';
-import { message, runtimeSession, scope, snapshot, turn } from '../event-stream/canonical-test-fixtures.js';
+import { runtimeSession, scope, snapshot } from '../event-stream/canonical-test-fixtures.js';
 
 const disposers = [];
 afterEach(() => { for (const stop of disposers.splice(0)) stop(); vi.useRealTimers(); vi.unstubAllEnvs?.(); });

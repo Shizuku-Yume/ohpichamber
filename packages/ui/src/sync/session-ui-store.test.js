@@ -35,7 +35,7 @@ const originalDirectory = useDirectoryStore.getState();
 let manager;
 let testDeps;
 let releaseActionDeps;
-let restorers = [];
+const restorers = [];
 let resolvedDirectories = [];
 let runCalls = [];
 let runtimeNumber = 0;
@@ -1624,7 +1624,7 @@ describe('armed canonical goal submission', () => {
     const session = hostSession('session-a'); useGlobalSessionsStore.getState().upsertSession(session);
     const gate = deferred(); const started = deferred(); const key = getRuntimeKey(); const base = getRuntimeApiBaseUrl();
     const patch = stub(canonicalClient, 'patchSessionMetadata', async () => { throw new Error('unexpected patch'); });
-    const createGoal = stub(canonicalClient, 'goal', async (sessionId, input) => {
+    stub(canonicalClient, 'goal', async (sessionId, input) => {
       started.resolve();
       await gate.promise;
       return { type: 'goal', mode: { kind: 'goal', status: 'active', objective: input.objective, tokenBudget: null, tokensUsed: 0 } };

@@ -55,7 +55,24 @@ describe('M0 disposable runner failure contract', () => {
       await writeFile(join(directory, 'package.json'), '{}');
       await writeFile(join(directory, 'bun.lock'), 'fixture-lock');
       await writeFile(join(directory, 'packages/coding-agent/package.json'), JSON.stringify({ name: '@oh-my-pi/pi-coding-agent', version: '0.0.0-mismatch' }));
-      await expect(identifySource(directory, { packageName: '@oh-my-pi/pi-coding-agent', packageVersion: '18.8.9', sourceFingerprint: 'not-a-valid-fingerprint', fingerprintFileCount: 3 })).rejects.toMatchObject({ code: 'SOURCE_IDENTITY_MISMATCH', status: 'unavailable' });
+      const identityFile = join(directory, 'source-identity.json');
+      await writeFile(identityFile, JSON.stringify({ packageName: '@oh-my-pi/pi-coding-agent', packageVersion: '18.8.9', sourceFingerprint: 'not-a-valid-fingerprint', fingerprintFileCount: 3 }));
+      await expect(identifySource(directory, identityFile)).rejects.toMatchObject({ code: 'SOURCE_IDENTITY_MISMATCH', status: 'unavailable' });
+    });
+  });
+
+  test('matching source fingerprint verifies the pinned revision', async () => {
+    await disposable(async directory => {
+      await mkdir(join(directory, 'packages/coding-agent'), { recursive: true });
+      const files = { 'package.json': '{}', 'bun.lock': 'fixture-lock', 'packages/coding-agent/package.json': JSON.stringify({ name: '@oh-my-pi/pi-coding-agent', version: '18.8.9' }) };
+      const hash = createHash('sha256');
+      for (const path of Object.keys(files).sort()) {
+        await writeFile(join(directory, path), files[path]);
+        hash.update(path).update('\0').update(createHash('sha256').update(files[path]).digest());
+      }
+      const identityFile = join(directory, 'source-identity.json');
+      await writeFile(identityFile, JSON.stringify({ packageName: '@oh-my-pi/pi-coding-agent', packageVersion: '18.8.9', sourceFingerprint: hash.digest('hex'), fingerprintFileCount: 3 }));
+      await expect(identifySource(directory, identityFile)).resolves.toMatchObject({ packageName: '@oh-my-pi/pi-coding-agent', packageVersion: '18.8.9', fingerprintMatched: true });
     });
   });
 

@@ -60,7 +60,7 @@ function literalColor(value: string): string {
 
 export function convertTheme(source: SourceTheme, mode: Mode): ThemeDefinition {
   const dark = mode === 'dark';
-  const tokens = new Map(Object.entries({
+  const tokens = new Map<string, string>(Object.entries({
     ...primitiveTokens,
     ...resolveThemeVariant(source[mode], dark),
     ...resolveThemeVariantV2(source[mode], dark),

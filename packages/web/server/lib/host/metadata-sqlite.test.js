@@ -76,7 +76,7 @@ describe('host metadata database permissions', () => {
 describe('host metadata schema versioning and migrations', () => {
   it('fresh database gets the current user_version and creates all tables', () => {
     const root = makeRoot();
-    const { db, filePath } = openHostMetadataDatabase({ dataDir: root });
+    const { db } = openHostMetadataDatabase({ dataDir: root });
     try {
       const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
       expect(version).toBe(CURRENT_HOST_METADATA_VERSION);

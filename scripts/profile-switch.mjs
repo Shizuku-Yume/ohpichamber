@@ -522,7 +522,7 @@ const main = async () => {
       if (expanded > 0) await wait(3000)
     }
 
-    let loaded = client.once("Page.loadEventFired", 60_000)
+    const loaded = client.once("Page.loadEventFired", 60_000)
     await client.send("Page.navigate", { url: options.url })
     await loaded
     await expandProjects(client)

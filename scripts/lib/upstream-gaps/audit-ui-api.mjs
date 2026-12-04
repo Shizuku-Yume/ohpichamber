@@ -238,7 +238,7 @@ for (const file of activeServerFiles.filter(isMountedFile)) {
     }
     regexLit = regexLit.slice(0, ri + 1);
 
-    let p = regexLit.slice(1, -1).replace(/^\^/, '').replace(/\$$/, '').replace(/\\\//g, '/');
+    const p = regexLit.slice(1, -1).replace(/^\^/, '').replace(/\$$/, '').replace(/\\\//g, '/');
     const variants = [];
     const optGroup = /\(\?:([^)]+)\)\?/.exec(p);
     if (optGroup) {

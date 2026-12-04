@@ -295,9 +295,8 @@ describe('turn-failed', () => {
     const h = harness({
       catalog: [reader()],
       sessions: { ses_1: snap('ses_1', { title: 'Child', parentId: 'ses_parent' }) },
+      reads: { reply: async () => { replyReads += 1; return 'Done.'; } },
     });
-    const originalFetch = h.runtime;
-    void originalFetch;
     h.runtime.processCanonicalEvent(runStarted());
     h.runtime.processCanonicalEvent(runFailed());
     await settle();
@@ -1294,7 +1293,7 @@ describe('run-observation dispatch boundary', () => {
     const listeners = [];
     const hub = {
       subscribeEvent: (listener) => { listeners.push(listener); return () => { }; },
-      retainSession: async (sessionId, key) => ({ release: async () => { } }),
+      retainSession: async () => ({ release: async () => { } }),
       releaseSession: async () => { },
       cursor: () => 'cursor_1',
     };
@@ -1593,7 +1592,7 @@ describe('authoritative idle clears stale busy', () => {
     const releaseCalls = [];
     const hub = {
       subscribeEvent: () => () => { },
-      retainSession: async (sessionId, key) => {
+      retainSession: async (sessionId) => {
         retainCalls.push(sessionId);
         return { release: async () => { releaseCalls.push(sessionId); } };
       },
@@ -1691,7 +1690,7 @@ describe('authoritative idle clears stale busy', () => {
     const h = harness({
       sessions: { ses_1: running },
       reads: {
-        open: async (id) => {
+        open: async () => {
           if (failReads) throw new Error('read timeout');
           return running;
         },
@@ -1768,7 +1767,7 @@ describe('lease release when the snapshot goes idle', () => {
     const releaseCalls = [];
     const hub = {
       subscribeEvent: () => () => { },
-      retainSession: async (sessionId, key) => {
+      retainSession: async (sessionId) => {
         retainCalls.push(sessionId);
         return { release: async () => { releaseCalls.push(sessionId); } };
       },

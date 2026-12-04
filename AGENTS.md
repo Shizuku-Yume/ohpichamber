@@ -178,6 +178,6 @@ Module documents own styling and Settings composition/search; the optional autho
 - Prefer focused tests and package-scoped type-check/lint for executable source changes; use workspace-wide checks for cross-workspace contracts, tooling, dependencies, or shared generated assets.
 - Run `bun run dead-code` when source files are added/deleted/renamed or exports, types, entrypoints, or import shape change; inspect its non-blocking report.
 - Run `bunx oxlint <changed-paths>` on TypeScript/JavaScript files you created or substantially rewrote (`anti-slop` rejects unjustified type assertions, `unknown`/`object`/`Record<string, unknown>` contracts, ad hoc `typeof` narrowing, and module mocking). Fix findings in code you authored; do not mass-fix pre-existing findings or silence rules.
-- Static TS/lint checks do not cover server/CLI JS, Electron helpers, or native behavior; run focused tests, syntax checks, builds, or runtime validation for the touched surface.
+- Static TS checks do not cover the `.js` server/CLI entries, Electron helpers, or native behavior; lint covers their syntax and correctness rules but not their runtime behavior. Run focused tests, syntax checks, builds, or runtime validation for the touched surface.
 - For docs-only or isolated config changes, run the narrowest relevant validation.
 - Report exactly what was and was not validated. Static checks alone do not prove runtime, relay, performance, or platform correctness.

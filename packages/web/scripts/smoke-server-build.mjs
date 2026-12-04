@@ -48,14 +48,13 @@ try {
   let ready = false;
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(fs.readFileSync(path.join(root, 'server.log'), 'utf8'));
-    try {
-      const response = await fetch(`http://localhost:${port}/health`, { signal: AbortSignal.timeout(1_000) });
-      const health = await response.json();
-      if (response.ok && health.status === 'ok') {
-        ready = true;
-        break;
-      }
-    } catch {}
+    const outcome = await fetch(`http://localhost:${port}/health`, { signal: AbortSignal.timeout(1_000) })
+      .then(async (response) => ({ response, health: await response.json().catch(() => null) }))
+      .catch(() => null);
+    if (outcome?.response.ok && outcome.health?.status === 'ok') {
+      ready = true;
+      break;
+    }
     await delay(100);
   }
   if (!ready) throw new Error(`Built Node entry did not answer:\n${fs.readFileSync(path.join(root, 'server.log'), 'utf8')}`);
@@ -119,7 +118,10 @@ try {
     try {
       process.kill(-child.pid, stopped ? 'SIGTERM' : 'SIGKILL');
     } catch (error) {
-      if (error.code !== 'ESRCH') throw error;
+      if (error.code !== 'ESRCH') {
+        console.error('Failed to kill the server process group:', error);
+        process.exitCode = 1;
+      }
     }
   } else if (!stopped) child.kill('SIGKILL');
   await exited;

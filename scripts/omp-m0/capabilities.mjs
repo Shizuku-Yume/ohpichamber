@@ -19,7 +19,7 @@ async function authProbe(context) {
   const dirs = await sourceImport(context, 'packages/utils/src/dirs.ts');
   const dbPath = dirs.getAgentDbPath(context.agentDir);
   check(dbPath === join(context.agentDir, 'agent.db'), 'AUTH_DATABASE_PATH_MISMATCH');
-  let storage = await AuthStorage.create(dbPath);
+  const storage = await AuthStorage.create(dbPath);
   let reopened;
   try {
     await storage.credentials.reload();

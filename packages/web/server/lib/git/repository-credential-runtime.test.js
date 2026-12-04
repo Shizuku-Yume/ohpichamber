@@ -1,10 +1,9 @@
 import fs from 'node:fs/promises';
-import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import express from 'express';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createGitRepositoryCredentialRuntime } from './repository-credential-runtime.js';
 import { createGitCredentialResolver, createHttpsCredentialReference } from './credential-resolver.js';
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';

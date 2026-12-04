@@ -4,7 +4,7 @@ import type { JsonValue } from '../../server/lib/shared/json-values.js';
 import type { RelayLegacySettings } from '../../server/lib/relay/key-store.js';
 import { createSettingsWriteQueue } from '../../server/lib/settings/settings-write-queue.js';
 
-export interface SettingsAccessorsDependencies {
+interface SettingsAccessorsDependencies {
   fsPromises: Pick<typeof FsPromises, 'readFile' | 'mkdir' | 'rename' | 'copyFile' | 'rm' | 'writeFile' | 'chmod'>;
   path: Pick<typeof Path, 'join' | 'dirname'>;
   dataDir: string;

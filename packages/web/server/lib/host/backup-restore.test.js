@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openHostMetadataDatabase, CURRENT_HOST_METADATA_VERSION } from './metadata-sqlite.js';
-import { openApprovalPolicyStore, CURRENT_APPROVAL_POLICY_SCHEMA_VERSION } from './approval-policy-store.js';
+import { openApprovalPolicyStore } from './approval-policy-store.js';
 import { createPromptQueueStore } from '../message-queue/sqlite-store.js';
 
 const roots = [];

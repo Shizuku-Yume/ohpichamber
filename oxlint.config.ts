@@ -9,6 +9,7 @@ import { defineConfig } from "oxlint";
 // React hooks and fast-refresh rules, the set this repository linted with
 // under ESLint.
 const TYPESCRIPT_FILES = ["**/*.ts", "**/*.tsx"];
+const LANGUAGE_FILES = ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"];
 
 export default defineConfig({
   plugins: ["eslint", "typescript", "react"],
@@ -23,6 +24,8 @@ export default defineConfig({
     "**/dist/**",
     "**/ios/**",
     "**/android/**",
+    // Bundles built from the TypeScript sources beside them; the sources are linted.
+    "packages/sdk/examples/**/*.js",
   ],
   rules: {
     // One grammar owns a model selector; this finds ad-hoc `/`/`:` splits and
@@ -37,7 +40,7 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: TYPESCRIPT_FILES,
+      files: LANGUAGE_FILES,
       rules: {
         "for-direction": "error",
         "no-async-promise-executor": "error",
@@ -87,6 +90,11 @@ export default defineConfig({
         "no-unused-vars": "error",
         "no-unused-expressions": "error",
         "no-array-constructor": "error",
+      },
+    },
+    {
+      files: TYPESCRIPT_FILES,
+      rules: {
         "typescript/ban-ts-comment": "error",
         "typescript/no-duplicate-enum-values": "error",
         "typescript/no-empty-object-type": "error",

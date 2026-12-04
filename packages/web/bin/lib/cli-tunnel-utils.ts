@@ -7,7 +7,7 @@ function isTtlCancelled(value: string | symbol): value is symbol {
   return clackIsCancel(value);
 }
 
-export interface TunnelReplayOptions {
+interface TunnelReplayOptions {
   port: number;
   provider: string;
   mode: string;

@@ -85,10 +85,10 @@ async function stopChild(child, identity, timeoutMs) {
     try {
       if (identity) terminateIdentity(identity, 'SIGKILL');
       else child.kill('SIGKILL');
-    } catch { try { child.kill('SIGKILL'); } catch {} }
+    } catch { try { child.kill('SIGKILL'); } catch { void 0; } }
   }
   const exit = await boundedExit(child, Math.min(timeoutMs, 2000));
-  if (exit.timedOut) { try { child.kill('SIGKILL'); } catch {} }
+  if (exit.timedOut) { try { child.kill('SIGKILL'); } catch { void 0; } }
   return { stopped: !exit.timedOut, code: exit.code, signal: exit.signal, timedOut: exit.timedOut === true };
 }
 

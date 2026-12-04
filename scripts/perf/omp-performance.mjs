@@ -253,7 +253,7 @@ const measureNewChatVariant = async (client, workspace, model, iterations, varia
                 firstDeltaTime = performance.now()
                 return
               }
-            } catch { }
+            } catch { continue }
           }
         }
       }
@@ -384,7 +384,7 @@ const measureStreamCadence = async (client, workspace, model) => {
             const parsed = JSON.parse(line.slice(6))
             onEventCallback?.(parsed)
             if (parsed.type === "turn.completed" || parsed.type === "run.completed") return
-          } catch { }
+          } catch { continue }
         }
       }
     }

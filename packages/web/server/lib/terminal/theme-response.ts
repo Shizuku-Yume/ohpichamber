@@ -1,3 +1,4 @@
+import { isString } from '../shared/guards.js';
 export type TerminalThemeMode = 'light' | 'dark';
 
 export interface TerminalThemeAppearance {
@@ -32,10 +33,9 @@ const CONTROL_SEQUENCES = [
   ...OSC_QUERIES.map(({ sequence }) => sequence),
 ];
 
-const isColorText = (value: unknown): value is string => typeof value === 'string';
 
 const parseColor = (value: TerminalThemeAppearance['foreground']) => {
-  if (!isColorText(value)) return null;
+  if (!isString(value)) return null;
   const hex = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)?.[1];
   if (hex) {
     const expanded = hex.length === 3 ? [...hex].map((part) => part + part).join('') : hex;

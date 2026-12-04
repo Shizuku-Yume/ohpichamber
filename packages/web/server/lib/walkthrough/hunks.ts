@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { isString } from '../shared/guards.js';
 
 export interface DiffHunk {
   id: string;
@@ -26,7 +27,6 @@ interface PendingHunk extends Omit<DiffHunk, 'id' | 'patch' | 'body'> {
   lines: string[];
 }
 
-const isPatchText = (value: unknown): value is string => typeof value === 'string';
 
 const FILE_HEADER = /^diff --git /;
 const HUNK_HEADER = /^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@(.*)$/;
@@ -49,7 +49,7 @@ const statusFromHeaderLines = (lines: string[]): DiffFile['status'] => {
 const isBinaryHeader = (lines: string[]) => lines.some((line) => line.startsWith('Binary files ') || line.startsWith('GIT binary patch'));
 
 export function parseDiffFiles(patch: string | undefined, scope = 'diff') {
-  const text = isPatchText(patch) ? patch : '';
+  const text = isString(patch) ? patch : '';
   if (!text.trim()) return { files: [] };
 
   const lines = text.split(/\r?\n/);

@@ -1,3 +1,4 @@
+import { isNonNullObject } from '@/lib/guards';
 export type BrowserNavStatus =
   | { readonly kind: 'idle' }
   | { readonly kind: 'loading'; readonly url: string }
@@ -81,20 +82,16 @@ export const annotationTargetCount = (payload: BrowserAnnotationPayload): number
   payload.elements.length + payload.regions.length + payload.strokes.length
 );
 
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  typeof value === 'object' && value !== null
-);
-
 const isFiniteNumber = (value: unknown): value is number => (
   typeof value === 'number' && Number.isFinite(value)
 );
 
 const isStringRecord = (value: unknown): value is Record<string, string> => (
-  isRecord(value) && Object.values(value).every((entry) => typeof entry === 'string')
+  isNonNullObject(value) && Object.values(value).every((entry) => typeof entry === 'string')
 );
 
 const isBrowserRect = (value: unknown): value is BrowserRect => (
-  isRecord(value)
+  isNonNullObject(value)
   && isFiniteNumber(value.x)
   && isFiniteNumber(value.y)
   && isFiniteNumber(value.width)
@@ -102,11 +99,11 @@ const isBrowserRect = (value: unknown): value is BrowserRect => (
 );
 
 const isBrowserPoint = (value: unknown): value is BrowserPoint => (
-  isRecord(value) && isFiniteNumber(value.x) && isFiniteNumber(value.y)
+  isNonNullObject(value) && isFiniteNumber(value.x) && isFiniteNumber(value.y)
 );
 
 const isAncestor = (value: unknown): value is BrowserElementAncestor => (
-  isRecord(value)
+  isNonNullObject(value)
   && typeof value.tag === 'string'
   && typeof value.selectorPart === 'string'
   && (value.id === undefined || typeof value.id === 'string')
@@ -114,7 +111,7 @@ const isAncestor = (value: unknown): value is BrowserElementAncestor => (
 );
 
 export const isBrowserElementTarget = (value: unknown): value is BrowserElementTarget => (
-  isRecord(value)
+  isNonNullObject(value)
   && typeof value.tag === 'string'
   && typeof value.text === 'string'
   && typeof value.selector === 'string'
@@ -128,15 +125,15 @@ export const isBrowserElementTarget = (value: unknown): value is BrowserElementT
 );
 
 const isAnnotationElement = (value: unknown): value is BrowserAnnotationElement => (
-  isRecord(value) && typeof value.id === 'string' && isBrowserElementTarget(value.element)
+  isNonNullObject(value) && typeof value.id === 'string' && isBrowserElementTarget(value.element)
 );
 
 const isAnnotationRegion = (value: unknown): value is BrowserAnnotationRegion => (
-  isRecord(value) && typeof value.id === 'string' && isBrowserRect(value.rect)
+  isNonNullObject(value) && typeof value.id === 'string' && isBrowserRect(value.rect)
 );
 
 const isAnnotationStroke = (value: unknown): value is BrowserAnnotationStroke => (
-  isRecord(value)
+  isNonNullObject(value)
   && typeof value.id === 'string'
   && isBrowserRect(value.bounds)
   && Array.isArray(value.points)
@@ -144,12 +141,12 @@ const isAnnotationStroke = (value: unknown): value is BrowserAnnotationStroke =>
 );
 
 export const isBrowserAnnotationPayload = (value: unknown): value is BrowserAnnotationPayload => (
-  isRecord(value)
+  isNonNullObject(value)
   && typeof value.id === 'string'
   && typeof value.pageUrl === 'string'
   && typeof value.pageTitle === 'string'
   && typeof value.comment === 'string'
-  && isRecord(value.viewport)
+  && isNonNullObject(value.viewport)
   && isFiniteNumber(value.viewport.width)
   && isFiniteNumber(value.viewport.height)
   && isFiniteNumber(value.devicePixelRatio)

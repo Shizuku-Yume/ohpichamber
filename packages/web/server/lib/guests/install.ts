@@ -28,7 +28,8 @@ import type { GuestPackage, JsonValue } from './contracts.js';
 import type { PublicGuest } from './catalog.js';
 import type { AddressLookup, PublicAddress } from './clone.js';
 import type { TcpNetConnectOpts } from 'node:net';
-import { isString } from './input-guards.js';
+import { isString } from '../shared/guards.js';
+
 
 type InstallOptions = { ohpichamberVersion?: string | undefined; replace?: boolean; folders?: readonly string[] | undefined };
 type GitInstallOptions = InstallOptions & {

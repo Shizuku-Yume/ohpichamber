@@ -4,7 +4,7 @@ import { whileReachable } from '../directory-reachability/while-reachable.js';
 import { DIRECTORY_UNREACHABLE } from '../directory-reachability/index.js';
 import { readProjects } from './project-batch.js';
 import { registerGitRangeRoutes } from './range-routes.js';
-import { isBoolean, isPlainObject, isString } from '../shared/guards.js';
+import { isBoolean, isPlainObject, isString, isNonNullObject } from '../shared/guards.js';
 import { createGitRedactor, redactGitText } from './redaction.js';
 import { runAsUserAction } from '../environment/refresh-scope.js';
 import { isDiskPathRemoteUrl, redactRemoteUrl } from '../source-control/url-redaction.js';
@@ -93,13 +93,12 @@ const textOf = <Value>(value: Value) => (isString(value) ? value : undefined);
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 const isJsonScalar = (value: unknown): value is null | string | number | boolean => value === null
   || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
-const isJsonContainer = (value: unknown): value is object => typeof value === 'object' && value !== null;
 const isJsonValue = (value: unknown): value is JsonValue => {
   const pending: unknown[] = [value];
   while (pending.length) {
     const current = pending.pop();
     if (isJsonScalar(current)) continue;
-    if (!isJsonContainer(current)) return false;
+    if (!isNonNullObject(current)) return false;
     for (const item of Array.isArray(current) ? current : Object.values(current)) pending.push(item);
   }
   return true;
@@ -1916,7 +1915,7 @@ export function registerGitRoutes(app: Application, {
       ?? (isInteger(fields?.status) ? fields.status : isInteger(fields?.statusCode) ? fields.statusCode : 500);
     if (status === 500) console.error(`${fallback}:`, error);
     const body: ArchiveErrorBody = { error: messageOf(error) || fallback, code: fields?.code };
-    if (fields?.details && isJsonContainer(fields.details)) body.details = fields.details;
+    if (fields?.details && isNonNullObject(fields.details)) body.details = fields.details;
     res.status(status).json(body);
   };
 

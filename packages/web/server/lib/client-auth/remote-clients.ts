@@ -1,6 +1,7 @@
 import type { BearerRequest, ClientInput, ClientStore, CreatedClient, RemoteClient, StoreDependencies, StoredClient, StoredInput } from './contracts.js';
 import { hasRelayProvenance } from '../relay/provenance.js';
-import { hasChmod, isInputArray, isMissingFile, isStoreInput, isStoredInput, isString } from './inputs.js';
+import { hasChmod, isInputArray, isMissingFile, isStoreInput, isStoredInput } from './inputs.js';
+import { isString } from '../shared/guards.js';
 
 const STORE_VERSION = 1;
 const TOKEN_PREFIX = 'oc_client_';

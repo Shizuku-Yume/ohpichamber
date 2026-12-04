@@ -1,4 +1,5 @@
 import { gzipSync } from 'node:zlib';
+import { isString } from '../shared/guards.js';
 
 export type TerminalWsBinaryChunk = Uint8Array | ArrayBuffer;
 export type TerminalWsBinaryMessage = TerminalWsBinaryChunk | TerminalWsBinaryChunk[];
@@ -17,11 +18,10 @@ export const TERMINAL_WS_CONTROL_TAG_GZIP_JSON = 0x02;
 const TERMINAL_WS_GZIP_MIN_BYTES = 4 * 1024;
 export const TERMINAL_WS_MAX_PAYLOAD_BYTES = 64 * 1024;
 
-const isText = (value: unknown): value is string => typeof value === 'string';
 const isControlPayload = (value: TerminalWsJsonValue): value is TerminalWsJsonObject | TerminalWsJsonValue[] => value !== null && typeof value === 'object';
 
 export const parseRequestPathname = (requestUrl: string | null | undefined) => {
-  if (!isText(requestUrl) || requestUrl.length === 0) {
+  if (!isString(requestUrl) || requestUrl.length === 0) {
     return '';
   }
 
@@ -52,7 +52,7 @@ export const normalizeTerminalWsMessageToBuffer = (rawData: TerminalWsBinaryMess
 };
 
 export const normalizeTerminalWsMessageToText = (rawData: string | TerminalWsBinaryMessage) => {
-  if (isText(rawData)) {
+  if (isString(rawData)) {
     return rawData;
   }
 

@@ -1,9 +1,9 @@
 import type { TunnelProvider } from './contracts.js';
+import { isString } from '../shared/guards.js';
 
 const REQUIRED_PROVIDER_METHODS: (keyof Pick<TunnelProvider, 'start' | 'stop' | 'checkAvailability' | 'resolvePublicUrl'>)[] = ['start', 'stop', 'checkAvailability', 'resolvePublicUrl'];
 
 const isProviderMethod = (value: unknown): value is (...args: never[]) => void => typeof value === 'function';
-const isProviderId = (value: unknown): value is string => typeof value === 'string';
 
 export function createTunnelProviderRegistry(initialProviders: TunnelProvider[] = []) {
   const providers = new Map<string, TunnelProvider>();
@@ -13,7 +13,7 @@ export function createTunnelProviderRegistry(initialProviders: TunnelProvider[] 
     if (sealed) {
       throw new Error('Tunnel provider registry is sealed; no further registrations allowed');
     }
-    if (!provider || !isProviderId(provider.id) || provider.id.trim().length === 0) {
+    if (!provider || !isString(provider.id) || provider.id.trim().length === 0) {
       throw new Error('Tunnel provider must define a non-empty id');
     }
     for (const method of REQUIRED_PROVIDER_METHODS) {
@@ -30,7 +30,7 @@ export function createTunnelProviderRegistry(initialProviders: TunnelProvider[] 
   };
 
   const get = (providerId: string | undefined) => {
-    if (!isProviderId(providerId) || providerId.trim().length === 0) {
+    if (!isString(providerId) || providerId.trim().length === 0) {
       return null;
     }
     return providers.get(providerId.trim().toLowerCase()) ?? null;

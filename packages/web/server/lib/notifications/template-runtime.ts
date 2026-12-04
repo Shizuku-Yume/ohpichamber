@@ -3,7 +3,7 @@ import { GIT_LAUNCH_DIRECTORY, launchesFrom } from '../git/git-launch.js';
 import path from 'node:path';
 import { HistoryPageSchema, SessionSnapshotSchema } from '@ohpichamber/agent-contract';
 import type { CanonicalEvent, HistoryPage, SessionSnapshot } from '@ohpichamber/agent-contract';
-import { isString } from './inputs.js';
+import { isString } from '../shared/guards.js';
 
 const BODY_MAX_CHARS = 1000;
 

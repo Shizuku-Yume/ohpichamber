@@ -1,3 +1,4 @@
+import { isBoolean, isString } from '../shared/guards.js';
 
 export interface FormField {
   key: string;
@@ -17,13 +18,11 @@ export interface FormValues {
 }
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const isText = (value: unknown): value is string => typeof value === 'string';
-const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 
 const defaultOf = (field: FormField) => {
   switch (field.type) {
     case 'string':
-      return isText(field.default) && field.default.trim() ? field.default : undefined;
+      return isString(field.default) && field.default.trim() ? field.default : undefined;
     case 'number':
     case 'integer':
       return isFiniteNumber(field.default) ? field.default : undefined;
@@ -46,7 +45,7 @@ export const completeFormAnswer = (fields: readonly FormField[], values: FormVal
   const answer: FormValues = {};
   const formFields: readonly FormField[] = Array.isArray(fields) ? fields : [];
   for (const field of formFields) {
-    if (!field || !isText(field.key)) continue;
+    if (!field || !isString(field.key)) continue;
     const given = Object.hasOwn(values, field.key) ? values[field.key] : undefined;
     if (field.type === 'external') {
       if (given !== undefined) answer[field.key] = given;

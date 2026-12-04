@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer } from 'ws';
 import { isOpaqueOriginRequest, isPasswordlessSocketOriginAllowed } from '../security/request-security.js';
 import type { DevTunnelRuntimeOptions } from './contracts.js';
+import { isString } from '../shared/guards.js';
 
 const DEV_TUNNEL_WS_PATH = '/api/dev-tunnel';
 const MAX_CONCURRENT_SOCKETS = 64;
@@ -11,7 +12,6 @@ const CONNECT_TIMEOUT_MS = 5_000;
 const LOOPBACK_HOSTS = ['127.0.0.1', '::1'];
 const MAX_PENDING_BYTES = 256 * 1024;
 
-const isOriginHeader = (value: unknown): value is string => typeof value === 'string';
 const hasErrorMessage = (value: unknown): value is { message?: unknown } => value != null;
 
 const parseRequestedPort = (url: string | undefined) => {
@@ -168,7 +168,7 @@ export function createDevTunnelRuntime({
             refuse(401, 'UI authentication required');
             return;
           }
-          const hasOrigin = isOriginHeader(req.headers?.origin) && req.headers.origin.trim() !== '';
+          const hasOrigin = isString(req.headers?.origin) && req.headers.origin.trim() !== '';
           if (hasOrigin) {
             if (!await isRequestOriginAllowed(req)) {
               refuse(403, 'Invalid origin');

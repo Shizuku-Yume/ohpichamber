@@ -1,4 +1,5 @@
 import type { JsonValue } from '../shared/json-values.js';
+import { isString } from '../shared/guards.js';
 
 const GITHUB_HOST = 'github.com';
 
@@ -22,7 +23,6 @@ interface InvalidSource {
   error: { kind: 'invalidSource'; message: string };
 }
 
-const isSourceString = (value: unknown): value is string => typeof value === 'string';
 
 function normalizeGitOwnerRepo(owner: string | null | undefined, repo: string | null | undefined) {
   const normalizedOwner = String(owner || '').trim();
@@ -46,7 +46,7 @@ function splitSourceRef(source: string) {
 export function parseSkillRepoSource(input?: JsonValue, options: SourceOptions = {}): (ParsedSourceBase & { ref: string | null }) | InvalidSource {
   const parsed = parseSkillRepoBase(input, options);
   if (!parsed.ok) return parsed;
-  const { ref } = splitSourceRef(isSourceString(input) ? input.trim() : '');
+  const { ref } = splitSourceRef(isString(input) ? input.trim() : '');
   if (ref !== null && !GIT_REF_PATTERN.test(ref)) {
     return { ok: false, error: { kind: 'invalidSource', message: `Invalid branch or tag "${ref}"` } };
   }
@@ -54,11 +54,11 @@ export function parseSkillRepoSource(input?: JsonValue, options: SourceOptions =
 }
 
 function parseSkillRepoBase(input: JsonValue | undefined, options: SourceOptions): ParsedSourceBase | InvalidSource {
-  const raw = splitSourceRef(isSourceString(input) ? input.trim() : '').base;
+  const raw = splitSourceRef(isString(input) ? input.trim() : '').base;
   if (!raw) {
     return { ok: false, error: { kind: 'invalidSource', message: 'Repository source is required' } };
   }
-  const explicitSubpath = isSourceString(options.subpath) && options.subpath.trim() ? options.subpath.trim() : null;
+  const explicitSubpath = isString(options.subpath) && options.subpath.trim() ? options.subpath.trim() : null;
 
   const urlFormat = raw.startsWith('https://') ? 'https' : raw.startsWith('git@') ? 'ssh' : 'shorthand';
   const sshPath = raw.split('@')[1] ?? '';

@@ -13,7 +13,7 @@ import { buildTerminalShellLaunch, createTerminalShellResolver, normalizeTermina
 import { stripAppImageArgv0Leak, stripAppImageLauncherEnv, resolvePosixPtyLaunch } from '../inherited-env.js';
 import { shutdownTerminalProcesses } from './shutdown.js';
 import { bunVersionRunsBunPty } from './bun-pty-support.js';
-import { isString as isText } from '../shared/object-guards.js';
+import { isString as isText, isBoolean, isStrictString } from '../shared/guards.js';
 import type { Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Stats } from 'node:fs';
@@ -219,8 +219,6 @@ const MAX_PURPOSE_ID_CHARS = 128;
 const OBJECT_TAG = '[object Object]';
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 const validateSize = (value: unknown, max: number): value is number => isInteger(value) && value >= 1 && value <= max;
-const isString = (value: unknown): value is string => String(value) === value;
-const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 const hasRequestFields = (value: unknown): value is TerminalRequestFields => value != null;
 const hasErrorFields = (value: unknown): value is { message?: unknown; code?: unknown } => value != null;
 type DecodedFrame = TerminalWsJsonObject | TerminalWsJsonValue[];
@@ -234,7 +232,7 @@ const normalizeCreateMode = ({ mode, command }: Pick<TerminalRequestFields, 'mod
     if (command != null) throw new Error('Interactive terminal create does not accept a command');
     return { mode: INTERACTIVE_TERMINAL_MODE, command: null };
   }
-  if (!isString(command) || !command.trim()) throw new Error('Terminal command is required');
+  if (!isStrictString(command) || !command.trim()) throw new Error('Terminal command is required');
   const trimmedCommand = command.trim();
   if (trimmedCommand.length > MAX_INPUT_CHARS) throw new Error('Terminal command exceeds the input limit');
   return { mode: COMMAND_TERMINAL_MODE, command: trimmedCommand };
@@ -253,10 +251,10 @@ const normalizeTerminalPurpose = ({ purpose: value }: Pick<TerminalRequestFields
   const actionIdError = 'Terminal project action id is required';
   const executionIdError = 'Terminal execution id is required';
   const rawActionId = value.actionId;
-  if (!isString(rawActionId)) throw new Error(actionIdError);
+  if (!isStrictString(rawActionId)) throw new Error(actionIdError);
   const actionId = normalizePurposeId(rawActionId, actionIdError);
   const rawExecutionId = value.executionId;
-  if (!isString(rawExecutionId)) throw new Error(executionIdError);
+  if (!isStrictString(rawExecutionId)) throw new Error(executionIdError);
   const executionId = normalizePurposeId(rawExecutionId, executionIdError);
   return agentSessionId ? { type: 'project-action', actionId, executionId, agentSessionId } : { type: 'project-action', actionId, executionId };
 };

@@ -8,6 +8,7 @@ import {
   toNumber,
   formatMoney,
 } from '../utils/index.js';
+import { isString } from '../../shared/guards.js';
 
 interface DeepSeekFields {
   key?: unknown;
@@ -20,7 +21,6 @@ interface DeepSeekFields {
 const hasFields = (value: unknown): value is DeepSeekFields => value !== null && value !== undefined;
 const asFields = z.custom<DeepSeekFields | null>(hasFields).catch(null).parse;
 const isNumber = (value: unknown): value is number => typeof value === 'number';
-const isString = (value: unknown): value is string => typeof value === 'string';
 
 export const providerId = 'deepseek';
 export const providerName = 'DeepSeek';

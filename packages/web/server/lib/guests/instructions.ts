@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { hasErrorCode, hasErrorMessage, isString, isJsonObject, isJsonContainer } from './input-guards.js';
+import { hasErrorCode, hasErrorMessage, isJsonObject, isJsonContainer } from './input-guards.js';
+import { isString } from '../shared/guards.js';
 import type { JsonValue, JsonObject } from './contracts.js';
 
 type InstructionStore = JsonObject;

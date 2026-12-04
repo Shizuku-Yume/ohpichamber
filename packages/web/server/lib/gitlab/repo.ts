@@ -1,6 +1,7 @@
 import { getRemotes, getStatus } from '../git/index.js';
 import { sshHostReaches, sshRemoteUrlsReaching } from '../git/ssh-host-alias.js';
 import { normalizeGitLabInstance } from './instance.js';
+import { isString } from '../shared/guards.js';
 
 export interface GitLabRemote {
   name: string;
@@ -30,7 +31,6 @@ export interface GitLabProjectDependencies {
   sshHostReaches?: (host: string, hostname: string, user: string | null) => Promise<boolean>;
 }
 
-const isRemoteString = (value: unknown): value is string => typeof value === 'string';
 
 function normalizeProjectPath(value: string) {
   const path = value.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '');
@@ -48,7 +48,7 @@ const matchScpRemote = (value: string) => {
 };
 
 export function parseGitLabRemoteUrl(raw: string | null | undefined, instance: string, sshHosts: ReadonlySet<string> | null = null) {
-  if (!isRemoteString(raw) || !raw.trim()) return null;
+  if (!isString(raw) || !raw.trim()) return null;
   const origin = normalizeGitLabInstance(instance);
   const originUrl = new URL(origin);
   const expectedHost = originUrl.host.toLowerCase();
@@ -97,7 +97,7 @@ export function parseGitLabSshProjectPath(raw: string) {
 }
 
 function trackingRemoteName(tracking: string | null | undefined) {
-  if (!isRemoteString(tracking)) return '';
+  if (!isString(tracking)) return '';
   const separator = tracking.indexOf('/');
   return separator > 0 ? tracking.slice(0, separator) : '';
 }
@@ -109,7 +109,7 @@ export function rankGitLabRemotes(
 ) {
   const ranked: string[] = [];
   const add = (name: string | undefined) => {
-    if (!isRemoteString(name) || !name.trim() || ranked.includes(name.trim())) return;
+    if (!isString(name) || !name.trim() || ranked.includes(name.trim())) return;
     ranked.push(name.trim());
   };
   add(explicitRemote);

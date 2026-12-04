@@ -4,12 +4,9 @@ import { Icon } from '@/components/icon/Icon';
 import { cn } from '@/lib/utils';
 import { BlockLine } from './BlockLine';
 import { ChatExternalLink } from './ChatExternalLink';
+import { isRecord } from '@/lib/guards';
 
 const IDENTITY_KEYS = new Set(['id', 'identifier', 'title', 'name']);
-
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-    typeof value === 'object' && value !== null && !Array.isArray(value)
-);
 
 const formatKey = (key: string) => key
     .replace(/([A-Z])/g, ' $1')

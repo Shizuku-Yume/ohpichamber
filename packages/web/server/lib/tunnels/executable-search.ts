@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { isString } from '../shared/guards.js';
 
 export interface ExecutableSearchOptions {
   env?: NodeJS.ProcessEnv;
@@ -14,12 +15,11 @@ export interface ExecutableLookupOptions extends ExecutableSearchOptions {
   };
 }
 
-const isSearchValue = (value: unknown): value is string => typeof value === 'string';
 
 const getEnvValue = (env: NodeJS.ProcessEnv, keys: string[]) => {
   for (const key of keys) {
     const value = env?.[key];
-    if (isSearchValue(value) && value.trim().length > 0) {
+    if (isString(value) && value.trim().length > 0) {
       return value;
     }
   }

@@ -40,7 +40,6 @@ export interface MemoryDocument {
   entries: MemoryEntry[];
 }
 
-export const isMemoryText = (value: unknown): value is string => typeof value === 'string';
 
 export const isMemoryType = (value: unknown): value is MemoryType => (
   value === 'fact' || value === 'preference' || value === 'reference'

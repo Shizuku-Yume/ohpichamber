@@ -1,3 +1,4 @@
+import { isString } from './shared/guards.js';
 export interface RealpathCacheOptions {
   realpath?: ((value: string) => Promise<string>) | undefined;
   successTtlMs?: number;
@@ -14,7 +15,6 @@ interface CacheEntry {
   promise?: Promise<string>;
 }
 
-const isPathString = (value: unknown): value is string => typeof value === 'string';
 const isCallable = (value: unknown): value is (...args: never[]) => void => typeof value === 'function';
 
 export const createRealpathCache = ({
@@ -48,7 +48,7 @@ export const createRealpathCache = ({
   };
 
   const resolve = async (value: string) => {
-    if (!isPathString(value) || value.length === 0 || !resolveRealpath) {
+    if (!isString(value) || value.length === 0 || !resolveRealpath) {
       return value;
     }
 
@@ -75,7 +75,7 @@ export const createRealpathCache = ({
     const promise = Promise.resolve()
       .then(() => resolveRealpath(value))
       .then((resolved) => {
-        const next = isPathString(resolved) && resolved.length > 0 ? resolved : value;
+        const next = isString(resolved) && resolved.length > 0 ? resolved : value;
         remember(value, { value: next }, successTtlMs);
         return next;
       })

@@ -1,6 +1,3 @@
-export const isSourceControlObject = (value: unknown): value is object => typeof value === 'object'
-  && value !== null && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
-
 export const isSourceControlString = (value: unknown): value is string => Object.prototype.toString.call(value) === '[object String]';
 
 export const isSourceControlInteger = (value: unknown): value is number => Number.isSafeInteger(value);

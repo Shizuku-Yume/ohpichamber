@@ -67,6 +67,7 @@ import type {
   WorktreeLeaseControl, WorktreeArchiveCapturedOwner, WorktreeArchiveBoundOwner, WorktreeArchiveSessionService, RestoreFingerprint,
 } from './service-contracts.js';
 import type { ContributorProvenance } from './contributor-provenance-storage.js';
+import { isString, isNonNullObject } from '../shared/guards.js';
 export type { RepositoryGitPaths } from './service-contracts.js';
 
 const fsp = fs.promises;
@@ -134,7 +135,7 @@ const toCanonicalBootstrapStateKey = async (directory: string) => {
 };
 
 const createWorktreeBootstrapState = <ErrorValue, Hydration, ErrorCode>(status: string, phase: string, error: ErrorValue | null = null, hydration?: Hydration, errorCode?: ErrorCode) => {
-  const safeError = isPrimitiveString(error)
+  const safeError = isString(error)
     ? error.trim().replace(/[\0\r\n]+/g, ' ').replace(/\s+/g, ' ').slice(0, 4096)
     : '';
   const state: WorktreeBootstrapState = {
@@ -381,7 +382,7 @@ const listWindowsGitInstallCandidates = () => {
     process.env['ProgramFiles(x86)'],
     process.env.LocalAppData,
   ]
-    .map((value) => (isPrimitiveString(value) ? value.trim() : ''))
+    .map((value) => (isString(value) ? value.trim() : ''))
     .filter(Boolean);
 
   const candidates = [];
@@ -397,7 +398,7 @@ const listWindowsGitInstallCandidates = () => {
 
 const resolveExplicitGitBinary = () => {
   const explicit = [process.env.GIT_BINARY, process.env.OHPICHAMBER_GIT_BINARY]
-    .map((value) => (isPrimitiveString(value) ? value.trim() : ''))
+    .map((value) => (isString(value) ? value.trim() : ''))
     .filter(Boolean);
   for (const candidate of explicit) {
     const normalized = normalizeGitExecutableCandidate(candidate);
@@ -551,7 +552,7 @@ const createGit = async (directory: string, { stallTimeoutMs = 0, optionalLocks 
     unsafe.allowUnsafeCustomBinary = true;
   }
   const baseDir = normalizeDirectoryPath(directory);
-  if (!isPrimitiveString(baseDir) || !baseDir.trim()) {
+  if (!isString(baseDir) || !baseDir.trim()) {
     throw new Error('Git directory is required');
   }
   const options: GitFactoryOptions = {
@@ -568,7 +569,7 @@ const createGit = async (directory: string, { stallTimeoutMs = 0, optionalLocks 
 const createGitForGlobalConfig = async () => createGit(os.homedir());
 
 const normalizeDirectoryPath = <Value>(value: Value) => {
-  if (!isPrimitiveString(value)) {
+  if (!isString(value)) {
     return value;
   }
   const trimmed = value.trim();
@@ -589,7 +590,7 @@ const normalizeDirectoryPath = <Value>(value: Value) => {
 
 const normalizePath = <Value>(value: Value) => {
   const normalized = normalizeDirectoryPath(value);
-  if (!isPrimitiveString(normalized)) {
+  if (!isString(normalized)) {
     return normalized;
   }
   return normalized.replace(/\\/g, '/');
@@ -673,7 +674,7 @@ const resolveGitRepositoryRoot = async (directoryPath: string, git: SimpleGit) =
 
 const createRepositoryGitContext = async (directory: string, gitOptions: GitOptions = {}) => {
   const directoryPath = normalizeDirectoryPath(directory);
-  if (!isPrimitiveString(directoryPath) || !directoryPath.trim()) {
+  if (!isString(directoryPath) || !directoryPath.trim()) {
     throw new Error('Git directory is required');
   }
   const directoryGit = await createGit(directoryPath, gitOptions);
@@ -983,9 +984,7 @@ const hasErrorFields = (value: unknown): value is ErrorFields => value !== null 
 
 const errorField = <Failure>(value: Failure, key: keyof ErrorFields) => hasErrorFields(value) ? value[key] : undefined;
 
-const isPrimitiveString = (value: unknown): value is string => typeof value === 'string';
 
-const isObjectValue = (value: unknown): value is object => value !== null && typeof value === 'object';
 
 const isInteger = (value: unknown): value is number => Number.isInteger(value);
 
@@ -1006,9 +1005,9 @@ const parseGitErrorText = <Failure>(error: Failure) => {
   const rawStderr = errorField(error, 'stderr');
   const rawStdout = errorField(error, 'stdout');
   const rawMessage = errorField(error, 'message');
-  const stderr = isPrimitiveString(rawStderr) ? rawStderr : '';
-  const stdout = isPrimitiveString(rawStdout) ? rawStdout : '';
-  const message = isPrimitiveString(rawMessage) ? rawMessage : '';
+  const stderr = isString(rawStderr) ? rawStderr : '';
+  const stdout = isString(rawStdout) ? rawStdout : '';
+  const message = isString(rawMessage) ? rawMessage : '';
   const fallback = !message && error != null ? String(error) : '';
   const chunks = [stderr, stdout, message, fallback]
     .map((chunk) => String(chunk || '').trim())
@@ -1521,7 +1520,7 @@ const trimGitLines = (value: string) => String(value || '')
 
 const normalizeIntegratePath = <Value>(value: Value, fieldName: string) => {
   const target = value === undefined ? value : normalizeDirectoryPath(value);
-  if (!target || !isPrimitiveString(target)) {
+  if (!target || !isString(target)) {
     throw new Error(`${fieldName} is required`);
   }
   return path.resolve(target);
@@ -2335,7 +2334,7 @@ const warnedUnsupportedRoots = new Set<string>();
 
 export async function initializeRepository(directory: string) {
   const normalizedDirectory = normalizeDirectoryPath(directory);
-  if (!isPrimitiveString(normalizedDirectory) || !normalizedDirectory.trim()) {
+  if (!isString(normalizedDirectory) || !normalizedDirectory.trim()) {
     throw Object.assign(new Error('directory is required'), { statusCode: 400 });
   }
   const directoryPath = path.resolve(normalizedDirectory);
@@ -2523,7 +2522,7 @@ export async function setLocalIdentity(directory: string, profile: { userName: s
     await git.addConfig('user.name', profile.userName, false, 'local');
     await git.addConfig('user.email', profile.userEmail, false, 'local');
 
-    if (profile.signCommits === true && isPrimitiveString(profile.signingKey) && profile.signingKey.trim()) {
+    if (profile.signCommits === true && isString(profile.signingKey) && profile.signingKey.trim()) {
       await git.addConfig('gpg.format', 'ssh', false, 'local');
       await git.addConfig('user.signingkey', profile.signingKey.trim(), false, 'local');
       await git.addConfig('commit.gpgsign', 'true', false, 'local');
@@ -2538,7 +2537,7 @@ export async function setLocalIdentity(directory: string, profile: { userName: s
 
 export async function configureRepositoryTransport(directory: string, { credentialHelper = null, sshCommand = null }: { credentialHelper?: string | null; sshCommand?: string | null } = {}) {
   const directoryPath = normalizeDirectoryPath(directory);
-  if (!isPrimitiveString(directoryPath) || !directoryPath.trim()) throw new Error('Git directory is required');
+  if (!isString(directoryPath) || !directoryPath.trim()) throw new Error('Git directory is required');
   const config = (args: string[]) => runGitCommand(directoryPath, ['config', '--local', ...args]);
   const ourHelper = (value: string) => value.startsWith('!') && /git-credential-ohpichamber/.test(value);
   const helpers = await config(['--get-all', 'credential.helper']);
@@ -2709,7 +2708,7 @@ const statusRefresh = createSerialRefresh<{ lightMode: boolean }, Awaited<Return
 
 export async function getStatus(directory: string, options: { mode?: string | undefined } = {}) {
   const normalizedDirectory = normalizeDirectoryPath(directory);
-  if (!isPrimitiveString(normalizedDirectory) || !normalizedDirectory.trim()) {
+  if (!isString(normalizedDirectory) || !normalizedDirectory.trim()) {
     throw new Error('directory is required');
   }
   const lightMode = options.mode === 'light';
@@ -2762,7 +2761,7 @@ export async function getPathsWithoutChanges(directory: string, paths: string[])
 
 export async function isAncestorOfHead(directory: string, sha: string) {
   const normalizedDirectory = normalizeDirectoryPath(directory);
-  const normalizedSha = isPrimitiveString(sha) ? sha.trim() : '';
+  const normalizedSha = isString(sha) ? sha.trim() : '';
   if (!normalizedDirectory || !/^[0-9a-f]{7,64}$/i.test(normalizedSha)) {
     return false;
   }
@@ -3118,7 +3117,7 @@ export async function getPathDiffs(directory: string, { paths: filePaths = [], s
         results[index] = { path: filePath, diff, submodule };
       } catch (error) {
         const errorCode = errorField(error, 'code');
-        const code = isPrimitiveString(errorCode) && GIT_PATH_ERROR_CODES.has(errorCode) ? errorCode : null;
+        const code = isString(errorCode) && GIT_PATH_ERROR_CODES.has(errorCode) ? errorCode : null;
         results[index] = { path: filePath, error: errorField(error, 'message') || 'Failed to get git diff', code };
       }
     }
@@ -3198,7 +3197,7 @@ export async function listUntrackedPaths(directory: string) {
 }
 
 export async function getUntrackedDiffs(directory: string, filePaths: string[] = [], { concurrency = 8, contextLines = 3 } = {}) {
-  const paths = (Array.isArray(filePaths) ? filePaths : []).filter((value) => isPrimitiveString(value) && value);
+  const paths = (Array.isArray(filePaths) ? filePaths : []).filter((value) => isString(value) && value);
   if (paths.length === 0) return [];
 
   const { directoryPath, directoryGit, repoRoot } = await createRepositoryGitContext(directory);
@@ -3284,8 +3283,8 @@ async function runWorkingTreeRangeDiff(context: RepositoryGitContext, baseRef: s
 
 export async function getRangeDiff(directory: string, { base, head, path: filePath, previousPath, contextLines = 3, includeWorkingTree = false }: RangeOptions = {}) {
   const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory);
-  const baseRef = isPrimitiveString(base) ? base.trim() : '';
-  const headRef = isPrimitiveString(head) ? head.trim() : '';
+  const baseRef = isString(base) ? base.trim() : '';
+  const headRef = isString(head) ? head.trim() : '';
   if (!baseRef || !headRef) {
     throw new Error('base and head are required');
   }
@@ -3515,8 +3514,8 @@ async function readBranchBase(git: SimpleGit, repoRoot: string, branchName: stri
 
 export async function getRangeFiles(directory: string, { base, head, includeWorkingTree = false }: RangeOptions = {}) {
   const { git, repoRoot } = await createRepositoryGitContext(directory);
-  const baseRef = isPrimitiveString(base) ? base.trim() : '';
-  const headRef = isPrimitiveString(head) ? head.trim() : '';
+  const baseRef = isString(base) ? base.trim() : '';
+  const headRef = isString(head) ? head.trim() : '';
   if (!baseRef || !headRef) {
     throw new Error('base and head are required');
   }
@@ -3586,7 +3585,7 @@ function getImageMimeType(filePath: string) {
     'bmp': 'image/bmp',
     'avif': 'image/avif',
   };
-  const isMimeExtension = (value: unknown): value is keyof typeof mimeMap => isPrimitiveString(value) && Object.hasOwn(mimeMap, value);
+  const isMimeExtension = (value: unknown): value is keyof typeof mimeMap => isString(value) && Object.hasOwn(mimeMap, value);
   return isMimeExtension(ext) ? mimeMap[ext] : 'application/octet-stream';
 }
 
@@ -3749,7 +3748,7 @@ export async function getFileDiff(directory: string, { path: filePath, staged = 
       }
     }
   } catch (error) {
-    if (error && isObjectValue(error) && errorField(error, 'code') === 'ENOENT') {
+    if (error && isNonNullObject(error) && errorField(error, 'code') === 'ENOENT') {
       modified = '';
     } else {
       console.error('Failed to read modified file contents for diff:', error);
@@ -3788,7 +3787,7 @@ export async function revertFile(directory: string, filePath: string, options: {
           await fsp.rm(absolutePath, { recursive: true, force: true });
           return;
         } catch (fsError) {
-          if (fsError && isObjectValue(fsError) && errorField(fsError, 'code') === 'ENOENT') {
+          if (fsError && isNonNullObject(fsError) && errorField(fsError, 'code') === 'ENOENT') {
             return;
           }
           console.error('Failed to remove untracked file during revert:', fsError);
@@ -3847,7 +3846,7 @@ const parsePatchPathToken = (line: string): string | null => {
 
     try {
       const parsed: unknown = JSON.parse(token);
-      if (isPrimitiveString(parsed)) return parsed;
+      if (isString(parsed)) return parsed;
       throw new TypeError('Invalid quoted patch path');
     } catch {
       return token.slice(1, token.endsWith('"') ? -1 : undefined);
@@ -3886,7 +3885,7 @@ export async function applyHunk(directory: string, filePath: string, options: { 
   if (!action || !HUNK_ACTION_FLAGS[action]) {
     throw new Error('Invalid hunk action');
   }
-  const patch = isPrimitiveString(options?.patch) ? options.patch : '';
+  const patch = isString(options?.patch) ? options.patch : '';
   if (!patch.trim()) {
     throw new Error('patch is required to apply a hunk');
   }
@@ -3993,7 +3992,7 @@ export async function countStashFiles<Refs>(directory: string, refs?: Refs) {
 
 export async function stashPush(directory: string, options: { message?: unknown; paths?: unknown } = {}) {
   const { git } = await createRepositoryGitContext(directory);
-  const message = isPrimitiveString(options.message) && options.message.trim()
+  const message = isString(options.message) && options.message.trim()
     ? options.message.trim()
     : `OhPiChamber stash ${new Date().toISOString()}`;
   const paths = Array.isArray(options.paths) ? options.paths : [];
@@ -4010,7 +4009,7 @@ export async function stashPush(directory: string, options: { message?: unknown;
 
 export async function stashApply(directory: string, options: { ref?: unknown } = {}) {
   const { git } = await createRepositoryGitContext(directory);
-  const ref = isPrimitiveString(options.ref) && options.ref.trim() ? options.ref.trim() : 'stash@{0}';
+  const ref = isString(options.ref) && options.ref.trim() ? options.ref.trim() : 'stash@{0}';
   await git.raw(['stash', 'apply', '--index', ref]).catch(async () => {
     await git.raw(['stash', 'apply', ref]);
   });
@@ -4019,13 +4018,13 @@ export async function stashApply(directory: string, options: { ref?: unknown } =
 
 export async function stashDrop(directory: string, options: { ref?: unknown } = {}) {
   const { git } = await createRepositoryGitContext(directory);
-  const ref = isPrimitiveString(options.ref) && options.ref.trim() ? options.ref.trim() : 'stash@{0}';
+  const ref = isString(options.ref) && options.ref.trim() ? options.ref.trim() : 'stash@{0}';
   await git.raw(['stash', 'drop', ref]);
   return { success: true, ref };
 }
 
 export async function stashPop(directory: string, options: { ref?: unknown } = {}) {
-  const ref = isPrimitiveString(options.ref) && options.ref.trim() ? options.ref.trim() : 'stash@{0}';
+  const ref = isString(options.ref) && options.ref.trim() ? options.ref.trim() : 'stash@{0}';
   await stashApply(directory, { ref });
   await stashDrop(directory, { ref });
   return { success: true, ref };
@@ -4299,7 +4298,7 @@ export async function commit(directory: string, message: string, options: Commit
         ? await applyCommitExtras(git, directoryPath, result.commit, {
           changeId: options.changeId === true,
           notes: options.notes === true,
-          notesMessage: isPrimitiveString(options.notesMessage) && options.notesMessage.trim()
+          notesMessage: isString(options.notesMessage) && options.notesMessage.trim()
             ? options.notesMessage.trim()
             : String(message).trim(),
         })
@@ -4379,7 +4378,7 @@ export async function getBranches(directory: string, { remote = 'local' } = {}) 
 export async function getUnpushedBranchCounts(directory: string, branchNames: string[]) {
   const { git } = await createRepositoryGitContext(directory);
   const requested = [...new Set(Array.isArray(branchNames) ? branchNames : [])]
-    .filter((name) => isPrimitiveString(name) && name.length > 0)
+    .filter((name) => isString(name) && name.length > 0)
     .slice(0, 5);
   if (requested.length === 0) return { counts: {} };
 
@@ -6413,7 +6412,7 @@ export async function removeWorktree(
 const RUN_SNAPSHOT_REF_PATTERN = /^refs\/ohpichamber\/runs\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
 const assertRunSnapshotRef = <Ref>(ref: Ref) => {
-  const value = isPrimitiveString(ref) ? ref.trim() : '';
+  const value = isString(ref) ? ref.trim() : '';
   if (!RUN_SNAPSHOT_REF_PATTERN.test(value) || value.includes('..')) {
     throw new Error('Invalid snapshot ref');
   }
@@ -6608,12 +6607,12 @@ const worktreeArchiveError = (message: string, code?: string, status?: number) =
 };
 
 const isWorktreeArchiveOwnerRecord = (value: unknown): value is WorktreeArchiveCapturedOwner =>
-  isObjectValue(value)
-  && 'key' in value && isObjectValue(value.key)
-  && 'hostProjectId' in value.key && isPrimitiveString(value.key.hostProjectId)
-  && 'archiveId' in value.key && isPrimitiveString(value.key.archiveId)
-  && 'claimId' in value && isPrimitiveString(value.claimId)
-  && (!('binding' in value) || value.binding === undefined || isObjectValue(value.binding));
+  isNonNullObject(value)
+  && 'key' in value && isNonNullObject(value.key)
+  && 'hostProjectId' in value.key && isString(value.key.hostProjectId)
+  && 'archiveId' in value.key && isString(value.key.archiveId)
+  && 'claimId' in value && isString(value.claimId)
+  && (!('binding' in value) || value.binding === undefined || isNonNullObject(value.binding));
 
 export async function archiveWorktree(
   directory: string,
@@ -6729,7 +6728,7 @@ export async function archiveWorktree(
       );
     }
     const binding = await archiveSessions.finishWorktreeArchive(owner);
-    const boundSet = new Set((binding.sessions || []).map((s) => isPrimitiveString(s) ? s : s.sessionId));
+    const boundSet = new Set((binding.sessions || []).map((s) => isString(s) ? s : s.sessionId));
     return {
       id, ref, commit: snapshot.commit, head: snapshot.head, ...record, branchExists: Boolean(branch),
       sessionIds: record.sessionIds.filter((sessionId) => boundSet.has(sessionId)),
@@ -6899,7 +6898,7 @@ export async function restoreWorktreeArchive(
   let cleanup = false;
   try {
     if (owner?.binding.phase === 'finalizing') {
-      if (owner.binding.sessions.some((item) => !isPrimitiveString(item) && item.progress !== 'restored'))
+      if (owner.binding.sessions.some((item) => !isString(item) && item.progress !== 'restored'))
         throw worktreeArchiveError('Archive finalization is incomplete. The binding is kept.', 'WORKTREE_ARCHIVE_RESTORE_RECOVERY_REQUIRED', 409);
       const current = await runGitCommand(context.primaryWorktree, ['rev-parse', '--verify', owner.binding.archiveRef]);
       const expectedConflicts = owner.binding.expectedFingerprint ? parseRestoreFingerprint(owner.binding.expectedFingerprint).conflicts : false;
@@ -7019,7 +7018,7 @@ export async function deleteWorktreeArchive(
       const claimed = await requireArchiveMethod(archiveSessions.claimWorktreeArchiveDelete, 'claimWorktreeArchiveDelete')(initialOwner);
       owner = claimed;
       const current = await runGitCommand(context.primaryWorktree, ['rev-parse', '--verify', claimed.binding.archiveRef]);
-      if (current.success || !claimed.binding.deleteCasCompleted || claimed.binding.sessions.some((item) => !isPrimitiveString(item) && item.progress !== 'deleted'))
+      if (current.success || !claimed.binding.deleteCasCompleted || claimed.binding.sessions.some((item) => !isString(item) && item.progress !== 'deleted'))
         throw worktreeArchiveError('Archive deletion outcome is ambiguous. The binding is kept.', 'WORKTREE_ARCHIVE_DELETE_RECOVERY_REQUIRED', 409);
       if (claimed.binding.deleteBranchRequested) {
         const branchRef = `refs/heads/${claimed.binding.branchName}`;
@@ -7091,7 +7090,7 @@ export async function deleteBranch(directory: string, branch: string, options: {
 }
 
 export async function resolveBaseRefForLog(from: string | undefined, checkRef: (ref: string) => Promise<boolean>) {
-  const normalized = isPrimitiveString(from) ? from.trim() : undefined;
+  const normalized = isString(from) ? from.trim() : undefined;
   if (!normalized) return undefined;
 
   if (await checkRef(normalized)) return normalized;

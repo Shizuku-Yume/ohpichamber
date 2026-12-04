@@ -1,5 +1,6 @@
 import type { PairingClientKind, PairingDependencies, PairingInput, PairingSession, PairingStore, RedemptionInput, StoreDependencies, StoredPairingSession } from './contracts.js';
-import { hasChmod, isInputArray, isMissingFile, isStoreInput, isStoredInput, isString } from './inputs.js';
+import { hasChmod, isInputArray, isMissingFile, isStoreInput, isStoredInput } from './inputs.js';
+import { isString } from '../shared/guards.js';
 
 const STORE_VERSION = 1;
 const PAIRING_ID_PREFIX = 'pair_';

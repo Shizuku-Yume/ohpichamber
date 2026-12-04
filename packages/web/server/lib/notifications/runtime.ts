@@ -5,7 +5,7 @@ import { parseCanonicalEvent } from '../event-stream/validated-event.js';
 import { redactGitText } from '../git/redaction.js';
 import type { JsonValue, NotificationPayload } from './contracts.js';
 import type { ExtensionNotificationDelivery } from './extension-channels.js';
-import { hasErrorMessage, isString } from './inputs.js';
+import { hasErrorMessage } from './inputs.js';
 import { truncateNotificationText } from './message.js';
 import { pullRequestNotificationTitle } from './pull-request-locales.js';
 import type { PullRequestNotificationEvent } from './pull-request-locales.js';
@@ -19,6 +19,7 @@ import {
   renderNotificationText,
   withTemplateDefaults,
 } from './template-locales.js';
+import { isString } from '../shared/guards.js';
 
 type TemplateRuntime = ReturnType<typeof createNotificationTemplateRuntime>;
 

@@ -1,7 +1,5 @@
 import type { StoreDependencies, StoredInput, StoreInput } from './contracts.js';
 
-export const isString = (value: unknown): value is string => typeof value === 'string';
-
 export const isStoredInput = (value: unknown): value is StoredInput =>
   value !== null && typeof value === 'object';
 

@@ -1,4 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import { isString } from '../shared/guards.js';
 
 export interface SessionCookieRequest {
   headers?: IncomingHttpHeaders;
@@ -6,15 +7,14 @@ export interface SessionCookieRequest {
 
 export const SESSION_COOKIE_BASE = 'oc_ui_session';
 
-const isHostHeader = (value: unknown): value is string => typeof value === 'string';
 
 const forwardedHost = (headers: IncomingHttpHeaders) => {
   const forwarded = headers?.['x-forwarded-host'];
-  if (isHostHeader(forwarded) && forwarded.trim().length > 0) {
+  if (isString(forwarded) && forwarded.trim().length > 0) {
     return forwarded.split(',')[0]?.trim() ?? '';
   }
   const host = headers?.host;
-  return isHostHeader(host) ? host.trim() : '';
+  return isString(host) ? host.trim() : '';
 };
 
 const hostPort = (host: string) => {

@@ -6,6 +6,7 @@ import { rateLimitKey } from '../security/client-address.js';
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
 import type { BearerRequest, ClientInput, CreatedClient, RemoteClient } from '../client-auth/contracts.js';
 import type { PasskeyOptions } from './ui-passkeys.js';
+import { isString } from '../shared/guards.js';
 
 type AuthRequest = Pick<IncomingMessage, 'headers' | 'method' | 'url'> & Partial<Pick<Request, 'query' | 'originalUrl' | 'baseUrl' | 'path' | 'secure'>>;
 type CookieResponse = { setHeader: (name: string, value: string) => void } | null;
@@ -79,7 +80,6 @@ interface RateLimitHeaders {
 type RateLimitResult = RateLimitHeaders & (
   { allowed: true } | { allowed: false; retryAfter: number; locked: true }
 );
-const isString = (value: unknown): value is string => typeof value === 'string';
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 const hasAuthInput = (value: unknown): value is AuthInput => value != null;
 const hasErrorDetails = (value: unknown): value is { message?: unknown; statusCode?: unknown } => value != null;

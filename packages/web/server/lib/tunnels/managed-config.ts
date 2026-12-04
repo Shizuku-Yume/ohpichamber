@@ -1,4 +1,5 @@
 import type { createSettingsNormalizationRuntime } from '../settings/settings-normalization-runtime.js';
+import { isString } from '../shared/guards.js';
 
 export interface ManagedRemoteTunnelPreset {
   id: string;
@@ -35,7 +36,6 @@ export interface ManagedTunnelConfigDependencies<PresetInput> {
   };
 }
 
-const isText = (value: unknown): value is string => typeof value === 'string';
 const isEntryObject = (value: unknown): value is {
   id?: unknown;
   name?: unknown;
@@ -75,10 +75,10 @@ export const createManagedTunnelConfigRuntime = <PresetInput>(deps: ManagedTunne
         continue;
       }
 
-      const id = isText(entry.id) ? entry.id.trim() : '';
-      const name = isText(entry.name) ? entry.name.trim() : '';
+      const id = isString(entry.id) ? entry.id.trim() : '';
+      const name = isString(entry.name) ? entry.name.trim() : '';
       const hostname = normalizeManagedRemoteTunnelHostname(entry.hostname);
-      const token = isText(entry.token) ? entry.token.trim() : '';
+      const token = isString(entry.token) ? entry.token.trim() : '';
       const updatedAt = isFiniteTimestamp(entry.updatedAt) ? entry.updatedAt : Date.now();
 
       if (!id || !name || !hostname || !token) {
@@ -190,7 +190,7 @@ export const createManagedTunnelConfigRuntime = <PresetInput>(deps: ManagedTunne
   };
 
   const upsertManagedRemoteTunnelToken = async ({ id, name, hostname, token }: ManagedRemoteTunnelTokenInput) => {
-    if (!isText(id) || !isText(name) || !isText(hostname) || !isText(token)) {
+    if (!isString(id) || !isString(name) || !isString(hostname) || !isString(token)) {
       return;
     }
     const normalizedId = id.trim();

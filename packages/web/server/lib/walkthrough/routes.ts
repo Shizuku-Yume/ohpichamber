@@ -7,6 +7,7 @@ import type { Application, QueryValue, Response } from '../shared/http-contracts
 import type { ProviderReadContext } from '../source-control/provider-contract.js';
 import type { WalkthroughSource } from './contracts.js';
 import type { ModelJson } from './schema.js';
+import { isString } from '../shared/guards.js';
 
 interface ReadContextInput {
   repositoryId?: unknown;
@@ -104,7 +105,6 @@ const isRepositoryInput = (value: unknown): value is { owner?: unknown } =>
 const isRouteFailure = (value: unknown): value is RouteFailure =>
   value !== null && (typeof value === 'object' || typeof value === 'function');
 
-const isText = (value: unknown): value is string => typeof value === 'string';
 
 const providerIdSchema = z.string().trim().min(1).max(200).optional().catch(undefined);
 const modelIdSchema = z.string().trim().min(1).max(200).optional().catch(undefined);
@@ -138,7 +138,7 @@ export function registerWalkthroughRoutes(
   };
 
   const readSource = (value: QueryValue | null | undefined): ModelJson => {
-    if (!isText(value) || !value) return null;
+    if (!isString(value) || !value) return null;
     try {
       return JSON.parse(value);
     } catch {
@@ -189,7 +189,7 @@ export function registerWalkthroughRoutes(
 
   app.get('/api/walkthrough', async (req, res) => {
     try {
-      const directory = isText(req.query.directory) ? req.query.directory : '';
+      const directory = isString(req.query.directory) ? req.query.directory : '';
       if (!directory) {
         return res.status(400).json({ error: 'directory parameter is required' });
       }
@@ -203,10 +203,10 @@ export function registerWalkthroughRoutes(
           directory: readContext?.directory ?? directory,
           workspaceId,
           source,
-          model: isText(req.query.model) ? req.query.model : undefined,
+          model: isString(req.query.model) ? req.query.model : undefined,
           providerID: providerIdSchema.parse(req.query.providerID),
           modelID: modelIdSchema.parse(req.query.modelID),
-          language: isText(req.query.language) ? req.query.language : undefined,
+          language: isString(req.query.language) ? req.query.language : undefined,
           readContext,
         },
         { getPullRequestDiff, readWalkthroughInstructions },
@@ -267,7 +267,7 @@ export function registerWalkthroughRoutes(
     try {
       const body = isWalkthroughBody(req.body) ? req.body : undefined;
       const { directory, source, force, model, providerID, modelID, language } = body ?? {};
-      if (!directory || !isText(directory)) {
+      if (!directory || !isString(directory)) {
         return res.status(400).json({ error: 'directory is required' });
       }
 
@@ -280,10 +280,10 @@ export function registerWalkthroughRoutes(
           workspaceId,
           source,
           force: force === true,
-          model: isText(model) ? model : undefined,
+          model: isString(model) ? model : undefined,
           providerID: providerIdSchema.parse(providerID),
           modelID: modelIdSchema.parse(modelID),
-          language: isText(language) ? language : undefined,
+          language: isString(language) ? language : undefined,
           readContext,
         },
         { getPullRequestDiff, readWalkthroughInstructions },
@@ -298,7 +298,7 @@ export function registerWalkthroughRoutes(
 
   app.get('/api/walkthrough/progress', async (req, res) => {
     try {
-      const directory = isText(req.query.directory) ? req.query.directory : '';
+      const directory = isString(req.query.directory) ? req.query.directory : '';
       if (!directory) {
         return res.status(400).json({ error: 'directory parameter is required' });
       }
@@ -318,7 +318,7 @@ export function registerWalkthroughRoutes(
   app.post('/api/walkthrough/cancel', async (req, res) => {
     try {
       const { directory, source } = isWalkthroughBody(req.body) ? req.body : {};
-      if (!directory || !isText(directory)) {
+      if (!directory || !isString(directory)) {
         return res.status(400).json({ error: 'directory is required' });
       }
 

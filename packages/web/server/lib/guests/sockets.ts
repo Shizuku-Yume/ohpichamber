@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { SocketBinding as ManifestSocketBinding, PublicSocketBinding } from 'ohpichamber-sdk';
-import { isString } from './input-guards.js';
+import { isString } from '../shared/guards.js';
 
 type SocketBinding = Pick<ManifestSocketBinding, 'id'> & Partial<Pick<ManifestSocketBinding, 'candidatesByPlatform'>>;
 type SocketOptions = {

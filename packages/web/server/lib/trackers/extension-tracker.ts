@@ -32,6 +32,7 @@ import type { createTrackerAccounts, StoredTracker, StoredTrackerAccount, Tracke
 import type { TrackerContribution } from './extension-descriptor.js';
 import type { createTrackerOAuth, TrackerOAuthTarget } from './extension-oauth.js';
 import type { Connected, TrackerAccount, TrackerAuthStatus, TrackerConnectInfo, TrackerDescriptor, TrackerImplementation, TrackerListOptions, TrackerMappingRequest, TrackerPreferences, TrackerSessionStatusInput, TrackerSessionStatusResult } from './tracker-contract.js';
+import { isStrictString, isString } from '../shared/guards.js';
 
 
 const NOT_REACHED_CODES = new Set(['SERVICE_FAILED', 'NO_SERVICE', 'DISABLED', 'REQUEST_FAILED', 'CANCELLED']);
@@ -67,9 +68,6 @@ export type ExtensionTrackerOptions = {
   warn?: (...args: unknown[]) => void;
 };
 
-const isText = (value: unknown): value is string => typeof value === 'string';
-const isPrimitiveText = (value: unknown): value is string => String(value) === value;
-const isMappingPath = (value: unknown): value is string => String(value ?? '') === value;
 const hasErrorFields = (value: unknown): value is { message?: unknown; kind?: unknown; code?: unknown; status?: unknown } => value !== null
   && (typeof value === 'object' || typeof value === 'function');
 const errorMessageSchema = z.unknown().transform((value) => value === undefined ? undefined : `${value}`);
@@ -88,7 +86,7 @@ export const isTrackerGuest = (guest: GuestRecord | null | undefined): guest is 
 };
 
 const trackerInstanceSchema = z.unknown().transform((value) => {
-  if (!isPrimitiveText(value)) return null;
+  if (!isStrictString(value)) return null;
   let url;
   try {
     url = new URL(value.trim());
@@ -103,7 +101,7 @@ const trackerInstanceSchema = z.unknown().transform((value) => {
 export const normalizeTrackerInstance = trackerInstanceSchema.parse;
 
 const callError = (message: string, { status, code, kind = 'provider-error' }: { status?: number | undefined; code?: unknown; kind?: string } = {}) => {
-  const coded = Number.isInteger(status) && isText(code) && code.length > 0;
+  const coded = Number.isInteger(status) && isString(code) && code.length > 0;
   return Object.assign(coded ? new TrackerRouteError(Number(status), code, message) : new Error(message), { status, code, kind });
 };
 const userError = (message: string) => Object.assign(new Error(message), { code: 'INVALID', userError: true });
@@ -191,7 +189,7 @@ export function createExtensionTracker({
       } catch (error) {
         const code = hasErrorFields(error) ? error.code : undefined;
         throw callError(`${label} could not answer (${code ?? 'error'}): ${hasErrorFields(error) ? error.message ?? error : error}`, {
-          code, status: 503, kind: NOT_REACHED_CODES.has(isText(code) ? code : '') ? 'unavailable' : 'provider-error',
+          code, status: 503, kind: NOT_REACHED_CODES.has(isString(code) ? code : '') ? 'unavailable' : 'provider-error',
         });
       }
       const malformed = (detail: string) => callError(`${label} answered something OhPiChamber cannot use: ${detail}`, {
@@ -276,7 +274,7 @@ export function createExtensionTracker({
 
   const instanceFor = (stored: StoredTracker | null, typed: string | undefined) => {
     if (fixedOrigin) return fixedOrigin;
-    const typedText = isText(typed) ? typed.trim() : '';
+    const typedText = isString(typed) ? typed.trim() : '';
     if (stored?.instance && stored.accounts.length > 0) {
       const typedOrigin = typedText ? normalizeTrackerInstance(typedText) : null;
       if (typedOrigin && typedOrigin !== stored.instance) {
@@ -355,7 +353,7 @@ export function createExtensionTracker({
   const matchUrl = createDescriptorUrlMatcher(descriptor);
   const identifierPattern = new RegExp(descriptor.identifierPattern);
   const directIdentifierOf = (query: string | undefined) => {
-    const text = isText(query) ? query.trim() : '';
+    const text = isString(query) ? query.trim() : '';
     if (!text) return null;
     const linked = matchUrl(text);
     if (linked) return { identifier: linked, linked: true };
@@ -414,9 +412,9 @@ export function createExtensionTracker({
   const connectToken = async ({ instance, token, username }: Parameters<NonNullable<TrackerImplementation['auth']['connectToken']>>[0]) => {
     requireLive();
     if (!tokenAuth) throw routeError(404, 'UNSUPPORTED', `${label} does not sign in with a token`);
-    const secret = isPrimitiveText(token) ? token.trim() : '';
+    const secret = isStrictString(token) ? token.trim() : '';
     if (!secret) throw routeError(400, 'TOKEN_REQUIRED', 'A token is required.');
-    const login = isPrimitiveText(username) && username.trim() ? username.trim() : null;
+    const login = isStrictString(username) && username.trim() ? username.trim() : null;
     if (tokenAuth.scheme === 'basic' && !login) throw routeError(400, 'USERNAME_REQUIRED', `${label} signs in with a username; enter it beside the token.`);
     if (login && !isProviderUsername(login)) throw routeError(400, 'USERNAME_INVALID', `${label} cannot sign in with this username: use Latin letters, digits and punctuation other than ":".`);
     const stored = await accounts.read(id);
@@ -441,13 +439,13 @@ export function createExtensionTracker({
   const setOAuthClient = async ({ instance, clientId, clientSecret }: Parameters<NonNullable<TrackerImplementation['auth']['setOAuthClient']>>[0]) => {
     requireLive();
     if (!oauthAuth) throw routeError(404, 'UNSUPPORTED', `${label} does not sign in through the browser`);
-    const trimmedId = isPrimitiveText(clientId) ? clientId.trim() : '';
+    const trimmedId = isStrictString(clientId) ? clientId.trim() : '';
     if (!trimmedId) throw routeError(400, 'CLIENT_MISSING', 'Client id is missing.');
     const stored = await accounts.read(id);
     requireLive();
     const origin = instanceFor(stored, instance);
     const view = await accounts.setClient(id, {
-      instance: origin, clientId: trimmedId, clientSecret: isPrimitiveText(clientSecret) ? clientSecret.trim() : '', target: oauthTargetOf(oauthAuth, origin),
+      instance: origin, clientId: trimmedId, clientSecret: isStrictString(clientSecret) ? clientSecret.trim() : '', target: oauthTargetOf(oauthAuth, origin),
     });
     void Promise.resolve().then(reconcile).catch(() => undefined);
     return view;
@@ -568,9 +566,9 @@ export function createExtensionTracker({
       },
       set: async (input: TrackerMappingRequest) => {
         requireLive();
-        const paths = Object.fromEntries(Object.entries(input?.containerProjectPaths ?? {}).filter((entry): entry is [string, string] => isPrimitiveText(entry[1]) && Boolean(entry[1].trim())));
+        const paths = Object.fromEntries(Object.entries(input?.containerProjectPaths ?? {}).filter((entry): entry is [string, string] => isStrictString(entry[1]) && Boolean(entry[1].trim())));
         if (!currentAccount(await accounts.read(id))) return { connected: false };
-        await accounts.setMapping(id, { defaultProjectPath: isMappingPath(input?.defaultProjectPath) && input.defaultProjectPath.trim() ? input.defaultProjectPath : null, containerProjectPaths: paths });
+        await accounts.setMapping(id, { defaultProjectPath: isStrictString(input?.defaultProjectPath) && input.defaultProjectPath.trim() ? input.defaultProjectPath : null, containerProjectPaths: paths });
         const data = await forwardAs('containers.list', {});
         if (!data) return { connected: false };
         const mapping = await accounts.mapping(id);

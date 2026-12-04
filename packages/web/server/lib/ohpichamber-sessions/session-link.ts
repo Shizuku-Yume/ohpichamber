@@ -5,6 +5,7 @@ import type { TrackerRegistry, TrackerImplementation } from '../trackers/tracker
 import type { LinkedIssuesPatch } from './session-linked-issues.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { SessionMetadata } from './session-metadata-store.js';
+import { isString } from '../shared/guards.js';
 
 export type LinkEntry = {
   id: string;
@@ -209,8 +210,7 @@ const findLinkedEntries = (metadata: SessionMetadata | JsonValue | undefined, { 
   ].some((name) => name?.toUpperCase() === wanted));
 };
 
-const isText = (value: unknown): value is string => typeof value === 'string';
-const trimmedText = (value: JsonValue | undefined) => (isText(value) && value.trim() ? value.trim() : null);
+const trimmedText = (value: JsonValue | undefined) => (isString(value) && value.trim() ? value.trim() : null);
 
 export const createSessionLinker = ({ updateMetadata, createError, trackers = null, now = Date.now }: LinkerOptions) => {
   const link = async ({ sessionId, directory, link: input }: LinkRequest) => {

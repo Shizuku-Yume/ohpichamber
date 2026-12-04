@@ -6,7 +6,7 @@ import type { RepositoryUrlMatcher } from './source-control/repositoryUrlMatcher
 import { formatChangeRequestReference } from './source-control/providers/terminology';
 import { joinProjectPath } from './source-control/projectPath';
 import { storedTrackerLinkKind } from './trackers/legacyLinear';
-
+import { isRecord } from '@/lib/guards';
 
 type LinkedRepositoryIssue = {
   id: string;
@@ -61,9 +61,6 @@ type LinkedExternalItem = {
 };
 
 export type LinkedIssue = LinkedRepositoryIssue | LinkedTrackerItem | LinkedGuestIssue | LinkedExternalItem;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value && typeof value === 'object' && !Array.isArray(value));
 
 const isLinkedRepositoryIssue = (value: unknown): value is LinkedRepositoryIssue => (
   isRecord(value)
@@ -146,7 +143,6 @@ export const isLinkedChange = (entry: LinkedIssue): boolean => (
 
 export const buildLinkedIssueId = (owner: string, repo: string, number: number): string =>
   `${owner}/${repo}#${number}`;
-
 
 export const buildLinkedIssue = (input: {
   url: string;

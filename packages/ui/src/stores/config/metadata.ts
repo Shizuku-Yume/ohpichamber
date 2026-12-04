@@ -2,6 +2,7 @@ import { type ModelMetadata } from "@/types";
 import { type ProviderModel, type ConfigSlice } from "./types";
 import { runtimeFetch } from "@/lib/runtime-fetch";
 import { markStartupTrace, measureStartupTrace } from "@/lib/startupTrace";
+import { isNonNullObject } from "@/lib/guards";
 
 const MODELS_DEV_API_URL = "https://models.dev/api.json";
 const MODELS_DEV_PROXY_URL = "/api/ohpichamber/models-metadata";
@@ -36,10 +37,9 @@ interface ModelsDevProviderEntry {
     id?: string;
     models?: Record<string, ModelsDevModelEntry | undefined>;
 }
-export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === "string");
 const isModelsDevModelEntry = (value: unknown): value is ModelsDevModelEntry => {
-    if (!isRecord(value)) {
+    if (!isNonNullObject(value)) {
         return false;
     }
     const candidate = value as ModelsDevModelEntry;
@@ -58,11 +58,11 @@ const isModelsDevModelEntry = (value: unknown): value is ModelsDevModelEntry => 
     return true;
 };
 const isModelsDevProviderEntry = (value: unknown): value is ModelsDevProviderEntry => {
-    if (!isRecord(value)) {
+    if (!isNonNullObject(value)) {
         return false;
     }
     const candidate = value as ModelsDevProviderEntry;
-    return candidate.models === undefined || isRecord(candidate.models);
+    return candidate.models === undefined || isNonNullObject(candidate.models);
 };
 export const buildModelMetadataKey = (providerId: string, modelId: string) => {
     const normalizedProvider = normalizeProviderId(providerId);
@@ -97,7 +97,7 @@ export const deriveModelMetadata = (providerId: string, model: ProviderModel): M
 });
 const transformModelsDevResponse = (payload: unknown): Map<string, ModelMetadata> => {
     const metadataMap = new Map<string, ModelMetadata>();
-    if (!isRecord(payload)) {
+    if (!isNonNullObject(payload)) {
         return metadataMap;
     }
     for (const [providerKey, providerValue] of Object.entries(payload)) {
@@ -106,7 +106,7 @@ const transformModelsDevResponse = (payload: unknown): Map<string, ModelMetadata
         }
         const providerId = typeof providerValue.id === 'string' && providerValue.id.length > 0 ? providerValue.id : providerKey;
         const models = providerValue.models;
-        if (!models || !isRecord(models)) {
+        if (!models || !isNonNullObject(models)) {
             continue;
         }
         for (const [modelKey, modelValue] of Object.entries(models)) {

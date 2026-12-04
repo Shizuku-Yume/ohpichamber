@@ -1,5 +1,5 @@
 import type { Request } from '../shared/http-contracts.js';
-import { isString } from './inputs.js';
+import { isString } from '../shared/guards.js';
 
 export const normalizeCandidateUrl = (value: Request['body']) => {
   if (!isString(value) || !value.trim()) return null;

@@ -1,11 +1,9 @@
 import net from 'node:net';
 import { WebSocket } from 'ws';
+import { isString } from '../shared/guards.js';
 import type { WebSocket as TunnelWebSocket } from '../shared/websocket-contracts.js';
 import type { DevTunnel, DevTunnelClientOptions, DevTunnelInfo, DevTunnelOpenOptions, DevTunnelOpenResult, DevTunnelTarget } from './contracts.js';
 const hasErrorMessage = (value: unknown): value is { message?: unknown } => value != null;
-
-const isPipeAddress = (value: net.AddressInfo | string): value is string => typeof value === 'string';
-
 
 const MAX_PENDING_BYTES = 256 * 1024;
 const HANDSHAKE_TIMEOUT_MS = 15_000;
@@ -128,7 +126,7 @@ export const createDevTunnelClient = ({
         server.listen(0, '127.0.0.1', () => {
           server.off('error', reject);
           const address = server.address();
-          if (!address || isPipeAddress(address)) {
+          if (!address || isString(address)) {
             reject(new Error('Failed to bind a local tunnel port'));
             return;
           }

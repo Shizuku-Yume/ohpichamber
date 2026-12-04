@@ -1,4 +1,5 @@
-import { isSourceControlObject as isPlainObject, isSourceControlString as isString, isSourceControlInteger } from './input-guards.js';
+import { isSourceControlString as isString, isSourceControlInteger } from './input-guards.js';
+import { isPlainObject } from '../shared/guards.js';
 import { digestMutationInput } from './mutation-executor.js';
 import { reviewDraftEntries } from './review-position.js';
 import type { SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from 'ohpichamber-sdk';

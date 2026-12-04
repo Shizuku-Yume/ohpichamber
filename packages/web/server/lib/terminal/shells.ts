@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { statSync } from 'node:fs';
 import type * as fsPromises from 'node:fs/promises';
 import type * as nodePath from 'node:path';
+import { isStrictString, isString } from '../shared/guards.js';
 
 export type TerminalShellId = 'bash' | 'zsh' | 'sh' | 'fish' | 'pwsh' | 'powershell' | 'cmd' | 'dash' | 'ksh' | 'nu';
 export type TerminalShellPreference = 'auto' | TerminalShellId;
@@ -43,12 +44,10 @@ export type TerminalShellResolution =
 
 const TERMINAL_SHELL_IDS: TerminalShellId[] = ['bash', 'zsh', 'sh', 'fish', 'pwsh', 'powershell', 'cmd', 'dash', 'ksh', 'nu'];
 const TERMINAL_SHELL_ID_SET = new Set<string>(TERMINAL_SHELL_IDS);
-const isString = (value: unknown): value is string => String(value) === value;
-const isShellText = (value: unknown): value is string => typeof value === 'string';
 const isTerminalShellId = (value: string): value is TerminalShellId => TERMINAL_SHELL_ID_SET.has(value);
 
 export const normalizeTerminalShell = (value: string | null | undefined) => {
-  if (!isShellText(value)) return null;
+  if (!isString(value)) return null;
   const normalized = value.trim().toLowerCase();
   return normalized === 'auto' || isTerminalShellId(normalized) ? normalized : null;
 };
@@ -78,7 +77,7 @@ export const buildTerminalShellLaunch = (executable: string, { mode = 'interacti
 
   if (mode === 'interactive') return { executable, args: loginArgs };
 
-  const trimmedCommand = isString(command) ? command.trim() : '';
+  const trimmedCommand = isStrictString(command) ? command.trim() : '';
   if (!trimmedCommand) throw new Error('Terminal command is required');
 
   const id = shellIdFromPath(executable);

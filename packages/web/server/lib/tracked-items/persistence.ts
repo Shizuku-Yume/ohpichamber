@@ -1,6 +1,7 @@
 import fsPromises from 'node:fs/promises';
 import path from 'node:path';
-import { isCachedTrackedState, isPlainRecord, isTrackedItemInput, parseTrackedItem } from './items.js';
+import { isCachedTrackedState, isTrackedItemInput, parseTrackedItem } from './items.js';
+import { isPlainObject } from '../shared/guards.js';
 import type { PublicTrackedItemState, TrackedItemsPersistence } from './contracts.js';
 
 const FILE_NAME = 'tracked-items.json';
@@ -42,9 +43,9 @@ const isFileNotFound = (value: unknown): value is { code: 'ENOENT' } => (
 );
 
 const isPersistedFile = (value: unknown): value is { version: 1; items: unknown[] } => (
-  isPlainRecord(value) && 'version' in value && value.version === VERSION && 'items' in value && Array.isArray(value.items)
+  isPlainObject(value) && 'version' in value && value.version === VERSION && 'items' in value && Array.isArray(value.items)
 );
 
 const isPersistedRecord = (value: unknown): value is { fetchedAt: number; state?: unknown; item?: unknown } => (
-  isPlainRecord(value) && 'fetchedAt' in value && typeof value.fetchedAt === 'number' && Number.isFinite(value.fetchedAt)
+  isPlainObject(value) && 'fetchedAt' in value && typeof value.fetchedAt === 'number' && Number.isFinite(value.fetchedAt)
 );

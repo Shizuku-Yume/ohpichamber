@@ -1,7 +1,8 @@
 import express from 'express';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { createExtensionNotificationChannels } from './extension-channels.js';
-import { hasErrorProperties, isNumber, isRequestBodyObject } from './inputs.js';
+import { hasErrorProperties, isNumber } from './inputs.js';
+import { isNonNullObject } from '../shared/guards.js';
 import type { NotificationFailure } from './inputs.js';
 
 export const registerNotificationChannelRoutes = (app: Application, { channels }: {
@@ -24,7 +25,7 @@ export const registerNotificationChannelRoutes = (app: Application, { channels }
   });
 
   app.put<unknown, { providerId: string }>('/api/notifications/channels/:providerId/account', json16, async (req, res) => {
-    const body = isRequestBodyObject(req.body) ? req.body : {};
+    const body = isNonNullObject(req.body) ? req.body : {};
     try {
       const channel = await channels.connect({
         providerId: req.params.providerId,

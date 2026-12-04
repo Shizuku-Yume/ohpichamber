@@ -1,16 +1,16 @@
-import { asNonEmptyString } from '../shared/guards.js';
 import { projectConfigFileStemOf } from '../projects/project-id.js';
 import { createPlanSummaryCache } from './plan-progress.js';
 import { z } from 'zod';
 import type { NoteOrigin, NotesTodos, PlanInput, PlanLinks, PlanSessions, ProjectContext, ProjectContextDependencies, ProjectNote, ProjectTodo, PublicPlan, ReadPlan, StorageSwitch, StoredContext, StoredContextInput, StoredPlan, TodoInput, NoteInput } from './contracts.js';
 import {
-  isContextInput, isNoteInput, isTodoInput, isPlanInput, isOriginInput, isSessionInput, isSessionMapInput,
-  isText, isBoolean, isTimestamp, hasErrorCode, isNoteSource, hasRandomUuid, PROJECT_CONTEXT_VERSION,
+  isContextInput, isNoteInput, isTodoInput, isPlanInput, isOriginInput, isSessionInput,
+  isTimestamp, hasErrorCode, isNoteSource, hasRandomUuid, PROJECT_CONTEXT_VERSION,
   PROJECT_NOTE_BODY_MAX_LENGTH, PROJECT_NOTE_MAX_ITEMS, PROJECT_TODO_TEXT_MAX_LENGTH, PROJECT_PLAN_TITLE_MAX_LENGTH,
   PROJECT_PLAN_BODY_MAX_LENGTH, PROJECT_TODO_MAX_ITEMS, PROJECT_PLAN_MAX_ITEMS, NOTES_TODOS_STORE_LOCAL,
   NOTES_TODOS_STORE_REPOSITORY, MALFORMED_NOTES_TODOS_FILE, PROJECT_ID_PATTERN, PLAN_FILE_PATTERN,
 } from './contracts.js';
 import type { PlanProgress } from './plan-progress.js';
+import { asNonEmptyString, isBoolean, isString, isRecord } from '../shared/guards.js';
 
 const optionalTextInput = z.string().optional();
 const completedInput = z.boolean();
@@ -28,7 +28,7 @@ const noteOriginInput = z.unknown().transform((value): NoteOrigin | null => {
 });
 
 const notesInput = z.tuple([z.unknown(), z.number()]).transform(([value, now]): ProjectNote[] => {
-  if (isText(value)) {
+  if (isString(value)) {
     const body = clampLength(value, PROJECT_NOTE_BODY_MAX_LENGTH).trim();
     if (!body) return [];
     return [{
@@ -49,7 +49,7 @@ const notesInput = z.tuple([z.unknown(), z.number()]).transform(([value, now]): 
     if (result.length >= PROJECT_NOTE_MAX_ITEMS) break;
     if (!isNoteInput(entry)) continue;
     const id = asNonEmptyString(entry.id);
-    const body = clampLength(isText(entry.body) ? entry.body : '', PROJECT_NOTE_BODY_MAX_LENGTH).trim();
+    const body = clampLength(isString(entry.body) ? entry.body : '', PROJECT_NOTE_BODY_MAX_LENGTH).trim();
     if (!id || !body || seen.has(id)) continue;
     seen.add(id);
 
@@ -159,7 +159,7 @@ const planLinksInput = z.tuple([z.unknown(), z.number()]).transform(([value, now
 });
 
 const planSessionsInput = z.unknown().transform((value): PlanSessions => {
-  if (!isSessionMapInput(value)) return {};
+  if (!isRecord(value)) return {};
   const result: PlanSessions = {};
   const entries: [string, unknown][] = Object.entries(value);
   for (const [planId, entry] of entries.slice(0, PROJECT_PLAN_MAX_ITEMS)) {
@@ -709,7 +709,7 @@ export const createProjectContextRuntime = (deps: ProjectContextDependencies) =>
   };
 
   const createNote = async (projectId: string, value: NoteInput) => {
-    const body = clampLength(isText(value?.body) ? value.body : '', PROJECT_NOTE_BODY_MAX_LENGTH).trim();
+    const body = clampLength(isString(value?.body) ? value.body : '', PROJECT_NOTE_BODY_MAX_LENGTH).trim();
     if (!body) {
       throw new Error('body is required');
     }
@@ -748,7 +748,7 @@ export const createProjectContextRuntime = (deps: ProjectContextDependencies) =>
     }
     const patchBody = patch?.body;
     const patchPinned = patch?.pinned;
-    const hasBody = isText(patchBody);
+    const hasBody = isString(patchBody);
     const hasPinned = isBoolean(patchPinned);
     const planId = planIdPatch.parse(patch?.planId);
     if (!hasBody && !hasPinned && planId === undefined) {
@@ -851,7 +851,7 @@ export const createProjectContextRuntime = (deps: ProjectContextDependencies) =>
     if (!id) {
       throw new Error('planId is required');
     }
-    if (!isText(value?.raw)) {
+    if (!isString(value?.raw)) {
       throw new Error('raw is required');
     }
     const expectedRaw = optionalTextInput.safeParse(options.expectedRaw);
@@ -924,7 +924,7 @@ export const createProjectContextRuntime = (deps: ProjectContextDependencies) =>
 
   const createPlan = async (projectId: string, value: PlanInput) => {
     const title = planTitleInput.parse(value?.title) || 'Plan';
-    const body = clampLength(isText(value?.body) ? value.body : '', PROJECT_PLAN_BODY_MAX_LENGTH);
+    const body = clampLength(isString(value?.body) ? value.body : '', PROJECT_PLAN_BODY_MAX_LENGTH);
 
     return withWriteLock(projectId, async () => {
       const current = await readStoredContext(projectId);

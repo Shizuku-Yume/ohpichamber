@@ -1,3 +1,4 @@
+import { isString } from '../shared/guards.js';
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
 import type { Json, ProviderReadContext } from '../source-control/provider-contract.js';
 import type { WalkthroughSource } from './contracts.js';
@@ -45,7 +46,6 @@ interface PatchFields {
 }
 
 const hasPatchFields = (value: Json): value is Json & PatchFields => value !== null;
-const isPatchText = (value: Json | undefined): value is string => typeof value === 'string';
 
 const withRevision = <T extends ChangeRequestReadInput>(input: T, revision: string | undefined) => (revision ? { ...input, revision } : input);
 
@@ -76,7 +76,7 @@ export async function getPullRequestDiff(_directory: string, number: number, rea
   const { patch, meta } = result;
   let empty = false;
   if (!allowEmpty) {
-    if (!isPatchText(patch)) {
+    if (!isString(patch)) {
       if (patch === null || patch === undefined) throw new TypeError(`Cannot read properties of ${patch} (reading 'trim')`);
       throw new TypeError('patch.trim is not a function');
     }

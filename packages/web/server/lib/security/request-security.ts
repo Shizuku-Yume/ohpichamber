@@ -2,6 +2,7 @@ import { sessionCookieNameForRequest } from '../ui-auth/session-cookie.js';
 import type { Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import type { RequestHandler } from 'express';
+import { isString } from '../shared/guards.js';
 
 export interface SecurityRequest {
   headers: NodeJS.Dict<string | string[]>;
@@ -23,8 +24,6 @@ export interface PublicOriginSettings {
 }
 
 export type RequestOriginChecker = (req: SecurityRequest) => Promise<boolean>;
-
-const isString = (value: unknown): value is string => typeof value === 'string';
 
 const firstHeaderValue = (value: string | string[] | undefined, method: 'split' | 'trim') => {
   const first = Array.isArray(value) ? value[0] : value || '';

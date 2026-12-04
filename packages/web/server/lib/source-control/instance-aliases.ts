@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { hasSourceControlErrorCode, isSourceControlObject as isPlainObject, isSourceControlString as isString } from './input-guards.js';
+import { hasSourceControlErrorCode, isSourceControlString as isString } from './input-guards.js';
+import { isPlainObject } from '../shared/guards.js';
 import { withSourceControlFileLock } from './file-lock.js';
 import { normalizeOriginInstance } from './origin-instance.js';
 import { isProviderId } from './provider-id.js';

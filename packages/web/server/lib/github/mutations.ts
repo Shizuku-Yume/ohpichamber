@@ -4,13 +4,13 @@ import { reviewCommentPosition } from '../source-control/review-position.js';
 import { cancelWaitingMerge, enableMergeWhenReady, readWaitingMerge } from './merge-when-ready.js';
 import {
   invalidProviderPayload,
-  isPlainObject,
   isProviderString,
   matchesGitHubRepositoryUrl,
   requireGitHubPullRequest,
   requireGitHubRepoNetwork,
   requireProviderArray,
 } from './mappers.js';
+import { isPlainObject } from '../shared/guards.js';
 import { readPendingReview } from './review-draft.js';
 import { ROUTE_OPERATIONS } from './mutation-routes.js';
 import { normalizeReviewDismiss, performReviewDismiss, reconcileReviewDismiss, resolveReviewDismissTarget } from './review-dismiss.js';

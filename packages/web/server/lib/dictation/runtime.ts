@@ -11,6 +11,7 @@ import { DictationStreamManager } from './stream-manager.js';
 import { createDictationService } from './service.js';
 import { createTranscriptCorrector } from './transcript-correction.js';
 import { isOpaqueOriginRequest, isPasswordlessSocketOriginAllowed } from '../security/request-security.js';
+import { isString, isNonNullObject } from '../shared/guards.js';
 
 const DICTATION_WS_PATH = '/api/dictation/ws';
 
@@ -42,17 +43,10 @@ interface DictationReadinessError {
   reasonCode?: string;
 }
 
-function isString(value: unknown): value is string {
-  return typeof value === 'string';
-}
-
 function isNumber(value: unknown): value is number {
   return typeof value === 'number';
 }
 
-function isMessageObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object');
-}
 
 function hasMessage(value: unknown): value is { message?: unknown } {
   return value !== null && value !== undefined;
@@ -331,7 +325,7 @@ export function createDictationRuntime({
       } catch {
         return;
       }
-      if (!isMessageObject(message)) {
+      if (!isNonNullObject(message)) {
         return;
       }
 
@@ -341,7 +335,7 @@ export function createDictationRuntime({
             return;
           }
           const options =
-            isMessageObject(message.options) ? message.options : {};
+            isNonNullObject(message.options) ? message.options : {};
           const finishedText = manager.streams.has(message.dictationId)
             ? null
             : cachedFinal(message.dictationId);

@@ -1,5 +1,6 @@
 import type { EventRouting, JsonValue, SseEnvelope, StreamSocket, WsEventFrame } from './contracts.js';
-import { isJsonContainer, isJsonObject, isString } from './guards.js';
+import { isJsonContainer, isJsonObject } from './guards.js';
+import { isString } from '../shared/guards.js';
 
 export const MESSAGE_STREAM_GLOBAL_WS_PATH = '/api/global/event/ws';
 export const MESSAGE_STREAM_DIRECTORY_WS_PATH = '/api/event/ws';

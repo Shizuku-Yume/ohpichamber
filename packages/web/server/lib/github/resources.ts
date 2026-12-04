@@ -1,6 +1,5 @@
 import {
   invalidProviderPayload,
-  isPlainObject,
   isProviderString,
   mapAnnotations,
   mapCheckRun,
@@ -24,6 +23,7 @@ import {
   requireGitHubWorkflowJobs,
   requireProviderArray,
 } from './mappers.js';
+import { isPlainObject } from '../shared/guards.js';
 import {
   buildReferenceSearchQuery,
   fetchDiscussionDetail,

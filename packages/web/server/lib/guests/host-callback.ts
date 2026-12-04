@@ -1,6 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { isString } from './input-guards.js';
+import { isString } from '../shared/guards.js';
+
 
 type CallbackAnswer = { status: number; body: unknown; close?: true };
 export type HostCallbackRoute = {

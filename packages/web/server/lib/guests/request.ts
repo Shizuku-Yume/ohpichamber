@@ -11,7 +11,7 @@ import { GuestOAuthError, guestAuthorizationHeader, refreshGuestAccessToken, tak
 import { readBoundedResponseText } from './response-body.js';
 import type { GuestRecord, JsonObject } from './contracts.js';
 import type { TrackerRegistry } from '../trackers/tracker-contract.js';
-import { isString } from './input-guards.js';
+import { isString } from '../shared/guards.js';
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 type AuthorizedHeaders = { Accept: string; Authorization: string; 'Content-Type'?: string };

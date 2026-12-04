@@ -1,6 +1,6 @@
 import { getRemotes, getStatus } from '../git/index.js';
 import { sshHostReaches, sshRemoteUrlsReaching } from '../git/ssh-host-alias.js';
-import { isString as isStringValue } from '../shared/guards.js';
+import { isString } from '../shared/guards.js';
 import { sshHostMatches } from '../source-control/ssh-url.js';
 import { normalizeGiteaInstance } from './instance.js';
 
@@ -37,8 +37,6 @@ export interface GiteaRepoDependencies {
   sshHostReaches?: (host: string, hostname: string, user: string | null) => Promise<boolean>;
   sshUrl?: string | null;
 }
-
-const isString = (value: string | null | undefined): value is string => isStringValue(value);
 
 function repositoryPath(value: string) {
   const segments = value.replace(/^\/+|\/+$/g, '').replace(/\.git$/i, '').split('/').filter(Boolean);

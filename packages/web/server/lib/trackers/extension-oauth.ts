@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 
 import { createPkcePair, exchangeAuthorizationCode, postTokenForm } from '../guests/oauth.js';
+import { isString } from '../shared/guards.js';
 
 
 const PENDING_TTL_MS = 10 * 60_000;
@@ -17,7 +18,6 @@ type AuthorizationStart = {
   connection: symbol;
 };
 type PendingAuthorization = Omit<AuthorizationStart, 'scopes'> & { verifier: string; expiresAt: number };
-const isStateText = (value: unknown): value is string => typeof value === 'string';
 
 export const trackerRedirectUri = (origin: string, providerId: string) => `${origin.replace(/\/+$/, '')}/api/tracker/${encodeURIComponent(providerId)}/oauth/callback`;
 
@@ -67,7 +67,7 @@ export const createTrackerOAuth = ({ now = Date.now }: { now?: () => number } = 
 
     take: ({ providerId, state }: { providerId: string; state: string }) => {
       prune();
-      const trimmed = isStateText(state) ? state.trim() : '';
+      const trimmed = isString(state) ? state.trim() : '';
       const pending = trimmed ? pendingByState.get(trimmed) : undefined;
       if (!pending || pending.providerId !== providerId) return null;
       pendingByState.delete(trimmed);

@@ -1,4 +1,5 @@
 import { isProviderId, isProviderUserId, isProviderUsername } from './provider-id.js';
+import { isPlainObject } from '../shared/guards.js';
 import type { SourceControlRepositoryBinding, SourceControlRepositoryContext } from './binding-types.js';
 
 type StoredRemote = SourceControlRepositoryBinding['remotes'][number] extends infer Remote
@@ -34,8 +35,6 @@ type CredentialPresentation = NonNullable<SourceControlRepositoryBinding['remote
   ? Remote extends { mode: 'managed'; presentation?: infer Presentation } ? Presentation : never
   : never>;
 
-const plain = (value: unknown): value is object => value !== null && Object.prototype.toString.call(value) === '[object Object]'
-  && Object.getPrototypeOf(value) === Object.prototype;
 const string = (value: unknown): value is string => Object.prototype.toString.call(value) === '[object String]';
 const text = (value: unknown): value is string => string(value) && value.length > 0;
 const safePresentationText = (value: unknown, maximum = 512): value is string => text(value) && value.length <= maximum
@@ -57,7 +56,7 @@ const normalizedPresentationInstance = (value: { instance: string }) => {
       && (parsed.protocol === 'https:' || parsed.protocol === 'http:' && loopback);
   } catch { return false; }
 };
-const keys = (value: unknown, required: string[], optional: string[] = []): value is object => plain(value)
+const keys = (value: unknown, required: string[], optional: string[] = []): value is object => isPlainObject(value)
   && required.every((key) => Object.hasOwn(value, key))
   && Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
 const safeEndpointPath = (pathname: string) => {
@@ -93,7 +92,7 @@ export const isSafeRepositoryEndpoint = (value: unknown): value is RepositoryEnd
 const endpoint = isSafeRepositoryEndpoint;
 const credentialMatches = (entry: BindingDraft['remotes'][number] | BindingDraft['auxiliary'][number]) => ['managed', 'system', 'anonymous'].includes(entry.mode)
   && (entry.mode === 'managed' ? text(entry.credentialId) : !Object.hasOwn(entry, 'credentialId'));
-const credentialPresentation = (value: CredentialPresentation) => plain(value) && Object.hasOwn(value, 'status') && (value.status === 'unavailable'
+const credentialPresentation = (value: CredentialPresentation) => isPlainObject(value) && Object.hasOwn(value, 'status') && (value.status === 'unavailable'
   && keys(value, ['status']) || value.status === 'available' && (
     keys(value, ['status', 'transport', 'fingerprint']) && value.transport === 'ssh'
       && /^SHA256:[A-Za-z0-9+/]{43}=?$/.test(value.fingerprint)
@@ -156,7 +155,7 @@ export const parseBindingResponse = (value: SourceControlRepositoryBinding) => {
 };
 
 export const parseBindingStore = (value: BindingStorageSnapshot) => {
-  if (!keys(value, ['version', 'repositories']) || value.version !== 2 || !plain(value.repositories)) throw invalid();
+  if (!keys(value, ['version', 'repositories']) || value.version !== 2 || !isPlainObject(value.repositories)) throw invalid();
   for (const [id, record] of Object.entries(value.repositories)) {
     if (!text(id) || !keys(record, ['revision', 'binding']) || !Number.isSafeInteger(record.revision) || record.revision < 1) throw invalid();
     if (record.binding !== null) {

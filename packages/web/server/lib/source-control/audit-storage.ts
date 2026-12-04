@@ -1,4 +1,5 @@
-import { hasSourceControlErrorCode, isSourceControlInteger, isSourceControlObject as isPlainObject, isSourceControlString as isString } from './input-guards.js';
+import { hasSourceControlErrorCode, isSourceControlInteger, isSourceControlString as isString } from './input-guards.js';
+import { isPlainObject } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';

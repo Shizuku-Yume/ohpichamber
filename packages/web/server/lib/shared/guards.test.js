@@ -5,7 +5,10 @@ import {
   asNonEmptyString,
   isBoolean,
   isPlainObject,
+  isPlainOrNullPrototypeObject,
+  isNonNullObject,
   isRecord,
+  isStrictString,
   isString,
 } from './guards.js';
 
@@ -103,6 +106,51 @@ describe('asNonEmptyString', () => {
     for (const value of ['', '   ', '\n\t', 42, 0, NaN, true, null, undefined, {}, [], boxedString]) {
       expect(asNonEmptyString(value), `asNonEmptyString(${label(value)})`).toBeNull();
     }
+  });
+});
+
+describe('isStrictString', () => {
+  it('accepts primitive strings and rejects boxed strings and other values', () => {
+    expect(isStrictString('s')).toBe(true);
+    expect(isStrictString('')).toBe(true);
+    for (const value of [boxedString, { [Symbol.toStringTag]: 'String' }, 42, true, null, undefined, [], {}, new Example()]) {
+      expect(isStrictString(value), `isStrictString(${label(value)})`).toBe(false);
+    }
+  });
+
+  it('throws on values String() cannot convert, where isString answers false', () => {
+    expect(() => isStrictString(nullPrototype)).toThrow(TypeError);
+    expect(isString(nullPrototype)).toBe(false);
+  });
+});
+
+describe('isPlainOrNullPrototypeObject', () => {
+  it('accepts plain and null-prototype objects', () => {
+    expect(isPlainOrNullPrototypeObject({ a: 1 })).toBe(true);
+    expect(isPlainOrNullPrototypeObject(nullPrototype)).toBe(true);
+    expect(isPlainObject(nullPrototype)).toBe(false);
+  });
+
+  it('rejects arrays, primitives, class instances and built-ins', () => {
+    for (const value of [[], 's', 42, true, null, undefined, boxedString, new Example(), new Date(), new Map()]) {
+      expect(isPlainOrNullPrototypeObject(value), `isPlainOrNullPrototypeObject(${label(value)})`).toBe(false);
+    }
+  });
+});
+
+describe('isNonNullObject', () => {
+  it('accepts any non-null object, arrays and built-ins included', () => {
+    for (const value of [{}, [], nullPrototype, boxedString, new Example(), new Date(), new Map()]) {
+      expect(isNonNullObject(value), `isNonNullObject(${label(value)})`).toBe(true);
+    }
+  });
+
+  it('rejects primitives and absent values where isRecord accepts objects only', () => {
+    for (const value of ['s', '', 42, true, null, undefined, NaN]) {
+      expect(isNonNullObject(value), `isNonNullObject(${label(value)})`).toBe(false);
+    }
+    expect(isNonNullObject([])).toBe(true);
+    expect(isRecord([])).toBe(false);
   });
 });
 

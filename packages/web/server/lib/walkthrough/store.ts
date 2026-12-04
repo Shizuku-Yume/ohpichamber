@@ -3,6 +3,7 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { isString } from '../shared/guards.js';
 import { PROMPT_VERSION, WALKTHROUGH_VERSION } from './schema.js';
 import type { ModelJson, ModelJsonObject } from './schema.js';
 import type { ReadContext } from './contracts.js';
@@ -31,10 +32,9 @@ interface StoredEntry extends ModelJsonObject {
 }
 
 const isStoreObject = (value: ModelJson | undefined): value is ModelJsonObject => Boolean(value) && typeof value === 'object';
-const isStoreString = (value: ModelJson | undefined): value is string => typeof value === 'string';
 const isStoreError = (value: unknown): value is { message?: unknown; code?: unknown } => value !== null && typeof value === 'object';
 const hasStoredChapters = (value: ModelJson | undefined): value is ModelJson & { chapters: ModelJson[] } => Boolean(value && Array.isArray(Object(value).chapters));
-const isStoredPointer = (value: ModelJson): value is ModelJsonObject & { cacheKey: string } => isStoreObject(value) && isStoreString(value.cacheKey);
+const isStoredPointer = (value: ModelJson): value is ModelJsonObject & { cacheKey: string } => isStoreObject(value) && isString(value.cacheKey);
 const hasRepositoryRoot = (value: ModelJson): value is ModelJson & { repoRoot: string } => Boolean(value) && typeof Object(value).repoRoot === 'string';
 
 const DATA_DIR = process.env.OHPICHAMBER_DATA_DIR

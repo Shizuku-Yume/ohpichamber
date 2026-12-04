@@ -212,7 +212,6 @@ describe('notification routes /api/push/apns-token', () => {
     const keyBytes = Buffer.from(pushKey, 'base64');
 
     const androidNonce = combined.subarray(0, nonceBytes);
-    const androidCipherAndTag = combined.subarray(nonceBytes);
     const androidCiphertext = combined.subarray(nonceBytes, combined.length - tagBytes);
     const androidTag = combined.subarray(combined.length - tagBytes);
 

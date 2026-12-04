@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPlainObject, isString, readTrimmedString } from './parse.js';
+import { isPlainObject, isString } from './parse.js';
 import { isPlainObject as sharedIsPlainObject, isString as sharedIsString } from '../shared/guards.js';
 
 describe('Linear shared parser boundary', () => {

@@ -6,7 +6,7 @@ import type { CliOptions } from './cli-args.js';
 
 type TargetOptions = Pick<Partial<CliOptions>, 'explicitPort' | 'port' | 'host'>;
 type TargetEntry = { port?: number; runtime?: string };
-export interface TargetDependencies {
+interface TargetDependencies {
   discoverDesktopInstance?: () => Promise<{ port?: number } | null>;
   discoverLifecycleInstances?: (options: TargetOptions) => Promise<(TargetEntry | null)[]>;
   isServerHealthReady?: typeof isServerHealthReady;

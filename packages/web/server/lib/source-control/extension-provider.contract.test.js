@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import express from 'express';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { SOURCE_CONTROL_OUTBOUND_PATH, createSourceControlForge, OHPICHAMBER_HOST_CALLBACK_URL } from 'ohpichamber-sdk';
 import { startFakeForge } from '../../../../sdk/examples/source-control-provider/fake-forge.ts';

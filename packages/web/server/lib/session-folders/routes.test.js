@@ -6,27 +6,6 @@ import path from 'node:path';
 
 import { createSessionFoldersStore, registerSessionFoldersRoutes } from './routes.js';
 
-const createRouteRegistry = () => {
-  const routes = new Map();
-
-  return {
-    app: {
-      get(routePath, handler) {
-        routes.set(`GET ${routePath}`, handler);
-      },
-      post(routePath, handler) {
-        routes.set(`POST ${routePath}`, handler);
-      },
-      patch(routePath, handler) {
-        routes.set(`PATCH ${routePath}`, handler);
-      },
-    },
-    getRoute(method, routePath) {
-      return routes.get(`${method} ${routePath}`);
-    },
-  };
-};
-
 const createMockResponse = () => {
   let statusCode = 200;
   let body = null;

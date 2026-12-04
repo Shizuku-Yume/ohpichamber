@@ -26,7 +26,7 @@ export interface TunnelProfilesStore {
   profiles: TunnelProfile[];
 }
 
-export interface TunnelProfilesInput {
+interface TunnelProfilesInput {
   version?: unknown;
   profiles?: unknown;
 }

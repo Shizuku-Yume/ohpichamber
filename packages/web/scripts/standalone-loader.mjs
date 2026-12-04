@@ -36,8 +36,7 @@ export function findRuntimeRoot(packageRoot = webRoot) {
 // junction, which needs no symlink privilege.
 function linkDirectory(destination, target, runtimesDirectory) {
   if (!fs.existsSync(target)) return;
-  let existing;
-  try { existing = fs.lstatSync(destination); } catch { }
+  const existing = (() => { try { return fs.lstatSync(destination); } catch { return null; } })();
   if (existing) {
     if (!existing.isSymbolicLink()) return;
     const current = fs.existsSync(destination) ? fs.realpathSync(destination) : null;
@@ -70,9 +69,9 @@ export function ensureAgentRuntimeSymlinks(root, packageRoot = webRoot) {
       } catch {
         // missing or mismatched link
       }
-      try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch { }
-      try { fs.rmSync(file, { force: true, recursive: true }); } catch { }
       try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.rmSync(file, { force: true, recursive: true });
         fs.symlinkSync(item.link, file);
       } catch {
         // best effort

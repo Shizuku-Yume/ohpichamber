@@ -60,7 +60,7 @@ const harness = ({ catalog = [subscriber()], sessions = {}, metadata = {}, answe
   const calls = [];
   const warnings = [];
   const timers = [];
-  let time = 10_000;
+  const time = 10_000;
   const proxy = async (params) => {
     calls.push(params);
     if (answer) return answer(params);

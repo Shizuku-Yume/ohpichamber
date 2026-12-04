@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { EventEmitter } from 'events';
 
 import { SherpaSegmentTranscriptionSession } from './sherpa-recognizer.js';
 

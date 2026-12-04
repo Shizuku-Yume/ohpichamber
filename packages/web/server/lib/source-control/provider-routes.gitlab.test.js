@@ -1509,7 +1509,7 @@ describe('GitLab routes', () => {
       .mockImplementation(async () => userResponse());
     const app = appWith({ store, execFile, fetch });
 
-    const blip = await request(app).get('/api/source-control/gitlab/auth/status').query({ instance: origin }).expect(200);
+    await request(app).get('/api/source-control/gitlab/auth/status').query({ instance: origin }).expect(200);
     expect(store.setCliActive).not.toHaveBeenCalledWith(origin, false);
 
     const recovered = await request(app).get('/api/source-control/gitlab/auth/status').query({ instance: origin }).expect(200);

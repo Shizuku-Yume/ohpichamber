@@ -285,7 +285,7 @@ describe('managed chat directory cleanup', () => {
   });
 
   it('preserves drafts and historical orphans on first load and ignores unknown deletion events', async () => {
-    const { chats, directory, screenshot } = await fixture();
+    const { chats, screenshot } = await fixture();
     const draft = path.join(chats, '2026-11-10', `session-${randomUUID()}`);
     await fs.mkdir(draft);
     const { runtime, list } = makeRuntime({ roots: [chats] });

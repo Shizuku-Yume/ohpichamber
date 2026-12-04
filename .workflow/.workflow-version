@@ -1,5 +1,5 @@
-version: 2.13.1
-installed: 2026-12-04T18:48:32Z
+version: 2.13.2
+installed: 2026-12-04T19:30:20Z
 claude: yes
 skills:
   - flow-architect
@@ -34,9 +34,9 @@ managed:
   2692924289 .claude/skills/flow-spec/SKILL.md
   2871224252 .claude/skills/flow-start/SKILL.md
   272966437 .claude/skills/flow-verify/SKILL.md
-  3241233837 .workflow/CONVENTIONS.md
+  1666270264 .workflow/CONVENTIONS.md
   3093806405 .workflow/STYLE.md
-  370543146 .workflow/bin/workflow
-  2430323989 .workflow/bin/workflow-core.py
+  1679450749 .workflow/bin/workflow
+  2814767758 .workflow/bin/workflow-core.py
   1755019227 AGENTS.md#workflow-block
   1826075349 CLAUDE.md#workflow-block

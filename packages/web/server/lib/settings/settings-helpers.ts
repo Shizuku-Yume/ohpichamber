@@ -59,8 +59,7 @@ export interface DesktopSettingsFields {
       desktopLanAccessBlockedReason?: 'missing-password' | null;
 }
 
-const sanitizedSettingsSchema = z.record(z.string(), z.union([z.json(), z.undefined()]));
-export type SanitizedSettings = z.infer<typeof sanitizedSettingsSchema>;
+export type SanitizedSettings = { [key: string]: JsonValue | undefined };
 
 export const isMessageSearchEnabled = (settings: SettingsDocument | null | undefined) => settings?.messageSearchEnabled !== false;
 
@@ -117,7 +116,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
             key: string,
             descriptor: ValidationDescriptor,
             handler: CustomValidationHandler | undefined,
-            candidate: { [key: string]: JsonValue | undefined },
+            candidate: SanitizedSettings,
             result: SanitizedSettings,
       ) => {
             const value = candidate[key];
@@ -132,7 +131,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
             result[key] = validated;
       };
 
-      const sanitizeSettingsUpdate = (payload: JsonValue | SettingsDocument | undefined): SanitizedSettings => {
+      const sanitizeSettingsUpdate = (payload: JsonValue | SettingsDocument | undefined) => {
             if (!hasSettingsFields(payload)) {
                   return {};
             }

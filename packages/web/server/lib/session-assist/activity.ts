@@ -23,21 +23,65 @@ export interface AssistAsyncJobNotice {
   label?: string | undefined;
 }
 
-export interface AssistSourcePart {
+export interface AssistAnyPart {
   type: string;
-  content?: string | undefined;
+  partId?: string | undefined;
+  content?: JsonValue | undefined;
   toolCallId?: string | undefined;
   toolName?: string | undefined;
   input?: JsonValue | undefined;
   status?: string | undefined;
-  editPreview?: { files?: readonly AssistEditPreviewFile[] | undefined } | undefined;
   output?: JsonValue | undefined;
   error?: string | undefined;
   isError?: boolean | undefined;
   errorKind?: string | undefined;
   noticeType?: string | undefined;
-  details?: { jobs?: readonly AssistAsyncJobNotice[] | undefined } | undefined;
+  details?: JsonObject | undefined;
+  editPreview?: { files?: readonly AssistEditPreviewFile[] | undefined } | undefined;
 }
+
+export interface AssistTextPartLike extends AssistAnyPart {
+  type: 'text' | 'reasoning';
+}
+
+export interface AssistStepSummaryPartLike extends AssistAnyPart {
+  type: 'step_summary';
+}
+
+export interface AssistAttachmentPartLike extends AssistAnyPart {
+  type: 'attachment';
+}
+
+export interface AssistToolCallPartLike extends AssistAnyPart {
+  type: 'tool_call';
+  toolCallId: string;
+  toolName: string;
+  input: JsonObject;
+  status: string;
+}
+
+export interface AssistToolResultPartLike extends AssistAnyPart {
+  type: 'tool_result';
+  toolCallId: string;
+  toolName: string;
+  output?: JsonValue | undefined;
+  isError: boolean;
+}
+
+export interface AssistNoticePartLike extends AssistAnyPart {
+  type: 'notice';
+  noticeType: string;
+  details?: JsonObject | undefined;
+}
+
+export type AssistSourcePart =
+  | AssistTextPartLike
+  | AssistStepSummaryPartLike
+  | AssistAttachmentPartLike
+  | AssistToolCallPartLike
+  | AssistToolResultPartLike
+  | AssistNoticePartLike
+  | AssistAnyPart;
 
 const clip = (text: string): string => (text.length <= LABEL_CHAR_LIMIT ? text : `${text.slice(0, LABEL_CHAR_LIMIT - 1)}…`);
 const baseName = (file: string): string => clip(file.split(/[\\/]/).findLast(Boolean) ?? '');
@@ -176,10 +220,10 @@ export function readBackgroundResults(parts: readonly AssistSourcePart[]): Backg
   const results: BackgroundResult[] = [];
   for (const part of parts) {
     if (part.type !== 'notice' || part.noticeType !== 'async_job_result') continue;
-    const jobs = part.details?.jobs ?? [];
+    const jobs = Array.isArray(part.details?.jobs) ? part.details.jobs : [];
     for (const job of jobs) {
-      if (!isString(job.jobId) || job.status === 'running') continue;
-      results.push({ jobID: job.jobId, outcome: asyncNoticeOutcome(job.status) });
+      if (!isRecord(job) || !isString(job.jobId) || job.status === 'running') continue;
+      results.push({ jobID: job.jobId, outcome: asyncNoticeOutcome(isString(job.status) ? job.status : undefined) });
     }
   }
   return results;

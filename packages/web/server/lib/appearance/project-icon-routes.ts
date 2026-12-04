@@ -6,18 +6,40 @@ import type { spawn as nodeSpawn } from 'node:child_process';
 import type { Application } from '../shared/http-contracts.js';
 import type { SessionProject } from '../projects/contracts.js';
 import type { createFsSearchRuntime as createSearchRuntime, FilesystemFile } from '../fs/search.js';
+import type { JsonObject, JsonValue } from '../shared/json-values.js';
 import { isString } from '../shared/object-guards.js';
 
+export interface ProjectIconImage {
+  mime: string;
+  updatedAt: number;
+  source: 'custom' | 'auto';
+}
+
 export interface ProjectIconProject extends SessionProject {
-  iconImage?: { mime: string; updatedAt: number; source: 'custom' | 'auto' } | null;
+  iconImage?: ProjectIconImage | null;
 }
 
 export interface ProjectIconSettings {
-  projects?: unknown;
+  projects?: JsonValue;
 }
 
-export type ProjectIconSavedSettings = {
+export interface ProjectIconSavedSettings {
   projects?: ProjectIconProject[];
+}
+
+export type ProjectIconPersistedResult = JsonObject;
+
+export const projectIconProjectToJson = (project: ProjectIconProject): JsonObject => ({
+  ...project,
+  iconImage: project.iconImage ? { ...project.iconImage } : project.iconImage,
+});
+
+export const projectIconSavedSettingsToJson = (changes: ProjectIconSavedSettings): JsonObject => {
+  const json: JsonObject = {};
+  if (changes.projects !== undefined) {
+    json.projects = changes.projects.map((project) => projectIconProjectToJson(project));
+  }
+  return json;
 };
 
 export interface ProjectIconDependencies {
@@ -27,8 +49,8 @@ export interface ProjectIconDependencies {
   ohpichamberDataDir: string;
   sanitizeProjects: (input: ProjectIconSettings['projects']) => ProjectIconProject[] | undefined;
   readSettingsFromDiskMigrated: () => Promise<ProjectIconSettings>;
-  persistSettings: (changes: ProjectIconSavedSettings) => Promise<ProjectIconSavedSettings>;
-  persistResolvedSettings: (resolve: (current: ProjectIconSettings) => ProjectIconSavedSettings) => Promise<ProjectIconSavedSettings>;
+  persistSettings: (changes: ProjectIconSavedSettings) => Promise<ProjectIconPersistedResult>;
+  persistResolvedSettings: (resolve: (current: ProjectIconSettings) => ProjectIconSavedSettings) => Promise<ProjectIconPersistedResult>;
   createFsSearchRuntime: typeof createSearchRuntime;
   spawn: typeof nodeSpawn;
   resolveGitBinaryForSpawn: () => string;
@@ -366,7 +388,7 @@ export const registerProjectIconRoutes = (app: Application, dependencies: Projec
           : entry
       ));
       const updatedSettings = await persistSettings({ projects: nextProjects });
-      const updatedProject = (updatedSettings.projects || []).find((entry) => entry.id === projectId) || null;
+      const updatedProject = (sanitizeProjects(updatedSettings.projects) || []).find((entry) => entry.id === projectId) || null;
 
       return res.json({ project: updatedProject, settings: updatedSettings });
     } catch (error) {
@@ -396,7 +418,7 @@ export const registerProjectIconRoutes = (app: Application, dependencies: Projec
           : entry
       ));
       const updatedSettings = await persistSettings({ projects: nextProjects });
-      const updatedProject = (updatedSettings.projects || []).find((entry) => entry.id === projectId) || null;
+      const updatedProject = (sanitizeProjects(updatedSettings.projects) || []).find((entry) => entry.id === projectId) || null;
 
       return res.json({ project: updatedProject, settings: updatedSettings });
     } catch (error) {
@@ -498,7 +520,7 @@ export const registerProjectIconRoutes = (app: Application, dependencies: Projec
           )),
         };
       });
-      const updatedProject = (updatedSettings.projects || []).find((entry) => entry.id === projectId) || null;
+      const updatedProject = (sanitizeProjects(updatedSettings.projects) || []).find((entry) => entry.id === projectId) || null;
 
       return res.json({
         project: updatedProject,

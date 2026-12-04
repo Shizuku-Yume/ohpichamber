@@ -1056,9 +1056,13 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     {
       if (preserveProjectIcons && Array.isArray(sanitized.projects)) {
         const iconsByPath = new Map(sanitizeProjects(current.projects)?.map((project) => [project.path, project.iconImage]));
-        sanitized.projects = sanitized.projects.map(({ iconImage: _clientIcon, ...project }) => {
+        sanitized.projects = sanitizeProjects(sanitized.projects)?.map((project) => {
           const iconImage = iconsByPath.get(project.path);
-          return iconImage === undefined ? project : { ...project, iconImage };
+          if (iconImage === undefined) {
+            const { iconImage: _clientIcon, ...withoutClientIcon } = project;
+            return withoutClientIcon;
+          }
+          return { ...project, iconImage: iconImage ? { ...iconImage } : null };
         });
       }
       for (const key of Object.keys(sanitized)) {

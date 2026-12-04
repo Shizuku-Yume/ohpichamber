@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { migratePermissionMode } from '../permission-auto-accept/modes.js';
 import type { PermissionMode } from '../permission-auto-accept/modes.js';
 import { isBoolean, isString, isNonNullObject } from '../shared/object-guards.js';
+import type { JsonObject, JsonValue } from '../shared/json-values.js';
 import { PROVIDER_LOGO_MIMES } from '../appearance/provider-logo-routes.js';
 import type { NormalizedProject, NormalizedModelRef, NormalizedSkillCatalog, ManagedRemoteTunnelPreset, RawValue } from './settings-normalization-runtime.js';
 import { normalizeTerminalShell } from '../terminal/shells.js';
@@ -26,35 +27,39 @@ export interface SettingsCustomValidationDependencies {
       sanitizeProjects: (input: RawValue) => NormalizedProject[] | undefined;
       normalizeTunnelProvider: (value: string | null | undefined) => string;
       normalizeTunnelMode: (value: string | null | undefined) => string;
-      normalizeOptionalPath: (value: string) => string;
+      normalizeOptionalPath: (value: string | null | undefined) => string | null | undefined;
 }
 
-export type CustomValidationContext = {
-      candidate: Record<string, RawValue>;
-      result: Record<string, RawValue>;
-};
+export interface CustomValidationContext {
+      candidate: JsonObject;
+      result: JsonObject;
+}
 
 export const CLEARED = Symbol('ohpichamber.settings.cleared');
 
 export type CustomValidationResult =
       | { handled: false }
-      | { handled: true; value: RawValue };
+      | { handled: true; value: JsonValue | typeof CLEARED };
 
-export type CustomValidationHandler = (
-      value: RawValue,
-      context: CustomValidationContext,
-) => CustomValidationResult;
+export interface CustomValidationHandler {
+      (cause: unknown, context: CustomValidationContext): CustomValidationResult;
+}
+
+export interface CustomValidationHandlers {
+      [name: string]: CustomValidationHandler;
+}
 
 const CUSTOM_PROVIDER_ICONS_MAX = 256;
 
 const HIDDEN_MODELS_MAX = 1024;
-
 
 const PWA_ORIENTATION_VALUES = new Set(['system', 'portrait', 'landscape']);
 
 const lastSelectedModelSchema = z.string().trim().min(1).max(512);
 
 const lastUsedEffortsSchema = z.record(z.string(), z.string().trim().min(1).nullable().catch(undefined));
+
+const jsonPassthroughSchema = z.json();
 
 const RECENT_EFFORTS_MAX_KEYS = 128;
 
@@ -83,9 +88,17 @@ const customProviderLogosSchema = z.record(
 
 const reject = { handled: false } as const;
 
-const accept = (value: RawValue): CustomValidationResult => ({ handled: true, value });
+const accept = (value: JsonValue | typeof CLEARED): CustomValidationResult => ({ handled: true, value });
 
-export const createCustomValidationHandlers = (dependencies: SettingsCustomValidationDependencies) => {
+const isMigratablePermissionMode = (value: unknown): value is string | boolean | null | undefined => (
+      value === null || value === undefined || isString(value) || isBoolean(value)
+);
+
+const jsonRecordOf = <Key extends string, Value extends JsonValue>(input: Record<Key, Value>): { [P in Key]: Value } => input;
+
+const acceptJsonEntries = (entries: readonly object[]): CustomValidationResult => accept(entries.map((entry) => ({ ...entry })));
+
+export const createCustomValidationHandlers = (dependencies: SettingsCustomValidationDependencies): CustomValidationHandlers => {
       const {
             normalizePathForPersistence,
             normalizeTunnelBootstrapTtlMs,
@@ -102,7 +115,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
             sanitizeProjects,
       } = dependencies;
 
-      const handlers = {
+      const handlers: CustomValidationHandlers = {
             lastDirectory: (value) => {
                   if (!isString(value)) return reject;
                   if (value === '') return accept('');
@@ -117,7 +130,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
             projects: (value) => {
                   if (!Array.isArray(value)) return reject;
                   const projects = sanitizeProjects(value);
-                  return projects ? accept(projects) : reject;
+                  return projects ? acceptJsonEntries(projects) : reject;
             },
             permissionAutoAccept: (value) => {
                   if (!isNonNullObject(value) || Array.isArray(value)) return reject;
@@ -126,15 +139,16 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                   if (isNonNullObject(sourceSessions) && !Array.isArray(sourceSessions)) {
                         for (const [sessionId, mode] of Object.entries(sourceSessions)) {
                               if (sessionId && isBoolean(mode)) sessions[sessionId] = mode;
-                              else if (sessionId) { const migrated = migratePermissionMode(mode); if (migrated) sessions[sessionId] = migrated; }
+                              else if (sessionId && isMigratablePermissionMode(mode)) { const migrated = migratePermissionMode(mode); if (migrated) sessions[sessionId] = migrated; }
                         }
                   }
-                  return accept({
-                        sessions,
+                  return accept(jsonRecordOf({
+                        sessions: jsonRecordOf(sessions),
                         revision: isSafeInteger(value.revision) && value.revision >= 0 ? value.revision : 0,
-                  });
+                  }));
             },
             permissionDefaultMode: (value) => {
+                  if (!isMigratablePermissionMode(value)) return reject;
                   const migrated = migratePermissionMode(value);
                   return migrated ? accept(migrated) : reject;
             },
@@ -152,7 +166,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                         seenStarters.add(key);
                         starters.push({ type, name });
                   }
-                  return accept(starters);
+                  return acceptJsonEntries(starters);
             },
             followUpBehavior: (value, { candidate }) => {
                   if (isString(value)) {
@@ -190,11 +204,14 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                   if (value === null) return accept(null);
                   if (!isString(value)) return reject;
                   const trimmed = value.trim();
-                  return accept(trimmed.length > 0 ? normalizeOptionalPath(trimmed) : null);
+                  if (trimmed.length === 0) return accept(null);
+                  const normalized = normalizeOptionalPath(trimmed);
+                  return accept(normalized === undefined ? null : normalized);
             },
             managedRemoteTunnelHostname: (value) => {
                   if (!isString(value)) return reject;
-                  return accept(normalizeManagedRemoteTunnelHostname(value));
+                  const hostname = normalizeManagedRemoteTunnelHostname(value);
+                  return accept(hostname === undefined ? null : hostname);
             },
             managedRemoteTunnelToken: (value) => {
                   if (value === null) return accept(null);
@@ -203,11 +220,11 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
             },
             managedRemoteTunnelPresets: (value) => {
                   const presets = normalizeManagedRemoteTunnelPresets(value);
-                  return presets ? accept(presets) : reject;
+                  return presets ? acceptJsonEntries(presets) : reject;
             },
             managedRemoteTunnelPresetTokens: (value) => {
                   const tokens = normalizeManagedRemoteTunnelPresetTokens(value);
-                  return tokens ? accept(tokens) : reject;
+                  return tokens ? accept(jsonRecordOf(tokens)) : reject;
             },
             sidebarSections: (value) => (
                   Array.isArray(value) ? accept(sanitizeSidebarSections(value)) : reject
@@ -224,7 +241,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                         seen.add(id);
                         result.push({ id, name });
                   }
-                  return accept(result);
+                  return acceptJsonEntries(result);
             },
             sidebarHiddenSections: (value) => {
                   if (!Array.isArray(value)) return reject;
@@ -283,7 +300,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                         count += 1;
                         if (count >= RECENT_EFFORTS_MAX_KEYS) break;
                   }
-                  return count > 0 ? accept(result) : reject;
+                  return count > 0 ? accept(jsonRecordOf(result)) : reject;
             },
             lastUsedEfforts: (value) => {
                   const parsed = lastUsedEffortsSchema.safeParse(value);
@@ -300,7 +317,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                         count += 1;
                         if (count >= LAST_USED_EFFORTS_MAX_KEYS) break;
                   }
-                  return count > 0 ? accept(result) : reject;
+                  return count > 0 ? accept(jsonRecordOf(result)) : reject;
             },
             shortcutOverrides: (value) => {
                   const record = z.record(z.string(), z.unknown()).safeParse(value);
@@ -313,19 +330,19 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                         if (!key || !combo) continue;
                         result[key.slice(0, SHORTCUT_OVERRIDE_KEY_MAX_LENGTH)] = combo.slice(0, SHORTCUT_OVERRIDE_VALUE_MAX_LENGTH);
                   }
-                  return accept(result);
+                  return accept(jsonRecordOf(result));
             },
             favoriteModels: (value) => {
                   const models = sanitizeModelRefs(value, 64);
-                  return models ? accept(models) : reject;
+                  return models ? acceptJsonEntries(models) : reject;
             },
             recentModels: (value) => {
                   const models = sanitizeModelRefs(value, 16);
-                  return models ? accept(models) : reject;
+                  return models ? acceptJsonEntries(models) : reject;
             },
             hiddenModels: (value) => {
                   const models = sanitizeModelRefs(value, HIDDEN_MODELS_MAX);
-                  return models ? accept(models) : reject;
+                  return models ? acceptJsonEntries(models) : reject;
             },
             customProviderIcons: (value) => {
                   const record = z.record(z.string(), z.unknown()).safeParse(value);
@@ -335,7 +352,7 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                         const entry = customProviderIconsSchema.safeParse({ [providerID]: icon });
                         if (entry.success) Object.assign(result, entry.data);
                   }
-                  return accept(result);
+                  return accept(jsonRecordOf(result));
             },
             customProviderLogos: (value) => {
                   const record = z.record(z.string(), z.unknown()).safeParse(value);
@@ -345,15 +362,17 @@ export const createCustomValidationHandlers = (dependencies: SettingsCustomValid
                         const entry = customProviderLogosSchema.safeParse({ [providerID]: logo });
                         if (entry.success) Object.assign(result, entry.data);
                   }
-                  return accept(result);
+                  return accept(jsonRecordOf(result));
             },
             skillCatalogs: (value) => {
                   const catalogs = sanitizeSkillCatalogs(value);
-                  return catalogs ? accept(catalogs) : reject;
+                  return catalogs ? acceptJsonEntries(catalogs) : reject;
             },
-            notificationTemplates: (value) => (
-                  isNonNullObject(value) ? accept(value) : reject
-            ),
+            notificationTemplates: (value) => {
+                  if (!isNonNullObject(value)) return reject;
+                  const parsed = jsonPassthroughSchema.safeParse(value);
+                  return parsed.success ? accept(parsed.data) : reject;
+            },
             lastSelectedModel: (value) => {
                   const parsed = lastSelectedModelSchema.safeParse(value);
                   return parsed.success ? accept(parsed.data) : reject;

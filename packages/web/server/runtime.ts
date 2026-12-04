@@ -524,7 +524,6 @@ const settingsRuntime = createSettingsRuntime({
  upsertManagedRemoteTunnelToken,
  onMessageSearchEnabledChanged: (enabled) => messageSearchRuntime.setEnabled(enabled),
  onMessageSearchReasoningChanged: (enabled) => messageSearchRuntime.setReasoningEnabled(enabled),
- // Sessions without their own mode follow the default; approvals already waiting are answered again.
  onPermissionDefaultModeChanged: () => {
   void hostAgentRuntime.service.request('/internal/permission-mode/reconsider', { method: 'POST' })
    .catch((error) => console.warn('[permission-auto-accept] default mode push failed:', error instanceof Error ? error.message : String(error)));
@@ -1092,7 +1091,7 @@ const receivedPagesRuntime = createReceivedPagesRuntime({
 });
 const permissionAutoAcceptRuntime = createPermissionAutoAcceptRuntime({
  readSettingsFromDiskMigrated,
- persistSettings,
+ persistSettings: (changes) => persistSettings(changes),
  broadcastGlobalUiEvent: broadcastOhPiChamberUiEvent,
  resolveSessionParent: async (sessionId) => {
   try {

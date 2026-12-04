@@ -51,7 +51,8 @@ function walk(directory: string, files: string[] = []): string[] {
   return files;
 }
 
-/** Every literal id an attribute can write, plus template namespaces. */
+/** Every literal id an attribute can write, plus template namespaces. Scans run
+ * on comment-stripped source so commented-out JSX never contributes anchors. */
 function collectAnchorsFromSources(sources: ReadonlyArray<{ readonly file: string; readonly source: string }>): Anchor[] {
   const anchors: Anchor[] = [];
   const ATTRIBUTE = /(?:settingsItem|data-settings-item)\s*=\s*(?:"([^"]*)"|\{`([^`]*)`\}|\{'([^']*)'\}|\{([^{}]+)\})/g;
@@ -59,8 +60,8 @@ function collectAnchorsFromSources(sources: ReadonlyArray<{ readonly file: strin
   // attribute: the variable's template claims its static prefix namespace.
   const CONST_NAMESPACE = /(?:settingsItem|itemAnchor|anchor)\s*=\s*`([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)\.\$\{/g;
   for (const { file, source } of sources) {
-    const liveSource = stripComments(source);
-    for (const match of source.matchAll(ATTRIBUTE)) {
+    const stripped = stripComments(source);
+    for (const match of stripped.matchAll(ATTRIBUTE)) {
       const literal = match[1] ?? match[3];
       const template = match[2];
       const expr = match[4];
@@ -92,16 +93,16 @@ function collectAnchorsFromSources(sources: ReadonlyArray<{ readonly file: strin
       // binding selects stays a gap.
       const member = expr.trim().match(/^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/);
       if (member) {
-        for (const id of collectRenderedRowAnchors(liveSource, member[1]!, member[2]!)) {
+        for (const id of collectRenderedRowAnchors(stripped, member[1]!, member[2]!)) {
           anchors.push({ id, file });
         }
       }
     }
-    for (const match of source.matchAll(CONST_NAMESPACE)) {
+    for (const match of stripped.matchAll(CONST_NAMESPACE)) {
       anchors.push({ id: `${match[1]}.`, file, namespace: true });
     }
     // `settingsItemPrefix="a."` declares the namespace a sortable list writes.
-    for (const match of source.matchAll(/settingsItemPrefix\s*=\s*"([^"]+)"/g)) {
+    for (const match of stripped.matchAll(/settingsItemPrefix\s*=\s*"([^"]+)"/g)) {
       anchors.push({ id: match[1], file, namespace: true });
     }
   }
@@ -682,6 +683,26 @@ describe('settings search anchors', () => {
       ].join('\n');
       const injected = collectAnchorsFromSources([{ file: 'agents/AgentsPage.tsx', source }]);
       expect(injected.map((anchor) => anchor.id)).toEqual(['probe.rendered-row']);
+    });
+
+    test('commented-out anchors are not collected, live anchors and anchors after strings are', () => {
+      const source = [
+        '// <X settingsItem="probe.commented-line" />',
+        '/* <X settingsItem="probe.commented-block" /> */',
+        '/*',
+        '  <X settingsItem="probe.commented-multiline" />',
+        '  const settingsItem = `probe.commented-ns.${x}`;',
+        '  <List settingsItemPrefix="probe.commented-prefix." />',
+        '*/',
+        'const url = "https://example.com/a"; // probe: string before live anchor',
+        'const live = <X settingsItem="probe.live-anchor" />;',
+        'const afterString = <X href="https://example.com/a" settingsItem="probe.after-string" />;',
+      ].join('\n');
+      const injected = collectAnchorsFromSources([{ file: 'agents/AgentsPage.tsx', source }]);
+      expect(injected.map((anchor) => anchor.id).sort()).toEqual([
+        'probe.after-string',
+        'probe.live-anchor',
+      ]);
     });
 
     test('a registry item on the wrong page is rejected by the reverse check', () => {

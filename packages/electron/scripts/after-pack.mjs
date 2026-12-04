@@ -1,11 +1,12 @@
-const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
-const { Arch } = require('electron-builder');
-const { setExecutableUuid } = require('./macos-executable-uuid.cjs');
-const { verifyPackagedAppContents } = require('./packaged-app-contents.cjs');
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Arch } from 'electron-builder';
+import { setExecutableUuid } from './macos-executable-uuid.mjs';
+import { verifyPackagedAppContents } from './packaged-app-contents.mjs';
 
-module.exports = async (context) => {
+export default async (context) => {
   const { appInfo } = context.packager;
   const contentsPath = path.join(context.appOutDir, `${appInfo.productFilename}.app`, 'Contents');
   const resourcesPath = context.electronPlatformName === 'darwin'
@@ -37,7 +38,7 @@ module.exports = async (context) => {
   }
 
   // The compiled catalog sits with the other icons of the build.
-  const sourceAssetsPath = path.join(__dirname, '..', 'resources', 'icons', 'Assets.car');
+  const sourceAssetsPath = fileURLToPath(new URL('../resources/icons/Assets.car', import.meta.url));
 
   if (!fs.existsSync(sourceAssetsPath)) {
     throw new Error(`Missing compiled app icon asset catalog at ${sourceAssetsPath}`);

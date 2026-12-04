@@ -11,13 +11,18 @@ export const createIdleUpdateQueue = ({
   clearTimer = clearTimeout,
 }) => {
   let generation = 0;
+  /** @type {{ version: string, channel: string } | null} */
   let queued = null;
   let phase = 'idle';
+  /** @type {string | null} */
   let reason = null;
   let remainingMs = 0;
+  /** @type {any} */
   let pollTimer = null;
+  /** @type {any} */
   let countTimer = null;
   let chain = Promise.resolve();
+  /** @type {Promise<any> | null} */
   let installPromise = null;
   let suspended = false;
   let stopped = false;
@@ -34,10 +39,14 @@ export const createIdleUpdateQueue = ({
 
   const later = (fn) => {
     const run = chain.then(fn);
-    chain = run.catch(() => {});
+    chain = run.catch(() => { });
     return run;
   };
 
+  /**
+   * @param {string} next
+   * @param {{ version: string, channel: string } | null} [release]
+   */
   const transition = (next, release = null) => {
     generation += 1;
     clearTimer(pollTimer);
@@ -65,7 +74,7 @@ export const createIdleUpdateQueue = ({
   const checkIdle = async (gen, final = false) => {
     if (gen !== generation || suspended) return;
     let idle = false;
-    try { idle = (await readIdle())?.state === 'idle'; } catch {}
+    try { idle = (await readIdle())?.state === 'idle'; } catch { void 0; }
     if (gen !== generation) return;
     if (!idle) {
       transition('waiting', queued);

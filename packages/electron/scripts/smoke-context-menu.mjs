@@ -15,7 +15,7 @@ const timeout = setTimeout(() => {
   console.error('Native context menu check timed out');
   app.exit(1);
 }, 20_000);
-app.on('window-all-closed', () => {});
+app.on('window-all-closed', () => { });
 
 const run = async () => {
   let exitCode = 0;
@@ -84,13 +84,19 @@ const run = async () => {
     dispose();
     dispose = contextMenu({
       ...options,
+      /**
+       * @param {import('electron-context-menu').Actions} defaultActions
+       * @param {import('electron').ContextMenuParams} properties
+       * @param {import('electron').BrowserWindow | import('electron').BrowserView | import('electron').WebContentsView | import('electron').WebviewTag | import('electron').WebContents} browserWindow
+       * @returns {import('electron').MenuItemConstructorOptions[]}
+       */
       prepend: (defaultActions, properties, browserWindow) => {
-        const target = browserWindow.webContents;
+        const target = 'webContents' in browserWindow ? browserWindow.webContents : browserWindow;
         return [
-          ...hook(defaultActions, properties),
-          ...createHistoryContextMenuItems(properties, 'en', process.platform, action => {
+          .../** @type {import('electron').MenuItemConstructorOptions[]} */ (hook(defaultActions, properties)),
+          .../** @type {import('electron').MenuItemConstructorOptions[]} */ (createHistoryContextMenuItems(properties, 'en', process.platform, action => {
             nextHistory.resolve(historyAction(action, target));
-          }),
+          })),
         ];
       },
     });
@@ -103,7 +109,9 @@ const run = async () => {
       ['#second', 'de', 'Another link', 'https://example.org/%E2%9C%93#two'],
     ]) {
       apply(locale);
+      /** @type {string | undefined} */
       let nativeSelection;
+      /** @type {{ title: string, url: string } | undefined} */
       let nativeBookmark;
       if (process.platform === 'linux') {
         // X11 can mirror ordinary clipboard writes to PRIMARY. Preserve the

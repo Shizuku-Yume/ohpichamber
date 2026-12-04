@@ -20,6 +20,10 @@ const readUnreadSessions = (snapshot) => {
 
 export const isJumpListSessionId = (value) => jumpListSessionIdSchema.safeParse(value).success;
 
+/**
+ * @param {unknown} snapshot
+ * @param {{ execPath: string, locale?: string, removedItems?: import('electron').JumpListItem[] }} options
+ */
 export const buildUnreadJumpList = (snapshot, { execPath, locale = 'en', removedItems = [] }) => {
   const rows = readUnreadSessions(snapshot).filter((session) => isJumpListSessionId(session.id)).slice(0, 10);
   if (rows.length === 0) return null;

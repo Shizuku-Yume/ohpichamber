@@ -13,6 +13,12 @@ const isLocalhostHttpUrl = (url) => {
   }
 };
 
+/**
+ * @param {object} input
+ * @param {string} input.permission
+ * @param {string} input.requestingUrl
+ * @param {boolean} input.isFocused
+ */
 export const shouldAllowBrowserPanelPermission = ({ permission, requestingUrl, isFocused }) => {
   if (!isFocused) return false;
   if (permission === CLIPBOARD_WRITE_PERMISSION) return true;
@@ -20,6 +26,11 @@ export const shouldAllowBrowserPanelPermission = ({ permission, requestingUrl, i
   return false;
 };
 
+/**
+ * @param {object} input
+ * @param {string} input.permission
+ * @param {string} [input.requestingUrl]
+ */
 export const browserPanelPermissionAuditDetails = ({ permission }) => ({ permission });
 
 export const shouldAllowBrowserPanelCertificateError = ({ url, error }) => {

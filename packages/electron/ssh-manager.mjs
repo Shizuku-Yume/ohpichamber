@@ -96,7 +96,6 @@ const writeJsonRoot = async (settingsFilePath, root) => {
   }
 };
 
-const defaultTrue = () => true;
 
 const sanitizeBindHost = (raw) => {
   const trimmed = typeof raw === 'string' ? raw.trim() : '';
@@ -233,7 +232,7 @@ const parseSshCommand = (raw) => {
   return { destination, args };
 };
 
-const buildSshArgs = (parsed, preDestinationArgs = [], remoteCommand = null) => {
+const buildSshArgs = (parsed, preDestinationArgs = [], /** @type {string | null} */ remoteCommand = null) => {
   const args = [...parsed.args, ...preDestinationArgs, parsed.destination];
   if (remoteCommand) args.push(remoteCommand);
   return args;
@@ -345,9 +344,16 @@ const windowsAskpassWrapperContent = () => `@echo off\r
 "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0askpass.ps1"\r
 `;
 
+const CONTROL_STRIP_CHARS = [
+  [0x00, 0x08], [0x0b, 0x0c], [0x0e, 0x1f], [0x7f, 0x7f],
+]
+  .map(([lo, hi]) => Array.from({ length: hi - lo + 1 }, (_, i) => String.fromCharCode(lo + i)).join(''))
+  .join('');
+const CONTROL_STRIP_PATTERN = new RegExp(`[${CONTROL_STRIP_CHARS}]`, 'g');
+
 const sanitizeProcessDiagnostic = (value, secret = '') => {
   let sanitized = String(value || '')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .replace(CONTROL_STRIP_PATTERN, '')
     .trim();
   if (secret) sanitized = sanitized.split(secret).join('[redacted]');
   if (sanitized.length > MAX_PROCESS_ERROR_CHARS) {
@@ -412,6 +418,7 @@ const waitLocalForwardReady = async (localPort) => {
         return;
       }
     } catch {
+      void 0;
     }
     await new Promise((resolve) => setTimeout(resolve, pollMs));
     pollMs = Math.min(pollMs * 2, 2000);
@@ -439,6 +446,30 @@ const parseProbeStatusLine = (line, prefix) => {
 
 const isAuthHttpStatus = (status) => status === 401 || status === 403;
 const isLivenessHttpStatus = (status) => (status >= 200 && status <= 299) || isAuthHttpStatus(status);
+
+/**
+ * @typedef {object} SshAuthEntry
+ * @property {string} askpassPath
+ * @property {string | null} [sshPassword]
+ * @property {Set<import('node:child_process').ChildProcess>} children
+ */
+
+/**
+ * @typedef {object} SshSession
+ * @property {object} instance
+ * @property {object} parsed
+ * @property {string} sessionDir
+ * @property {string} controlPath
+ * @property {string[]} askpassCleanupPaths
+ * @property {number | null} localPort
+ * @property {number | null} remotePort
+ * @property {boolean} startedByUs
+ * @property {boolean} ownsRemoteServer
+ * @property {string | null} [remoteBinPath]
+ * @property {import('node:child_process').ChildProcess | null} master
+ * @property {import('node:child_process').ChildProcess | null} mainForward
+ * @property {Array<{ id: string, child: import('node:child_process').ChildProcess }>} extraForwards
+ */
 
 export class ElectronSshManager {
   constructor(options) {
@@ -469,6 +500,7 @@ export class ElectronSshManager {
     const auth = this.sshAuth.get(parsed);
     if (!auth) return process.env;
     const userAskpass = (process.env.SSH_ASKPASS || '').trim();
+    /** @type {Record<string, string | undefined>} */
     const env = {
       ...process.env,
       SSH_ASKPASS_REQUIRE: 'force',
@@ -524,7 +556,7 @@ export class ElectronSshManager {
     return this.trackSshProcess(child, parsed);
   }
 
-  async runSshOutput(parsed, preDestinationArgs, remoteCommand = null) {
+  async runSshOutput(parsed, preDestinationArgs, /** @type {string | null} */ remoteCommand = null) {
     return await new Promise((resolve, reject) => {
       const child = this.trackSshProcess(this.spawnProcess('ssh', buildSshArgs(parsed, preDestinationArgs, remoteCommand), {
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -591,6 +623,7 @@ export class ElectronSshManager {
     try {
       await this.controlMasterOperation(parsed, controlPath, 'exit');
     } catch {
+      void 0;
     }
   }
 
@@ -666,7 +699,7 @@ export class ElectronSshManager {
     }
   }
 
-  setStatus(id, phase, detail = null, localUrl = null, localPort = null, remotePort = null, startedByUs = false, retryAttempt = 0, requiresUserAction = false) {
+  setStatus(id, phase, /** @type {string | null} */ detail = null, /** @type {string | null} */ localUrl = null, /** @type {number | null} */ localPort = null, /** @type {number | null} */ remotePort = null, startedByUs = false, retryAttempt = 0, requiresUserAction = false) {
     const level = phase === 'error' ? 'ERROR' : (phase === 'degraded' ? 'WARN' : 'INFO');
     this.appendLogWithLevel(
       id,
@@ -1162,6 +1195,8 @@ export class ElectronSshManager {
       throw new Error('Remote host has neither bun nor npm available');
     }
 
+
+    /** @type {unknown} */
     let lastError = null;
     for (const command of commands) {
       try {
@@ -1180,6 +1215,7 @@ export class ElectronSshManager {
 
   async probeRemoteServer(parsed, controlPath, port, ohpichamberPassword, { environmentPassword = false } = {}) {
     const authRequest = `curl -sS --max-time 3 -o /dev/null --write-out '%{http_code}' -c "$COOKIE_FILE"`;
+    /** @type {string | null} */
     let authCommand = null;
     if (ohpichamberPassword) {
       authCommand = `${authRequest} -H 'content-type: application/json' --data ${shellQuote(JSON.stringify({ password: ohpichamberPassword }))} http://127.0.0.1:${port}/auth/session`;
@@ -1249,6 +1285,7 @@ export class ElectronSshManager {
     try {
       await this.runRemoteCommand(parsed, controlPath, `${shellQuote(remoteBinPath)} stop --port ${remotePort}`);
     } catch {
+      void 0;
     }
   }
 
@@ -1443,16 +1480,19 @@ export class ElectronSshManager {
         try {
           child.kill('SIGTERM');
         } catch {
+          void 0;
         }
       }
       try {
         await fsp.rm(session.controlPath, { force: true });
       } catch {
+        void 0;
       }
       for (const askpassFilePath of session.askpassCleanupPaths) {
         try {
           await fsp.rm(askpassFilePath, { force: true });
         } catch {
+          void 0;
         }
       }
       this.sshAuth.delete(session.parsed);
@@ -1473,10 +1513,11 @@ export class ElectronSshManager {
     this.setStatus(id, 'auth_check', 'Checking SSH connectivity');
     const sessionDir = this.ensureSessionDir(id);
     const controlPath = this.controlPathForInstance(id);
-    try { await fsp.rm(controlPath, { force: true }); } catch { }
+    try { await fsp.rm(controlPath, { force: true }); } catch { void 0; }
     const { askpassPath, cleanupPaths: askpassCleanupPaths } = await this.writeAskpassFiles(sessionDir);
     const sshPassword = instance.auth?.sshPassword?.enabled ? instance.auth.sshPassword.value?.trim() : null;
     this.sshAuth.set(parsed, { askpassPath, sshPassword, children: new Set() });
+    /** @type {SshSession} */
     const session = {
       instance,
       parsed,
@@ -1586,7 +1627,9 @@ export class ElectronSshManager {
         return;
       }
 
+      /** @type {string | null} */
       let droppedReason = null;
+      /** @type {string | null} */
       let detachedNotice = null;
 
       if (session.mainForward) {

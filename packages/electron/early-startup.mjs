@@ -52,6 +52,7 @@ export const shouldStartInBackground = (loginItemSettings = readLoginItemSetting
 export const startupStartedAt = performance.now();
 
 const pendingStartupMarks = [];
+/** @type {((mark: { phase: string, at: number, totalDurationMs: number }) => void) | null} */
 let startupMarkSink = null;
 export const recordEarlyStartupMark = (phase, details = {}) => {
   const mark = {
@@ -86,7 +87,7 @@ const readJsonFile = (filePath) => {
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
   } catch (error) {
-    if (error && error.code === 'ENOENT') return {};
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return {};
     console.warn('[electron] failed to read JSON file', filePath, error);
     return {};
   }
@@ -174,6 +175,7 @@ export const clampWindowBoundsToVisibleWorkArea = (bounds) => {
   }
 };
 
+/** @type {number | null} */
 let cachedMacosMajorVersion = null;
 
 export const macosMajorVersion = () => {
@@ -189,6 +191,7 @@ export const macosMajorVersion = () => {
   return cachedMacosMajorVersion;
 };
 
+/** @type {Readonly<import('electron').Point> | null} */
 let cachedMacTrafficLightPosition = null;
 
 export const macTrafficLightPosition = () => {
@@ -298,6 +301,20 @@ const resolveDevUiOrigin = () => (
   isDev ? `http://127.0.0.1:${process.env.OHPICHAMBER_HMR_UI_PORT || '5173'}` : ''
 );
 
+/**
+ * @param {object} [input]
+ * @param {string} [input.localOrigin]
+ * @param {string} [input.devUiOrigin]
+ * @param {string} [input.apiBaseUrl]
+ * @param {string} [input.clientToken]
+ * @param {Record<string, string>} [input.requestHeaders]
+ * @param {import('./electron-types.d.ts').BootOutcome | null} [input.bootOutcome]
+ * @param {string} [input.relayHostId]
+ * @param {boolean} [input.explicitRuntime]
+ * @param {boolean} [input.trayEnabled]
+ * @param {boolean} [input.nativeFrame]
+ * @returns {string[]}
+ */
 export const buildRendererAdditionalArguments = ({
   localOrigin = '',
   devUiOrigin = resolveDevUiOrigin(),
@@ -310,19 +327,19 @@ export const buildRendererAdditionalArguments = ({
   trayEnabled = isMacMenuBarEnabled(),
   nativeFrame = usesLinuxNativeFrame(),
 } = {}) => [
-  `--ohpichamber-local-origin=${localOrigin}`,
-  `--ohpichamber-dev-ui-origin=${devUiOrigin}`,
-  `--ohpichamber-api-base-url=${apiBaseUrl}`,
-  `--ohpichamber-client-token=${clientToken}`,
-  `--ohpichamber-runtime-headers=${JSON.stringify(requestHeaders)}`,
-  `--ohpichamber-home=${os.homedir() || ''}`,
-  `--ohpichamber-macos-major=${String(macosMajorVersion())}`,
-  `--ohpichamber-tray-enabled=${trayEnabled ? '1' : '0'}`,
-  `--ohpichamber-boot-outcome=${JSON.stringify(bootOutcome)}`,
-  `--ohpichamber-relay-host-id=${relayHostId}`,
-  `--ohpichamber-explicit-runtime=${explicitRuntime ? '1' : '0'}`,
-  `--ohpichamber-native-frame=${nativeFrame ? '1' : '0'}`,
-];
+    `--ohpichamber-local-origin=${localOrigin}`,
+    `--ohpichamber-dev-ui-origin=${devUiOrigin}`,
+    `--ohpichamber-api-base-url=${apiBaseUrl}`,
+    `--ohpichamber-client-token=${clientToken}`,
+    `--ohpichamber-runtime-headers=${JSON.stringify(requestHeaders)}`,
+    `--ohpichamber-home=${os.homedir() || ''}`,
+    `--ohpichamber-macos-major=${String(macosMajorVersion())}`,
+    `--ohpichamber-tray-enabled=${trayEnabled ? '1' : '0'}`,
+    `--ohpichamber-boot-outcome=${JSON.stringify(bootOutcome)}`,
+    `--ohpichamber-relay-host-id=${relayHostId}`,
+    `--ohpichamber-explicit-runtime=${explicitRuntime ? '1' : '0'}`,
+    `--ohpichamber-native-frame=${nativeFrame ? '1' : '0'}`,
+  ];
 
 export const usesLinuxNativeFrame = () => (
   process.platform === 'linux' && readSettingsRoot().desktopLinuxNativeFrame === true
@@ -334,6 +351,7 @@ export const usesFramelessChrome = () => (
 
 export const buildMainWindowOptions = ({ bounds, backgroundColor, additionalArguments }) => {
   const usesCustomTitleBar = process.platform === 'darwin' || usesFramelessChrome();
+  /** @type {import('electron').BrowserWindowConstructorOptions} */
   const options = {
     title: 'OhPiChamber',
     width: bounds?.width ?? DEFAULT_WINDOW_WIDTH,
@@ -373,6 +391,7 @@ export const shouldUsePackagedUi = () => {
 };
 
 const SPLASH_PATHNAME = '/__splash';
+/** @type {((request: Request) => Response | Promise<Response>) | null} */
 let packagedUiRequestHandler = null;
 let packagedUiSchemeRegistered = false;
 
@@ -404,6 +423,13 @@ export const buildStartupSplashUrl = () => (
 export const isStartupSplashUrl = (url) => url.startsWith('data:') || url.endsWith(SPLASH_PATHNAME);
 
 const EARLY_WINDOW_SHOW_WAIT_MS = 500;
+/**
+ * @typedef {object} EarlyWindow
+ * @property {import('electron').BrowserWindow} browserWindow
+ * @property {boolean} maximized
+ * @property {Promise<void>} whenShown
+ */
+/** @type {EarlyWindow | null} */
 let pendingEarlyWindow = null;
 let earlyWindowClosed = false;
 
@@ -422,17 +448,18 @@ export const createEarlyWindow = () => {
   if (maximized) browserWindow.maximize();
   browserWindow.show();
   browserWindow.focus();
-  let markShown;
+  /** @type {() => void} */
+  let markShown = () => { };
   const early = {
     browserWindow,
     maximized,
-    whenShown: new Promise((resolve) => {
+    whenShown: /** @type {Promise<void>} */ (new Promise((resolve) => {
       const timer = setTimeout(resolve, EARLY_WINDOW_SHOW_WAIT_MS);
       markShown = () => {
         clearTimeout(timer);
         resolve();
       };
-    }),
+    })),
   };
   browserWindow.once('ready-to-show', () => {
     recordEarlyStartupMark('electron.window.ready-to-show', { documentClass: 'splash' });
@@ -512,7 +539,7 @@ const loadWindowsEnv = async () => {
   ];
   return {
     PATH: [...registryPaths, process.env.PATH, ...commonPaths]
-      .filter(Boolean)
+      .filter(/** @returns {value is string} */(value) => Boolean(value))
       .map(expandWindowsEnvReferences)
       .join(path.delimiter),
   };

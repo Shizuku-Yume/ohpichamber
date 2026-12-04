@@ -3,6 +3,10 @@ import os from 'node:os';
 import { withoutInjectedEnv } from 'ohpichamber/server/lib/injected-env.js';
 import { materializeOmpRuntimeCopy } from './agent-runtime.mjs';
 
+/**
+ * @typedef {import('./agent-runtime.mjs').AgentRuntimeResolution} OmpAgentRuntime
+ */
+
 const trimVersion = (value) => {
   if (value === undefined || value === null) return '';
   const text = String(value).trim();
@@ -31,13 +35,22 @@ const resolveCliEntry = (agentRuntime) => {
   return path.join(agentRuntime.root, 'cli', 'dist', 'cli.js');
 };
 
+/**
+ * @param {object} options
+ * @param {OmpAgentRuntime} options.agentRuntime
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {string} [options.homeDir]
+ * @param {NodeJS.Platform} [options.platform]
+ * @param {string} [options.appUpdateMessage]
+ */
 export const buildOmpCommandContext = ({
   agentRuntime,
   env = process.env,
   homeDir = os.homedir(),
   platform = process.platform,
   appUpdateMessage,
-} = {}) => {
+}) => {
+  /** @type {{ platform: NodeJS.Platform, env: NodeJS.ProcessEnv, homeDir: string, runtime: { bunPath: string, cliEntry: string, version: string, id: string }, appUpdateMessage?: string }} */
   const context = {
     platform,
     env: withoutInjectedEnv(env),
@@ -65,6 +78,11 @@ const resolveVersionsRootFor = (env, homeDir) => {
   return path.join(dataDir, 'omp-runtime', 'versions');
 };
 
+/**
+ * @param {object} [options]
+ * @param {() => OmpAgentRuntime | null | undefined} [options.getAgentRuntime]
+ * @param {{ info: (...args: unknown[]) => void, warn: (...args: unknown[]) => void }} [options.log]
+ */
 export const startOmpCommandInstall = ({ getAgentRuntime, log } = {}) => {
   const logger = log ?? console;
   const run = async () => {

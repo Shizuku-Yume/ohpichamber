@@ -23,10 +23,13 @@ const classifyVersionPayload = (payload) => {
     return 'wrong-service';
   }
   const { compatibility } = parsed.data;
-  if (!Array.isArray(compatibility.capabilities) || !compatibility.capabilities.includes('api.runtime-url.v1')) {
+  if (Array.isArray(compatibility)) return 'incompatible';
+  const capabilities = compatibility.capabilities;
+  if (!Array.isArray(capabilities) || !capabilities.includes('api.runtime-url.v1')) {
     return 'incompatible';
   }
-  if (compatibility.apiVersion !== 1 || compatibility.minClientApiVersion > 1) {
+  const minClientApiVersion = Number(compatibility.minClientApiVersion);
+  if (compatibility.apiVersion !== 1 || minClientApiVersion > 1) {
     return 'update-recommended';
   }
   return 'ok';
@@ -64,7 +67,7 @@ export const probeElectronHostWithDeadline = async ({
 
   const responses = new Set();
   const discardBody = async (response) => {
-    if (response.body && !response.body.locked) await response.body.cancel().catch(() => {});
+    if (response.body && !response.body.locked) await response.body.cancel().catch(() => { });
   };
   const fetchProbe = async (requestUrl, headers) => {
     controller.signal.throwIfAborted();
@@ -103,6 +106,7 @@ export const probeElectronHostWithDeadline = async ({
     }
 
     if (controller.signal.aborted) throw new Error('Host probe deadline exceeded');
+    /** @type {Record<string, string>} */
     const headers = { ...sanitizeRuntimeRequestHeaders(requestHeaders), Accept: 'application/json' };
     const token = optionalIdentity.parse(clientToken);
     if (token) headers.Authorization = `Bearer ${token}`;

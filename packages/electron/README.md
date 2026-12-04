@@ -520,6 +520,18 @@ Development builds use a separate user data directory named `OhPiChamber Dev`, s
 
 ## Quick Checks
 
+`type-check` runs `node --check` over the startup entries
+(`entry.mjs`, `early-startup.mjs`, `main.mjs`, `preload.mjs`,
+`browser-panel-preload.cjs`) plus `tsc` (`scripts/check-types.mjs`) with
+`checkJs: true`, `strict` and `noImplicitAny: false` over every production
+`*.mjs`/`*.cjs` in this package (tests excluded). Because the compiler resolves
+`ohpichamber/*` imports into the web server's TypeScript sources and the
+mandated `noImplicitAny: false` disables its evolving-array inference there,
+diagnostics outside `packages/electron` are false positives for this check;
+the web package's own stricter `type-check:server` owns them, and the wrapper
+fails only on diagnostics inside this package. `lint` runs oxlint with the
+repository config over the whole package.
+
 ```bash
 bun run type-check:electron
 bun run lint:electron

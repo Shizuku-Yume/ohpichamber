@@ -73,6 +73,7 @@ export const stageUpdaterFixture = ({ architecture, nextAppImage, version, direc
     `releaseDate: '${new Date().toISOString()}'`,
     '',
   ].join('\n');
+  if (!manifestName) throw new Error(`Unsupported architecture: ${architecture}`);
   fs.writeFileSync(path.join(feedDirectory, manifestName), manifest, { mode: 0o644 });
   return { artifactPath, manifestName, size };
 };
@@ -97,13 +98,17 @@ export const createFixtureServer = ({ directory, port = 0 }) => {
     if (request.method === 'HEAD') response.end();
     else fs.createReadStream(filePath).pipe(response);
   });
-  return new Promise((resolve, reject) => {
+  return /** @type {Promise<{ server: http.Server, url: string }>} */ (new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(Number(port), '127.0.0.1', () => {
       const address = server.address();
+      if (!address || typeof address === 'string') {
+        reject(new Error('fixture server did not expose a TCP port'));
+        return;
+      }
       resolve({ server, url: `http://127.0.0.1:${address.port}/` });
     });
-  });
+  }));
 };
 
 const waitForSignal = () => new Promise((resolve) => {
@@ -145,7 +150,7 @@ const main = async () => {
     child.once('error', (error) => console.error(`[electron] failed to launch N AppImage: ${error.message}`));
   }
   await waitForSignal();
-  await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve(undefined))));
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

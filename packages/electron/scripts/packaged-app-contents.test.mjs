@@ -1,9 +1,13 @@
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { test } = require('node:test');
-const { readAsarFiles, findPackagedAppContentProblems } = require('./packaged-app-contents.cjs');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { readAsarFiles, findPackagedAppContentProblems } from './packaged-app-contents.mjs';
+
+const require = createRequire(import.meta.url);
 
 const web = 'node_modules/ohpichamber';
 const helpers = [
@@ -63,8 +67,8 @@ test('packaging keeps only the target Windows decoder and no decoders on macOS o
   const builderPaths = [require.resolve('electron-builder')];
   const { getNodeModuleFileMatcher } = require(require.resolve('app-builder-lib/out/fileMatcher.js', { paths: builderPaths }));
   const { expandMacro } = require(require.resolve('app-builder-lib/out/util/macroExpander.js', { paths: builderPaths }));
-  const { build } = require('../package.json');
-  const appDir = path.resolve(__dirname, '..');
+  const { build } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const appDir = fileURLToPath(new URL('..', import.meta.url));
   for (const targetOs of ['win', 'mac', 'linux']) {
     for (const arch of ['x64', 'arm64']) {
       const matcher = getNodeModuleFileMatcher(appDir, appDir, (pattern) => (
@@ -149,8 +153,8 @@ test('packaging keeps only the target Windows decoder and no decoders on macOS o
   const builderPaths = [require.resolve('electron-builder')];
   const { getNodeModuleFileMatcher } = require(require.resolve('app-builder-lib/out/fileMatcher.js', { paths: builderPaths }));
   const { expandMacro } = require(require.resolve('app-builder-lib/out/util/macroExpander.js', { paths: builderPaths }));
-  const { build } = require('../package.json');
-  const appDir = path.resolve(__dirname, '..');
+  const { build } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const appDir = fileURLToPath(new URL('..', import.meta.url));
   for (const targetOs of ['win', 'mac', 'linux']) {
     for (const arch of ['x64', 'arm64']) {
       const matcher = getNodeModuleFileMatcher(appDir, appDir, (pattern) => (

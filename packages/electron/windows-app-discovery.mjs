@@ -113,11 +113,12 @@ export const createWindowsAppDiscovery = ({ run = execFileAsync, getFileIcon, en
         const packagePath = firstLine(stdout);
         if (packagePath && fs.existsSync(packagePath)) return packagePath;
       } catch {
+        void 0;
       }
     }
 
-    const programFilesRoots = [env.ProgramW6432, env.ProgramFiles, 'C:\\Program Files']
-      .filter((value, index, values) => typeof value === 'string' && value && values.indexOf(value) === index);
+    const programFilesRoots = /** @type {string[]} */ ([env.ProgramW6432, env.ProgramFiles, 'C:\\Program Files']
+      .filter((value, index, values) => typeof value === 'string' && value && values.indexOf(value) === index));
     for (const root of programFilesRoots) {
       const windowsAppsPath = path.join(root, 'WindowsApps');
       let entries = [];

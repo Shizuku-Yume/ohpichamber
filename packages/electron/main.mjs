@@ -1,10 +1,9 @@
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, MessageChannelMain, nativeTheme, net as electronNet, Notification, powerMonitor, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, webContents } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, MessageChannelMain, nativeTheme, net as electronNet, Notification, powerMonitor, powerSaveBlocker, screen, session, shell, systemPreferences, webContents } from 'electron';
 import contextMenu from 'electron-context-menu';
 import log from 'electron-log/main.js';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn, spawnSync } from 'node:child_process';
@@ -167,6 +166,7 @@ applyConnectAttemptTimeout();
 try {
   process.chdir(os.homedir());
 } catch {
+  void 0;
 }
 
 log.initialize();
@@ -246,9 +246,11 @@ try {
         fs.unlinkSync(candidate);
       }
     } catch {
+      void 0;
     }
   }
 } catch {
+  void 0;
 }
 
 const registerDeepLinkProtocol = () => {
@@ -279,6 +281,7 @@ const readAppMetadata = () => {
         return { name: parsed.name, version: parsed.version };
       }
     } catch {
+      void 0;
     }
   }
   return { name: '@ohpichamber/electron', version: app.getVersion() };
@@ -312,6 +315,7 @@ const INSTALLED_APPS_CACHE_VERSION = 3;
 const LINUX_DESKTOP_ENTRIES_CACHE_TTL_MS = 30_000;
 const { autoUpdater } = updaterPkg;
 
+/** @type {import('./electron-types.d.ts').ElectronAppState} */
 const state = {
   serverHandle: null,
   sidecarUrl: null,
@@ -365,13 +369,13 @@ const state = {
 
 const setDesktopKeepAwakeActive = (enabled) => {
   const currentId = state.keepAwakeBlockerId;
-  const isActive = Number.isInteger(currentId) && powerSaveBlocker.isStarted(currentId);
+  const isActive = typeof currentId === 'number' && powerSaveBlocker.isStarted(currentId);
 
   if (enabled) {
     if (!isActive) {
       state.keepAwakeBlockerId = powerSaveBlocker.start('prevent-app-suspension');
     }
-    return Number.isInteger(state.keepAwakeBlockerId) && powerSaveBlocker.isStarted(state.keepAwakeBlockerId);
+    return typeof state.keepAwakeBlockerId === 'number' && powerSaveBlocker.isStarted(state.keepAwakeBlockerId);
   }
 
   if (isActive) {
@@ -384,7 +388,7 @@ const setDesktopKeepAwakeActive = (enabled) => {
 const readDesktopKeepAwakeStatus = () => {
   const enabled = readSettingsRoot().desktopKeepAwakeEnabled === true;
   const currentId = state.keepAwakeBlockerId;
-  const active = Number.isInteger(currentId) && powerSaveBlocker.isStarted(currentId);
+  const active = typeof currentId === 'number' && powerSaveBlocker.isStarted(currentId);
   return { supported: true, enabled, active };
 };
 
@@ -487,7 +491,7 @@ const flushRendererStorage = async () => {
   // on a timer, so a sign-in shortly before quitting would be lost with the rest.
   const panelSession = session.fromPartition(BROWSER_PANEL_PARTITION);
   const panelCookies = keepSessionCookies(panelSession.cookies, {
-    onError: (error) => log.warn('[electron] could not keep a browser panel session cookie:', error?.message || error),
+    onError: (error) => log.warn('[electron] could not keep a browser panel session cookie:', error instanceof Error ? error.message : error),
   })
     .then(() => panelSession.cookies.flushStore())
     .catch((error) => {
@@ -517,6 +521,7 @@ const prepareForQuit = () => {
     try {
       state.trayController.destroy();
     } catch {
+      void 0;
     }
     state.trayController = null;
   }
@@ -527,6 +532,7 @@ const prepareForQuit = () => {
   try {
     globalShortcut.unregisterAll();
   } catch {
+    void 0;
   }
   if (state.miniChatFocusListener) {
     app.removeListener('browser-window-focus', state.miniChatFocusListener);
@@ -537,6 +543,7 @@ const prepareForQuit = () => {
     try {
       debounceWindowStatePersist(state.mainWindow, true);
     } catch {
+      void 0;
     }
   }
 
@@ -643,7 +650,7 @@ const requestQuitWithConfirmation = async () => {
 const refreshQuitRiskFlags = async () => {
   if (state.serverHandle && typeof state.serverHandle.getQuitRiskStatus === 'function') {
     try {
-      const status = await state.serverHandle.getQuitRiskStatus();
+      const status = /** @type {import('ohpichamber/server/index.js').QuitRiskStatus | null | undefined} */ (await state.serverHandle.getQuitRiskStatus());
       const scheduled = status?.scheduledTasks;
       if (scheduled && typeof scheduled === 'object') {
         const enabledCount = Number(scheduled.enabledScheduledTasksCount ?? 0);
@@ -656,6 +663,7 @@ const refreshQuitRiskFlags = async () => {
       quitRisk.hasActiveTunnel = Boolean(status?.tunnel?.active);
       return;
     } catch {
+      void 0;
     }
   }
 
@@ -734,8 +742,6 @@ const mutateSettingsRoot = (mutator) => {
   settingsMutationChain = next.catch(() => { });
   return next;
 };
-
-const writeSettingsRoot = async (root) => writeJsonFile(settingsFilePath(), root);
 
 // Stable per-install identifier for this desktop, persisted in settings. Used as
 // the client dedupe key on remote hosts so re-authenticating (e.g. after a login
@@ -908,6 +914,14 @@ const buildHealthUrl = (url) => {
   }
 };
 
+/**
+ * @param {string} url
+ * @param {number} timeoutMs
+ * @param {string} [clientToken]
+ * @param {Record<string, string>} [requestHeaders]
+ * @param {string} [expectedServerId]
+ * @returns {Promise<import('./electron-types.d.ts').HostProbeResult>}
+ */
 const probeHostWithTimeout = async (url, timeoutMs, clientToken = '', requestHeaders = {}, expectedServerId = '') => {
   return probeElectronHostWithDeadline({
     url,
@@ -941,11 +955,12 @@ const waitForHealth = async (url, timeoutMs = 20_000, initialPollMs = 250, maxPo
   let pollMs = initialPollMs;
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(buildHealthUrl(url), { signal: AbortSignal.timeout(Math.min(pollMs * 4, 1500)) });
+      const response = await fetch(buildHealthUrl(url) || url, { signal: AbortSignal.timeout(Math.min(pollMs * 4, 1500)) });
       if (response.ok) {
         return true;
       }
     } catch {
+      void 0;
     }
     await new Promise((resolve) => setTimeout(resolve, pollMs));
     pollMs = Math.min(pollMs * 2, maxPollMs);
@@ -972,7 +987,7 @@ const isPortFree = async (port, host = '127.0.0.1') => {
   return await new Promise((resolve) => {
     const test = net.createServer();
     const done = (value) => {
-      try { test.close(); } catch { }
+      try { test.close(); } catch { void 0; }
       resolve(value);
     };
     test.once('error', () => done(false));
@@ -989,13 +1004,12 @@ const detectLanIPv4Address = async () => {
   const ip = await new Promise((resolve) => {
     const socket = dgram.createSocket('udp4');
     const finish = (value) => {
-      try { socket.close(); } catch { }
+      try { socket.close(); } catch { void 0; }
       resolve(value);
     };
     socket.once('error', () => finish(null));
     try {
-      socket.connect(80, '8.8.8.8', (error) => {
-        if (error) return finish(null);
+      socket.connect(80, '8.8.8.8', () => {
         try {
           const addr = socket.address();
           finish(addr && typeof addr.address === 'string' ? addr.address : null);
@@ -1032,7 +1046,7 @@ const runtimeConfigGate = createRuntimeConfigGate();
 
 // Settles when the launch's own startup has finished; a startup that fails
 // exits the app instead.
-const initialStartup = Promise.withResolvers();
+const initialStartup = /** @type {PromiseWithResolvers<void>} */ (Promise.withResolvers());
 
 const injectRuntimeConfigIntoHtml = (html) => injectRuntimeConfig(html, { pending: runtimeConfigGate.isHeld() });
 
@@ -1100,9 +1114,12 @@ const hardenPanelSession = (panelSession) => {
   applyBrowserPanelUserAgent(panelSession, process.versions.electron);
 
   panelSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const requestingUrl = details && typeof details === 'object' && 'requestingUrl' in details
+      ? String(details.requestingUrl || '')
+      : '';
     const allowed = shouldAllowBrowserPanelPermission({
       permission,
-      requestingUrl: details?.requestingUrl || '',
+      requestingUrl,
       isFocused: contents.isFocused(),
     });
     if (allowed) {
@@ -1111,7 +1128,7 @@ const hardenPanelSession = (panelSession) => {
     }
     log.info('[electron] browser panel denied a permission request', browserPanelPermissionAuditDetails({
       permission,
-      requestingUrl: details?.requestingUrl || '',
+      requestingUrl,
     }));
     callback(false);
   });
@@ -1216,6 +1233,7 @@ const registerPackagedUiProtocol = () => {
         return electronNet.fetch(pathToFileURL(filePath).toString());
       }
     } catch {
+      void 0;
     }
     const indexPath = path.join(distPath, 'index.html');
     const html = await fsp.readFile(indexPath, 'utf8');
@@ -1566,6 +1584,14 @@ const syncMainWindowInitScript = (initScript = state.initScript) => {
   }
 };
 
+/**
+ * @param {object} input
+ * @param {string} [input.envTargetUrl]
+ * @param {import('./electron-types.d.ts').HostProbeResult | null} [input.probe]
+ * @param {import('./electron-types.d.ts').DesktopHostsConfig} input.config
+ * @param {boolean} input.localAvailable
+ * @returns {import('./electron-types.d.ts').BootOutcome}
+ */
 const computeBootOutcome = ({ envTargetUrl, probe, config, localAvailable }) => {
   const availability = { localAvailable };
   if (envTargetUrl) {
@@ -1874,7 +1900,9 @@ const switchToHostById = async (rawId) => {
   const id = typeof rawId === 'string' ? rawId.trim() : '';
   if (!id) return;
   const config = readDesktopHostsConfig();
+  /** @type {string | null} */
   let targetUrl = null;
+  /** @type {string | null} */
   let apiBaseUrl = null;
   let clientToken = '';
   let requestHeaders = {};
@@ -1922,6 +1950,7 @@ const confirmConnectDeepLink = async (payload) => {
     showWindow(visible);
     visible.focus();
   }
+  /** @type {import('electron').MessageBoxOptions} */
   const options = {
     type: 'warning',
     title: 'Connect to OhPiChamber server?',
@@ -2030,10 +2059,11 @@ const mainWindowSessionLinkGate = createSessionLinkGate({
   onFallback: () => flushPendingDeepLinks({ includeSessions: true }),
 });
 
-const isMainWindowReadyForDeepLink = () =>
-  Boolean(state.mainWindow)
-  && !state.mainWindow.isDestroyed()
-  && !state.mainWindow.webContents.isLoading();
+const isMainWindowReadyForDeepLink = () => {
+  const mainWindow = state.mainWindow;
+  if (!mainWindow) return false;
+  return !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading();
+};
 
 const handleDeepLinks = (urls) => {
   for (const raw of urls) {
@@ -2139,6 +2169,7 @@ const dispatchOpenMiniChat = (browserWindow) => {
 // globalShortcut accepts a single accelerator, so the combo must convert; a
 // stored combo that fails to convert (or is taken by another app) stays
 // configured but inactive, and the settings row surfaces that state.
+/** @type {string | null} */
 let registeredMiniChatGlobalShortcutAccelerator = null;
 
 const readDesktopMiniChatGlobalShortcutStatus = () => {
@@ -2192,6 +2223,7 @@ const applyDesktopMiniChatGlobalShortcut = () => {
     try {
       globalShortcut.unregister(registeredMiniChatGlobalShortcutAccelerator);
     } catch {
+      void 0;
     }
     registeredMiniChatGlobalShortcutAccelerator = null;
   }
@@ -2228,6 +2260,7 @@ const applyDesktopMiniChatGlobalShortcut = () => {
 // an explicitly unassigned one registers nothing. A stored combo that fails to
 // convert, is taken by another app, or collides with the Mini Chat shortcut
 // stays configured but inactive, and the settings row surfaces that state.
+/** @type {string | null} */
 let registeredQuakeModeAccelerator = null;
 
 const readDesktopQuakeModeStatus = () => {
@@ -2353,6 +2386,7 @@ const applyDesktopQuakeModeShortcut = () => {
     try {
       globalShortcut.unregister(registeredQuakeModeAccelerator);
     } catch {
+      void 0;
     }
     registeredQuakeModeAccelerator = null;
   }
@@ -2436,6 +2470,14 @@ const isAppUiNavigationTarget = (raw) => {
 
 // `adopt` hands over the window the entry module created before this module
 // loaded; it is already on the splash and shows itself on ready-to-show.
+/**
+ * @param {object} input
+ * @param {string} [input.label]
+ * @param {boolean} input.restoreGeometry
+ * @param {string | null} input.url
+ * @param {import('./electron-types.d.ts').RuntimeConfigInput} [input.runtimeConfig]
+ * @param {import('./electron-types.d.ts').EarlyWindowHandoff | null} [input.adopt]
+ */
 const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, adopt = null }) => {
   const { bounds, maximized } = adopt
     ? { bounds: null, maximized: adopt.maximized }
@@ -2492,8 +2534,8 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
       if (browserWindow.isDestroyed()) return;
       try {
         browserWindow.setWindowButtonVisibility(true);
-        browserWindow.setTrafficLightPosition(macTrafficLightPosition());
-      } catch { }
+        browserWindow.setTrafficLightPosition?.(macTrafficLightPosition());
+      } catch { void 0; }
     };
     browserWindow.on('minimize', () => {
       refreshTrafficLights();
@@ -2694,13 +2736,13 @@ const showMainWindowWithSplash = () => {
   // The window's own ready-to-show listener calls show(); this one runs right
   // after it. macOS does not reliably emit 'show' for a window shown while the
   // app is not yet active, so that event is not awaited.
-  return new Promise((resolve) => {
+  return /** @type {Promise<void>} */ (new Promise((resolve) => {
     const timer = setTimeout(resolve, SPLASH_SHOW_WAIT_MS);
     browserWindow.once('ready-to-show', () => {
       clearTimeout(timer);
       resolve();
     });
-  });
+  }));
 };
 
 const ensurePackagedLocalRuntimeAuth = async (uiUrl, apiBaseUrl, clientToken) => {
@@ -2831,6 +2873,7 @@ const openMainWindowOnce = async () => {
   return activateMainWindow(targetUrl, state.localOrigin, state.bootOutcome, { apiBaseUrl, clientToken, requestHeaders });
 };
 
+/** @type {Promise<import('electron').BrowserWindow | null | undefined> | null} */
 let mainWindowOpening = null;
 const openMainWindow = () => {
   if (!mainWindowOpening) {
@@ -2843,6 +2886,11 @@ const openMainWindow = () => {
 // the window URL and the renderer's DOM selectors, so only plain identifier
 // characters pass.
 const SESSION_ROUTE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+/**
+ * @param {unknown} rawSessionId
+ * @param {unknown} rawMessageId
+ * @returns {import('./electron-types.d.ts').SessionRoute | null}
+ */
 const parseSessionRoute = (rawSessionId, rawMessageId) => {
   const sessionId = typeof rawSessionId === 'string' ? rawSessionId.trim() : '';
   if (!SESSION_ROUTE_ID_RE.test(sessionId)) return null;
@@ -2850,6 +2898,10 @@ const parseSessionRoute = (rawSessionId, rawMessageId) => {
   return SESSION_ROUTE_ID_RE.test(messageId) ? { sessionId, messageId } : { sessionId };
 };
 
+/**
+ * @param {string} raw
+ * @returns {import('./electron-types.d.ts').SessionRoute | null}
+ */
 const sessionRouteFromUrl = (raw) => {
   try {
     const url = new URL(raw);
@@ -2906,6 +2958,13 @@ const hostRoutingContext = () => ({
   localClientToken: readDesktopLocalClientToken(),
 });
 
+/**
+ * @param {import('./electron-types.d.ts').DesktopHostEntry} host
+ * @param {import('./electron-types.d.ts').SessionRoute | null} [route]
+ * @param {object} [options]
+ * @param {boolean} [options.reuseOpenWindow]
+ * @returns {Promise<void>}
+ */
 const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = {}) => {
   // A link to a host already open in a window lands in that window: brought
   // to the front and moved to the session there, instead of one more window
@@ -2976,6 +3035,11 @@ const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = 
   }
 };
 
+/**
+ * @param {string} url
+ * @param {import('./electron-types.d.ts').RuntimeConfigInput} [runtimeConfig]
+ * @returns {Promise<import('electron').BrowserWindow | null>}
+ */
 const createAdditionalWindow = async (url, runtimeConfig = {}) => {
   if (!state.startupResolved || !url) {
     return null;
@@ -3030,20 +3094,30 @@ const getWindowRuntimeConfig = (browserWindow) => {
   };
 };
 
+/**
+ * @param {object} [input]
+ * @param {string} [input.mode]
+ * @param {string} [input.sessionId]
+ * @param {string} [input.directory]
+ * @param {string} [input.projectId]
+ * @param {import('./electron-types.d.ts').RuntimeConfigInput} [input.runtimeConfig]
+ * @returns {Promise<import('electron').BrowserWindow>}
+ */
 const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', projectId = '', runtimeConfig = {} } = {}) => {
   const relayHostId = typeof runtimeConfig.relayHostId === 'string' ? runtimeConfig.relayHostId : '';
   // A relay-target window resolves its own transport from the host id, so the
   // app's startup runtime (another instance) must not stand in for any of it.
+  /** @type {{ apiBaseUrl: string, clientToken: string, requestHeaders: Record<string, string>, relayHostId: string }} */
   const effectiveRuntimeConfig = relayHostId
     ? {
       apiBaseUrl: '',
-      clientToken: sanitizeClientTokenForStorage(runtimeConfig.clientToken || ''),
+      clientToken: sanitizeClientTokenForStorage(runtimeConfig.clientToken || '') || '',
       requestHeaders: sanitizeRuntimeRequestHeaders(runtimeConfig.requestHeaders || {}),
       relayHostId,
     }
     : {
-      apiBaseUrl: normalizeHostUrl(runtimeConfig.apiBaseUrl || state.apiBaseUrl || state.localOrigin || state.sidecarUrl || ''),
-      clientToken: sanitizeClientTokenForStorage(runtimeConfig.clientToken || state.clientToken || ''),
+      apiBaseUrl: normalizeHostUrl(runtimeConfig.apiBaseUrl || state.apiBaseUrl || state.localOrigin || state.sidecarUrl || '') || '',
+      clientToken: sanitizeClientTokenForStorage(runtimeConfig.clientToken || state.clientToken || '') || '',
       requestHeaders: sanitizeRuntimeRequestHeaders(runtimeConfig.requestHeaders || state.requestHeaders || {}),
       relayHostId: '',
     };
@@ -3131,8 +3205,8 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
       if (browserWindow.isDestroyed()) return;
       try {
         browserWindow.setWindowButtonVisibility(true);
-        browserWindow.setTrafficLightPosition(macTrafficLightPosition());
-      } catch { }
+        browserWindow.setTrafficLightPosition?.(macTrafficLightPosition());
+      } catch { void 0; }
     };
     browserWindow.on('show', refreshTrafficLights);
     browserWindow.on('focus', refreshTrafficLights);
@@ -3162,6 +3236,7 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
         try {
           if (new URL(browserWindow.webContents.getURL()).origin === target.origin) return true;
         } catch {
+          void 0;
         }
         const apiBaseUrl = effectiveRuntimeConfig.apiBaseUrl;
         return Boolean(apiBaseUrl) && target.origin === new URL(apiBaseUrl).origin;
@@ -3202,6 +3277,7 @@ const setMiniChatPinned = (browserWindow, pinned) => {
   return { pinned: nextPinned };
 };
 
+/** @returns {import('./electron-types.d.ts').RuntimeConfigInput} */
 const resolveMiniChatRuntimeConfig = (browserWindow, args = {}) => {
   const windowConfig = getWindowRuntimeConfig(browserWindow);
   const argApiBaseUrl = typeof args.apiBaseUrl === 'string' ? args.apiBaseUrl : '';
@@ -3231,7 +3307,7 @@ const resolveMiniChatRuntimeConfig = (browserWindow, args = {}) => {
   const windowToken = targetUrl && sameOrigin(windowConfig.apiBaseUrl, targetUrl) ? windowConfig.clientToken : '';
   const windowHeaders = targetUrl && sameOrigin(windowConfig.apiBaseUrl, targetUrl) ? windowConfig.requestHeaders : {};
   return {
-    apiBaseUrl: targetUrl,
+    apiBaseUrl: targetUrl || '',
     clientToken: providedToken || windowToken || storedToken || '',
     requestHeaders: sanitizeRuntimeRequestHeaders(args.requestHeaders || windowHeaders || {}),
     relayHostId: '',
@@ -3277,7 +3353,11 @@ const isPlainLocalBoot = () => {
   return !defaultHostId || defaultHostId === LOCAL_HOST_ID;
 };
 
-const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
+/**
+ * @param {object} [options]
+ * @param {(url: string) => void} [options.onPlainLocalBoot]
+ */
+const resolveInitialUrl = async ({ onPlainLocalBoot = undefined } = {}) => {
   const hmrApiPort = process.env.OHPICHAMBER_HMR_API_PORT || '3901';
   const hmrUiPort = process.env.OHPICHAMBER_HMR_UI_PORT || '5173';
   const hmrApiUrl = `http://127.0.0.1:${hmrApiPort}`;
@@ -3329,12 +3409,14 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
   let apiBaseUrl = localUrl || '';
   let clientToken = localUrl ? readDesktopLocalClientToken() : '';
   let requestHeaders = {};
+  /** @type {import('./electron-types.d.ts').HostProbeResult | null} */
   let remoteProbe = null;
 
   const envTarget = normalizeHostUrl(process.env.OHPICHAMBER_SERVER_URL || '');
   let config = readDesktopHostsConfig();
   // A default SSH instance is reachable only through its tunnel: open it
   // before the probe, and boot Local when it cannot be opened.
+  /** @type {string | null} */
   let sshStartupFallbackHostId = null;
   const defaultSshInstanceId = envTarget
     ? null
@@ -3384,18 +3466,21 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
       // A malformed stored URL fails the probe below; the label is cosmetic.
     }
     showSplashConnecting(remoteLabel || remoteHostName || apiBaseUrl);
-    remoteProbe = await probeHostWithTimeout(apiBaseUrl, 2_000, clientToken, requestHeaders);
-    if (remoteProbe.status === 'unreachable' && !defaultHostRelayCapable) {
-      remoteProbe = await probeHostWithTimeout(apiBaseUrl, 10_000, clientToken, requestHeaders);
-    }
+    /** @type {import('./electron-types.d.ts').HostProbeResult} */
+    const firstProbe = await probeHostWithTimeout(apiBaseUrl, 2_000, clientToken, requestHeaders);
+    /** @type {import('./electron-types.d.ts').HostProbeResult} */
+    const probe = firstProbe.status === 'unreachable' && !defaultHostRelayCapable
+      ? await probeHostWithTimeout(apiBaseUrl, 10_000, clientToken, requestHeaders)
+      : firstProbe;
+    remoteProbe = probe;
     // The renderer's relay restore owns transport selection for relay-capable
     // hosts; any failed direct probe falls back to the local substrate.
-    if (remoteProbe.status !== 'ok' && defaultHostRelayCapable) {
+    if (probe.status !== 'ok' && defaultHostRelayCapable) {
       apiBaseUrl = localUrl || '';
       clientToken = localUrl ? readDesktopLocalClientToken() : '';
       requestHeaders = {};
       initialUrl = localUiUrl;
-    } else if (remoteProbe.status === 'unreachable') {
+    } else if (probe.status === 'unreachable') {
       state.unreachableHosts.add(apiBaseUrl);
       apiBaseUrl = localUrl || '';
       clientToken = localUrl ? readDesktopLocalClientToken() : '';
@@ -3413,10 +3498,11 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
     );
   }
 
+  /** @type {import('./electron-types.d.ts').BootOutcome} */
   const bootOutcome = sshStartupFallbackHostId
     ? { target: 'local', status: 'ok', localAvailable, sshStartupFallbackHostId }
     : computeBootOutcome({
-      envTargetUrl: envTarget || null,
+      envTargetUrl: envTarget || undefined,
       probe: remoteProbe,
       config,
       localAvailable,
@@ -3435,8 +3521,12 @@ const UPDATER_E2E_BUILD = typeof __OHPICHAMBER_UPDATER_E2E_BUILD__ !== 'undefine
  * a download in flight reads from, so it happens once per feed.
  */
 const applyUpdaterFeed = () => {
-  const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD });
-  if (state.updaterFeed?.provider === feed.provider && state.updaterFeed?.url === feed.url) return;
+  const feed = /** @type {import('./electron-types.d.ts').UpdaterFeed} */ (resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD }));
+  const feedKey = feed.provider === 'github' ? `${feed.owner}/${feed.repo}` : feed.url;
+  const currentKey = state.updaterFeed
+    ? (state.updaterFeed.provider === 'github' ? `${state.updaterFeed.owner}/${state.updaterFeed.repo}` : state.updaterFeed.url)
+    : null;
+  if (currentKey !== null && currentKey === feedKey) return;
   // The published feed carries the Windows ARM64 manifest; the E2E fixture does not.
   const manifestChannel = feed === PRODUCTION_UPDATER_FEED
     ? resolveUpdaterChannel({ platform: process.platform, architecture: process.arch })
@@ -3448,7 +3538,7 @@ const applyUpdaterFeed = () => {
   state.updaterFeed = feed;
   log.info('[electron] updater feed configured', {
     provider: feed.provider,
-    target: feed.provider === 'github' ? `${feed.owner}/${feed.repo}` : feed.url,
+    target: feedKey,
     manifest: manifestChannel || 'latest',
   });
 };
@@ -3479,6 +3569,10 @@ const checkForAutomaticDesktopUpdate = () => stageAutomaticDesktopUpdate({
   download: () => downloadPendingDesktopUpdate({ autoUpdater, state }),
 }).catch((error) => log.warn('[electron] automatic desktop update failed:', error.message));
 
+/**
+ * @param {string} label
+ * @returns {import('electron').MenuItemConstructorOptions}
+ */
 const automaticDesktopUpdateMenuItem = (label) => ({
   type: 'checkbox',
   label,
@@ -3492,7 +3586,7 @@ const automaticDesktopUpdateMenuItem = (label) => ({
       if (item.checked) void checkForAutomaticDesktopUpdate();
     } catch (error) {
       item.checked = readSettingsRoot().desktopAutoUpdateEnabled !== false;
-      log.warn('[electron] could not save automatic desktop update preference:', error.message);
+      log.warn('[electron] could not save automatic desktop update preference:', error instanceof Error ? error.message : String(error));
     }
   },
 });
@@ -3686,6 +3780,7 @@ const buildInstalledAppsCachePath = () => path.join(path.dirname(settingsFilePat
 
 // The renderer asks again while a first scan is still running (it retries an
 // empty answer), so later requests share the scan in flight.
+/** @type {Promise<void> | null} */
 let installedAppsRefresh = null;
 
 // Async variants. sips + mdfind via spawnSync blocked the Electron main event
@@ -3728,7 +3823,7 @@ const iconToDataUrl = async (iconPath, appName) => {
   const safeName = String(appName || 'app').replace(/[^a-z0-9]/gi, '_');
   const tempPath = path.join(os.tmpdir(), `ohpichamber-icon-${safeName}-${Date.now()}.png`);
   try {
-    await execFileAsync('sips', ['-s', 'format', 'png', '-Z', '32', iconPath, '--out', tempPath], { stdio: 'ignore' });
+    await execFileAsync('sips', ['-s', 'format', 'png', '-Z', '32', iconPath, '--out', tempPath]);
   } catch {
     return null;
   }
@@ -3770,6 +3865,7 @@ const buildInstalledApps = async (apps) => {
   return results;
 };
 
+/** @type {{ expiresAt: number, entries: import('./linux-app-discovery.mjs').LinuxDesktopEntry[] | null }} */
 let linuxDesktopEntriesCache = { expiresAt: 0, entries: null };
 
 const getLinuxDesktopEntries = async () => {
@@ -3790,49 +3886,6 @@ const buildPlatformInstalledApps = async (apps) => {
     return buildWindowsInstalledApps(apps);
   }
   return buildInstalledApps(apps);
-};
-
-const parseSshConfigImports = () => {
-  const sshConfigPath = path.join(os.homedir(), '.ssh', 'config');
-  if (!fs.existsSync(sshConfigPath)) return [];
-  const lines = fs.readFileSync(sshConfigPath, 'utf8').split(/\r?\n/);
-  const results = [];
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#') || !trimmed.toLowerCase().startsWith('host ')) {
-      continue;
-    }
-    const hosts = trimmed.slice(5).trim().split(/\s+/).filter(Boolean);
-    for (const host of hosts) {
-      results.push({
-        host,
-        pattern: /[*?]/.test(host),
-        source: sshConfigPath,
-        sshCommand: `ssh ${host}`,
-      });
-    }
-  }
-  return results;
-};
-
-const readDesktopSshInstances = () => {
-  const root = readSettingsRoot();
-  return { instances: Array.isArray(root.desktopSshInstances) ? root.desktopSshInstances : [] };
-};
-
-const writeDesktopSshInstances = async (config) => {
-  const nextInstances = Array.isArray(config?.instances) ? config.instances : [];
-  await mutateSettingsRoot((root) => {
-    root.desktopSshInstances = nextInstances;
-  });
-  return { instances: nextInstances };
-};
-
-const updateHostUrlForSshInstance = async (id, label, localUrl) => {
-  const config = readDesktopHostsConfig();
-  const nextHosts = config.hosts.filter((entry) => entry.id !== id);
-  nextHosts.push({ id, label, url: localUrl });
-  await writeDesktopHostsConfig({ hosts: nextHosts, defaultHostId: config.defaultHostId });
 };
 
 const JETBRAINS_APP_IDS = new Set([
@@ -3992,6 +4045,7 @@ const runSpecChain = async (specs, appName) => {
 
 // The tunnel client lives in the web package (it already has a WebSocket
 // client) and is loaded only if the user actually previews a remote dev server.
+/** @type {Promise<import('./electron-types.d.ts').DevTunnelClient> | null} */
 let devTunnelClientPromise = null;
 const relayDevTunnelBridge = createRelayDevTunnelBridge({
   createMessageChannel: () => new MessageChannelMain(),
@@ -4000,7 +4054,7 @@ const relayDevTunnelBridge = createRelayDevTunnelBridge({
 const getDevTunnelClient = async () => {
   if (!devTunnelClientPromise) {
     devTunnelClientPromise = import('ohpichamber/server/lib/dev-tunnel/client.js')
-      .then(({ createDevTunnelClient }) => createDevTunnelClient({ logger: log }))
+      .then(({ createDevTunnelClient }) => /** @type {import('./electron-types.d.ts').DevTunnelClient} */(createDevTunnelClient({ logger: log })))
       .catch((error) => {
         devTunnelClientPromise = null;
         throw error;
@@ -4104,7 +4158,6 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
         ompVersion: state.agentRuntime.ompVersion || undefined,
         bunVersion: state.agentRuntime.bunVersion || undefined,
         path: state.agentRuntime.path || undefined,
-        reason: state.agentRuntime.reason || undefined,
       };
 
     case 'desktop_get_launch_at_login': {
@@ -4366,9 +4419,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
         throw new Error('Unsupported favicon URL');
       }
 
-      const response = await electronNet.fetch(parsed.toString(), {
-        session: session.fromPartition(BROWSER_PANEL_PARTITION),
-      });
+      const response = await session.fromPartition(BROWSER_PANEL_PARTITION).fetch(parsed.toString());
       if (!response.ok) throw new Error(`Favicon request failed (${response.status})`);
 
       const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
@@ -4584,18 +4635,18 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
         const badgeCount = Number.isFinite(rawCount) ? Math.max(0, Math.floor(rawCount)) : 0;
         applyDockBadge(app, badgeCount);
         if (process.platform === 'darwin' && app.dock) {
-          const template = buildDockMenuTemplate(args, {
+          const template = /** @type {import('electron').MenuItemConstructorOptions[]} */ (buildDockMenuTemplate(args, {
             locale: normalizeMenuLocale(readPreferredLocale()),
             onAction: (action) => { void dispatchTrayAction(action); },
-          });
+          }));
           // An empty menu clears it; Electron 45 rejects null here.
           app.dock.setMenu(Menu.buildFromTemplate(template));
         }
         if (process.platform === 'win32' && app.isPackaged) {
-          const jumpList = buildUnreadJumpList(args, {
+          const jumpList = /** @type {import('electron').JumpListCategory[] | null} */ (/** @type {unknown} */ (buildUnreadJumpList(args, {
             execPath: process.execPath, locale: normalizeMenuLocale(readPreferredLocale()),
             removedItems: app.getJumpListSettings().removedItems,
-          });
+          })));
           const key = JSON.stringify(jumpList);
           if (key !== lastJumpListKey) {
             const result = app.setJumpList(jumpList);
@@ -4641,7 +4692,8 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       // A saved instance opens in the app, like the window.open path above.
       const host = findConfiguredHostForUrl(parsed.toString());
       if (host) {
-        await openHostWindow(host, sessionRouteFromUrl(parsed.toString()), { reuseOpenWindow: true });
+        const sessionRoute = /** @type {import('./electron-types.d.ts').SessionRoute | null} */ (sessionRouteFromUrl(parsed.toString()));
+        await openHostWindow(host, sessionRoute, { reuseOpenWindow: true });
         return null;
       }
 
@@ -4783,10 +4835,12 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
     case 'desktop_get_installed_apps': {
       const cachePath = buildInstalledAppsCachePath();
       const now = Math.floor(Date.now() / 1000);
+      /** @type {{ version?: number, updatedAt?: number, apps?: unknown[] } | null} */
       let cache = null;
       try {
         cache = JSON.parse(await fsp.readFile(cachePath, 'utf8'));
       } catch {
+        void 0;
       }
       const cachedApps = Array.isArray(cache?.apps) ? cache.apps : [];
       const hasCache = Boolean(cache);
@@ -4830,12 +4884,12 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
         state.clientToken = readDesktopLocalClientToken();
       }
       state.bootOutcome = computeBootOutcome({
-        envTargetUrl: envTarget || null,
+        envTargetUrl: envTarget || undefined,
         probe: null,
         config: updatedConfig,
         localAvailable: Boolean(state.sidecarUrl || state.localOrigin),
       });
-      state.initScript = buildInitScript(state.localOrigin, state.bootOutcome, state.apiBaseUrl, state.clientToken, state.requestHeaders || {});
+      state.initScript = buildInitScript(state.localOrigin, state.bootOutcome, state.apiBaseUrl || '', state.clientToken || '', state.requestHeaders || {});
       syncMainWindowInitScript(state.initScript);
       return null;
     }
@@ -5035,6 +5089,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
           try {
             debounceWindowStatePersist(state.mainWindow, true);
           } catch {
+            void 0;
           }
         }
         return await idleUpdateController.beginInstall();
@@ -5055,6 +5110,7 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       const config = readDesktopHostsConfig();
       const localUiUrl = shouldUsePackagedUi() ? buildPackagedUiUrl('/index.html') : (state.sidecarUrl || state.localOrigin);
       let targetUrl = localUiUrl;
+      /** @type {import('./electron-types.d.ts').RuntimeConfigInput} */
       let runtimeConfig = {
         apiBaseUrl: state.sidecarUrl || state.localOrigin || '',
         clientToken: readDesktopLocalClientToken(),
@@ -5066,14 +5122,15 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
         if (host?.url && apiUrl && !state.unreachableHosts.has(apiUrl)
           && state.bootOutcome?.sshStartupFallbackHostId !== host.id) {
           targetUrl = shouldUsePackagedUi() ? buildPackagedUiUrl('/index.html') : host.url;
+          /** @type {import('./electron-types.d.ts').RuntimeConfigInput} */
           runtimeConfig = {
-            apiBaseUrl: normalizeHostUrl(apiUrl),
-            clientToken: sanitizeClientTokenForStorage(host.clientToken),
+            apiBaseUrl: normalizeHostUrl(apiUrl) ?? undefined,
+            clientToken: sanitizeClientTokenForStorage(host.clientToken) ?? undefined,
             requestHeaders: sanitizeRuntimeRequestHeaders(host.requestHeaders),
           };
         }
       }
-      await createAdditionalWindow(targetUrl, runtimeConfig);
+      await createAdditionalWindow(targetUrl || '', runtimeConfig);
       return null;
     }
 
@@ -5100,7 +5157,8 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       const hostForUrl = config.hosts.find((host) => normalizeHostUrl(host.apiUrl || host.url) === targetUrl);
       const requestHeaders = sanitizeRuntimeRequestHeaders(args.requestHeaders || hostForUrl?.requestHeaders || {});
       let windowUrl = targetUrl;
-      const runtimeConfig = { apiBaseUrl: targetUrl, clientToken, requestHeaders };
+      /** @type {import('./electron-types.d.ts').RuntimeConfigInput} */
+      const runtimeConfig = { apiBaseUrl: targetUrl, clientToken: clientToken ?? undefined, requestHeaders };
       if (shouldUsePackagedUi()) {
         windowUrl = buildPackagedUiUrl('/index.html');
       }
@@ -5173,25 +5231,25 @@ const handleInvoke = async (browserWindow, command, args = {}) => {
       const directory = typeof args.directory === 'string' ? args.directory.trim() : '';
       const mode = typeof args.mode === 'string' ? args.mode.trim() : '';
       const projectId = typeof args.projectId === 'string' ? args.projectId.trim() : '';
-      const hasMainWindow = state.mainWindow && !state.mainWindow.isDestroyed();
+      const mainWindow = state.mainWindow && !state.mainWindow.isDestroyed() ? state.mainWindow : null;
 
       // No live main window (e.g. "Open in main window" from a mini-chat after
       // the main window was closed): create one and open the session in it. A
       // fresh window can't take an immediate emit, so queue the session as a
       // pending deep-link for its renderer to take once it listens.
-      if (!hasMainWindow) {
+      if (!mainWindow) {
         if (sessionId) pendingDeepLinks.push({ type: 'session', value: sessionId });
         await openMainWindow();
         return { focused: true };
       }
 
-      if (state.mainWindow.isMinimized()) state.mainWindow.restore();
-      showWindow(state.mainWindow);
-      state.mainWindow.focus();
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      showWindow(mainWindow);
+      mainWindow.focus();
       if (sessionId) {
-        emitToWindow(state.mainWindow, 'ohpichamber:open-session', { sessionId, directory });
+        emitToWindow(mainWindow, 'ohpichamber:open-session', { sessionId, directory });
       } else if (mode === 'draft') {
-        emitToWindow(state.mainWindow, 'ohpichamber:open-draft-session', { directory, projectId });
+        emitToWindow(mainWindow, 'ohpichamber:open-draft-session', { directory, projectId });
       }
       return { focused: true };
     }
@@ -5538,13 +5596,21 @@ const prependCopyLinkMenuItems = createCopyLinkMenuHook({
 
 contextMenu({
   labels: contextMenuLabels,
-  prepend: (defaultActions, properties, browserWindow) => {
-    const target = browserWindow.webContents;
-    return [
-      ...prependCopyLinkMenuItems(defaultActions, properties),
-      ...createHistoryContextMenuItems(properties, contextMenuLocale, process.platform, action => handleHistoryAction(action, target)),
-    ];
-  },
+  prepend: (/**
+    * @param {any} defaultActions
+    * @param {any} properties
+    * @param {any} browserWindow
+    * @returns {import('electron').MenuItemConstructorOptions[]}
+    */
+    (defaultActions, properties, browserWindow) => {
+      // `browserWindow` is a WebContents rather than a window when the menu
+      // opens on a webview or a BrowserView; those carry no `.webContents`.
+      const target = 'webContents' in browserWindow ? browserWindow.webContents : browserWindow;
+      return [
+        .../** @type {import('electron').MenuItemConstructorOptions[]} */ (prependCopyLinkMenuItems(defaultActions, properties)),
+        .../** @type {import('electron').MenuItemConstructorOptions[]} */ (createHistoryContextMenuItems(properties, contextMenuLocale, process.platform, action => handleHistoryAction(action, target))),
+      ];
+    }),
   showInspectElement: isDev,
   showSaveImageAs: true,
   showCopyImage: true,
@@ -5703,6 +5769,7 @@ const isLocalSender = (webContents) => {
         const allowed = new URL(state.localOrigin);
         if (allowed.origin === url.origin) return true;
       } catch {
+        void 0;
       }
     }
     if (state.sidecarUrl) {
@@ -5710,6 +5777,7 @@ const isLocalSender = (webContents) => {
         const allowed = new URL(state.sidecarUrl);
         if (allowed.origin === url.origin) return true;
       } catch {
+        void 0;
       }
     }
     return false;
@@ -5756,7 +5824,8 @@ ipcMain.handle('ohpichamber:dialog:open', async (event, options) => {
     throw new Error('IPC not available for this origin');
   }
   const browserWindow = BrowserWindow.fromWebContents(event.sender);
-  const result = await dialog.showOpenDialog(browserWindow || undefined, {
+  /** @type {import('electron').OpenDialogOptions} */
+  const dialogOptions = {
     title: typeof options?.title === 'string' ? options.title : undefined,
     defaultPath: typeof options?.defaultPath === 'string' && options.defaultPath.trim().length > 0
       ? options.defaultPath.trim()
@@ -5771,12 +5840,15 @@ ipcMain.handle('ohpichamber:dialog:open', async (event, options) => {
             : [],
         }))
       : undefined,
-    properties: [
+    properties: /** @type {NonNullable<import('electron').OpenDialogOptions['properties']>} */ ([
       options?.directory ? 'openDirectory' : 'openFile',
       options?.multiple ? 'multiSelections' : null,
       'createDirectory',
-    ].filter(Boolean),
-  });
+    ].filter(Boolean)),
+  };
+  const result = browserWindow
+    ? await dialog.showOpenDialog(browserWindow, dialogOptions)
+    : await dialog.showOpenDialog(dialogOptions);
   if (result.canceled) return null;
   const grantFilePath = async (filePath) => {
     if (options?.directory) return { path: filePath };
@@ -5784,7 +5856,7 @@ ipcMain.handle('ohpichamber:dialog:open', async (event, options) => {
       const grant = await mintOutsideFileGrant(filePath, { scopes: ['stat', 'read', 'raw'], fsPromises: fsp, path });
       return { path: grant.path, outsideFileGrant: grant.outsideFileGrant, expiresAt: grant.expiresAt };
     } catch (error) {
-      log.warn(`[ipc] failed to mint outside file grant: ${error?.message || error}`);
+      log.warn(`[ipc] failed to mint outside file grant: ${error instanceof Error ? error.message : String(error)}`);
       return { path: filePath };
     }
   };
@@ -6200,6 +6272,7 @@ app.whenReady().then(async () => {
         try {
           await execFileAsync('update-desktop-database', [path.dirname(desktopResult.desktopPath)]);
         } catch {
+          void 0;
         }
         try {
           const { stdout } = await execFileAsync('xdg-mime', ['query', 'default', 'x-scheme-handler/ohpichamber'], { encoding: 'utf8' });
@@ -6207,6 +6280,7 @@ app.whenReady().then(async () => {
             await execFileAsync('xdg-mime', ['default', 'ohpichamber.desktop', 'x-scheme-handler/ohpichamber']);
           }
         } catch {
+          void 0;
         }
       }
     } catch (error) {

@@ -47,7 +47,7 @@ test('relocated closure resolves conflicting versions, cycles, peers and native 
 });
 
 test('links platform N-API assets beside the loader package in the relocated closure', t => {
-  const { root, pkg, source, output } = fixture(t);
+  const { pkg, source, output } = fixture(t);
   pkg(source, { name: 'service', version: '1', dependencies: { '@oh-my-pi/pi-natives': '1' } });
   pkg(path.join(source, 'node_modules/@oh-my-pi/pi-natives'), {
     name: '@oh-my-pi/pi-natives', version: '1', optionalDependencies: { '@oh-my-pi/pi-natives-linux-x64': '1' },
@@ -119,7 +119,7 @@ test('stages the matching Windows ARM64 binding beside the tokenizer loader only
   const developmentOutput = path.join(root, 'development');
   const [, developmentTokenizer] = stageDependencyClosure(source, developmentOutput, target);
   assert.equal(fs.existsSync(path.join(developmentOutput, developmentTokenizer.path, file)), false);
-  const [ , tokenizer ] = stageDependencyClosure(source, output, { ...target, windowsArm64Tokenizer: binding });
+  const [, tokenizer] = stageDependencyClosure(source, output, { ...target, windowsArm64Tokenizer: binding });
   assert.equal(fs.readFileSync(path.join(output, tokenizer.path, file), 'utf8'), 'native-bytes');
   assert.equal(fs.existsSync(path.join(dependency, file)), false);
   const otherOutput = path.join(root, 'x64');

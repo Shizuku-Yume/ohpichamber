@@ -89,6 +89,12 @@ const assertThemeIcon = (root) => {
   if (!fs.existsSync(path.join(root, '.DirIcon'))) throw new Error('Missing AppImage icon: .DirIcon does not resolve');
 };
 
+/**
+ * @param {object} options
+ * @param {string} options.root
+ * @param {string} options.targetArchitecture
+ * @param {(binary: string) => string} [options.runBunVersion]
+ */
 export const verifyExtractedPayload = ({
   root,
   targetArchitecture,

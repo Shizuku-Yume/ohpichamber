@@ -8,6 +8,13 @@ import { verifyWindowsAgentLinks } from '../../web/scripts/windows-agent-links.m
 
 const electronRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+/**
+ * @param {string} root
+ * @param {object} [options]
+ * @param {string} [options.platform]
+ * @param {string} [options.architecture]
+ * @param {(binary: string) => string} [options.runBunVersion]
+ */
 export function verifyAgentPayload(root, { platform = process.platform, architecture = process.arch, runBunVersion } = {}) {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
   if (manifest.platform !== platform || manifest.architecture !== architecture) throw new Error('Agent payload platform/architecture mismatch');

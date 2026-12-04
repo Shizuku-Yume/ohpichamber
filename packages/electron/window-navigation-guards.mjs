@@ -1,6 +1,20 @@
 import { parseAutoOpenableExternalUrl } from './external-url-policy.mjs';
 import { registerGuestFrameNavigationGuard } from './guest-frame-navigation.mjs';
 
+/**
+ * @param {object} input
+ * @param {import('electron').WebContents} input.webContents
+ * @param {string} input.uiProtocol
+ * @param {() => Array<string | null>} input.getAllowedOrigins
+ * @param {(raw: string) => import('./electron-types.d.ts').DesktopHostEntry | null} input.findConfiguredHostForUrl
+ * @param {(raw: string) => import('./electron-types.d.ts').SessionRoute | null} input.sessionRouteFromUrl
+ * @param {(host: import('./electron-types.d.ts').DesktopHostEntry, route: import('./electron-types.d.ts').SessionRoute | null, options?: { reuseOpenWindow?: boolean }) => Promise<unknown>} input.openHostWindow
+ * @param {(route: import('./electron-types.d.ts').SessionRoute) => void} input.onOpenSession
+ * @param {(target: string) => Promise<unknown>} input.openExternal
+ * @param {{ warn: (...args: unknown[]) => void }} input.log
+ * @param {boolean} [input.routeLinks]
+ * @param {(raw: string) => boolean} [input.isGuestFrameAppOrigin]
+ */
 export const attachWindowNavigationGuards = ({
   webContents,
   uiProtocol,
@@ -24,6 +38,7 @@ export const attachWindowNavigationGuards = ({
         try {
           if (new URL(webContents.getURL()).origin === url.origin) return true;
         } catch {
+          void 0;
         }
       }
       for (const candidate of getAllowedOrigins()) {
@@ -31,6 +46,7 @@ export const attachWindowNavigationGuards = ({
         try {
           if (new URL(candidate).origin === url.origin) return true;
         } catch {
+          void 0;
         }
       }
       return includeHosts && findConfiguredHostForUrl(raw) !== null;

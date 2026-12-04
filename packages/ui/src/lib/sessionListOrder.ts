@@ -1,11 +1,11 @@
 import type { Session } from '@ohpichamber/agent-contract';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { EMPTY_SESSION_ORDER_RANKS, orderSessionsByLifecycleScopes, useSessionOrderingStore } from '@/sync/session-ordering';
 
 export const orderVisibleRootSessions = (
   activeSessions: readonly Session[],
-  pinnedIds: Set<string>,
+  pinnedIds: ReadonlySet<string>,
   ranks: ReadonlyMap<string, number>,
 ): Session[] => orderSessionsByLifecycleScopes(
   activeSessions.filter((session) => !session.parentSessionId),
@@ -15,7 +15,7 @@ export const orderVisibleRootSessions = (
 
 export const readOrderedActiveSessions = (): Session[] => orderVisibleRootSessions(
   useGlobalSessionsStore.getState().activeSessions,
-  useSessionPinnedStore.getState().ids,
+  readPinnedSessionIds(),
   useSessionOrderingStore.getState().rankById ?? EMPTY_SESSION_ORDER_RANKS,
 );
 

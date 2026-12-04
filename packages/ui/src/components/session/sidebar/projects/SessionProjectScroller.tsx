@@ -58,7 +58,7 @@ import { countArchiveAllOutcome, selectArchiveAllSessionIds, withArchiveAllSubtr
 import { collectSessionSubtreeIds } from '../sessions/sessionSubtreeActions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { isSessionPinned } from '@/stores/useSessionPinnedStore';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { isSessionBusyNow } from '@/sync/session-actions';
@@ -199,7 +199,7 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
   const archiveAllConfirm = useConfirmDialog();
   const { confirm: confirmArchiveAll } = archiveAllConfirm;
   const requestArchiveAll = React.useCallback(async (projectLabel: string, groups: SessionGroup[]) => {
-    const pinnedIds = useSessionPinnedStore.getState().ids;
+    const pinnedIds = readPinnedSessionIds();
     const targets = withArchiveAllSubtrees(
       selectArchiveAllSessionIds(groups, (session) =>
         isSessionPinned(pinnedIds, resolveGlobalSessionDirectory(session), session.sessionId)

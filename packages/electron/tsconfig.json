@@ -1,18 +1,39 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM"],
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "moduleDetection": "force",
     "allowJs": true,
     "allowImportingTsExtensions": true,
-    "checkJs": false,
+    "checkJs": true,
+    "noImplicitAny": false,
     "resolveJsonModule": true,
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node", "electron"]
+    "types": ["node"],
+    "customConditions": ["ohpichamber-source"],
+    "typeRoots": [
+      "./node_modules/@types",
+      "../web/node_modules/@types",
+      "../ui/node_modules/@types",
+      "../../node_modules/@types"
+    ],
+    "paths": {
+      "ohpichamber": ["../web/server/index.js"],
+      "ohpichamber/server/*": ["../web/server/*"],
+      "ohpichamber/scripts/*": ["../web/scripts/*"],
+      "electron": ["./node_modules/electron/electron.d.ts"]
+    }
   },
-  "include": ["*.mjs", "*.cjs", "scripts/**/*.mjs", "scripts/**/*.cjs"]
+  "include": [
+    "*.mjs",
+    "*.cjs",
+    "*.d.ts",
+    "scripts/**/*.mjs",
+    "scripts/**/*.cjs"
+  ],
+  "exclude": ["*.test.mjs", "*.test.cjs", "scripts/**/*.test.mjs", "scripts/**/*.test.cjs"]
 }

@@ -2,7 +2,8 @@ import type { StoreApi } from "zustand"
 import type { HistoryPage, Message, Run, Session, SessionSnapshot, Turn } from "@ohpichamber/agent-contract"
 import type { CanonicalClient } from "@/api/canonicalClient"
 import type { ChildStoreManager, DirectoryStore } from "./child-store"
-import { compareCounters, installHostSession, installQueue, installSessionMetadata, installSessionSnapshot } from "./event-reducer"
+import { compareCounters, installHostSession, installSessionSnapshot } from "./event-reducer"
+import { clearHostReadRetry, createHostReadTracking, isArchivedSession, loadHostState, type HostReadTracking } from "./session-host-reads"
 import { findMessageIndex, insertMessageChronologically, sortMessagesChronologically } from "./message-ordering"
 import { mergeMessages, mergeOptimisticPage, type OptimisticItem } from "./optimistic"
 import { clearDirectorySessionPrefetch, clearRuntimeSessionPrefetch, clearSessionPrefetch, getSessionPrefetch, setSessionPrefetch } from "./session-prefetch-cache"
@@ -19,9 +20,6 @@ import { dropSessionCaches } from "./session-cache"
 import { SessionCacheRetention } from "./session-cache-retention"
 import { SESSION_CACHE_LIMIT, type State } from "./types"
 import { retry, STARTUP_RETRY } from "./retry"
-
-// Archiving tombstones a session in its directory store; an archived session is still readable.
-const isArchivedSession = (sessionId: string): boolean => Boolean(useGlobalSessionsStore.getState().entityById.get(sessionId)?.archivedAt)
 
 const HISTORY_PAGE_SIZE = 100
 const INITIAL_USER_TURNS = 10
@@ -56,6 +54,7 @@ type LoaderEntry = {
   queuedRecovery: Promise<void> | null
   optimistic: Map<string, OptimisticItem>
   evicted: boolean
+  hostReads: HostReadTracking
   historyBranch?: Branch
 }
 type ChildStore = StoreApi<DirectoryStore>
@@ -118,7 +117,6 @@ export class SessionMessageLoader {
   private releaseDerivedCache: (target: SessionMessageTarget) => void = () => undefined
   private readonly historyReaders = new Map<string, number>()
   private readonly renderedSessions = new Map<string, number>()
-
   constructor(private readonly childStores: ChildStoreManager, configuration: LoaderConfiguration) {
     this.configuration = configuration
   }
@@ -144,6 +142,7 @@ export class SessionMessageLoader {
       entry.inflight = null
       entry.queuedRefresh = null
       entry.queuedRecovery = null
+      clearHostReadRetry(entry.hostReads)
       this.notify(entry)
     }
   }
@@ -493,6 +492,7 @@ export class SessionMessageLoader {
     entry.inflight = null
     entry.queuedRefresh = null
     entry.queuedRecovery = null
+    clearHostReadRetry(entry.hostReads)
     const preserved = new Set(preservedMessages.map(message => message.messageId))
     for (const messageId of entry.optimistic.keys()) if (!preserved.has(messageId)) entry.optimistic.delete(messageId)
     this.notify(entry)
@@ -508,6 +508,7 @@ export class SessionMessageLoader {
       entry.inflight = null
       entry.queuedRefresh = null
       entry.queuedRecovery = null
+      clearHostReadRetry(entry.hostReads)
       entry.optimistic.clear()
       this.entries.delete(key)
       this.notify(entry)
@@ -526,6 +527,7 @@ export class SessionMessageLoader {
       entry.inflight = null
       entry.queuedRefresh = null
       entry.queuedRecovery = null
+      clearHostReadRetry(entry.hostReads)
       entry.optimistic.clear()
       this.notify(entry)
     }
@@ -569,7 +571,7 @@ export class SessionMessageLoader {
         ...createDefaultState(), status: "ready", resolved: true, limit: prefetched.limit,
         cursor: prefetched.cursor, complete: prefetched.complete, updatedAt: prefetched.at,
       } : createDefaultState(),
-      listeners: new Set(), inflight: null, queuedRefresh: null, queuedRecovery: null, optimistic: new Map(), evicted: false,
+      listeners: new Set(), inflight: null, queuedRefresh: null, queuedRecovery: null, optimistic: new Map(), evicted: false, hostReads: createHostReadTracking(),
     }
     this.entries.set(key, entry)
     return entry
@@ -741,6 +743,7 @@ export class SessionMessageLoader {
         }
         return result
       }, STARTUP_RETRY)
+      clearHostReadRetry(entry.hostReads)
       if (!isCurrent()) return
       const current = store.getState()
       const deletedRevision = current.sessionDeletedRevision?.[target.sessionId]
@@ -782,7 +785,7 @@ export class SessionMessageLoader {
       if (!isCurrent()) return
       onSnapshot?.(target, read, recovered ? old : undefined)
       if (!isCurrent()) return
-      const hostReads = this.loadHostState(target, store, read, client, isCurrent)
+      const hostReads = this.loadHostState(target, store, read, client, isCurrent, entry)
       // The runtime snapshot has no pagination cursor. Read native history to establish one.
       try {
         if (read.window.hasEarlier) await this.loadInitialHistory(target, entry, store, read, client, isCurrent)
@@ -793,27 +796,16 @@ export class SessionMessageLoader {
     })
   }
 
-  private async loadHostState(target: SessionMessageTarget, store: ChildStore, snapshot: SessionSnapshot, client: CanonicalClient, isCurrent: () => boolean): Promise<void> {
+  private loadHostState(target: SessionMessageTarget, store: ChildStore, snapshot: SessionSnapshot, client: CanonicalClient, isCurrent: () => boolean, entry: LoaderEntry): Promise<void> {
     // Metadata and queue are root-only routes; a child answers 404 for both.
-    if (this.knownChild(target, store)) return
-    const requestedRevision = store.getState().sessionRevision ?? 0
-    const missingSession = !store.getState().session.some(session => session.sessionId === target.sessionId)
-    const sessions = missingSession ? client.listSessions(snapshot.session.workspaceId).catch(() => null) : Promise.resolve(null)
-    const metadata = client.getSessionMetadata(target.sessionId).catch(() => null)
-    const queue = client.getQueue(target.sessionId).catch(() => null)
-    const [hostList, hostMetadata, hostQueue] = await Promise.all([sessions, metadata, queue])
-    if (!isCurrent()) return
-    let next: State = store.getState()
-    const deletedRevision = next.sessionDeletedRevision?.[target.sessionId]
-    const deletedAfterRead = deletedRevision !== undefined && (deletedRevision > requestedRevision
-      || (!next.session.some(session => session.sessionId === target.sessionId) && deletedRevision >= requestedRevision
-        && !isArchivedSession(target.sessionId)))
-    const hostSession = deletedAfterRead ? undefined : hostList?.items.find(session => session.sessionId === target.sessionId)
-    const runtime = next.snapshot[target.sessionId]?.session
-    if (!deletedAfterRead && hostSession && runtime && hostSession.workspaceId === runtime.workspaceId) next = installHostSession(next, { ...hostSession, ...runtime })
-    if (!deletedAfterRead && hostMetadata) next = installSessionMetadata(next, hostMetadata)
-    if (!deletedAfterRead && hostQueue) next = installQueue(next, hostQueue)
-    if (next !== store.getState()) store.setState(next)
+    if (this.knownChild(target, store)) return Promise.resolve()
+    const generation = entry.snapshot.generation
+    const configurationGeneration = this.configurationGeneration
+    const key = this.keyFor(target)
+    const guards = () => !this.disposed && configurationGeneration === this.configurationGeneration
+      && generation === entry.snapshot.generation && this.entries.get(key) === entry
+      && this.childStores.getChild(target.directory) === store && isCurrent()
+    return loadHostState(target.sessionId, snapshot.session.workspaceId, store, client, isCurrent, entry.hostReads, guards)
   }
 
   private async loadInitialHistory(target: SessionMessageTarget, entry: LoaderEntry, store: ChildStore, snapshot: SessionSnapshot, client: CanonicalClient, isCurrent: () => boolean): Promise<void> {

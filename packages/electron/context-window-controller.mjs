@@ -107,10 +107,17 @@ export const createContextWindowController = ({
       try {
         panel.close();
       } catch {
+        void 0;
       }
     }
   };
 
+  /**
+   * @param {import('electron').BrowserWindow} owner
+   * @param {object} [options]
+   * @param {{ x?: number, y?: number, width: number, height: number } | null} [options.bounds]
+   * @param {string | null} [options.ownerId]
+   */
   const openPanelWindow = (owner, { bounds: preferredBounds = null, ownerId: requestedOwnerId = null } = {}) => {
     const existing = panelsByOwner.get(owner.id);
     if (existing && !existing.isDestroyed()) return existing;
@@ -128,7 +135,8 @@ export const createContextWindowController = ({
       : '';
     const base = ownerBase || runtimeConfig.apiBaseUrl || '';
     if (!base) return null;
-    const url = new URL(ownerBase ? ownerUrl.pathname || '/index.html' : '/index.html', `${base}/`);
+    const ownerPath = ownerBase && ownerUrl ? ownerUrl.pathname || '/index.html' : '/index.html';
+    const url = new URL(ownerPath, `${base}/`);
     url.searchParams.set('contextWindow', ownerId);
     const saved = readSavedPlacement();
     const bounds = preferredBounds ?? (saved ? clampWindowBoundsToVisibleWorkArea(saved) : {
@@ -148,6 +156,7 @@ export const createContextWindowController = ({
       try {
         panel.setBounds({ x: bounds.x ?? panel.getBounds().x, y: bounds.y ?? panel.getBounds().y, width: bounds.width, height: bounds.height });
       } catch {
+        void 0;
       }
     }
     const schedulePersist = () => geometry.schedule(panel);

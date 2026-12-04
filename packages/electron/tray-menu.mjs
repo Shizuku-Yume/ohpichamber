@@ -2,14 +2,63 @@
 import { menuLabel, normalizeMenuLocale } from './menu-locales.mjs';
 import { trayLabel } from './tray-locales.mjs';
 
+/**
+ * @typedef {object} TrayMenuSession
+ * @property {string} [id]
+ * @property {string} [title]
+ * @property {string} [status]
+ * @property {number} [unseen]
+ * @property {boolean} [hasError]
+ * @property {string} [subtitle]
+ * @property {string} [directory]
+ */
+
+/**
+ * @typedef {object} TrayMenuApproval
+ * @property {string} [id]
+ * @property {string} [kind]
+ * @property {string} [sessionId]
+ * @property {string} [sessionTitle]
+ * @property {string} [label]
+ * @property {string} [directory]
+ * @property {boolean} [canSave]
+ */
+
+/**
+ * @typedef {object} TrayMenuUsageGroup
+ * @property {string} [provider]
+ * @property {string} [account]
+ * @property {string} [status]
+ * @property {{ label?: string, value?: string }[]} [rows]
+ */
+
+/**
+ * @typedef {object} TrayMenuSnapshot
+ * @property {string} [instanceName]
+ * @property {TrayMenuSession[]} [sessions]
+ * @property {TrayMenuApproval[]} [approvals]
+ * @property {{ mode?: string, groups?: TrayMenuUsageGroup[] }} [usage]
+ */
+
+/**
+ * @typedef {Record<string, unknown> & { type: string }} TrayMenuAction
+ */
+
 const isLinux = process.platform === 'linux';
 
 const MAX_SESSIONS = 8;
 const MAX_APPROVALS = 10;
 
+/**
+ * @param {{ approvals: number, error: number, busy: number, unseen: number }} counts
+ * @param {number} sessionCount
+ * @param {string} [locale]
+ */
 export const computeTrayTooltip = (counts, sessionCount, locale = 'en') => {
+  /** @type {(key: string, count?: number) => string} */
   const t = (key, count) => trayLabel(locale, key, count);
   if (sessionCount === 0) return t('tooltipNoSessions');
+  /** @type {string[]} */
   const bits = [];
   if (counts.approvals > 0) bits.push(t('awaitingApproval', counts.approvals));
   if (counts.error > 0) bits.push(t('withErrors', counts.error));
@@ -20,24 +69,37 @@ export const computeTrayTooltip = (counts, sessionCount, locale = 'en') => {
   return `OhPiChamber — ${t(sessionKey, sessionCount)} · ${bits.length ? bits.join(', ') : t('idle')}`;
 };
 
+/**
+ * @param {unknown} value
+ * @param {number} max
+ */
 const truncate = (value, max) => {
   const text = typeof value === 'string' ? value.trim() : '';
   if (text.length <= max) return text;
   return `${text.slice(0, Math.max(0, max - 1))}…`;
 };
 
+/** @param {TrayMenuSession} session */
 const statusIconKey = (session) => {
   if (session.status === 'busy') return 'busy';
   if (session.status === 'retry') return 'retry';
   if (session.hasError) return 'error';
-  if (session.unseen > 0) return 'unseen';
+  if ((session.unseen ?? 0) > 0) return 'unseen';
   return 'blank';
 };
 
+/**
+ * @param {TrayMenuSession} session
+ * @param {string} locale
+ */
 const sessionLabel = (session, locale) => {
   return truncate(session.title || trayLabel(locale, 'untitledSession'), 40);
 };
 
+/**
+ * @param {TrayMenuApproval} approval
+ * @param {string} locale
+ */
 const approvalLabel = (approval, locale) => {
   const icon = approval.kind === 'permission' ? '⛔' : '❓';
   const who = truncate(approval.sessionTitle || trayLabel(locale, 'sessionFallback'), 24);
@@ -45,7 +107,16 @@ const approvalLabel = (approval, locale) => {
   return `${icon} ${who} — ${what}`;
 };
 
+/**
+ * @param {TrayMenuSnapshot} snapshot
+ * @param {object} options
+ * @param {(action: TrayMenuAction) => void} options.onAction
+ * @param {Record<string, import('electron').NativeImage | undefined>} options.statusIcons
+ * @param {string} [options.locale]
+ * @returns {import('electron').MenuItemConstructorOptions[]}
+ */
 export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale = 'en' }) => {
+  /** @type {(key: string, count?: number) => string} */
   const t = (key, count) => trayLabel(locale, key, count);
   const sessions = Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
   const approvals = Array.isArray(snapshot.approvals) ? snapshot.approvals : [];
@@ -53,6 +124,7 @@ export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale 
     ? snapshot.instanceName.trim()
     : 'OhPiChamber';
 
+  /** @type {import('electron').MenuItemConstructorOptions[]} */
   const template = [
     { label: header, enabled: false },
     { type: 'separator' },
@@ -60,18 +132,24 @@ export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale 
 
   if (approvals.length > 0) {
     template.push({ label: t('needsAttention'), enabled: false });
+    /**
+     * @param {TrayMenuApproval} approval
+     * @returns {import('electron').MenuItemConstructorOptions}
+     */
     const approvalItem = (approval) => {
       if (approval.kind === 'permission') {
+        /** @type {import('electron').MenuItemConstructorOptions[]} */
+        const submenu = [
+          { label: t('allowOnce'), click: () => onAction({ type: 'respond-permission', sessionId: approval.sessionId, id: approval.id, response: 'once' }) },
+          ...(approval.canSave ? [{ label: t('allowAlways'), click: () => onAction({ type: 'respond-permission', sessionId: approval.sessionId, id: approval.id, response: 'always' }) }] : []),
+          { type: /** @type {const} */ ('separator') },
+          { label: t('deny'), click: () => onAction({ type: 'respond-permission', sessionId: approval.sessionId, id: approval.id, response: 'reject' }) },
+          { type: /** @type {const} */ ('separator') },
+          { label: t('openInApp'), click: () => onAction({ type: 'focus-session', sessionId: approval.sessionId, directory: approval.directory || '' }) },
+        ];
         return {
           label: approvalLabel(approval, locale),
-          submenu: [
-            { label: t('allowOnce'), click: () => onAction({ type: 'respond-permission', sessionId: approval.sessionId, id: approval.id, response: 'once' }) },
-            ...(approval.canSave ? [{ label: t('allowAlways'), click: () => onAction({ type: 'respond-permission', sessionId: approval.sessionId, id: approval.id, response: 'always' }) }] : []),
-            { type: 'separator' },
-            { label: t('deny'), click: () => onAction({ type: 'respond-permission', sessionId: approval.sessionId, id: approval.id, response: 'reject' }) },
-            { type: 'separator' },
-            { label: t('openInApp'), click: () => onAction({ type: 'focus-session', sessionId: approval.sessionId, directory: approval.directory || '' }) },
-          ],
+          submenu,
         };
       }
       return {
@@ -92,6 +170,10 @@ export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale 
     template.push({ type: 'separator' });
   }
 
+  /**
+   * @param {TrayMenuSession} session
+   * @returns {import('electron').MenuItemConstructorOptions}
+   */
   const sessionItem = (session) => ({
     label: sessionLabel(session, locale),
     icon: statusIcons[statusIconKey(session)] || statusIcons.blank,
@@ -118,6 +200,7 @@ export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale 
   const usage = snapshot.usage && typeof snapshot.usage === 'object' ? snapshot.usage : null;
   const usageGroups = usage && Array.isArray(usage.groups) ? usage.groups : [];
   if (usageGroups.length > 0) {
+    /** @type {import('electron').MenuItemConstructorOptions[]} */
     const usageSubmenu = [];
     usageGroups.forEach((group, index) => {
       if (index > 0) usageSubmenu.push({ type: 'separator' });
@@ -132,7 +215,7 @@ export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale 
     });
     template.push(
       { type: 'separator' },
-      { label: t(usage.mode === 'remaining' ? 'usageRemaining' : 'usageUsed'), submenu: usageSubmenu },
+      { label: t(usage && usage.mode === 'remaining' ? 'usageRemaining' : 'usageUsed'), submenu: usageSubmenu },
     );
   }
 
@@ -161,6 +244,10 @@ export const buildTrayMenuTemplate = (snapshot, { onAction, statusIcons, locale 
   return template;
 };
 
+/**
+ * @param {TrayMenuSnapshot} snapshot
+ * @param {string} [locale]
+ */
 export const trayMenuKey = (snapshot, locale = 'en') => {
   const sessions = Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
   const approvals = Array.isArray(snapshot.approvals) ? snapshot.approvals : [];

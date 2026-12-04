@@ -13,6 +13,7 @@ const isOnPath = (name, pathEnv = process.env.PATH) => (pathEnv || '').split(':'
 });
 
 // external: https://github.com/electron-userland/electron-builder/tree/v26.0.12/packages/electron-updater Use one package-manager invocation; cancellation must not trigger a second password prompt, and downgrades need explicit flags.
+/** @type {[string, (file: string) => string[]][]} */
 const RPM_INSTALLERS = [
   ['zypper', (file) => ['zypper', '--non-interactive', '--no-refresh', 'install', '--allow-unsigned-rpm', '-f', file]],
   ['dnf', (file) => ['dnf', 'install', '--nogpgcheck', '-y', file]],
@@ -44,7 +45,7 @@ const execFileAsync = (file, args) => new Promise((resolve, reject) => {
   });
 });
 
-export const installLinuxPackage = async ({ packageType, file, downgrade = false, run = execFileAsync }) => {
+export const installLinuxPackage = async ({ packageType, file, run = execFileAsync }) => {
   if (!file) throw new Error('The downloaded update file is missing.');
   const [command, ...args] = buildPackageInstallCommand({ packageType, file });
   await run(command, args);

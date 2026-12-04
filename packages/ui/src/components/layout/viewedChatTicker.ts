@@ -1,6 +1,6 @@
 import { everyInterval } from '@/lib/timing/everyInterval';
 import { markSessionViewed } from '@/sync/notification-store';
-import { setExternallyViewedSession } from '@/sync/sync-context';
+import { setExternallyViewedSession } from '@/sync/stream-lifecycle';
 
 export const VIEWED_CHAT_TICK_MS = 10_000;
 

@@ -66,6 +66,7 @@ if (runtimeHeadersRaw && isLocalPage) {
       contextBridge.exposeInMainWorld('__OHPICHAMBER_RUNTIME_HEADERS__', runtimeHeaders);
     }
   } catch {
+    void 0;
   }
 }
 
@@ -151,6 +152,7 @@ ipcRenderer.on('ohpichamber:emit', (_evt, payload) => {
 });
 
 const relayDevTunnelPorts = new Map();
+/** @type {((message: { connectionId: string, remotePort: unknown, message: unknown }) => void) | null} */
 let relayDevTunnelHandler = null;
 ipcRenderer.on('ohpichamber:relay-dev-tunnel-connect', (event, payload) => {
   if (!isLocalPage || !payload || typeof payload.connectionId !== 'string' || !event.ports?.[0]) return;

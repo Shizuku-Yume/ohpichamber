@@ -56,7 +56,7 @@ const removeDir = async (target) => {
       return;
     } catch (error) {
       if (attempt === 4) throw error;
-      if (!['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(error?.code)) throw error;
+      if (!['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(/** @type {NodeJS.ErrnoException} */(error)?.code ?? '')) throw error;
       await sleep(100 * (attempt + 1));
     }
   }

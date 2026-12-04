@@ -3,6 +3,7 @@ import { create } from 'zustand';
 
 import { useUIStore } from '@/stores/useUIStore';
 import { selectWorkflowsShown } from '@/lib/workflows/availability';
+import { afterDelay } from '@/lib/timing/afterDelay';
 import { fetchProjectWorkflowRuns, fetchWorkflowRuns } from './api';
 import type { WorkflowRun } from './model';
 import { isRunInScope, type WorkflowProjectScope } from './project-scope';
@@ -44,31 +45,37 @@ export const createWorkflowRunsStore = (
   const loadSequence = new Map<string, number>();
   const removed = new Set<string>();
 
-  return create<WorkflowRunsState>((set, get) => ({
-    bySession: {},
-    byDirectory: {},
+  const RETRY_DELAYS_MS = [500, 1000, 2000];
+  type RetryChain = { failures: number; cancel: (() => void) | undefined };
+  const retryChains = new Map<string, RetryChain>();
 
-    loadDirectory: async (directories) => {
-      const key = directories.join('\n');
-      set((state) => ({ byDirectory: { ...state.byDirectory, [key]: 'loading' } }));
-      try {
-        const fetched = await fetchDirectoryRuns(directories);
-        for (const run of fetched) {
-          if (removed.has(run.id)) continue;
-          const held = get().bySession[run.parentSessionId]?.runs.find((candidate) => candidate.id === run.id);
-          if (held && (touchedAt.get(run.id) ?? -1) >= 0) continue;
-          set((state) => {
-            const current = state.bySession[run.parentSessionId];
-            return { bySession: { ...state.bySession, [run.parentSessionId]: { status: current?.status ?? 'idle', runs: upsert(current?.runs ?? EMPTY_RUNS, run) } } };
-          });
-        }
-        set((state) => ({ byDirectory: { ...state.byDirectory, [key]: 'ready' } }));
-      } catch {
-        set((state) => ({ byDirectory: { ...state.byDirectory, [key]: 'error' } }));
+  const cancelRetryChain = (key: string) => {
+    const chain = retryChains.get(key);
+    if (!chain) return;
+    chain.cancel?.();
+    retryChains.delete(key);
+  };
+
+  const cancelAllRetryChains = () => {
+    for (const chain of retryChains.values()) chain.cancel?.();
+    retryChains.clear();
+  };
+
+  return create<WorkflowRunsState>((set, get) => {
+    const scheduleRetry = (key: string, chain: RetryChain, rerun: (chain: RetryChain) => Promise<void>) => {
+      chain.failures += 1;
+      if (chain.failures > RETRY_DELAYS_MS.length) {
+        if (retryChains.get(key) === chain) retryChains.delete(key);
+        return;
       }
-    },
+      chain.cancel = afterDelay(RETRY_DELAYS_MS[chain.failures - 1], () => {
+        chain.cancel = undefined;
+        if (retryChains.get(key) !== chain) return;
+        void rerun(chain);
+      });
+    };
 
-    load: async (sessionId) => {
+    const loadSession = async (sessionId: string, chain: RetryChain): Promise<void> => {
       const startedAt = eventSequence;
       requestSequence += 1;
       const request = requestSequence;
@@ -83,61 +90,113 @@ export const createWorkflowRunsStore = (
         for (const run of held) {
           if ((touchedAt.get(run.id) ?? -1) > startedAt) runs = upsert(runs, run);
         }
+        if (retryChains.get(sessionId) === chain) retryChains.delete(sessionId);
         set((state) => ({ bySession: { ...state.bySession, [sessionId]: { status: 'ready', runs } } }));
       } catch {
         if (loadSequence.get(sessionId) !== request) return;
         set((state) => ({ bySession: { ...state.bySession, [sessionId]: { status: 'error', runs: state.bySession[sessionId]?.runs ?? EMPTY_RUNS } } }));
+        scheduleRetry(sessionId, chain, (next) => loadSession(sessionId, next));
       }
-    },
+    };
 
-    apply: (run) => {
-      if (removed.has(run.id)) return;
-      eventSequence += 1;
-      touchedAt.set(run.id, eventSequence);
-      set((state) => {
-        const current = state.bySession[run.parentSessionId];
-        return {
-          bySession: {
-            ...state.bySession,
-            [run.parentSessionId]: { status: current?.status ?? 'idle', runs: upsert(current?.runs ?? EMPTY_RUNS, run) },
-          },
-        };
-      });
-    },
-
-    remove: (sessionId, runId) => {
-      removed.add(runId);
-      touchedAt.delete(runId);
-      set((state) => {
-        const current = state.bySession[sessionId];
-        if (!current) return state;
-        return { bySession: { ...state.bySession, [sessionId]: { ...current, runs: current.runs.filter((run) => run.id !== runId) } } };
-      });
-    },
-
-    reloadLoaded: () => {
-      if (!selectWorkflowsShown(useUIStore.getState())) {
-        set((state) => ({
-          bySession: Object.fromEntries(Object.entries(state.bySession).map(([id, entry]) => [id, { ...entry, status: 'idle' as const }])),
-          byDirectory: Object.fromEntries(Object.keys(state.byDirectory).map((key) => [key, 'idle' as const])),
-        }));
-        return;
+    const loadDirectoryRuns = async (directories: readonly string[], chain: RetryChain): Promise<void> => {
+      const key = directories.join('\n');
+      const chainKey = `dir\n${key}`;
+      requestSequence += 1;
+      const request = requestSequence;
+      loadSequence.set(chainKey, request);
+      set((state) => ({ byDirectory: { ...state.byDirectory, [key]: 'loading' } }));
+      try {
+        const fetched = await fetchDirectoryRuns(directories);
+        for (const run of fetched) {
+          if (removed.has(run.id)) continue;
+          const held = get().bySession[run.parentSessionId]?.runs.find((candidate) => candidate.id === run.id);
+          if (held && (touchedAt.get(run.id) ?? -1) >= 0) continue;
+          set((state) => {
+            const current = state.bySession[run.parentSessionId];
+            return { bySession: { ...state.bySession, [run.parentSessionId]: { status: current?.status ?? 'idle', runs: upsert(current?.runs ?? EMPTY_RUNS, run) } } };
+          });
+        }
+        if (loadSequence.get(chainKey) !== request) return;
+        if (retryChains.get(chainKey) === chain) retryChains.delete(chainKey);
+        set((state) => ({ byDirectory: { ...state.byDirectory, [key]: 'ready' } }));
+      } catch {
+        if (loadSequence.get(chainKey) !== request) return;
+        set((state) => ({ byDirectory: { ...state.byDirectory, [key]: 'error' } }));
+        scheduleRetry(chainKey, chain, (next) => loadDirectoryRuns(directories, next));
       }
-      for (const [sessionId, entry] of Object.entries(get().bySession)) {
-        if (entry.status !== 'idle') void get().load(sessionId);
-      }
-      for (const [key, status] of Object.entries(get().byDirectory)) {
-        if (status !== 'idle') void get().loadDirectory(key.split('\n'));
-      }
-    },
+    };
 
-    reset: () => {
-      touchedAt.clear();
-      loadSequence.clear();
-      removed.clear();
-      set({ bySession: {}, byDirectory: {} });
-    },
-  }));
+    return {
+      bySession: {},
+      byDirectory: {},
+
+      loadDirectory: async (directories) => {
+        const key = `dir\n${directories.join('\n')}`;
+        cancelRetryChain(key);
+        const chain: RetryChain = { failures: 0, cancel: undefined };
+        retryChains.set(key, chain);
+        await loadDirectoryRuns(directories, chain);
+      },
+
+      load: async (sessionId) => {
+        cancelRetryChain(sessionId);
+        const chain: RetryChain = { failures: 0, cancel: undefined };
+        retryChains.set(sessionId, chain);
+        await loadSession(sessionId, chain);
+      },
+
+      apply: (run) => {
+        if (removed.has(run.id)) return;
+        eventSequence += 1;
+        touchedAt.set(run.id, eventSequence);
+        set((state) => {
+          const current = state.bySession[run.parentSessionId];
+          return {
+            bySession: {
+              ...state.bySession,
+              [run.parentSessionId]: { status: current?.status ?? 'idle', runs: upsert(current?.runs ?? EMPTY_RUNS, run) },
+            },
+          };
+        });
+      },
+
+      remove: (sessionId, runId) => {
+        removed.add(runId);
+        touchedAt.delete(runId);
+        set((state) => {
+          const current = state.bySession[sessionId];
+          if (!current) return state;
+          return { bySession: { ...state.bySession, [sessionId]: { ...current, runs: current.runs.filter((run) => run.id !== runId) } } };
+        });
+      },
+
+      reloadLoaded: () => {
+        cancelAllRetryChains();
+        if (!selectWorkflowsShown(useUIStore.getState())) {
+          set((state) => ({
+            bySession: Object.fromEntries(Object.entries(state.bySession).map(([id, entry]) => [id, { ...entry, status: 'idle' as const }])),
+            byDirectory: Object.fromEntries(Object.keys(state.byDirectory).map((key) => [key, 'idle' as const])),
+          }));
+          return;
+        }
+        for (const [sessionId, entry] of Object.entries(get().bySession)) {
+          if (entry.status !== 'idle') void get().load(sessionId);
+        }
+        for (const [key, status] of Object.entries(get().byDirectory)) {
+          if (status !== 'idle') void get().loadDirectory(key.split('\n'));
+        }
+      },
+
+      reset: () => {
+        cancelAllRetryChains();
+        touchedAt.clear();
+        loadSequence.clear();
+        removed.clear();
+        set({ bySession: {}, byDirectory: {} });
+      },
+    };
+  });
 };
 
 export const useWorkflowRunsStore = createWorkflowRunsStore(fetchWorkflowRuns, fetchProjectWorkflowRuns);

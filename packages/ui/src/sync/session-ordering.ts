@@ -61,7 +61,7 @@ export const resetSessionOrdering = (): void => { phaseById.clear(); baselineRan
 const updatedAt = (session: Session): number => session.updatedAt;
 const createdAt = (session: Session): number => session.createdAt;
 const parentIdOf = (session: Session): string | null => session.parentSessionId ?? null;
-const isPinned = (session: Session, pinnedSessionIds: Set<string>): boolean => session.metadata?.isPinned === true
+const isPinned = (session: Session, pinnedSessionIds: ReadonlySet<string>): boolean => session.metadata?.isPinned === true
   || isSessionPinned(pinnedSessionIds, resolveWorkspaceDirectory(session.workspaceId), session.sessionId);
 const baselineRank = (session: Session, pinned: boolean): number => {
   const existing = baselineRankById.get(session.sessionId);
@@ -87,7 +87,7 @@ export const raiseSessionOrderingBaselines = (sessions: Iterable<Session>): void
   else if (baselineChanged) useSessionOrderingStore.setState((state) => ({ rankById: new Map(state.rankById) }));
 };
 export const getSessionLifecycleOrderValue = (session: Session, rankById: ReadonlyMap<string, number>, pinned = false): number => rankById.get(session.sessionId) ?? baselineRank(session, pinned);
-export const compareSessionsByLifecycleOrder = (left: Session, right: Session, pinnedSessionIds: Set<string>, rankById: ReadonlyMap<string, number>): number => {
+export const compareSessionsByLifecycleOrder = (left: Session, right: Session, pinnedSessionIds: ReadonlySet<string>, rankById: ReadonlyMap<string, number>): number => {
   const leftPinned = isPinned(left, pinnedSessionIds);
   const rightPinned = isPinned(right, pinnedSessionIds);
   if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
@@ -101,7 +101,7 @@ export const compareSessionsByLifecycleOrder = (left: Session, right: Session, p
   const createdDelta = baselineRank(right, true) - baselineRank(left, true);
   return createdDelta !== 0 ? createdDelta : left.sessionId.localeCompare(right.sessionId);
 };
-export const orderSessionsByLifecycleScopes = (sessions: Session[], pinnedSessionIds: Set<string>, rankById: ReadonlyMap<string, number>, hierarchy?: { rootIds: readonly string[]; childrenByParentId: ReadonlyMap<string, readonly string[]> }): Session[] => {
+export const orderSessionsByLifecycleScopes = (sessions: Session[], pinnedSessionIds: ReadonlySet<string>, rankById: ReadonlyMap<string, number>, hierarchy?: { rootIds: readonly string[]; childrenByParentId: ReadonlyMap<string, readonly string[]> }): Session[] => {
   countSyncPerformance('sidebarOrderBuilds');
   const ids = new Set(sessions.map((session) => session.sessionId));
   const byId = new Map(sessions.map((session) => [session.sessionId, session]));

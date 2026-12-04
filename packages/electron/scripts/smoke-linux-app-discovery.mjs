@@ -15,11 +15,18 @@ import {
   resolveLinuxIconFile,
 } from '../linux-app-discovery.mjs';
 
-const assert = (condition, message) => {
+/**
+ * @param {unknown} condition
+ * @param {string} message
+ * @returns {asserts condition}
+ */
+function assert(condition, message) {
   if (!condition) throw new Error(message);
-};
-
+}
 const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-linux-apps-'));
+
+/** @typedef {import('../linux-app-discovery.mjs').LinuxDesktopEntry} LinuxDesktopEntry */
+
 try {
   const dataHome = path.join(tempRoot, 'data-home');
   const dataDir = path.join(tempRoot, 'system-data');
@@ -93,7 +100,7 @@ try {
   assert(dirs.includes(userApps), 'XDG_DATA_HOME applications dir should be included');
   assert(dirs.includes(systemApps), 'XDG_DATA_DIRS applications dir should be included');
 
-  const entries = await readLinuxDesktopEntries({ applicationDirs: [userApps, systemApps], env, homeDir: tempRoot });
+  const entries = /** @type {LinuxDesktopEntry[]} */ (await readLinuxDesktopEntries({ applicationDirs: [userApps, systemApps], env, homeDir: tempRoot }));
   assert(entries.length === 5, `expected 5 visible valid entries, got ${entries.length}`);
   assert(entries.some((entry) => entry.name === 'Visual Studio Code'), 'valid desktop entry should be parsed');
   assert(entries.some((entry) => entry.name === 'Ghostty'), 'system desktop entry should be parsed');
@@ -110,7 +117,8 @@ try {
   assert(codeEntry?.rawExec?.includes('%F'), 'parser should preserve original Exec placeholders for launch construction');
   assert(codeEntry?.exec === '"/opt/Visual Studio Code/code" --new-window --reuse-window', `parser should expose stripped Exec metadata, got ${codeEntry?.exec}`);
 
-  const command = buildCommandFromDesktopExec(codeEntry, '/tmp/My Project');
+  const command = buildCommandFromDesktopExec(codeEntry ?? null, '/tmp/My Project');
+  assert(command !== null, 'quoted Exec should produce a command');
   assert(command?.program === '/opt/Visual Studio Code/code', 'quoted Exec program should stay intact');
   assert(command.args.slice(0, 3).join('|') === '--new-window|/tmp/My Project|--reuse-window', `Exec %F should stay at original position, got ${command.args.join('|')}`);
   assert(!command.args.some((arg) => arg.includes('%')), 'Exec field codes should not leak into command args');
@@ -152,7 +160,7 @@ try {
   const codeInfo = appInfos.find((entry) => entry.name === 'Visual Studio Code');
   assert(typeof codeInfo?.iconDataUrl === 'string' && codeInfo.iconDataUrl.startsWith('data:image/png;base64,'), 'desktop app should resolve Icon= theme PNG to data URL');
 
-  const terminalEmulatorEntry = parseDesktopEntry([
+  const terminalEmulatorEntry = /** @type {LinuxDesktopEntry | null} */ (parseDesktopEntry([
     '[Desktop Entry]',
     'Type=Application',
     'Name=MyConsole',
@@ -160,10 +168,10 @@ try {
     'Icon=utilities-terminal',
     'Categories=TerminalEmulator;',
     '',
-  ].join('\n'), path.join(systemApps, 'myconsole.desktop'));
+  ].join('\n'), path.join(systemApps, 'myconsole.desktop')));
   const helperEntry = entries.find((entry) => entry.name === 'Helper App');
   const terminalIconInfos = await buildLinuxInstalledApps(['Terminal'], {
-    entries: [helperEntry, terminalEmulatorEntry],
+    entries: [helperEntry, terminalEmulatorEntry].filter(/** @returns {entry is LinuxDesktopEntry} */(entry) => entry != null),
     env,
     homeDir: tempRoot,
     execFileSyncImpl: () => 'thunar.desktop',
@@ -210,20 +218,20 @@ try {
   const terminalWithoutXdgSpecs = buildLinuxOpenSpecs({ targetPath: '/tmp/My Project', appId: 'terminal', appName: 'Terminal', targetKind: 'project', entries, env });
   assert(terminalWithoutXdgSpecs.length === 0, `without xdg-terminal-exec and a terminal entry nothing can take the directory, got ${terminalWithoutXdgSpecs.map((spec) => spec.program).join('|')}`);
 
-  const ptyxisEntry = parseDesktopEntry([
+  const ptyxisEntry = /** @type {LinuxDesktopEntry | null} */ (parseDesktopEntry([
     '[Desktop Entry]',
     'Type=Application',
     'Name=Ptyxis',
     'Exec=ptyxis --working-directory=%f',
     'Categories=TerminalEmulator;',
     '',
-  ].join('\n'), '/tmp/org.gnome.Ptyxis.desktop');
+  ].join('\n'), '/tmp/org.gnome.Ptyxis.desktop'));
   const terminalEmulatorSpecs = buildLinuxOpenSpecs({
     targetPath: '/tmp/My Project',
     appId: 'terminal',
     appName: 'Terminal',
     targetKind: 'project',
-    entries: [ptyxisEntry, ...entries],
+    entries: [ptyxisEntry, ...entries].filter(/** @returns {entry is LinuxDesktopEntry} */(entry) => entry != null),
     env,
   });
   assert(terminalEmulatorSpecs.length === 1, `only the ptyxis entry can take the directory, got ${terminalEmulatorSpecs.map((spec) => spec.program).join('|')}`);
@@ -236,7 +244,7 @@ try {
     appId: 'terminal',
     appName: 'Terminal',
     targetKind: 'project',
-    entries: [ptyxisEntry, ...entries],
+    entries: [ptyxisEntry, ...entries].filter(/** @returns {entry is LinuxDesktopEntry} */(entry) => entry != null),
     env: defaultTerminalEnv,
   });
   assert(defaultTerminalFirstSpecs[0]?.program === 'xdg-terminal-exec', `the system default terminal should come first, got ${defaultTerminalFirstSpecs[0]?.program}`);

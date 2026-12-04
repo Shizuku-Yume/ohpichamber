@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from 'node:child_process';
-import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,11 +61,12 @@ function ensureElectronInstalled() {
   if (result.status !== 0) {
     throw new Error(
       '[electron:dev] electron binary is missing or incomplete and could not be repaired. ' +
-        'Run `bun run --cwd packages/electron ensure:electron` (or `bun install`) with a network connection.',
+      'Run `bun run --cwd packages/electron ensure:electron` (or `bun install`) with a network connection.',
     );
   }
 }
 
+/** @returns {Promise<void>} */
 function runProcess(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
@@ -86,6 +86,7 @@ function runProcess(command, args, options = {}) {
   });
 }
 
+/** @returns {Promise<void>} */
 function waitForExit(child, timeoutMs) {
   return new Promise((resolve) => {
     if (!child || child.exitCode !== null || child.signalCode !== null) {
@@ -153,6 +154,7 @@ function killWindowsProcessTree(pid) {
       windowsHide: true,
     });
   } catch {
+    void 0;
   }
 }
 
@@ -167,11 +169,13 @@ function signalChild(child, signal) {
       return;
     }
   } catch {
+    void 0;
   }
 
   try {
     child.kill(signal);
   } catch {
+    void 0;
   }
 }
 
@@ -202,6 +206,7 @@ async function stopChildTree(child) {
 
 async function main() {
   const useBundledUi = process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI === '1';
+  /** @type {import('node:child_process').ChildProcess | null} */
   let devServer = null;
   let hmrApiPort = '';
   let hmrUiPort = '';
@@ -250,6 +255,7 @@ async function main() {
     },
   });
 
+  /** @type {import('node:child_process').ChildProcess | null} */
   let electron = null;
   let cleaning = false;
   const teardown = async (code) => {

@@ -22,11 +22,10 @@ import { usePermissionStore } from "@/stores/permissionStore"
 import { useSessionGoalArmStore } from "@/stores/useSessionGoalArmStore"
 import { getDeferredSafeStorage } from "@/stores/utils/safeStorage"
 import { ChildStoreManager } from "../child-store"
-import { setActionRefs } from "../session-actions"
+import { createSyncActionDeps, installSyncActionDepsForTests } from "../sync-runtime-registry"
 import { setImperativeSessionMessageLoader } from "../session-message-loader"
 import { subscribeSessionAdmission } from "../session-admission"
 import { nativeSnapshot } from "../session-message-loader-test-fixtures"
-import { setSyncRefs } from "../sync-refs"
 import { materializeOpenDraftSession, useSessionUIStore } from "../session-ui-store"
 import { useSelectionStore } from "../selection-store"
 import { useSessionWorktreeStore } from "../session-worktree-store"
@@ -60,6 +59,7 @@ const activationOptions: Array<{ preserveManualModel?: boolean } | undefined> = 
 const createdWorktreeProjects: Array<{ id: string; path: string }> = []
 let activationPending: Promise<void> | undefined
 let manager: ChildStoreManager
+let releaseActionDeps: (() => void) | null = null
 let runtimeNumber = 0
 const nativeSession = (sessionId: string, workspaceId = "workspace-issue-2039"): Session => ({
   ...nativeSnapshot(sessionId, []).session,
@@ -103,8 +103,9 @@ beforeEach(async () => {
     availableWorktreesByProject: new Map(), availableWorktrees: [], worktreeMetadata: new Map(), error: null,
   })
   manager = new ChildStoreManager()
-  setSyncRefs(manager, "/repo")
-  setActionRefs(manager, () => useDirectoryStore.getState().currentDirectory)
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => useDirectoryStore.getState().currentDirectory })
+  deps.defaultDirectory = "/repo"
+  releaseActionDeps = installSyncActionDepsForTests(deps)
   setImperativeSessionMessageLoader(null)
   // Config catalog resolution remains a Task 15 leaf. Spy on its existing
   // action boundary while exercising the real draft, selection and sync stores.
@@ -162,6 +163,8 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  releaseActionDeps?.()
+  releaseActionDeps = null
   setImperativeSessionMessageLoader(null)
   manager.disposeAll()
   mock.restore()

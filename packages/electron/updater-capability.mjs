@@ -58,6 +58,15 @@ export const readLinuxPackageType = (resourcesPath = process.resourcesPath) => {
   }
 };
 
+/**
+ * @param {object} [options]
+ * @param {NodeJS.Platform} [options.platform]
+ * @param {boolean} [options.packaged]
+ * @param {string | undefined} [options.appImagePath]
+ * @param {string} [options.packageType]
+ * @param {(path: fs.PathLike, mode?: number) => void} [options.access]
+ * @param {(path: fs.PathLike) => fs.Stats} [options.stat]
+ */
 export const assertUpdaterCapability = ({
   platform = process.platform,
   packaged,

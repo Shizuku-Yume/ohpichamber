@@ -37,6 +37,14 @@ const quoteDesktopExecArg = (value) => {
   return `"${text.replace(/(["\\$`])/g, '\\$1')}"`;
 };
 
+/**
+ * @param {object} [options]
+ * @param {string} [options.appName]
+ * @param {string} [options.executable]
+ * @param {string} [options.backgroundArg]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {string} [options.execPath]
+ */
 export const buildLinuxAutostartDesktopEntry = ({
   appName = 'OhPiChamber',
   executable,
@@ -71,6 +79,15 @@ export const readLinuxAutostartEnabled = async (options = {}) => {
   }
 };
 
+/**
+ * @param {object} [options]
+ * @param {boolean} [options.enabled]
+ * @param {string} [options.appName]
+ * @param {string} [options.backgroundArg]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @param {string} [options.execPath]
+ * @param {string} [options.homeDir]
+ */
 export const setLinuxAutostartEnabled = async ({
   enabled,
   appName = 'OhPiChamber',

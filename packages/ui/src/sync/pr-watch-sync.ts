@@ -1,33 +1,49 @@
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { runtimeFetch } from '@/lib/runtime-fetch';
-import { getRuntimeKey } from '@/lib/runtime-switch';
+import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { seedGlobalSessionStatusFromHost } from './host-session-status-seed';
-import { applyPrWatches, applyPrWatchSnapshot, prWatchSnapshotSchema, restorePrWatches, takePrWatches } from './pr-watch';
+import { createHydrateRetrier } from './hydrate-retry';
+import {
+  applyPrWatches,
+  applyPrWatchSnapshot,
+  prWatchSnapshotSchema,
+  restorePrWatches,
+  setPrWatchStatus,
+  takePrWatches,
+} from './pr-watch';
 
-const hydratePrWatches = async (): Promise<void> => {
-  const runtimeKey = getRuntimeKey();
+const fetchPrWatchSnapshot = async (): Promise<void> => {
+  const isCurrent = captureRuntimeInstance();
   const response = await runtimeFetch('/api/pr-watch', { signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`Pull request watches failed to load (${response.status})`);
   const parsed = prWatchSnapshotSchema.safeParse(await response.json());
   if (!parsed.success) throw new Error('Invalid pull request watch response');
-  if (runtimeKey !== getRuntimeKey()) return;
+  if (!isCurrent()) return;
   applyPrWatchSnapshot(parsed.data);
   if (parsed.data.watches.length > 0) void seedGlobalSessionStatusFromHost().catch(() => undefined);
 };
 
+const retrier = createHydrateRetrier(fetchPrWatchSnapshot, setPrWatchStatus);
+
 export const subscribePrWatchSync = (runtimeKey: string): (() => void) => {
-  void hydratePrWatches().catch(() => undefined);
-  return subscribeOhpichamberEvents((event) => {
-    if (runtimeKey !== getRuntimeKey()) return;
-    if (event.type === 'event-stream-ready') void hydratePrWatches().catch(() => undefined);
+  const isCurrent = captureRuntimeInstance();
+  retrier.runEpisode(isCurrent);
+  const unsubscribeEvents = subscribeOhpichamberEvents((event) => {
+    if (runtimeKey !== getRuntimeKey() || !isCurrent()) return;
+    if (event.type === 'event-stream-ready') retrier.runEpisode(isCurrent);
     else if (event.type === 'ohpichamber:pr-watch.updated') {
       const { revision, sessionID, watch, watches } = event.properties;
       applyPrWatches(revision, sessionID, watches ?? (watch ? [watch] : []));
     }
   });
+  return () => {
+    unsubscribeEvents();
+    retrier.endEpisodes();
+  };
 };
 
 export const stopPrWatch = async (sessionID: string, url?: string): Promise<void> => {
+  const isCurrent = captureRuntimeInstance();
   const previous = takePrWatches(sessionID, url);
   const response = await runtimeFetch(`/api/pr-watch/sessions/${encodeURIComponent(sessionID)}`, {
     method: 'DELETE',
@@ -35,6 +51,6 @@ export const stopPrWatch = async (sessionID: string, url?: string): Promise<void
   }).catch(() => null);
   if (response?.ok) return;
   if (previous) restorePrWatches(previous);
-  await hydratePrWatches().catch(() => undefined);
+  retrier.runEpisode(isCurrent);
   throw new Error(`Stopping the pull request watch failed (${response?.status ?? 'network'})`);
 };

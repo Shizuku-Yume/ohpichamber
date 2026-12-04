@@ -4,7 +4,7 @@ import { canonicalSession } from '@/components/session/sidebar/test-utils/canoni
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { ensureChatsRootDirectory } from '@/lib/chatDirectories';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { EMPTY_SIDEBAR_SECTION_FILTER, DEFAULT_PIN_LIST, type CustomSidebarSection, type SidebarSectionEntry } from '@/lib/sidebarSections';
 import { resolveSidebarSectionMembership, resolveVisibleSidebarSections } from './sectionMembership';
@@ -59,7 +59,7 @@ const sectionCandidatesOf = (orderedSessions: readonly Session[], opts: {
   rootSessionIds: ReadonlySet<string>;
 }) => {
   const workIndex = buildSidebarWorkIndex([]);
-  const pinnedIds = useSessionPinnedStore.getState().ids;
+  const pinnedIds = readPinnedSessionIds();
   const sessionRef = (session: Session): SidebarWorkRef => {
     const chat = isChatDirectoryPath(resolveGlobalSessionDirectory(session));
     const ref = chat ? undefined : workIndex.bySessionId.get(session.sessionId);
@@ -221,7 +221,7 @@ describe('pinned plain chat in a pin list section (C37 chain)', () => {
       collapsedActivities: new Set(),
       expandedParents: new Set(),
       visibleCountByContainer: new Map(),
-      pinnedSessionIds: useSessionPinnedStore.getState().ids,
+      pinnedSessionIds: readPinnedSessionIds(),
       sessionOrderIndex: new Map(),
       groupStatusByKey: new Map(),
       sessionOwnerById: new Map(),

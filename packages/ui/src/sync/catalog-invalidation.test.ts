@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { ChildStoreManager } from './child-store';
-import { refreshDirectoryCatalogs, setSyncRefs } from './sync-refs';
+import { refreshDirectoryCatalogs } from './sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from './sync-runtime-registry';
+import { getRuntimeKey } from '@/lib/runtime-switch';
+
+let releaseSyncDeps: (() => void) | null = null;
+const installRefs = (childStores: ChildStoreManager, directory: string): void => {
+  releaseSyncDeps?.();
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores, messageLoader: null, getDirectory: () => directory });
+  deps.defaultDirectory = directory;
+  releaseSyncDeps = installSyncActionDepsForTests(deps);
+};
 
 const settle = async () => {
   await Promise.resolve();
@@ -15,7 +25,7 @@ describe('refreshDirectoryCatalogs', () => {
     for (const manager of managers.splice(0)) {
       manager.disposeAll();
     }
-    setSyncRefs(new ChildStoreManager(), '');
+    installRefs(new ChildStoreManager(), '');
   });
 
   const managerWithCounter = () => {
@@ -23,7 +33,7 @@ describe('refreshDirectoryCatalogs', () => {
     managers.push(manager);
     const runs: string[] = [];
     manager.configure({ onBootstrap: (context) => { runs.push(context.directory); } });
-    setSyncRefs(manager, '/repo');
+    installRefs(manager, '/repo');
     const runsFor = (directory: string) => runs.filter((run) => run === directory).length;
     return { manager, runs, runsFor };
   };

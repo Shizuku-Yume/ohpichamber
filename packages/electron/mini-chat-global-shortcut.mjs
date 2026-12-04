@@ -58,6 +58,7 @@ export function convertShortcutComboToAccelerator(combo) {
   const parts = trimmed.toLowerCase().split('+').map((part) => part.trim()).filter(Boolean);
   if (parts.length === 0) return null;
   const modifiers = [];
+  /** @type {string | null} */
   let key = null;
   for (const part of parts) {
     const modifier = MODIFIER_TO_ACCELERATOR[part];
@@ -69,6 +70,7 @@ export function convertShortcutComboToAccelerator(combo) {
     key = part;
   }
   if (key === null) return null;
+  /** @type {string | null} */
   let acceleratorKey = null;
   if (/^[a-z0-9]$/.test(key)) acceleratorKey = key.toUpperCase();
   else if (Object.hasOwn(KEY_TO_ACCELERATOR, key)) acceleratorKey = KEY_TO_ACCELERATOR[key];

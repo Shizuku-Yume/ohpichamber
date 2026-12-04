@@ -14,6 +14,12 @@ export const persistentCookieDetails = (cookie, nowSeconds) => ({
   expirationDate: nowSeconds + KEEP_SECONDS,
 });
 
+/**
+ * @param {import('electron').Cookies} cookies
+ * @param {object} [options]
+ * @param {number} [options.nowSeconds]
+ * @param {(error: unknown) => void} [options.onError]
+ */
 export const keepSessionCookies = async (cookies, { nowSeconds = Date.now() / 1000, onError } = {}) => {
   const all = await cookies.get({});
   await Promise.all(all

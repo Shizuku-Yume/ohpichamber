@@ -4,10 +4,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/**
+ * @typedef {object} UpdateManifestFileEntry
+ * @property {string} [url]
+ * @property {string} [sha512]
+ * @property {number} [size]
+ * @property {number} [blockMapSize]
+ */
+
 export const parseUpdateManifest = (content) => {
   const version = content.match(/^version:\s*(\S+)\s*$/m)?.[1] || '';
   const lines = content.split(/\r?\n/);
+  /** @type {UpdateManifestFileEntry[]} */
   const files = [];
+  /** @type {UpdateManifestFileEntry | null} */
   let entry = null;
   for (const line of lines) {
     const start = line.match(/^\s{2}-\s+(url|sha512|size|blockMapSize):\s*(\S+)\s*$/);
@@ -32,14 +42,15 @@ export const verifyUpdateManifest = ({ manifestPath, artifactPaths, expectedVers
   if (manifest.version !== expectedVersion) {
     throw new Error(`Update manifest version mismatch: expected ${expectedVersion}, got ${manifest.version || '(missing)'}`);
   }
-  const listed = manifest.files.map((entry) => decodeURIComponent(path.basename(entry.url))).sort();
+  const listed = manifest.files.map((entry) => decodeURIComponent(path.basename(entry.url || ''))).sort();
   const expected = artifactPaths.map((artifactPath) => path.basename(artifactPath)).sort();
   if (listed.join('\n') !== expected.join('\n')) {
     throw new Error(`Update manifest artifact mismatch: expected ${expected.join(', ')}, got ${listed.join(', ') || '(none)'}`);
   }
   const artifacts = artifactPaths.map((artifactPath) => {
     const name = path.basename(artifactPath);
-    const entry = manifest.files.find((file) => decodeURIComponent(path.basename(file.url)) === name);
+    const entry = manifest.files.find((file) => decodeURIComponent(path.basename(file.url || '')) === name);
+    if (!entry?.url) throw new Error(`Update manifest is missing an artifact entry for ${name}`);
     const bytes = fs.readFileSync(artifactPath);
     if (entry.size !== bytes.length) {
       throw new Error(`Update manifest size mismatch for ${name}: expected ${bytes.length}, got ${entry.size}`);

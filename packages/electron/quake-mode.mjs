@@ -39,6 +39,7 @@ export function getQuakeDisplayBounds(screen) {
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     if (display?.workArea || display?.bounds) return display.workArea || display.bounds;
   } catch {
+    void 0;
   }
   try {
     const primary = screen.getPrimaryDisplay();

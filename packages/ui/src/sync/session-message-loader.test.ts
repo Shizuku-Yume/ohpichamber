@@ -238,6 +238,121 @@ describe("canonical session snapshot loading", () => {
     expect(loader.getSnapshot(target).status).toBe("ready")
   })
 
+  test("a failed metadata read keeps the previous metadata and retries the Host reads with backoff", async () => {
+    jest.useFakeTimers()
+    const snapshot = nativeSnapshot()
+    const host = nativeHostSession(snapshot)
+    let metadataCalls = 0
+    let queueCalls = 0
+    const { loader, store } = setup({
+      client: nativeClient({
+        getSessionMetadata: async () => { metadataCalls += 1; throw new Error("metadata failed") },
+        getQueue: async sessionId => { queueCalls += 1; return { sessionId, revision: "10", items: [] } },
+      })
+    })
+    store.setState({ session: [host] })
+    await loader.ensure(target)
+    expect(metadataCalls).toBe(1)
+    expect(queueCalls).toBe(1)
+    expect(store.getState().session[0]?.metadata).toBe(host.metadata)
+    expect(store.getState().session[0]?.metadataRevision).toBe("5")
+    expect(store.getState().queue[target.sessionId]?.revision).toBe("10")
+    expect(loader.getSnapshot(target).status).toBe("ready")
+    const advance = async (ms: number) => {
+      jest.advanceTimersByTime(ms)
+      for (let turn = 0; turn < 40; turn += 1) await Promise.resolve()
+    }
+    await advance(1000)
+    expect(metadataCalls).toBeGreaterThan(1)
+    expect(store.getState().session[0]?.metadata).toBe(host.metadata)
+    expect(store.getState().session[0]?.metadataRevision).toBe("5")
+  })
+
+  test("a failed queue read never installs an empty queue and the retry installs the recovered authority", async () => {
+    jest.useFakeTimers()
+    const host = nativeHostSession()
+    const queuedItem = { queueItemId: "item-a", status: "queued" as const, content: "c", text: "t", attachments: [], context: [], options: { providerId: "provider-a", modelId: "model-a", agentId: null, variant: null, reasoningEffort: null }, createdAt: 1, originalAvailable: false }
+    let queueCalls = 0
+    const { loader, store } = setup({
+      client: nativeClient({
+        getQueue: async sessionId => {
+          queueCalls += 1
+          if (queueCalls === 1) throw new Error("queue failed")
+          return { sessionId, revision: "11", items: [queuedItem] }
+        },
+      })
+    })
+    const held = { sessionId: target.sessionId, revision: "9", items: [queuedItem] }
+    store.setState({ session: [host], queue: { [target.sessionId]: held } })
+    await loader.ensure(target)
+    expect(queueCalls).toBe(1)
+    expect(store.getState().queue[target.sessionId]).toBe(held)
+    const advance = async (ms: number) => {
+      jest.advanceTimersByTime(ms)
+      for (let turn = 0; turn < 40; turn += 1) await Promise.resolve()
+    }
+    await advance(1000)
+    expect(queueCalls).toBeGreaterThan(1)
+    expect(store.getState().queue[target.sessionId]?.revision).toBe("11")
+  })
+
+  test("host read retries are bounded and stop after the last backoff elapses", async () => {
+    jest.useFakeTimers()
+    let metadataCalls = 0
+    const { loader, store } = setup({
+      client: nativeClient({
+        getSessionMetadata: async () => { metadataCalls += 1; throw new Error("metadata failed") },
+        getQueue: async () => { throw new Error("queue failed") },
+      })
+    })
+    store.setState({ session: [nativeHostSession()] })
+    await loader.ensure(target)
+    expect(metadataCalls).toBe(1)
+    const advance = async (ms: number) => {
+      jest.advanceTimersByTime(ms)
+      for (let turn = 0; turn < 40; turn += 1) await Promise.resolve()
+    }
+    await advance(10 * 60 * 1000)
+    const afterBudget = metadataCalls
+    expect(afterBudget).toBeGreaterThan(1)
+    expect(afterBudget).toBeLessThanOrEqual(6)
+    await advance(10 * 60 * 1000)
+    expect(metadataCalls).toBe(afterBudget)
+  })
+  test("a later snapshot load re-reads host state with a fresh retry budget", async () => {
+    jest.useFakeTimers()
+    let metadataCalls = 0
+    const { loader, store } = setup({
+      client: nativeClient({
+        getSessionMetadata: async () => {
+          metadataCalls += 1
+          if (metadataCalls < 6) throw new Error("metadata failed")
+          return { sessionId: target.sessionId, metadata: null, revision: "42" }
+        },
+        getQueue: async () => { throw new Error("queue failed") },
+      })
+    })
+    store.setState({ session: [nativeHostSession()] })
+    await loader.ensure(target)
+    const advance = async (ms: number) => {
+      jest.advanceTimersByTime(ms)
+      for (let turn = 0; turn < 40; turn += 1) await Promise.resolve()
+    }
+    await advance(60 * 1000)
+    expect(metadataCalls).toBe(4)
+    await advance(60 * 1000)
+    expect(metadataCalls).toBe(4)
+    const refresh = loader.refresh(target)
+    for (let turn = 0; turn < 60; turn += 1) await Promise.resolve()
+    await refresh
+    expect(metadataCalls).toBe(5)
+    expect(store.getState().session[0]?.metadataRevision).toBe("5")
+    await advance(1000)
+    expect(metadataCalls).toBe(6)
+    expect(store.getState().session[0]?.metadataRevision).toBe("42")
+  })
+
+
   test("one failed Host read does not prevent the other independent authority from updating", async () => {
     const { loader, store } = setup({ client: nativeClient({ getSessionMetadata: async () => { throw new Error("metadata failed") }, getQueue: async sessionId => ({ sessionId, revision: "10", items: [] }) }) })
     store.setState({ session: [nativeHostSession()], queue: { [target.sessionId]: { sessionId: target.sessionId, revision: "9", items: [] } } })

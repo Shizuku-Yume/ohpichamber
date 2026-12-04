@@ -1,9 +1,10 @@
 
+import type { QueuedContextPart } from '@/stores/messageQueueHydration';
 import type { JsonValue } from 'ohpichamber-sdk';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 import type { SourceControlProvider } from '@/lib/api/types';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
-import type { QueuedContextPart, QueuedMessage } from '@/stores/messageQueueStore';
+import type { QueuedMessage } from '@/stores/messageQueueStore';
 import { withoutShareLinkKeys } from '@/lib/received-pages/link';
 import { contextPayloadFromDraft, createContextPart, type ContextPartMetadata, type ContextPartPayload } from '@/lib/messages/contextParts';
 

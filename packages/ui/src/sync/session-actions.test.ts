@@ -8,7 +8,8 @@ import * as chatDirectories from "@/lib/chatDirectories"
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from "@/stores/globalSessions"
 import { useConfigStore } from "@/stores/useConfigStore"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
-import { isSessionPinned, useSessionPinnedStore } from "@/stores/useSessionPinnedStore"
+import { isSessionPinned, readPinnedSessionIds, setPendingPin, useSessionPinnedStore } from "@/stores/useSessionPinnedStore"
+import { getPinnedSessionKey } from "@/lib/sessionPins"
 import { ChildStoreManager } from "./child-store"
 import { applyDirectoryEvent, installSessionSnapshot } from "./event-reducer"
 import { replaceGlobalSessionStatusById } from "./global-session-status"
@@ -16,14 +17,14 @@ import { resetSessionActionFailures, takeSessionActionFailure } from "./session-
 import { SessionMessageLoader, setImperativeSessionMessageLoader } from "./session-message-loader"
 import { deferred, nativeApproval, nativeClient, nativeHistory, nativeMessage, nativeQuestion, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { useSessionUIStore } from "./session-ui-store"
-import { setSyncRefs } from "./sync-refs"
+import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from "./sync-runtime-registry"
 import {
   NothingToForkError, abortCurrentOperation, archiveSession, archiveSessions, cancelForm,
   deleteSession, deleteSessions, dismissOpenFormsForSession, dismissOpenPermissionsForSession,
   dismissPermission, forkAfterMessage, forkFromLastCompletedTurn, forkFromMessage,
   getSessionLastAssistantModel, getSessionLiveActivity, patchSessionMetadata,
   moveSessionToDirectory, reconcileExternallyDeletedSession, refetchSessionMessages, replyToForm, revertToMessage,
-  respondToPermission, sendMessage, setActionRefs, setSessionWorkState, optimisticSend, setOptimisticRefs,
+  respondToPermission, sendMessage, setSessionWorkState, optimisticSend,
   unarchiveSession, unarchiveSessions, updateSessionTitle, setLinkedIssue, addLinkedIssues, AmbiguousSendAdoptedError,
 } from "./session-actions"
 import { resetSendReconciliationForTests, sendReconciliationOutcome, setSendReconciliationTestClock } from "./send-reconciliation"
@@ -36,11 +37,12 @@ const originalBase = getRuntimeApiBaseUrl()
 const originalUI = useSessionUIStore.getState()
 const originalConfig = useConfigStore.getState()
 const originalGlobal = useGlobalSessionsStore.getState()
-const originalPins = useSessionPinnedStore.getState()
 const directory = "/native/actions"
 let manager: ChildStoreManager
 let loader: SessionMessageLoader | null
 let currentDirectory: string
+let testDeps: SyncActionDeps
+let releaseActionDeps: (() => void) | null
 
 function session(sessionId = "session-a", changes: Partial<Session> = {}): Session {
   return { ...nativeSnapshot(sessionId, []).session, title: "Before", metadata: {}, metadataRevision: "1", archiveRevision: "0", ...changes }
@@ -90,7 +92,7 @@ beforeEach(() => {
   resetSessionActionFailures()
   useGlobalSessionsStore.getState().applySnapshot([], [])
   useGlobalSessionsStore.setState({ hasLoaded: true })
-  useSessionPinnedStore.setState({ ids: new Set(), touchedAt: {} })
+  useSessionPinnedStore.setState({ pendingPins: new Map() })
   useConfigStore.setState({ isConnected: true, hasEverConnected: true })
   useSessionUIStore.setState({ currentSessionId: null, currentSessionDirectory: null })
   spyOn(useSessionUIStore.getState(), "setCurrentSession").mockImplementation((sessionId, hint) => {
@@ -102,13 +104,21 @@ beforeEach(() => {
   manager = new ChildStoreManager()
   currentDirectory = directory
   loader = null
-  setActionRefs(manager, () => currentDirectory)
-  setSyncRefs(manager, directory)
+  testDeps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => currentDirectory })
+  testDeps.defaultDirectory = directory
+  releaseActionDeps = installSyncActionDepsForTests(testDeps)
   setImperativeSessionMessageLoader(null)
 })
 
 afterEach(() => {
-  setOptimisticRefs(() => { }, () => { }, () => { })
+  testDeps.optimisticAdd = null
+  testDeps.optimisticRemove = null
+  testDeps.optimisticConfirm = null
+  testDeps.enqueueSessionMaterialization = null
+  testDeps.ensureSessionStream = null
+  testDeps.detachSessionStream = null
+  releaseActionDeps?.()
+  releaseActionDeps = null
   resetSendReconciliationForTests()
   setImperativeSessionMessageLoader(null)
   loader?.dispose()
@@ -121,7 +131,7 @@ afterEach(() => {
   useSessionUIStore.setState(originalUI)
   useConfigStore.setState(originalConfig)
   useGlobalSessionsStore.setState(originalGlobal)
-  useSessionPinnedStore.setState(originalPins)
+  useSessionPinnedStore.setState({ pendingPins: new Map() })
 })
 
 describe("native branch consumer lifecycle", () => {
@@ -226,11 +236,11 @@ describe("native branch consumer lifecycle", () => {
 describe("native session deletion", () => {
   test("retains live and persisted state on failure and reports the failure", async () => {
     const store = seed()
-    useSessionPinnedStore.getState().toggle({ directory, sessionId: "session-a" })
+    setPendingPin(getPinnedSessionKey(getRuntimeKey(), directory, "session-a")!, true)
     spyOn(canonicalClient, "deleteSession").mockRejectedValue(new Error("delete failed"))
     expect(await deleteSession("session-a")).toBe(false)
     expect(store.getState().session).toEqual([session()])
-    expect(isSessionPinned(useSessionPinnedStore.getState().ids, directory, "session-a")).toBe(true)
+    expect(isSessionPinned(readPinnedSessionIds(), directory, "session-a")).toBe(true)
     expect(takeSessionActionFailure(["session-a"])?.message).toBe("delete failed")
   })
 
@@ -239,7 +249,7 @@ describe("native session deletion", () => {
     const child = session("child", { parentSessionId: root.sessionId, rootSessionId: root.sessionId })
     const retained = session("retained")
     const store = seed([root, child, retained])
-    for (const item of [root, child, retained]) useSessionPinnedStore.getState().toggle({ directory, sessionId: item.sessionId })
+    for (const item of [root, child, retained]) setPendingPin(getPinnedSessionKey(getRuntimeKey(), directory, item.sessionId)!, true)
     useSessionUIStore.setState({ currentSessionId: root.sessionId, currentSessionDirectory: directory })
     const remove = spyOn(canonicalClient, "deleteSession").mockResolvedValue({ sessionId: root.sessionId, deletedSessionIds: [root.sessionId, child.sessionId] })
     expect(await deleteSession(root.sessionId)).toBe(true)
@@ -248,9 +258,9 @@ describe("native session deletion", () => {
     expect(store.getState().sessionDeletedRevision?.[root.sessionId] ?? 0).toBeGreaterThan(0)
     expect(store.getState().sessionDeletedRevision?.[child.sessionId] ?? 0).toBeGreaterThan(0)
     expect(useGlobalSessionsStore.getState().entityById.has(child.sessionId)).toBe(false)
-    expect(isSessionPinned(useSessionPinnedStore.getState().ids, directory, root.sessionId)).toBe(false)
-    expect(isSessionPinned(useSessionPinnedStore.getState().ids, directory, child.sessionId)).toBe(false)
-    expect(isSessionPinned(useSessionPinnedStore.getState().ids, directory, retained.sessionId)).toBe(true)
+    expect(isSessionPinned(readPinnedSessionIds(), directory, root.sessionId)).toBe(false)
+    expect(isSessionPinned(readPinnedSessionIds(), directory, child.sessionId)).toBe(false)
+    expect(isSessionPinned(readPinnedSessionIds(), directory, retained.sessionId)).toBe(true)
     expect(useSessionUIStore.getState().currentSessionId).toBeNull()
   })
 
@@ -618,7 +628,8 @@ describe("native delivery and execution controls", () => {
       store.setState({ snapshot: { "session-a": snapshot } })
     }
     const ensure = mock(() => { })
-    setActionRefs(manager, () => directory, undefined, ensure)
+    testDeps.enqueueSessionMaterialization = null
+    testDeps.ensureSessionStream = ensure
     const pending = deferred<{ run: Run }>()
     const create = spyOn(canonicalClient, "createRun").mockImplementation(() => pending.promise)
     const sending = sendMessage({ sessionId: "session-a", directory, request })
@@ -634,7 +645,8 @@ describe("native delivery and execution controls", () => {
   test.each(["failure", "runtime-switch"])("an unaccepted or stale cold send does not request recovery (%s)", async outcome => {
     seed()
     const ensure = mock(() => { })
-    setActionRefs(manager, () => directory, undefined, ensure)
+    testDeps.enqueueSessionMaterialization = null
+    testDeps.ensureSessionStream = ensure
     spyOn(canonicalClient, "createRun").mockImplementation(async () => { if (outcome === "failure") throw new Error("Refused"); changeRuntime(); return { run } })
     await expect(sendMessage({ sessionId: "session-a", directory, request })).rejects.toThrow()
     expect(ensure).toHaveBeenCalledTimes(1)
@@ -924,7 +936,8 @@ describe("native approval and question CAS", () => {
     const message = nativeMessage()
     store.setState({ message: { "session-a": [message] } })
     const materialize = mock(() => { })
-    setActionRefs(manager, () => directory, materialize)
+    testDeps.enqueueSessionMaterialization = materialize
+    testDeps.ensureSessionStream = null
     spyOn(canonicalClient, "respondApproval").mockRejectedValue(problem("APPROVAL_NOT_FOUND"))
     spyOn(canonicalClient, "respondQuestion").mockRejectedValue(problem("QUESTION_EXPIRED"))
     await expect(dismissPermission("session-a", approval.approvalId)).rejects.toBeInstanceOf(CanonicalApiError)
@@ -1267,11 +1280,9 @@ describe("review-flow optimistic send", () => {
     const optimisticLoader = new SessionMessageLoader(manager, { runtimeKey: "actions", client: nativeClient({ getSnapshot }) })
     loader = optimisticLoader
     setImperativeSessionMessageLoader(optimisticLoader)
-    setOptimisticRefs(
-      (input) => optimisticLoader.optimisticAdd({ ...input, directory: input.directory || directory }),
-      (input) => optimisticLoader.optimisticRemove({ ...input, directory: input.directory || directory }),
-      (input) => optimisticLoader.optimisticConfirm({ ...input, directory: input.directory || directory }),
-    )
+    testDeps.optimisticAdd = (input) => optimisticLoader.optimisticAdd({ ...input, directory: input.directory || directory })
+    testDeps.optimisticRemove = (input) => optimisticLoader.optimisticRemove({ ...input, directory: input.directory || directory })
+    testDeps.optimisticConfirm = (input) => optimisticLoader.optimisticConfirm({ ...input, directory: input.directory || directory })
   }
 
   test("inserts its pending user message before transport settles and removes only that record on a definite failure", async () => {
@@ -1391,9 +1402,10 @@ describe("review-flow optimistic send", () => {
     useOptimisticLoader(async () => nativeSnapshot("session-a", []))
 
     const streamAttached: string[] = []
-    setActionRefs(manager, () => currentDirectory, undefined, (sessionId) => {
+    testDeps.enqueueSessionMaterialization = null
+    testDeps.ensureSessionStream = (sessionId) => {
       streamAttached.push(sessionId)
-    })
+    }
 
     const sendPromise = sendMessage({
       sessionId: "session-a",
@@ -1990,11 +2002,9 @@ describe("prompt resend recovery from brief network drops", () => {
     const optimisticLoader = new SessionMessageLoader(manager, { runtimeKey: "actions", client: nativeClient() })
     loader = optimisticLoader
     setImperativeSessionMessageLoader(optimisticLoader)
-    setOptimisticRefs(
-      (input) => optimisticLoader.optimisticAdd({ ...input, directory: input.directory || directory }),
-      (input) => optimisticLoader.optimisticRemove({ ...input, directory: input.directory || directory }),
-      (input) => optimisticLoader.optimisticConfirm({ ...input, directory: input.directory || directory }),
-    )
+    testDeps.optimisticAdd = (input) => optimisticLoader.optimisticAdd({ ...input, directory: input.directory || directory })
+    testDeps.optimisticRemove = (input) => optimisticLoader.optimisticRemove({ ...input, directory: input.directory || directory })
+    testDeps.optimisticConfirm = (input) => optimisticLoader.optimisticConfirm({ ...input, directory: input.directory || directory })
     const create = spyOn(canonicalClient, "createRun")
       .mockRejectedValueOnce(unreachable())
       .mockRejectedValue(new TypeError("Failed to fetch"))

@@ -11,8 +11,7 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSelectionStore } from '@/sync/selection-store';
 import { ChildStoreManager } from '../child-store';
-import { setActionRefs } from '../session-actions';
-import { setSyncRefs } from '../sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from '../sync-runtime-registry';
 import { useSessionUIStore } from '../session-ui-store';
 import { nativeSnapshot } from '../session-message-loader-test-fixtures';
 
@@ -25,6 +24,7 @@ const originalGlobal = useGlobalSessionsStore.getState();
 const originalProjects = useProjectsStore.getState();
 const originalSelection = useSelectionStore.getState();
 let manager: ChildStoreManager;
+let releaseActionDeps: (() => void) | null = null;
 let runtimeNumber = 0;
 let failMode = false;
 const events: string[] = [];
@@ -64,8 +64,9 @@ beforeEach(async () => {
         availableWorktreesByProject: new Map(), availableWorktrees: [], worktreeMetadata: new Map(), error: null,
     });
     manager = new ChildStoreManager();
-    setSyncRefs(manager, '/repo');
-    setActionRefs(manager, () => '/repo');
+    const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => '/repo' });
+    deps.defaultDirectory = '/repo';
+    releaseActionDeps = installSyncActionDepsForTests(deps);
     spyOn(useConfigStore.getState(), 'activateDirectory').mockResolvedValue(undefined);
     spyOn(useConfigStore.getState(), 'applyDefaultModelAgentSelection').mockImplementation(() => undefined);
     spyOn(hostFilesystem, 'getFilesystemHomeInfo').mockResolvedValue({ home: '/home/test' });
@@ -103,6 +104,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+    releaseActionDeps?.();
+    releaseActionDeps = null;
     manager.disposeAll();
     mock.restore();
     useSessionUIStore.setState(originalUI);

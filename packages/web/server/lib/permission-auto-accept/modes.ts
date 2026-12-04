@@ -4,7 +4,7 @@ export type PermissionMode = (typeof PERMISSION_MODES)[number];
 
 export const isPermissionMode = (value: unknown): value is PermissionMode => PERMISSION_MODES.some((mode) => mode === value);
 
-export const migratePermissionMode = (value: unknown): PermissionMode | null => {
+export const migratePermissionMode = (value: string | boolean | null | undefined): PermissionMode | null => {
   if (isPermissionMode(value)) return value;
   if (value === 'safety') return 'ask';
   return null;

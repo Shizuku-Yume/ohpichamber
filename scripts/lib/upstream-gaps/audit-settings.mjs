@@ -396,6 +396,23 @@ function extractSettingsItems(ref) {
               for (const lit of lits) {
                 addItem(lit, { file, line: ln, attr, kind: 'conditional', expr });
               }
+              // A member read (`definition.settingsItem`) passes one property
+              // of a definition object the file declares as a literal table
+              // (`{ settingsItem: 'sessions.agent-x-tool', ... }`). Every value
+              // that property takes in this file is a stamped anchor, so collect
+              // the property values the same way the bare-identifier branch
+              // collects a file-local const: a grep that only reads attribute
+              // literals would report rows the settings page demonstrably
+              // renders as missing.
+              if (/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/.test(expr)) {
+                const property = expr.slice(expr.lastIndexOf('.') + 1);
+                const propertyRe = new RegExp(`\\b${property}\\s*:\\s*(['"])([^'"]+)\\1`, 'g');
+                for (const decl of src.matchAll(propertyRe)) {
+                  if (decl[2].includes('.')) {
+                    addItem(decl[2], { file, line: lineAt(src, decl.index), attr, kind: 'member-property', expr });
+                  }
+                }
+              }
             }
           }
         }

@@ -266,7 +266,7 @@ test('settings sanitizer coverage follows its TypeScript owner after relocation'
   files['packages/ui/src/lib/settings/registry.ts'] = `export const SETTINGS_REGISTRY = {
   terminalCloseOnExit: field({scope: 'profile', effect: ['ui'], ui: uiStore('terminalCloseOnExit')}),
 };\n`;
-  const registry = JSON.stringify({fields: {terminalCloseOnExit: {type: 'boolean'}}});
+  const registry = JSON.stringify({ fields: { terminalCloseOnExit: { type: 'boolean' } } });
   const helpers = `export const sanitizeSettingsUpdate = (candidate) => {
   const result = {};
   if (typeof candidate.terminalCloseOnExit === 'boolean') result.terminalCloseOnExit = candidate.terminalCloseOnExit;
@@ -473,6 +473,42 @@ test('a search entry the row template cannot reach is still a gap', () => {
   assert.match(result.output, /\[settings-search\] omp\.bash\.removed/);
 });
 
+test("a row table's settingsItem property values count as stamped anchors", () => {
+  // A settings page that drives rows from one literal table passes the anchor
+  // as a member read (`settingsItem={definition.settingsItem}`). The audit must
+  // collect the values that property takes in the file, or every row the page
+  // renders is reported as a missing anchor.
+  const tableRows = `const ROWS = [
+  { key: 'agentControlToolEnabled', settingsItem: 'sessions.agent-control-tool' },
+];
+export const Tools = () => {
+  const definition = ROWS[0];
+  return <Row settingsItem={definition.settingsItem} />;
+};
+`;
+  const searchItems = `export const SETTINGS_SEARCH_ITEMS = [
+  { id: 'sessions.agent-control-tool', page: 'general' },
+];
+`;
+  const files = {
+    ...baseFiles(),
+    'packages/ui/src/components/ToolsSettings.tsx': tableRows,
+    'packages/ui/src/lib/settings/search.ts': searchItems,
+  };
+  // Upstream stamps the same anchor as a literal; the fork's table-driven row
+  // must read as present, not half-present.
+  files['packages/ui/src/components/ToolsSettings.tsx'] = `export const Tools = () => <Row settingsItem="sessions.agent-control-tool" />;\n`;
+  const fixture = makeFixture(files);
+  fixture.fork('packages/ui/src/components/ToolsSettings.tsx', tableRows);
+  const covered = runGuardrail(fixture);
+  assert.equal(covered.status, 0, covered.output);
+  // And a search entry the table never stamps is still a gap.
+  fixture.fork('packages/ui/src/lib/settings/search.ts', searchItems.replace('agent-control-tool', 'agent-removed-tool'));
+  const missing = runGuardrail(fixture);
+  assert.equal(missing.status, 1, missing.output);
+  assert.match(missing.output, /\[settings-search\] sessions\.agent-removed-tool/);
+});
+
 const REGISTRY_UPSTREAM = `export const SETTINGS_REGISTRY = {
   staleMemoryFlag: field({
     scope: 'instance',
@@ -579,7 +615,7 @@ test('sanitizer coverage follows an extracted sibling-module delegate', () => {
   files['packages/ui/src/lib/settings/registry.ts'] = `export const SETTINGS_REGISTRY = {
   terminalCloseOnExit: field({scope: 'profile', effect: ['ui'], ui: uiStore('terminalCloseOnExit')}),
 };\n`;
-  const registry = JSON.stringify({fields: {terminalCloseOnExit: {type: 'boolean'}}});
+  const registry = JSON.stringify({ fields: { terminalCloseOnExit: { type: 'boolean' } } });
   files['packages/web/server/lib/host/settings-registry.json'] = registry;
   files['packages/web/server/lib/host/settings-helpers.js'] = `export const sanitizeSettingsUpdate = (candidate) => {
   const result = {};

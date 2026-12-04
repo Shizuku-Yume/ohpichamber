@@ -40,6 +40,10 @@ owner or the historical Host/OpenCode location when comparing older revisions.
 Named sanitizer key lists support TypeScript annotations and count only when
 the sanitizer iterates them. A declared but unused list is not coverage, and
 properties of unrelated project-normalization helpers are not settings keys.
+A `settingsItem` passed as a member read (`definition.settingsItem`) resolves
+to the values that property takes in the file's literal row tables, the same
+way a file-local const anchor resolves: rows a settings page demonstrably
+renders are not missing anchors.
 
 Run `node --test scripts/upstream-gaps.test.mjs` and
 `node scripts/upstream-gaps.mjs --check`.

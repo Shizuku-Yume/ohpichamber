@@ -19,8 +19,9 @@ process.env.OHPICHAMBER_DATA_DIR = tmpDataDir;
 // Auth settings (gh CLI active/disabled) come from a data dir resolved at
 // module load; pin it to a per-run directory so the trust-gate tests below are
 // deterministic (github.com passes the gate only while gh CLI is active).
-process.env.OHPICHAMBER_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-octokit-data-'));
-fs.writeFileSync(path.join(process.env.OHPICHAMBER_DATA_DIR, 'settings.json'), JSON.stringify({ ghCliActive: true }));
+const octokitDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-octokit-data-'));
+process.env.OHPICHAMBER_DATA_DIR = octokitDataDir;
+fs.writeFileSync(path.join(octokitDataDir, 'settings.json'), JSON.stringify({ ghCliActive: true }));
 
 const ghBin = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-octokit-gh-'));
 const ghInvoked = path.join(ghBin, 'invoked-hosts.txt');
@@ -47,7 +48,13 @@ const { createOctokit, getOctokitForAccountId, getOctokitForHost, getOctokitOrNu
 const OAuth = 'github-com-oauth-token';
 
 afterAll(() => {
+  if (process.env.KEEP_TEST_TMP) {
+    console.log('KEEP_TEST_TMP: keeping', tmpDataDir, octokitDataDir, ghBin);
+    return;
+  }
   fs.rmSync(tmpDataDir, { recursive: true, force: true });
+  fs.rmSync(octokitDataDir, { recursive: true, force: true });
+  fs.rmSync(ghBin, { recursive: true, force: true });
 });
 
 describe('selectTokenForHost token selection', () => {

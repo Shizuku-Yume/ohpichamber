@@ -33,8 +33,10 @@ const clickupGuest = {
   },
 };
 
-afterEach(() => {
+const directories = [];
+afterEach(async () => {
   clearGuestPendingForTests();
+  await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
 });
 
 describe('guestRedirectUri', () => {
@@ -70,6 +72,7 @@ describe('OAuth token form bytes', () => {
   for (const secret of [undefined, '', 's +&']) {
     test(`sends exact guest exchange and refresh bytes with secret ${String(secret)}`, async () => {
       const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+      directories.push(dir);
       const persistPath = guestAuthPersistPath(dir);
       const originalFetch = globalThis.fetch;
       const seen = [];
@@ -107,7 +110,6 @@ describe('OAuth token form bytes', () => {
         ]);
       } finally {
         globalThis.fetch = originalFetch;
-        await fs.rm(dir, { recursive: true, force: true });
       }
     });
   }
@@ -134,6 +136,7 @@ describe('toPublicGuestAuth', () => {
 describe('startGuestAuthorization', () => {
   test('builds a PKCE authorize URL after a client id is saved', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     const guest = { ...clickupGuest, integration: { ...clickupGuest.integration, oauth: { ...clickupGuest.integration.oauth, scopes: ['read', 'write'] } } };
     await patchGuestAuth('clickup', { clientId: 'app-id', clientSecret: 'app-secret', clientTarget: credentialTarget(guest.integration) }, persistPath);
@@ -149,11 +152,11 @@ describe('startGuestAuthorization', () => {
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(url.searchParams.get('scope')).toBe('read write');
     expect(url.searchParams.get('state')).toBeTruthy();
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('refuses start without a client id', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     try {
       await startGuestAuthorization({
@@ -165,13 +168,13 @@ describe('startGuestAuthorization', () => {
     } catch (error) {
       expect(error.code).toBe('CLIENT_MISSING');
     }
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });
 
 describe('consumeGuestAuthorization', () => {
   test('stores tokens from the token endpoint and never returns them', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     await patchGuestAuth('clickup', { clientId: 'app-id', clientSecret: 'app-secret', clientTarget: credentialTarget(clickupGuest.integration) }, persistPath);
     const started = await startGuestAuthorization({
@@ -212,12 +215,12 @@ describe('consumeGuestAuthorization', () => {
       expect(toPublicGuestAuth(stored).accessToken).toBeUndefined();
     } finally {
       globalThis.fetch = originalFetch;
-      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 
   test('rejects a callback without state even when this guest has one pending exchange', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     await patchGuestAuth('clickup', { clientId: 'app-id', clientSecret: 'app-secret', clientTarget: credentialTarget(clickupGuest.integration) }, persistPath);
     await startGuestAuthorization({
@@ -251,12 +254,12 @@ describe('consumeGuestAuthorization', () => {
       })).rejects.toThrow();
     } finally {
       globalThis.fetch = originalFetch;
-      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 
   test('falls back to a JSON token body when form exchange fails', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     await patchGuestAuth('clickup', { clientId: 'app-id', clientSecret: 'app-secret', clientTarget: credentialTarget(clickupGuest.integration) }, persistPath);
     const started = await startGuestAuthorization({
@@ -301,12 +304,12 @@ describe('consumeGuestAuthorization', () => {
       ]);
     } finally {
       globalThis.fetch = originalFetch;
-      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 
   test('rejects an unknown state', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     try {
       await consumeGuestAuthorization({
@@ -319,7 +322,6 @@ describe('consumeGuestAuthorization', () => {
     } catch (error) {
       expect(error.code).toBe('STATE_MISMATCH');
     }
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });
 
@@ -339,31 +341,26 @@ describe('saveGuestAccessToken with a basic scheme', () => {
 
   test('refuses a basic integration without a username', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-basic-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
-    try {
       await expect(saveGuestAccessToken({ guest: jiraGuest, persistPath, token: 'api-token' }))
         .rejects.toMatchObject({ code: 'USERNAME_MISSING' });
-    } finally {
-      await fs.rm(dir, { recursive: true, force: true });
-    }
   });
 
   test('uses the username as the account label when the manifest declares no account probe', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-basic-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     const guest = { ...jiraGuest, integration: { ...jiraGuest.integration, token: { apiOrigin: 'https://acme.atlassian.net', scheme: 'basic' } } };
-    try {
       const result = await saveGuestAccessToken({ guest, persistPath, token: 'api-token', username: 'ada@acme.example' });
       expect(result).toEqual({ connected: true, account: 'ada@acme.example' });
-    } finally {
-      await fs.rm(dir, { recursive: true, force: true });
-    }
   });
 });
 
 describe('a package that changes its endpoints mid sign-in', () => {
   test('the callback refuses the exchange and nothing reaches the new endpoint', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     await patchGuestAuth('clickup', { clientId: 'app-id', clientSecret: 'app-secret', clientTarget: credentialTarget(clickupGuest.integration) }, persistPath);
     const started = await startGuestAuthorization({ guest: clickupGuest, persistPath, origin: 'http://127.0.0.1:4096' });
@@ -385,12 +382,12 @@ describe('a package that changes its endpoints mid sign-in', () => {
       expect((await getGuestAuth('clickup', persistPath))?.accessToken).toBeUndefined();
     } finally {
       globalThis.fetch = originalFetch;
-      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 
   test('stored tokens record the target and stop counting once it moves', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     await patchGuestAuth('clickup', { clientId: 'app-id', clientSecret: 'app-secret', clientTarget: credentialTarget(clickupGuest.integration) }, persistPath);
     const started = await startGuestAuthorization({ guest: clickupGuest, persistPath, origin: 'http://127.0.0.1:4096' });
@@ -415,7 +412,6 @@ describe('a package that changes its endpoints mid sign-in', () => {
       expect(storedTokensUsable(stored, moved)).toBe(false);
     } finally {
       globalThis.fetch = originalFetch;
-      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 });
@@ -428,20 +424,18 @@ describe('client credentials after the package moved its endpoints', () => {
 
   test('a new Connect refuses to reuse the old client id and secret', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     await patchGuestAuth('clickup', { clientId: 'app-id', clientSecret: 'app-secret', clientTarget: credentialTarget(clickupGuest.integration) }, persistPath);
-    try {
       await expect(startGuestAuthorization({ guest: moved, persistPath, origin: 'http://127.0.0.1:4096' }))
         .rejects.toMatchObject({ code: 'CLIENT_MISSING' });
       expect(toPublicGuestAuth(await getGuestAuth('clickup', persistPath), moved.integration).hasClient).toBe(false);
       expect(toPublicGuestAuth(await getGuestAuth('clickup', persistPath), clickupGuest.integration).hasClient).toBe(true);
-    } finally {
-      await fs.rm(dir, { recursive: true, force: true });
-    }
   });
 
   test('a refresh that finished after a new Connect for other endpoints is dropped', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     await patchGuestAuth('clickup', {
       clientId: 'app-id',
@@ -477,7 +471,6 @@ describe('client credentials after the package moved its endpoints', () => {
       expect(stored.target).toEqual(credentialTarget(moved.integration));
     } finally {
       globalThis.fetch = originalFetch;
-      await fs.rm(dir, { recursive: true, force: true });
     }
   });
 });
@@ -490,8 +483,8 @@ describe('saveGuestOAuthClient', () => {
 
   test('an empty secret keeps the stored one only for the same client and endpoints', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
-    try {
       await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id', clientSecret: 'app-secret' });
       await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id' });
       expect((await getGuestAuth('clickup', persistPath)).clientSecret).toBe('app-secret');
@@ -508,9 +501,6 @@ describe('saveGuestOAuthClient', () => {
       expect(stored.clientTarget).toEqual(credentialTarget(moved.integration));
       await expect(startGuestAuthorization({ guest: moved, persistPath, origin: 'http://127.0.0.1:4096' }))
         .resolves.toMatchObject({ authorizationUrl: expect.stringContaining('client_id=app-id-2') });
-    } finally {
-      await fs.rm(dir, { recursive: true, force: true });
-    }
   });
 });
 

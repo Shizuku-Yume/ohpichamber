@@ -3,7 +3,7 @@ import { isGitString as isString } from './input-guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { constants as fsConstants } from 'node:fs';
+import { constants as fsConstants, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import os from 'node:os';
@@ -294,8 +294,20 @@ export const createTrustedDirectoriesConfig = ({
       resolve(code === 0 ? Buffer.concat(chunks).toString('utf8').split('\0').slice(0, -1) : []);
     });
   });
+  let exitCleanupRegistered = false;
+  const removeDirectoryAtExit = () => {
+    if (!directory) return;
+    try {
+      rmSync(directory, { recursive: true, force: true });
+    } catch { void 0; }
+    directory = null;
+  };
   const write = async (content: string) => {
     directory ??= await fsImpl.mkdtemp(pathImpl.join(tmpdir(), 'ohpichamber-git-trust-'));
+    if (!exitCleanupRegistered) {
+      exitCleanupRegistered = true;
+      process.once('exit', removeDirectoryAtExit);
+    }
     const target = pathImpl.join(directory, 'config');
     const temporary = `${target}.${crypto.randomUUID()}.tmp`;
     await fsImpl.writeFile(temporary, content, { encoding: 'utf8', mode: 0o600 });

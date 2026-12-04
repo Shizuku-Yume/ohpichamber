@@ -59,6 +59,7 @@ describe('GitHub source-control route aliases', () => {
     if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
     else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
     fs.rmSync(dataDir, { recursive: true, force: true });
+    fs.rmSync(path.join(os.tmpdir(), 'ohpichamber-github-route-tests'), { recursive: true, force: true });
   });
 
   it('keeps account-management aliases while isolating canonical resources and retiring ambient resources', async () => {

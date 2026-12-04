@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildDispatchResultMessage, createDispatchResultsRuntime, readDispatchOutcome } from './runtime.js';
 
@@ -13,8 +13,14 @@ const service = {
   send: async () => undefined,
 };
 
+const directories = [];
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
+});
+
 const makeRuntime = async () => {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dispatch-results-'));
+  directories.push(dataDir);
   const runtime = createDispatchResultsRuntime({ sessionService: service, resolveSessionScope: async () => scope, dataDir, now: () => 1000 });
   return { runtime, dataDir };
 };

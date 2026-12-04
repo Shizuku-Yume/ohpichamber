@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,11 @@ const same = (file, before, after) => {
     writeFileSync(target, text);
     return target;
   });
-  return spawnSync('bun', [SCRIPT, '--files', ...paths]).status === 0;
+  try {
+    return spawnSync('bun', [SCRIPT, '--files', ...paths]).status === 0;
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 };
 
 test('removing comments of every kind leaves the code the same', () => {

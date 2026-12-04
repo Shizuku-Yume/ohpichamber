@@ -1,9 +1,14 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { openCodePluginDelivery, resolveOpenCodePluginFolder } from './opencode-plugin.js';
+
+const directories = [];
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
+});
 
 describe('openCodePluginDelivery', () => {
   test('a managed OpenCode reads our file; a user-owned OPENCODE_CONFIG waits for the next start', () => {
@@ -25,8 +30,9 @@ describe('openCodePluginDelivery', () => {
 
 describe('resolveOpenCodePluginFolder', () => {
   const temporary = async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-plugin-folder-'));
-    return fs.realpath(root);
+    const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'oc-plugin-folder-')));
+    directories.push(root);
+    return root;
   };
   const writePlugin = async (root, manifest, entryFile = 'index.js') => {
     await fs.mkdir(path.join(root, 'plugin'), { recursive: true });
@@ -52,7 +58,6 @@ describe('resolveOpenCodePluginFolder', () => {
     expect(await accepts({ name: 'p', main: 'entry.js' }, 'entry.js')).toBe(false);
     // `exports` counts only beside a `name`.
     expect(await accepts({ exports: './entry.js' }, 'entry.js')).toBe(false);
-    await fs.rm(root, { recursive: true, force: true });
   });
 
   test('refuses a missing folder, a folder without an entry, an export that is not there, and a folder outside the package', async () => {
@@ -73,7 +78,5 @@ describe('resolveOpenCodePluginFolder', () => {
     // A file where a folder is named.
     await fs.writeFile(path.join(root, 'file-plugin'), '');
     expect(await resolveOpenCodePluginFolder(fs, root, 'file-plugin')).toBeNull();
-    await fs.rm(root, { recursive: true, force: true });
-    await fs.rm(elsewhere, { recursive: true, force: true });
   });
 });

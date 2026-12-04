@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,12 @@ import { buildStoreZip } from './extract-zip.test.js';
 import { installGuestFromZipBuffer } from './install.js';
 import { guestCopiesDir } from './persist.js';
 import { guestUploadMaxBytes, readGuestUploadBody } from './upload.js';
+
+const directories = [];
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
+});
+
 
 const fakeRequest = ({ headers = {}, chunks = [] } = {}) => {
   let resumed = false;
@@ -85,6 +91,7 @@ describe('readGuestUploadBody', () => {
 describe('installGuestFromZipBuffer', () => {
   test('installs from bytes, lists with source zip, and reinstalls only with replace', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-ext-upload-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const buffer = guestZip('upload-hello');
 
@@ -112,12 +119,11 @@ describe('installGuestFromZipBuffer', () => {
     }
     expect(replaced.replaced).toBe(true);
     expect((await listInstalledGuests({ persistPath })).length).toBe(1);
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('answers extract-failed for bytes that are not a zip and leaves nothing behind', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-ext-upload-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
 
     const result = await installGuestFromZipBuffer(Buffer.from('this is a text file, not a zip'), persistPath);
@@ -125,7 +131,5 @@ describe('installGuestFromZipBuffer', () => {
     expect(await listInstalledGuests({ persistPath })).toEqual([]);
     const leftovers = await fs.readdir(guestCopiesDir(persistPath)).catch(() => []);
     expect(leftovers).toEqual([]);
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });

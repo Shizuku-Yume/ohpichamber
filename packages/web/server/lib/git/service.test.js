@@ -452,8 +452,9 @@ describe.runIf(canRunGit() && process.platform !== 'win32')('SSH agent lookup', 
   const home = createTempDir();
   const bin = path.join(home, 'bin');
   const calls = path.join(home, 'gpgconf-calls');
-  fs.mkdirSync('/tmp/usync-06', { recursive: true });
-  const socketDir = fs.mkdtempSync('/tmp/usync-06/gpg-');
+  // Unix socket paths are length-limited, so this one lives directly under /tmp
+  // rather than os.tmpdir() (long on macOS); the finally below removes it.
+  const socketDir = fs.mkdtempSync('/tmp/ohpichamber-gpg-');
   const socketPath = path.join(socketDir, 'S.ssh');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'gpgconf'), `#!/bin/sh\necho "$*" >> '${calls}'\n[ "$1" = --list-dirs ] && echo '${socketPath}' && exit 0\nsleep 0.3\nexit 0\n`, { mode: 0o755 });

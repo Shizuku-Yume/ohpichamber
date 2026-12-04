@@ -1,10 +1,16 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { crc32 } from 'node:zlib';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { extractZipBuffer, unwrapGuestRoot } from './extract-zip.js';
+
+const directories = [];
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
+});
+
 
 const u16 = (value) => {
   const buffer = Buffer.alloc(2);
@@ -82,6 +88,7 @@ export const buildStoreZip = (files) => {
 describe('extractZipBuffer', () => {
   test('extracts files and rejects traversal', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-zip-'));
+    directories.push(dir);
     const ok = await extractZipBuffer(buildStoreZip([
       { name: 'package.json', data: '{"ok":true}' },
       { name: 'panel/index.html', data: '<html></html>' },
@@ -95,15 +102,13 @@ describe('extractZipBuffer', () => {
       { name: '../secret', data: 'nope' },
     ]), escapeDir);
     expect(escaped).toEqual({ ok: false, code: 'extract-failed' });
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('unwraps a single root folder', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-zip-'));
+    directories.push(dir);
     await fs.mkdir(path.join(dir, 'panel-root', 'panel'), { recursive: true });
     await fs.writeFile(path.join(dir, 'panel-root', 'package.json'), '{}');
     expect(await unwrapGuestRoot(dir)).toBe(path.join(dir, 'panel-root'));
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });

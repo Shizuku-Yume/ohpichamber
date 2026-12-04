@@ -397,7 +397,12 @@ export class AgentService {
       if (!await this.workers.stop(rootSessionId, { cooperativeGraceMs: process.platform === 'win32' ? 1_000 : 0 })) throw new Error('SDK readiness disposal failed');
       if (!this.closing) this.ready = true;
     } catch (error) { await this.stop(); throw error; }
-    finally { if (profile) await rm(profile, { recursive: true, force: true }); }
+    finally {
+      // The probe writes HOME-scoped caches (.bun/install) the readiness rm
+      // must tolerate asynchronously, so removal cannot throw startup or
+      // shutdown off its path even when a lingering process still holds files.
+      if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
+    }
   }
   async stop(): Promise<void> {
     if (this.stopping) return this.stopping;

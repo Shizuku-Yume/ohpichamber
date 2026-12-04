@@ -47,13 +47,18 @@
         "src/mini-chat-main.tsx",
         "src/main.tsx",
         "src/sw.ts",
-        "bin/**/*.{test,spec}.{js,cjs,mjs}",
-        "server/**/*.{test,spec}.{js,cjs,mjs}",
+        // CLI command modules are wired dynamically: cli.js bootstraps source resolution and re-exports from cli-runtime.ts, which knip cannot statically trace into the command table.
+        "bin/cli-runtime.ts",
+        "bin/lib/commands-*.ts",
+        // Ambient module augmentation declarations: no import references them, they apply globally once tsconfig include pulls them in.
+        "bin/lib/*.d.ts",
+        "bin/**/*.{test,spec}.{js,cjs,mjs,ts}",
+        "server/**/*.{test,spec}.{js,cjs,mjs,ts}",
         "src/**/*.{test,spec}.{ts,tsx}"
       ],
       "project": [
-        "bin/**/*.js",
-        "server/**/*.{js,mjs,cjs}",
+        "bin/**/*.{js,mjs,cjs,ts}",
+        "server/**/*.{js,mjs,cjs,ts}",
         "src/**/*.{ts,tsx}"
       ]
     },

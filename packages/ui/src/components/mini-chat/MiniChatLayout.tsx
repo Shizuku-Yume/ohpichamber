@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { normalizePath } from '@/lib/pathNormalization';
 import { findWorktreeHoldingDirectory } from '@/lib/worktrees/worktreePaths';
 import { useI18n } from '@/lib/i18n';
-import { invokeDesktop, isElectronShell } from '@/lib/desktop';
+import { getDesktopMacosMajorVersion, invokeDesktop, isElectronShell } from '@/lib/desktop';
 import { useDesktopWindowControlsLayout } from '@/hooks/useDesktopWindowControlsLayout';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
@@ -71,7 +71,7 @@ const MiniChatHeader: React.FC<{ mode: MiniChatMode }> = ({ mode }) => {
   });
   // New mini chat windows open pinned; the shell's answer below confirms it.
   const [pinned, setPinned] = React.useState(true);
-  const macosMajor = typeof window !== 'undefined' ? window.__OHPICHAMBER_MACOS_MAJOR__ ?? 0 : 0;
+  const macosMajor = getDesktopMacosMajorVersion();
   const hasMacTrafficLights = Number.isFinite(macosMajor) && macosMajor > 0;
   const { usesFramelessChrome, side: windowControlsSide } = useDesktopWindowControlsLayout();
   const macosHeaderSizeClass = hasMacTrafficLights

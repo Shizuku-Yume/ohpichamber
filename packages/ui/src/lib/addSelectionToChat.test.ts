@@ -38,16 +38,9 @@ mock.module('@/sync/input-store', () => ({
   },
 }));
 
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: {
-    getState: () => ({
-      setSessionSwitcherOpen: (open: boolean) => {
-        sessionSwitcherCalls.push(open);
-      },
-    }),
-  },
-}));
 
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
 const { addSelectionToChat, captureSelectionMarkdownForChat } = await import('./addSelectionToChat');
 
 const originalDocument = globalThis.document;
@@ -87,6 +80,15 @@ const clearCalls = () => {
   codeMirrorView = null;
 };
 
+const installUIStoreSpy = () => {
+  resetUIStore();
+  useUIStore.setState({
+    setSessionSwitcherOpen: (open: boolean) => {
+      sessionSwitcherCalls.push(open);
+    },
+  });
+};
+
 afterEach(() => {
   dom.getSelection().removeAllRanges();
   dom.document.body.replaceChildren();
@@ -98,6 +100,7 @@ afterAll(() => dom.happyDOM.close());
 describe('captureSelectionMarkdownForChat', () => {
   beforeEach(() => {
     clearCalls();
+    installUIStoreSpy();
   });
 
   test('returns null when nothing is selected', () => {
@@ -219,6 +222,7 @@ describe('captureSelectionMarkdownForChat', () => {
 describe('addSelectionToChat', () => {
   beforeEach(() => {
     clearCalls();
+    installUIStoreSpy();
   });
 
   test('appends captured selection and focuses chat input', async () => {

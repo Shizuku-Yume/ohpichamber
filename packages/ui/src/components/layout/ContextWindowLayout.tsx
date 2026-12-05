@@ -16,7 +16,7 @@ import { useDesktopWindowControlsLayout } from '@/hooks/useDesktopWindowControls
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useTerminalSessionKeepalive } from '@/hooks/useTerminalSessionKeepalive';
 import { useContextWindowPanel } from '@/hooks/useContextWindowPanel';
-import { isDesktopShell } from '@/lib/desktop';
+import { getDesktopMacosMajorVersion, isDesktopShell } from '@/lib/desktop';
 import { getInlineStartSide, useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { isZoneShown } from '@/lib/workspace/zones';
@@ -37,7 +37,7 @@ const useFollowedLabel = (): string => {
 const ContextWindowHeader: React.FC = () => {
   const { direction } = useI18n();
   const label = useFollowedLabel();
-  const macosMajor = globalThis.window?.__OHPICHAMBER_MACOS_MAJOR__ ?? 0;
+  const macosMajor = getDesktopMacosMajorVersion();
   const hasMacTrafficLights = Number.isFinite(macosMajor) && macosMajor > 0;
   const { usesFramelessChrome, side } = useDesktopWindowControlsLayout();
   const controlsAtStart = usesFramelessChrome && side === getInlineStartSide(direction);

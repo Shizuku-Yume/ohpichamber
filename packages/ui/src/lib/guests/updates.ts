@@ -14,14 +14,13 @@ export type UpdateGuestErrorCode =
   | 'clone-auth-failed'
   | 'invalid-manifest'
   | 'missing-build'
-  | 'invalid-opencode-plugin'
   | 'host-too-old'
   | 'swap-failed'
   | 'not-found'
   | 'failed';
 
 const updateErrorSchema = z.object({
-  error: z.enum(['not-git', 'clone-failed', 'clone-auth-failed', 'invalid-manifest', 'missing-build', 'invalid-opencode-plugin', 'host-too-old', 'swap-failed', 'not-found']),
+  error: z.enum(['not-git', 'clone-failed', 'clone-auth-failed', 'invalid-manifest', 'missing-build', 'host-too-old', 'swap-failed', 'not-found']),
   required: z.string().trim().min(1).max(64).optional(),
 });
 

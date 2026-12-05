@@ -57,7 +57,6 @@ export type InstalledGuest = {
   instructions?: true;
   marks?: true;
   skills?: true;
-  opencodePlugin?: true;
   providerLogos?: Record<string, string>;
   mentions?: { label: string };
   links?: PublicGuestLinks;
@@ -79,13 +78,6 @@ export type InstalledGuest = {
 
 export type UnreadableGuest = { id: string | null; name: string | null; builtIn: boolean };
 
-export type OpenCodePluginDeliveryState = 'file' | 'restart' | 'none' | 'remote';
-
-export type OpenCodePlugins = {
-  delivery: OpenCodePluginDeliveryState;
-  globalConfigPath: string | null;
-  inGlobalConfig: string[];
-};
 
 export type PublicGuestLinks = {
   action: GuestLinkAction;
@@ -98,7 +90,7 @@ export type PublicGuestLinks = {
   } | null;
 };
 
-export type GuestCatalog = { guests: InstalledGuest[]; unreadable: UnreadableGuest[]; opencodePlugins: OpenCodePlugins | null };
+export type GuestCatalog = { guests: InstalledGuest[]; unreadable: UnreadableGuest[] };
 
 export type GuestGitOrigin = { url: string; ref?: string };
 

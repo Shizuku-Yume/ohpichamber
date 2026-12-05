@@ -10,29 +10,14 @@ const row = (overrides = {}) => ({
   instructions: true,
   service: { entry: 'service/main.js', runtime: 'host' },
   skills: 'skills',
-  opencodePlugin: 'plugin',
-  capabilityGrants: ['service', 'instructions', 'skills', 'opencodePlugin'],
+  capabilityGrants: ['service', 'instructions', 'skills'],
   blocks: [{ name: 'Chart', description: 'A chart', args: ['title', 'values'], entry: 'b.html' }],
   ...overrides,
 });
 
-// A package at /pkg whose plugin folder resolves; `/pkg/plugin` is a real directory with an entry.
-const fakeFs = {
-  realpath: async (target) => {
-    if (target === '/pkg' || target.startsWith('/pkg/')) return target;
-    throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
-  },
-  stat: async (target) => ({ isDirectory: () => target === '/pkg/plugin', isFile: () => target === '/pkg/plugin/index.js' }),
-  readFile: async (target) => {
-    if (target === '/pkg/plugin/package.json') return JSON.stringify({ name: 'p', type: 'module', main: 'index.js' });
-    throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
-  },
-};
-
 const context = (guests, texts = []) => createGuestAgentContext({
   listGuests: async () => guests,
   instructions: { forDirectory: async (_directory, ids) => texts.filter(({ guestId }) => ids.has(guestId)) },
-  fsPromises: fakeFs,
 });
 
 describe('what extensions add to agents', () => {
@@ -61,13 +46,6 @@ describe('what extensions add to agents', () => {
     const guests = [row({ enabled: false })];
     expect(await context(guests, [{ guestId: 'desk', text: 'x' }]).instructionText('/repo')).toBe('');
     expect(await context(guests).skillDirectories()).toEqual([]);
-    expect(context(guests).pluginDirectories).toBeUndefined();
-  });
-
-  test('does not expose a legacy OpenCode plugin loader', () => {
-    for (const guests of [[row()], [row({ opencodePlugin: '../elsewhere' })], []]) {
-      expect(context(guests).pluginDirectories).toBeUndefined();
-    }
   });
 
   test('an approved extension is named with its text and its skills load from the package', async () => {
@@ -77,10 +55,9 @@ describe('what extensions add to agents', () => {
     expect(await built.skillDirectories()).toEqual(['/pkg/skills']);
   });
 
-  test('a catalog that cannot be read keeps what the session holds, and gives no skills or plugins', async () => {
+  test('a catalog that cannot be read keeps what the session holds, and gives no skills', async () => {
     const failing = createGuestAgentContext({ listGuests: async () => { throw new Error('read'); }, instructions: { forDirectory: async () => [] } });
     expect(await failing.instructionText('/repo')).toBeNull();
     expect(await failing.skillDirectories()).toEqual([]);
-    expect(failing.pluginDirectories).toBeUndefined();
   });
 });

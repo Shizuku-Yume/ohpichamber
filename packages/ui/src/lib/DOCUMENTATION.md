@@ -10,6 +10,18 @@
 - Phones are classified by screen short side `< 600` CSS px (the same constant `useTabletLayout` treats as the tablet floor, so small landscape tablets stay desktop) and `(pointer: coarse)` (excluding mouse-driven touch laptops matched by `hover: none` / touch-point checks); the short side is rotation-invariant, so rotating a phone never reloads the document.
 - Coarse-pointer tablets and fine-pointer touch desktops follow viewport width (mobile up to 768 CSS px, so tablet rotation can reload into the other shell).
 
+# Injected window globals
+
+## Ownership
+
+`packages/ui/src/types/window-globals-core.d.ts` declares every primitive/structural injected `__OHPICHAMBER_*__` window global (bridge bootstrap values, platform flags, Capacitor) plus dev-only hooks; `window-globals.d.ts` declares the globals whose types import from owning modules (the desktop bridge, zustand store exposure, performance counters). `desktopBridge.ts` owns the `DesktopBridge` type and `getDesktopBridge()` accessor, `desktopWindowControls.ts` owns window-control layout resolution, and `desktop.ts` re-exports both beside its own platform/accessor helpers (`getDesktopPlatform`, `hasElectronRuntime`, `invokeDesktop`) — consumers read injected globals through those accessors rather than casting `window`.
+
+## Invariants
+
+- Each injected global is declared exactly once. Reads of the `__OHPICHAMBER_*` desktop bridge, platform, and Electron globals go through the `lib/desktop.ts` accessors rather than casting `window`; the remaining `window as typeof window & { ... }` sites cover other injected globals (Capacitor, widget snapshot hooks, and similar) and are outside this contract.
+- `window-globals-core.d.ts` stays free of `import()` type references so it adds no type-graph edges; globals whose types come from owning modules live in `window-globals.d.ts`, and a module inside the settings/i18n type graph must not depend on that file's augmentations being visible, because composite project references do not guarantee it.
+- `lib/i18n/runtime.ts` is consumed directly by Electron `.mjs` scripts whose compilation has no `@/` path mapping and none of the ui type declarations, so it keeps its own `declare global` for `__OHPICHAMBER_HOST_LANGUAGE__` and must not import `@/`-aliased modules; anything it needs from the ui tree has to resolve through extension-explicit relative imports that are themselves free of aliased imports.
+
 # On-demand imports
 
 ## Ownership
@@ -56,6 +68,7 @@ Imports retry once by default. Browser failures reload once per error signature 
 - Goal objectives use session-keyed files (distilling oversized audit objectives to criteria or head/tail excerpts); edits preserve accounting, explicit resume grants a new continuation allowance, and pause/removal stops the current turn.
 - Review handoff waits for an idle parent and all live descendants, then reads a completed assistant record after the prompt. Review sessions inherit source permission mode (including `ask`) and project standing knowledge, keep response-style entries unchanged, match model-specific variants by model, and apply new selections before server takeover.
 
+
 ### Runtime transport and credentials
 
 - Active-server routes use `runtimeFetch`; candidate probes, bundled assets, external origins, and data/blob reads use `fetchBypassingRuntimeBridge` (so probes never use active-runtime URLs or credentials).
@@ -74,6 +87,7 @@ Imports retry once by default. Browser failures reload once per error signature 
 - Host status publishes immutable snapshots outliving the switcher, superseding stale probes via per-host generations and explicit switch results, and dropping statuses only on authoritative configured-host updates.
 - Local desktop identity comes from the shell's reported server (relays match by runtime key; unconfigured addresses redact credentials). Desktop capabilities require trusted local page identity even on a remote API; Mini Chat/notification links preserve owning instances, queued shell actions consume once with isolated failures, and pairing sets the default only when unset.
 - Desktop boot (`desktopBoot.ts`) awaits native boot outcome while the UI shell renders before agent init; recovery before the local HTTP origin exists requires native restart. Update failures surface actionable causes and verify target version after reauth. Theme/splash colors are device-only shell state.
+- Test seam: `setRuntimeFetchTransport` replaces the network implementation of the non-relay path and `resetRuntimeFetchTransportForTests` restores production behavior while clearing the GET-read coalescing map; `test-runtime-fetch.ts` (`installFakeRuntimeFetch`/`resetFakeRuntimeFetch`) is the per-test helper tests use instead of module mocks. The seam is read at call time, so importing modules under test needs no particular order; relay-tunnel requests keep their own transport and `fetchBypassingRuntimeBridge` always stays outside it.
 
 ### Persistence and project APIs
 

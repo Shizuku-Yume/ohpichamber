@@ -57,12 +57,6 @@ export type CatalogMcpComponent = {
   tokenHelpUrl?: string;
 };
 
-export type CatalogPluginComponent = {
-  kind: 'plugin';
-  spec: string;
-  license?: string;
-};
-
 export type CatalogSkillComponent = {
   kind: 'skill';
   source: string;
@@ -78,7 +72,7 @@ type CatalogExtensionComponent = {
   gitUrl: string;
 };
 
-export type CatalogComponent = CatalogMcpComponent | CatalogPluginComponent | CatalogSkillComponent | CatalogExtensionComponent;
+export type CatalogComponent = CatalogMcpComponent | CatalogSkillComponent | CatalogExtensionComponent;
 
 export type CatalogEntry = {
   id: string;
@@ -2438,9 +2432,8 @@ export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   },
 
   // --- Native OMP plugins (npm, pinned to a major, explicit confirmation) ---
-  // No entry yet: the upstream OpenCode plugins in this catalog position
-  // (Langfuse, LangSmith, Claude Code, Search Providers) load only in
-  // OpenCode's plugin runtime, which OMP does not provide.
+  // No entry yet: the upstream plugins in this catalog position (Langfuse,
+  // LangSmith, Claude Code, Search Providers) load only in a runtime OMP does not provide.
 
   {
     id: 'excalidraw',
@@ -2492,14 +2485,8 @@ export const catalogEntryHasAllInputs = (entry: CatalogEntry, values: Record<str
     return !input.required || (value !== undefined && value.trim() !== '');
   });
 
-export const catalogPluginPackageName = (spec: string): string => {
-  const at = spec.indexOf('@', 1);
-  return at > 0 ? spec.slice(0, at) : spec;
-};
-
 export const catalogComponentName = (entry: CatalogEntry, component: CatalogComponent): string => {
   if (component.kind === 'mcp') return entry.name;
-  if (component.kind === 'plugin') return catalogPluginPackageName(component.spec);
   if (component.kind === 'extension') return component.guestId;
   return component.skillDir;
 };

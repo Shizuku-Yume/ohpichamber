@@ -2,15 +2,7 @@
 import React from 'react';
 import { flushSync } from 'react-dom';
 import { toast } from '@/components/ui';
-import { useI18n as useBaseI18n } from '@/lib/i18n';
-const useI18n = () => {
-    const { t: baseT, ...rest } = useBaseI18n();
-    const t = React.useCallback((key: string, optsOrFallback?: unknown, fallback?: string): string => {
-        const translated = (baseT as unknown as (k: string, o?: unknown, f?: string) => string)(key, optsOrFallback, fallback);
-        return translated || (typeof optsOrFallback === "string" ? optsOrFallback : key);
-    }, [baseT]);
-    return { ...rest, t };
-};
+import { useI18n } from '@/lib/i18n';
 
 import type { MobileComposerShell } from '../state/useMobileComposerShell';
 import { useMobileCommentComposerController, useMobileCommentDraft } from './MobileCommentComposerContext';

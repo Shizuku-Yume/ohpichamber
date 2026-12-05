@@ -1,4 +1,6 @@
 import { invokeDesktopCommand, listenForDesktopRelayDevTunnels, postDesktopRelayDevTunnelMessage } from '@/lib/desktopNative';
+import { hasElectronRuntime } from '@/lib/desktop';
+import { getLocalDesktopOrigin } from '@/lib/desktopCurrentHost';
 import { getRuntimeBearerTokenSync, getRuntimeExtraHeadersSync, refreshRuntimeUrlAuthToken } from '@/lib/runtime-auth';
 import { getActiveRelayTunnel, isRelayModeActive } from '@/lib/relay/runtime-tunnel';
 import { openRuntimeWebSocket } from '@/lib/relay/runtime-socket';
@@ -63,16 +65,14 @@ listenForDesktopRelayDevTunnels(({ connectionId, remotePort, message }) => {
   }
 });
 
-const isDesktopRuntime = (): boolean => (
-  typeof window !== 'undefined' && Boolean(window.__OHPICHAMBER_ELECTRON__)
-);
+const isDesktopRuntime = (): boolean => hasElectronRuntime();
 
 const isRemoteRuntime = (baseUrl: string): boolean => {
   if (!baseUrl) return false;
   if (isRelayModeActive()) return true;
   try {
     const parsed = new URL(baseUrl, typeof window !== 'undefined' ? window.location.href : undefined);
-    const localOrigin = typeof window !== 'undefined' ? window.__OHPICHAMBER_LOCAL_ORIGIN__ : '';
+    const localOrigin = getLocalDesktopOrigin();
     if (localOrigin && parsed.origin === localOrigin) return false;
     if (isDesktopRuntime() && isSshForwardedRuntime()) return true;
     return !isLoopbackUrl(parsed.toString());

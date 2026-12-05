@@ -264,6 +264,7 @@ export const runtimeFetch = async (rawInput: string | URL | Request, init: Runti
   const relay = getActiveRelayTunnel();
   const relayPath = relay ? extractRelayPath(input, query) : null;
 
+  const networkFetch = runtimeFetchTransportImpl ?? globalThis.fetch;
   let doFetch: () => Promise<Response>;
   let url: string;
   let method: string;
@@ -287,8 +288,8 @@ export const runtimeFetch = async (rawInput: string | URL | Request, init: Runti
           : String(resolvedInput);
     addRuntimeProxyHeaders(resolvedUrl, headers);
     doFetch = resolvedInput instanceof Request
-      ? () => fetch(new Request(resolvedInput, { ...requestInit, headers }))
-      : () => fetch(resolvedInput, { ...requestInit, headers });
+      ? () => networkFetch(new Request(resolvedInput, { ...requestInit, headers }))
+      : () => networkFetch(resolvedInput, { ...requestInit, headers });
     scopeHeaders = headers;
     url = resolvedUrl;
     method = String(
@@ -326,6 +327,19 @@ export const runtimeFetch = async (rawInput: string | URL | Request, init: Runti
     () => READ_COALESCE.delete(key),
   );
   return pending.then((res) => res.clone());
+};
+
+type RuntimeFetchTransport = typeof fetch;
+
+let runtimeFetchTransportImpl: RuntimeFetchTransport | null = null;
+
+export const setRuntimeFetchTransport = (transport: RuntimeFetchTransport | null): void => {
+  runtimeFetchTransportImpl = transport;
+};
+
+export const resetRuntimeFetchTransportForTests = (): void => {
+  runtimeFetchTransportImpl = null;
+  READ_COALESCE.clear();
 };
 
 let runtimeFetchBridgeInstalled = false;

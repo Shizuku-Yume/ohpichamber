@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import type { GuestUpdate, InstalledGuest, OpenCodePlugins, UnreadableGuest } from './types.ts';
+import type { GuestUpdate, InstalledGuest, UnreadableGuest } from './types.ts';
 import type { GuestRequestFailure } from './request-failure.ts';
 
 type GuestsStatus = 'idle' | 'loading' | 'ready' | 'error' | 'unsupported';
@@ -10,10 +10,9 @@ type GuestsState = {
   failure: GuestRequestFailure | null;
   guests: InstalledGuest[];
   unreadable: UnreadableGuest[];
-  opencodePlugins: OpenCodePlugins | null;
   runtimeKey: string;
   markLoading: () => void;
-  replaceCatalog: (guests: InstalledGuest[], runtimeKey: string, unreadable?: UnreadableGuest[], opencodePlugins?: OpenCodePlugins | null) => void;
+  replaceCatalog: (guests: InstalledGuest[], runtimeKey: string, unreadable?: UnreadableGuest[]) => void;
   applyUpdates: (updates: Record<string, GuestUpdate>, runtimeKey: string) => void;
   markFailed: (runtimeKey: string, failure?: GuestRequestFailure) => void;
   markUnsupported: (runtimeKey: string) => void;
@@ -25,13 +24,12 @@ export const useGuestsStore = create<GuestsState>((set, get) => ({
   failure: null,
   guests: [],
   unreadable: [],
-  opencodePlugins: null,
   runtimeKey: '',
   markLoading: () => {
     if (get().status === 'ready') return;
     set({ status: 'loading' });
   },
-  replaceCatalog: (guests, runtimeKey, unreadable = [], opencodePlugins = null) => {
+  replaceCatalog: (guests, runtimeKey, unreadable = []) => {
     if (get().runtimeKey !== runtimeKey) return;
     const current = get();
     const offered = new Map(current.guests.flatMap((guest) => (guest.update ? [[guest.id, guest] as const] : [])));
@@ -43,9 +41,8 @@ export const useGuestsStore = create<GuestsState>((set, get) => ({
     });
     const same = current.status === 'ready' && current.failure === null
       && JSON.stringify(next) === JSON.stringify(current.guests)
-      && JSON.stringify(unreadable) === JSON.stringify(current.unreadable)
-      && JSON.stringify(opencodePlugins) === JSON.stringify(current.opencodePlugins);
-    if (!same) set({ status: 'ready', guests: next, unreadable, opencodePlugins, failure: null });
+      && JSON.stringify(unreadable) === JSON.stringify(current.unreadable);
+    if (!same) set({ status: 'ready', guests: next, unreadable, failure: null });
   },
   applyUpdates: (updates, runtimeKey) => {
     if (get().runtimeKey !== runtimeKey) return;
@@ -70,13 +67,13 @@ export const useGuestsStore = create<GuestsState>((set, get) => ({
       set({ failure: failure ?? null });
       return;
     }
-    set({ status: 'error', guests: [], unreadable: [], opencodePlugins: null, failure: failure ?? null });
+    set({ status: 'error', guests: [], unreadable: [], failure: failure ?? null });
   },
   markUnsupported: (runtimeKey) => {
     if (get().runtimeKey !== runtimeKey) return;
-    set({ status: 'unsupported', guests: [], unreadable: [], opencodePlugins: null, failure: null });
+    set({ status: 'unsupported', guests: [], unreadable: [], failure: null });
   },
   resetForRuntimeSwitch: (runtimeKey) => {
-    set({ status: 'idle', guests: [], unreadable: [], opencodePlugins: null, runtimeKey, failure: null });
+    set({ status: 'idle', guests: [], unreadable: [], runtimeKey, failure: null });
   },
 }));

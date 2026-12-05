@@ -84,7 +84,7 @@ export const invalidateAgentCatalogsForReload = (): void => {
 };
 
 interface AgentMutationResult { ok: boolean; error?: string; revision?: string }
-interface AgentsStore {
+export interface AgentsStore {
   selectedAgentName: string | null;
   agents: Agent[];
   agentsByDirectory: Record<string, Agent[]>;
@@ -102,9 +102,6 @@ interface AgentsStore {
   updateAgent: (agent: Agent, directory?: string | null, expectedRevision?: string) => Promise<AgentMutationResult>;
   deleteAgent: (agentId: string, directory?: string | null, expectedRevision?: string) => Promise<AgentMutationResult>;
   getAgentByName: (name: string, directory?: string | null) => Agent | undefined;
-}
-declare global {
-  interface Window { __zustand_agents_store__?: UseBoundStore<StoreApi<AgentsStore>> }
 }
 const EMPTY_AGENTS: Agent[] = [];
 const CONFIG_EVENT_SOURCE = 'useAgentsStore';

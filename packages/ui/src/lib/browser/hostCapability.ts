@@ -1,3 +1,3 @@
-export const canDriveBrowserPage = (): boolean => (
-  Boolean(globalThis.window?.__OHPICHAMBER_ELECTRON__)
-);
+import { hasElectronRuntime } from '@/lib/desktop';
+
+export const canDriveBrowserPage = (): boolean => hasElectronRuntime();

@@ -233,7 +233,6 @@ const installedGuestSchema = z.object({
   instructions: z.literal(true).optional().catch(undefined),
   marks: z.literal(true).optional().catch(undefined),
   skills: z.literal(true).optional().catch(undefined),
-  opencodePlugin: z.literal(true).optional().catch(undefined),
   mentions: z.object({ label: z.string().trim().min(1) }).optional().catch(undefined),
   links: publicLinksSchema.optional().catch(undefined),
   needsConfiguration: z.string().trim().min(1).optional().catch(undefined),
@@ -259,15 +258,9 @@ const installedGuestSchema = z.object({
   update: guestUpdateSchema.optional(),
 });
 
-const openCodePluginsSchema = z.object({
-  delivery: z.enum(['file', 'restart', 'none', 'remote']),
-  globalConfigPath: z.string().nullable(),
-  inGlobalConfig: z.array(z.string()),
-});
 
 const catalogSchema = z.object({
   guests: z.array(z.unknown()),
-  opencodePlugins: openCodePluginsSchema.optional().catch(undefined),
 });
 
 const unreadableGuestSchema = z.object({
@@ -280,7 +273,7 @@ export const parseGuestCatalogJson = (json: string): GuestCatalog | null => {
   try {
     const parsed = catalogSchema.safeParse(JSON.parse(json));
     if (!parsed.success) return null;
-    const catalog: GuestCatalog = { guests: [], unreadable: [], opencodePlugins: parsed.data.opencodePlugins ?? null };
+    const catalog: GuestCatalog = { guests: [], unreadable: [] };
     for (const row of parsed.data.guests) {
       const guest = installedGuestSchema.safeParse(row);
       if (guest.success) {

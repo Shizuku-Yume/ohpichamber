@@ -1,16 +1,15 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '@/lib/i18n';
+import { resetUIStore } from '@/stores/test-support/uiStore';
 
 import type { DesktopQuakeMode } from './useDesktopQuakeMode';
 
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: <T,>(selector: (value: { shortcutOverrides: Record<string, string>; setShortcutOverride: () => void }) => T): T => (
-    selector({ shortcutOverrides: {}, setShortcutOverride: () => undefined })
-  ),
-}));
-
 const { DesktopQuakeModeSettings } = await import('./DesktopQuakeModeSettings');
+
+beforeEach(() => {
+  resetUIStore();
+});
 
 const quake = (heightFraction: number): DesktopQuakeMode => ({
   supported: true,

@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
+
 let fetchImpl: (input: string, init?: RequestInit) => Promise<Response>;
-const runtimeFetchModule = await import('@/lib/runtime-fetch');
-mock.module('@/lib/runtime-fetch', () => ({
-  ...runtimeFetchModule,
-  runtimeFetch: (input: string, init?: RequestInit) => fetchImpl(input, init),
-}));
+
+installFakeRuntimeFetch((input, init) => fetchImpl(input, init));
 mock.module('@/sync/sync-refs', () => ({ getAllSyncSessionMap: () => new Map() }));
 mock.module('@/sync/session-ui-store', () => ({
   useSessionUIStore: { getState: () => ({ getDirectoryForSession: () => '/project' }) },
@@ -18,11 +17,19 @@ const { usePermissionStore } = await import('./permissionStore');
 const { useUIStore } = await import('@/stores/useUIStore');
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 
+// The real runtimeFetch awaits async auth-header merging before the transport
+// sees a request; one microtask is not enough for a fired call to reach it.
+const flushTransport = async () => {
+  for (let step = 0; step < 20; step += 1) await Promise.resolve();
+};
+
 describe('permission store server policy', () => {
   beforeEach(() => {
     usePermissionStore.getState().reset();
     usePermissionStore.setState({ legacyCandidate: null, legacyRuntimeKey: null });
     fetchImpl = async () => json({ sessions: {} });
+    resetFakeRuntimeFetch();
+    installFakeRuntimeFetch((input, init) => fetchImpl(input, init));
   });
 
   test('hydrates the authoritative server snapshot and marks the policy read', async () => {
@@ -130,7 +137,7 @@ describe('permission store server policy', () => {
     let resolveOld!: (response: Response) => void;
     fetchImpl = async () => new Promise<Response>((resolve) => { resolveOld = resolve; });
     const mutation = usePermissionStore.getState().setSessionMode('stale', 'auto');
-    await Promise.resolve();
+    await flushTransport();
 
     usePermissionStore.getState().reset();
     resolveOld(json({ sessions: { stale: true }, revision: 1 }));
@@ -145,7 +152,7 @@ describe('permission store server policy', () => {
     fetchImpl = async () => new Promise<Response>((resolve) => { resolvers.push(resolve); });
     const first = usePermissionStore.getState().setSessionMode('first', 'auto');
     const second = usePermissionStore.getState().setSessionMode('second', 'auto');
-    await Promise.resolve();
+    await flushTransport();
 
     resolvers[1](json({ sessions: { first: true, second: true }, revision: 2 }));
     await second;

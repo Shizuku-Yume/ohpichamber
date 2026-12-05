@@ -5,7 +5,6 @@ import type {
   HostGitCompletedStep,
   HostGitContributorDestination,
   HostGitContributorDestinationCandidates,
-  HostGitContributorWorktreeProvenance,
   HostGitWorktreeInfo,
   HostGitMergeInProgress,
   HostGitRebaseInProgress,
@@ -563,11 +562,7 @@ export interface GitRemote {
   pushUrl: string;
 }
 
-export interface GitMergeResult {
-  success: boolean;
-  conflict?: boolean;
-  conflictFiles?: string[];
-}
+export type GitMergeResult = HostGitSequencerResult;
 
 export type CheckoutCommitResponse = HostGitSuccessResult;
 
@@ -577,11 +572,7 @@ export type RevertCommitResponse = HostGitSequencerResult;
 
 export type ResetToCommitResponse = HostGitSuccessResult;
 
-export interface GitRebaseResult {
-  success: boolean;
-  conflict?: boolean;
-  conflictFiles?: string[];
-}
+export type GitRebaseResult = HostGitSequencerResult;
 
 export type MergeConflictDetails = HostGitConflictDetails;
 
@@ -631,8 +622,6 @@ export type CommitFileDiffResponse = HostGitCommitFileDiff;
 export type GitWorktreeTitleResult = HostGitWorktreeTitleResult;
 
 export type GitWorktreePinResult = HostGitWorktreePinResult;
-
-export type GitContributorWorktreeProvenance = HostGitContributorWorktreeProvenance;
 
 export class GitWorktreeRequestError extends Error {
   readonly code: string;

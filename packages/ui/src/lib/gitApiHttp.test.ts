@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import { z } from 'zod';
-import { HostGitNetworkOperationSnapshotSchema } from '@ohpichamber/agent-contract';
+import {
+  HostGitNetworkOperationSnapshotSchema,
+  type HostGitBranchMutationResult,
+  type HostGitCommitResult,
+  type HostGitSequencerResult,
+  type HostGitStashPushResult,
+  type HostGitStashRefResult,
+  type HostGitSuccessResult,
+} from '@ohpichamber/agent-contract';
 import {
   cancelNetworkOperation,
   executeNetworkOperation,
@@ -911,7 +919,13 @@ const installStatusMutationFetchMock = () => {
 // The strict mutation schemas each demand more than a bare `{success: true}`;
 // this answers the smallest valid success payload for the endpoint a mutation
 // hits, so the invalidation tests exercise parsing rather than a parse failure.
-const mutationSuccessPayload = (url: string, method: string): Record<string, unknown> => {
+const mutationSuccessPayload = (url: string, method: string):
+  | HostGitSuccessResult
+  | HostGitBranchMutationResult
+  | HostGitSequencerResult
+  | HostGitStashPushResult
+  | HostGitStashRefResult
+  | HostGitCommitResult => {
   if (url.includes('/api/git/stash/apply') || url.includes('/api/git/stash/pop') || url.includes('/api/git/stash/drop')) {
     return { success: true, ref: 'stash@{0}' };
   }
@@ -925,7 +939,12 @@ const mutationSuccessPayload = (url: string, method: string): Record<string, unk
     return { success: true, branch: 'feature' };
   }
   if (url.includes('/api/git/branches')) {
-    return method === 'DELETE' ? { success: true } : { success: true, branch: 'feature' };
+    if (method === 'DELETE') {
+      const deletion: HostGitSuccessResult = { success: true };
+      return deletion;
+    }
+    const creation: HostGitBranchMutationResult = { success: true, branch: 'feature' };
+    return creation;
   }
   if (url.includes('/api/git/rebase/abort') || url.includes('/api/git/merge/abort')
     || url.includes('/api/git/reset-to-commit')) {

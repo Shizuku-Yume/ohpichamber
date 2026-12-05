@@ -67,6 +67,8 @@ import type {
   MergeConflictDetails,
   CheckoutCommitResponse,
   CherryPickResponse,
+  GitMergeResult,
+  GitRebaseResult,
   RevertCommitResponse,
   ResetToCommitResponse,
 } from './api/types';
@@ -954,11 +956,6 @@ export async function createGitCommit(
   return completeStatusMutation(directory, response, HostGitCommitResultSchema);
 }
 
-// Legacy /push /pull /fetch always answer a 409 problem on current hosts, so the
-// shared wire contract deliberately has no schema for them. An older host can
-// still answer the legacy payload; the client only acts on the `success` flag,
-// so these loose schemas pin exactly that and pass the rest of the legacy shape
-// through rather than freezing keys a cross-version producer may not emit.
 const legacyGitPushResultSchema = z.looseObject({
   success: z.boolean(),
   pushed: z.array(z.looseObject({ local: z.string(), remote: z.string() })).optional(),
@@ -1461,7 +1458,7 @@ export async function getRemotes(directory: string): Promise<GitRemote[]> {
 export async function rebase(
   directory: string,
   options: { onto: string }
-): Promise<{ success: boolean; conflict?: boolean; conflictFiles?: string[] }> {
+): Promise<GitRebaseResult> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/rebase`, directory), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1482,7 +1479,7 @@ export async function abortRebase(directory: string): Promise<{ success: boolean
 export async function merge(
   directory: string,
   options: { branch: string }
-): Promise<{ success: boolean; conflict?: boolean; conflictFiles?: string[] }> {
+): Promise<GitMergeResult> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/merge`, directory), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

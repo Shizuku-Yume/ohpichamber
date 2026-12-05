@@ -3,7 +3,7 @@
 This package holds two wire contracts:
 
 1. The Canonical Agent API contract for `/api/agent/v1` (sessions, events, catalogs, errors), documented per topic in `README.md`.
-2. The Host git wire contract in `src/host-git.ts` for the `/api/git` payloads the Host server emits and its clients parse: git status (single and batch-stream entries), file status rows, branch lists, worktree listings, network-operation plans and snapshots, the contributor-destination / checkout-trust payloads, and the mutation and query result payloads enumerated in the mutation-result section below.
+2. The Host git wire contract for the `/api/git` payloads the Host server emits and its clients parse, split across two modules by size: `src/host-git.ts` carries git status (single and batch-stream entries), file status rows, branch lists, worktree listings, network-operation plans and snapshots, and the contributor-destination / checkout-trust payloads; `src/host-git-mutations.ts` carries the mutation and query result payloads enumerated in the mutation-result section below (commit/branch/sequencer/stash results, change-id, conflict details, commit file diff, worktree create/preview/validate/title/pin/snapshot/archive/restore/delete, checkout-trust decision, directory validation, canonical worktree state). `host-git-mutations.ts` imports the bootstrap-status, provenance, and fingerprint primitives from `host-git.ts`; the dependency never runs the other way. Both modules are exported from the package index, and consumers import the package entry — the split is invisible outside the package.
 
 Everything below records the reasoning behind the Host git contract so the server and UI copies stay deleted; the schema file itself carries no explanatory comments.
 

@@ -97,15 +97,30 @@ describe('tracker routes', () => {
 
   it('answers 500 for an error that carries a status and a code without being the route layer\'s own, as the legacy Linear routes do', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
-    // Linear's token failures carry both (`linear/oauth.js`); the upstream's status is not the client's to see.
+    // Linear's token failures carry both (`linear/oauth.js`); neither the upstream's status nor its message is the client's to see.
     tracker.auth.start.mockRejectedValueOnce(Object.assign(new Error('Linear token request failed (401)'), { status: 401, code: 'LINEAR_TOKEN_FAILED' }));
     const upstream = await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(500);
-    expect(upstream.body).toEqual(problemBody(500, 'OPERATION_FAILED', 'Linear token request failed (401)'));
+    expect(upstream.body).toEqual(problemBody(500, 'OPERATION_FAILED', 'Failed to start authorization'));
+    expect(upstream.text).not.toContain('Linear token');
     expect(logged).toHaveBeenCalledTimes(1);
     tracker.auth.start.mockRejectedValueOnce(new TrackerRouteError(503, 'TRACKER_UNAVAILABLE', 'Not now'));
     const unavailable = await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(503);
     expect(unavailable.body).toEqual(problemBody(503, 'SERVICE_UNAVAILABLE', 'Not now', 'TRACKER_UNAVAILABLE'));
+    // A route error at a server-failure status keeps its message for the client but is still logged once.
+    expect(logged).toHaveBeenCalledTimes(2);
+  });
+
+  it('redacts credentials from the logged cause without leaking them into the answer', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
+    tracker.auth.start.mockRejectedValueOnce(new Error('token endpoint https://user:secret@linear.example.com/oauth/token returned 401'));
+    const response = await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(500);
+    expect(response.body).toEqual(problemBody(500, 'OPERATION_FAILED', 'Failed to start authorization'));
+    expect(response.text).not.toContain('secret');
+    expect(response.text).not.toContain('linear.example.com');
     expect(logged).toHaveBeenCalledTimes(1);
+    const loggedText = logged.mock.calls[0].map((part) => String(part)).join(' ');
+    expect(loggedText).not.toContain('secret');
+    expect(loggedText).not.toContain('user:secret@');
   });
 
   it('lists provider descriptors as plain JSON', async () => {
@@ -167,7 +182,8 @@ describe('tracker routes', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     tracker.get.mockRejectedValueOnce(new Error('upstream down'));
     const failure = await request(app).get('/api/tracker/fake/items/get?id=ENG-12').expect(500);
-    expect(failure.body.detail).toBe('upstream down');
+    expect(failure.body.detail).toBe('Failed to load item');
+    expect(failure.text).not.toContain('upstream down');
   });
 
   it('lists items with defaults and checks filters against the descriptor', async () => {

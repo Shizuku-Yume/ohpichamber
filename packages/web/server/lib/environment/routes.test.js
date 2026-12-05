@@ -32,6 +32,10 @@ describe('environment routes', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
+    try {
+      fs.chmodSync(root, 0o755);
+    } catch { void 0; }
     fs.rmSync(root, { recursive: true, force: true });
   });
 
@@ -57,9 +61,53 @@ describe('environment routes', () => {
   });
 
   it('answers 500 when the stored file is broken instead of an empty list', async () => {
-    fs.writeFileSync(path.join(root, 'environment.json'), 'broken');
+    const filePath = path.join(root, 'environment.json');
+    fs.writeFileSync(filePath, 'broken');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
     const response = await request(app).get('/api/environment');
     expect(response.status).toBe(500);
+    expect(response.body.code).toBe('OPERATION_FAILED');
+    expect(response.body.detail).toBe('Failed to read environment variables');
+    expect(response.text).not.toContain(filePath);
+    expect(response.text).not.toContain(root);
+    expect(response.text).not.toContain('broken');
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledWith('Failed to read environment variables', expect.any(String));
+    logged.mockRestore();
+  });
+
+  it('answers 500 with the fixed detail when saving fails on disk', async () => {
+    const filePath = path.join(root, 'environment.json');
+    const saved = await request(app).put('/api/environment').send({ variables: { API_TOKEN: 'secret-value' } });
+    expect(saved.status).toBe(200);
+    expect(fs.existsSync(filePath)).toBe(true);
+    // A read-only directory makes the store's atomic temporary-file write fail with EACCES.
+    fs.chmodSync(root, 0o555);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
+    const response = await request(app).put('/api/environment').send({ variables: { OTHER: 'x' } });
+    expect(response.status).toBe(500);
+    expect(response.body.code).toBe('OPERATION_FAILED');
+    expect(response.body.detail).toBe('Failed to save environment variables');
+    expect(response.text).not.toContain(filePath);
+    expect(response.text).not.toContain(root);
+    expect(response.text).not.toContain('EACCES');
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledWith('Failed to save environment variables', expect.any(String));
+    logged.mockRestore();
+  });
+
+  it('answers 500 with the fixed detail when the reload command cannot start', async () => {
+    await store.updateProject('path_project', { command: 'direnv export json' });
+    runtime.reloadProject.mockRejectedValueOnce(new Error('spawn /private/home/user/bin/direnv ENOENT'));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
+    const response = await request(app).post('/api/environment/projects/path_project/reload');
+    expect(response.status).toBe(500);
+    expect(response.body.code).toBe('OPERATION_FAILED');
+    expect(response.body.detail).toBe('Failed to run the environment command');
+    expect(response.text).not.toContain('/private/home/user');
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledWith('Failed to run the environment command', expect.any(String));
+    logged.mockRestore();
   });
 
   it('saves a project environment and forgets what the runtime kept for it', async () => {

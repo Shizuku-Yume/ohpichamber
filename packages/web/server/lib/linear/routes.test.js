@@ -439,7 +439,7 @@ describe('Linear auth routes', () => {
 
     const missingBody = await request(app).post('/api/linear/issues/update').send({}).expect(400);
     expect(missingBody.body.code).toBe('INVALID_REQUEST');
-    expect(missingBody.body.detail).toBe('id and stateId are required');
+    expect(missingBody.body.detail).toContain('expected string');
 
     const updated = await request(app).post('/api/linear/issues/update').send({
       id: 'issue-uuid-1',
@@ -651,7 +651,7 @@ describe('Linear auth routes', () => {
       kind: 'started',
     }).expect(400);
     expect(missing.body.code).toBe('INVALID_REQUEST');
-    expect(missing.body.detail).toBe('kind and sessionId are required');
+    expect(missing.body.detail).toContain('expected string')
 
     const posted = await request(app).post('/api/linear/session-status').send({
       kind: 'started',
@@ -673,8 +673,7 @@ describe('Linear auth routes', () => {
     expect(initial.body).toEqual({ sessionComments: false });
 
     const invalid = await request(app).put('/api/linear/preferences').send({ sessionComments: 'yes' }).expect(400);
-    expect(invalid.body.code).toBe('INVALID_REQUEST');
-    expect(invalid.body.detail).toBe('sessionComments must be a boolean');
+    expect(invalid.body.detail).toBe('Invalid input: expected boolean, received string');
 
     const enabled = await request(app).put('/api/linear/preferences').send({ sessionComments: true }).expect(200);
     expect(enabled.body).toEqual({ sessionComments: true });
@@ -690,5 +689,86 @@ describe('Linear auth routes', () => {
       issueIdentifier: 'ENG-12',
     }).expect(200);
     expect(response.body).toEqual({ connected: false });
+  });
+
+  it('answers non-object bodies with a 400 problem before touching route logic', async () => {
+    const app = createApp();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    for (const [method, path] of [
+      ['post', '/api/linear/auth/start'],
+      ['post', '/api/linear/issues/update'],
+      ['put', '/api/linear/mapping'],
+      ['post', '/api/linear/session-status'],
+      ['put', '/api/linear/preferences'],
+      ['post', '/api/linear/auth/activate'],
+    ]) {
+      for (const body of ['[1,2]', '["text"]']) {
+        const response = await request(app)[method](path)
+          .set('Content-Type', 'application/json')
+          .send(body);
+        expect(response.status).toBe(400);
+        expect(response.headers['content-type']).toMatch(/application\/problem\+json/);
+        expect(response.body.code).toBe('INVALID_REQUEST');
+      }
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('answers upstream 5xx failures with a fixed detail and logs the raw error once', async () => {
+    const secretMessage = 'connect failed to /home/private/network-token-cache.json';
+    setLinearAuth({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      tokenType: 'Bearer',
+      expiresAt: Date.now() + 86_400_000,
+      scope: 'read',
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new Error(secretMessage);
+    }));
+    const app = createApp();
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const list = await request(app).get('/api/linear/issues/list').expect(500);
+      expect(list.body.code).toBe('OPERATION_FAILED');
+      expect(list.body.detail).toBe('Failed to list Linear issues');
+      expect(JSON.stringify(list.body)).not.toContain('/home/private');
+      expect(errorSpy).toHaveBeenCalled();
+      const logged = errorSpy.mock.calls.map((call) => String(call[1])).join('\n');
+      expect(logged).toContain('/home/private');
+
+      const got = await request(app).get('/api/linear/issues/get').query({ id: 'ENG-12' }).expect(500);
+      expect(got.body.detail).toBe('Failed to load Linear issue');
+      expect(JSON.stringify(got.body)).not.toContain(secretMessage);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('answers a malformed stored mapping with a fixed 500 detail', async () => {
+    setLinearAuth({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      tokenType: 'Bearer',
+      expiresAt: Date.now() + 86_400_000,
+      scope: 'read',
+    });
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+      data: {
+        teams: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+      },
+    })));
+    fs.writeFileSync(path.join(dataDir, 'linear-mapping.json'), '{"workspaces": 42');
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const app = createApp();
+      const mapping = await request(app).get('/api/linear/mapping').expect(500);
+      expect(mapping.body.code).toBe('OPERATION_FAILED');
+      expect(mapping.body.detail).not.toContain('malformed');
+      expect(JSON.stringify(mapping.body)).not.toContain(dataDir);
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });

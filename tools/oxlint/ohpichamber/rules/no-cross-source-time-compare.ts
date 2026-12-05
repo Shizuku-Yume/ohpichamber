@@ -2,6 +2,8 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
+import { stringLiteralValue } from "../shared/literal.ts";
+
 // `session.updatedAt` is the native transcript file's modification time, stamped
 // on the machine running the Agent Service. Comparing it with `Date.now()`, a
 // Host-written metadata stamp, or any other clock measured clock skew and
@@ -26,7 +28,7 @@ const isHostMoment = (node: ESTree.Node): boolean => {
   if (node.type !== "MemberExpression") return false;
   const property = node.property;
   const name = !node.computed && property.type === "Identifier" ? property.name
-    : node.computed && property.type === "Literal" && typeof property.value === "string" ? property.value
+    : node.computed ? stringLiteralValue(property) ?? ""
       : "";
   return HOST_MOMENTS.test(name);
 };

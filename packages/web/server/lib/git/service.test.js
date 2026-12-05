@@ -17,7 +17,7 @@ import { isUserAction } from '../environment/refresh-scope.js';
 import { normalizeGitOutputPath } from './output-path.js';
 import { resolveSshAuthSock } from './ssh-auth-sock.js';
 import { createHostSessionState } from '../host/session-state.js';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 
 import { createWorktree } from './worktree-create.js';
 import { previewWorktreeCreate, validateWorktreeCreate } from './worktree-create-validation.js';
@@ -5290,7 +5290,7 @@ describe('worktree archives', () => {
    return scopes.get(key);
   };
   await register(repo);
-  const service = createOhPiChamberSessionService({
+  const service = createCanonicalSessionService({
    service: { getState: () => ({ phase: 'ready' }), request: async () => { throw new Error('Unexpected native session operation'); } }, agentScopeStore: owner.agentScopeStore,
    resolveWorkspaceDirectory: async (cwd) => { try { return scopes.get(pathKey(fs.realpathSync(cwd))) ?? null; } catch { return scopes.get(pathKey(cwd)) ?? null; } },
    resolveWorkspaceScope: (id) => owner.agentScopeStore.getWorkspace(id),

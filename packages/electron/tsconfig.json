@@ -33,7 +33,8 @@
     "*.cjs",
     "*.d.ts",
     "scripts/**/*.mjs",
-    "scripts/**/*.cjs"
+    "scripts/**/*.cjs",
+    "test-support/**/*.mjs"
   ],
   "exclude": ["*.test.mjs", "*.test.cjs", "scripts/**/*.test.mjs", "scripts/**/*.test.cjs"]
 }

@@ -28,7 +28,7 @@ import type { GuestWaitParam, WaitContribution } from 'ohpichamber-sdk';
 import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { GuestRecord } from '../guests/contracts.js';
 import type { proxyGuestServiceRequest } from '../guests/service.js';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import type { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { WaitArgs, WakingWait } from './wake-message.js';
 
@@ -130,7 +130,7 @@ export interface StopWaitInput {
 }
 
 export interface ExtensionWaitsOptions {
-  sessionService: Pick<ReturnType<typeof createOhPiChamberSessionService>, 'send'> & Partial<Pick<ReturnType<typeof createOhPiChamberSessionService>, 'open' | 'steer'>>;
+  sessionService: Pick<ReturnType<typeof createCanonicalSessionService>, 'send'> & Partial<Pick<ReturnType<typeof createCanonicalSessionService>, 'open' | 'steer'>>;
   listGuests: () => Promise<GuestRecord[]>;
   proxyServiceRequest: (request: ProxyRequest) => ReturnType<typeof proxyGuestServiceRequest>;
   persistPath: string;

@@ -190,4 +190,70 @@ describe('session drafts', () => {
     fs.writeFileSync(path.join(dataDir, 'session-drafts.json'), '{"broken"');
     expect((await call('GET', '/api/session-drafts')).statusCode).toBe(500);
   });
+
+  it('answers a malformed store with a fixed 500 detail and logs the raw error once, redacted', async () => {
+    const { call, dataDir } = setup();
+    fs.writeFileSync(path.join(dataDir, 'session-drafts.json'), '{"broken"');
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const listed = await call('GET', '/api/session-drafts');
+      expect(listed.statusCode).toBe(500);
+      expect(listed.body).toMatchObject({
+        status: 500,
+        code: 'OPERATION_FAILED',
+        detail: 'Failed to read session drafts',
+        title: 'Host operation failed',
+      });
+      expect(JSON.stringify(listed.body)).not.toContain(dataDir);
+      expect(JSON.stringify(listed.body)).not.toContain('JSON at position');
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(String(errorSpy.mock.calls[0][1])).toContain('JSON');
+
+      errorSpy.mockClear();
+      const saved = await call('PUT', '/api/session-drafts/:id', { params: { id: 'd1' }, body: { directory: '/repo', text: 'x' } });
+      expect(saved.statusCode).toBe(500);
+      expect(saved.body.detail).toBe('Failed to save the session draft');
+      expect(JSON.stringify(saved.body)).not.toContain('JSON at position');
+
+      const discarded = await call('DELETE', '/api/session-drafts/:id', { params: { id: 'd1' } });
+      expect(discarded.statusCode).toBe(500);
+      expect(discarded.body.detail).toBe('Failed to discard the session draft');
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('answers a storage write failure with a fixed 500 detail carrying no filesystem paths', async () => {
+    const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-drafts-'));
+    directories.push(dataDir);
+    const failingFs = {
+      ...fsPromises,
+      mkdir: async () => { throw new Error(`EACCES: permission denied, mkdir '${dataDir}/private-inner'`); },
+    };
+    const { app, call } = createApp();
+    registerSessionDraftRoutes(app, { fsPromises: failingFs, path, ohpichamberDataDir: dataDir, now: () => 1000 });
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const saved = await call('PUT', '/api/session-drafts/:id', { params: { id: 'd1' }, body: { directory: '/repo', text: 'x' } });
+      expect(saved.statusCode).toBe(500);
+      expect(saved.body.detail).toBe('Failed to save the session draft');
+      expect(JSON.stringify(saved.body)).not.toContain(dataDir);
+      expect(JSON.stringify(saved.body)).not.toContain('EACCES');
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(String(errorSpy.mock.calls[0][1])).toContain('EACCES');
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('answers a malformed draft body with a precise 400 invalid-input problem', async () => {
+    const { call } = setup();
+    const saved = await call('PUT', '/api/session-drafts/:id', {
+      params: { id: 'd1' },
+      body: { directory: '/repo', text: 42 },
+    });
+    expect(saved.statusCode).toBe(400);
+    expect(saved.body.code).toBe('INVALID_REQUEST');
+    expect(saved.body.details).toEqual({ path: 'text' });
+  });
 });

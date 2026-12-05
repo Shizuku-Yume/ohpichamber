@@ -84,7 +84,7 @@ export const invalidateAgentCatalogsForReload = (): void => {
 };
 
 interface AgentMutationResult { ok: boolean; error?: string; revision?: string }
-export interface AgentsStore {
+interface AgentsStore {
   selectedAgentName: string | null;
   agents: Agent[];
   agentsByDirectory: Record<string, Agent[]>;

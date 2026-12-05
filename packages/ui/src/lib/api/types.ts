@@ -47,6 +47,8 @@ import type { TrackerAPI } from '../trackers/types';
 
 
 import type { GitPathUnavailableReason } from './git-path-diff';
+import type { GitFileDiffResponse, GetGitFileDiffOptions } from './git-file-diff';
+export type { GitFileDiffResponse, GetGitFileDiffOptions };
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { DesktopSettings } from '@/lib/settings/registry';
 import type { GitIdentityProfile, GitIdentitySummary } from './git-identity';
@@ -365,20 +367,6 @@ export interface GitRangeFileEntry {
 
 export interface GitBranchBaseResponse {
   base: string | null;
-}
-
-export interface GitFileDiffResponse {
-  original: string;
-  modified: string;
-  path: string;
-  isBinary?: boolean;
-  submodule: GitSubmoduleState | null;
-}
-
-export interface GetGitFileDiffOptions {
-  path: string;
-  staged?: boolean;
-  previousPath?: string;
 }
 
 export interface GitBranchDetails {

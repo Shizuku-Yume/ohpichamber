@@ -6,18 +6,6 @@ const PANEL_WINDOW_WIDTH = 980;
 const PANEL_WINDOW_HEIGHT = 720;
 const OWNER_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 
-const boundsSchema = z.object({
-  x: z.number().optional(),
-  y: z.number().optional(),
-  width: z.number(),
-  height: z.number(),
-});
-
-const openArgsSchema = z.object({
-  bounds: boundsSchema.nullish(),
-  ownerId: z.string().optional(),
-}).loose();
-
 const ownerIdsSchema = z.array(z.string().regex(OWNER_ID_PATTERN));
 
 export const createContextWindowController = ({
@@ -183,9 +171,8 @@ export const createContextWindowController = ({
     switch (command) {
       case 'desktop_open_context_window': {
         if (!browserWindow || browserWindow.isDestroyed()) return { ok: false };
-        const parsed = openArgsSchema.safeParse(args);
-        const bounds = parsed.success ? parsed.data.bounds ?? null : null;
-        const ownerId = parsed.success ? parsed.data.ownerId ?? null : null;
+        const bounds = args.bounds ?? null;
+        const ownerId = args.ownerId ?? null;
         const panel = openPanelWindow(browserWindow, { bounds, ownerId });
         if (!panel) return { ok: false };
         showWindow(panel);
@@ -207,9 +194,6 @@ export const createContextWindowController = ({
     }
   };
 
-  const handledCommands = new Set(['desktop_open_context_window', 'desktop_reveal_context_window', 'desktop_take_context_window_restore']);
-  const handles = (command) => handledCommands.has(command);
-
   const detachPanelWindow = (owner) => {
     const panel = panelsByOwner.get(owner.id);
     if (!panel || panel.isDestroyed()) return null;
@@ -217,7 +201,6 @@ export const createContextWindowController = ({
   };
 
   return {
-    handles,
     invoke,
     panelsByOwner,
     closePanelWindow,

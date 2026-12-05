@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import { createHostSessionState } from '../host/session-state.js';
 import { runtimeSession, turn, message, snapshot as snapshotFixture, history as historyFixture } from '../event-stream/canonical-test-fixtures.js';
 

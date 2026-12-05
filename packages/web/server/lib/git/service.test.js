@@ -17,7 +17,7 @@ import { isUserAction } from '../environment/refresh-scope.js';
 import { normalizeGitOutputPath } from './output-path.js';
 import { resolveSshAuthSock } from './ssh-auth-sock.js';
 import { createHostSessionState } from '../host/session-state.js';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 
 import { createWorktree } from './worktree-create.js';
 import { previewWorktreeCreate, validateWorktreeCreate } from './worktree-create-validation.js';

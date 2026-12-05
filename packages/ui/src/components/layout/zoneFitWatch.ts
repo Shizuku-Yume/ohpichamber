@@ -113,32 +113,51 @@ export const watchZoneFit = ({ directoryKey, folded, readRowWidth }: ZoneFitWatc
     if (restore) useUIStore.getState().setActiveContextPanelTab(directoryKey, restore.tabId);
   };
 
-  const unsubscribe = useUIStore.subscribe((state, prevState) => {
-    if (state.isSidebarOpen !== prevState.isSidebarOpen && !settingSidebar) setFoldReason(null);
-    const shown = sidesShown(state);
-    const expanded = anyZoneExpanded(state);
-    const before = previous;
-    const expandedBefore = previousExpanded;
-    previous = shown;
-    previousExpanded = expanded;
-    const sides = ['left', 'right'] as const;
-    const opened = sides.filter((side) => shown[side] && !before[side]);
-    const closed = sides.filter((side) => !shown[side] && before[side]);
-    for (const side of closed) {
-      const opposite = side === 'left' ? 'right' : 'left';
-      if (!opened.includes(opposite)) continue;
-      if (folded.current === side) setFoldReason(opposite);
-      if (displaced?.by === side) setDisplaced(null);
-    }
-    for (const side of closed) giveBack(side);
-    for (const side of opened) makeRoom(state, side, shown);
-    if (expanded && !expandedBefore && state.isSidebarOpen) {
-      setFoldReason('expanded');
-      setSidebar(false);
-    } else if (!expanded && expandedBefore && folded.current === 'expanded') {
-      unfoldSidebar();
-    }
-  });
+  const unsubscribe = useUIStore.subscribe(
+    (state) => [
+      state.contextPanelByDirectory[directoryKey],
+      state.contextSurfaceZones,
+      state.isSidebarOpen,
+      state.contextEditorVisible,
+      state.contextEditorTreeVisible,
+    ] as const,
+    (slice, prevSlice) => {
+      const state = useUIStore.getState();
+      if (slice[2] !== prevSlice[2] && !settingSidebar) setFoldReason(null);
+      const shown = sidesShown(state);
+      const expanded = anyZoneExpanded(state);
+      const before = previous;
+      const expandedBefore = previousExpanded;
+      previous = shown;
+      previousExpanded = expanded;
+      const sides = ['left', 'right'] as const;
+      const opened = sides.filter((side) => shown[side] && !before[side]);
+      const closed = sides.filter((side) => !shown[side] && before[side]);
+      for (const side of closed) {
+        const opposite = side === 'left' ? 'right' : 'left';
+        if (!opened.includes(opposite)) continue;
+        if (folded.current === side) setFoldReason(opposite);
+        if (displaced?.by === side) setDisplaced(null);
+      }
+      for (const side of closed) giveBack(side);
+      for (const side of opened) makeRoom(state, side, shown);
+      if (expanded && !expandedBefore && state.isSidebarOpen) {
+        setFoldReason('expanded');
+        setSidebar(false);
+      } else if (!expanded && expandedBefore && folded.current === 'expanded') {
+        unfoldSidebar();
+      }
+    },
+    {
+      equalityFn: (left, right) => (
+        left[0] === right[0]
+        && left[1] === right[1]
+        && left[2] === right[2]
+        && left[3] === right[3]
+        && left[4] === right[4]
+      ),
+    },
+  );
   return () => {
     unsubscribe();
     setDisplaced(null);

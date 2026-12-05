@@ -4,6 +4,12 @@
 
 Electron owns native windows, privileged IPC, desktop host credentials, browser-panel sessions, SSH and tunnel lifecycle, the in-process Host Gateway's startup and shutdown, and the staged Bun Agent Service it supervises. Shared UI and runtime selection live in `packages/ui`; the server and relay tunnel client live in `packages/web`. Build and release rules live in [scripts/DOCUMENTATION.md](scripts/DOCUMENTATION.md); commands and platform setup live in [README.md](README.md).
 
+## Desktop IPC registry
+
+Every `desktop_*` command is declared once as a spec in `ipc-commands-shell.mjs` or `ipc-commands-host.mjs`: a zod `schema` for the args object plus a `remoteSafe` flag deciding whether a page served by another host may invoke it. The handler implementations live in `main.mjs` (`desktopCommandHandlers`), with the three context-panel commands delegated to `context-window-controller.mjs`. `createIpcRegistry` (`ipc-registry.mjs`) combines specs and handlers into the dispatch table: construction throws when the two key sets differ, so a command can never ship with a schema but no handler or the reverse. On each invoke the registry parses the args once through the schema and hands the parsed output to the handler; malformed arguments are rejected before the handler runs, and unknown commands throw `Unknown desktop command`. The registry derives the remote-safe set from the `remoteSafe` flags, and `remote-page-policy.mjs` enforces it at the IPC entry point.
+
+Adding a command means three edits: a spec entry in the matching `ipc-commands-*.mjs` file, a handler in `main.mjs`'s `desktopCommandHandlers`, and a coverage entry in `ipc-commands.test.mjs` (the table asserts the exact argument shapes shipped callers send; commands without a sender go on its explicit `noSender` list).
+
 ## Invariants
 
 - Settings mutations (`mutateSettingsRoot`, SSH instance writes) read `settings.json` fail-closed via `readJsonObjectForUpdate`: locked, half-written, or non-object files go through the Windows retry ladder and otherwise throw before writing. Display-only reads stay lenient.
@@ -43,14 +49,14 @@ Electron owns native windows, privileged IPC, desktop host credentials, browser-
 
 ### Privilege and host boundaries
 
-- Main enforces per-command local-sender gates; `COMMANDS_SAFE_FOR_REMOTE` exposes only permitted window/host-switching calls, keeping filesystem, process, dialog, clipboard selection, local runtime identity, and tunnel-listener commands local-only.
+- Main enforces per-command local-sender gates; the remote-safe set is derived from the `remoteSafe` flag of each command spec in `ipc-commands-shell.mjs`/`ipc-commands-host.mjs` through `createIpcRegistry` (`ipc-registry.mjs`), exposing only permitted window/host-switching calls and keeping filesystem, process, dialog, clipboard selection, local runtime identity, and tunnel-listener commands local-only.
 - Main and preload agree on exact local and HMR origins; local home paths stay hidden from remote pages. Remote host switchers may read the local origin, while credentials and machine info remain gated.
 - Packaged runtime values go only to an app window's top frame via checked IPC; shared scheme responses carry no credentials, and relative runtime API requests on `ohpichamber-ui://` fail closed.
 - Empty startup headers stay unexposed until resolved; boot outcomes stay writable via main-world init for later host navigation; safe-start state is read synchronously before layout scripts and is never consumed by the splash.
 - Persisted desktop identity deduplicates remote re-auth using the ordinary desktop client kind; only this machine's embedded server (including its LAN interfaces on its listening port) gets desktop-local privileges.
 - Host storage keeps both direct and relay transports; relay public keys are checked at storage time and one-time pairing grants are never persisted. Relay-capable windows bootstrap local UI and let the renderer pick transport.
 - Connect and extension-install links require explicit user consent (`https:` repo required for extensions); confirmed pairing/relay activation runs in the main renderer, consuming one-time secrets once without logging them.
-- Opening an SSH project in an editor reads the live window's host and live tunnel (not saved settings) and re-verifies the clicked runtime key before launch, refusing mismatches; it stays out of `COMMANDS_SAFE_FOR_REMOTE`.
+- Opening an SSH project in an editor reads the live window's host and live tunnel (not saved settings) and re-verifies the clicked runtime key before launch, refusing mismatches; its spec keeps `remoteSafe` off so remote pages cannot reach it.
 - Remote pages receive saved-host metadata stripped of tokens/headers; host updates look up credentials/destination by host ID from storage and preserve URL path prefixes.
 - Returning a remote-served page to Local reloads the Local UI in the main window (unawaited by the replaced page).
 - `desktop_open_external_url` is local-page-only (supporting `http:`, `https:`, allowed app schemes, and RFC 6068 `mailto:` via `isMailtoUrl`). Automatic `setWindowOpenHandler`/`will-navigate` guards (`window-navigation-guards.mjs`) open only normalized `http:`/`https:` URLs externally and block all other schemes; main routes configured hosts to host windows and same-instance session links in place, while Mini Chat keeps local origin and opens off-origin `http(s)` externally. Arbitrary FS reads additionally confine to home/temp dirs and reject known credential paths.

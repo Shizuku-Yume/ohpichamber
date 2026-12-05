@@ -104,14 +104,18 @@ async function readRepositoryRemoteUrls(directory: string, configArgs: string[])
   }));
 }
 
-export async function resolveWorktreeTopLevel(directory: string) {
+export type WorktreeTopLevel =
+  | { isRepository: true; root: string; prefix: string }
+  | { isRepository: false; root: null; prefix?: undefined };
+
+export async function resolveWorktreeTopLevel(directory: string): Promise<WorktreeTopLevel> {
   const result = await runGitCommand(directory, ['rev-parse', '--show-toplevel', '--show-prefix']);
-  if (!result.success) {
-    return { root: directory };
-  }
   const [rootLine = '', prefixLine = ''] = String(result.stdout || '').split('\n');
   const root = normalizePath(normalizeGitOutputPath(rootLine.trim()));
-  return { root: root || directory, prefix: prefixLine.trim().replace(/\/+$/, '') };
+  if (!result.success || !root) {
+    return { isRepository: false, root: null };
+  }
+  return { isRepository: true, root, prefix: prefixLine.trim().replace(/\/+$/, '') };
 }
 
 export async function getCommitSummaries<Shas>(directory: string, shas: Shas) {

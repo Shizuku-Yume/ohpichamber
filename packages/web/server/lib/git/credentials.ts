@@ -48,7 +48,7 @@ interface SshCandidate {
   approvedRoot: string;
   expiresAt: number;
 }
-interface DiscoveredSshCandidate {
+export interface DiscoveredSshCandidate {
   candidateId?: string;
   label: string;
   fingerprint?: string;
@@ -103,7 +103,7 @@ const copyVerifiedSnapshot = async (snapshot: SshKeySnapshot, destinationPath: s
     await destinationHandle.chmod(0o600);
     return destinationIdentity;
   } catch (error) {
-    await destinationHandle?.close().catch(() => {});
+    await destinationHandle?.close().catch(() => { });
     destinationHandle = null;
     if (destinationIdentity && !await removeOwnedFile(destinationPath, destinationIdentity, fsImpl)) {
       throw new Error('Managed SSH credential copy rollback failed');
@@ -111,8 +111,8 @@ const copyVerifiedSnapshot = async (snapshot: SshKeySnapshot, destinationPath: s
     throw error;
   } finally {
     privateKey?.fill(0);
-    await sourceHandle?.close().catch(() => {});
-    await destinationHandle?.close().catch(() => {});
+    await sourceHandle?.close().catch(() => { });
+    await destinationHandle?.close().catch(() => { });
   }
 };
 
@@ -154,8 +154,10 @@ export function createManagedSshInventory({
   };
   const inspectRecord = async (record: ManagedSshCredentialRecord, deadline = now() + 10_000) => {
     if (!SAFE_ID.test(record.id)) throw new Error('Managed SSH credential ID is invalid');
-    return { credentialId: createSshCredentialReference(record.id), label: 'SSH', fingerprint: record.fingerprint,
-      capability: await inspectManagedSshCredential(record, { snapshotRoot, fsImpl, executeFile, deadline, passphrases }) };
+    return {
+      credentialId: createSshCredentialReference(record.id), label: 'SSH', fingerprint: record.fingerprint,
+      capability: await inspectManagedSshCredential(record, { snapshotRoot, fsImpl, executeFile, deadline, passphrases })
+    };
   };
   const inventoryFromState = async ({ keys }: { keys: readonly ManagedSshCredentialRecord[] }) => {
     if (keys.length > 256) throw new Error('Managed SSH inventory exceeds the supported limit');

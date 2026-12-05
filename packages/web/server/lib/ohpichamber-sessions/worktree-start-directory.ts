@@ -6,7 +6,7 @@ export interface StartDirectoryResult {
 }
 
 interface StartDirectoryDependencies {
-  resolveWorktreeTopLevel: (directory: string) => Promise<{ prefix?: string }>;
+  resolveWorktreeTopLevel: (directory: string) => Promise<{ prefix?: string | undefined }>;
   validateWorktreeDirectory: (directory: string, worktreeRoot: string) => Promise<{ valid: boolean; insideWorktreeRoot: boolean }>;
   warn?: (message: string, cause: unknown) => void;
 }

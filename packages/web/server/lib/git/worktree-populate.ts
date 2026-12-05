@@ -5,6 +5,7 @@ import path from 'path';
 import { normalizeGitOutputPath } from './output-path.js';
 import { buildGitEnv, errorField, gitMutationTimeoutMs, runGitCommand, runGitCommandOrThrow } from './git-exec.js';
 import { normalizeDirectoryPath } from './mutation-queue.js';
+import { withGitRepositoryMutationQueue } from './repository-context.js';
 
 import type { GitCommandResult, PostCheckoutHookAction } from './service-contracts.js';
 import type { ContributorProvenance } from './contributor-provenance-storage.js';
@@ -120,44 +121,46 @@ export const populateWorktreeWithLockRecovery = async (directory: string) => {
   await ensureWorktreeLongpaths(directory);
   const command = await buildWorktreePopulateCommand(directory);
 
-  let result = await runGitCommand(directory, command.args, { env: command.env, timeoutMs: gitMutationTimeoutMs() });
-  if (result.success) {
-    return;
-  }
-  if (!isIndexLockError(result)) {
-    throw new Error(formatWorktreePopulateError(result.message));
-  }
+  await withGitRepositoryMutationQueue(directory, async () => {
+    let result = await runGitCommand(directory, command.args, { env: command.env, timeoutMs: gitMutationTimeoutMs() });
+    if (result.success) {
+      return;
+    }
+    if (!isIndexLockError(result)) {
+      throw new Error(formatWorktreePopulateError(result.message));
+    }
 
-  await wait(WORKTREE_INDEX_LOCK_RETRY_DELAY_MS);
-  result = await runGitCommand(directory, command.args, { env: command.env, timeoutMs: gitMutationTimeoutMs() });
-  if (result.success) {
-    return;
-  }
-  if (!isIndexLockError(result)) {
-    throw new Error(formatWorktreePopulateError(result.message));
-  }
+    await wait(WORKTREE_INDEX_LOCK_RETRY_DELAY_MS);
+    result = await runGitCommand(directory, command.args, { env: command.env, timeoutMs: gitMutationTimeoutMs() });
+    if (result.success) {
+      return;
+    }
+    if (!isIndexLockError(result)) {
+      throw new Error(formatWorktreePopulateError(result.message));
+    }
 
-  const lockPath = await getWorktreeIndexLockPath(directory);
-  const identity = lockPath ? await getFileIdentity(lockPath) : null;
-  await wait(WORKTREE_INDEX_LOCK_STALE_DELAY_MS);
+    const lockPath = await getWorktreeIndexLockPath(directory);
+    const identity = lockPath ? await getFileIdentity(lockPath) : null;
+    await wait(WORKTREE_INDEX_LOCK_STALE_DELAY_MS);
 
-  result = await runGitCommand(directory, command.args, { env: command.env, timeoutMs: gitMutationTimeoutMs() });
-  if (result.success) {
-    return;
-  }
-  if (!isIndexLockError(result) || !lockPath || !identity || await getFileIdentity(lockPath) !== identity) {
-    throw new Error(formatWorktreePopulateError(result.message));
-  }
+    result = await runGitCommand(directory, command.args, { env: command.env, timeoutMs: gitMutationTimeoutMs() });
+    if (result.success) {
+      return;
+    }
+    if (!isIndexLockError(result) || !lockPath || !identity || await getFileIdentity(lockPath) !== identity) {
+      throw new Error(formatWorktreePopulateError(result.message));
+    }
 
-  await fsp.unlink(lockPath).catch((error) => {
-    if (error?.code !== 'ENOENT') {
-      throw error;
+    await fsp.unlink(lockPath).catch((error) => {
+      if (error?.code !== 'ENOENT') {
+        throw error;
+      }
+    });
+    const finalResult = await runGitCommand(directory, command.args, { env: command.env, timeoutMs: gitMutationTimeoutMs() });
+    if (!finalResult.success) {
+      throw new Error(formatWorktreePopulateError(finalResult.message || 'Failed to populate worktree'));
     }
   });
-  const finalResult = await runGitCommand(directory, command.args, { env: command.env, timeoutMs: gitMutationTimeoutMs() });
-  if (!finalResult.success) {
-    throw new Error(formatWorktreePopulateError(finalResult.message || 'Failed to populate worktree'));
-  }
 };
 
 const inspectPostCheckoutHook = async (directory: string): Promise<PostCheckoutHookAction | null> => {

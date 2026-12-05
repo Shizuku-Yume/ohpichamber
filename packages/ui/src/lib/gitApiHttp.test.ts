@@ -27,7 +27,6 @@ import {
   getCommitFiles,
   getGitLog,
   getGitStatus,
-  getGitWorktreeBootstrapStatus,
   GitCommitExtrasError,
   gitRemoteListSchema,
   gitFetch,
@@ -36,7 +35,6 @@ import {
   planNetworkOperation,
   gitPush,
   listGitDirectories,
-  listGitWorktrees,
   merge,
   prefetchProjectStatuses,
   popGitStash,
@@ -51,6 +49,7 @@ import {
   unstageGitFile,
   unstageGitFiles,
 } from './gitApiHttp';
+import { getGitWorktreeBootstrapStatus, listGitWorktrees } from './api/git-worktrees';
 import { gitIdentitySummarySchema } from './api/git-identity';
 import { GitRepositoryUnreadableError } from './gitRepositoryUnreadable';
 import {

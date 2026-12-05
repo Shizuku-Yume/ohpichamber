@@ -4,7 +4,6 @@ import { isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { killProcessTree } from '../shared/kill-process-tree.js';
 import { constants as fsConstants } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
@@ -20,6 +19,10 @@ import { createLfsFileScanner, discoverLfs, scanLfsPushObjects, resolveLfsPushCo
 import { checkoutAuxiliaryOf, hydrationError, hydrationFailure, parseHydrationSubmodules, resolveHydrationSubmodule, withDerivedFromRemote } from './hydration-results.js';
 import { fingerprintRemoteUrl, redactRemoteUrl } from '../source-control/url-redaction.js';
 import { birthtimeHoldsStill } from './directory-birthtime.js';
+import { withGitRepositoryMutationQueue } from './repository-context.js';
+import { probePullRebaseConflict } from './network-rebase-probe.js';
+import { logNullConfigGitFailure } from './null-config-git-log.js';
+import { terminateProcessTree } from './trusted-directories.js';
 import type { ChildProcess } from 'node:child_process';
 import type { Stats } from 'node:fs';
 import type { BinaryLike } from 'node:crypto';
@@ -35,7 +38,7 @@ import type {
   LeasedTransportContext, LocalGitOptions, LstatSnapshot, NetworkOperationsOptions,
   PhaseControls, PhaseOptions, PostCheckoutHookAction,
   PublicFailure, RunOptions, RunResult, SourceRequest, SyncPlan, TransportContext,
-  TransportPlan, TrustedDirectoriesOptions,
+  TransportPlan,
 } from './network-execution-contracts.js';
 
 const occupied = <Value>(value: Value | undefined): Value => {
@@ -137,6 +140,7 @@ const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 const CLEANUP_TIMEOUT_MS = 5_000;
 const DEFAULT_OUTPUT_BYTES = 64 * 1024;
 const SSH_WRAPPER_PATH = fileURLToPath(new URL('./ssh-wrapper.js', import.meta.url));
+const shellQuote = (value: string) => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
 export const managedSshCommand = (privateKeyPath: string) =>
   `OHPICHAMBER_GIT_SSH_KEY=${shellQuote(privateKeyPath)} ${helperShellCommand(SSH_WRAPPER_PATH)}`;
@@ -238,7 +242,6 @@ const sameLstat = (stats: Stats, snapshot: LstatSnapshot) => stats
   && stats.size === snapshot.size
   && stats.mtimeMs === snapshot.mtimeMs
   && stats.ctimeMs === snapshot.ctimeMs;
-const shellQuote = (value: string) => `'${String(value).replace(/'/g, `'\\''`)}'`;
 const contentDigest = (value: BinaryLike) => crypto.createHash('sha256').update(value).digest('base64url');
 const publicTransportForContributor = () => ({
   mode: 'managed', verification: { status: 'verified', method: 'credential' },
@@ -261,63 +264,6 @@ const managedEnvironment = (source: NodeJS.ProcessEnv, platform: NodeJS.Platform
   return result;
 };
 
-const TRUSTED_DIRECTORIES_READ_TIMEOUT_MS = 5_000;
-const gitConfigValue = (value: string) => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-
-export const createTrustedDirectoriesConfig = ({
-  gitBinary = 'git',
-  inheritedEnv = process.env,
-  spawnImpl = spawn,
-  fsImpl = fs,
-  pathImpl = path,
-  tmpdir = os.tmpdir,
-}: TrustedDirectoriesOptions = {}) => {
-  let directory: string | null = null;
-  const readValues = () => new Promise<string[]>((resolve) => {
-    let child: ReturnType<typeof spawn> & { stdout: NonNullable<ChildProcess['stdout']> };
-    try {
-      child = spawnImpl(gitBinary, ['config', '--null', '--includes', '--get-all', 'safe.directory'], {
-        cwd: tmpdir(), env: { ...inheritedEnv }, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
-      });
-    } catch {
-      resolve([]);
-      return;
-    }
-    const chunks: Buffer[] = [];
-    const timer = setTimeout(() => child.kill(), TRUSTED_DIRECTORIES_READ_TIMEOUT_MS);
-    timer.unref?.();
-    child.stdout.on('data', (chunk) => chunks.push(chunk));
-    child.once('error', () => {
-      clearTimeout(timer);
-      resolve([]);
-    });
-    child.once('close', (code) => {
-      clearTimeout(timer);
-      resolve(code === 0 ? Buffer.concat(chunks).toString('utf8').split('\0').slice(0, -1) : []);
-    });
-  });
-  const write = async (content: string) => {
-    directory ??= await fsImpl.mkdtemp(pathImpl.join(tmpdir(), 'ohpichamber-git-trust-'));
-    const target = pathImpl.join(directory, 'config');
-    const temporary = `${target}.${crypto.randomUUID()}.tmp`;
-    await fsImpl.writeFile(temporary, content, { encoding: 'utf8', mode: 0o600 });
-    await fsImpl.rename(temporary, target);
-    return target;
-  };
-  return async () => {
-    const values = (await readValues()).filter((value) => !/[\r\n]/.test(value));
-    if (values.length === 0) return null;
-    const content = `[safe]\n${values.map((value) => `\tdirectory = ${gitConfigValue(value)}\n`).join('')}`;
-    try {
-      return await write(content);
-    } catch (cause) {
-      const error = errorFields(cause);
-      if (error?.code !== 'ENOENT') throw cause;
-      directory = null;
-      return write(content);
-    }
-  };
-};
 
 const HTTP_CONFIG_RESETS = new Map([
   ['proxy', ''],
@@ -352,18 +298,6 @@ const configResetValue = (key: string) => {
   return undefined;
 };
 
-const terminateProcessTree = (child: ChildProcess, { platform, spawnImpl, escalationMs }: {
-  platform: NodeJS.Platform; spawnImpl: typeof spawn; escalationMs: number;
-}) => {
-  void killProcessTree(child, {
-    platform,
-    spawnProcess: spawnImpl,
-    escalationMs,
-    skipIfExited: true,
-    unref: true,
-    bareTaskkill: true,
-  });
-};
 
 const appendBounded = (chunks: Buffer[], chunk: Buffer, state: { bytes: number }, limit: number) => {
   if (state.bytes >= limit) return;
@@ -467,6 +401,7 @@ export function createNetworkOperations({
   applyGitIdentity,
   bindClonedRepository,
   inspectMergeState,
+  mutationQueue,
   enumerateManagedConfigKeys,
   resolveChangeRequestSource,
   validateGitAuxiliaryContext,
@@ -487,6 +422,7 @@ export function createNetworkOperations({
     if (trusted) env.GIT_CONFIG_GLOBAL = trusted;
     return env;
   };
+  const withMutationQueue = mutationQueue ?? withGitRepositoryMutationQueue;
 
   const cancelChild = (child: ChildProcess) => terminateProcessTree(child, { platform, spawnImpl, escalationMs });
   const registryOptions = { cancelChild, store: operationStore };
@@ -994,6 +930,14 @@ export function createNetworkOperations({
       allowAfterCancellation: localRefCleanup,
     });
     if (result.code === 0 && !result.timedOut && (!result.cancelled || localRefCleanup)) return result;
+    logNullConfigGitFailure({
+      binary: gitBinary,
+      cwd: options.cwd ?? plan.directory,
+      args: [...occupied(context).configArgs, ...args],
+      env: occupied(context).env,
+      result,
+      secrets: occupied(context).secrets,
+    });
     const redactor = createGitRedactor({
       secrets: [occupied(context).secrets, plan.directory, plan.destination, plan.temporaryDirectory].flat().filter((value): value is string => Boolean(value)),
     });
@@ -1729,6 +1673,7 @@ export function createNetworkOperations({
       });
       const initialized = await run({ cwd: root, args: ['init', '--bare', '--template=', '.'], env, controls, deadline });
       if (initialized.code !== 0 || initialized.cancelled || initialized.timedOut) {
+        logNullConfigGitFailure({ binary: gitBinary, cwd: root, args: ['init', '--bare', '--template=', '.'], env, result: initialized });
         throw operationError('TRANSPORT_FAILED', 'LFS upload preparation failed', 500,
           { cancelled: initialized.cancelled, timedOut: initialized.timedOut });
       }
@@ -1841,19 +1786,21 @@ export function createNetworkOperations({
           ], context, deadline, { transfer: true });
           pushTransferred = true;
           await controls.markStepCompleted('transferred');
-          await recordRemoteTrackingRef(plan, controls, context, deadline,
-            plan.target.operation === 'delete-remote-branch' ? null : plan.sourceSha);
-          if (plan.target.configureUpstream) {
-            const localBranch = occupied(plan.target.sourceRef).slice('refs/heads/'.length);
-            const remoteBranch = occupied(plan.target.destinationRef).slice('refs/heads/'.length);
-            await commandResult(plan, controls, [
-              'config', `branch.${localBranch}.remote`, plan.target.remote.name,
-            ], context, deadline);
-            await commandResult(plan, controls, [
-              'config', `branch.${localBranch}.merge`, `refs/heads/${remoteBranch}`,
-            ], context, deadline);
-            await controls.markStepCompleted('updated-local-repository');
-          }
+          await withMutationQueue(plan.directory, async () => {
+            await recordRemoteTrackingRef(plan, controls, context, deadline,
+              plan.target.operation === 'delete-remote-branch' ? null : plan.sourceSha);
+            if (plan.target.configureUpstream) {
+              const localBranch = occupied(plan.target.sourceRef).slice('refs/heads/'.length);
+              const remoteBranch = occupied(plan.target.destinationRef).slice('refs/heads/'.length);
+              await commandResult(plan, controls, [
+                'config', `branch.${localBranch}.remote`, plan.target.remote.name,
+              ], context, deadline);
+              await commandResult(plan, controls, [
+                'config', `branch.${localBranch}.merge`, `refs/heads/${remoteBranch}`,
+              ], context, deadline);
+              await controls.markStepCompleted('updated-local-repository');
+            }
+          });
           result = { state: 'succeeded' };
         } else if (plan.target.operation === 'fetch' && plan.target.fetchScope === 'remote') {
           await commandResult(plan, controls, [
@@ -1884,12 +1831,14 @@ export function createNetworkOperations({
               () => resolveRefImpl(plan.directory, occupied(temporaryRef), { controls, deadline }), controls, deadline,
             )).trim();
             if (!SHA_PATTERN.test(fetchedSha)) throw operationError('STALE_CONFIG', 'Fetched ref is invalid', 409);
-            const trackingRef = await recordRemoteTrackingRef(plan, controls, integrationContext, deadline, fetchedSha, plan.target.sourceRef);
-            mergeStarted = true;
-            await controls.markIntegrationStarted();
-            await commandResult(plan, controls, pullRebaseArgs(fetchedSha, trackingRef), integrationContext, deadline);
-            mergeStarted = false;
-            await controls.markStepCompleted('updated-local-repository');
+            await withMutationQueue(plan.directory, async () => {
+              const trackingRef = await recordRemoteTrackingRef(plan, controls, integrationContext, deadline, fetchedSha, plan.target.sourceRef);
+              mergeStarted = true;
+              await controls.markIntegrationStarted();
+              await commandResult(plan, controls, pullRebaseArgs(fetchedSha, trackingRef), integrationContext, deadline);
+              mergeStarted = false;
+              await controls.markStepCompleted('updated-local-repository');
+            });
             result = { state: 'succeeded' };
             if (plan.transportMode !== 'system') {
               const hydrated = await hydrateIntegration(plan, controls, deadline);
@@ -1905,7 +1854,8 @@ export function createNetworkOperations({
         result = terminal('partial', 'TRANSPORT_FAILED', 'Push succeeded, but local upstream configuration failed');
       } else if (plan.target.operation === 'push' && plan.target.forceWithLease && isLeaseConflict(output)) {
         result = terminal('conflicted', 'CONFLICT', 'Push force lease no longer matches the remote ref');
-      } else if (plan.target.operation === 'pull' && /\bCONFLICT\b|automatic merge failed|unmerged files|could not apply/i.test(output)) {
+      } else if (plan.target.operation === 'pull' && mergeStarted
+        && await probePullRebaseConflict({ directory: plan.directory, error: cause, inheritedEnv, runGit: run }).catch(() => false)) {
         result = terminal('conflicted', 'CONFLICT', 'Pull left conflicts in the local repository; resolve them and continue the rebase');
       } else if (mergeStarted && (error.cancelled || error.timedOut || controls.isCancellationRequested())) {
         let mergeInProgress = false;
@@ -2014,12 +1964,14 @@ export function createNetworkOperations({
       const headBefore = String(await awaitPhase(
         () => resolveRefImpl(plan.directory, headPlan.target.destinationRef, { controls, deadline }), controls, deadline,
       )).trim().toLowerCase();
-      mergeStarted = true;
-      await controls.markIntegrationStarted();
-      const fetchedTrackingRef = fetchPlan.target.destinationRef.startsWith('refs/remotes/') ? fetchPlan.target.destinationRef : null;
-      await commandResult(fetchPlan, controls, pullRebaseArgs(fetchedSha, fetchedTrackingRef), integrationContext, deadline);
-      mergeStarted = false;
-      await controls.markStepCompleted('updated-local-repository');
+      await withMutationQueue(plan.directory, async () => {
+        mergeStarted = true;
+        await controls.markIntegrationStarted();
+        const fetchedTrackingRef = fetchPlan.target.destinationRef.startsWith('refs/remotes/') ? fetchPlan.target.destinationRef : null;
+        await commandResult(fetchPlan, controls, pullRebaseArgs(fetchedSha, fetchedTrackingRef), integrationContext, deadline);
+        mergeStarted = false;
+        await controls.markStepCompleted('updated-local-repository');
+      });
       const hydrated = await hydrateIntegration(fetchPlan, controls, deadline);
       hydration = hydrated.hydration;
       if (hydrated.state !== 'succeeded') {
@@ -2058,7 +2010,7 @@ export function createNetworkOperations({
       await commandResult(pushPlan, controls, [
         'push', ...lease, '--', pushPlan.rawEndpoint, `${pushSha}:${pushPlan.target.destinationRef}`,
       ], context, deadline, { transfer: true, transferRole: 'push' });
-      await recordRemoteTrackingRef(pushPlan, controls, context, deadline, pushSha);
+      await withMutationQueue(plan.directory, () => recordRemoteTrackingRef(pushPlan, controls, context, deadline, pushSha));
       if (await safeRevoke(context, plan.operationId)) {
         throw operationError('UNKNOWN', 'Git push credential cleanup failed', 500);
       }
@@ -2072,7 +2024,8 @@ export function createNetworkOperations({
       const redacted = leadWithRejection(createGitRedactor({
         secrets: [...(context?.secrets ?? []), plan.directory],
       }).error(cause));
-      if (activeStep === 'pull' && /\bCONFLICT\b|automatic merge failed|unmerged files|could not apply/i.test(output)) {
+      if (activeStep === 'pull' && mergeStarted
+        && await probePullRebaseConflict({ directory: plan.directory, error: cause, inheritedEnv, runGit: run }).catch(() => false)) {
         const publicFailure = publicError('CONFLICT', 'Sync pull left conflicts in the local repository; resolve them and continue the rebase');
         step('pull', 'conflicted', publicFailure);
         return completion('conflicted', publicFailure);

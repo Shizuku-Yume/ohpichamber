@@ -353,7 +353,7 @@ export interface OhPiChamberSessionServiceDependencies {
   readSettings?: () => Promise<SettingsDocument | null>;
   worktreeMove?: { [Key in keyof Omit<WorktreeMoverDependencies, 'resolveStartDirectory' | 'moveSession' | 'resolveWorktreeSetup'>]?: WorktreeMoverDependencies[Key] | undefined };
   createSessionWorktreeMover?: typeof createSessionWorktreeMover;
-  resolveWorktreeTopLevel?: (directory: string) => Promise<{ prefix?: string }>;
+  resolveWorktreeTopLevel?: (directory: string) => Promise<{ prefix?: string | undefined }>;
   validateWorktreeDirectory?: (
     directory: string,
     worktreeRoot: string,

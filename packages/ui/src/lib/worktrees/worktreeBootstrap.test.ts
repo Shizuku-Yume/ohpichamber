@@ -38,7 +38,7 @@ mock.module('@/contexts/runtimeAPIRegistry', () => ({
   }),
 }));
 
-mock.module('@/lib/gitApiHttp', () => ({
+mock.module('@/lib/api/git-worktrees', () => ({
   getGitWorktreeBootstrapStatus: (directory: string) => {
     bootstrapStatusCalls.push(directory);
     return getBootstrapStatus();

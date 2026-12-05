@@ -35,7 +35,7 @@ export type MagicPromptOwnerDependencies = {
   realpath: (value: string) => Promise<string>;
   listProjects: () => MagicPromptProject[] | Promise<MagicPromptProject[]>;
   resolvePrimaryWorktreeRoot: (directory: string) => Promise<{ root: string }>;
-  resolveWorktreeTopLevel: (directory: string) => Promise<{ root: string; prefix?: string }>;
+  resolveWorktreeTopLevel: (directory: string) => Promise<{ isRepository: true; root: string; prefix: string } | { isRepository: false; root: null; prefix?: undefined }>;
 };
 
 export type MagicPromptRuntime = ReturnType<typeof createMagicPromptRuntime>;
@@ -55,7 +55,7 @@ const isSharedConfigError = (value: unknown): value is { code: 'shared_config_in
   value !== null && typeof value === 'object' && 'code' in value && value.code === 'shared_config_invalid'
   && 'message' in value && isString(value.message);
 
-export class MagicPromptValidationError extends Error {}
+export class MagicPromptValidationError extends Error { }
 
 export class MagicPromptStorageError extends Error {
   code: string;
@@ -148,7 +148,7 @@ export const createMagicPromptOwnerResolver = ({ path: pathModule, realpath, lis
   const canonical = async (value: string) => {
     const resolved = pathModule.resolve(value);
     let existing = resolved;
-    for (;;) {
+    for (; ;) {
       const real = await realpath(existing).catch(() => null);
       if (real) return pathModule.join(real, pathModule.relative(existing, resolved));
       const parent = pathModule.dirname(existing);
@@ -164,11 +164,12 @@ export const createMagicPromptOwnerResolver = ({ path: pathModule, realpath, lis
 
   const direct = deepestHolding(target);
   const [checkout, primary] = await Promise.all([resolveWorktreeTopLevel(target), resolvePrimaryWorktreeRoot(target)]);
+  if (!checkout.isRepository) return direct;
   const checkoutRoot = pathModule.resolve(checkout.root);
   const primaryRoot = pathModule.resolve(primary.root);
   if (checkoutRoot === primaryRoot) return direct;
   if (direct && isInside(pathModule, checkoutRoot, direct.path)) return direct;
-  const inCheckout = checkout.prefix ?? pathModule.relative(checkoutRoot, target);
+  const inCheckout = checkout.prefix;
   return deepestHolding(pathModule.resolve(primaryRoot, inCheckout)) ?? direct;
 };
 
@@ -234,7 +235,7 @@ export const createMagicPromptRuntime = (dependencies: MagicPromptRuntimeDepende
       await fsPromises.writeFile(temporaryPath, JSON.stringify(document, null, 2), 'utf8');
       await fsPromises.rename(temporaryPath, filePath);
     } catch (error) {
-      await fsPromises.rm(temporaryPath, { force: true }).catch(() => {});
+      await fsPromises.rm(temporaryPath, { force: true }).catch(() => { });
       throw error;
     }
   };
@@ -252,7 +253,7 @@ export const createMagicPromptRuntime = (dependencies: MagicPromptRuntimeDepende
       return next;
     };
     const result = writeLock.then(run, run);
-    writeLock = result.catch(() => {});
+    writeLock = result.catch(() => { });
     return result;
   };
 

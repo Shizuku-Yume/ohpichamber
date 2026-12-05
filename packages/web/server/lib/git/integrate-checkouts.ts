@@ -184,9 +184,10 @@ interface IntegrateCheckoutDependencies {
   registry: WorktreeRegistry;
   getDataDir?: () => string;
   mutationTimeoutMs?: () => number;
+  withMutationQueue<Result>(directory: string, task: () => Promise<Result>): Promise<Result>;
 }
 
-export const createIntegrateCheckouts = ({ runGit, runGitOrThrow, publishChange, registry, getDataDir, mutationTimeoutMs }: IntegrateCheckoutDependencies): IntegrateCheckouts => {
+export const createIntegrateCheckouts = ({ runGit, runGitOrThrow, publishChange, registry, getDataDir, mutationTimeoutMs, withMutationQueue }: IntegrateCheckoutDependencies): IntegrateCheckouts => {
   const readGitDirectory = async (checkout: string) =>
     normalizeGitOutputPath((await runGitOrThrow(checkout, ['rev-parse', '--absolute-git-dir'], 'Failed to read the temporary checkout')).stdout.trim());
 
@@ -207,11 +208,11 @@ export const createIntegrateCheckouts = ({ runGit, runGitOrThrow, publishChange,
     const key = await comparablePath(tmpDir);
     creating.add(key);
     try {
-      await registry.add(repoRoot, ['worktree', 'add', '--detach', tmpDir, startSha], tmpDir, 'Failed to create temp worktree', mutationTimeoutMs ? { timeoutMs: mutationTimeoutMs() } : undefined);
+      await withMutationQueue(repoRoot, () => registry.add(repoRoot, ['worktree', 'add', '--detach', tmpDir, startSha], tmpDir, 'Failed to create temp worktree', mutationTimeoutMs ? { timeoutMs: mutationTimeoutMs() } : undefined));
       await writeRecord(await readGitDirectory(tmpDir), { version: 1, phase: 'picking', pid: process.pid, host: os.hostname(), at: Date.now() });
       return tmpDir;
     } catch (error) {
-      if (await isEnumerable(repoRoot)) await runGit(repoRoot, ['worktree', 'remove', '--force', tmpDir]);
+      if (await isEnumerable(repoRoot)) await withMutationQueue(repoRoot, () => runGit(repoRoot, ['worktree', 'remove', '--force', tmpDir]));
       await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
       throw error;
     } finally {
@@ -240,7 +241,7 @@ export const createIntegrateCheckouts = ({ runGit, runGitOrThrow, publishChange,
   const remove = async (repoRoot: string, tmpDir: string) => {
     if (!await isEnumerable(repoRoot)) return false;
     const gitDirectory = await readGitDirectory(tmpDir).catch(() => null);
-    const removed = await runGit(repoRoot, ['worktree', 'remove', '--force', tmpDir]);
+    const removed = await withMutationQueue(repoRoot, () => runGit(repoRoot, ['worktree', 'remove', '--force', tmpDir]));
     const offline = !removed.success && await unreachableReason(tmpDir, repoRoot) !== undefined;
     if (!removed.success && gitDirectory && !offline) {
       await fs.rm(path.join(gitDirectory, MARKER_FILE), { force: true });

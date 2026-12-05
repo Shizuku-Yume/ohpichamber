@@ -43,7 +43,6 @@ import type * as nodeChildProcess from 'node:child_process';
 import type * as nodeFsPromises from 'node:fs/promises';
 import type * as nodeOs from 'node:os';
 import type * as nodePath from 'node:path';
-import { z } from 'zod';
 import type { Application } from '../shared/http-contracts.js';
 import { isString } from '../shared/object-guards.js';
 import type * as quotaIndex from '../quota/index.js';
@@ -96,13 +95,12 @@ import { registerPrWatchRoutes } from '../pr-watch/runtime.js';
 import { registerExtensionWaitsRoutes } from '../extension-waits/runtime.js';
 import { registerReceivedPageRoutes, registerSharePageRoutes } from '../share-pages/routes.js';
 import { registerProviderLogoRoutes } from '../appearance/provider-logo-routes.js';
-import { createSshPassphraseStore } from '../git/ssh-passphrases.js';
+import { createManagedSshRuntime } from '../git/ssh-inventory-runtime.js';
 import { setHostCallbackRoute } from '../guests/host-callback.js';
 import { createGitCredentialResolver, createHttpsCredentialReference, parseGitCredentialReference } from '../git/credential-resolver.js';
 import { createGitRepositoryCredentialRuntime } from '../git/repository-credential-runtime.js';
-import { managedSshCommand, createNetworkOperations, createTrustedDirectoriesConfig } from '../git/network-operations.js';
-import { createManagedSshCredentialStore } from '../git/ssh-credential-storage.js';
-import { createManagedSshInventory } from '../git/credentials.js';
+import { managedSshCommand, createNetworkOperations } from '../git/network-operations.js';
+import { createTrustedDirectoriesConfig } from '../git/trusted-directories.js';
 import { createContributorProvenanceStore } from '../git/contributor-provenance-storage.js';
 import { createGitNetworkOperationStore } from '../git/network-operation-storage.js';
 import { createWithPlannedRemote, hydrateFollowingPlannedRemotes } from '../git/planned-remotes.js';
@@ -213,18 +211,6 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   sessionFoldersStore?: Parameters<typeof registerSessionFoldersRoutes>[1]['sessionFoldersStore'];
 }
 
-const fileCodeSchema = z.object({ code: z.string() });
-const passphraseEntrySchema = z.object({
-  id: z.string(),
-  integrationID: z.string(),
-  value: z.object({
-    type: z.string(),
-    key: z.string().optional(),
-  }),
-});
-type SshPassphraseSource = Parameters<typeof createSshPassphraseStore>[0];
-type PassphraseEntry = Parameters<SshPassphraseSource['create']>[0];
-type ListedPassphraseEntry = z.infer<typeof passphraseEntrySchema>;
 type WalkthroughModule = Awaited<ReturnType<Parameters<typeof registerWalkthroughRoutes>[1]['getWalkthroughService']>>;
 export const createFeatureRoutesRuntime = () => {
   let skillRepositoryDependencies: SkillRepositoryDependencies | null = null;
@@ -533,63 +519,11 @@ export const createFeatureRoutesRuntime = () => {
       filePath: path.join(ohpichamberDataDir, 'source-control-audit.json'),
       fsImpl: fsPromises,
     });
-    const sshCredentialStore = createManagedSshCredentialStore({
-      filePath: path.join(ohpichamberDataDir, 'git-ssh-credentials.json'),
-      fsImpl: fsPromises,
-    });
-    const sshPassphraseSource: SshPassphraseSource = {
-      list: async (): Promise<ListedPassphraseEntry[]> => {
-        try {
-          const raw = await fsPromises.readFile(path.join(ohpichamberDataDir, 'git-ssh-passphrases.json'), 'utf8');
-          const parsed = z.array(passphraseEntrySchema).safeParse(JSON.parse(raw));
-          return parsed.success ? parsed.data : [];
-        } catch (err) {
-          if (fileCodeSchema.safeParse(err).data?.code === 'ENOENT') return [];
-          throw err;
-        }
-      },
-      create: async (entry: PassphraseEntry) => {
-        const p = path.join(ohpichamberDataDir, 'git-ssh-passphrases.json');
-        let list: ListedPassphraseEntry[] = [];
-        try {
-          const raw = await fsPromises.readFile(p, 'utf8');
-          const parsed = z.array(passphraseEntrySchema).safeParse(JSON.parse(raw));
-          if (parsed.success) list = parsed.data;
-        } catch (err) {
-          if (fileCodeSchema.safeParse(err).data?.code !== 'ENOENT') throw err;
-        }
-        const idx = list.findIndex((e) => e.id === entry.id);
-        if (idx >= 0) list[idx] = entry;
-        else list.push(entry);
-        const tmp = `${p}.${process.pid}.${Date.now()}.tmp`;
-        await fsPromises.writeFile(tmp, JSON.stringify(list, null, 2), { mode: 0o600 });
-        await fsPromises.rename(tmp, p);
-      },
-      remove: async (id: string) => {
-        const p = path.join(ohpichamberDataDir, 'git-ssh-passphrases.json');
-        let list: ListedPassphraseEntry[] = [];
-        try {
-          const raw = await fsPromises.readFile(p, 'utf8');
-          const parsed = z.array(passphraseEntrySchema).safeParse(JSON.parse(raw));
-          if (parsed.success) list = parsed.data;
-        } catch (err) {
-          if (fileCodeSchema.safeParse(err).data?.code !== 'ENOENT') throw err;
-        }
-        list = list.filter((e) => e.id !== id);
-        const tmp = `${p}.${process.pid}.${Date.now()}.tmp`;
-        await fsPromises.writeFile(tmp, JSON.stringify(list, null, 2), { mode: 0o600 });
-        await fsPromises.rename(tmp, p);
-      },
-    };
-    const sshPassphrases = createSshPassphraseStore(sshPassphraseSource);
-    const managedSshInventory = createManagedSshInventory({
-      passphrases: sshPassphrases,
+    const {
       store: sshCredentialStore,
-      snapshotRoot: path.join(ohpichamberDataDir, 'git-ssh-operation-keys'),
-      discoveryRoot: path.join(os.homedir(), '.ssh'),
-      managedKeyRoot: path.join(ohpichamberDataDir, 'git-ssh-private-keys'),
-      fsImpl: fsPromises,
-    });
+      passphrases: sshPassphrases,
+      inventory: managedSshInventory,
+    } = createManagedSshRuntime({ dataDir: ohpichamberDataDir, fsImpl: fsPromises, osImpl: os, pathImpl: path });
     const syncRepositoryTransport: NonNullable<SourceControlRouteOptions['onRepositoryTransportChanged']> = async (directory, read) => {
       if (!isString(directory) || !directory.trim() || !gitRepositoryCredentialRuntime) return;
       const grants = (read?.binding?.remotes ?? []).filter((grant) => grant.readiness === 'ready' && grant.mode === 'managed' && grant.credentialId);

@@ -1,5 +1,6 @@
 
 import * as gitHttp from './gitApiHttp';
+import * as gitWorktrees from './api/git-worktrees';
 import type { CompletionResult, HostGitWorktreeInfo } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { mapWithConcurrency } from './concurrency';
@@ -67,7 +68,7 @@ export async function getGitStatus(directory: string, options?: { mode?: 'light'
 }
 
 export async function resolveGitPrimaryRoot(directory: string): Promise<string> {
-  const result = await gitHttp.resolveGitPrimaryRoot(directory);
+  const result = await gitWorktrees.resolveGitPrimaryRoot(directory);
   return result.root;
 }
 
@@ -474,7 +475,7 @@ async function listGitWorktrees(directory: string): Promise<HostGitWorktreeInfo[
     return runtime.worktree.list(directory);
   }
   if (runtime) return runtime.listGitWorktrees(directory);
-  return gitHttp.listGitWorktrees(directory);
+  return gitWorktrees.listGitWorktrees(directory);
 }
 
 async function validateGitWorktree(
@@ -488,7 +489,7 @@ async function validateGitWorktree(
   if (runtime?.validateGitWorktree) {
     return runtime.validateGitWorktree(directory, payload);
   }
-  return gitHttp.validateGitWorktree(directory, payload);
+  return gitWorktrees.validateGitWorktree(directory, payload);
 }
 
 export async function getGitWorktreeBootstrapStatus(
@@ -501,7 +502,7 @@ export async function getGitWorktreeBootstrapStatus(
   if (runtime?.getGitWorktreeBootstrapStatus) {
     return runtime.getGitWorktreeBootstrapStatus(directory);
   }
-  return gitHttp.getGitWorktreeBootstrapStatus(directory);
+  return gitWorktrees.getGitWorktreeBootstrapStatus(directory);
 }
 
 async function createGitWorktree(
@@ -515,7 +516,7 @@ async function createGitWorktree(
   if (runtime?.createGitWorktree) {
     return runtime.createGitWorktree(directory, payload);
   }
-  return gitHttp.createGitWorktree(directory, payload);
+  return gitWorktrees.createGitWorktree(directory, payload);
 }
 
 async function deleteGitWorktree(
@@ -529,7 +530,7 @@ async function deleteGitWorktree(
   if (runtime?.deleteGitWorktree) {
     return runtime.deleteGitWorktree(directory, payload);
   }
-  return gitHttp.deleteGitWorktree(directory, payload);
+  return gitWorktrees.deleteGitWorktree(directory, payload);
 }
 
 async function teardownGitWorktree(
@@ -543,7 +544,7 @@ async function teardownGitWorktree(
   if (runtime?.teardownGitWorktree) {
     return runtime.teardownGitWorktree(directory, payload);
   }
-  return gitHttp.teardownGitWorktree(directory, payload);
+  return gitWorktrees.teardownGitWorktree(directory, payload);
 }
 
 export async function setGitWorktreeTitle(
@@ -555,7 +556,7 @@ export async function setGitWorktreeTitle(
     return runtime.worktree.setTitle(directory, title);
   }
   if (runtime) throw new Error('Renaming a worktree task is not available here');
-  return gitHttp.setGitWorktreeTitle(directory, title);
+  return gitWorktrees.setGitWorktreeTitle(directory, title);
 }
 
 export async function snapshotGitWorktree(
@@ -566,7 +567,7 @@ export async function snapshotGitWorktree(
   if (runtime?.worktree?.snapshot) {
     return runtime.worktree.snapshot(directory, payload);
   }
-  return gitHttp.snapshotGitWorktree(directory, payload);
+  return gitWorktrees.snapshotGitWorktree(directory, payload);
 }
 
 export const canArchiveWorktrees = (): boolean => {
@@ -578,10 +579,10 @@ const runtimeWorktreeArchives = () => {
   const runtime = getRuntimeGit();
   if (!runtime) {
     return {
-      archive: gitHttp.archiveGitWorktree,
-      listArchives: gitHttp.listGitWorktreeArchives,
-      restoreArchive: gitHttp.restoreGitWorktreeArchive,
-      deleteArchive: gitHttp.deleteGitWorktreeArchive,
+      archive: gitWorktrees.archiveGitWorktree,
+      listArchives: gitWorktrees.listGitWorktreeArchives,
+      restoreArchive: gitWorktrees.restoreGitWorktreeArchive,
+      deleteArchive: gitWorktrees.deleteGitWorktreeArchive,
     };
   }
   const { archive, listArchives, restoreArchive, deleteArchive } = runtime.worktree ?? {};

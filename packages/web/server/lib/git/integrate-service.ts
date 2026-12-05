@@ -2,6 +2,7 @@ import path from 'path';
 
 import { directoryExists, assertRepositoryReachable } from './reachable-disk.js';
 import { normalizeDirectoryPath } from './mutation-queue.js';
+import { withGitRepositoryMutationQueue } from './repository-context.js';
 import { createIntegration, normalizeIntegrateBranch } from './integrate.js';
 import { createIntegrateCheckouts } from './integrate-checkouts.js';
 import { createIntegratePublisher } from './integrate-publish.js';
@@ -42,13 +43,13 @@ const ensureLocalIntegrateBranch = async (repoRoot: string, candidate: string) =
     const parts = remoteRef.split('/');
     const remote = normalizeIntegrateBranch(parts[0] || 'origin', 'remote');
     const name = normalizeIntegrateBranch(parts.slice(1).join('/'), 'branch');
-    await runGitCommandOrThrow(repoRoot, ['branch', '--track', name, `${remote}/${name}`], 'Failed to track remote branch');
+    await withGitRepositoryMutationQueue(repoRoot, () => runGitCommandOrThrow(repoRoot, ['branch', '--track', name, `${remote}/${name}`], 'Failed to track remote branch'));
     return name;
   }
 
   const remoteCheck = await runGitCommand(repoRoot, ['show-ref', '--verify', '--quiet', `refs/remotes/origin/${raw}`]);
   if (remoteCheck.success) {
-    await runGitCommandOrThrow(repoRoot, ['branch', '--track', raw, `origin/${raw}`], 'Failed to track remote branch');
+    await withGitRepositoryMutationQueue(repoRoot, () => runGitCommandOrThrow(repoRoot, ['branch', '--track', raw, `origin/${raw}`], 'Failed to track remote branch'));
     return raw;
   }
 
@@ -85,12 +86,14 @@ const integrateCheckouts = createIntegrateCheckouts({
   registry: worktreeRegistry,
   getDataDir: getOhPiChamberDataPath,
   mutationTimeoutMs: gitMutationTimeoutMs,
+  withMutationQueue: withGitRepositoryMutationQueue,
 });
 
 const integratePublisher = createIntegratePublisher({
   runGit: (cwd, args) => runGitCommand(cwd, args),
   listWorktrees: (repoRoot) => listWorktreeEntries(repoRoot),
   pathExists: directoryExists,
+  withMutationQueue: withGitRepositoryMutationQueue,
 });
 
 export async function getIntegrateConflictDetails<Path>(tmpDir: Path) {
@@ -126,6 +129,7 @@ export const integration = createIntegration({
   checkouts: integrateCheckouts,
   readDetails: getIntegrateConflictDetails,
   normalizePath: normalizeIntegratePath,
+  mutationQueue: { withMutationQueue: withGitRepositoryMutationQueue },
 });
 
 export const { integrateWorktreeCommits, abortIntegrate, continueIntegrate, listIntegrateConflicts } = integration;

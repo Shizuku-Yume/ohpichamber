@@ -6,7 +6,7 @@ import path from 'path';
 import * as fsPromises from 'fs/promises';
 import { execFileSync } from 'child_process';
 
-import { resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel } from '../git/service.js';
+import { resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel } from '../git/repository-reads.js';
 import { registerCommonRequestMiddleware } from '../server-frame/core-routes.js';
 import { createProjectConfigRuntime } from '../projects/project-config.js';
 import { registerMagicPromptRoutes } from './routes.js';

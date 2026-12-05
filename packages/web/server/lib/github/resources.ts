@@ -71,7 +71,7 @@ export interface GitHubResourceModules {
   checks: typeof import('./checks-summary.js');
   repo: typeof import('./repo/index.js');
   forks: typeof import('./repo/fork-detection.js');
-  git: typeof import('../git/index.js');
+  git: typeof import('../git/branches.js');
 }
 export interface GitHubResourceOptions {
   load: () => Promise<GitHubResourceModules>;

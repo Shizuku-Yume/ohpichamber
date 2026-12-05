@@ -2335,7 +2335,7 @@ describe('canonical GitHub mutations', () => {
     const [octokit, summaries, rateLimit, patch, prStatus, checks, repo, forks, git] = await Promise.all([
       import('../github/octokit.js'), import('../github/pr-summaries.js'), import('../github/rate-limit.js'),
       import('../github/change-request-patch.js'), import('../github/pr-status.js'), import('../github/checks-summary.js'),
-      import('../github/repo/index.js'), import('../github/repo/fork-detection.js'), import('../git/index.js'),
+      import('../github/repo/index.js'), import('../github/repo/fork-detection.js'), import('../git/branches.js'),
     ]);
     const invalidateRepoPullsCache = vi.fn(() => { throw new Error('cache module failed'); });
     const modules = async () => ({

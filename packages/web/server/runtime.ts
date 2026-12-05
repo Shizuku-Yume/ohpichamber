@@ -132,7 +132,10 @@ import { worktreeSetupOf } from './lib/projects/worktree-setup.js';
 import { ensureChatsDir, migrateLegacyUserDirs } from './lib/data-dir-migration.js';
 import { createProjectContextRuntime } from './lib/project-context/runtime.js';
 import { resolveProjectContextId } from './lib/projects/project-context-id.js';
-import { configureGitEnvironment, configureProjectWorktreeDirectory, resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel, validateWorktreeDirectory, getWorktrees, isWorktreeDirectoryPinned } from './lib/git/service.js';
+import { resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel } from './lib/git/repository-reads.js';
+import { validateWorktreeDirectory, getWorktrees } from './lib/git/worktree-observation.js';
+import { isWorktreeDirectoryPinned } from './lib/git/worktree-metadata.js';
+import { configureGitEnvironment, configureProjectWorktreeDirectory } from './lib/git/git-exec.js';
 import { createEnvironmentStore } from './lib/environment/store.js';
 import { createEnvironmentRuntime } from './lib/environment/runtime.js';
 import { createWorktreeBootstrapStore } from './lib/git/worktree-bootstrap-storage.js';
@@ -878,8 +881,6 @@ configureAgentService(hostAgentRuntime.service, {
  resolveWorkspaceScope: hostAgentRuntime.resolveWorkspaceScope,
 });
 
-
-
 const notificationTemplateRuntime = createNotificationTemplateRuntime({
  sessionService: ohPiChamberSessionService,
  resolveSessionScope: hostAgentRuntime.resolveSessionScope,
@@ -1180,8 +1181,6 @@ const hostEventPipeline = createHostEventPipeline({
  notificationTriggerRuntime,
 });
 globalMessageStreamHub.subscribeEvent(hostEventPipeline.processCanonicalEvent);
-
-
 
 const serverUtilsRuntime = createServerUtilsRuntime({
  os,

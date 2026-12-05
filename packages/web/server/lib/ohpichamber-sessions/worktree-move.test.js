@@ -4,16 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  createWorktree,
-  getPathsWithoutChanges,
-  listStashes,
-  removeWorktree,
-  stashApply,
-  stashDrop,
-  stashPush,
-  waitForActiveWorktreeBootstrap,
-} from '../git/service.js';
+import { createWorktree } from '../git/worktree-create.js';
+import { removeWorktree } from '../git/worktree-removal.js';
+import { getPathsWithoutChanges } from '../git/status.js';
+import { listStashes, stashApply, stashDrop, stashPush } from '../git/stash.js';
+import { waitForActiveWorktreeBootstrap } from '../git/worktree-bootstrap-state.js';
 import { createSessionWorktreeMover } from './worktree-move.js';
 
 const ROOT = '/repo/app';

@@ -39,45 +39,10 @@ const gitLibraries = {
   inspectContributorCheckoutActions: vi.fn(),
 };
 
-vi.mock('./index.js', () => ({
-  getPathDiff: gitLibraries.getPathDiff,
-  getPathDiffs: gitLibraries.getPathDiffs,
-  getFileDiff: gitLibraries.getFileDiff,
-  getLog: gitLibraries.getLog,
-  stageFiles: gitLibraries.stageFiles,
-  unstageFiles: gitLibraries.unstageFiles,
-  isGitRepository: gitLibraries.isGitRepository,
-  initializeRepository: gitLibraries.initializeRepository,
-  getStatus: gitLibraries.getStatus,
-  createWorktree: gitLibraries.createWorktree,
-  seedBranchTaskTitle: gitLibraries.seedBranchTaskTitle,
-  setWorktreeTaskTitle: gitLibraries.setWorktreeTaskTitle,
-  markGeneratedBranchName: gitLibraries.markGeneratedBranchName,
-  validateWorktreeCreate: gitLibraries.validateWorktreeCreate,
-  getWorktrees: gitLibraries.getWorktrees,
-  resolvePrimaryWorktreeRoot: gitLibraries.resolvePrimaryWorktreeRoot,
-  getGlobalIdentity: gitLibraries.getGlobalIdentity,
-  getCurrentIdentity: gitLibraries.getCurrentIdentity,
-  getRemoteUrl: gitLibraries.getRemoteUrl,
-  getRemotes: gitLibraries.getRemotes,
-  getRepositoryRemoteUrls: gitLibraries.getRepositoryRemoteUrls,
-  getProfiles: gitLibraries.getProfiles,
-  createProfile: gitLibraries.createProfile,
-  updateProfile: gitLibraries.updateProfile,
-  getProfile: gitLibraries.getProfile,
-  setLocalIdentity: gitLibraries.setLocalIdentity,
-  clearLocalIdentity: gitLibraries.clearLocalIdentity,
-  observeWorktreeTopology: gitLibraries.observeWorktreeTopology,
-  subscribeWorktreeTopologyChanges: gitLibraries.subscribeWorktreeTopologyChanges,
-  removeWorktree: gitLibraries.removeWorktree,
-  teardownWorktree: gitLibraries.teardownWorktree,
-  archiveWorktree: gitLibraries.archiveWorktree,
-  listWorktreeArchives: gitLibraries.listWorktreeArchives,
-  deleteWorktreeArchive: gitLibraries.deleteWorktreeArchive,
-  inspectContributorCheckoutActions: gitLibraries.inspectContributorCheckoutActions,
-}));
 
-const { registerGitRoutes } = await import('./routes.js');
+const { registerGitRoutes: registerGitRoutesWithDependencies } = await import('./routes.js');
+
+const registerGitRoutes = (app, options = {}) => registerGitRoutesWithDependencies(app, { gitLibraries, ...options });
 
 const createRouteRegistry = () => {
   const routes = new Map();

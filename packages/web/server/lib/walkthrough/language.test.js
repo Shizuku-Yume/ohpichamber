@@ -6,25 +6,30 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 const TEMP_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'walkthrough-language-'));
 process.env.OHPICHAMBER_DATA_DIR = TEMP_DATA_DIR;
 
-vi.mock('../git/service.js', () => ({
-  getRepositoryRoot: vi.fn(async () => '/repo'),
-  isOutsideGitRepository: vi.fn(async () => false),
-  getDiff: vi.fn(),
-  getRangeDiff: vi.fn(),
-  getUntrackedDiffs: vi.fn(async () => []),
-  listUntrackedPaths: vi.fn(async () => []),
-}));
-vi.mock('../small-model/index.js', () => ({
-  describeSmallModel: vi.fn(),
-  generateSmallModelText: vi.fn(),
-}));
-
 const { normalizeLanguage, languageName } = await import('./languages.js');
 const { buildPrompt } = await import('./prompt.js');
 const { buildCacheKey } = await import('./store.js');
 const { generateWalkthrough, getWalkthrough } = await import('./index.js');
-const { describeSmallModel, generateSmallModelText } = await import('../small-model/index.js');
-const { getDiff } = await import('../git/service.js');
+
+const getRepositoryRoot = vi.fn(async () => '/repo');
+const isOutsideGitRepository = vi.fn(async () => false);
+const getDiff = vi.fn();
+const getUntrackedDiffs = vi.fn(async () => []);
+const listUntrackedPaths = vi.fn(async () => []);
+const getRangeDiff = vi.fn();
+const describeSmallModel = vi.fn();
+const generateSmallModelText = vi.fn();
+
+const deps = {
+  getRepositoryRoot,
+  isOutsideGitRepository,
+  getDiff,
+  getUntrackedDiffs,
+  listUntrackedPaths,
+  getRangeDiff,
+  describeSmallModel,
+  generateSmallModelText,
+};
 
 const SOURCE = { kind: 'working-tree', scope: 'all' };
 
@@ -150,17 +155,17 @@ describe('generating in a language', () => {
   });
 
   it('sends the instruction and records the language with the result', async () => {
-    const result = await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' });
+    const result = await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
 
     expect(generateSmallModelText.mock.calls[0][0].system).toMatch(/Write all prose in Ukrainian/);
     expect(result.language).toBe('uk');
   });
 
   it('does not serve one language from the other language cache entry', async () => {
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
     generateSmallModelText.mockClear();
 
-    const english = await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'en' });
+    const english = await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'en' }, deps);
 
     expect(english.fromCache).toBeFalsy();
     expect(generateSmallModelText).toHaveBeenCalledTimes(1);
@@ -170,11 +175,11 @@ describe('generating in a language', () => {
   // Switching away and back must not cost a second generation: the earlier
   // walkthrough is still addressed by its own key.
   it('returns the earlier language from cache when it is asked for again', async () => {
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' });
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'en' });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'en' }, deps);
     generateSmallModelText.mockClear();
 
-    const back = await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' });
+    const back = await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
 
     expect(back.fromCache).toBe(true);
     expect(back.language).toBe('uk');
@@ -186,11 +191,11 @@ describe('generating in a language', () => {
   // left the panel showing English while the picker said Ukrainian — with the
   // Ukrainian walkthrough sitting unused in the cache.
   it('reads back the walkthrough written in the language being asked for', async () => {
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' });
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'en' });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'en' }, deps);
     generateSmallModelText.mockClear();
 
-    const ukrainian = await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' });
+    const ukrainian = await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
 
     expect(ukrainian.language).toBe('uk');
     expect(ukrainian.walkthrough).toBeTruthy();
@@ -198,29 +203,29 @@ describe('generating in a language', () => {
   });
 
   it('switches back and forth without generating anything', async () => {
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' });
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'ja' });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'ja' }, deps);
     generateSmallModelText.mockClear();
 
-    expect((await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' })).language).toBe('uk');
-    expect((await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'ja' })).language).toBe('ja');
-    expect((await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' })).language).toBe('uk');
+    expect((await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps)).language).toBe('uk');
+    expect((await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'ja' }, deps)).language).toBe('ja');
+    expect((await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps)).language).toBe('uk');
     expect(generateSmallModelText).not.toHaveBeenCalled();
   });
 
   // Falling back is still right: an English review beats an empty panel, and
   // the response says which language it is in so the panel can be honest.
   it('falls back to the last walkthrough when none exists in that language', async () => {
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'en' });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'en' }, deps);
 
-    const korean = await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'ko' });
+    const korean = await getWalkthrough({ directory: '/repo', source: SOURCE, language: 'ko' }, deps);
 
     expect(korean.walkthrough).toBeTruthy();
     expect(korean.language).toBe('en');
   });
 
   it('treats an unknown language as English rather than failing the request', async () => {
-    const result = await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'kl' });
+    const result = await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'kl' }, deps);
 
     expect(result.language).toBe('en');
     expect(generateSmallModelText.mock.calls[0][0].system).not.toMatch(/Write all prose/);

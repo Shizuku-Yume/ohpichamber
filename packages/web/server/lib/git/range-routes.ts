@@ -2,12 +2,11 @@ import { z } from 'zod';
 import { parseBody, parseQuery, problem } from '../shared/http-problem.js';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { createBindingService } from '../source-control/binding-service.js';
-import type * as gitIndex from './index.js';
 import type { createNetworkOperations } from './network-operations.js';
 import type { RemoteBranchFetcher } from './refresh-remote-ref.js';
 import { redactGitText } from './redaction.js';
-
-type GitLibraries = typeof gitIndex;
+import { getBranchBase } from './branch-base.js';
+import { getRangeDiff, getRangeFiles, getRangeFileVersions, refreshRemoteRef } from './diff-range.js';
 
 export interface GitRangeRouteDependencies {
   networkOperations?: ReturnType<typeof createNetworkOperations> | undefined;
@@ -100,7 +99,6 @@ const failOperation = <Cause>(res: Response, logMessage: string, detail: string,
 
 export function registerGitRangeRoutes(
   app: Application,
-  getGitLibraries: () => Promise<GitLibraries>,
   dependencies: GitRangeRouteDependencies = {},
 ): void {
   const fetchBranch = createBoundRemoteBranchFetcher(dependencies);
@@ -109,7 +107,6 @@ export function registerGitRangeRoutes(
     const query = parseQuery(rangeDiffQuerySchema, req, res);
     if (!query) return;
     try {
-      const { getRangeDiff } = await getGitLibraries();
       const diff = await getRangeDiff(query.directory, {
         base: query.base,
         head: query.head,
@@ -128,7 +125,6 @@ export function registerGitRangeRoutes(
     const query = parseQuery(rangeFileVersionsQuerySchema, req, res);
     if (!query) return;
     try {
-      const { getRangeFileVersions } = await getGitLibraries();
       res.json(await getRangeFileVersions(query.directory, {
         base: query.base,
         head: query.head,
@@ -145,7 +141,6 @@ export function registerGitRangeRoutes(
     const query = parseQuery(branchBaseQuerySchema, req, res);
     if (!query) return;
     try {
-      const { getBranchBase } = await getGitLibraries();
       res.json(await getBranchBase(query.directory, query.branch));
     } catch (error) {
       failOperation(res, 'Failed to get branch base', 'The branch base could not be read.', error, query.directory);
@@ -156,7 +151,6 @@ export function registerGitRangeRoutes(
     const query = parseQuery(rangeFilesQuerySchema, req, res);
     if (!query) return;
     try {
-      const { getRangeFiles } = await getGitLibraries();
       const files = await getRangeFiles(query.directory, {
         base: query.base,
         head: query.head,
@@ -174,7 +168,6 @@ export function registerGitRangeRoutes(
     const body = parseBody(refreshRemoteRefBodySchema, req, res);
     if (!body) return;
     try {
-      const { refreshRemoteRef } = await getGitLibraries();
       const result = await refreshRemoteRef(query.directory, body.ref, { force: body.force === true, fetchBranch });
       res.json(result);
     } catch (error) {

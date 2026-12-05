@@ -9,7 +9,7 @@ Checks whether a directory's underlying disk responds without blocking the serve
 - `while-reachable.ts` — cancels multi-project tasks if a folder stops answering.
 - `thread-pool.ts` — widens `UV_THREADPOOL_SIZE` to `32` at startup (until pool creation, so child terminals/git do not inherit it) so hung calls before a share drops cannot exhaust the default 4-thread pool.
 
-`../git/service.ts` checks reachability before starting git.
+`../git/reachable-disk.ts` (`assertPathReachable`/`assertRepositoryReachable`/`assertLinkedRepositoryReachable`) checks reachability before the Git modules start git.
 
 ## Invariants
 

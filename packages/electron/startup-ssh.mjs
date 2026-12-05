@@ -12,6 +12,7 @@ export const connectDefaultSshInstanceAtStartup = async ({
   instanceId,
   timeoutMs = STARTUP_SSH_CONNECT_TIMEOUT_MS,
 }) => {
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null;
   const timeout = new Promise((resolve) => {
     timer = setTimeout(() => resolve({ ok: false, reason: 'timeout' }), timeoutMs);
@@ -21,9 +22,9 @@ export const connectDefaultSshInstanceAtStartup = async ({
     (error) => ({ ok: false, reason: error instanceof Error ? error.message : String(error) }),
   );
   const result = await Promise.race([attempt, timeout]);
-  clearTimeout(timer);
+  clearTimeout(timer ?? undefined);
   if (!result.ok) {
-    await sshManager.disconnect(instanceId).catch(() => {});
+    await sshManager.disconnect(instanceId).catch(() => { });
   }
   return result;
 };

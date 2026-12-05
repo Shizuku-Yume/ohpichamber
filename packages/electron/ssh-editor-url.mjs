@@ -103,6 +103,15 @@ const resolveSshEditorConnection = ({ requestedRuntimeKey, window, context, live
   return liveConnection(current) || null;
 };
 
+/**
+ * @param {{ appId?: unknown, projectPath?: unknown, runtimeKey?: unknown }} args
+ * @param {object} sshParsed
+ * @param {object} options
+ * @param {(destination: string, sshArgs: string[]) => Promise<string> | string} options.resolveSsh
+ * @param {(url: string) => Promise<unknown> | unknown} options.openExternal
+ * @param {() => boolean} [options.isStillTarget]
+ * @param {(step: string, error: unknown) => void} [options.log]
+ */
 export const openProjectInSshEditor = async (args, sshParsed, { resolveSsh, openExternal, isStillTarget = () => true, log = () => { } }) => {
   if (!sshParsed) return { opened: false, reason: 'instance-changed' };
   const appId = readTrimmedString(args?.appId).toLowerCase();

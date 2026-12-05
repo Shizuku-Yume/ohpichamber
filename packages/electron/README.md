@@ -107,7 +107,7 @@ See [process ownership](./process-lifecycle.md) for child launch paths and shutd
 
 Additional windows keep independent per-window runtime bootstrap; child pages (extension iframes, HTML/PDF previews, browser panel) never receive runtime credentials. The `ohpichamber-ui://` protocol rejects relative `/api`, `/auth`, and `/health` requests with JSON `503`. The shared `will-frame-navigate` guard (`window-navigation-guards.mjs`) restricts opaque guest/preview/PDF iframes to allowed app origins and grants (for Web/PWA initial-load caveats, see [Guest SDK notes](../sdk/DOCUMENTATION.md#host-hole)).
 
-The preload bridge exposes `window.__OHPICHAMBER_DESKTOP__`; remote pages receive only the `COMMANDS_SAFE_FOR_REMOTE` allowlist in `remote-page-policy.mjs`, while `desktop_open_external_url` (`external-url-policy.mjs`) and native pickers stay local-page-only. See [DOCUMENTATION.md](./DOCUMENTATION.md#privilege-and-host-boundaries) for privilege and URL guard invariants.
+The preload bridge exposes `window.__OHPICHAMBER_DESKTOP__`; remote pages may invoke only the commands whose spec carries `remoteSafe: true` in `ipc-commands-shell.mjs`/`ipc-commands-host.mjs` (the registry in `ipc-registry.mjs` derives the set; `remote-page-policy.mjs` enforces it), while `desktop_open_external_url` (`external-url-policy.mjs`) and native pickers stay local-page-only. See [DOCUMENTATION.md](./DOCUMENTATION.md#privilege-and-host-boundaries) for privilege and URL guard invariants.
 
 Agent availability comes from the authenticated `/api/agent/v1` boundary. Web/PWA, Electron, hosted mobile, and Capacitor mount the canonical client through the existing authentication, bootstrap, and connection-recovery flow; Capacitor can mount connection selection without a Host.
 
@@ -128,7 +128,7 @@ logged without clipboard data.
 Linux exposes a second clipboard, PRIMARY, that the web Clipboard API cannot
 reach. The local-page preload bridge publishes `clipboard.selection` only on
 Linux, with `readText` and `writeText` for terminal selection and middle-click
-paste. Both commands stay out of `COMMANDS_SAFE_FOR_REMOTE`; remote pages never
+paste. Both commands keep `remoteSafe` off in their IPC command specs; remote pages never
 receive the bridge.
 
 `scripts/smoke-context-menu.mjs`, run with Electron on an isolated display and
@@ -294,7 +294,7 @@ That runs, in order:
 
 Build output goes to `packages/electron/dist`.
 
-Electron Builder copies the `ohpichamber` workspace package whole, ignoring its `files` field, so `build.files` in `package.json` excludes what the packaged runtime never loads: the web package's `dist` (packaged builds serve `Resources/web-dist` through `OHPICHAMBER_DIST_DIR`), its `src`, configs, tests and stray tarballs; TypeScript sources, source maps and Markdown other than licenses from every dependency; `bun-pty`, which only the Bun runtime imports; luxon builds other than `build/node` (CommonJS, for cron-parser) and `build/es6` (ESM, for the server); and `node-pty` prebuilds other than `${platform}-${arch}` (the Electron-rebuilt `build/Release` binary loads first; `${platform}` is the build host, which matches the target because `rebuild:native` already builds for the host OS). Keep these exclusions in the top-level `files`: Electron Builder treats a platform-level `files` list as its own file set, and one holding only exclusions copies the whole package directory into the archive. The `afterPack` hook then reads the `app.asar` header (`scripts/packaged-app-contents.cjs`) and fails the build when anything outside `node_modules` other than the bundled main files, `preload.mjs` and `package.json` is packed, when the web `dist` is packed, or when the bundled main files, the web server entry and manifest, or the unpacked git helpers are missing.
+Electron Builder copies the `ohpichamber` workspace package whole, ignoring its `files` field, so `build.files` in `package.json` excludes what the packaged runtime never loads: the web package's `dist` (packaged builds serve `Resources/web-dist` through `OHPICHAMBER_DIST_DIR`), its `src`, configs, tests and stray tarballs; TypeScript sources, source maps and Markdown other than licenses from every dependency; `bun-pty`, which only the Bun runtime imports; luxon builds other than `build/node` (CommonJS, for cron-parser) and `build/es6` (ESM, for the server); and `node-pty` prebuilds other than `${platform}-${arch}` (the Electron-rebuilt `build/Release` binary loads first; `${platform}` is the build host, which matches the target because `rebuild:native` already builds for the host OS). Keep these exclusions in the top-level `files`: Electron Builder treats a platform-level `files` list as its own file set, and one holding only exclusions copies the whole package directory into the archive. The `afterPack` hook then reads the `app.asar` header (`scripts/packaged-app-contents.mjs`) and fails the build when anything outside `node_modules` other than the bundled main files, `preload.mjs` and `package.json` is packed, when the web `dist` is packed, or when the bundled main files, the web server entry and manifest, or the unpacked git helpers are missing.
 
 Windows voice-model installation uses the native decoder from `7zip-bin`, a runtime dependency of the web backend. Its executable stays in `app.asar.unpacked` so the server can spawn it directly with a hidden window. Windows packaging keeps only the target decoder architecture; macOS and Linux packaging exclude all decoder binaries. The `afterPack` check requires the target Windows decoder in both the ASAR header and the unpacked directory, including ARM64 builds on x64 hosts. Extraction and staging remain owned by the [dictation module](../web/server/lib/dictation/DOCUMENTATION.md).
 
@@ -306,7 +306,7 @@ Packaged desktop builds target six native architectures:
 
 ### Why the macOS executable gets its own UUID
 
-macOS Local Network privacy identifies an app by its main executable's Mach-O `LC_UUID` (Apple TN3179). Electron ships one prebuilt executable per version and architecture, so every app on the same Electron release shares that UUID, and macOS applies the Local Network answer of whichever of those apps it met first. OhPiChamber then never gets its own prompt: its terminals and the supervised Agent Service get `No route to host` for LAN addresses when the other app was denied or never asked, and the prompt, when one shows, names the other app. The `afterPack` hook (`scripts/macos-executable-uuid.cjs`) writes a UUID derived from the `appId` before electron-builder signs, so it stays the same across releases and the user's answer survives updates. The hook then signs the executable ad hoc so a build that skips signing still launches on arm64. Only the small launcher changes; `Electron Framework.framework` and the helper apps keep Electron's binaries. A thin executable is required, so a `--universal` build fails here.
+macOS Local Network privacy identifies an app by its main executable's Mach-O `LC_UUID` (Apple TN3179). Electron ships one prebuilt executable per version and architecture, so every app on the same Electron release shares that UUID, and macOS applies the Local Network answer of whichever of those apps it met first. OhPiChamber then never gets its own prompt: its terminals and the supervised Agent Service get `No route to host` for LAN addresses when the other app was denied or never asked, and the prompt, when one shows, names the other app. The `afterPack` hook (`scripts/macos-executable-uuid.mjs`) writes a UUID derived from the `appId` before electron-builder signs, so it stays the same across releases and the user's answer survives updates. The hook then signs the executable ad hoc so a build that skips signing still launches on arm64. Only the small launcher changes; `Electron Framework.framework` and the helper apps keep Electron's binaries. A thin executable is required, so a `--universal` build fails here.
 
 Making terminals and the Agent Service their own responsible process (a private `responsibility_spawnattrs_setdisclaim` launcher) also gets them LAN access, but it moves every other privacy prompt they raise, such as Documents or Desktop, away from OhPiChamber. With the UUID fix they stay attributed to OhPiChamber.
 
@@ -486,7 +486,7 @@ Add new native capabilities in this order:
 
 1. Add or update the `preload.mjs` bridge only if a new renderer-facing shape is needed.
 2. Add the real command handling in `main.mjs` under `ohpichamber:invoke`.
-3. Gate privileged commands in main process logic so remote pages cannot access local filesystem or shell capabilities. A command added to `COMMANDS_SAFE_FOR_REMOTE` (`remote-page-policy.mjs`) takes input from, and answers, another server's page: parse what it stores and strip credentials from what it returns (`remote-page-policy.mjs`). Splash colours, for example, end up in the trusted splash page, and `desktop_hosts_get` hands remote pages the host list without tokens or auth headers.
+3. Gate privileged commands in main process logic so remote pages cannot access local filesystem or shell capabilities. Every `desktop_*` command declares a zod schema and a `remoteSafe` flag in `ipc-commands-shell.mjs`/`ipc-commands-host.mjs`; the registry (`ipc-registry.mjs`) parses arguments once before dispatch and exposes the remote-safe set that `remote-page-policy.mjs` enforces. A command marked `remoteSafe` takes input from, and answers, another server's page: parse what it stores and strip credentials from what it returns (`remote-page-policy.mjs`). Splash colours, for example, end up in the trusted splash page, and `desktop_hosts_get` hands remote pages the host list without tokens or auth headers.
 4. Keep shared UI runtime contracts in `packages/ui` and server/runtime APIs in `packages/web` when the behavior is not inherently native.
 
 ## Updates
@@ -519,6 +519,19 @@ Development builds use a separate user data directory named `OhPiChamber Dev`, s
 - Test both HMR dev mode and bundled UI mode when changing startup, preload, routing, or packaged asset behavior.
 
 ## Quick Checks
+
+`type-check` runs `node --check` over the startup entries
+(`entry.mjs`, `early-startup.mjs`, `main.mjs`, `preload.mjs`,
+`browser-panel-preload.cjs`) plus `tsc` (`scripts/check-types.mjs`) with
+`checkJs: true`, `strict` and `noImplicitAny: false` over every production
+`*.mjs`/`*.cjs` in this package (tests excluded). Because the compiler resolves
+`ohpichamber/*` imports into the web server's TypeScript sources, `tsc` also
+type-checks those transitively imported files as part of the program. They
+belong to the web package and are covered by its own strict `type-check:server`,
+so diagnostics located outside `packages/electron` are out of scope for this
+check: the wrapper fails on any diagnostic inside `packages/electron` and on
+any config-level error, and filters the rest.
+`lint` runs oxlint with the repository config over the whole package.
 
 ```bash
 bun run type-check:electron

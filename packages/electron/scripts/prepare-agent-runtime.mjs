@@ -31,6 +31,14 @@ function installedDependency(name, owner) {
 
 // Preserve each installed package's own dependency resolution, including multiple
 // versions and cycles. All links remain relative and entirely inside the payload.
+/**
+ * @param {string} source
+ * @param {string} destination
+ * @param {object} [options]
+ * @param {string} [options.platform]
+ * @param {string} [options.architecture]
+ * @param {string} [options.windowsArm64Tokenizer]
+ */
 export function stageDependencyClosure(source, destination, {
   platform = process.platform,
   architecture = process.arch,

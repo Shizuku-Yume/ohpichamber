@@ -9,6 +9,16 @@ These scripts own desktop asset staging, Electron bundling and native-module rep
 - Packaging requires both each unpacked Git helper bootstrap and its sibling
   runtime. The helpers are launched from their physical unpacked paths.
 
+- `type-check` type-checks every production `*.mjs`/`*.cjs` module with
+  `checkJs` (`strict`, `noImplicitAny: false`) through
+  `scripts/check-types.mjs`. `tsc` resolves `ohpichamber/*` imports into the
+  web server's TypeScript sources and also type-checks those transitively
+  imported files as part of the program. They belong to the web package and
+  are covered by its own strict `type-check:server`, so diagnostics located
+  outside `packages/electron` are out of scope for this check by ownership:
+  the wrapper fails on any diagnostic inside `packages/electron` and on any
+  config-level error, and filters the rest.
+
 - Development preloads the web package's `register-server-sources.mjs` before
   the launcher and Electron entry load. It resolves converted source modules
   behind `.js` specifiers; packaged builds continue to read emitted JavaScript.
@@ -22,7 +32,7 @@ These scripts own desktop asset staging, Electron bundling and native-module rep
 - Packaging rebuilds the SDK before the web server is bundled because the server imports its built exports. Asset-copy failure removes partially staged output so a later package cannot consume it.
 - `early-startup.mjs` remains a shared runtime import of both main bundles. Inlining it gives entry and main separate handoff slots. The web server and native dependencies remain external: inlining the server can promote bun-pty's guarded dynamic import into a load-time `bun:ffi` import that Node cannot resolve.
 - macOS executable UUIDs derive from appId and remain stable across versions so Local Network consent survives updates. Rewriting the UUID precedes signing. ARM64 receives an ad-hoc signature after the rewrite so unsigned builds launch; x64 runs unsigned and its unsigned Electron framework prevents the same codesign operation.
-- `generate-macos-icon-assets.cjs` compiles `AppIcon.icon` into `Assets.car` and `icon.icns` from `resources/icons` (or a passed icon directory) for both old and current macOS versions.
+- `generate-macos-icon-assets.mjs` compiles `AppIcon.icon` into `Assets.car` and `icon.icns` from `resources/icons` (or a passed icon directory) for both old and current macOS versions.
 - Package-content validation checks both accidental inclusions and missing runtime inputs. The UI ships once in Resources/web-dist; helper executables used by git and SSH exist outside ASAR, and the server's package manifest remains available for version reads. Target-specific ripgrep binaries ship in resources while build-host platform packages stay out of the archive.
 - Electron repair validates executable architecture as well as version and presence. A same-version binary for another architecture still cannot launch. Repair removes partial extraction and stale path metadata before rerunning postinstall, preferring Bun extraction and retaining the Node fallback. Architecture selection follows Electron's Rosetta behavior.
 - Native rebuilding uses the hoisted workspace node_modules and forces relinking against Electron. Prebuilt Node-API addons used by the separate speech worker receive architecture verification rather than an Electron rebuild.

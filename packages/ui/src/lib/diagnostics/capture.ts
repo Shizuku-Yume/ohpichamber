@@ -78,9 +78,10 @@ export function startDiagnosticCapture({ captureConsole = !import.meta.env.DEV }
       if (next.isInitialized !== prev.isInitialized) update('initialized', next.isInitialized);
       if (next.isConnected !== prev.isConnected) update('connected', next.isConnected);
     }),
-    useUIStore.subscribe((next, prev) => {
-      if (next.eventStreamStatus !== prev.eventStreamStatus) update('stream', next.eventStreamStatus);
-    }),
+    useUIStore.subscribe(
+      (state) => state.eventStreamStatus,
+      (stream) => update('stream', stream),
+    ),
     useSessionUIStore.subscribe((next, prev) => {
       if (next.currentSessionId !== prev.currentSessionId) selectionChanged('session', prev.currentSessionId, next.currentSessionId);
     }),

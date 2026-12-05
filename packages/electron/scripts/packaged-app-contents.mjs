@@ -2,8 +2,8 @@
 // runtime needs. The `files` exclusions in package.json keep unused files out;
 // this check stops a pattern change from shipping the web build twice, or from
 // cutting something the server loads at startup.
-const fs = require('node:fs');
-const path = require('node:path');
+import fs from 'node:fs';
+import path from 'node:path';
 
 const WEB_PACKAGE = 'node_modules/ohpichamber';
 
@@ -139,4 +139,4 @@ const verifyPackagedAppContents = (resourcesPath, target) => {
   }
 };
 
-module.exports = { readAsarFiles, findPackagedAppContentProblems, verifyPackagedAppContents };
+export { readAsarFiles, findPackagedAppContentProblems, verifyPackagedAppContents };

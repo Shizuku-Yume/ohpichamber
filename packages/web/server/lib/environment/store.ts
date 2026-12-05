@@ -69,11 +69,19 @@ const hasErrorCode = (value: unknown): value is { code: unknown } => value !== n
 
 export type EnvironmentStore = ReturnType<typeof createEnvironmentStore>;
 
-export const createEnvironmentStore = ({ filePath }: { filePath: string }) => {
+export const createEnvironmentStore = ({ filePath, logger = console }: {
+  filePath: string;
+  logger?: Pick<Console, 'warn'>;
+}) => {
   let writeQueue: Promise<EnvironmentDocument | void> = Promise.resolve();
   let cached: EnvironmentDocument | null = null;
+  let writeFailed = false;
+
 
   const read = () => {
+    if (writeFailed) {
+      throw new EnvironmentStoreError('environment.json failed to persist earlier; in-memory state is not durable');
+    }
     if (cached) return cached;
     cached = readFromDisk();
     return cached;
@@ -108,8 +116,20 @@ export const createEnvironmentStore = ({ filePath }: { filePath: string }) => {
 
   const mutate = (change: (document: EnvironmentDocument) => EnvironmentDocument) => {
     const run = writeQueue.then(() => {
+      if (writeFailed) {
+        throw new EnvironmentStoreError('environment.json failed to persist earlier; in-memory state is not durable');
+      }
       const next = change(read());
-      write(next);
+      try {
+        write(next);
+      } catch (error) {
+        writeFailed = true;
+        try {
+          logger.warn('[environment] environment.json could not be persisted; environment state is no longer durable:',
+            error instanceof Error ? error.message : error);
+        } catch { void 0; }
+        throw error;
+      }
       return next;
     });
     writeQueue = run.catch(() => undefined);

@@ -1,9 +1,9 @@
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { test } = require('node:test');
-const { deriveExecutableUuid, setExecutableUuid } = require('./macos-executable-uuid.cjs');
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { deriveExecutableUuid, setExecutableUuid } from './macos-executable-uuid.mjs';
 
 const STOCK_UUID = Buffer.from('4c4c44aa55553144a1ed37cd3f6b77d3', 'hex');
 

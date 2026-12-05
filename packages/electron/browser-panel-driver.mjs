@@ -91,6 +91,7 @@ export const keyEventsFor = (combo, platform = process.platform) => {
   if (command === 'undo' && (modifiers & MODIFIER_BITS.Shift)) command = 'redo';
 
   const base = { modifiers, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode };
+  /** @type {{ modifiers: number, key: string, code: string, windowsVirtualKeyCode: number, nativeVirtualKeyCode: number, type: string, text?: string, unmodifiedText?: string, commands?: string[] }} */
   const down = { ...base, type: text ? 'keyDown' : 'rawKeyDown' };
   if (text) {
     down.text = text;
@@ -139,7 +140,7 @@ export const createBrowserPanelDriver = () => {
    */
   let annotationSessions = 0;
 
-  const send = (state, method, params = {}, sessionId = undefined) => (
+  const send = (state, method, params = {}, /** @type {string | undefined} */ sessionId = undefined) => (
     state.contents.debugger.sendCommand(method, params, sessionId)
   );
 
@@ -212,8 +213,11 @@ export const createBrowserPanelDriver = () => {
     /** @type {AnnotationChannel} */
     const annotation = { sessionId, contextId: null, messages: [], waiters: new Set() };
     state.annotation = annotation;
+    /** @type {() => void} */
     let ended = () => { };
-    state.annotationEnded = new Promise((resolve) => { ended = resolve; });
+    /** @type {Promise<void>} */
+    const annotationEnded = new Promise((resolve) => { ended = resolve; });
+    state.annotationEnded = annotationEnded;
     try {
       const [top] = await listFrames(state);
       annotationSessions += 1;

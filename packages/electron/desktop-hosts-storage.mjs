@@ -55,6 +55,7 @@ export const buildStoredHostEntry = (entry) => {
   }
   if (relay) {
     const url = `relay://${relay.serverId}`;
+    /** @type {{ id: string, label: string, url: string, clientToken?: string, requestHeaders?: Record<string, string>, relay: object, apiUrl?: string }} */
     const stored = { id, label: labelRaw || url, url, ...tokenField, ...headerFields, relay };
     if (learnedApiUrl) stored.apiUrl = learnedApiUrl;
     return stored;

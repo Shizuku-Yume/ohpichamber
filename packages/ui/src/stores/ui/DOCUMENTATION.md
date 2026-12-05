@@ -2,8 +2,8 @@
 
 ## Ownership
 
-`../useUIStore.ts` creates the single Zustand store, attaches devtools and
-persistence, and preserves the public imports used by every UI runtime.
+`../useUIStore.ts` creates the single Zustand store, attaches devtools,
+`subscribeWithSelector` (inside `persist`), and persistence, and preserves the public imports used by every UI runtime.
 This folder owns its state contract, initial values, persistence, context-tab
 transitions, and action groups.
 

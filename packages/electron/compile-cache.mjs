@@ -22,6 +22,12 @@ export const enableMainProcessCompileCache = ({
   }
 };
 
+/**
+ * @param {object} [options]
+ * @param {string} [options.userDataDir]
+ * @param {() => string | undefined} [options.getCompileCacheDir]
+ * @param {() => void} [options.flushCompileCache]
+ */
 export const settleMainProcessCompileCache = async ({
   userDataDir,
   getCompileCacheDir = nodeModule.getCompileCacheDir,
@@ -47,5 +53,5 @@ export const settleMainProcessCompileCache = async ({
   }
   await Promise.all(entries
     .filter((entry) => entry.isDirectory() && entry.name !== activeName)
-    .map((entry) => fsp.rm(path.join(cacheRoot, entry.name), { recursive: true, force: true }).catch(() => {})));
+    .map((entry) => fsp.rm(path.join(cacheRoot, entry.name), { recursive: true, force: true }).catch(() => { })));
 };

@@ -16,7 +16,9 @@ export const injectRuntimeConfig = (html, { pending }) => {
 };
 
 export const createRuntimeConfigGate = () => {
+  /** @type {Promise<void> | null} */
   let held = null;
+  /** @type {(() => void) | null} */
   let release = null;
   return {
     hold() {

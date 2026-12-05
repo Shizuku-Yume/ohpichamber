@@ -1,6 +1,6 @@
 // external: https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy Local Network privacy uses the executable UUID; derive an app-specific stable UUID before signing.
-const crypto = require('node:crypto');
-const fs = require('node:fs');
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 
 const MH_MAGIC_64 = 0xfeedfacf;
 const LC_UUID = 0x1b;
@@ -35,10 +35,10 @@ const setExecutableUuid = (executablePath, appId) => {
   try {
     offset = findUuidOffset(binary);
   } catch (error) {
-    throw new Error(`Cannot set the executable UUID of ${executablePath}: ${error.message}`);
+    throw new Error(`Cannot set the executable UUID of ${executablePath}: ${error instanceof Error ? error.message : String(error)}`);
   }
   deriveExecutableUuid(appId).copy(binary, offset);
   fs.writeFileSync(executablePath, binary);
 };
 
-module.exports = { deriveExecutableUuid, setExecutableUuid };
+export { deriveExecutableUuid, setExecutableUuid };

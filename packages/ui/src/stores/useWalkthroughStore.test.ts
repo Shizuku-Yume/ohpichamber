@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, mock, test } from 'bun:test';
 import type { SourceControlReadContext } from '@/lib/api/types';
 import type { WalkthroughResult, WalkthroughSource, WalkthroughTarget } from '@/lib/walkthrough/types';
 
@@ -67,6 +67,7 @@ let lastGenerateModel: string | undefined;
 let lastReadLanguage: string | undefined;
 let lastGenerateLanguage: string | undefined;
 let lastGenerationSignal: AbortSignal | undefined;
+let stagePollCalls = 0;
 
 mock.module('@/lib/walkthrough/api', () => ({
   fetchWalkthrough: async (
@@ -91,10 +92,13 @@ mock.module('@/lib/walkthrough/api', () => ({
       releaseGeneration = () => resolve(finished);
     });
   },
-  cancelWalkthroughGeneration: async () => {},
+  cancelWalkthroughGeneration: async () => { },
   // The store imports this for its progress poller. Leaving it out of the mock
   // makes the whole module fail to load, which reads as an unrelated crash.
-  fetchWalkthroughStage: async () => null,
+  fetchWalkthroughStage: async () => {
+    stagePollCalls += 1;
+    return null;
+  },
 }));
 let runtimeKey = 'local';
 mock.module('@/lib/runtime-switch', () => ({ getRuntimeKey: () => runtimeKey }));
@@ -335,5 +339,51 @@ describe('useWalkthroughStore — target authority', () => {
     releaseGeneration?.();
     await flush();
     expect(useWalkthroughStore.getState().getEntry('/repo', SOURCE).status).toBe('idle');
+  });
+});
+
+describe('useWalkthroughStore — stage polling deadline', () => {
+  beforeEach(() => {
+    useWalkthroughStore.getState().reset();
+    readResult = result();
+    releaseGeneration = undefined;
+    stagePollCalls = 0;
+  });
+
+  afterEach(() => {
+    useWalkthroughStore.getState().reset();
+  });
+
+  test('the stage poller stops at its deadline when the generation never settles', async () => {
+    // The generate promise is deliberately never released: a transport that
+    // hangs without honoring the abort signal. The 1 s stage poller must not
+    // outlive its own deadline.
+    jest.useFakeTimers();
+    try {
+      void useWalkthroughStore.getState().generate('/repo', SOURCE);
+      const flushMicrotasks = async () => {
+        for (let step = 0; step < 20; step += 1) await Promise.resolve();
+      };
+      await flushMicrotasks();
+
+      // One minute of polling while the generation never resolves.
+      jest.advanceTimersByTime(60_000);
+      await flushMicrotasks();
+      expect(stagePollCalls).toBe(60);
+
+      // The poller's own deadline is 2 minutes after it started. The tick at
+      // exactly 120 s sees the deadline reached and stops the poller, so the
+      // count freezes at 119 even though the generate promise never settles.
+      jest.advanceTimersByTime(180_000);
+      await flushMicrotasks();
+      expect(stagePollCalls).toBe(119);
+
+      // Long after the deadline nothing fires anymore.
+      jest.advanceTimersByTime(60_000);
+      await flushMicrotasks();
+      expect(stagePollCalls).toBe(119);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

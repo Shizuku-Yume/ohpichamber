@@ -17,9 +17,9 @@ import { failedTurnDiff, mutationEvidenceInMessages, readTurnDiffArtifacts, Turn
 import type { ProjectionInput, ProjectionSeed } from '../projection/protocol.ts';
 import { ProjectionError, SessionJournal } from '../projection/journal.ts';
 import { InteractionManager, type ApprovalPolicyCommit, type ApprovalPolicyLoad, type ApprovalPolicyLoadRequest, type ApprovalPolicyRecord, type PermissionAuthority } from '../interaction/manager.ts';
-import { WorkerOperationError, WorkerRegistry } from '../supervisor/workers.ts';
-import { PROMPT_RECEIPT_RETENTION_MS, SessionReferenceError, SessionReferences } from './references.ts';
-import type { SessionReference, SessionRelocationIntent } from './references.ts';
+import { WorkerOperationError, WorkerRegistry, type WorkerDiagnostic } from '../supervisor/workers.ts';
+import { watchCallerStop } from '../supervisor/stop-escalation.ts';
+import { PROMPT_RECEIPT_RETENTION_MS, SessionReferenceError, SessionReferences, type SessionReference, type SessionRelocationIntent } from './references.ts';
 import { hasRunningSubagent, queueSubagentLifecycle, readSubagentIdentity, settleSubagentsForExit, subagentKey, type ChildRecord, type Opened, type SubagentLifecycleInput } from './subagent-lifecycle.ts';
 type RelocationAdmission = (input: WorkerBootstrap, launch: (bootstrap: WorkerBootstrap) => Promise<RuntimeSession>) => Promise<RuntimeSession>;
 type SessionBootstrap = z.infer<typeof HostSessionBootstrapSchema>;
@@ -91,11 +91,11 @@ export class SessionRegistry {
     private readonly onSessionDeleted?: (sessionIds: readonly string[]) => Promise<void> | void,
     /** Move the owners that live outside the registry (catalog, warming) after a native session rekey. */
     private readonly onSessionRekeyed?: (previousSessionId: string, sessionId: string) => Promise<void> | void,
+    private readonly onDiagnostic?: (entry: WorkerDiagnostic) => void,
   ) {
     this.references = new SessionReferences(stateDirectory);
     this.interactions = new InteractionManager(undefined, policyCommit, permission);
   }
-
 
   async initialize(): Promise<void> {
     await this.references.initialize();
@@ -1750,9 +1750,9 @@ export class SessionRegistry {
       if (inputs.some(input => input.event.type === 'run.failed' || input.event.type === 'run.cancelled')) this.interactions.invalidate(sessionId, generation);
       entry.opened.journal.append(inputs);
     }
-    catch {
+    catch (error) {
       entry.opened.journal.unavailable();
-      void this.workers.stop(sessionId).catch(() => { });
+      watchCallerStop(this.workers.stop(sessionId), this.onDiagnostic, sessionId, generation, 'a session projection failure', error);
     }
   }
   onInteraction(sessionId: string, generation: string, interaction: WorkerInteraction): void {
@@ -1760,10 +1760,10 @@ export class SessionRegistry {
     const entry = this.entries.get(sessionId);
     if (entry?.state === 'unloaded' || entry?.opened?.generation !== generation) return;
     try { this.interactions.onRequest(sessionId, generation, interaction); }
-    catch {
+    catch (error) {
       this.interactions.invalidate(sessionId, generation);
       entry.opened.journal.unavailable();
-      void this.workers.stop(sessionId).catch(() => { });
+      watchCallerStop(this.workers.stop(sessionId), this.onDiagnostic, sessionId, generation, 'a session projection failure', error);
     }
   }
 

@@ -3,7 +3,7 @@ import path from 'path';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
-import { BUILT_IN_EXTENSION, TIMER_SOURCE, createBuiltInWaits, isBuiltIn } from './builtin-waits.js';
+import { TIMER, TIMER_MINUTES_MAX, TIMER_SOURCE, createBuiltInWaits, isBuiltIn } from './builtin-waits.js';
 import { SCRIPT_SOURCE } from './script-wait.js';
 import {
   WAITS_CHECK_BATCH_MAX,
@@ -27,7 +27,7 @@ import type { GuestWaitParam, WaitContribution } from 'ohpichamber-sdk';
 import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { GuestRecord } from '../guests/contracts.js';
 import type { proxyGuestServiceRequest } from '../guests/service.js';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { WaitArgs, WakingWait } from './wake-message.js';
 
@@ -45,15 +45,6 @@ const CHECK_BACKOFF_MAX_MS = 10 * 60_000;
 const CHECK_FAILURE_LIMIT_MS = 6 * 60 * 60_000;
 const SERVICE_IDLE_STOP_MS = 10 * 60_000;
 const RESPONSE_MAX = 256 * 1024;
-
-const TIMER_MINUTES_MAX = 24 * 60;
-const TIMER = {
-  source: TIMER_SOURCE,
-  extension: BUILT_IN_EXTENSION,
-  title: 'Timer',
-  description: 'Wakes the session once the given number of minutes has passed',
-  params: { minutes: { type: 'number', description: `Whole minutes, 1 to ${TIMER_MINUTES_MAX}`, required: true } },
-} satisfies PublicWaitSource;
 
 const ENDED_REASONS = {
   unavailable: 'the extension was paused or removed, or its approval to wake sessions was withdrawn',
@@ -347,9 +338,7 @@ export function createExtensionWaitsRuntime({
 
   const enqueue = <T>(step: () => Promise<T>) => {
     const run = writePromise.then(step);
-    writePromise = run.then(() => undefined, (error) => {
-      warn('[extension-waits] failed to persist waits:', failureMessage(error) ?? error);
-    });
+    writePromise = run.then(() => undefined, () => undefined);
     return run;
   };
 
@@ -508,7 +497,10 @@ export function createExtensionWaitsRuntime({
     if (stopped) return;
     if (due.length > 0) {
       const waking = due.filter((wait) => isCurrent(wait) && wait.wake).map((wait) => wait.sessionID);
-      await (waking.length > 0 ? commit(...waking) : persist()).catch(() => undefined);
+      await (waking.length > 0 ? commit(...waking) : persist()).catch((error) => {
+        const count = due.filter((wait) => isCurrent(wait) && wait.wake).length;
+        warn(`[extension-waits] the outcome of ${count} wait(s) stays in memory until a later write saves it:`, failureMessage(error) ?? error);
+      });
       for (const sessionID of waking) arm(sessionID, 0);
     }
     scheduleChecks();
@@ -918,7 +910,9 @@ export function createExtensionWaitsRuntime({
     endWaits(unavailable, ENDED_REASONS.unavailable);
     endWaits(dropped, ENDED_REASONS.dropped);
     const sessions = [...unavailable, ...dropped].map((wait) => wait.sessionID);
-    await commit(...sessions).catch(() => undefined);
+    await commit(...sessions).catch((error) => {
+      warn(`[extension-waits] the ending of ${sessions.length} wait(s) stays in memory until a later write saves it:`, failureMessage(error) ?? error);
+    });
     for (const sessionID of sessions) arm(sessionID, 0);
     scheduleChecks();
   };
@@ -928,7 +922,9 @@ export function createExtensionWaitsRuntime({
     if (event.type === 'session.deleted') {
       for (const sessionID of event.deletedSessionIds) {
         deletedSessions.add(sessionID);
-        void drop(...waitsOf(sessionID)).catch(() => undefined);
+        void drop(...waitsOf(sessionID)).catch((error) => {
+          warn('[extension-waits] waits of the deleted session could not be removed:', failureMessage(error) ?? error);
+        });
       }
       return;
     }

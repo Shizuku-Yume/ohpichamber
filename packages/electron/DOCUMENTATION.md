@@ -4,6 +4,12 @@
 
 Electron owns native windows, privileged IPC, desktop host credentials, browser-panel sessions, SSH and tunnel lifecycle, the in-process Host Gateway's startup and shutdown, and the staged Bun Agent Service it supervises. Shared UI and runtime selection live in `packages/ui`; the server and relay tunnel client live in `packages/web`. Build and release rules live in [scripts/DOCUMENTATION.md](scripts/DOCUMENTATION.md); commands and platform setup live in [README.md](README.md).
 
+## Desktop IPC registry
+
+Every `desktop_*` command is declared once as a spec in `ipc-commands-shell.mjs` or `ipc-commands-host.mjs`: a zod `schema` for the args object plus a `remoteSafe` flag deciding whether a page served by another host may invoke it. The handler implementations live in `main.mjs` (`desktopCommandHandlers`), with the three context-panel commands delegated to `context-window-controller.mjs`. `createIpcRegistry` (`ipc-registry.mjs`) combines specs and handlers into the dispatch table: construction throws when the two key sets differ, so a command can never ship with a schema but no handler or the reverse. On each invoke the registry parses the args once through the schema and hands the parsed output to the handler; malformed arguments are rejected before the handler runs, and unknown commands throw `Unknown desktop command`. The registry derives the remote-safe set from the `remoteSafe` flags, and `remote-page-policy.mjs` enforces it at the IPC entry point.
+
+Adding a command means three edits: a spec entry in the matching `ipc-commands-*.mjs` file, a handler in `main.mjs`'s `desktopCommandHandlers`, and a coverage entry in `ipc-commands.test.mjs` (the table asserts the exact argument shapes shipped callers send; commands without a sender go on its explicit `noSender` list).
+
 ## Invariants
 
 - Settings mutations (`mutateSettingsRoot`, SSH instance writes) read `settings.json` fail-closed via `readJsonObjectForUpdate`: locked, half-written, or non-object files go through the Windows retry ladder and otherwise throw before writing. Display-only reads stay lenient.
@@ -43,14 +49,14 @@ Electron owns native windows, privileged IPC, desktop host credentials, browser-
 
 ### Privilege and host boundaries
 
-- Main enforces per-command local-sender gates; `COMMANDS_SAFE_FOR_REMOTE` exposes only permitted window/host-switching calls, keeping filesystem, process, dialog, clipboard selection, local runtime identity, and tunnel-listener commands local-only.
+- Main enforces per-command local-sender gates; the remote-safe set is derived from the `remoteSafe` flag of each command spec in `ipc-commands-shell.mjs`/`ipc-commands-host.mjs` through `createIpcRegistry` (`ipc-registry.mjs`), exposing only permitted window/host-switching calls and keeping filesystem, process, dialog, clipboard selection, local runtime identity, and tunnel-listener commands local-only.
 - Main and preload agree on exact local and HMR origins; local home paths stay hidden from remote pages. Remote host switchers may read the local origin, while credentials and machine info remain gated.
 - Packaged runtime values go only to an app window's top frame via checked IPC; shared scheme responses carry no credentials, and relative runtime API requests on `ohpichamber-ui://` fail closed.
 - Empty startup headers stay unexposed until resolved; boot outcomes stay writable via main-world init for later host navigation; safe-start state is read synchronously before layout scripts and is never consumed by the splash.
 - Persisted desktop identity deduplicates remote re-auth using the ordinary desktop client kind; only this machine's embedded server (including its LAN interfaces on its listening port) gets desktop-local privileges.
 - Host storage keeps both direct and relay transports; relay public keys are checked at storage time and one-time pairing grants are never persisted. Relay-capable windows bootstrap local UI and let the renderer pick transport.
 - Connect and extension-install links require explicit user consent (`https:` repo required for extensions); confirmed pairing/relay activation runs in the main renderer, consuming one-time secrets once without logging them.
-- Opening an SSH project in an editor reads the live window's host and live tunnel (not saved settings) and re-verifies the clicked runtime key before launch, refusing mismatches; it stays out of `COMMANDS_SAFE_FOR_REMOTE`.
+- Opening an SSH project in an editor reads the live window's host and live tunnel (not saved settings) and re-verifies the clicked runtime key before launch, refusing mismatches; its spec keeps `remoteSafe` off so remote pages cannot reach it.
 - Remote pages receive saved-host metadata stripped of tokens/headers; host updates look up credentials/destination by host ID from storage and preserve URL path prefixes.
 - Returning a remote-served page to Local reloads the Local UI in the main window (unawaited by the replaced page).
 - `desktop_open_external_url` is local-page-only (supporting `http:`, `https:`, allowed app schemes, and RFC 6068 `mailto:` via `isMailtoUrl`). Automatic `setWindowOpenHandler`/`will-navigate` guards (`window-navigation-guards.mjs`) open only normalized `http:`/`https:` URLs externally and block all other schemes; main routes configured hosts to host windows and same-instance session links in place, while Mini Chat keeps local origin and opens off-origin `http(s)` externally. Arbitrary FS reads additionally confine to home/temp dirs and reject known credential paths.
@@ -132,3 +138,19 @@ SSH projects open via editor URL handlers (`vscode://vscode-remote/ssh-remote+â€
 - `-i`, `-J`, or `-F` flags in the saved command are refused unless `~/.ssh/config` resolves identically; Remote-SSH uses the `~/.ssh/config` port for aliases mapped to another `HostName` (so saved `-p` overrides are refused for VS Code, while Zed accepts the link port).
 - Conflicting editor-side SSH config (Remote-SSH custom config path or Zed `ssh_connections` args) is outside app visibility.
 - Returns `instance-changed`, `unsupported`, `unresolved`, or `settings-mismatch` on refusal, reserving `launch-failed` for missing OS URL handlers.
+
+### Why the package type-checks outside the root `tsc -b` project graph
+
+The root `tsconfig.json` references the ui, web and sdk projects but not this package. Electron's `tsconfig.json` resolves `ohpichamber/*` imports into the web server's sources (`customConditions: ["ohpichamber-source"]` plus `paths` fallbacks) so `checkJs` can verify real call signatures; with the project inside the umbrella build graph, TypeScript 7.0 shares those server source files across project programs and their inference state leaks into `packages/web`'s own stricter project, producing hundreds of false `never`-inference errors in files electron never touches (`server/lib/git/service.ts`, `branch-restack.ts`, `binding-service.ts`). Root `type-check` covers this package through its own `bun run --cwd packages/electron type-check` step instead, where `scripts/check-types.mjs` runs `tsc` standalone over the package and fails only on diagnostics inside it (the mandated `noImplicitAny: false` disables evolving-array inference in the server sources the compiler pulls in, so their diagnostics are false positives here â€” the web package's own `type-check:server` owns them).
+
+### Why sign-in popups reissue their first navigation with the panel user agent
+
+A browser-panel popup already runs in the panel's session, but Electron applies the session user agent to a `window.open` window only on navigations the app starts (electron/electron#45897): the opener's own first navigation sends Electron's default agent and every later navigation in the popup inherits it. `browser-panel-popups.mjs` therefore cancels the first `will-navigate` before it sends anything and starts it again with the session user agent. A form posted into a new window keeps Electron's agent, because replaying that navigation would drop the form body; such POST navigations open in place instead.
+
+### Why the context menu resolves its target WebContents defensively
+
+When `electron-context-menu` opens on a `<webview>` or a `BrowserView`, its third callback argument is the guest `WebContents` rather than a `BrowserWindow`, and guests carry no `.webContents`. `context-menu-registration.mjs` unwraps the target with `resolveMenuWebContents` so history actions (undo/redo) land on the contents the user actually clicked.
+
+### Why the updater end-to-end fixture is a compile-time define
+
+`scripts/bundle-main.mjs` injects `__OHPICHAMBER_UPDATER_E2E_BUILD__` through esbuild's `define`; it is `true` only in the updater end-to-end fixture build (`OHPICHAMBER_UPDATER_E2E_BUILD=1`), where the embedded auto-updater reads the fixture feed instead of the production release feed. Declaring it in `electron-types.d.ts` keeps `checkJs` aware of the global without a runtime probe.

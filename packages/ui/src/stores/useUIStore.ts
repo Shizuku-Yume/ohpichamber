@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { devtools, persist } from 'zustand/middleware';
+import { devtools, persist, subscribeWithSelector } from 'zustand/middleware';
 import type { UIStore } from './ui/types';
 import { contextWindowPersistOptions } from './ui/persistence';
 import { withContextWindowRouting } from '@/lib/contextWindow/routing';
@@ -28,17 +28,19 @@ export type { ContextPanelMode } from '@/lib/surfaces/modes';
 export const useUIStore = create<UIStore>()(
   devtools(
     persist(
-      (set, get, store) => withContextWindowRouting({
-        ...createInitialUIState(),
-        ...createAppearanceActions(set, get, store),
-        ...createWorkspaceActions(set, get, store),
-        ...createContextTabActions(set, get, store),
-        ...createNavigationActions(set, get, store),
-        ...createPreferenceActions(set, get, store),
-        ...createModelActions(set, get, store),
-        ...createNotificationActions(set, get, store),
-        ...createAgentActions(set, get, store),
-      }),
+      subscribeWithSelector(
+        (set, get, store) => withContextWindowRouting({
+          ...createInitialUIState(),
+          ...createAppearanceActions(set, get, store),
+          ...createWorkspaceActions(set, get, store),
+          ...createContextTabActions(set, get, store),
+          ...createNavigationActions(set, get, store),
+          ...createPreferenceActions(set, get, store),
+          ...createModelActions(set, get, store),
+          ...createNotificationActions(set, get, store),
+          ...createAgentActions(set, get, store),
+        }),
+      ),
       contextWindowPersistOptions(),
     ),
     { name: 'ui-store' },

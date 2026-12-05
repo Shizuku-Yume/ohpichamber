@@ -366,6 +366,27 @@ describe('saveTodos', () => {
 
     expect(order).toEqual(['start:first', 'end:first', 'start:second', 'end:second']);
   });
+  test('a write behind a failed one still runs and keeps its own result', async () => {
+    const order: string[] = [];
+    let failFirst = true;
+    handlers.saveTodos = async (todos) => {
+      const label = todos[0]?.text ?? 'empty';
+      order.push(label);
+      if (failFirst) {
+        failFirst = false;
+        throw new Error('first write failed');
+      }
+      return { notes: [], todos, plans: [] };
+    };
+
+    const first = store().saveTodos(PROJECT, [{ id: '1', text: 'first', completed: false, createdAt: 1 }]);
+    const second = store().saveTodos(PROJECT, [{ id: '2', text: 'second', completed: false, createdAt: 2 }]);
+
+    expect(await first).toBe(false);
+    expect(entry().error).toBe('first write failed');
+    expect(await second).toBe(true);
+    expect(order).toEqual(['first', 'second']);
+  });
 
   test('a load resolving during an in-flight write does not clobber it', async () => {
     const gate = deferred<ContextPayload>();

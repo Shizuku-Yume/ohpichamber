@@ -104,11 +104,13 @@ const run = () => {
   try {
     configured = configurePackageBuild();
   } catch (error) {
-    console.error(error.message);
+    console.error(error instanceof Error ? error.message : error);
     process.exit(1);
   }
+  if (!configured) return;
 
   const { env, builderArgs, isWindows, isMac, hasWindowsSigning, hasMacSigning, hasAppleNotarization } = configured;
+
 
   if (env.OHPICHAMBER_REQUIRE_WINDOWS_SIGNING === '1' || hasWindowsSigning) {
     console.log('[electron] Windows release signing enabled; packaging a signed installer.');
@@ -124,11 +126,11 @@ const run = () => {
     }
   }
 
-  const bunBinaryCandidates = [
+  const bunBinaryCandidates = /** @type {string[]} */ ([
     process.env.npm_execpath,
     process.env.BUN_INSTALL ? path.join(process.env.BUN_INSTALL, 'bin', process.platform === 'win32' ? 'bun.exe' : 'bun') : null,
     process.platform === 'win32' ? 'bun.exe' : 'bun',
-  ].filter(Boolean);
+  ].filter((candidate) => candidate != null && candidate.length > 0));
 
   const bunBinary = bunBinaryCandidates.find((candidate) => {
     if (path.basename(candidate).toLowerCase().startsWith('bun')) {

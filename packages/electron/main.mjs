@@ -1,17 +1,14 @@
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, MessageChannelMain, nativeTheme, net as electronNet, Notification, powerMonitor, powerSaveBlocker, protocol, screen, session, shell, systemPreferences, webContents } from 'electron';
-import contextMenu from 'electron-context-menu';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, MessageChannelMain, nativeTheme, net as electronNet, Notification, powerMonitor, screen, session, shell, systemPreferences, webContents } from 'electron';
 import log from 'electron-log/main.js';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import updaterPkg from 'electron-updater';
-import { z } from 'zod';
 import { ElectronSshManager } from './ssh-manager.mjs';
 import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
 import { persistMainWindowState, getWindowStateSnapshot } from './window-state.mjs';
@@ -79,6 +76,9 @@ import {
   sanitizeHostRelayForStorage,
 } from './desktop-hosts-storage.mjs';
 import { isRemoteSafeCommand, parseTrayLocale, isSplashColor, redactHostsConfigForRemote } from './remote-page-policy.mjs';
+import { createIpcRegistry } from './ipc-registry.mjs';
+import { shellCommandSpecs } from './ipc-commands-shell.mjs';
+import { hostCommandSpecs } from './ipc-commands-host.mjs';
 import { connectDefaultSshInstanceAtStartup, resolveDefaultSshInstanceId } from './startup-ssh.mjs';
 import { findReusableHostWindowIndex, normalizeNotificationInput, readTrimmedString, resolveHostEntryForRuntimeKey, resolveWindowHostId, runtimeKeyForDeepLinkHost, stampForwardedNotification } from './notification-host-routing.mjs';
 import { openWindowProjectInSshEditor } from './ssh-editor-url.mjs';
@@ -110,11 +110,13 @@ import {
   readQuakeModeSettings,
   selectQuakeToggleAction,
 } from './quake-mode.mjs';
-import { createContextMenuLabels, menuLabel, normalizeMenuLocale, roleMenuItem } from './menu-locales.mjs';
+import { menuLabel, normalizeMenuLocale, roleMenuItem } from './menu-locales.mjs';
 import { menuAccelerator, normalizeMenuShortcuts } from './menu-shortcuts.mjs';
-import { createCopyLinkMenuHook } from './context-menu-clipboard.mjs';
 import { createCopyMenuAction } from './menu-copy-action.mjs';
-import { createHistoryMenuAction, createHistoryMenuItems, createHistoryContextMenuItems } from './menu-history-action.mjs';
+import { createHistoryMenuAction, createHistoryMenuItems } from './menu-history-action.mjs';
+import { readDesktopKeepAwakeStatus, setDesktopKeepAwakeActive } from './keep-awake.mjs';
+import { registerDesktopContextMenu } from './context-menu-registration.mjs';
+import { createBrowserPanelPopups } from './browser-panel-popups.mjs';
 import {
   PRODUCTION_UPDATER_FEED,
   resolveUpdaterFeed,
@@ -138,7 +140,6 @@ import { keepSessionCookies } from './browser-panel-cookies.mjs';
 import {
   applyBrowserPanelUserAgent,
   browserPanelPermissionAuditDetails,
-  browserPanelWindowOpenTarget,
   shouldAllowBrowserPanelCertificateError,
   shouldAllowBrowserPanelPermission,
 } from './browser-panel-security.mjs';
@@ -167,6 +168,7 @@ applyConnectAttemptTimeout();
 try {
   process.chdir(os.homedir());
 } catch {
+  void 0;
 }
 
 log.initialize();
@@ -246,9 +248,11 @@ try {
         fs.unlinkSync(candidate);
       }
     } catch {
+      void 0;
     }
   }
 } catch {
+  void 0;
 }
 
 const registerDeepLinkProtocol = () => {
@@ -279,6 +283,7 @@ const readAppMetadata = () => {
         return { name: parsed.name, version: parsed.version };
       }
     } catch {
+      void 0;
     }
   }
   return { name: '@ohpichamber/electron', version: app.getVersion() };
@@ -312,6 +317,7 @@ const INSTALLED_APPS_CACHE_VERSION = 3;
 const LINUX_DESKTOP_ENTRIES_CACHE_TTL_MS = 30_000;
 const { autoUpdater } = updaterPkg;
 
+/** @type {import('./electron-types.d.ts').ElectronAppState} */
 const state = {
   serverHandle: null,
   sidecarUrl: null,
@@ -361,31 +367,6 @@ const state = {
   trayFocusListener: null,
   lastFocusedWindowId: null,
   keepAwakeBlockerId: null,
-};
-
-const setDesktopKeepAwakeActive = (enabled) => {
-  const currentId = state.keepAwakeBlockerId;
-  const isActive = Number.isInteger(currentId) && powerSaveBlocker.isStarted(currentId);
-
-  if (enabled) {
-    if (!isActive) {
-      state.keepAwakeBlockerId = powerSaveBlocker.start('prevent-app-suspension');
-    }
-    return Number.isInteger(state.keepAwakeBlockerId) && powerSaveBlocker.isStarted(state.keepAwakeBlockerId);
-  }
-
-  if (isActive) {
-    powerSaveBlocker.stop(currentId);
-  }
-  state.keepAwakeBlockerId = null;
-  return false;
-};
-
-const readDesktopKeepAwakeStatus = () => {
-  const enabled = readSettingsRoot().desktopKeepAwakeEnabled === true;
-  const currentId = state.keepAwakeBlockerId;
-  const active = Number.isInteger(currentId) && powerSaveBlocker.isStarted(currentId);
-  return { supported: true, enabled, active };
 };
 
 const readDesktopMinimizeToTrayStatus = () => {
@@ -439,7 +420,7 @@ const quitConfirmationMessage = () => {
 
 const shutdownBackgroundServices = () => {
   if (!state.backgroundShutdownPromise) {
-    setDesktopKeepAwakeActive(false);
+    setDesktopKeepAwakeActive(state, false);
     shellEnvironmentAbort.abort();
     state.backgroundShutdownPromise = Promise.all([
       startShellEnvironmentProbe().catch(() => { }),
@@ -487,7 +468,7 @@ const flushRendererStorage = async () => {
   // on a timer, so a sign-in shortly before quitting would be lost with the rest.
   const panelSession = session.fromPartition(BROWSER_PANEL_PARTITION);
   const panelCookies = keepSessionCookies(panelSession.cookies, {
-    onError: (error) => log.warn('[electron] could not keep a browser panel session cookie:', error?.message || error),
+    onError: (error) => log.warn('[electron] could not keep a browser panel session cookie:', error instanceof Error ? error.message : error),
   })
     .then(() => panelSession.cookies.flushStore())
     .catch((error) => {
@@ -517,6 +498,7 @@ const prepareForQuit = () => {
     try {
       state.trayController.destroy();
     } catch {
+      void 0;
     }
     state.trayController = null;
   }
@@ -527,6 +509,7 @@ const prepareForQuit = () => {
   try {
     globalShortcut.unregisterAll();
   } catch {
+    void 0;
   }
   if (state.miniChatFocusListener) {
     app.removeListener('browser-window-focus', state.miniChatFocusListener);
@@ -537,10 +520,11 @@ const prepareForQuit = () => {
     try {
       debounceWindowStatePersist(state.mainWindow, true);
     } catch {
+      void 0;
     }
   }
 
-  setDesktopKeepAwakeActive(false);
+  setDesktopKeepAwakeActive(state, false);
 
   return Promise.all([flushRendererStorage(), shutdownBackgroundServices()]);
 };
@@ -643,7 +627,7 @@ const requestQuitWithConfirmation = async () => {
 const refreshQuitRiskFlags = async () => {
   if (state.serverHandle && typeof state.serverHandle.getQuitRiskStatus === 'function') {
     try {
-      const status = await state.serverHandle.getQuitRiskStatus();
+      const status = /** @type {import('ohpichamber/server/index.js').QuitRiskStatus | null | undefined} */ (await state.serverHandle.getQuitRiskStatus());
       const scheduled = status?.scheduledTasks;
       if (scheduled && typeof scheduled === 'object') {
         const enabledCount = Number(scheduled.enabledScheduledTasksCount ?? 0);
@@ -656,6 +640,7 @@ const refreshQuitRiskFlags = async () => {
       quitRisk.hasActiveTunnel = Boolean(status?.tunnel?.active);
       return;
     } catch {
+      void 0;
     }
   }
 
@@ -734,8 +719,6 @@ const mutateSettingsRoot = (mutator) => {
   settingsMutationChain = next.catch(() => { });
   return next;
 };
-
-const writeSettingsRoot = async (root) => writeJsonFile(settingsFilePath(), root);
 
 // Stable per-install identifier for this desktop, persisted in settings. Used as
 // the client dedupe key on remote hosts so re-authenticating (e.g. after a login
@@ -908,6 +891,14 @@ const buildHealthUrl = (url) => {
   }
 };
 
+/**
+ * @param {string} url
+ * @param {number} timeoutMs
+ * @param {string} [clientToken]
+ * @param {Record<string, string>} [requestHeaders]
+ * @param {string} [expectedServerId]
+ * @returns {Promise<import('./electron-types.d.ts').HostProbeResult>}
+ */
 const probeHostWithTimeout = async (url, timeoutMs, clientToken = '', requestHeaders = {}, expectedServerId = '') => {
   return probeElectronHostWithDeadline({
     url,
@@ -941,11 +932,12 @@ const waitForHealth = async (url, timeoutMs = 20_000, initialPollMs = 250, maxPo
   let pollMs = initialPollMs;
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(buildHealthUrl(url), { signal: AbortSignal.timeout(Math.min(pollMs * 4, 1500)) });
+      const response = await fetch(buildHealthUrl(url) || url, { signal: AbortSignal.timeout(Math.min(pollMs * 4, 1500)) });
       if (response.ok) {
         return true;
       }
     } catch {
+      void 0;
     }
     await new Promise((resolve) => setTimeout(resolve, pollMs));
     pollMs = Math.min(pollMs * 2, maxPollMs);
@@ -972,7 +964,7 @@ const isPortFree = async (port, host = '127.0.0.1') => {
   return await new Promise((resolve) => {
     const test = net.createServer();
     const done = (value) => {
-      try { test.close(); } catch { }
+      try { test.close(); } catch { void 0; }
       resolve(value);
     };
     test.once('error', () => done(false));
@@ -989,13 +981,12 @@ const detectLanIPv4Address = async () => {
   const ip = await new Promise((resolve) => {
     const socket = dgram.createSocket('udp4');
     const finish = (value) => {
-      try { socket.close(); } catch { }
+      try { socket.close(); } catch { void 0; }
       resolve(value);
     };
     socket.once('error', () => finish(null));
     try {
-      socket.connect(80, '8.8.8.8', (error) => {
-        if (error) return finish(null);
+      socket.connect(80, '8.8.8.8', () => {
         try {
           const addr = socket.address();
           finish(addr && typeof addr.address === 'string' ? addr.address : null);
@@ -1032,7 +1023,7 @@ const runtimeConfigGate = createRuntimeConfigGate();
 
 // Settles when the launch's own startup has finished; a startup that fails
 // exits the app instead.
-const initialStartup = Promise.withResolvers();
+const initialStartup = /** @type {PromiseWithResolvers<void>} */ (Promise.withResolvers());
 
 const injectRuntimeConfigIntoHtml = (html) => injectRuntimeConfig(html, { pending: runtimeConfigGate.isHeld() });
 
@@ -1100,9 +1091,10 @@ const hardenPanelSession = (panelSession) => {
   applyBrowserPanelUserAgent(panelSession, process.versions.electron);
 
   panelSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const requestingUrl = details?.requestingUrl || '';
     const allowed = shouldAllowBrowserPanelPermission({
       permission,
-      requestingUrl: details?.requestingUrl || '',
+      requestingUrl,
       isFocused: contents.isFocused(),
     });
     if (allowed) {
@@ -1111,7 +1103,7 @@ const hardenPanelSession = (panelSession) => {
     }
     log.info('[electron] browser panel denied a permission request', browserPanelPermissionAuditDetails({
       permission,
-      requestingUrl: details?.requestingUrl || '',
+      requestingUrl,
     }));
     callback(false);
   });
@@ -1216,6 +1208,7 @@ const registerPackagedUiProtocol = () => {
         return electronNet.fetch(pathToFileURL(filePath).toString());
       }
     } catch {
+      void 0;
     }
     const indexPath = path.join(distPath, 'index.html');
     const html = await fsp.readFile(indexPath, 'utf8');
@@ -1427,7 +1420,7 @@ const spawnLocalServer = async () => {
   // so phones/tablets on the same Wi-Fi can reach the app. UI shows a clear
   // warning and persists the flag via /api/config/settings.
   const lanAccessEnabled = settings.desktopLanAccessEnabled === true;
-  setDesktopKeepAwakeActive(settings.desktopKeepAwakeEnabled === true);
+  setDesktopKeepAwakeActive(state, settings.desktopKeepAwakeEnabled === true);
   const desktopUiPassword = typeof settings.desktopUiPassword === 'string' ? settings.desktopUiPassword.trim() : '';
   const lanAccessBlockedByMissingPassword = lanAccessEnabled && !desktopUiPassword;
   const effectiveLanAccessEnabled = lanAccessEnabled && !lanAccessBlockedByMissingPassword;
@@ -1566,6 +1559,14 @@ const syncMainWindowInitScript = (initScript = state.initScript) => {
   }
 };
 
+/**
+ * @param {object} input
+ * @param {string} [input.envTargetUrl]
+ * @param {import('./electron-types.d.ts').HostProbeResult | null} [input.probe]
+ * @param {import('./electron-types.d.ts').DesktopHostsConfig} input.config
+ * @param {boolean} input.localAvailable
+ * @returns {import('./electron-types.d.ts').BootOutcome}
+ */
 const computeBootOutcome = ({ envTargetUrl, probe, config, localAvailable }) => {
   const availability = { localAvailable };
   if (envTargetUrl) {
@@ -1874,7 +1875,9 @@ const switchToHostById = async (rawId) => {
   const id = typeof rawId === 'string' ? rawId.trim() : '';
   if (!id) return;
   const config = readDesktopHostsConfig();
+  /** @type {string | null} */
   let targetUrl = null;
+  /** @type {string | null} */
   let apiBaseUrl = null;
   let clientToken = '';
   let requestHeaders = {};
@@ -1922,6 +1925,7 @@ const confirmConnectDeepLink = async (payload) => {
     showWindow(visible);
     visible.focus();
   }
+  /** @type {import('electron').MessageBoxOptions} */
   const options = {
     type: 'warning',
     title: 'Connect to OhPiChamber server?',
@@ -2030,10 +2034,11 @@ const mainWindowSessionLinkGate = createSessionLinkGate({
   onFallback: () => flushPendingDeepLinks({ includeSessions: true }),
 });
 
-const isMainWindowReadyForDeepLink = () =>
-  Boolean(state.mainWindow)
-  && !state.mainWindow.isDestroyed()
-  && !state.mainWindow.webContents.isLoading();
+const isMainWindowReadyForDeepLink = () => {
+  const mainWindow = state.mainWindow;
+  if (!mainWindow) return false;
+  return !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading();
+};
 
 const handleDeepLinks = (urls) => {
   for (const raw of urls) {
@@ -2139,6 +2144,7 @@ const dispatchOpenMiniChat = (browserWindow) => {
 // globalShortcut accepts a single accelerator, so the combo must convert; a
 // stored combo that fails to convert (or is taken by another app) stays
 // configured but inactive, and the settings row surfaces that state.
+/** @type {string | null} */
 let registeredMiniChatGlobalShortcutAccelerator = null;
 
 const readDesktopMiniChatGlobalShortcutStatus = () => {
@@ -2192,6 +2198,7 @@ const applyDesktopMiniChatGlobalShortcut = () => {
     try {
       globalShortcut.unregister(registeredMiniChatGlobalShortcutAccelerator);
     } catch {
+      void 0;
     }
     registeredMiniChatGlobalShortcutAccelerator = null;
   }
@@ -2228,6 +2235,7 @@ const applyDesktopMiniChatGlobalShortcut = () => {
 // an explicitly unassigned one registers nothing. A stored combo that fails to
 // convert, is taken by another app, or collides with the Mini Chat shortcut
 // stays configured but inactive, and the settings row surfaces that state.
+/** @type {string | null} */
 let registeredQuakeModeAccelerator = null;
 
 const readDesktopQuakeModeStatus = () => {
@@ -2353,6 +2361,7 @@ const applyDesktopQuakeModeShortcut = () => {
     try {
       globalShortcut.unregister(registeredQuakeModeAccelerator);
     } catch {
+      void 0;
     }
     registeredQuakeModeAccelerator = null;
   }
@@ -2436,6 +2445,14 @@ const isAppUiNavigationTarget = (raw) => {
 
 // `adopt` hands over the window the entry module created before this module
 // loaded; it is already on the splash and shows itself on ready-to-show.
+/**
+ * @param {object} input
+ * @param {string} [input.label]
+ * @param {boolean} input.restoreGeometry
+ * @param {string | null} input.url
+ * @param {import('./electron-types.d.ts').RuntimeConfigInput} [input.runtimeConfig]
+ * @param {import('./electron-types.d.ts').EarlyWindowHandoff | null} [input.adopt]
+ */
 const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, adopt = null }) => {
   const { bounds, maximized } = adopt
     ? { bounds: null, maximized: adopt.maximized }
@@ -2492,8 +2509,8 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
       if (browserWindow.isDestroyed()) return;
       try {
         browserWindow.setWindowButtonVisibility(true);
-        browserWindow.setTrafficLightPosition(macTrafficLightPosition());
-      } catch { }
+        browserWindow.setTrafficLightPosition?.(macTrafficLightPosition());
+      } catch { void 0; }
     };
     browserWindow.on('minimize', () => {
       refreshTrafficLights();
@@ -2694,13 +2711,13 @@ const showMainWindowWithSplash = () => {
   // The window's own ready-to-show listener calls show(); this one runs right
   // after it. macOS does not reliably emit 'show' for a window shown while the
   // app is not yet active, so that event is not awaited.
-  return new Promise((resolve) => {
+  return /** @type {Promise<void>} */ (new Promise((resolve) => {
     const timer = setTimeout(resolve, SPLASH_SHOW_WAIT_MS);
     browserWindow.once('ready-to-show', () => {
       clearTimeout(timer);
       resolve();
     });
-  });
+  }));
 };
 
 const ensurePackagedLocalRuntimeAuth = async (uiUrl, apiBaseUrl, clientToken) => {
@@ -2831,6 +2848,7 @@ const openMainWindowOnce = async () => {
   return activateMainWindow(targetUrl, state.localOrigin, state.bootOutcome, { apiBaseUrl, clientToken, requestHeaders });
 };
 
+/** @type {Promise<import('electron').BrowserWindow | null | undefined> | null} */
 let mainWindowOpening = null;
 const openMainWindow = () => {
   if (!mainWindowOpening) {
@@ -2843,6 +2861,11 @@ const openMainWindow = () => {
 // the window URL and the renderer's DOM selectors, so only plain identifier
 // characters pass.
 const SESSION_ROUTE_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+/**
+ * @param {unknown} rawSessionId
+ * @param {unknown} rawMessageId
+ * @returns {import('./electron-types.d.ts').SessionRoute | null}
+ */
 const parseSessionRoute = (rawSessionId, rawMessageId) => {
   const sessionId = typeof rawSessionId === 'string' ? rawSessionId.trim() : '';
   if (!SESSION_ROUTE_ID_RE.test(sessionId)) return null;
@@ -2850,6 +2873,10 @@ const parseSessionRoute = (rawSessionId, rawMessageId) => {
   return SESSION_ROUTE_ID_RE.test(messageId) ? { sessionId, messageId } : { sessionId };
 };
 
+/**
+ * @param {string} raw
+ * @returns {import('./electron-types.d.ts').SessionRoute | null}
+ */
 const sessionRouteFromUrl = (raw) => {
   try {
     const url = new URL(raw);
@@ -2906,6 +2933,13 @@ const hostRoutingContext = () => ({
   localClientToken: readDesktopLocalClientToken(),
 });
 
+/**
+ * @param {import('./electron-types.d.ts').DesktopHostEntry} host
+ * @param {import('./electron-types.d.ts').SessionRoute | null} [route]
+ * @param {object} [options]
+ * @param {boolean} [options.reuseOpenWindow]
+ * @returns {Promise<void>}
+ */
 const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = {}) => {
   // A link to a host already open in a window lands in that window: brought
   // to the front and moved to the session there, instead of one more window
@@ -2976,6 +3010,11 @@ const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = 
   }
 };
 
+/**
+ * @param {string} url
+ * @param {import('./electron-types.d.ts').RuntimeConfigInput} [runtimeConfig]
+ * @returns {Promise<import('electron').BrowserWindow | null>}
+ */
 const createAdditionalWindow = async (url, runtimeConfig = {}) => {
   if (!state.startupResolved || !url) {
     return null;
@@ -3030,20 +3069,30 @@ const getWindowRuntimeConfig = (browserWindow) => {
   };
 };
 
+/**
+ * @param {object} [input]
+ * @param {string} [input.mode]
+ * @param {string} [input.sessionId]
+ * @param {string} [input.directory]
+ * @param {string} [input.projectId]
+ * @param {import('./electron-types.d.ts').RuntimeConfigInput} [input.runtimeConfig]
+ * @returns {Promise<import('electron').BrowserWindow>}
+ */
 const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', projectId = '', runtimeConfig = {} } = {}) => {
   const relayHostId = typeof runtimeConfig.relayHostId === 'string' ? runtimeConfig.relayHostId : '';
   // A relay-target window resolves its own transport from the host id, so the
   // app's startup runtime (another instance) must not stand in for any of it.
+  /** @type {{ apiBaseUrl: string, clientToken: string, requestHeaders: Record<string, string>, relayHostId: string }} */
   const effectiveRuntimeConfig = relayHostId
     ? {
       apiBaseUrl: '',
-      clientToken: sanitizeClientTokenForStorage(runtimeConfig.clientToken || ''),
+      clientToken: sanitizeClientTokenForStorage(runtimeConfig.clientToken || '') || '',
       requestHeaders: sanitizeRuntimeRequestHeaders(runtimeConfig.requestHeaders || {}),
       relayHostId,
     }
     : {
-      apiBaseUrl: normalizeHostUrl(runtimeConfig.apiBaseUrl || state.apiBaseUrl || state.localOrigin || state.sidecarUrl || ''),
-      clientToken: sanitizeClientTokenForStorage(runtimeConfig.clientToken || state.clientToken || ''),
+      apiBaseUrl: normalizeHostUrl(runtimeConfig.apiBaseUrl || state.apiBaseUrl || state.localOrigin || state.sidecarUrl || '') || '',
+      clientToken: sanitizeClientTokenForStorage(runtimeConfig.clientToken || state.clientToken || '') || '',
       requestHeaders: sanitizeRuntimeRequestHeaders(runtimeConfig.requestHeaders || state.requestHeaders || {}),
       relayHostId: '',
     };
@@ -3131,8 +3180,8 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
       if (browserWindow.isDestroyed()) return;
       try {
         browserWindow.setWindowButtonVisibility(true);
-        browserWindow.setTrafficLightPosition(macTrafficLightPosition());
-      } catch { }
+        browserWindow.setTrafficLightPosition?.(macTrafficLightPosition());
+      } catch { void 0; }
     };
     browserWindow.on('show', refreshTrafficLights);
     browserWindow.on('focus', refreshTrafficLights);
@@ -3162,6 +3211,7 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
         try {
           if (new URL(browserWindow.webContents.getURL()).origin === target.origin) return true;
         } catch {
+          void 0;
         }
         const apiBaseUrl = effectiveRuntimeConfig.apiBaseUrl;
         return Boolean(apiBaseUrl) && target.origin === new URL(apiBaseUrl).origin;
@@ -3202,6 +3252,7 @@ const setMiniChatPinned = (browserWindow, pinned) => {
   return { pinned: nextPinned };
 };
 
+/** @returns {import('./electron-types.d.ts').RuntimeConfigInput} */
 const resolveMiniChatRuntimeConfig = (browserWindow, args = {}) => {
   const windowConfig = getWindowRuntimeConfig(browserWindow);
   const argApiBaseUrl = typeof args.apiBaseUrl === 'string' ? args.apiBaseUrl : '';
@@ -3231,7 +3282,7 @@ const resolveMiniChatRuntimeConfig = (browserWindow, args = {}) => {
   const windowToken = targetUrl && sameOrigin(windowConfig.apiBaseUrl, targetUrl) ? windowConfig.clientToken : '';
   const windowHeaders = targetUrl && sameOrigin(windowConfig.apiBaseUrl, targetUrl) ? windowConfig.requestHeaders : {};
   return {
-    apiBaseUrl: targetUrl,
+    apiBaseUrl: targetUrl || '',
     clientToken: providedToken || windowToken || storedToken || '',
     requestHeaders: sanitizeRuntimeRequestHeaders(args.requestHeaders || windowHeaders || {}),
     relayHostId: '',
@@ -3277,7 +3328,11 @@ const isPlainLocalBoot = () => {
   return !defaultHostId || defaultHostId === LOCAL_HOST_ID;
 };
 
-const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
+/**
+ * @param {object} [options]
+ * @param {(url: string) => void} [options.onPlainLocalBoot]
+ */
+const resolveInitialUrl = async ({ onPlainLocalBoot = undefined } = {}) => {
   const hmrApiPort = process.env.OHPICHAMBER_HMR_API_PORT || '3901';
   const hmrUiPort = process.env.OHPICHAMBER_HMR_UI_PORT || '5173';
   const hmrApiUrl = `http://127.0.0.1:${hmrApiPort}`;
@@ -3329,12 +3384,14 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
   let apiBaseUrl = localUrl || '';
   let clientToken = localUrl ? readDesktopLocalClientToken() : '';
   let requestHeaders = {};
+  /** @type {import('./electron-types.d.ts').HostProbeResult | null} */
   let remoteProbe = null;
 
   const envTarget = normalizeHostUrl(process.env.OHPICHAMBER_SERVER_URL || '');
   let config = readDesktopHostsConfig();
   // A default SSH instance is reachable only through its tunnel: open it
   // before the probe, and boot Local when it cannot be opened.
+  /** @type {string | null} */
   let sshStartupFallbackHostId = null;
   const defaultSshInstanceId = envTarget
     ? null
@@ -3384,18 +3441,21 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
       // A malformed stored URL fails the probe below; the label is cosmetic.
     }
     showSplashConnecting(remoteLabel || remoteHostName || apiBaseUrl);
-    remoteProbe = await probeHostWithTimeout(apiBaseUrl, 2_000, clientToken, requestHeaders);
-    if (remoteProbe.status === 'unreachable' && !defaultHostRelayCapable) {
-      remoteProbe = await probeHostWithTimeout(apiBaseUrl, 10_000, clientToken, requestHeaders);
-    }
+    /** @type {import('./electron-types.d.ts').HostProbeResult} */
+    const firstProbe = await probeHostWithTimeout(apiBaseUrl, 2_000, clientToken, requestHeaders);
+    /** @type {import('./electron-types.d.ts').HostProbeResult} */
+    const probe = firstProbe.status === 'unreachable' && !defaultHostRelayCapable
+      ? await probeHostWithTimeout(apiBaseUrl, 10_000, clientToken, requestHeaders)
+      : firstProbe;
+    remoteProbe = probe;
     // The renderer's relay restore owns transport selection for relay-capable
     // hosts; any failed direct probe falls back to the local substrate.
-    if (remoteProbe.status !== 'ok' && defaultHostRelayCapable) {
+    if (probe.status !== 'ok' && defaultHostRelayCapable) {
       apiBaseUrl = localUrl || '';
       clientToken = localUrl ? readDesktopLocalClientToken() : '';
       requestHeaders = {};
       initialUrl = localUiUrl;
-    } else if (remoteProbe.status === 'unreachable') {
+    } else if (probe.status === 'unreachable') {
       state.unreachableHosts.add(apiBaseUrl);
       apiBaseUrl = localUrl || '';
       clientToken = localUrl ? readDesktopLocalClientToken() : '';
@@ -3413,10 +3473,11 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = null } = {}) => {
     );
   }
 
+  /** @type {import('./electron-types.d.ts').BootOutcome} */
   const bootOutcome = sshStartupFallbackHostId
     ? { target: 'local', status: 'ok', localAvailable, sshStartupFallbackHostId }
     : computeBootOutcome({
-      envTargetUrl: envTarget || null,
+      envTargetUrl: envTarget || undefined,
       probe: remoteProbe,
       config,
       localAvailable,
@@ -3435,8 +3496,12 @@ const UPDATER_E2E_BUILD = typeof __OHPICHAMBER_UPDATER_E2E_BUILD__ !== 'undefine
  * a download in flight reads from, so it happens once per feed.
  */
 const applyUpdaterFeed = () => {
-  const feed = resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD });
-  if (state.updaterFeed?.provider === feed.provider && state.updaterFeed?.url === feed.url) return;
+  const feed = /** @type {import('./electron-types.d.ts').UpdaterFeed} */ (resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD }));
+  const feedKey = feed.provider === 'github' ? `${feed.owner}/${feed.repo}` : feed.url;
+  const currentKey = state.updaterFeed
+    ? (state.updaterFeed.provider === 'github' ? `${state.updaterFeed.owner}/${state.updaterFeed.repo}` : state.updaterFeed.url)
+    : null;
+  if (currentKey !== null && currentKey === feedKey) return;
   // The published feed carries the Windows ARM64 manifest; the E2E fixture does not.
   const manifestChannel = feed === PRODUCTION_UPDATER_FEED
     ? resolveUpdaterChannel({ platform: process.platform, architecture: process.arch })
@@ -3448,7 +3513,7 @@ const applyUpdaterFeed = () => {
   state.updaterFeed = feed;
   log.info('[electron] updater feed configured', {
     provider: feed.provider,
-    target: feed.provider === 'github' ? `${feed.owner}/${feed.repo}` : feed.url,
+    target: feedKey,
     manifest: manifestChannel || 'latest',
   });
 };
@@ -3479,6 +3544,10 @@ const checkForAutomaticDesktopUpdate = () => stageAutomaticDesktopUpdate({
   download: () => downloadPendingDesktopUpdate({ autoUpdater, state }),
 }).catch((error) => log.warn('[electron] automatic desktop update failed:', error.message));
 
+/**
+ * @param {string} label
+ * @returns {import('electron').MenuItemConstructorOptions}
+ */
 const automaticDesktopUpdateMenuItem = (label) => ({
   type: 'checkbox',
   label,
@@ -3492,7 +3561,7 @@ const automaticDesktopUpdateMenuItem = (label) => ({
       if (item.checked) void checkForAutomaticDesktopUpdate();
     } catch (error) {
       item.checked = readSettingsRoot().desktopAutoUpdateEnabled !== false;
-      log.warn('[electron] could not save automatic desktop update preference:', error.message);
+      log.warn('[electron] could not save automatic desktop update preference:', error instanceof Error ? error.message : String(error));
     }
   },
 });
@@ -3686,6 +3755,7 @@ const buildInstalledAppsCachePath = () => path.join(path.dirname(settingsFilePat
 
 // The renderer asks again while a first scan is still running (it retries an
 // empty answer), so later requests share the scan in flight.
+/** @type {Promise<void> | null} */
 let installedAppsRefresh = null;
 
 // Async variants. sips + mdfind via spawnSync blocked the Electron main event
@@ -3728,7 +3798,7 @@ const iconToDataUrl = async (iconPath, appName) => {
   const safeName = String(appName || 'app').replace(/[^a-z0-9]/gi, '_');
   const tempPath = path.join(os.tmpdir(), `ohpichamber-icon-${safeName}-${Date.now()}.png`);
   try {
-    await execFileAsync('sips', ['-s', 'format', 'png', '-Z', '32', iconPath, '--out', tempPath], { stdio: 'ignore' });
+    await execFileAsync('sips', ['-s', 'format', 'png', '-Z', '32', iconPath, '--out', tempPath]);
   } catch {
     return null;
   }
@@ -3770,6 +3840,7 @@ const buildInstalledApps = async (apps) => {
   return results;
 };
 
+/** @type {{ expiresAt: number, entries: import('./linux-app-discovery.mjs').LinuxDesktopEntry[] | null }} */
 let linuxDesktopEntriesCache = { expiresAt: 0, entries: null };
 
 const getLinuxDesktopEntries = async () => {
@@ -3790,49 +3861,6 @@ const buildPlatformInstalledApps = async (apps) => {
     return buildWindowsInstalledApps(apps);
   }
   return buildInstalledApps(apps);
-};
-
-const parseSshConfigImports = () => {
-  const sshConfigPath = path.join(os.homedir(), '.ssh', 'config');
-  if (!fs.existsSync(sshConfigPath)) return [];
-  const lines = fs.readFileSync(sshConfigPath, 'utf8').split(/\r?\n/);
-  const results = [];
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#') || !trimmed.toLowerCase().startsWith('host ')) {
-      continue;
-    }
-    const hosts = trimmed.slice(5).trim().split(/\s+/).filter(Boolean);
-    for (const host of hosts) {
-      results.push({
-        host,
-        pattern: /[*?]/.test(host),
-        source: sshConfigPath,
-        sshCommand: `ssh ${host}`,
-      });
-    }
-  }
-  return results;
-};
-
-const readDesktopSshInstances = () => {
-  const root = readSettingsRoot();
-  return { instances: Array.isArray(root.desktopSshInstances) ? root.desktopSshInstances : [] };
-};
-
-const writeDesktopSshInstances = async (config) => {
-  const nextInstances = Array.isArray(config?.instances) ? config.instances : [];
-  await mutateSettingsRoot((root) => {
-    root.desktopSshInstances = nextInstances;
-  });
-  return { instances: nextInstances };
-};
-
-const updateHostUrlForSshInstance = async (id, label, localUrl) => {
-  const config = readDesktopHostsConfig();
-  const nextHosts = config.hosts.filter((entry) => entry.id !== id);
-  nextHosts.push({ id, label, url: localUrl });
-  await writeDesktopHostsConfig({ hosts: nextHosts, defaultHostId: config.defaultHostId });
 };
 
 const JETBRAINS_APP_IDS = new Set([
@@ -3992,6 +4020,7 @@ const runSpecChain = async (specs, appName) => {
 
 // The tunnel client lives in the web package (it already has a WebSocket
 // client) and is loaded only if the user actually previews a remote dev server.
+/** @type {Promise<import('./electron-types.d.ts').DevTunnelClient> | null} */
 let devTunnelClientPromise = null;
 const relayDevTunnelBridge = createRelayDevTunnelBridge({
   createMessageChannel: () => new MessageChannelMain(),
@@ -4000,7 +4029,7 @@ const relayDevTunnelBridge = createRelayDevTunnelBridge({
 const getDevTunnelClient = async () => {
   if (!devTunnelClientPromise) {
     devTunnelClientPromise = import('ohpichamber/server/lib/dev-tunnel/client.js')
-      .then(({ createDevTunnelClient }) => createDevTunnelClient({ logger: log }))
+      .then(({ createDevTunnelClient }) => /** @type {import('./electron-types.d.ts').DevTunnelClient} */(createDevTunnelClient({ logger: log })))
       .catch((error) => {
         devTunnelClientPromise = null;
         throw error;
@@ -4035,1277 +4064,1179 @@ const contextWindowController = createContextWindowController({
   log,
 });
 
-const handleInvoke = async (browserWindow, command, args = {}) => {
-  if (contextWindowController.handles(command)) {
-    return contextWindowController.invoke(browserWindow, command, args);
-  }
-  switch (command) {
-    // The page says whether Cmd/Ctrl+W has a tab of its own to close (a file
-    // open in Files). The menu decides in this process, so a page that never
-    // reports one, older or remote, keeps closing the window as before.
-    case 'desktop_set_close_tab_target': {
-      const contents = browserWindow && !browserWindow.isDestroyed() ? browserWindow.webContents : null;
-      if (!contents) return null;
-      if (args?.active === true) {
-        closeTabTargets.add(contents);
-        // A reload or navigation drops the page that registered; until the
-        // new page reports again, the shortcut closes the window.
-        if (!closeTabWatched.has(contents)) {
-          closeTabWatched.add(contents);
-          const forget = () => closeTabTargets.delete(contents);
-          contents.on('did-navigate', forget);
-          contents.on('render-process-gone', forget);
-        }
-      } else {
-        closeTabTargets.delete(contents);
+const desktopCommandHandlers = {
+  // The page says whether Cmd/Ctrl+W has a tab of its own to close (a file
+  // open in Files). The menu decides in this process, so a page that never
+  // reports one, older or remote, keeps closing the window as before.
+  'desktop_set_close_tab_target': async (browserWindow, args) => {
+    const contents = browserWindow && !browserWindow.isDestroyed() ? browserWindow.webContents : null;
+    if (!contents) return null;
+    if (args.active) {
+      closeTabTargets.add(contents);
+      // A reload or navigation drops the page that registered; until the
+      // new page reports again, the shortcut closes the window.
+      if (!closeTabWatched.has(contents)) {
+        closeTabWatched.add(contents);
+        const forget = () => closeTabTargets.delete(contents);
+        contents.on('did-navigate', forget);
+        contents.on('render-process-gone', forget);
       }
-      return null;
+    } else {
+      closeTabTargets.delete(contents);
     }
-    case 'desktop_pick_theme_file': {
-      const { pickThemeFile } = await import('./theme-file-picker.mjs');
-      return pickThemeFile({ showDialog: (options) => dialog.showOpenDialog(browserWindow || undefined, options) });
+    return null;
+  },
+  'desktop_pick_theme_file': async (browserWindow) => {
+    const { pickThemeFile } = await import('./theme-file-picker.mjs');
+    return pickThemeFile({ showDialog: (options) => dialog.showOpenDialog(browserWindow || undefined, options) });
+  },
+  'desktop_start_window_drag': async () => null,
+  // Used after an MCP authorization finishes in the system browser: the app
+  // raises itself rather than relying on the browser to hand control back.
+  // A browser will not follow a custom-protocol link without a user gesture,
+  // and the completion page has none.
+  'desktop_focus_window': async (browserWindow) => {
+    const target = browserWindow && !browserWindow.isDestroyed()
+      ? browserWindow
+      : (state.mainWindow && !state.mainWindow.isDestroyed() ? state.mainWindow : null);
+    if (!target) return false;
+    if (target.isMinimized()) target.restore();
+    showWindow(target);
+    target.focus();
+    app.focus?.({ steal: true });
+    return true;
+  },
+  'desktop_is_window_fullscreen': async (browserWindow) => Boolean(browserWindow?.isFullScreen()),
+  'desktop_set_window_title': async (browserWindow, args) => {
+    if (browserWindow) {
+      browserWindow.setTitle(args.title);
     }
-    case 'desktop_start_window_drag':
-      return null;
-
-    // Used after an MCP authorization finishes in the system browser: the app
-    // raises itself rather than relying on the browser to hand control back.
-    // A browser will not follow a custom-protocol link without a user gesture,
-    // and the completion page has none.
-    case 'desktop_focus_window': {
-      const target = browserWindow && !browserWindow.isDestroyed()
-        ? browserWindow
-        : (state.mainWindow && !state.mainWindow.isDestroyed() ? state.mainWindow : null);
-      if (!target) return false;
-      if (target.isMinimized()) target.restore();
-      showWindow(target);
-      target.focus();
-      app.focus?.({ steal: true });
-      return true;
+    return null;
+  },
+  'desktop_get_app_version': async () => APP_VERSION,
+  'desktop_get_agent_runtime': async () => {
+    if (!state.agentRuntime) return null;
+    return {
+      source: state.agentRuntime.source || 'bundled',
+      ompVersion: state.agentRuntime.ompVersion || undefined,
+      bunVersion: state.agentRuntime.bunVersion || undefined,
+      path: state.agentRuntime.path || undefined,
+    };
+  },
+  'desktop_get_launch_at_login': async () => {
+    if (process.platform === 'linux') {
+      return { supported: true, enabled: await readLinuxAutostartEnabled() };
     }
-
-    case 'desktop_is_window_fullscreen':
-      return Boolean(browserWindow?.isFullScreen());
-
-    case 'desktop_set_window_title':
-      if (browserWindow && typeof args.title === 'string') {
-        browserWindow.setTitle(args.title);
-      }
-      return null;
-
-
-    case 'desktop_get_app_version':
-      return APP_VERSION;
-
-    case 'desktop_get_agent_runtime':
-      if (!state.agentRuntime) return null;
-      return {
-        source: state.agentRuntime.source || 'bundled',
-        ompVersion: state.agentRuntime.ompVersion || undefined,
-        bunVersion: state.agentRuntime.bunVersion || undefined,
-        path: state.agentRuntime.path || undefined,
-        reason: state.agentRuntime.reason || undefined,
-      };
-
-    case 'desktop_get_launch_at_login': {
-      if (process.platform === 'linux') {
-        return { supported: true, enabled: await readLinuxAutostartEnabled() };
-      }
-      if (process.platform !== 'darwin' && process.platform !== 'win32') return { supported: false, enabled: false };
-      const settings = app.getLoginItemSettings(getLoginItemOptions());
-      return { supported: true, enabled: settings.openAtLogin === true };
-    }
-
-    case 'desktop_set_launch_at_login': {
-      if (process.platform === 'linux') {
-        const enabled = args.enabled === true;
-        return setLinuxAutostartEnabled({
-          enabled,
-          appName: app.getName(),
-          backgroundArg: BACKGROUND_START_ARG,
-        });
-      }
-      if (process.platform !== 'darwin' && process.platform !== 'win32') return { supported: false, enabled: false };
-      const enabled = args.enabled === true;
-      const settingsArgs = {
-        openAtLogin: enabled,
-        ...(process.platform === 'win32' ? getLoginItemOptions() : { args: enabled ? [BACKGROUND_START_ARG] : [] }),
-        ...(process.platform === 'win32' ? { enabled } : {}),
-      };
-      app.setLoginItemSettings(settingsArgs);
-      const settings = app.getLoginItemSettings(getLoginItemOptions());
-      return { supported: true, enabled: settings.openAtLogin === true };
-    }
-
-    case 'desktop_get_minimize_to_tray': {
-      return readDesktopMinimizeToTrayStatus();
-    }
-
-    case 'desktop_set_minimize_to_tray': {
-      if (process.platform !== 'win32' && process.platform !== 'linux') return { supported: false, enabled: false };
-      const enabled = args.enabled === true;
-      await mutateSettingsRoot((root) => {
-        root.desktopMinimizeToTrayEnabled = enabled;
+    if (process.platform !== 'darwin' && process.platform !== 'win32') return { supported: false, enabled: false };
+    const settings = app.getLoginItemSettings(getLoginItemOptions());
+    return { supported: true, enabled: settings.openAtLogin === true };
+  },
+  'desktop_set_launch_at_login': async (_browserWindow, args) => {
+    if (process.platform === 'linux') {
+      const enabled = args.enabled;
+      return setLinuxAutostartEnabled({
+        enabled,
+        appName: app.getName(),
+        backgroundArg: BACKGROUND_START_ARG,
       });
-      setupTray();
-      return readDesktopMinimizeToTrayStatus();
     }
-
-    case 'desktop_get_keep_awake': {
-      return readDesktopKeepAwakeStatus();
+    if (process.platform !== 'darwin' && process.platform !== 'win32') return { supported: false, enabled: false };
+    const enabled = args.enabled;
+    const settingsArgs = {
+      openAtLogin: enabled,
+      ...(process.platform === 'win32' ? getLoginItemOptions() : { args: enabled ? [BACKGROUND_START_ARG] : [] }),
+      ...(process.platform === 'win32' ? { enabled } : {}),
+    };
+    app.setLoginItemSettings(settingsArgs);
+    const settings = app.getLoginItemSettings(getLoginItemOptions());
+    return { supported: true, enabled: settings.openAtLogin === true };
+  },
+  'desktop_get_minimize_to_tray': async () => readDesktopMinimizeToTrayStatus(),
+  'desktop_set_minimize_to_tray': async (_browserWindow, args) => {
+    if (process.platform !== 'win32' && process.platform !== 'linux') return { supported: false, enabled: false };
+    const enabled = args.enabled;
+    await mutateSettingsRoot((root) => {
+      root.desktopMinimizeToTrayEnabled = enabled;
+    });
+    setupTray();
+    return readDesktopMinimizeToTrayStatus();
+  },
+  'desktop_get_keep_awake': async () => readDesktopKeepAwakeStatus(state),
+  'desktop_set_keep_awake': async (_browserWindow, args) => {
+    const enabled = args.enabled;
+    await mutateSettingsRoot((root) => {
+      root.desktopKeepAwakeEnabled = enabled;
+    });
+    const active = setDesktopKeepAwakeActive(state, enabled);
+    return { supported: true, enabled, active };
+  },
+  'desktop_get_mini_chat_global_shortcut': async () => readDesktopMiniChatGlobalShortcutStatus(),
+  'desktop_set_mini_chat_global_shortcut': async (_browserWindow, args) => {
+    const combo = normalizeStoredShortcutCombo(args.combo);
+    // A combo the OS cannot grab leaves the stored setting untouched and
+    // says why, so the settings row can explain instead of failing generically.
+    if (combo !== null && convertShortcutComboToAccelerator(combo) === null) {
+      return { ...readDesktopMiniChatGlobalShortcutStatus(), error: 'unsupported-combo' };
     }
-
-    case 'desktop_set_keep_awake': {
-      const enabled = args.enabled === true;
+    await mutateSettingsRoot((root) => {
+      if (combo === null) delete root[MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY];
+      else root[MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY] = combo;
+    });
+    applyDesktopMiniChatGlobalShortcut();
+    // A combo Mini Chat just released may be the one Quake was waiting for.
+    applyDesktopQuakeModeShortcut();
+    return readDesktopMiniChatGlobalShortcutStatus();
+  },
+  'desktop_get_quake_mode': async () => readDesktopQuakeModeStatus(),
+  'desktop_set_quake_mode_enabled': async (_browserWindow, args) => {
+    const enabled = args.enabled;
+    await mutateSettingsRoot((root) => {
+      root[QUAKE_MODE_ENABLED_KEY] = enabled;
+    });
+    if (!enabled) restoreNormalWindowFromQuake();
+    applyDesktopQuakeModeShortcut();
+    applyDesktopMiniChatGlobalShortcut();
+    return readDesktopQuakeModeStatus();
+  },
+  'desktop_set_quake_mode_shortcut': async (_browserWindow, args) => {
+    // Unassigned is stored as such, so the default does not come back and
+    // collide with whatever the combo was given to.
+    if (args.combo === QUAKE_MODE_UNASSIGNED) {
       await mutateSettingsRoot((root) => {
-        root.desktopKeepAwakeEnabled = enabled;
+        root[QUAKE_MODE_SHORTCUT_KEY] = QUAKE_MODE_UNASSIGNED;
       });
-      const active = setDesktopKeepAwakeActive(enabled);
-      return { supported: true, enabled, active };
-    }
-
-    case 'desktop_get_mini_chat_global_shortcut': {
-      return readDesktopMiniChatGlobalShortcutStatus();
-    }
-
-    case 'desktop_set_mini_chat_global_shortcut': {
-      const combo = normalizeStoredShortcutCombo(args.combo);
-      // A combo the OS cannot grab leaves the stored setting untouched and
-      // says why, so the settings row can explain instead of failing generically.
-      if (combo !== null && convertShortcutComboToAccelerator(combo) === null) {
-        return { ...readDesktopMiniChatGlobalShortcutStatus(), error: 'unsupported-combo' };
-      }
-      await mutateSettingsRoot((root) => {
-        if (combo === null) delete root[MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY];
-        else root[MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY] = combo;
-      });
-      applyDesktopMiniChatGlobalShortcut();
-      // A combo Mini Chat just released may be the one Quake was waiting for.
-      applyDesktopQuakeModeShortcut();
-      return readDesktopMiniChatGlobalShortcutStatus();
-    }
-
-    case 'desktop_get_quake_mode': {
-      return readDesktopQuakeModeStatus();
-    }
-
-    case 'desktop_set_quake_mode_enabled': {
-      const enabled = args.enabled === true;
-      await mutateSettingsRoot((root) => {
-        root[QUAKE_MODE_ENABLED_KEY] = enabled;
-      });
-      if (!enabled) restoreNormalWindowFromQuake();
       applyDesktopQuakeModeShortcut();
       applyDesktopMiniChatGlobalShortcut();
       return readDesktopQuakeModeStatus();
     }
+    const combo = normalizeStoredShortcutCombo(args.combo);
+    // A combo the OS cannot grab leaves the stored setting untouched and
+    // says why, so the settings row can explain instead of failing generically.
+    if (combo !== null && convertShortcutComboToAccelerator(combo) === null) {
+      return { ...readDesktopQuakeModeStatus(), error: 'unsupported-combo' };
+    }
+    await mutateSettingsRoot((root) => {
+      if (combo === null) delete root[QUAKE_MODE_SHORTCUT_KEY];
+      else root[QUAKE_MODE_SHORTCUT_KEY] = combo;
+    });
+    // Quake first, so a combo it releases is free when Mini Chat re-applies.
+    applyDesktopQuakeModeShortcut();
+    applyDesktopMiniChatGlobalShortcut();
+    return readDesktopQuakeModeStatus();
+  },
+  'desktop_set_quake_mode_height': async (_browserWindow, args) => {
+    const heightFraction = parseQuakeHeightFraction(args.heightFraction);
+    await mutateSettingsRoot((root) => {
+      root[QUAKE_MODE_HEIGHT_KEY] = heightFraction;
+    });
+    return readDesktopQuakeModeStatus();
+  },
+  // Dev-server tunnels: bind a loopback port here and pipe it to a dev server
+  // on the remote OhPiChamber host, so the browser panel loads a real origin
+  // instead of a rewritten page. Deliberately absent from
+  // the registry remoteSafe flag — a remote page must never open local listeners.
+  'desktop_dev_tunnel_open': async (browserWindow, args) => {
+    const baseUrl = args.baseUrl;
+    const port = args.port;
 
-    case 'desktop_set_quake_mode_shortcut': {
-      // Unassigned is stored as such, so the default does not come back and
-      // collide with whatever the combo was given to.
-      if (args.combo === QUAKE_MODE_UNASSIGNED) {
-        await mutateSettingsRoot((root) => {
-          root[QUAKE_MODE_SHORTCUT_KEY] = QUAKE_MODE_UNASSIGNED;
-        });
-        applyDesktopQuakeModeShortcut();
-        applyDesktopMiniChatGlobalShortcut();
-        return readDesktopQuakeModeStatus();
-      }
-      const combo = normalizeStoredShortcutCombo(args.combo);
-      // A combo the OS cannot grab leaves the stored setting untouched and
-      // says why, so the settings row can explain instead of failing generically.
-      if (combo !== null && convertShortcutComboToAccelerator(combo) === null) {
-        return { ...readDesktopQuakeModeStatus(), error: 'unsupported-combo' };
-      }
-      await mutateSettingsRoot((root) => {
-        if (combo === null) delete root[QUAKE_MODE_SHORTCUT_KEY];
-        else root[QUAKE_MODE_SHORTCUT_KEY] = combo;
-      });
-      // Quake first, so a combo it releases is free when Mini Chat re-applies.
-      applyDesktopQuakeModeShortcut();
-      applyDesktopMiniChatGlobalShortcut();
-      return readDesktopQuakeModeStatus();
+    if (args.relay) {
+      const targetKey = args.targetKey.trim();
+      const opened = await relayDevTunnelBridge.open({ targetKey, remotePort: port, webContents: browserWindow?.webContents });
+      return opened;
     }
 
-    case 'desktop_set_quake_mode_height': {
-      const heightFraction = parseQuakeHeightFraction(args.heightFraction);
-      await mutateSettingsRoot((root) => {
-        root[QUAKE_MODE_HEIGHT_KEY] = heightFraction;
-      });
-      return readDesktopQuakeModeStatus();
+    const headers = {};
+    for (const [name, value] of Object.entries(args.requestHeaders ?? {})) {
+      if (value) headers[name] = value;
+    }
+    if (args.clientToken) {
+      headers.Authorization = `Bearer ${args.clientToken}`;
     }
 
-    // Dev-server tunnels: bind a loopback port here and pipe it to a dev server
-    // on the remote OhPiChamber host, so the browser panel loads a real origin
-    // instead of a rewritten page. Deliberately absent from
-    // COMMANDS_SAFE_FOR_REMOTE — a remote page must never open local listeners.
-    case 'desktop_dev_tunnel_open': {
-      const baseUrl = typeof args.baseUrl === 'string' ? args.baseUrl.trim() : '';
-      const port = Number.isFinite(args.port) ? Math.trunc(args.port) : 0;
-      if (!baseUrl) throw new Error('baseUrl is required');
-      if (!(port > 0 && port <= 65535)) throw new Error('A valid port is required');
+    const client = await getDevTunnelClient();
+    const result = await client.open({ baseUrl, port, headers });
+    return { localPort: result.localPort, reused: result.reused, url: `http://ohpichamber-preview.localhost:${result.localPort}/` };
+  },
+  'desktop_dev_tunnel_close': async (_browserWindow, args) => {
+    const baseUrl = args.baseUrl?.trim() ?? '';
+    const port = args.port ?? 0;
+    if (!baseUrl || !(port > 0)) return { closed: false };
+    const client = await getDevTunnelClient();
+    const closed = client.close({ baseUrl, port });
+    return { closed };
+  },
+  'desktop_relay_dev_tunnel_close_all': async (browserWindow) => {
+    return { closed: relayDevTunnelBridge.closeForWebContents(browserWindow?.webContents.id) };
+  },
+  /**
+   * Forces prefers-color-scheme for one previewed page.
+   *
+   * nativeTheme.themeSource is app-wide and would drag OhPiChamber's own
+   * appearance along with it, so this goes through the page's own emulation
+   * instead. The debugger session has to stay attached: emulation is part of
+   * that session and resets the moment it detaches.
+  */
+  'desktop_browser_set_color_scheme': async (_browserWindow, args) => {
+    const scheme = args.scheme;
+    const target = resolveBrowserPanelContents(args.webContentsId);
 
-      if (args.relay === true) {
-        const targetKey = typeof args.targetKey === 'string' ? args.targetKey.trim() : '';
-        const opened = await relayDevTunnelBridge.open({ targetKey, remotePort: port, webContents: browserWindow?.webContents });
-        return opened;
-      }
-
-      const headers = {};
-      const requestHeaders = args.requestHeaders && typeof args.requestHeaders === 'object' ? args.requestHeaders : {};
-      for (const [name, value] of Object.entries(requestHeaders)) {
-        if (typeof value === 'string' && value) headers[name] = value;
-      }
-      if (typeof args.clientToken === 'string' && args.clientToken) {
-        headers.Authorization = `Bearer ${args.clientToken}`;
-      }
-
-      const client = await getDevTunnelClient();
-      const result = await client.open({ baseUrl, port, headers });
-      return { localPort: result.localPort, reused: result.reused, url: `http://ohpichamber-preview.localhost:${result.localPort}/` };
-    }
-
-    case 'desktop_dev_tunnel_close': {
-      const baseUrl = typeof args.baseUrl === 'string' ? args.baseUrl.trim() : '';
-      const port = Number.isFinite(args.port) ? Math.trunc(args.port) : 0;
-      if (!baseUrl || !(port > 0)) return { closed: false };
-      const client = await getDevTunnelClient();
-      const closed = client.close({ baseUrl, port });
-      return { closed };
-    }
-
-    case 'desktop_relay_dev_tunnel_close_all':
-      return { closed: relayDevTunnelBridge.closeForWebContents(browserWindow?.webContents.id) };
-
-    /**
-     * Forces prefers-color-scheme for one previewed page.
-     *
-     * nativeTheme.themeSource is app-wide and would drag OhPiChamber's own
-     * appearance along with it, so this goes through the page's own emulation
-     * instead. The debugger session has to stay attached: emulation is part of
-     * that session and resets the moment it detaches.
-     */
-    case 'desktop_browser_set_color_scheme': {
-      const scheme = args.scheme === 'light' || args.scheme === 'dark' ? args.scheme : 'system';
-      const target = resolveBrowserPanelContents(args.webContentsId);
-
-      if (!target.debugger.isAttached()) {
-        try {
-          target.debugger.attach('1.3');
-        } catch {
-          // DevTools owns the only debugger session a page can have.
-          throw new Error('Close DevTools for this page before changing its appearance');
-        }
-      }
-
-      await target.debugger.sendCommand('Emulation.setEmulatedMedia', scheme === 'system'
-        ? { features: [] }
-        : { features: [{ name: 'prefers-color-scheme', value: scheme }] });
-
-      if (scheme === 'system' && !focusEmulatedPanelContents.has(target)) {
-        // Nothing left to emulate; give the session back so DevTools can attach.
-        try { target.debugger.detach(); } catch { /* already gone */ }
-      }
-      return { scheme };
-    }
-
-    /**
-     * Keeps a page the agent works in believing it has focus.
-     *
-     * Keyboard focus stays with the user while the agent clicks and types, and
-     * a page that sees itself blurred closes what the click opened (custom
-     * selects shut on blur) and is refused the clipboard. With focus emulated
-     * the page keeps its own focus while the user's keystrokes still go to the
-     * app; the pane gives the page real focus only when this fails. Sent before every
-     * focusing action, so a page that navigated since gets it again; emulation
-     * lives in the debugger session, which therefore stays attached.
-     */
-    case 'desktop_browser_keep_page_focused': {
-      const target = resolveBrowserPanelContents(args.webContentsId);
-      if (!target.debugger.isAttached()) {
-        try {
-          target.debugger.attach('1.3');
-        } catch {
-          // DevTools holds the session; the page then behaves as it always did.
-          return { focused: false };
-        }
-      }
-      await target.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
-      if (!focusEmulatedPanelContents.has(target)) {
-        focusEmulatedPanelContents.add(target);
-        // DevTools taking the session ends the emulation with it.
-        target.debugger.once('detach', () => focusEmulatedPanelContents.delete(target));
-      }
-      return { focused: true };
-    }
-
-    /**
-     * Fetches a page's favicon for the tab strip.
-     *
-     * Done here, in the panel's own session, rather than by the renderer: the
-     * icon often sits behind the same login as the page, and letting the app's
-     * own origin request it would both fail on those and quietly send traffic
-     * to third-party hosts from OhPiChamber itself. The bytes come back as a
-     * data URL so nothing else has to fetch anything.
-     */
-    case 'desktop_browser_fetch_favicon': {
-      // Only the user's own panel session may have an icon fetched for it: the
-      // fetch is the shell's own request and must reach nothing a page's agent-chosen URL points at.
-      const view = resolveBrowserPanelContents(args.webContentsId);
-      if (view.session !== session.fromPartition(BROWSER_PANEL_PARTITION)) {
-        throw new Error('Only the browser panel session has a favicon to fetch');
-      }
-      const target = typeof args.url === 'string' ? args.url.trim() : '';
-      let parsed;
+    if (!target.debugger.isAttached()) {
       try {
-        parsed = new URL(target);
+        target.debugger.attach('1.3');
       } catch {
-        throw new Error('A favicon URL is required');
+        // DevTools owns the only debugger session a page can have.
+        throw new Error('Close DevTools for this page before changing its appearance');
       }
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        throw new Error('Unsupported favicon URL');
-      }
-
-      const response = await electronNet.fetch(parsed.toString(), {
-        session: session.fromPartition(BROWSER_PANEL_PARTITION),
-      });
-      if (!response.ok) throw new Error(`Favicon request failed (${response.status})`);
-
-      const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-      if (!FAVICON_MIME_TYPES.has(mime)) throw new Error('Favicon is not an image');
-
-      const buffer = Buffer.from(await response.arrayBuffer());
-      // A tab icon is a few kilobytes; anything of a different order is not one,
-      // and is not worth holding in memory for every tab.
-      if (buffer.length === 0 || buffer.length > MAX_FAVICON_BYTES) {
-        throw new Error('Favicon is not a usable size');
-      }
-      return { dataUrl: `data:${mime};base64,${buffer.toString('base64')}` };
     }
 
-    // Scoped to the browser panel's own partition, so clearing it can never
-    // touch OhPiChamber's session or any other window's storage.
-    case 'desktop_browser_clear_data': {
-      // The exact name only: the panel's own partition, checked whole. A
-      // prefix would also accept a partition that merely starts with it.
-      const partition = typeof args.partition === 'string' ? args.partition.trim() : '';
-      if (partition !== BROWSER_PANEL_PARTITION) {
-        throw new Error('Unsupported browser partition');
-      }
-      const storages = [];
-      if (args.cookies === true) storages.push('cookies');
-      if (args.cache === true) storages.push('localstorage', 'indexdb', 'websql', 'serviceworkers', 'cachestorage');
-      if (storages.length === 0) return { cleared: false };
+    await target.debugger.sendCommand('Emulation.setEmulatedMedia', scheme === 'system'
+      ? { features: [] }
+      : { features: [{ name: 'prefers-color-scheme', value: scheme }] });
 
-      const browserSession = session.fromPartition(partition);
-      await browserSession.clearStorageData({ storages });
-      if (args.cache === true) await browserSession.clearCache();
-      return { cleared: true };
+    if (scheme === 'system' && !focusEmulatedPanelContents.has(target)) {
+      // Nothing left to emulate; give the session back so DevTools can attach.
+      try { target.debugger.detach(); } catch { /* already gone */ }
     }
-
-    case 'desktop_browser_capture_page': {
-      const wc = resolveBrowserPanelContents(args.webContentsId);
-      const image = await wc.capturePage();
-      const buffer = image.toJPEG(82);
-      return {
-        mime: 'image/jpeg',
-        base64: buffer.toString('base64'),
-        width: image.getSize().width,
-        height: image.getSize().height,
-      };
-    }
-
-    case 'desktop_capture_page_rect': {
-      if (!browserWindow || browserWindow.isDestroyed()) {
-        throw new Error('Window is not available');
-      }
-
-      const bounds = browserWindow.getContentBounds();
-      const x = Number.isFinite(args.x) ? Math.max(0, Math.floor(args.x)) : 0;
-      const y = Number.isFinite(args.y) ? Math.max(0, Math.floor(args.y)) : 0;
-      const width = Number.isFinite(args.width) ? Math.max(1, Math.floor(args.width)) : 1;
-      const height = Number.isFinite(args.height) ? Math.max(1, Math.floor(args.height)) : 1;
-      const clampedX = Math.min(x, Math.max(0, bounds.width - 1));
-      const clampedY = Math.min(y, Math.max(0, bounds.height - 1));
-      const rect = {
-        x: clampedX,
-        y: clampedY,
-        width: Math.min(width, Math.max(1, bounds.width - clampedX)),
-        height: Math.min(height, Math.max(1, bounds.height - clampedY)),
-      };
-      if (rect.width * rect.height > MAX_CAPTURE_PAGE_RECT_AREA) {
-        throw new Error('Capture area is too large');
-      }
-
-      const image = await browserWindow.webContents.capturePage(rect);
-      const buffer = image.toJPEG(82);
-      return {
-        mime: 'image/jpeg',
-        base64: buffer.toString('base64'),
-        width: image.getSize().width,
-        height: image.getSize().height,
-      };
-    }
-
-    case 'desktop_save_markdown_file': {
-      const defaultPath = typeof args.defaultFileName === 'string' ? args.defaultFileName.trim() : '';
-      if (!defaultPath) {
-        throw new Error('Default file name is required');
-      }
-
-      const content = typeof args.content === 'string' ? args.content : '';
-      const result = await dialog.showSaveDialog(browserWindow || undefined, {
-        defaultPath,
-        filters: [{ name: 'Markdown', extensions: ['md'] }],
-      });
-      if (result.canceled || !result.filePath) {
-        return null;
-      }
-
-      await fsp.writeFile(result.filePath, content, 'utf8');
-      return result.filePath;
-    }
-
-    case 'desktop_read_file': {
-      const rawPath = typeof args.path === 'string' ? args.path : '';
-      if (!rawPath) throw new Error('Path is required');
-      // Defense in depth behind the IPC origin gate: even our own UI (or a
-      // prompt-injected agent) can't read credential stores. Resolve the
-      // path, require it under $HOME or tmpdir, and refuse known secret dirs
-      // / dotfiles commonly holding keys.
-      const filePath = path.resolve(rawPath);
-      const home = os.homedir() || '';
-      const tmp = os.tmpdir() || '';
-      const underHome = home && (filePath === home || filePath.startsWith(home + path.sep));
-      const underTmp = tmp && (filePath === tmp || filePath.startsWith(tmp + path.sep));
-      if (!underHome && !underTmp) {
-        throw new Error('File is outside the allowed workspace');
-      }
-      const DENIED_SEGMENTS = ['.ssh', '.aws', '.gnupg', '.gpg', '.config/gh', '.config/ohpichamber/credentials'];
-      const relFromHome = underHome ? filePath.slice(home.length + 1) : '';
-      const relNormalized = relFromHome.split(path.sep).join('/');
-      if (DENIED_SEGMENTS.some((segment) => relNormalized === segment || relNormalized.startsWith(`${segment}/`))) {
-        throw new Error('Access to this path is not allowed');
-      }
-      const basename = path.basename(filePath).toLowerCase();
-      if (basename === '.env' || basename.startsWith('.env.') || basename.endsWith('.pem') || basename.endsWith('.key')) {
-        throw new Error('Access to this path is not allowed');
-      }
-      const stats = await fsp.stat(filePath);
-      if (stats.size > 50 * 1024 * 1024) {
-        throw new Error('File is too large. Maximum size is 50MB.');
-      }
-      const bytes = await fsp.readFile(filePath);
-      const ext = path.extname(filePath).toLowerCase();
-      const mime = ({
-        '.png': 'image/png',
-        '.jpg': 'image/jpeg',
-        '.jpeg': 'image/jpeg',
-        '.gif': 'image/gif',
-        '.webp': 'image/webp',
-        '.svg': 'image/svg+xml',
-        '.bmp': 'image/bmp',
-        '.ico': 'image/x-icon',
-        '.pdf': 'application/pdf',
-        '.txt': 'text/plain',
-        '.md': 'text/markdown',
-        '.json': 'application/json',
-        '.js': 'text/javascript',
-        '.ts': 'text/typescript',
-        '.tsx': 'text/typescript-jsx',
-        '.jsx': 'text/javascript-jsx',
-        '.html': 'text/html',
-        '.css': 'text/css',
-        '.py': 'text/x-python',
-      })[ext] || 'application/octet-stream';
-      return { mime, base64: bytes.toString('base64'), size: bytes.length };
-    }
-
-    case 'desktop_notify': {
-      // Stamp the forwarding window's own host identity: the renderer of a
-      // direct host window cannot name its host (it sees only the API URL).
-      return maybeShowNativeNotification(stampForwardedNotification(args, resolveWindowHostId(browserWindow, hostRoutingContext())));
-    }
-
-    case 'desktop_set_window_runtime_key': {
-      // The instance the sender window currently shows, reported by its renderer
-      // at boot and on every switch. openHostWindow's reuse lookup matches it
-      // before the creation-time tag, so a window switched in place to a saved
-      // host is reused by a notification click or session link for that host.
-      // Local pages only: this writes the identity the reuse lookup trusts, so
-      // it must stay out of COMMANDS_SAFE_FOR_REMOTE.
-      if (browserWindow && !browserWindow.isDestroyed()) {
-        browserWindow.__ocRuntimeKey = readTrimmedString(args.runtimeKey);
-      }
-      return null;
-    }
-
-    case 'desktop_clear_session_notifications': {
-      const sessionId = readTrimmedString(args?.sessionId);
-      if (sessionId) clearSessionNotifications(sessionId);
-      return null;
-    }
-
-    case 'desktop_clipboard_read_selection':
-      if (process.platform !== 'linux' || !clipboard.selection) return '';
-      return clipboard.selection.readText();
-
-    case 'desktop_clipboard_write_selection': {
-      if (process.platform !== 'linux' || !clipboard.selection) return false;
-      const text = z.string().safeParse(args?.text);
-      if (!text.success) return false;
-      await clipboard.selection.writeText(text.data);
-      return true;
-    }
-
-    case 'desktop_tray_actions_ready':
-      if (browserWindow !== state.mainWindow) return null;
-      mainWindowTrayActionsReady = true;
-      if (pendingMarkAllRead) {
-        pendingMarkAllRead = false;
-        void dispatchTrayAction({ type: 'mark-all-read' });
-      }
-      return null;
-
-    case 'desktop_tray_update':
-      if (state.trayController) {
-        try {
-          trayLocaleRouter.publish(browserWindow);
-          state.trayController.update(args || {});
-        } catch (error) {
-          log.warn('[electron] tray update failed', error);
-        }
-      }
-      // Dock badge: count of chats with unseen activity (0 = cleared, also when
-      // the user disabled the badge). A dev copy on a numbered branch shows
-      // that number instead (dev-dock-identity.mjs).
+    return { scheme };
+  },
+  /**
+   * Keeps a page the agent works in believing it has focus.
+   *
+   * Keyboard focus stays with the user while the agent clicks and types, and
+   * a page that sees itself blurred closes what the click opened (custom
+   * selects shut on blur) and is refused the clipboard. With focus emulated
+   * the page keeps its own focus while the user's keystrokes still go to the
+   * app; the pane gives the page real focus only when this fails. Sent before every
+   * focusing action, so a page that navigated since gets it again; emulation
+   * lives in the debugger session, which therefore stays attached.
+  */
+  'desktop_browser_keep_page_focused': async (_browserWindow, args) => {
+    const target = resolveBrowserPanelContents(args.webContentsId);
+    if (!target.debugger.isAttached()) {
       try {
-        const rawCount = args && typeof args.dockBadgeCount === 'number' ? args.dockBadgeCount : 0;
-        const badgeCount = Number.isFinite(rawCount) ? Math.max(0, Math.floor(rawCount)) : 0;
-        applyDockBadge(app, badgeCount);
-        if (process.platform === 'darwin' && app.dock) {
-          const template = buildDockMenuTemplate(args, {
-            locale: normalizeMenuLocale(readPreferredLocale()),
-            onAction: (action) => { void dispatchTrayAction(action); },
-          });
-          // An empty menu clears it; Electron 45 rejects null here.
-          app.dock.setMenu(Menu.buildFromTemplate(template));
-        }
-        if (process.platform === 'win32' && app.isPackaged) {
-          const jumpList = buildUnreadJumpList(args, {
-            execPath: process.execPath, locale: normalizeMenuLocale(readPreferredLocale()),
-            removedItems: app.getJumpListSettings().removedItems,
-          });
-          const key = JSON.stringify(jumpList);
-          if (key !== lastJumpListKey) {
-            const result = app.setJumpList(jumpList);
-            if (result === 'ok') lastJumpListKey = key;
-            else log.warn('[electron] unread jump list update failed', { result });
-          }
-        }
+        target.debugger.attach('1.3');
+      } catch {
+        // DevTools holds the session; the page then behaves as it always did.
+        return { focused: false };
+      }
+    }
+    await target.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+    if (!focusEmulatedPanelContents.has(target)) {
+      focusEmulatedPanelContents.add(target);
+      // DevTools taking the session ends the emulation with it.
+      target.debugger.once('detach', () => focusEmulatedPanelContents.delete(target));
+    }
+    return { focused: true };
+  },
+  /**
+   * Fetches a page's favicon for the tab strip.
+   *
+   * Done here, in the panel's own session, rather than by the renderer: the
+   * icon often sits behind the same login as the page, and letting the app's
+   * own origin request it would both fail on those and quietly send traffic
+   * to third-party hosts from OhPiChamber itself. The bytes come back as a
+   * data URL so nothing else has to fetch anything.
+  */
+  'desktop_browser_fetch_favicon': async (_browserWindow, args) => {
+    // Only the user's own panel session may have an icon fetched for it: the
+    // fetch is the shell's own request and must reach nothing a page's agent-chosen URL points at.
+    const view = resolveBrowserPanelContents(args.webContentsId);
+    if (view.session !== session.fromPartition(BROWSER_PANEL_PARTITION)) {
+      throw new Error('Only the browser panel session has a favicon to fetch');
+    }
+    const target = args.url.trim();
+    let parsed;
+    try {
+      parsed = new URL(target);
+    } catch {
+      throw new Error('A favicon URL is required');
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('Unsupported favicon URL');
+    }
+
+    const response = await session.fromPartition(BROWSER_PANEL_PARTITION).fetch(parsed.toString());
+    if (!response.ok) throw new Error(`Favicon request failed (${response.status})`);
+
+    const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!FAVICON_MIME_TYPES.has(mime)) throw new Error('Favicon is not an image');
+
+    const buffer = Buffer.from(await response.arrayBuffer());
+    // A tab icon is a few kilobytes; anything of a different order is not one,
+    // and is not worth holding in memory for every tab.
+    if (buffer.length === 0 || buffer.length > MAX_FAVICON_BYTES) {
+      throw new Error('Favicon is not a usable size');
+    }
+    return { dataUrl: `data:${mime};base64,${buffer.toString('base64')}` };
+  },
+  // Scoped to the browser panel's own partition, so clearing it can never
+  // touch OhPiChamber's session or any other window's storage.
+  'desktop_browser_clear_data': async (_browserWindow, args) => {
+    // The exact name only: the panel's own partition, checked whole. A
+    // prefix would also accept a partition that merely starts with it.
+    const partition = args.partition.trim();
+    if (partition !== BROWSER_PANEL_PARTITION) {
+      throw new Error('Unsupported browser partition');
+    }
+    const storages = [];
+    if (args.cookies) storages.push('cookies');
+    if (args.cache) storages.push('localstorage', 'indexdb', 'websql', 'serviceworkers', 'cachestorage');
+    if (storages.length === 0) return { cleared: false };
+
+    const browserSession = session.fromPartition(partition);
+    await browserSession.clearStorageData({ storages });
+    if (args.cache) await browserSession.clearCache();
+    return { cleared: true };
+  },
+  'desktop_browser_capture_page': async (_browserWindow, args) => {
+    const wc = resolveBrowserPanelContents(args.webContentsId);
+    const image = await wc.capturePage();
+    const buffer = image.toJPEG(82);
+    return {
+      mime: 'image/jpeg',
+      base64: buffer.toString('base64'),
+      width: image.getSize().width,
+      height: image.getSize().height,
+    };
+  },
+  'desktop_capture_page_rect': async (browserWindow, args) => {
+    if (!browserWindow || browserWindow.isDestroyed()) {
+      throw new Error('Window is not available');
+    }
+
+    const bounds = browserWindow.getContentBounds();
+    const x = Math.max(0, Math.floor(args.x));
+    const y = Math.max(0, Math.floor(args.y));
+    const width = Math.max(1, Math.floor(args.width));
+    const height = Math.max(1, Math.floor(args.height));
+    const clampedX = Math.min(x, Math.max(0, bounds.width - 1));
+    const clampedY = Math.min(y, Math.max(0, bounds.height - 1));
+    const rect = {
+      x: clampedX,
+      y: clampedY,
+      width: Math.min(width, Math.max(1, bounds.width - clampedX)),
+      height: Math.min(height, Math.max(1, bounds.height - clampedY)),
+    };
+    if (rect.width * rect.height > MAX_CAPTURE_PAGE_RECT_AREA) {
+      throw new Error('Capture area is too large');
+    }
+
+    const image = await browserWindow.webContents.capturePage(rect);
+    const buffer = image.toJPEG(82);
+    return {
+      mime: 'image/jpeg',
+      base64: buffer.toString('base64'),
+      width: image.getSize().width,
+      height: image.getSize().height,
+    };
+  },
+  'desktop_save_markdown_file': async (browserWindow, args) => {
+    const defaultPath = args.defaultFileName;
+
+    const content = args.content ?? '';
+    const result = await dialog.showSaveDialog(browserWindow || undefined, {
+      defaultPath,
+      filters: [{ name: 'Markdown', extensions: ['md'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      return null;
+    }
+
+    await fsp.writeFile(result.filePath, content, 'utf8');
+    return result.filePath;
+  },
+  'desktop_read_file': async (_browserWindow, args) => {
+    const rawPath = args.path;
+    // Defense in depth behind the IPC origin gate: even our own UI (or a
+    // prompt-injected agent) can't read credential stores. Resolve the
+    // path, require it under $HOME or tmpdir, and refuse known secret dirs
+    // / dotfiles commonly holding keys.
+    const filePath = path.resolve(rawPath);
+    const home = os.homedir() || '';
+    const tmp = os.tmpdir() || '';
+    const underHome = home && (filePath === home || filePath.startsWith(home + path.sep));
+    const underTmp = tmp && (filePath === tmp || filePath.startsWith(tmp + path.sep));
+    if (!underHome && !underTmp) {
+      throw new Error('File is outside the allowed workspace');
+    }
+    const DENIED_SEGMENTS = ['.ssh', '.aws', '.gnupg', '.gpg', '.config/gh', '.config/ohpichamber/credentials'];
+    const relFromHome = underHome ? filePath.slice(home.length + 1) : '';
+    const relNormalized = relFromHome.split(path.sep).join('/');
+    if (DENIED_SEGMENTS.some((segment) => relNormalized === segment || relNormalized.startsWith(`${segment}/`))) {
+      throw new Error('Access to this path is not allowed');
+    }
+    const basename = path.basename(filePath).toLowerCase();
+    if (basename === '.env' || basename.startsWith('.env.') || basename.endsWith('.pem') || basename.endsWith('.key')) {
+      throw new Error('Access to this path is not allowed');
+    }
+    const stats = await fsp.stat(filePath);
+    if (stats.size > 50 * 1024 * 1024) {
+      throw new Error('File is too large. Maximum size is 50MB.');
+    }
+    const bytes = await fsp.readFile(filePath);
+    const ext = path.extname(filePath).toLowerCase();
+    const mime = ({
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.gif': 'image/gif',
+      '.webp': 'image/webp',
+      '.svg': 'image/svg+xml',
+      '.bmp': 'image/bmp',
+      '.ico': 'image/x-icon',
+      '.pdf': 'application/pdf',
+      '.txt': 'text/plain',
+      '.md': 'text/markdown',
+      '.json': 'application/json',
+      '.js': 'text/javascript',
+      '.ts': 'text/typescript',
+      '.tsx': 'text/typescript-jsx',
+      '.jsx': 'text/javascript-jsx',
+      '.html': 'text/html',
+      '.css': 'text/css',
+      '.py': 'text/x-python',
+    })[ext] || 'application/octet-stream';
+    return { mime, base64: bytes.toString('base64'), size: bytes.length };
+  },
+  'desktop_notify': async (browserWindow, args) => {
+    // Stamp the forwarding window's own host identity: the renderer of a
+    // direct host window cannot name its host (it sees only the API URL).
+    return maybeShowNativeNotification(stampForwardedNotification(args, resolveWindowHostId(browserWindow, hostRoutingContext())));
+  },
+  'desktop_set_window_runtime_key': async (browserWindow, args) => {
+    // The instance the sender window currently shows, reported by its renderer
+    // at boot and on every switch. openHostWindow's reuse lookup matches it
+    // before the creation-time tag, so a window switched in place to a saved
+    // host is reused by a notification click or session link for that host.
+    // Local pages only: this writes the identity the reuse lookup trusts, so
+    // its spec keeps remoteSafe off.
+    if (browserWindow && !browserWindow.isDestroyed()) {
+      browserWindow.__ocRuntimeKey = args.runtimeKey.trim();
+    }
+    return null;
+  },
+  'desktop_clear_session_notifications': async (_browserWindow, args) => {
+    const sessionId = args.sessionId.trim();
+    if (sessionId) clearSessionNotifications(sessionId);
+    return null;
+  },
+  'desktop_clipboard_read_selection': async () => {
+    if (process.platform !== 'linux' || !clipboard.selection) return '';
+    return clipboard.selection.readText();
+  },
+  'desktop_clipboard_write_selection': async (_browserWindow, args) => {
+    if (process.platform !== 'linux' || !clipboard.selection) return false;
+    await clipboard.selection.writeText(args.text);
+    return true;
+  },
+  'desktop_tray_actions_ready': async (browserWindow) => {
+    if (browserWindow !== state.mainWindow) return null;
+    mainWindowTrayActionsReady = true;
+    if (pendingMarkAllRead) {
+      pendingMarkAllRead = false;
+      void dispatchTrayAction({ type: 'mark-all-read' });
+    }
+    return null;
+  },
+  'desktop_tray_update': async (browserWindow, args) => {
+    if (state.trayController) {
+      try {
+        trayLocaleRouter.publish(browserWindow);
+        state.trayController.update(args);
       } catch (error) {
-        log.warn('[electron] dock badge update failed', error);
+        log.warn('[electron] tray update failed', error);
       }
+    }
+    // Dock badge: count of chats with unseen activity (0 = cleared, also when
+    // the user disabled the badge). A dev copy on a numbered branch shows
+    // that number instead (dev-dock-identity.mjs).
+    try {
+      const badgeCount = Number.isFinite(args.dockBadgeCount) ? Math.max(0, Math.floor(args.dockBadgeCount)) : 0;
+      applyDockBadge(app, badgeCount);
+      if (process.platform === 'darwin' && app.dock) {
+        const template = /** @type {import('electron').MenuItemConstructorOptions[]} */ (buildDockMenuTemplate(args, {
+          locale: normalizeMenuLocale(readPreferredLocale()),
+          onAction: (action) => { void dispatchTrayAction(action); },
+        }));
+        // An empty menu clears it; Electron 45 rejects null here.
+        app.dock.setMenu(Menu.buildFromTemplate(template));
+      }
+      if (process.platform === 'win32' && app.isPackaged) {
+        const jumpList = /** @type {import('electron').JumpListCategory[] | null} */ (/** @type {unknown} */ (buildUnreadJumpList(args, {
+          execPath: process.execPath, locale: normalizeMenuLocale(readPreferredLocale()),
+          removedItems: app.getJumpListSettings().removedItems,
+        })));
+        const key = JSON.stringify(jumpList);
+        if (key !== lastJumpListKey) {
+          const result = app.setJumpList(jumpList);
+          if (result === 'ok') lastJumpListKey = key;
+          else log.warn('[electron] unread jump list update failed', { result });
+        }
+      }
+    } catch (error) {
+      log.warn('[electron] dock badge update failed', error);
+    }
+    return null;
+  },
+  'desktop_clear_cache': async () => {
+    await clearAppCache({ session: session.defaultSession, windows: BrowserWindow.getAllWindows() });
+    return null;
+  },
+  'desktop_open_path': async (_browserWindow, args) => {
+    const targetPath = args.path;
+    const appName = args.app?.trim() ?? '';
+    const validated = await validateLocalPath(targetPath);
+    if (process.platform === 'darwin') {
+      const openArgs = appName ? ['-a', appName, validated.path] : [validated.path];
+      spawn('open', openArgs, { detached: true, stdio: 'ignore' }).unref();
       return null;
+    }
+    if (appName && process.platform !== 'linux' && process.platform !== 'win32') {
+      throw new Error(unsupportedAppSpecificOpenError('paths'));
+    }
+    const errorMessage = await shell.openPath(validated.path);
+    if (errorMessage) {
+      throw new Error(`Failed to open path: ${errorMessage}`);
+    }
+    return null;
+  },
+  'desktop_open_external_url': async (_browserWindow, args) => {
+    const target = args.url;
 
-    case 'desktop_clear_cache':
-      await clearAppCache({ session: session.defaultSession, windows: BrowserWindow.getAllWindows() });
+    const parsed = tryParseExternalUrl(target);
+    if (!parsed) throw new Error('URL scheme cannot be opened externally');
+
+    // A saved instance opens in the app, like the window.open path above.
+    const host = findConfiguredHostForUrl(parsed.toString());
+    if (host) {
+      const sessionRoute = /** @type {import('./electron-types.d.ts').SessionRoute | null} */ (sessionRouteFromUrl(parsed.toString()));
+      await openHostWindow(host, sessionRoute, { reuseOpenWindow: true });
       return null;
+    }
 
-    case 'desktop_open_path': {
-      const targetPath = typeof args.path === 'string' ? args.path.trim() : '';
-      const appName = typeof args.app === 'string' ? args.app.trim() : '';
-      const validated = await validateLocalPath(targetPath);
-      if (process.platform === 'darwin') {
-        const openArgs = appName ? ['-a', appName, validated.path] : [validated.path];
-        spawn('open', openArgs, { detached: true, stdio: 'ignore' }).unref();
-        return null;
-      }
-      if (appName && process.platform !== 'linux' && process.platform !== 'win32') {
-        throw new Error(unsupportedAppSpecificOpenError('paths'));
-      }
+    await shell.openExternal(parsed.toString());
+    return null;
+  },
+  'desktop_reveal_path': async (_browserWindow, args) => {
+    const validated = await validateLocalPath(args.path);
+    if (validated.stats.isDirectory()) {
       const errorMessage = await shell.openPath(validated.path);
       if (errorMessage) {
-        throw new Error(`Failed to open path: ${errorMessage}`);
+        throw new Error(`Failed to reveal path: ${errorMessage}`);
       }
       return null;
     }
 
-    case 'desktop_open_external_url': {
-      const target = typeof args.url === 'string' ? args.url.trim() : '';
-      if (!target) throw new Error('URL is required');
-
-      const parsed = tryParseExternalUrl(target);
-      if (!parsed) throw new Error('URL scheme cannot be opened externally');
-
-      // A saved instance opens in the app, like the window.open path above.
-      const host = findConfiguredHostForUrl(parsed.toString());
-      if (host) {
-        await openHostWindow(host, sessionRouteFromUrl(parsed.toString()), { reuseOpenWindow: true });
+    shell.showItemInFolder(validated.path);
+    return null;
+  },
+  'desktop_open_in_app_over_ssh': async (browserWindow, args) => {
+    return await openWindowProjectInSshEditor(args, {
+      window: browserWindow,
+      context: hostRoutingContext(),
+      liveConnection: (id) => sshManager.connectedSshParsed(id),
+      resolveSsh: (destination, sshArgs) => sshManager.dumpSshConfig(destination, sshArgs),
+      openExternal: (url) => shell.openExternal(url),
+      log: (step, error) => log.warn(`[electron] open in editor over SSH: ${step} failed`, error instanceof Error ? error.message : error),
+    });
+  },
+  'desktop_open_in_app': async (_browserWindow, args) => {
+    const projectPath = args.projectPath;
+    const appId = args.appId.trim().toLowerCase();
+    const appName = args.appName;
+    const validated = await validateLocalPath(projectPath, 'Project path');
+    if (process.platform === 'win32') {
+      if (appId === 'finder') {
+        await openWindowsFolder(spawn, validated.path);
         return null;
       }
-
-      await shell.openExternal(parsed.toString());
+      await runSpecChain(await buildWindowsOpenProjectSpecs({ projectPath: validated.path, appId, appName }), appName);
       return null;
     }
-
-    case 'desktop_reveal_path': {
-      const validated = await validateLocalPath(typeof args.path === 'string' ? args.path.trim() : '');
-      if (validated.stats.isDirectory()) {
-        const errorMessage = await shell.openPath(validated.path);
-        if (errorMessage) {
-          throw new Error(`Failed to reveal path: ${errorMessage}`);
-        }
+    if (process.platform === 'linux') {
+      const entries = await getLinuxDesktopEntries();
+      await runLinuxSpecChain(buildLinuxOpenSpecs({
+        targetPath: validated.path,
+        appId,
+        appName,
+        targetKind: 'project',
+        entries,
+      }), appName, { shell });
+      return null;
+    }
+    if (process.platform !== 'darwin') {
+      throw new Error(unsupportedAppSpecificOpenError('projects'));
+    }
+    await runSpecChain(buildOpenProjectSpecs({ projectPath: validated.path, appId, appName }), appName);
+    return null;
+  },
+  'desktop_open_file_in_app': async (_browserWindow, args) => {
+    const filePath = args.filePath;
+    const appId = args.appId.trim().toLowerCase();
+    const appName = args.appName;
+    const validated = await validateLocalPath(filePath, 'File path');
+    if (process.platform === 'win32') {
+      // The shell's own reveal, so a replacement file manager handles it too.
+      if (appId === 'finder') {
+        shell.showItemInFolder(validated.path);
         return null;
       }
-
-      shell.showItemInFolder(validated.path);
+      await runSpecChain(await buildWindowsOpenFileSpecs({ filePath: validated.path, appId, appName }), appName);
       return null;
     }
-
-    case 'desktop_open_in_app_over_ssh':
-      return await openWindowProjectInSshEditor(args, {
-        window: browserWindow,
-        context: hostRoutingContext(),
-        liveConnection: (id) => sshManager.connectedSshParsed(id),
-        resolveSsh: (destination, sshArgs) => sshManager.dumpSshConfig(destination, sshArgs),
-        openExternal: (url) => shell.openExternal(url),
-        log: (step, error) => log.warn(`[electron] open in editor over SSH: ${step} failed`, error instanceof Error ? error.message : error),
+    if (process.platform === 'linux') {
+      const entries = await getLinuxDesktopEntries();
+      await runLinuxSpecChain(buildLinuxOpenSpecs({
+        targetPath: validated.path,
+        appId,
+        appName,
+        targetKind: 'file',
+        entries,
+      }), appName, { shell });
+      return null;
+    }
+    if (process.platform !== 'darwin') {
+      throw new Error(unsupportedAppSpecificOpenError('files'));
+    }
+    await runSpecChain(buildOpenFileSpecs({ filePath: validated.path, appId, appName }), appName);
+    return null;
+  },
+  'desktop_filter_installed_apps': async (_browserWindow, args) => {
+    if (process.platform === 'win32') {
+      return (await buildWindowsInstalledApps(args.apps)).map((app) => app.name);
+    }
+    if (process.platform === 'linux') {
+      return filterLinuxInstalledApps(args.apps);
+    }
+    if (process.platform !== 'darwin') {
+      throw new Error('desktop_filter_installed_apps is only supported on macOS, Windows, and Linux');
+    }
+    const results = await Promise.all(
+      (args.apps ?? []).map(async (appName) => (await isAppBundleInstalled(appName)) ? appName : null)
+    );
+    return results.filter(Boolean);
+  },
+  'desktop_fetch_app_icons': async (_browserWindow, args) => {
+    if (process.platform === 'win32') {
+      return fetchWindowsAppIcons(args.apps);
+    }
+    if (process.platform === 'linux') {
+      return fetchLinuxAppIcons(args.apps ?? []);
+    }
+    if (process.platform !== 'darwin') {
+      throw new Error('desktop_fetch_app_icons is only supported on macOS, Windows, and Linux');
+    }
+    const names = args.apps ?? [];
+    const results = [];
+    for (const name of names) {
+      const appPath = await resolveAppBundlePath(name);
+      if (!appPath) continue;
+      const dataUrl = await iconToDataUrl(await resolveAppIconPath(appPath), name);
+      if (dataUrl) results.push({ app: name, dataUrl });
+    }
+    return results;
+  },
+  'desktop_get_installed_apps': async (_browserWindow, args) => {
+    const cachePath = buildInstalledAppsCachePath();
+    const now = Math.floor(Date.now() / 1000);
+    /** @type {{ version?: number, updatedAt?: number, apps?: unknown[] } | null} */
+    let cache = null;
+    try {
+      cache = JSON.parse(await fsp.readFile(cachePath, 'utf8'));
+    } catch {
+      void 0;
+    }
+    const cachedApps = Array.isArray(cache?.apps) ? cache.apps : [];
+    const hasCache = Boolean(cache);
+    const isCacheStale = !cache
+      || cache.version !== INSTALLED_APPS_CACHE_VERSION
+      || (now - Number(cache.updatedAt || 0)) > INSTALLED_APPS_CACHE_TTL_SECS;
+    const refresh = async () => {
+      const apps = await buildPlatformInstalledApps(args.apps);
+      await fsp.mkdir(path.dirname(cachePath), { recursive: true });
+      await fsp.writeFile(cachePath, JSON.stringify({ version: INSTALLED_APPS_CACHE_VERSION, updatedAt: now, apps }, null, 2));
+      emitToAllWindows('ohpichamber:installed-apps-updated', apps);
+    };
+    if (process.platform !== 'darwin' && process.platform !== 'win32' && process.platform !== 'linux') {
+      return { apps: [], hasCache: false, isCacheStale: false, supported: false };
+    }
+    if (!hasCache || isCacheStale || args.force === true) {
+      installedAppsRefresh ??= refresh().finally(() => {
+        installedAppsRefresh = null;
       });
-
-    case 'desktop_open_in_app': {
-      const projectPath = typeof args.projectPath === 'string' ? args.projectPath.trim() : '';
-      const appId = typeof args.appId === 'string' ? args.appId.trim().toLowerCase() : '';
-      const appName = typeof args.appName === 'string' ? args.appName.trim() : '';
-      if (!projectPath || !appId || !appName) {
-        throw new Error('Project path, app id, and app name are required');
+    }
+    return { apps: cachedApps, hasCache, isCacheStale };
+  },
+  'desktop_hosts_get': async () => {
+    const config = readDesktopHostsConfig();
+    return {
+      ...config,
+      hosts: config.hosts.map((host) => sshManager.isForwardedApiUrl(host.apiUrl || host.url, host.id)
+        ? { ...host, sshForwarded: true }
+        : host),
+      localOrigin: state.localOrigin || state.sidecarUrl || null,
+    };
+  },
+  'desktop_hosts_set': async (_browserWindow, args) => {
+    const nextConfigInput = args.input;
+    await writeDesktopHostsConfig(nextConfigInput);
+    const updatedConfig = readDesktopHostsConfig();
+    const envTarget = normalizeHostUrl(process.env.OHPICHAMBER_SERVER_URL || '');
+    if (Object.prototype.hasOwnProperty.call(nextConfigInput, 'localClientToken') && isLocalRuntimeUrl(state.apiBaseUrl || state.sidecarUrl || state.localOrigin || '')) {
+      state.clientToken = readDesktopLocalClientToken();
+    }
+    state.bootOutcome = computeBootOutcome({
+      envTargetUrl: envTarget || undefined,
+      probe: null,
+      config: updatedConfig,
+      localAvailable: Boolean(state.sidecarUrl || state.localOrigin),
+    });
+    state.initScript = buildInitScript(state.localOrigin, state.bootOutcome, state.apiBaseUrl || '', state.clientToken || '', state.requestHeaders || {});
+    syncMainWindowInitScript(state.initScript);
+    return null;
+  },
+  'desktop_local_client_token_get': async () => readDesktopLocalClientToken(),
+  // A page that another instance served cannot switch to Local in place. The
+  // local server answers only this app's own origins, and the local token
+  // stays with local pages. For such a page the main window loads the Local
+  // UI, the same way ohpichamber://host/local does. The app's own pages get
+  // false and switch in place.
+  'desktop_switch_to_local': async (browserWindow) => {
+    if (!browserWindow || browserWindow.id !== state.mainWindow?.id) return false;
+    if (!state.sidecarUrl || isLocalSender(browserWindow.webContents)) return false;
+    // Not awaited, because the navigation replaces the page that waits for this answer.
+    void switchToHostById(LOCAL_HOST_ID).catch((error) => {
+      log.warn('[electron] failed to switch the main window to Local:', error);
+    });
+    return true;
+  },
+  'desktop_install_id_get': async () => getOrCreateDesktopInstallId(),
+  'desktop_host_probe': async (_browserWindow, args) => {
+    return probeDirectHostWithRetry((timeoutMs) => probeHostWithTimeout(
+      args.url,
+      timeoutMs,
+      args.clientToken ?? '',
+      args.requestHeaders ?? {},
+      args.expectedServerId ?? '',
+    ));
+  },
+  'desktop_remote_password_login': async (_browserWindow, args) => {
+    return loginRemoteAndIssueClientToken({
+      url: args.url,
+      password: args.password,
+      trustDevice: args.trustDevice,
+      requestHeaders: args.requestHeaders,
+    });
+  },
+  'desktop_set_window_theme': async (browserWindow, args) => {
+    const mode = args.themeMode ?? '';
+    const variant = args.themeVariant ?? '';
+    const splash = args.splash ?? null;
+    if (splash) {
+      const colors = {};
+      for (const key of ['bgLight', 'fgLight', 'bgDark', 'fgDark']) {
+        if (isSplashColor(splash[key])) colors[key] = splash[key];
       }
-      const validated = await validateLocalPath(projectPath, 'Project path');
-      if (process.platform === 'win32') {
-        if (appId === 'finder') {
-          await openWindowsFolder(spawn, validated.path);
-          return null;
+      if (Object.keys(colors).length === 4) {
+        const current = readSettingsRoot().desktopSplashColors;
+        const unchanged = current && typeof current === 'object'
+          && ['bgLight', 'fgLight', 'bgDark', 'fgDark'].every((key) => current[key] === colors[key]);
+        if (!unchanged) {
+          mutateSettingsRoot((root) => ({ ...root, desktopSplashColors: colors })).catch((error) => log.warn('[electron] could not save splash colors:', error));
         }
-        await runSpecChain(await buildWindowsOpenProjectSpecs({ projectPath: validated.path, appId, appName }), appName);
-        return null;
       }
-      if (process.platform === 'linux') {
-        const entries = await getLinuxDesktopEntries();
-        await runLinuxSpecChain(buildLinuxOpenSpecs({
-          targetPath: validated.path,
-          appId,
-          appName,
-          targetKind: 'project',
-          entries,
-        }), appName, { shell });
-        return null;
-      }
-      if (process.platform !== 'darwin') {
-        throw new Error(unsupportedAppSpecificOpenError('projects'));
-      }
-      await runSpecChain(buildOpenProjectSpecs({ projectPath: validated.path, appId, appName }), appName);
-      return null;
     }
-
-    case 'desktop_open_file_in_app': {
-      const filePath = typeof args.filePath === 'string' ? args.filePath.trim() : '';
-      const appId = typeof args.appId === 'string' ? args.appId.trim().toLowerCase() : '';
-      const appName = typeof args.appName === 'string' ? args.appName.trim() : '';
-      if (!filePath || !appId || !appName) {
-        throw new Error('File path, app id, and app name are required');
-      }
-      const validated = await validateLocalPath(filePath, 'File path');
-      if (process.platform === 'win32') {
-        // The shell's own reveal, so a replacement file manager handles it too.
-        if (appId === 'finder') {
-          shell.showItemInFolder(validated.path);
-          return null;
-        }
-        await runSpecChain(await buildWindowsOpenFileSpecs({ filePath: validated.path, appId, appName }), appName);
-        return null;
-      }
-      if (process.platform === 'linux') {
-        const entries = await getLinuxDesktopEntries();
-        await runLinuxSpecChain(buildLinuxOpenSpecs({
-          targetPath: validated.path,
-          appId,
-          appName,
-          targetKind: 'file',
-          entries,
-        }), appName, { shell });
-        return null;
-      }
-      if (process.platform !== 'darwin') {
-        throw new Error(unsupportedAppSpecificOpenError('files'));
-      }
-      await runSpecChain(buildOpenFileSpecs({ filePath: validated.path, appId, appName }), appName);
-      return null;
+    // Priority order: themeMode expresses the user's intent (including
+    // "follow OS"). Variant is just the resolved variant at send time;
+    // when mode === 'system' with variant === 'dark' (because OS is
+    // currently dark), we must still pin themeSource to 'system' so
+    // Chromium keeps reacting to OS theme changes.
+    if (mode === 'system') {
+      nativeTheme.themeSource = 'system';
+    } else if (mode === 'light') {
+      nativeTheme.themeSource = 'light';
+    } else if (mode === 'dark') {
+      nativeTheme.themeSource = 'dark';
+    } else if (variant === 'light') {
+      nativeTheme.themeSource = 'light';
+    } else if (variant === 'dark') {
+      nativeTheme.themeSource = 'dark';
+    } else {
+      nativeTheme.themeSource = 'system';
     }
-
-    case 'desktop_filter_installed_apps': {
-      if (process.platform === 'win32') {
-        return (await buildWindowsInstalledApps(args.apps)).map((app) => app.name);
-      }
-      if (process.platform === 'linux') {
-        return filterLinuxInstalledApps(args.apps);
-      }
-      if (process.platform !== 'darwin') {
-        throw new Error('desktop_filter_installed_apps is only supported on macOS, Windows, and Linux');
-      }
-      if (!Array.isArray(args.apps)) return [];
-      const results = await Promise.all(
-        args.apps.map(async (appName) => (await isAppBundleInstalled(String(appName))) ? String(appName) : null)
-      );
-      return results.filter(Boolean);
-    }
-
-    case 'desktop_fetch_app_icons': {
-      if (process.platform === 'win32') {
-        return fetchWindowsAppIcons(args.apps);
-      }
-      if (process.platform === 'linux') {
-        return fetchLinuxAppIcons(Array.isArray(args.apps) ? args.apps : []);
-      }
-      if (process.platform !== 'darwin') {
-        throw new Error('desktop_fetch_app_icons is only supported on macOS, Windows, and Linux');
-      }
-      const names = Array.isArray(args.apps) ? args.apps : [];
-      const results = [];
-      for (const name of names) {
-        const appPath = await resolveAppBundlePath(String(name));
-        if (!appPath) continue;
-        const dataUrl = await iconToDataUrl(await resolveAppIconPath(appPath), String(name));
-        if (dataUrl) results.push({ app: String(name), dataUrl });
-      }
-      return results;
-    }
-
-    case 'desktop_get_installed_apps': {
-      const cachePath = buildInstalledAppsCachePath();
-      const now = Math.floor(Date.now() / 1000);
-      let cache = null;
-      try {
-        cache = JSON.parse(await fsp.readFile(cachePath, 'utf8'));
-      } catch {
-      }
-      const cachedApps = Array.isArray(cache?.apps) ? cache.apps : [];
-      const hasCache = Boolean(cache);
-      const isCacheStale = !cache
-        || cache.version !== INSTALLED_APPS_CACHE_VERSION
-        || (now - Number(cache.updatedAt || 0)) > INSTALLED_APPS_CACHE_TTL_SECS;
-      const refresh = async () => {
-        const apps = await buildPlatformInstalledApps(Array.isArray(args.apps) ? args.apps : []);
-        await fsp.mkdir(path.dirname(cachePath), { recursive: true });
-        await fsp.writeFile(cachePath, JSON.stringify({ version: INSTALLED_APPS_CACHE_VERSION, updatedAt: now, apps }, null, 2));
-        emitToAllWindows('ohpichamber:installed-apps-updated', apps);
-      };
-      if (process.platform !== 'darwin' && process.platform !== 'win32' && process.platform !== 'linux') {
-        return { apps: [], hasCache: false, isCacheStale: false, supported: false };
-      }
-      if (!hasCache || isCacheStale || args.force === true) {
-        installedAppsRefresh ??= refresh().finally(() => {
-          installedAppsRefresh = null;
-        });
-      }
-      return { apps: cachedApps, hasCache, isCacheStale };
-    }
-
-    case 'desktop_hosts_get': {
-      const config = readDesktopHostsConfig();
-      return {
-        ...config,
-        hosts: config.hosts.map((host) => sshManager.isForwardedApiUrl(host.apiUrl || host.url, host.id)
-          ? { ...host, sshForwarded: true }
-          : host),
-        localOrigin: state.localOrigin || state.sidecarUrl || null,
-      };
-    }
-
-    case 'desktop_hosts_set': {
-      const nextConfigInput = args.input || args.config || {};
-      await writeDesktopHostsConfig(nextConfigInput);
-      const updatedConfig = readDesktopHostsConfig();
-      const envTarget = normalizeHostUrl(process.env.OHPICHAMBER_SERVER_URL || '');
-      if (Object.prototype.hasOwnProperty.call(nextConfigInput, 'localClientToken') && isLocalRuntimeUrl(state.apiBaseUrl || state.sidecarUrl || state.localOrigin || '')) {
-        state.clientToken = readDesktopLocalClientToken();
-      }
-      state.bootOutcome = computeBootOutcome({
-        envTargetUrl: envTarget || null,
-        probe: null,
-        config: updatedConfig,
-        localAvailable: Boolean(state.sidecarUrl || state.localOrigin),
+    if (canUseTitleBarOverlay(browserWindow)) {
+      const useDark = nativeTheme.shouldUseDarkColors;
+      browserWindow.setTitleBarOverlay({
+        color: useDark ? '#151313' : '#f5f5f4',
+        symbolColor: useDark ? '#fafaf9' : '#1c1917',
+        height: 48,
       });
-      state.initScript = buildInitScript(state.localOrigin, state.bootOutcome, state.apiBaseUrl, state.clientToken, state.requestHeaders || {});
-      syncMainWindowInitScript(state.initScript);
-      return null;
     }
-
-    case 'desktop_local_client_token_get':
-      return readDesktopLocalClientToken();
-
-    // A page that another instance served cannot switch to Local in place. The
-    // local server answers only this app's own origins, and the local token
-    // stays with local pages. For such a page the main window loads the Local
-    // UI, the same way ohpichamber://host/local does. The app's own pages get
-    // false and switch in place.
-    case 'desktop_switch_to_local': {
-      if (!browserWindow || browserWindow.id !== state.mainWindow?.id) return false;
-      if (!state.sidecarUrl || isLocalSender(browserWindow.webContents)) return false;
-      // Not awaited, because the navigation replaces the page that waits for this answer.
-      void switchToHostById(LOCAL_HOST_ID).catch((error) => {
-        log.warn('[electron] failed to switch the main window to Local:', error);
-      });
-      return true;
+    return null;
+  },
+  'desktop_check_for_updates': async () => {
+    assertUpdaterCapability({ packaged: app.isPackaged });
+    const currentVersion = APP_VERSION;
+    const { available, updateInfo, nextVersion } = await refreshDesktopUpdate();
+    const body =
+      (typeof updateInfo?.releaseNotes === 'string' && updateInfo.releaseNotes.trim() ? updateInfo.releaseNotes : null) ||
+      await parseRelevantChangelogNotes(currentVersion, nextVersion);
+    void idleUpdateController.noteRelease(state.pendingUpdate?.downloaded ? {
+      version: state.pendingUpdate.version,
+      channel: 'stable',
+    } : null);
+    return {
+      available,
+      downloaded: state.pendingUpdate?.downloaded === true,
+      currentVersion,
+      version: available ? nextVersion : null,
+      body: body || null,
+      date:
+        (typeof updateInfo?.releaseDate === 'string' && updateInfo.releaseDate) ||
+        null,
+    };
+  },
+  'desktop_download_and_install_update': async () => {
+    assertUpdaterCapability({ packaged: app.isPackaged });
+    if (!state.pendingUpdate) {
+      throw new Error('No pending update');
     }
-
-    case 'desktop_install_id_get':
-      return getOrCreateDesktopInstallId();
-
-    case 'desktop_host_probe':
-      return probeDirectHostWithRetry((timeoutMs) => probeHostWithTimeout(
-        String(args.url || ''),
-        timeoutMs,
-        String(args.clientToken || ''),
-        args.requestHeaders || {},
-        String(args.expectedServerId || ''),
-      ));
-
-    case 'desktop_remote_password_login':
-      return loginRemoteAndIssueClientToken({
-        url: args.url,
-        password: args.password,
-        trustDevice: args.trustDevice === true,
-        requestHeaders: args.requestHeaders || {},
-      });
-
-    case 'desktop_set_window_theme': {
-      const mode = typeof args.themeMode === 'string' ? args.themeMode : '';
-      const variant = typeof args.themeVariant === 'string' ? args.themeVariant : '';
-      const splash = args.splash && typeof args.splash === 'object' ? args.splash : null;
-      if (splash) {
-        const colors = {};
-        for (const key of ['bgLight', 'fgLight', 'bgDark', 'fgDark']) {
-          if (isSplashColor(splash[key])) colors[key] = splash[key];
-        }
-        if (Object.keys(colors).length === 4) {
-          const current = readSettingsRoot().desktopSplashColors;
-          const unchanged = current && typeof current === 'object'
-            && ['bgLight', 'fgLight', 'bgDark', 'fgDark'].every((key) => current[key] === colors[key]);
-          if (!unchanged) {
-            mutateSettingsRoot((root) => ({ ...root, desktopSplashColors: colors })).catch((error) => log.warn('[electron] could not save splash colors:', error));
-          }
-        }
-      }
-      // Priority order: themeMode expresses the user's intent (including
-      // "follow OS"). Variant is just the resolved variant at send time;
-      // when mode === 'system' with variant === 'dark' (because OS is
-      // currently dark), we must still pin themeSource to 'system' so
-      // Chromium keeps reacting to OS theme changes.
-      if (mode === 'system') {
-        nativeTheme.themeSource = 'system';
-      } else if (mode === 'light') {
-        nativeTheme.themeSource = 'light';
-      } else if (mode === 'dark') {
-        nativeTheme.themeSource = 'dark';
-      } else if (variant === 'light') {
-        nativeTheme.themeSource = 'light';
-      } else if (variant === 'dark') {
-        nativeTheme.themeSource = 'dark';
-      } else {
-        nativeTheme.themeSource = 'system';
-      }
-      if (canUseTitleBarOverlay(browserWindow)) {
-        const useDark = nativeTheme.shouldUseDarkColors;
-        browserWindow.setTitleBarOverlay({
-          color: useDark ? '#151313' : '#f5f5f4',
-          symbolColor: useDark ? '#fafaf9' : '#1c1917',
-          height: 48,
-        });
-      }
-      return null;
-    }
-
-    case 'desktop_check_for_updates': {
-      assertUpdaterCapability({ packaged: app.isPackaged });
-      const currentVersion = APP_VERSION;
-      const { available, updateInfo, nextVersion } = await refreshDesktopUpdate();
-      const body =
-        (typeof updateInfo?.releaseNotes === 'string' && updateInfo.releaseNotes.trim() ? updateInfo.releaseNotes : null) ||
-        await parseRelevantChangelogNotes(currentVersion, nextVersion);
-      void idleUpdateController.noteRelease(state.pendingUpdate?.downloaded ? {
-        version: state.pendingUpdate.version,
-        channel: 'stable',
-      } : null);
-      return {
-        available,
-        downloaded: state.pendingUpdate?.downloaded === true,
-        currentVersion,
-        version: available ? nextVersion : null,
-        body: body || null,
-        date:
-          (typeof updateInfo?.releaseDate === 'string' && updateInfo.releaseDate) ||
-          null,
-      };
-    }
-
-    case 'desktop_download_and_install_update':
-      assertUpdaterCapability({ packaged: app.isPackaged });
-      if (!state.pendingUpdate) {
-        throw new Error('No pending update');
-      }
-      state.pendingUpdate.manual = true;
-      setTaskbarProgress(0.01);
+    state.pendingUpdate.manual = true;
+    setTaskbarProgress(0.01);
+    emitToAllWindows('ohpichamber:update-progress', mapUpdaterProgressEvent({
+      event: 'Started',
+      data: {
+        contentLength: null,
+      },
+    }));
+    try {
+      await downloadPendingDesktopUpdate({ autoUpdater, state });
       emitToAllWindows('ohpichamber:update-progress', mapUpdaterProgressEvent({
-        event: 'Started',
-        data: {
-          contentLength: null,
-        },
+        event: 'Finished',
+        data: {},
       }));
+      return null;
+    } finally {
+      setTaskbarProgress(-1);
+    }
+  },
+  'desktop_get_auto_update': async (_browserWindow, args) => {
+    return handleDesktopUpdatePreferenceCommand({
+      command: 'desktop_get_auto_update',
+      args,
+      readAutoUpdateEnabled: () => readAutoUpdateEnabled(readSettingsRoot),
+      isSupported: () => supportsAutomaticDesktopUpdates(),
+      mutateSettingsRoot,
+      onAutoUpdateEnabled: () => void checkForAutomaticDesktopUpdate(),
+    });
+  },
+  'desktop_set_auto_update': async (_browserWindow, args) => {
+    return handleDesktopUpdatePreferenceCommand({
+      command: 'desktop_set_auto_update',
+      args,
+      readAutoUpdateEnabled: () => readAutoUpdateEnabled(readSettingsRoot),
+      isSupported: () => supportsAutomaticDesktopUpdates(),
+      mutateSettingsRoot,
+      onAutoUpdateEnabled: () => void checkForAutomaticDesktopUpdate(),
+    });
+  },
+  'desktop_get_idle_update': async () => idleUpdateController.snapshot(),
+  'desktop_queue_idle_update': async () => {
+    assertUpdaterCapability({ packaged: app.isPackaged });
+    if (!state.pendingUpdate?.downloaded) throw new Error('No downloaded update');
+    if (process.platform === 'darwin' && typeof app.isInApplicationsFolder === 'function' && !app.isInApplicationsFolder()) {
+      throw new Error('Desktop update requires OhPiChamber.app to be installed in /Applications');
+    }
+    return await idleUpdateController.queue({ version: state.pendingUpdate.version, channel: 'stable' });
+  },
+  'desktop_cancel_idle_update': async () => await idleUpdateController.cancel(),
+  'desktop_restart': async () => {
+    const applyUpdate = Boolean(state.pendingUpdate?.downloaded && app.isPackaged
+      && (state.pendingUpdate.manual || automaticDesktopUpdatesEnabled()));
+    if (applyUpdate) assertUpdaterCapability({ packaged: app.isPackaged });
+    log.info(`[electron] desktop_restart applyUpdate=${applyUpdate} packaged=${app.isPackaged}`);
+    if (applyUpdate && process.platform === 'darwin' && typeof app.isInApplicationsFolder === 'function') {
       try {
-        await downloadPendingDesktopUpdate({ autoUpdater, state });
-        emitToAllWindows('ohpichamber:update-progress', mapUpdaterProgressEvent({
-          event: 'Finished',
-          data: {},
-        }));
+        if (!app.isInApplicationsFolder()) {
+          throw new Error('Desktop update requires OhPiChamber.app to be installed in /Applications');
+        }
+      } catch (error) {
+        log.warn('[electron] desktop_restart blocked', error);
+        throw error;
+      }
+    }
+    if (applyUpdate) {
+      // A previous restart click may still be installing: Squirrel accepts
+      // one quitAndInstall() per app session, so a second call throws
+      // SQRLUpdaterErrorInvalidState, and installDownloadedUpdate()'s
+      // fail() path would roll the quit state back while the first install
+      // is still in flight (#3670). updateInstallPending latches
+      // synchronously when the install starts and covers the backend-shutdown
+      // window; installingUpdate covers the tail after the installer has
+      // taken over the exit. A duplicate click joins the same restart
+      // instead of starting a second install.
+      if (state.updateInstallPending || state.installingUpdate) {
+        log.info('[electron] desktop_restart ignored, update install already in flight');
         return null;
-      } finally {
-        setTaskbarProgress(-1);
       }
-
-    case 'desktop_get_auto_update':
-    case 'desktop_set_auto_update':
-      return handleDesktopUpdatePreferenceCommand({
-        command,
-        args,
-        readAutoUpdateEnabled: () => readAutoUpdateEnabled(readSettingsRoot),
-        isSupported: () => supportsAutomaticDesktopUpdates(),
-        mutateSettingsRoot,
-        onAutoUpdateEnabled: () => void checkForAutomaticDesktopUpdate(),
-      });
-
-    case 'desktop_get_idle_update':
-      return idleUpdateController.snapshot();
-
-    case 'desktop_queue_idle_update': {
-      assertUpdaterCapability({ packaged: app.isPackaged });
-      if (!state.pendingUpdate?.downloaded) throw new Error('No downloaded update');
-      if (process.platform === 'darwin' && typeof app.isInApplicationsFolder === 'function' && !app.isInApplicationsFolder()) {
-        throw new Error('Desktop update requires OhPiChamber.app to be installed in /Applications');
-      }
-      return await idleUpdateController.queue({ version: state.pendingUpdate.version, channel: 'stable' });
-    }
-
-    case 'desktop_cancel_idle_update':
-      return await idleUpdateController.cancel();
-
-    case 'desktop_restart': {
-      const applyUpdate = Boolean(state.pendingUpdate?.downloaded && app.isPackaged
-        && (state.pendingUpdate.manual || automaticDesktopUpdatesEnabled()));
-      if (applyUpdate) assertUpdaterCapability({ packaged: app.isPackaged });
-      log.info(`[electron] desktop_restart applyUpdate=${applyUpdate} packaged=${app.isPackaged}`);
-      if (applyUpdate && process.platform === 'darwin' && typeof app.isInApplicationsFolder === 'function') {
+      // The quit/install flags belong to installDownloadedUpdate(), which
+      // sets them once the backend is down and the installer is about to take
+      // over. Setting them here left a window in which closing the last
+      // window quit the app with the install still pending (#3027).
+      if (state.mainWindow && !state.mainWindow.isDestroyed()) {
         try {
-          if (!app.isInApplicationsFolder()) {
-            throw new Error('Desktop update requires OhPiChamber.app to be installed in /Applications');
-          }
-        } catch (error) {
-          log.warn('[electron] desktop_restart blocked', error);
-          throw error;
+          debounceWindowStatePersist(state.mainWindow, true);
+        } catch {
+          void 0;
         }
       }
-      if (applyUpdate) {
-        // A previous restart click may still be installing: Squirrel accepts
-        // one quitAndInstall() per app session, so a second call throws
-        // SQRLUpdaterErrorInvalidState, and installDownloadedUpdate()'s
-        // fail() path would roll the quit state back while the first install
-        // is still in flight (#3670). updateInstallPending latches
-        // synchronously when the install starts and covers the backend-shutdown
-        // window; installingUpdate covers the tail after the installer has
-        // taken over the exit. A duplicate click joins the same restart
-        // instead of starting a second install.
-        if (state.updateInstallPending || state.installingUpdate) {
-          log.info('[electron] desktop_restart ignored, update install already in flight');
-          return null;
-        }
-        // The quit/install flags belong to installDownloadedUpdate(), which
-        // sets them once the backend is down and the installer is about to take
-        // over. Setting them here left a window in which closing the last
-        // window quit the app with the install still pending (#3027).
-        if (state.mainWindow && !state.mainWindow.isDestroyed()) {
-          try {
-            debounceWindowStatePersist(state.mainWindow, true);
-          } catch {
-          }
-        }
-        return await idleUpdateController.beginInstall();
-      }
-      // Defer so the IPC reply flushes before the app starts shutting down.
-      // Without this, relaunch can race with the renderer's pending invoke and
-      // the restart appears to do nothing from the UI side.
-      setImmediate(() => {
-        void performConfirmedQuit({ relaunch: true });
-      });
-      return null;
+      return await idleUpdateController.beginInstall();
     }
-
-    case 'desktop_get_lan_address':
-      return await detectLanIPv4Address();
-
-    case 'desktop_new_window': {
-      const config = readDesktopHostsConfig();
-      const localUiUrl = shouldUsePackagedUi() ? buildPackagedUiUrl('/index.html') : (state.sidecarUrl || state.localOrigin);
-      let targetUrl = localUiUrl;
-      let runtimeConfig = {
-        apiBaseUrl: state.sidecarUrl || state.localOrigin || '',
-        clientToken: readDesktopLocalClientToken(),
-        requestHeaders: {},
-      };
-      if (config.defaultHostId && config.defaultHostId !== LOCAL_HOST_ID) {
-        const host = config.hosts.find((entry) => entry.id === config.defaultHostId);
-        const apiUrl = host?.apiUrl || host?.url;
-        if (host?.url && apiUrl && !state.unreachableHosts.has(apiUrl)
-          && state.bootOutcome?.sshStartupFallbackHostId !== host.id) {
-          targetUrl = shouldUsePackagedUi() ? buildPackagedUiUrl('/index.html') : host.url;
-          runtimeConfig = {
-            apiBaseUrl: normalizeHostUrl(apiUrl),
-            clientToken: sanitizeClientTokenForStorage(host.clientToken),
-            requestHeaders: sanitizeRuntimeRequestHeaders(host.requestHeaders),
-          };
-        }
+    // Defer so the IPC reply flushes before the app starts shutting down.
+    // Without this, relaunch can race with the renderer's pending invoke and
+    // the restart appears to do nothing from the UI side.
+    setImmediate(() => {
+      void performConfirmedQuit({ relaunch: true });
+    });
+    return null;
+  },
+  'desktop_get_lan_address': async () => await detectLanIPv4Address(),
+  'desktop_new_window': async () => {
+    const config = readDesktopHostsConfig();
+    const localUiUrl = shouldUsePackagedUi() ? buildPackagedUiUrl('/index.html') : (state.sidecarUrl || state.localOrigin);
+    let targetUrl = localUiUrl;
+    /** @type {import('./electron-types.d.ts').RuntimeConfigInput} */
+    let runtimeConfig = {
+      apiBaseUrl: state.sidecarUrl || state.localOrigin || '',
+      clientToken: readDesktopLocalClientToken(),
+      requestHeaders: {},
+    };
+    if (config.defaultHostId && config.defaultHostId !== LOCAL_HOST_ID) {
+      const host = config.hosts.find((entry) => entry.id === config.defaultHostId);
+      const apiUrl = host?.apiUrl || host?.url;
+      if (host?.url && apiUrl && !state.unreachableHosts.has(apiUrl)
+        && state.bootOutcome?.sshStartupFallbackHostId !== host.id) {
+        targetUrl = shouldUsePackagedUi() ? buildPackagedUiUrl('/index.html') : host.url;
+        /** @type {import('./electron-types.d.ts').RuntimeConfigInput} */
+        runtimeConfig = {
+          apiBaseUrl: normalizeHostUrl(apiUrl) ?? undefined,
+          clientToken: sanitizeClientTokenForStorage(host.clientToken) ?? undefined,
+          requestHeaders: sanitizeRuntimeRequestHeaders(host.requestHeaders),
+        };
       }
-      await createAdditionalWindow(targetUrl, runtimeConfig);
-      return null;
     }
-
-    case 'desktop_new_window_for_host': {
-      const hostId = typeof args.hostId === 'string' ? args.hostId.trim() : '';
-      const config = readDesktopHostsConfig();
-      const host = config.hosts.find((entry) => entry.id === hostId);
-      if (!host) throw new Error('Host not found');
-      await openHostWindow(host);
-      return null;
+    await createAdditionalWindow(targetUrl || '', runtimeConfig);
+    return null;
+  },
+  'desktop_new_window_for_host': async (_browserWindow, args) => {
+    const hostId = args.hostId.trim();
+    const config = readDesktopHostsConfig();
+    const host = config.hosts.find((entry) => entry.id === hostId);
+    if (!host) throw new Error('Host not found');
+    await openHostWindow(host);
+    return null;
+  },
+  'desktop_new_window_at_url': async (_browserWindow, args) => {
+    const targetUrl = normalizeHostUrl(args.url);
+    if (!targetUrl) {
+      throw new Error('Invalid URL');
     }
-
-    case 'desktop_new_window_at_url': {
-      const targetUrl = normalizeHostUrl(String(args.url || ''));
-      if (!targetUrl) {
-        throw new Error('Invalid URL');
-      }
-      const config = readDesktopHostsConfig();
-      const providedToken = typeof args.clientToken === 'string' ? args.clientToken : '';
-      const clientToken = sanitizeClientTokenForStorage(providedToken) || resolveStoredClientTokenForUrl(targetUrl, config);
-      // The saved host the request headers fall back to. A window opened for it
-      // is tagged with its id, so a notification click for that host reuses this
-      // window instead of opening another one.
-      const hostForUrl = config.hosts.find((host) => normalizeHostUrl(host.apiUrl || host.url) === targetUrl);
-      const requestHeaders = sanitizeRuntimeRequestHeaders(args.requestHeaders || hostForUrl?.requestHeaders || {});
-      let windowUrl = targetUrl;
-      const runtimeConfig = { apiBaseUrl: targetUrl, clientToken, requestHeaders };
-      if (shouldUsePackagedUi()) {
-        windowUrl = buildPackagedUiUrl('/index.html');
-      }
-      const browserWindow = await createAdditionalWindow(windowUrl, { ...runtimeConfig, explicitRuntime: true });
-      if (browserWindow && hostForUrl) {
-        browserWindow.__ocHostWindowId = hostForUrl.id;
-        browserWindow.__ocHostWindowBaseUrl = windowUrl;
-      }
-      return null;
+    const config = readDesktopHostsConfig();
+    const providedToken = args.clientToken ?? '';
+    const clientToken = sanitizeClientTokenForStorage(providedToken) || resolveStoredClientTokenForUrl(targetUrl, config);
+    // The saved host the request headers fall back to. A window opened for it
+    // is tagged with its id, so a notification click for that host reuses this
+    // window instead of opening another one.
+    const hostForUrl = config.hosts.find((host) => normalizeHostUrl(host.apiUrl || host.url) === targetUrl);
+    const requestHeaders = sanitizeRuntimeRequestHeaders(args.requestHeaders ?? hostForUrl?.requestHeaders ?? {});
+    let windowUrl = targetUrl;
+    /** @type {import('./electron-types.d.ts').RuntimeConfigInput} */
+    const runtimeConfig = { apiBaseUrl: targetUrl, clientToken: clientToken ?? undefined, requestHeaders };
+    if (shouldUsePackagedUi()) {
+      windowUrl = buildPackagedUiUrl('/index.html');
     }
-
-    case 'desktop_open_session_mini_chat_window': {
-      const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : '';
-      if (!sessionId) throw new Error('Session id is required');
-      const directory = typeof args.directory === 'string' ? args.directory.trim() : '';
-      await createMiniChatWindow({ mode: 'session', sessionId, directory, runtimeConfig: resolveMiniChatRuntimeConfig(browserWindow, args) });
-      return null;
+    const createdWindow = await createAdditionalWindow(windowUrl, { ...runtimeConfig, explicitRuntime: true });
+    if (createdWindow && hostForUrl) {
+      createdWindow.__ocHostWindowId = hostForUrl.id;
+      createdWindow.__ocHostWindowBaseUrl = windowUrl;
     }
-
-    case 'desktop_open_draft_mini_chat_window': {
-      const directory = typeof args.directory === 'string' ? args.directory.trim() : '';
-      const projectId = typeof args.projectId === 'string' ? args.projectId.trim() : '';
-      await createMiniChatWindow({ mode: 'draft', directory, projectId, runtimeConfig: resolveMiniChatRuntimeConfig(browserWindow, args) });
-      return null;
+    return null;
+  },
+  'desktop_open_session_mini_chat_window': async (browserWindow, args) => {
+    const sessionId = args.sessionId.trim();
+    if (!sessionId) throw new Error('Session id is required');
+    const directory = args.directory.trim();
+    await createMiniChatWindow({ mode: 'session', sessionId, directory, runtimeConfig: resolveMiniChatRuntimeConfig(browserWindow, args) });
+    return null;
+  },
+  'desktop_open_draft_mini_chat_window': async (browserWindow, args) => {
+    const directory = args.directory.trim();
+    const projectId = args.projectId?.trim() ?? '';
+    await createMiniChatWindow({ mode: 'draft', directory, projectId, runtimeConfig: resolveMiniChatRuntimeConfig(browserWindow, args) });
+    return null;
+  },
+  'desktop_set_window_pinned': async (browserWindow, args) => setMiniChatPinned(browserWindow, args.pinned),
+  'desktop_get_window_pinned': async (browserWindow) => {
+    return { pinned: Boolean(browserWindow?.__ocPinned) };
+  },
+  'desktop_take_pending_host_actions': async (browserWindow) => {
+    // Pairing links and relay host activations run in the main window only.
+    if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
+    return pendingHostActions.splice(0, pendingHostActions.length);
+  },
+  'desktop_take_pending_extension_installs': async (browserWindow) => {
+    // Install links open in the main window only.
+    if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
+    return takePendingExtensionInstalls();
+  },
+  'desktop_take_pending_session_links': async (browserWindow) => {
+    // Session links open in the main window only.
+    if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
+    mainWindowSessionLinkGate.documentAsked();
+    return takePendingSessionDeepLinks();
+  },
+  'desktop_open_host_session': async (_browserWindow, args) => {
+    const runtimeKey = args.runtimeKey.trim();
+    const sessionId = args.sessionId.trim();
+    const messageId = args.messageId?.trim() ?? '';
+    if (!runtimeKey || !sessionId) throw new Error('runtimeKey and sessionId are required');
+    // The session belongs to another instance than the one the calling
+    // window shows: open it in a window for that instance instead.
+    const host = resolveHostEntryForRuntimeKey(runtimeKey, {
+      hosts: readDesktopHostsConfig()?.hosts || [],
+      localUrl: state.sidecarUrl || null,
+      localClientToken: readDesktopLocalClientToken(),
+    });
+    if (!host) {
+      log.warn('[electron] open-host-session: no host for runtime key', { runtimeKey });
+      return { opened: false };
     }
+    await openHostWindow(host, parseSessionRoute(sessionId, messageId || null), { reuseOpenWindow: true });
+    return { opened: true };
+  },
+  'desktop_focus_main_window': async (_browserWindow, args) => {
+    const sessionId = args.sessionId?.trim() ?? '';
+    const directory = args.directory?.trim() ?? '';
+    const mode = args.mode?.trim() ?? '';
+    const projectId = args.projectId?.trim() ?? '';
+    const mainWindow = state.mainWindow && !state.mainWindow.isDestroyed() ? state.mainWindow : null;
 
-    case 'desktop_set_window_pinned':
-      return setMiniChatPinned(browserWindow, args.pinned === true);
-
-    case 'desktop_get_window_pinned':
-      return { pinned: Boolean(browserWindow?.__ocPinned) };
-
-    case 'desktop_take_pending_host_actions':
-      // Pairing links and relay host activations run in the main window only.
-      if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
-      return pendingHostActions.splice(0, pendingHostActions.length);
-
-    case 'desktop_take_pending_extension_installs':
-      // Install links open in the main window only.
-      if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
-      return takePendingExtensionInstalls();
-    case 'desktop_take_pending_session_links':
-      // Session links open in the main window only.
-      if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
-      mainWindowSessionLinkGate.documentAsked();
-      return takePendingSessionDeepLinks();
-
-    case 'desktop_open_host_session': {
-      const runtimeKey = readTrimmedString(args.runtimeKey);
-      const sessionId = readTrimmedString(args.sessionId);
-      const messageId = readTrimmedString(args.messageId);
-      if (!runtimeKey || !sessionId) throw new Error('runtimeKey and sessionId are required');
-      // The session belongs to another instance than the one the calling
-      // window shows: open it in a window for that instance instead.
-      const host = resolveHostEntryForRuntimeKey(runtimeKey, {
-        hosts: readDesktopHostsConfig()?.hosts || [],
-        localUrl: state.sidecarUrl || null,
-        localClientToken: readDesktopLocalClientToken(),
-      });
-      if (!host) {
-        log.warn('[electron] open-host-session: no host for runtime key', { runtimeKey });
-        return { opened: false };
-      }
-      await openHostWindow(host, parseSessionRoute(sessionId, messageId || null), { reuseOpenWindow: true });
-      return { opened: true };
-    }
-
-    case 'desktop_focus_main_window': {
-      const sessionId = typeof args.sessionId === 'string' ? args.sessionId.trim() : '';
-      const directory = typeof args.directory === 'string' ? args.directory.trim() : '';
-      const mode = typeof args.mode === 'string' ? args.mode.trim() : '';
-      const projectId = typeof args.projectId === 'string' ? args.projectId.trim() : '';
-      const hasMainWindow = state.mainWindow && !state.mainWindow.isDestroyed();
-
-      // No live main window (e.g. "Open in main window" from a mini-chat after
-      // the main window was closed): create one and open the session in it. A
-      // fresh window can't take an immediate emit, so queue the session as a
-      // pending deep-link for its renderer to take once it listens.
-      if (!hasMainWindow) {
-        if (sessionId) pendingDeepLinks.push({ type: 'session', value: sessionId });
-        await openMainWindow();
-        return { focused: true };
-      }
-
-      if (state.mainWindow.isMinimized()) state.mainWindow.restore();
-      showWindow(state.mainWindow);
-      state.mainWindow.focus();
-      if (sessionId) {
-        emitToWindow(state.mainWindow, 'ohpichamber:open-session', { sessionId, directory });
-      } else if (mode === 'draft') {
-        emitToWindow(state.mainWindow, 'ohpichamber:open-draft-session', { directory, projectId });
-      }
+    // No live main window (e.g. "Open in main window" from a mini-chat after
+    // the main window was closed): create one and open the session in it. A
+    // fresh window can't take an immediate emit, so queue the session as a
+    // pending deep-link for its renderer to take once it listens.
+    if (!mainWindow) {
+      if (sessionId) pendingDeepLinks.push({ type: 'session', value: sessionId });
+      await openMainWindow();
       return { focused: true };
     }
 
-    case 'desktop_close_current_window':
-      if (browserWindow && !browserWindow.isDestroyed()) {
-        browserWindow.close();
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    showWindow(mainWindow);
+    mainWindow.focus();
+    if (sessionId) {
+      emitToWindow(mainWindow, 'ohpichamber:open-session', { sessionId, directory });
+    } else if (mode === 'draft') {
+      emitToWindow(mainWindow, 'ohpichamber:open-draft-session', { directory, projectId });
+    }
+    return { focused: true };
+  },
+  'desktop_close_current_window': async (browserWindow) => {
+    if (browserWindow && !browserWindow.isDestroyed()) {
+      browserWindow.close();
+    }
+    return null;
+  },
+  // Minimize always goes to the taskbar/dock, even with tray background mode
+  // on: hiding the window here would drop the taskbar entry and make the
+  // in-app minimize button behave differently from the native one. Only
+  // closing hands the window to the tray.
+  'desktop_minimize_current_window': async (browserWindow) => {
+    if (browserWindow && !browserWindow.isDestroyed()) {
+      browserWindow.minimize();
+    }
+    return null;
+  },
+  'desktop_toggle_current_window_maximized': async (browserWindow) => {
+    if (browserWindow && !browserWindow.isDestroyed()) {
+      if (browserWindow.isMaximized()) {
+        browserWindow.unmaximize();
+      } else {
+        browserWindow.maximize();
       }
-      return null;
-
-    // Minimize always goes to the taskbar/dock, even with tray background mode
-    // on: hiding the window here would drop the taskbar entry and make the
-    // in-app minimize button behave differently from the native one. Only
-    // closing hands the window to the tray.
-    case 'desktop_minimize_current_window':
-      if (browserWindow && !browserWindow.isDestroyed()) {
-        browserWindow.minimize();
-      }
-      return null;
-
-    case 'desktop_toggle_current_window_maximized':
-      if (browserWindow && !browserWindow.isDestroyed()) {
-        if (browserWindow.isMaximized()) {
-          browserWindow.unmaximize();
-        } else {
-          browserWindow.maximize();
-        }
-        return { maximized: browserWindow.isMaximized() };
-      }
-      return { maximized: false };
-
-    case 'desktop_get_current_window_state':
-      return {
-        maximized: Boolean(browserWindow && !browserWindow.isDestroyed() && browserWindow.isMaximized()),
-        visible: isNativeWindowVisible(browserWindow),
-      };
-
-    case 'desktop_set_tray_locale': {
-      trayLocaleRouter.setLocale(browserWindow, parseTrayLocale(args?.locale));
+      return { maximized: browserWindow.isMaximized() };
+    }
+    return { maximized: false };
+  },
+  'desktop_get_current_window_state': async (browserWindow) => {
+    return {
+      maximized: Boolean(browserWindow && !browserWindow.isDestroyed() && browserWindow.isMaximized()),
+      visible: isNativeWindowVisible(browserWindow),
+    };
+  },
+  'desktop_set_tray_locale': async (browserWindow, args) => {
+    trayLocaleRouter.setLocale(browserWindow, parseTrayLocale(args.locale));
+    return null;
+  },
+  'desktop_set_locale': async (_browserWindow, args) => {
+    appMenuLocale = normalizeMenuLocale(args.locale);
+    desktopContextMenu.setLocale(appMenuLocale);
+    if (process.platform === 'darwin') {
+      applyApplicationMenu();
+    }
+    return null;
+  },
+  'desktop_set_menu_shortcuts': async (_browserWindow, args) => {
+    const next = normalizeMenuShortcuts(args.shortcuts);
+    if (JSON.stringify(next) !== JSON.stringify(menuShortcuts)) {
+      menuShortcuts = next;
+      applyApplicationMenu();
+    }
+    return null;
+  },
+  'desktop_show_app_menu': async (browserWindow, args) => {
+    if (!browserWindow || browserWindow.isDestroyed()) {
       return null;
     }
 
-    case 'desktop_set_locale': {
-      if (typeof args.locale === 'string') {
-        contextMenuLocale = normalizeMenuLocale(args.locale);
-        appMenuLocale = normalizeMenuLocale(args.locale);
-        setContextMenuLocale(args.locale);
-        if (process.platform === 'darwin') {
-          applyApplicationMenu();
-        }
-      }
-      return null;
-    }
-
-    case 'desktop_set_menu_shortcuts': {
-      const next = normalizeMenuShortcuts(args.shortcuts);
-      if (JSON.stringify(next) !== JSON.stringify(menuShortcuts)) {
-        menuShortcuts = next;
-        applyApplicationMenu();
-      }
-      return null;
-    }
-
-    case 'desktop_show_app_menu': {
-      if (!browserWindow || browserWindow.isDestroyed()) {
-        return null;
-      }
-
-      const locale = typeof args.locale === 'string' ? args.locale : 'en';
-      const menu = buildAutoHiddenMenu(locale);
-      const x = Number.isFinite(Number(args.x)) ? Math.max(0, Math.round(Number(args.x))) : undefined;
-      const y = Number.isFinite(Number(args.y)) ? Math.max(0, Math.round(Number(args.y))) : undefined;
-      menu.popup({ window: browserWindow, x, y });
-      return null;
-    }
-
-    case 'desktop_ssh_instances_get':
-      return sshManager.readInstances();
-
-    case 'desktop_ssh_instances_set':
-      await sshManager.setInstances(args.config || {});
-      return null;
-
-    case 'desktop_ssh_import_hosts':
-      return await sshManager.importHosts();
-
-    case 'desktop_ssh_connect': {
-      const id = String(args.id || '').trim();
-      await sshManager.connect(id);
-      return null;
-    }
-
-    case 'desktop_ssh_disconnect': {
-      const id = String(args.id || '').trim();
-      await sshManager.disconnect(id);
-      return null;
-    }
-
-    case 'desktop_ssh_status': {
-      const id = String(args.id || '').trim();
-      return await sshManager.statusesWithDefaults(id || undefined);
-    }
-
-    case 'desktop_ssh_logs':
-      return sshManager.logsForInstance(String(args.id || '').trim(), Number(args.limit) || 200);
-
-    case 'desktop_ssh_logs_clear':
-      sshManager.clearLogsForInstance(String(args.id || '').trim());
-      return null;
-
-    default:
-      throw new Error(`Unknown desktop command: ${command}`);
-  }
+    const menu = buildAutoHiddenMenu(args.locale);
+    const x = Math.max(0, Math.round(args.x));
+    const y = Math.max(0, Math.round(args.y));
+    menu.popup({ window: browserWindow, x, y });
+    return null;
+  },
+  'desktop_ssh_instances_get': async () => sshManager.readInstances(),
+  'desktop_ssh_instances_set': async (_browserWindow, args) => {
+    await sshManager.setInstances(args.config);
+    return null;
+  },
+  'desktop_ssh_import_hosts': async () => await sshManager.importHosts(),
+  'desktop_ssh_connect': async (_browserWindow, args) => {
+    await sshManager.connect(args.id.trim());
+    return null;
+  },
+  'desktop_ssh_disconnect': async (_browserWindow, args) => {
+    await sshManager.disconnect(args.id.trim());
+    return null;
+  },
+  'desktop_ssh_status': async (_browserWindow, args) => {
+    const id = args.id?.trim() ?? '';
+    return await sshManager.statusesWithDefaults(id || undefined);
+  },
+  'desktop_ssh_logs': async (_browserWindow, args) => sshManager.logsForInstance(args.id.trim(), args.limit ?? 200),
+  'desktop_ssh_logs_clear': async (_browserWindow, args) => {
+    sshManager.clearLogsForInstance(args.id.trim());
+    return null;
+  },
+  'desktop_open_context_window': (browserWindow, args) => contextWindowController.invoke(browserWindow, 'desktop_open_context_window', args),
+  'desktop_reveal_context_window': (browserWindow, args) => contextWindowController.invoke(browserWindow, 'desktop_reveal_context_window', args),
+  'desktop_take_context_window_restore': (browserWindow, args) => contextWindowController.invoke(browserWindow, 'desktop_take_context_window_restore', args),
 };
+
+const desktopCommands = createIpcRegistry({ ...shellCommandSpecs, ...hostCommandSpecs }, desktopCommandHandlers);
+
+const handleInvoke = (browserWindow, command, args = {}) => desktopCommands.dispatch(command, browserWindow, args);
+
 
 const buildMacMenu = (locale = 'en') => {
   const dispatchAction = (action) => dispatchMenuAction(action);
@@ -5528,113 +5459,19 @@ const buildAutoHiddenMenu = (locale = 'en') => {
   ]);
 };
 
-const { labels: contextMenuLabels, apply: setContextMenuLocale } = createContextMenuLabels();
-let contextMenuLocale = 'en';
-const prependCopyLinkMenuItems = createCopyLinkMenuHook({
+const desktopContextMenu = registerDesktopContextMenu({
   clipboard,
   ClipboardItem,
-  onError: () => log.warn('[context-menu] Failed to copy link to clipboard'),
-});
-
-contextMenu({
-  labels: contextMenuLabels,
-  prepend: (defaultActions, properties, browserWindow) => {
-    const target = browserWindow.webContents;
-    return [
-      ...prependCopyLinkMenuItems(defaultActions, properties),
-      ...createHistoryContextMenuItems(properties, contextMenuLocale, process.platform, action => handleHistoryAction(action, target)),
-    ];
-  },
+  logCopyError: () => log.warn('[context-menu] Failed to copy link to clipboard'),
+  onHistoryAction: handleHistoryAction,
   showInspectElement: isDev,
-  showSaveImageAs: true,
-  showCopyImage: true,
-  showCopyLink: true,
 });
 
-const loadUrlInsideWebContents = (contents, rawUrl, loadOptions) => {
-  try {
-    const url = new URL(rawUrl);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-    if (contents.isDestroyed()) return false;
-    void contents.loadURL(url.toString(), loadOptions).catch((error) => {
-      log.warn('[webview] failed to load popup URL in place:', error);
-    });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-/**
- * Sign-in popups opened by pages of the user's browser panel. They are app
- * windows to Electron, so the checks that decide whether the app still has a
- * window of its own leave them out, and they close with the window that holds
- * the panel.
- */
-const browserPanelPopups = new WeakSet();
-const isBrowserPanelPopup = (browserWindow) => browserPanelPopups.has(browserWindow);
-
-const BROWSER_PANEL_POPUP_WEB_PREFERENCES = {
-  sandbox: true,
-  contextIsolation: true,
-  nodeIntegration: false,
-};
-
-const openBrowserPanelTab = (contents, { url, background, referrer }) => {
-  const host = contents.hostWebContents;
-  if (!host || host.isDestroyed()) {
-    loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
-    return;
-  }
-  host.send('ohpichamber:emit', {
-    event: 'ohpichamber:browser-panel-open-tab',
-    detail: { webContentsId: contents.id, url, background, referrer },
-  });
-};
-
-const trackBrowserPanelPopup = (contents, popup) => {
-  browserPanelPopups.add(popup);
-  // The popup may open nothing of its own: a page asking for one more window
-  // gets it in place.
-  popup.webContents.setWindowOpenHandler(({ url }) => {
-    loadUrlInsideWebContents(popup.webContents, url);
-    return { action: 'deny' };
-  });
-  const hostWindow = contents.hostWebContents ? BrowserWindow.fromWebContents(contents.hostWebContents) : null;
-  if (!hostWindow) return;
-  const closePopup = () => {
-    if (!popup.isDestroyed()) popup.close();
-  };
-  hostWindow.once('closed', closePopup);
-  popup.once('closed', () => {
-    if (!hostWindow.isDestroyed()) hostWindow.removeListener('closed', closePopup);
-  });
-};
-
-/**
- * Gives a popup the panel's user agent. The popup already runs in the panel's
- * session, but Electron applies that session's user agent to a window.open
- * window only on navigations the app starts (electron/electron#45897): the
- * opener's own navigation sends Electron's default agent, and every later
- * navigation in the popup inherits it. So the first navigation is cancelled
- * before it sends anything and started again from here. A form posted into a
- * new window keeps Electron's agent: starting it again would drop the form.
- */
-const loadBrowserPanelPopupWithPanelUserAgent = (popup, { url, referrer }) => {
-  const contents = popup.webContents;
-  contents.once('will-navigate', (event, navigationUrl) => {
-    if (navigationUrl !== url) return;
-    event.preventDefault();
-    setImmediate(() => {
-      // The page may close its popup before this runs.
-      if (contents.isDestroyed()) return;
-      loadUrlInsideWebContents(contents, url, {
-        userAgent: contents.session.getUserAgent(),
-        httpReferrer: referrer,
-      });
-    });
-  });
-};
+const browserPanelPopups = createBrowserPanelPopups({
+  partition: BROWSER_PANEL_PARTITION,
+  logLoadError: (message, error) => log.warn(message, error),
+});
+const isBrowserPanelPopup = browserPanelPopups.isBrowserPanelPopup;
 
 app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() === 'window') {
@@ -5642,38 +5479,7 @@ app.on('web-contents-created', (_event, contents) => {
     return;
   }
   if (contents.getType() !== 'webview') return;
-
-  const isUserPanelPage = () => contents.session === session.fromPartition(BROWSER_PANEL_PARTITION);
-
-  contents.setWindowOpenHandler(({ url, disposition, postBody, referrer }) => {
-    const target = isUserPanelPage()
-      ? browserPanelWindowOpenTarget({ url, disposition, hasPostBody: Boolean(postBody) })
-      : 'in-place';
-    if (target === 'popup') {
-      const hostWindow = contents.hostWebContents ? BrowserWindow.fromWebContents(contents.hostWebContents) : null;
-      return {
-        action: 'allow',
-        overrideBrowserWindowOptions: {
-          parent: hostWindow ?? undefined,
-          autoHideMenuBar: true,
-          webPreferences: BROWSER_PANEL_POPUP_WEB_PREFERENCES,
-        },
-        // Created here so the window is tied to this request and its form body.
-        createWindow: (options) => {
-          const popup = new BrowserWindow(options);
-          trackBrowserPanelPopup(contents, popup);
-          if (!postBody) loadBrowserPanelPopupWithPanelUserAgent(popup, { url, referrer });
-          return popup.webContents;
-        },
-      };
-    }
-    if (target === 'tab' || target === 'background-tab') {
-      openBrowserPanelTab(contents, { url, background: target === 'background-tab', referrer });
-    } else if (target === 'in-place') {
-      loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
-    }
-    return { action: 'deny' };
-  });
+  browserPanelPopups.attachPopupRouting(contents);
 });
 
 // All desktop_* IPC and dialog:open run with full Electron main privileges
@@ -5703,6 +5509,7 @@ const isLocalSender = (webContents) => {
         const allowed = new URL(state.localOrigin);
         if (allowed.origin === url.origin) return true;
       } catch {
+        void 0;
       }
     }
     if (state.sidecarUrl) {
@@ -5710,6 +5517,7 @@ const isLocalSender = (webContents) => {
         const allowed = new URL(state.sidecarUrl);
         if (allowed.origin === url.origin) return true;
       } catch {
+        void 0;
       }
     }
     return false;
@@ -5719,7 +5527,7 @@ const isLocalSender = (webContents) => {
 };
 
 ipcMain.handle('ohpichamber:invoke', async (event, command, args) => {
-  if (!isLocalSender(event.sender) && !isRemoteSafeCommand(command)) {
+  if (!isLocalSender(event.sender) && !isRemoteSafeCommand(command, desktopCommands.remoteSafeCommands)) {
     log.warn(`[ipc] rejected ${command} from non-local origin: ${event.sender?.getURL?.() || '(unknown)'}`);
     throw new Error('IPC not available for this origin');
   }
@@ -5756,7 +5564,8 @@ ipcMain.handle('ohpichamber:dialog:open', async (event, options) => {
     throw new Error('IPC not available for this origin');
   }
   const browserWindow = BrowserWindow.fromWebContents(event.sender);
-  const result = await dialog.showOpenDialog(browserWindow || undefined, {
+  /** @type {import('electron').OpenDialogOptions} */
+  const dialogOptions = {
     title: typeof options?.title === 'string' ? options.title : undefined,
     defaultPath: typeof options?.defaultPath === 'string' && options.defaultPath.trim().length > 0
       ? options.defaultPath.trim()
@@ -5771,12 +5580,15 @@ ipcMain.handle('ohpichamber:dialog:open', async (event, options) => {
             : [],
         }))
       : undefined,
-    properties: [
+    properties: /** @type {NonNullable<import('electron').OpenDialogOptions['properties']>} */ ([
       options?.directory ? 'openDirectory' : 'openFile',
       options?.multiple ? 'multiSelections' : null,
       'createDirectory',
-    ].filter(Boolean),
-  });
+    ].filter(Boolean)),
+  };
+  const result = browserWindow
+    ? await dialog.showOpenDialog(browserWindow, dialogOptions)
+    : await dialog.showOpenDialog(dialogOptions);
   if (result.canceled) return null;
   const grantFilePath = async (filePath) => {
     if (options?.directory) return { path: filePath };
@@ -5784,7 +5596,7 @@ ipcMain.handle('ohpichamber:dialog:open', async (event, options) => {
       const grant = await mintOutsideFileGrant(filePath, { scopes: ['stat', 'read', 'raw'], fsPromises: fsp, path });
       return { path: grant.path, outsideFileGrant: grant.outsideFileGrant, expiresAt: grant.expiresAt };
     } catch (error) {
-      log.warn(`[ipc] failed to mint outside file grant: ${error?.message || error}`);
+      log.warn(`[ipc] failed to mint outside file grant: ${error instanceof Error ? error.message : String(error)}`);
       return { path: filePath };
     }
   };
@@ -6200,6 +6012,7 @@ app.whenReady().then(async () => {
         try {
           await execFileAsync('update-desktop-database', [path.dirname(desktopResult.desktopPath)]);
         } catch {
+          void 0;
         }
         try {
           const { stdout } = await execFileAsync('xdg-mime', ['query', 'default', 'x-scheme-handler/ohpichamber'], { encoding: 'utf8' });
@@ -6207,6 +6020,7 @@ app.whenReady().then(async () => {
             await execFileAsync('xdg-mime', ['default', 'ohpichamber.desktop', 'x-scheme-handler/ohpichamber']);
           }
         } catch {
+          void 0;
         }
       }
     } catch (error) {

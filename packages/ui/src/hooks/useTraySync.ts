@@ -6,6 +6,7 @@ import { getRuntimeApiBaseUrl } from '@/lib/runtime-switch';
 import { desktopHostsGet, getDesktopHostApiUrl, locationMatchesHost, redactSensitiveUrl } from '@/lib/desktopHosts';
 import { getLocalDesktopOrigin } from '@/lib/desktopCurrentHost';
 import { getSyncChildStores } from '@/sync/sync-refs';
+import type { ChildStoreManager } from '@/sync/child-store';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import {
   useGlobalBlockingRequestsStore,
@@ -21,6 +22,7 @@ import {
   useGlobalSessionsStore,
   resolveGlobalSessionDirectory,
 } from '@/stores/useGlobalSessionsStore';
+import { subscribeWorkspaceDirectories } from '@/stores/globalSessions';
 import { useQuotaStore } from '@/stores/useQuotaStore';
 import { QUOTA_PROVIDERS, formatWindowLabel, formatQuotaValueLabel } from '@/lib/quota';
 import { formatMessage, useI18nStore } from '@/lib/i18n/store';
@@ -35,7 +37,6 @@ import type { WorktreeMetadata } from '@/types/worktree';
 import { toast } from '@/components/ui';
 
 const TRAY_ACTION_EVENT = 'ohpichamber:tray-action';
-const POLL_INTERVAL_MS = 5000;
 const FLUSH_DEBOUNCE_MS = 500;
 const MAX_SESSIONS = 20;
 
@@ -361,8 +362,38 @@ export const useTraySync = (): void => {
     let lastSerialized = '';
     let flushTimer: number | null = null;
     let instance: Awaited<ReturnType<typeof resolveInstanceName>> = null;
+    let boundChildren: ChildStoreManager | null = null;
+    let unsubscribeChildren: (() => void) | null = null;
+    const bindChildren = (children: ChildStoreManager) => {
+      if (children === boundChildren) return;
+      unsubscribeChildren?.();
+      boundChildren = children;
+      const slices = [
+        children.subscribeAllSelected((state) => state.session, () => scheduleFlush()),
+        children.subscribeAllSelected((state) => state.session_status, () => scheduleFlush()),
+        children.subscribeAllSelected((state) => state.permission, () => scheduleFlush()),
+        children.subscribeAllSelected((state) => state.form, () => scheduleFlush()),
+      ];
+      unsubscribeChildren = () => { for (const unsubscribe of slices) unsubscribe(); };
+    };
+    const syncChildrenBinding = () => {
+      let children: ChildStoreManager | null = null;
+      try {
+        children = getSyncChildStores();
+      } catch {
+        children = null;
+      }
+      if (children === null) {
+        unsubscribeChildren?.();
+        unsubscribeChildren = null;
+        boundChildren = null;
+        return;
+      }
+      bindChildren(children);
+    };
     const flushNow = () => {
       if (disposed) return;
+      syncChildrenBinding();
       const { dictionary } = useI18nStore.getState();
       const instanceName = instance?.kind === 'named' ? instance.name
         : instance?.kind === 'local' ? formatMessage(dictionary, 'tray.instance.local')
@@ -383,7 +414,9 @@ export const useTraySync = (): void => {
     };
 
     const unsubscribeNotif = useNotificationStore.subscribe(() => scheduleFlush());
-    const unsubscribeGlobal = useGlobalSessionsStore.subscribe(() => scheduleFlush());
+    const unsubscribeGlobal = useGlobalSessionsStore.subscribe((state, previous) => {
+      if (state.activeSessions !== previous.activeSessions || state.entityById !== previous.entityById) scheduleFlush();
+    });
     const unsubscribeLocale = useI18nStore.subscribe((state, previous) => {
       if (state.dictionary !== previous.dictionary) scheduleFlush();
     });
@@ -411,48 +444,17 @@ export const useTraySync = (): void => {
       instance = name;
       flushNow();
     });
-
-    const storeUnsubs = new Map<string, () => void>();
-
-    const rebindStores = () => {
-      if (disposed) return;
-      let stores;
-      try {
-        stores = getSyncChildStores();
-      } catch {
-        return;
-      }
-      const live = new Set<string>();
-      for (const [directory, store] of stores.children.entries()) {
-        live.add(directory);
-        if (!storeUnsubs.has(directory)) {
-          storeUnsubs.set(directory, store.subscribe(() => scheduleFlush()));
-        }
-      }
-      for (const [directory, unsub] of storeUnsubs) {
-        if (!live.has(directory)) {
-          unsub();
-          storeUnsubs.delete(directory);
-        }
-      }
-    };
-
-    let unsubscribeRegistry: (() => void) | null = null;
-    try {
-      unsubscribeRegistry = getSyncChildStores().subscribeRegistry(() => {
-        rebindStores();
-        scheduleFlush();
-      });
-    } catch {
-      // Sync provider not mounted yet — the fallback poll below recovers.
-    }
-    rebindStores();
-
     // Project labels and discovered worktrees feed the "project · branch"
     // subtitle; refresh the tray when they change (deduped, so cheap).
-    const unsubscribeProjects = useProjectsStore.subscribe(() => scheduleFlush());
-    const unsubscribeWorktrees = useSessionUIStore.subscribe(() => scheduleFlush());
-    const unsubscribeGit = useGitStore.subscribe(() => scheduleFlush());
+    const unsubscribeProjects = useProjectsStore.subscribe((state, previous) => {
+      if (state.projects !== previous.projects) scheduleFlush();
+    });
+    const unsubscribeWorktrees = useSessionUIStore.subscribe((state, previous) => {
+      if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) scheduleFlush();
+    });
+    const unsubscribeGit = useGitStore.subscribe((state, previous) => {
+      if (state.directories !== previous.directories) scheduleFlush();
+    });
     // Cross-project status map: fed live by the sync dispatcher from the global
     // event stream and seeded from the host by the root global-sessions poll.
     // The tray used to poll `/session/status?directory=` for up to 20
@@ -462,16 +464,20 @@ export const useTraySync = (): void => {
     const unsubscribeGlobalRequests = useGlobalBlockingRequestsStore.subscribe(() => scheduleFlush());
     const unsubscribeSessionOrder = useSessionOrderingStore.subscribe(() => scheduleFlush());
     const unsubscribePinnedSessions = useSessionPinnedStore.subscribe(() => scheduleFlush());
+    const unsubscribeWorkspaceDirectories = subscribeWorkspaceDirectories(() => scheduleFlush());
 
-    const unsubscribeQuota = useQuotaStore.subscribe(() => scheduleFlush());
-
-    const interval = window.setInterval(() => { rebindStores(); flushNow(); }, POLL_INTERVAL_MS);
+    const unsubscribeQuota = useQuotaStore.subscribe((state, previous) => {
+      if (state.results !== previous.results
+        || state.dropdownProviderIds !== previous.dropdownProviderIds
+        || state.displayMode !== previous.displayMode) {
+        scheduleFlush();
+      }
+    });
 
     flushNow();
 
     return () => {
       stopBadgeSync();
-      window.clearInterval(interval);
       unsubscribeProjects();
       unsubscribeWorktrees();
       unsubscribeGit();
@@ -479,10 +485,9 @@ export const useTraySync = (): void => {
       unsubscribeGlobalRequests();
       unsubscribeSessionOrder();
       unsubscribePinnedSessions();
+      unsubscribeWorkspaceDirectories();
       unsubscribeQuota();
-      unsubscribeRegistry?.();
-      for (const unsub of storeUnsubs.values()) unsub();
-      storeUnsubs.clear();
+      unsubscribeChildren?.();
     };
   }, []);
 

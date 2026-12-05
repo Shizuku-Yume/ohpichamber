@@ -1,4 +1,5 @@
 import { directoryReachability, directoryUnreachableError } from '../directory-reachability/index.js';
+import { normalizeGitOutputPath } from './output-path.js';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -19,6 +20,14 @@ export const unsupportedRepositoryRootReason = (repoRoot: string, home = os.home
   const homeRoot = String(home ?? '').trim();
   if (homeRoot && path.resolve(homeRoot) === resolved) return 'home';
   return null;
+};
+
+export const resolveGitRepositoryRoot = async (directoryPath: string, git: { raw: (args: string[]) => Promise<string> }) => {
+  const topLevel = await git.raw(['rev-parse', '--show-toplevel']);
+  const normalizedTopLevel = normalizeGitOutputPath(topLevel.trim());
+  return path.isAbsolute(normalizedTopLevel)
+    ? path.resolve(normalizedTopLevel)
+    : path.resolve(directoryPath, normalizedTopLevel);
 };
 
 export const primaryWorktreeRootFromGitDir = (gitDir: string | null | undefined) => {

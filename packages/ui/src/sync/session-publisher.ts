@@ -247,7 +247,6 @@ export function publishSessionRecord(
  return merged
 }
 
-
 export function publishSessionRecords(
  stores: PublishedSessionStores,
  incoming: readonly Session[],
@@ -259,7 +258,6 @@ export function publishSessionRecords(
  for (const record of merged) fanOut(stores, record, options?.directory)
  return merged
 }
-
 
 export function revisePublishedSession(
  stores: PublishedSessionStores,

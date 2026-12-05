@@ -4,7 +4,6 @@ import type { AdvisorState, CleanseProgressState, State } from "./types"
 import { omitKeys } from "@/lib/omitKeys"
 import { noteSessionRelisted } from "./session-deletion-tombstones"
 
-
 export function compareCounters(left: string, right: string): number {
  return left.length === right.length ? (left < right ? -1 : left > right ? 1 : 0) : left.length < right.length ? -1 : 1
 }
@@ -141,7 +140,6 @@ export function mergeRelistedHostSessions(rows: readonly Session[], entityById: 
  for (const row of rows) noteSessionRelisted(row.sessionId)
  return rows.map((row) => mergeHostSession(row, entityById.get(row.sessionId)))
 }
-
 
 const omitPendingMetadata = (record: Record<string, SessionMetadataState>, sessionId: string) => {
  const next = { ...record }

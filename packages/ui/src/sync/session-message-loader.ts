@@ -15,6 +15,7 @@ import { registerWorkspaceDirectory } from "@/stores/globalSessions"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { useSubagentsStore } from "@/stores/useSubagentsStore"
 import { startSessionLoadPerformanceEvent } from "./session-load-performance"
+import { isSessionDeletionTombstoned } from "./session-deletion-tombstones"
 import { clearSteerWaitsForSession } from "./steer-wait-store"
 import { dropSessionCaches } from "./session-cache"
 import { SessionCacheRetention } from "./session-cache-retention"
@@ -660,8 +661,8 @@ export class SessionMessageLoader {
       if (page.nextCursor !== null && (page.nextCursor === cursor || page.messages.length === 0)) throw new Error("Session history pagination made no progress")
       const current = store.getState()
       const deletedRevision = current.sessionDeletedRevision?.[target.sessionId]
-      if (deletedRevision !== undefined && (deletedRevision > requestedRevision
-        || (deletedRevision >= requestedRevision && !isArchivedSession(target.sessionId)))) {
+      if (isSessionDeletionTombstoned(target.sessionId) || (deletedRevision !== undefined && (deletedRevision > requestedRevision
+        || (deletedRevision >= requestedRevision && !isArchivedSession(target.sessionId))))) {
         this.patchEntry(entry, { status: "idle", loadingKind: null, resolved: false })
         return
       }

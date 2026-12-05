@@ -1,4 +1,14 @@
 import { z } from 'zod';
+import {
+  HostGitBranchListSchema,
+  HostGitCheckoutTrustSchema,
+  HostGitContributorDestinationCandidatesSchema,
+  HostGitContributorDestinationSchema,
+  HostGitNetworkOperationPlanSchema,
+  HostGitNetworkOperationSnapshotSchema,
+  HostGitStatusSchema,
+  HostGitWorktreeListSchema,
+} from '@ohpichamber/agent-contract';
 import { registerGitStatusBatchRoute } from './status-batch.js';
 import { whileReachable } from '../directory-reachability/while-reachable.js';
 import { DIRECTORY_UNREACHABLE } from '../directory-reachability/index.js';
@@ -338,6 +348,13 @@ export function registerGitRoutes(app: Application, {
     logRedacted(logLabel, error, directory);
     return problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
   };
+  const sendValidatedJson = (res: Response, schema: z.ZodType, payload: unknown, logLabel: string, detail: string, directory?: string, statusCode = 200): Response | undefined => {
+    const parsed = schema.safeParse(payload);
+    if (!parsed.success) {
+      return failOperation(res, logLabel, detail, parsed.error, directory);
+    }
+    return res.status(statusCode).json(payload);
+  };
 
   const resolveDirectoryQuery = <Value>(value: Value, preserveWhitespace = false) => {
     const raw = Array.isArray(value) ? value[0] : value;
@@ -577,7 +594,8 @@ export function registerGitRoutes(app: Application, {
       });
     }
     try {
-      return res.status(201).json(await networkOperations.plan(jsonBody(req.body)));
+      return sendValidatedJson(res, HostGitNetworkOperationPlanSchema, await networkOperations.plan(jsonBody(req.body)),
+        'Git network operation plan violates the wire contract', 'The Git network operation could not be planned.', undefined, 201);
     } catch (error) {
       return sendNetworkOperationError(req, res, error);
     }
@@ -590,7 +608,8 @@ export function registerGitRoutes(app: Application, {
       });
     }
     try {
-      return res.status(201).json(await networkOperations.issueContributorDestination(jsonBody(req.body)));
+      return sendValidatedJson(res, HostGitContributorDestinationSchema, await networkOperations.issueContributorDestination(jsonBody(req.body)),
+        'Git contributor destination selection violates the wire contract', 'The contributor push destination could not be selected.', undefined, 201);
     } catch (error) {
       return sendNetworkOperationError(req, res, error);
     }
@@ -610,7 +629,8 @@ export function registerGitRoutes(app: Application, {
       ]);
       const provenance = record.provenance;
       if (provenance?.kind !== 'contributor-fork') {
-        return res.json({ kind: 'ordinary' });
+        return sendValidatedJson(res, HostGitContributorDestinationCandidatesSchema, { kind: 'ordinary' },
+          'Git contributor destination candidates violate the wire contract', 'The contributor push destination candidates could not be read.', directory);
       }
       const binding = bindingRead.binding;
       if (!binding || binding.repositoryId !== record.repositoryId
@@ -671,14 +691,14 @@ export function registerGitRoutes(app: Application, {
           details: { reason: 'DESTINATION_SELECTION_REQUIRED' },
         });
       }
-      return res.json({
+      return sendValidatedJson(res, HostGitContributorDestinationCandidatesSchema, {
         kind: 'contributor',
         repositoryId: binding.repositoryId,
         bindingRevision: binding.revision,
         configRevision: bindingRead.repository.configRevision,
         provenanceRevision: record.revision,
         candidates,
-      });
+      }, 'Git contributor destination candidates violate the wire contract', 'The contributor push destination candidates could not be read.', directory);
     } catch (error) {
       return sendNetworkOperationError(req, res, error);
     }
@@ -697,14 +717,14 @@ export function registerGitRoutes(app: Application, {
         return problem(res, 409, 'CONFLICT', 'Git repository configuration changed', { details: { reason: 'STALE_CONFIG' } });
       }
       const inspection = await lib.inspectContributorCheckoutActions(directory, checkoutProvenance(record.provenance));
-      return res.json({
+      return sendValidatedJson(res, HostGitCheckoutTrustSchema, {
         state: inspection.state,
         digest: inspection.digest,
         actions: inspection.actions.map((action) => ({
           kind: action.kind,
           label: action.kind === 'post-checkout-hook' ? 'post-checkout' : action.command,
         })),
-      });
+      }, 'Git checkout trust inspection violates the wire contract', 'The checkout trust inspection could not be read.', directory);
     } catch (error) {
       return sendNetworkOperationError(req, res, error);
     }
@@ -732,7 +752,11 @@ export function registerGitRoutes(app: Application, {
         nullRef: '0'.repeat(40),
         inspect: () => lib.inspectContributorCheckoutActions(query.directory, provenance),
       });
-      return res.json(result);
+      if (!isPlainObject(result) || !('operationId' in result)) {
+        return res.json(result);
+      }
+      return sendValidatedJson(res, HostGitNetworkOperationSnapshotSchema, result,
+        'Git checkout trust operation violates the wire contract', 'The checkout trust operation could not be read.', query.directory);
     } catch (error) {
       return sendNetworkOperationError(req, res, error);
     }
@@ -749,7 +773,8 @@ export function registerGitRoutes(app: Application, {
       });
     }
     try {
-      return res.json(await networkOperations.execute(id));
+      return sendValidatedJson(res, HostGitNetworkOperationSnapshotSchema, await networkOperations.execute(id),
+        'Git network operation execution violates the wire contract', 'The Git network operation could not be executed.');
     } catch (error) {
       return sendNetworkOperationError(req, res, error);
     }
@@ -764,7 +789,8 @@ export function registerGitRoutes(app: Application, {
       });
     }
     try {
-      return res.json(await networkOperations.get(id));
+      return sendValidatedJson(res, HostGitNetworkOperationSnapshotSchema, await networkOperations.get(id),
+        'Git network operation violates the wire contract', 'The Git network operation could not be read.');
     } catch (error) {
       return sendNetworkOperationError(req, res, error);
     }
@@ -781,7 +807,8 @@ export function registerGitRoutes(app: Application, {
       });
     }
     try {
-      return res.json(await networkOperations.cancel(id));
+      return sendValidatedJson(res, HostGitNetworkOperationSnapshotSchema, await networkOperations.cancel(id),
+        'Git network operation cancellation violates the wire contract', 'The Git network operation could not be cancelled.');
     } catch (error) {
       return sendNetworkOperationError(req, res, error);
     }
@@ -1046,7 +1073,7 @@ export function registerGitRoutes(app: Application, {
     const isRepo = await lib.isGitRepository(directory, probeOptions);
     if (!isRepo) return {
       isGitRepository: false,
-      status: { current: '', tracking: null, ahead: 0, behind: 0, files: [], isClean: true },
+      status: { current: '', tracking: null, unborn: false, ahead: 0, behind: 0, aheadBase: null, files: [], isClean: true },
     };
     void lib.observeWorktreeTopology(directory);
     return { isGitRepository: true, status: await lib.getStatus(directory, { mode }) };
@@ -1064,7 +1091,8 @@ export function registerGitRoutes(app: Application, {
       void lib.observeWorktreeTopology(query.directory);
 
       const status = await lib.getStatus(query.directory, { mode: query.mode });
-      res.json(status);
+      return sendValidatedJson(res, HostGitStatusSchema, status,
+        'Git status violates the wire contract', 'The git status could not be read.', query.directory);
     } catch (error) {
       if (isUnreadableRepositoryError(error)) {
         return sendUnreadableRepository(res, error, query.directory);
@@ -1540,7 +1568,8 @@ export function registerGitRoutes(app: Application, {
     if (!query) return;
     try {
       const branches = await lib.getBranches(query.directory, { remote: query.remote === 'live' ? 'live' : 'local' });
-      res.json(branches);
+      return sendValidatedJson(res, HostGitBranchListSchema, branches,
+        'Git branches violate the wire contract', 'The branches could not be read.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to get branches', 'The branches could not be read.', error, query.directory);
     }
@@ -1679,7 +1708,8 @@ export function registerGitRoutes(app: Application, {
       if (worktrees.length > 0) {
         void lib.observeWorktreeTopology(query.directory);
       }
-      res.json(worktrees);
+      return sendValidatedJson(res, HostGitWorktreeListSchema, worktrees,
+        'Git worktrees violate the wire contract', 'The worktrees could not be read.', query.directory);
     } catch (error) {
       if (errorFields(error)?.code === 'CONTRIBUTOR_PROVENANCE_STORE_INVALID') {
         return failOperation(res, 'Failed to verify contributor worktree provenance', 'The contributor worktree provenance could not be verified.', error, query.directory);

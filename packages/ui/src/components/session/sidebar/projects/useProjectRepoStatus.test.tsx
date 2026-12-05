@@ -11,7 +11,7 @@ type Project = { id: string; path: string; normalizedPath: string; sidebarCollap
 
 // SAFETY: the hook only passes `git` through to the store's `ensureStatus`, which these tests replace.
 const runtimeAPIs = { git: {} } as RuntimeAPIs;
-const status: GitStatus = { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true };
+const status: GitStatus = { current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true };
 const project = (id: string, extra: Partial<Project> = {}): Project => ({ id, path: `/${id}`, normalizedPath: `/${id}`, ...extra });
 const noRepoStatus = new Map<string, { isGitRepo: boolean | null; branch: string | null }>();
 const ignore = () => undefined;

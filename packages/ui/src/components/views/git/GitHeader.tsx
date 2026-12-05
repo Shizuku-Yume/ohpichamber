@@ -52,7 +52,6 @@ interface GitHeaderProps {
   status: GitStatus | null;
   localBranches: string[];
   remoteBranches: string[];
-  branchInfo: Record<string, { ahead?: number; behind?: number }> | undefined;
   syncAction: SyncAction;
   operationBlocked?: boolean;
   remotes: GitRemote[];
@@ -320,7 +319,6 @@ export const GitHeader: React.FC<GitHeaderProps> = ({
   status,
   localBranches,
   remoteBranches,
-  branchInfo,
   syncAction,
   operationBlocked = false,
   remotes,
@@ -615,7 +613,6 @@ export const GitHeader: React.FC<GitHeaderProps> = ({
           currentBranch={status.current}
           localBranches={localBranches}
           remoteBranches={remoteBranches}
-          branchInfo={branchInfo}
           currentBranchAhead={status.ahead}
           onCheckout={onCheckoutBranch}
           onCreate={onCreateBranch}

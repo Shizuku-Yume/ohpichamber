@@ -35,7 +35,7 @@ export const obviousPublishTargets = (context: GitPublishContext): GitPublishTar
 
 export function useGitPublishChooser({ directory, branch, chooseContributor }: {
   directory: string | null | undefined;
-  branch: string | undefined;
+  branch: string | null | undefined;
   chooseContributor: (candidates: ContributorDestinationCandidate[]) => Promise<string | null>;
 }) {
   const { git, sourceControl } = useRuntimeAPIs();
@@ -101,6 +101,7 @@ export function useGitPublishChooser({ directory, branch, chooseContributor }: {
             choose: chooseContributor, onOperation: options.onOperation,
           });
         } else {
+          if (!current.current || current.current === 'HEAD') throw new BoundGitNetworkOperationError('branch-required');
           await runContributorAwarePush({
             directory, branch: current.current, remoteName: '', git, sourceControl,
             choose: chooseContributor, onOperation: options.onOperation,

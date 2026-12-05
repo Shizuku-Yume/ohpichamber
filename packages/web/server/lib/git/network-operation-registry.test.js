@@ -142,7 +142,7 @@ describe('Git network operation registry', () => {
       submodules: [{
         path: 'vendor/module',
         status: 'succeeded',
-        endpoint: { displayUrl: 'https://dev.azure.com/org/CRM%202.0/_git/CRM%20Module', fingerprint: 'module' },
+        endpoint: { displayUrl: 'https://dev.azure.com/org/CRM%202.0/_git/CRM%20Module', fingerprint: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
       }],
       lfs: [],
     };
@@ -152,7 +152,7 @@ describe('Git network operation registry', () => {
     expect(() => registry.finish('git_hydration', {
       state: 'succeeded', hydration: {
         ...hydration, submodules: [{
-          ...hydration.submodules[0], endpoint: { displayUrl: 'https://token@example.com/module.git', fingerprint: 'module' },
+          ...hydration.submodules[0], endpoint: { displayUrl: 'https://token@example.com/module.git', fingerprint: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
         }]
       },
     })).toThrow(expect.objectContaining({ code: 'INVALID_GIT_NETWORK_OPERATION_COMPLETION' }));

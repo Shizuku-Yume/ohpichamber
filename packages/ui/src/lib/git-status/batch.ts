@@ -1,24 +1,10 @@
-import { z } from 'zod';
+import { HostGitStatusBatchEntrySchema } from '@ohpichamber/agent-contract';
 import type { GitStatus } from '../api/types';
 import { runtimeFetch } from '../runtime-fetch';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '../runtime-switch';
 import { GIT_REPOSITORY_UNREADABLE, GitRepositoryUnreadableError } from '../gitRepositoryUnreadable';
 
-const lineStats = z.record(z.string(), z.object({ insertions: z.number(), deletions: z.number() }));
-const statusSchema = z.object({
-  current: z.string(), tracking: z.string().nullable(), ahead: z.number(), behind: z.number(),
-  files: z.array(z.object({ path: z.string(), index: z.string(), working_dir: z.string(), previousPath: z.string().optional() })),
-  isClean: z.boolean(), unborn: z.boolean().optional(), aheadBase: z.string().nullable().optional(),
-  upstreamComparison: z.object({ remote: z.string(), branch: z.string(), ahead: z.number(), behind: z.number() }).nullable().optional(),
-  diffStats: z.object({ staged: lineStats, working: lineStats }).optional(),
-  mergeInProgress: z.object({ head: z.string(), message: z.string() }).nullable().optional(),
-  rebaseInProgress: z.object({ headName: z.string(), onto: z.string() }).nullable().optional(),
-  attentionReason: z.enum(['merge', 'rebase', 'cherry-pick', 'revert', 'bisect']).nullable().optional(),
-});
-const entrySchema = z.union([
-  z.object({ directory: z.string(), status: statusSchema, isGitRepository: z.boolean() }),
-  z.object({ directory: z.string(), error: z.string(), code: z.string().nullable().optional() }),
-]);
+
 type Read = {
   directory: string;
   mode?: 'light';
@@ -57,11 +43,11 @@ async function* readStatusEntries(response: Response) {
       while ((newline = buffer.indexOf('\n')) >= 0) {
         const line = buffer.slice(0, newline);
         buffer = buffer.slice(newline + 1);
-        if (line.trim()) yield entrySchema.parse(JSON.parse(line));
+        if (line.trim()) yield HostGitStatusBatchEntrySchema.parse(JSON.parse(line));
       }
       if (done) break;
     }
-    if (buffer.trim()) yield entrySchema.parse(JSON.parse(buffer));
+    if (buffer.trim()) yield HostGitStatusBatchEntrySchema.parse(JSON.parse(buffer));
   } finally {
     await reader.cancel().catch(() => undefined);
     reader.releaseLock();

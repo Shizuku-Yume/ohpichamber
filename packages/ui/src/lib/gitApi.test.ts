@@ -11,6 +11,8 @@ import { invalidateSettingsCache } from './persistence'
 const status: GitStatus = {
   current: "main",
   tracking: null,
+  unborn: false,
+  aheadBase: null,
   ahead: 0,
   behind: 0,
   files: [],

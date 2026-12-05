@@ -43,6 +43,8 @@ const createDeferred = <T>(): Deferred<T> => {
 const createStatus = (diffStats?: GitStatus['diffStats'], files: GitStatus['files'] = []): GitStatus => ({
   current: 'main',
   tracking: null,
+  unborn: false,
+  aheadBase: null,
   ahead: 0,
   behind: 0,
   files,

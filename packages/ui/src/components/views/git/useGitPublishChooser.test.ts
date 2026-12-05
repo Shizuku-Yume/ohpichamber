@@ -7,7 +7,7 @@ const contextOf = (tracking: string | null): GitPublishContext => ({
   action: 'push',
   directory: '/repo',
   runtime: 'runtime-one',
-  status: { current: 'feature', tracking, ahead: 1, behind: 0, files: [], isClean: true },
+  status: { current: 'feature', tracking, unborn: false, aheadBase: null, ahead: 1, behind: 0, files: [], isClean: true },
   branches: { all: [], current: 'feature', branches: {} },
   bindingRead: {
     status: 'missing',

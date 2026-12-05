@@ -102,7 +102,10 @@ it('streams a complete non-repository status beside valid repository statuses', 
   const { app, getRoute } = createRouteRegistry();
   registerGitRoutes(app);
   gitLibraries.isGitRepository.mockImplementation(async directory => directory !== '/plain-folder');
-  const status = { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true };
+  const status = {
+    current: 'main', tracking: null, unborn: false, ahead: 0, behind: 0, aheadBase: null, files: [], isClean: true,
+    mergeInProgress: null, rebaseInProgress: null,
+  };
   gitLibraries.getStatus.mockResolvedValue(status);
   // Resolve the route registry's lazy import before its concurrent workers.
   await getRoute('GET', '/api/git/check')({ query: { directory: '/plain-folder' } }, createMockResponse());
@@ -114,7 +117,10 @@ it('streams a complete non-repository status beside valid repository statuses', 
   });
   await getRoute('POST', '/api/git/status/batch')({ body: { directories: ['/plain-folder', '/repo'] } }, response);
   expect(lines).toEqual([
-    { directory: '/plain-folder', isGitRepository: false, status: { ...status, current: '' } },
+    {
+      directory: '/plain-folder', isGitRepository: false,
+      status: { current: '', tracking: null, unborn: false, ahead: 0, behind: 0, aheadBase: null, files: [], isClean: true },
+    },
     { directory: '/repo', isGitRepository: true, status },
   ]);
 });
@@ -851,8 +857,8 @@ describe('contributor worktree authority', () => {
 describe('worktree provenance listing', () => {
   it('uses one bounded provenance batch and keeps completed records visible', async () => {
     gitLibraries.getWorktrees.mockResolvedValueOnce([
-      { path: '/repo-main', branch: 'main' },
-      { path: '/repo-contributor', branch: 'feature' },
+      { head: 'a'.repeat(40), name: 'repo-main', path: '/repo-main', branch: 'main' },
+      { head: 'b'.repeat(40), name: 'repo-contributor', path: '/repo-contributor', branch: 'feature' },
     ]);
     const readMany = vi.fn(async () => [
       { revision: 0, provenance: null },
@@ -867,9 +873,9 @@ describe('worktree provenance listing', () => {
     expect(readMany).toHaveBeenCalledOnce();
     expect(readMany).toHaveBeenCalledWith(['/repo-main', '/repo-contributor']);
     expect(response.body).toEqual([
-      { path: '/repo-main', branch: 'main' },
+      { head: 'a'.repeat(40), name: 'repo-main', path: '/repo-main', branch: 'main' },
       {
-        path: '/repo-contributor', branch: 'feature',
+        head: 'b'.repeat(40), name: 'repo-contributor', path: '/repo-contributor', branch: 'feature',
         provenance: { kind: 'contributor-fork', revision: 3, trust: 'untrusted', push: 'destination-selection-required' },
       },
     ]);
@@ -888,14 +894,20 @@ describe('git worktree topology routes', () => {
 
   it('observes the repository topology while serving status, never for non-repositories', async () => {
     gitLibraries.isGitRepository.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    gitLibraries.getStatus.mockResolvedValue({ current: 'main' });
+    gitLibraries.getStatus.mockResolvedValue({
+      current: 'main', tracking: null, unborn: false, ahead: 0, behind: 0, aheadBase: null, files: [], isClean: true,
+      mergeInProgress: null, rebaseInProgress: null,
+    });
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app);
     const route = getRoute('GET', '/api/git/status');
 
     const repoResponse = createMockResponse();
     await route({ query: { directory: '/repo' } }, repoResponse);
-    expect(repoResponse.body).toEqual({ current: 'main' });
+    expect(repoResponse.body).toEqual({
+      current: 'main', tracking: null, unborn: false, ahead: 0, behind: 0, aheadBase: null, files: [], isClean: true,
+      mergeInProgress: null, rebaseInProgress: null,
+    });
     expect(gitLibraries.observeWorktreeTopology).toHaveBeenCalledWith('/repo');
 
     await route({ query: { directory: '/plain-folder' } }, createMockResponse());
@@ -905,7 +917,7 @@ describe('git worktree topology routes', () => {
   it('observes topology after a repository listing and reports listing failures', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
     gitLibraries.getWorktrees
-      .mockResolvedValueOnce([{ path: '/repo', branch: 'main' }])
+      .mockResolvedValueOnce([{ head: 'a'.repeat(40), name: 'repo', path: '/repo', branch: 'main' }])
       .mockResolvedValueOnce([])
       .mockRejectedValueOnce(new Error('git failed'));
     const { app, getRoute } = createRouteRegistry();
@@ -914,7 +926,7 @@ describe('git worktree topology routes', () => {
 
     const listed = createMockResponse();
     await route({ query: { directory: '/repo' } }, listed);
-    expect(listed.body).toEqual([{ path: '/repo', branch: 'main' }]);
+    expect(listed.body).toEqual([{ head: 'a'.repeat(40), name: 'repo', path: '/repo', branch: 'main' }]);
     expect(gitLibraries.observeWorktreeTopology).toHaveBeenCalledWith('/repo');
 
     await route({ query: { directory: '/plain-folder' } }, createMockResponse());
@@ -1273,8 +1285,8 @@ describe('git network operation routes', () => {
     transport: { mode: 'system', verification: { status: 'unverified', reason: 'system-credentials' } },
     target: {
       operation: 'clone',
-      remote: { displayUrl: 'https://example.com/repository.git', fingerprint: 'remote' },
-      destination: { displayName: 'repository', fingerprint: 'destination' },
+      remote: { displayUrl: 'https://example.com/repository.git', fingerprint: 'r'.repeat(43) },
+      destination: { displayName: 'repository', fingerprint: 'd'.repeat(43) },
     },
     completedSteps: [],
     state: 'planned',
@@ -1335,7 +1347,7 @@ describe('git network operation routes', () => {
     const remotes = ['contributor', 'upstream', 'mine', 'other', 'system'].map((name) => {
       const endpoint = {
         displayUrl: `https://example.com/${name}/app.git`,
-        fingerprint: name === 'contributor' ? contributorFingerprint : name.repeat(8)
+        fingerprint: name === 'contributor' ? contributorFingerprint : name.padEnd(43, name)
       };
       return { name, fetch: endpoint, push: endpoint };
     });
@@ -1395,7 +1407,7 @@ describe('git network operation routes', () => {
     'does not derive ownership from a provider with %s while retaining independent transport', async (readiness) => {
       const fixture = contributorListingFixture();
       fixture.binding.providers = fixture.binding.providers.map((provider) => readiness === 'endpoint-drift'
-        ? { ...provider, readiness: 'ready', endpoint: { ...provider.endpoint, fingerprint: 'old-endpoint' } }
+        ? { ...provider, readiness: 'ready', endpoint: { ...provider.endpoint, fingerprint: 'o'.repeat(43) } }
         : { ...provider, readiness });
       const response = await fixture.list();
       expect(response.statusCode).toBe(200);
@@ -1405,8 +1417,8 @@ describe('git network operation routes', () => {
 
   it.each([
     { readiness: 'confirmation-required' }, { readiness: 'config-changed' }, { readiness: undefined },
-    { credentialId: undefined }, { fetch: { displayUrl: 'https://example.com/stale', fingerprint: 'stale' } },
-    { push: { displayUrl: 'https://example.com/stale', fingerprint: 'stale' } },
+    { credentialId: undefined }, { fetch: { displayUrl: 'https://example.com/stale', fingerprint: 's'.repeat(43) } },
+    { push: { displayUrl: 'https://example.com/stale', fingerprint: 's'.repeat(43) } },
   ])('omits a remote without exact ready authority while preserving healthy siblings: %j', async (override) => {
     const fixture = contributorListingFixture();
     fixture.binding.remotes[1] = { ...fixture.binding.remotes[1], ...override };
@@ -1513,7 +1525,12 @@ describe('git network operation routes', () => {
   });
 
   it('awaits persistence-backed operation reads', async () => {
-    const operation = { operationId: 'git_restart', state: 'outcome-unknown' };
+    const operation = {
+      ...snapshot,
+      operationId: 'git_restart',
+      state: 'outcome-unknown',
+      error: { code: 'OUTCOME_UNKNOWN', message: 'The operation outcome is unknown' },
+    };
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app, { networkOperations: { get: vi.fn(async () => operation) } });
     const response = createMockResponse();
@@ -2188,8 +2205,8 @@ describe('git network operation routes', () => {
     transport: { mode: 'system', verification: { status: 'unverified', reason: 'system-credentials' } },
     target: {
       operation: 'clone',
-      remote: { displayUrl: 'https://example.com/repository.git', fingerprint: 'remote' },
-      destination: { displayName: 'repository', fingerprint: 'destination' },
+      remote: { displayUrl: 'https://example.com/repository.git', fingerprint: 'r'.repeat(43) },
+      destination: { displayName: 'repository', fingerprint: 'd'.repeat(43) },
     },
     completedSteps: [],
     state: 'planned',
@@ -2250,7 +2267,7 @@ describe('git network operation routes', () => {
     const remotes = ['contributor', 'upstream', 'mine', 'other', 'system'].map((name) => {
       const endpoint = {
         displayUrl: `https://example.com/${name}/app.git`,
-        fingerprint: name === 'contributor' ? contributorFingerprint : name.repeat(8)
+        fingerprint: name === 'contributor' ? contributorFingerprint : name.padEnd(43, name)
       };
       return { name, fetch: endpoint, push: endpoint };
     });
@@ -2310,7 +2327,7 @@ describe('git network operation routes', () => {
     'does not derive ownership from a provider with %s while retaining independent transport', async (readiness) => {
       const fixture = contributorListingFixture();
       fixture.binding.providers = fixture.binding.providers.map((provider) => readiness === 'endpoint-drift'
-        ? { ...provider, readiness: 'ready', endpoint: { ...provider.endpoint, fingerprint: 'old-endpoint' } }
+        ? { ...provider, readiness: 'ready', endpoint: { ...provider.endpoint, fingerprint: 'o'.repeat(43) } }
         : { ...provider, readiness });
       const response = await fixture.list();
       expect(response.statusCode).toBe(200);
@@ -2320,8 +2337,8 @@ describe('git network operation routes', () => {
 
   it.each([
     { readiness: 'confirmation-required' }, { readiness: 'config-changed' }, { readiness: undefined },
-    { credentialId: undefined }, { fetch: { displayUrl: 'https://example.com/stale', fingerprint: 'stale' } },
-    { push: { displayUrl: 'https://example.com/stale', fingerprint: 'stale' } },
+    { credentialId: undefined }, { fetch: { displayUrl: 'https://example.com/stale', fingerprint: 's'.repeat(43) } },
+    { push: { displayUrl: 'https://example.com/stale', fingerprint: 's'.repeat(43) } },
   ])('omits a remote without exact ready authority while preserving healthy siblings: %j', async (override) => {
     const fixture = contributorListingFixture();
     fixture.binding.remotes[1] = { ...fixture.binding.remotes[1], ...override };
@@ -2428,7 +2445,12 @@ describe('git network operation routes', () => {
   });
 
   it('awaits persistence-backed operation reads', async () => {
-    const operation = { operationId: 'git_restart', state: 'outcome-unknown' };
+    const operation = {
+      ...snapshot,
+      operationId: 'git_restart',
+      state: 'outcome-unknown',
+      error: { code: 'OUTCOME_UNKNOWN', message: 'The operation outcome is unknown' },
+    };
     const { app, getRoute } = createRouteRegistry();
     registerGitRoutes(app, { networkOperations: { get: vi.fn(async () => operation) } });
     const response = createMockResponse();

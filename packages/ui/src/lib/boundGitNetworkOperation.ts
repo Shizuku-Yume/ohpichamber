@@ -443,7 +443,7 @@ export const buildBoundGitNetworkOperationRequest = ({
     };
   }
 
-  const branch = status.current.trim();
+  const branch = status.current?.trim() ?? '';
   if (!branch || branch === 'HEAD') fail('branch-required');
 
   if (action === 'sync') {
@@ -608,8 +608,9 @@ export const validateGitPublishSelection = async ({
     || binding.revision !== previousBinding.revision
     || binding.configRevision !== previousBinding.configRevision
     || JSON.stringify(binding.remotes) !== JSON.stringify(previousBinding.remotes)
-    || (!allowNewCommit && current.branches.branches[current.status.current]?.commit
-      !== selection.branches.branches[selection.status.current]?.commit)) {
+    || (!allowNewCommit && current.status.current !== null && selection.status.current !== null
+      && current.branches.branches[current.status.current]?.commit
+        !== selection.branches.branches[selection.status.current]?.commit)) {
     throw new BoundGitNetworkOperationError('publish-selection-stale');
   }
   return current;
@@ -630,7 +631,7 @@ export const prepareGitPublish = async ({
     buildBoundGitNetworkOperationRequest({ ...context, action: 'sync', remoteName: '', targets });
   } else {
     buildBoundBranchPushRequest({
-      ...context, branch: context.status.current, remoteName: targets.push.remoteName, destinationRef: targets.push.ref,
+      ...context, branch: context.status.current ?? '', remoteName: targets.push.remoteName, destinationRef: targets.push.ref,
     });
   }
   return selection;
@@ -649,7 +650,7 @@ export const runPreparedGitPublish = async ({
   const request = selection.action === 'sync'
     ? buildBoundGitNetworkOperationRequest({ ...current, action: 'sync', remoteName: '', targets: selection.targets })
     : buildBoundBranchPushRequest({
-      ...current, branch: current.status.current, remoteName: selection.targets.push.remoteName,
+      ...current, branch: current.status.current ?? '', remoteName: selection.targets.push.remoteName,
       destinationRef: selection.targets.push.ref, configureUpstream: !current.status.tracking,
     });
   const plan = await planOperation(git, request, runtimeKey, selection.runtime, onOperation);
@@ -745,7 +746,7 @@ export const runContributorPush = async ({
   runtimeKey?: () => string;
 }): Promise<GitNetworkOperation> => {
   const capturedRuntime = runtimeKey();
-  const branch = status.current.trim();
+  const branch = status.current?.trim() ?? '';
   if (!branch || branch === 'HEAD') fail('branch-required');
   const [bindingRead, listedDestinations] = await Promise.all([
     sourceControl.repositoryBinding(directory), initialDestinations ?? git.listContributorDestinations(directory),
@@ -885,7 +886,7 @@ export const runContributorAwarePush = async ({
   }
   await runContributorPush({
     directory,
-    status: { current: branch, tracking: null, ahead: 0, behind: 0, files: [], isClean: true },
+    status: { current: branch, tracking: null, unborn: false, ahead: 0, behind: 0, aheadBase: null, files: [], isClean: true },
     sourceControl,
     git,
     choose,

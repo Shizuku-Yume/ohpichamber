@@ -10,6 +10,7 @@ import type {
   GitFileDiffResponse,
   GitSubmoduleState,
 } from '@/lib/api/types';
+import { HostGitBranchListSchema } from '@ohpichamber/agent-contract';
 import { getDeferredSafeStorage, listStorageKeys } from '@/stores/utils/safeStorage';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { GitDirectoriesUnsupportedError, listGitDirectories } from '@/lib/gitApiHttp';
@@ -288,7 +289,9 @@ const writeCachedBranches = (runtimeKey: string, directory: string, branches: Gi
 const readCachedBranches = (runtimeKey: string, directory: string): GitBranch | null => {
   try {
     const raw = getDeferredSafeStorage().getItem(branchCacheEntryKey(runtimeKey, directory));
-    return raw ? JSON.parse(raw) as GitBranch : null;
+    if (!raw) return null;
+    const parsed = HostGitBranchListSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }

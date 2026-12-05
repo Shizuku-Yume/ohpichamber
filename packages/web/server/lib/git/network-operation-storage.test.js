@@ -22,7 +22,7 @@ const snapshot = (operationId, operation = 'push') => ({
     configRevision: 'config_one',
     remote: {
       name: 'origin',
-      endpoint: { displayUrl: 'https://example.com/owner/repository.git', fingerprint: 'endpoint_fingerprint' },
+      endpoint: { displayUrl: 'https://example.com/owner/repository.git', fingerprint: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
     },
     sourceRef: 'refs/heads/main',
     destinationRef: 'refs/heads/main',
@@ -257,7 +257,7 @@ describe('Git network operation storage', () => {
       configRevision: 'config_one', remote: snapshot('unused').target.remote,
       requirements: [{
         kind: 'submodule', path: 'vendor/module',
-        endpoint: { displayUrl: 'https://modules.example/module.git', fingerprint: 'module_fingerprint' },
+        endpoint: { displayUrl: 'https://modules.example/module.git', fingerprint: 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' },
       }],
     };
     await store.claim(planned);
@@ -335,7 +335,7 @@ describe('Git network operation storage', () => {
       configRevision: 'config_one', remote: snapshot('unused').target.remote,
       requirements: [{
         kind: 'submodule', path: 'vendor/module',
-        endpoint: { displayUrl: 'https://modules.example/module.git', fingerprint: 'module_fingerprint' },
+        endpoint: { displayUrl: 'https://modules.example/module.git', fingerprint: 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' },
       }],
     };
     await store.claim(planned);

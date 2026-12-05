@@ -25,16 +25,10 @@ import { getGitUnpushedBranchCounts } from '@/lib/gitApi';
 import { getRecentBranches, rememberRecentBranch } from './recentBranches';
 import { sanitizeBranchNameInput } from './branchName';
 
-interface BranchInfo {
-  ahead?: number;
-  behind?: number;
-}
-
 interface BranchSelectorProps {
   currentBranch: string | null | undefined;
   localBranches: string[];
   remoteBranches: string[];
-  branchInfo: Record<string, BranchInfo> | undefined;
   currentBranchAhead?: number;
   onCheckout: (branch: string) => void;
   onCreate: (name: string) => Promise<void>;
@@ -47,7 +41,6 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
   currentBranch,
   localBranches,
   remoteBranches,
-  branchInfo,
   currentBranchAhead = 0,
   onCheckout,
   onCreate,
@@ -368,12 +361,6 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
                       <span className="typography-ui-label text-foreground">
                         {branch}
                       </span>
-                      {(branchInfo?.[branch]?.ahead || branchInfo?.[branch]?.behind) && (
-                        <span className="typography-micro text-muted-foreground">
-                          {branchInfo[branch].ahead || 0} ahead ·{' '}
-                          {branchInfo[branch].behind || 0} behind
-                        </span>
-                      )}
                     </span>
                     {currentBranch === branch && (
                       <span className="typography-micro text-primary">{t('gitView.branch.currentBadge')}</span>

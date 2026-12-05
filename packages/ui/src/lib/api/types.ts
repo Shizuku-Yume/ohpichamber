@@ -1,3 +1,29 @@
+import type {
+  HostGitBranchDetails,
+  HostGitBranchList,
+  HostGitCheckoutTrust,
+  HostGitCompletedStep,
+  HostGitContributorDestination,
+  HostGitContributorDestinationCandidate,
+  HostGitContributorDestinationCandidates,
+  HostGitContributorWorktreeProvenance,
+  HostGitHydration,
+  HostGitHydrationStatus,
+  HostGitMergeInProgress,
+  HostGitRebaseInProgress,
+  HostGitNetworkError,
+  HostGitNetworkErrorCode,
+  HostGitNetworkOperation,
+  HostGitNetworkOperationPlan,
+  HostGitHydrationRequirement,
+  HostGitRemoteTarget,
+  HostGitRedactedEndpoint,
+  HostGitRemoteComparison,
+  HostGitStatus,
+  HostGitTransport,
+  HostGitWorktreeBootstrapStatus,
+} from '@ohpichamber/agent-contract';
+
 export type {
   TrackerAPI,
   TrackerAccount,
@@ -262,48 +288,10 @@ export interface TerminalAPI {
   forceKill?(options: ForceKillOptions): Promise<void>;
 }
 
-interface GitStatusFile {
-  path: string;
-  index: string;
-  working_dir: string;
-  previousPath?: string;
-}
-
-export interface GitMergeInProgress {
-  head: string;
-  message: string;
-}
-
-export interface GitRebaseInProgress {
-  headName: string;
-  onto: string;
-}
-
-export interface GitRemoteComparison {
-  remote: string;
-  branch: string;
-  ahead: number;
-  behind: number;
-}
-
-export interface GitStatus {
-  current: string;
-  tracking: string | null;
-  ahead: number;
-  behind: number;
-  aheadBase?: string | null;
-  upstreamComparison?: GitRemoteComparison | null;
-  files: GitStatusFile[];
-  isClean: boolean;
-  unborn?: boolean;
-  diffStats?: {
-    staged: Record<string, { insertions: number; deletions: number }>;
-    working: Record<string, { insertions: number; deletions: number }>;
-  };
-  mergeInProgress?: GitMergeInProgress | null;
-  rebaseInProgress?: GitRebaseInProgress | null;
-  attentionReason?: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'bisect' | null;
-}
+export type GitMergeInProgress = HostGitMergeInProgress;
+export type GitRebaseInProgress = HostGitRebaseInProgress;
+export type GitRemoteComparison = HostGitRemoteComparison;
+export type GitStatus = HostGitStatus;
 
 export interface GitUnpushedBranchCounts {
   counts: Record<string, number>;
@@ -369,24 +357,11 @@ export interface GitBranchBaseResponse {
   base: string | null;
 }
 
-export interface GitBranchDetails {
-  current: boolean;
-  name: string;
-  commit: string;
-  label: string;
-  tracking?: string;
-  ahead?: number;
-  behind?: number;
-}
+export type GitBranchDetails = HostGitBranchDetails;
 
 export type GitBranchListOptions = { remote?: 'local' | 'live' };
 
-export interface GitBranch {
-  all: string[];
-  current: string;
-  branches: Record<string, GitBranchDetails>;
-  defaultBranches?: Record<string, string>;
-}
+export type GitBranch = HostGitBranchList;
 
 interface GitCommitSummary {
   changes: number;
@@ -430,59 +405,10 @@ export interface GitPullOptions {
   rebase?: boolean;
 }
 
-export type GitNetworkTransportMode = 'managed' | 'system' | 'anonymous';
-
-export interface GitNetworkRedactedEndpoint {
-  displayUrl: string;
-  fingerprint: string;
-}
-
-interface GitNetworkRedactedDestination {
-  displayName: string;
-  fingerprint: string;
-}
-
-interface GitNetworkRuntimeIdentity {
-  id: string;
-  platform: RuntimePlatform;
-  label?: string;
-}
-
-type GitNetworkTransportActor =
-  | {
-    kind: 'provider';
-    provider: string;
-    instance: string;
-    accountId: string;
-    login?: string;
-  }
-  | {
-    kind: 'ssh-key';
-    fingerprint: string;
-  };
-
-type GitNetworkTransport =
-  | { mode: 'anonymous'; verification: { status: 'anonymous' } }
-  | {
-    mode: 'managed';
-    verification: { status: 'verified'; method: 'credential' | 'git-identity' };
-    actor?: GitNetworkTransportActor;
-  }
-  | {
-    mode: 'system';
-    verification: { status: 'unverified'; reason: 'system-credentials' };
-  };
-
-export interface GitNetworkRemoteTarget {
-  name: string;
-  endpoint: GitNetworkRedactedEndpoint;
-}
-
-export interface GitCheckoutHydrationRequirement {
-  kind: 'submodule' | 'lfs';
-  path: string;
-  endpoint: GitNetworkRedactedEndpoint;
-}
+export type GitNetworkTransportMode = HostGitTransport['mode'];
+export type GitNetworkRedactedEndpoint = HostGitRedactedEndpoint;
+export type GitNetworkRemoteTarget = HostGitRemoteTarget;
+export type GitCheckoutHydrationRequirement = HostGitHydrationRequirement;
 
 type ExistingRepositoryNetworkOperationRequest = {
   directory: string;
@@ -606,127 +532,11 @@ export type GitManagedSshResult =
   | { status: 'rejected'; reason: 'candidate-expired' | 'candidate-changed' | 'fingerprint-mismatch' | 'candidate-unavailable' | 'inventory-full' }
   | { status: 'unsupported'; reason: 'host-setup-required' };
 
-type GitNetworkOperationTarget =
-  | {
-    operation: 'push';
-    repositoryId: string;
-    bindingRevision: number;
-    configRevision: string;
-    remote: GitNetworkRemoteTarget;
-    sourceRef: string;
-    destinationRef: string;
-    forceWithLease?: { expectedRemoteSha: string };
-    configureUpstream?: boolean;
-  }
-  | {
-    operation: 'fetch';
-    fetchScope: 'remote';
-    repositoryId: string;
-    bindingRevision: number;
-    configRevision: string;
-    remote: GitNetworkRemoteTarget;
-    force: boolean;
-  }
-  | {
-    operation: 'fetch';
-    fetchScope?: 'ref';
-    repositoryId: string;
-    bindingRevision: number;
-    configRevision: string;
-    remote: GitNetworkRemoteTarget;
-    sourceRef: string;
-    destinationRef: string;
-  }
-  | {
-    operation: 'pull';
-    repositoryId: string;
-    bindingRevision: number;
-    configRevision: string;
-    remote: GitNetworkRemoteTarget;
-    sourceRef: string;
-    destinationRef: string;
-  }
-  | {
-    operation: 'delete-remote-branch';
-    repositoryId: string;
-    bindingRevision: number;
-    configRevision: string;
-    remote: GitNetworkRemoteTarget;
-    destinationRef: string;
-  }
-  | {
-    operation: 'checkout-hydration';
-    repositoryId: string;
-    bindingRevision: number;
-    configRevision: string;
-    remote: GitNetworkRemoteTarget;
-    requirements: GitCheckoutHydrationRequirement[];
-  }
-  | {
-    operation: 'sync';
-    repositoryId: string;
-    bindingRevision: number;
-    configRevision: string;
-    fetch: GitNetworkRemoteTarget & { sourceRef: string; destinationRef: string };
-    pull: { destinationRef: string };
-    push: GitNetworkRemoteTarget & {
-      sourceRef: string;
-      destinationRef: string;
-      forceWithLease?: { expectedRemoteSha: string };
-    };
-  }
-  | {
-    operation: 'clone';
-    remote: GitNetworkRedactedEndpoint;
-    destination: GitNetworkRedactedDestination;
-  };
+export type GitNetworkOperationStep = HostGitCompletedStep;
 
-export type GitNetworkOperationStep =
-  | 'validated'
-  | 'authenticated'
-  | 'transferred'
-  | 'updated-local-repository'
-  | 'checked-out'
-  | 'cleaned-up';
 
-type GitNetworkSyncStepStatus = 'succeeded' | 'skipped' | 'conflicted' | 'failed' | 'cancelled';
-
-interface GitNetworkSyncStepResult {
-  step: 'fetch' | 'pull' | 'push';
-  status: GitNetworkSyncStepStatus;
-  error?: GitNetworkOperationError;
-}
-
-export type GitNetworkOperationErrorCode =
-  | 'INVALID_REQUEST'
-  | 'NOT_FOUND'
-  | 'STALE_REPOSITORY'
-  | 'STALE_BINDING'
-  | 'STALE_CONFIG'
-  | 'REMOTE_CHANGED'
-  | 'REMOTE_URL_USERINFO'
-  | 'AUTHENTICATION_REQUIRED'
-  | 'DESTINATION_SELECTION_REQUIRED'
-  | 'CONTRIBUTOR_MANAGED_TRANSPORT_REQUIRED'
-  | 'AUTHENTICATION_FAILED'
-  | 'TRANSPORT_FAILED'
-  | 'CONFLICT'
-  | 'CANCELLED'
-  | 'TIMEOUT'
-  | 'OUTCOME_UNKNOWN'
-  | 'RUNTIME_UNSUPPORTED'
-  | 'GIT_LFS_CLIENT_MISSING'
-  | 'CHECKOUT_TOO_LARGE'
-  | 'PATH_LENGTH_LIMIT'
-  | 'BRANCH_NAME_CONFLICT'
-  | 'SUBMODULE_SOURCE_LOCAL'
-  | 'LFS_SOURCE_LOCAL'
-  | 'UNKNOWN';
-
-export interface GitNetworkOperationError<Code extends GitNetworkOperationErrorCode = GitNetworkOperationErrorCode> {
-  code: Code;
-  message: string;
-}
+export type GitNetworkOperationErrorCode = HostGitNetworkErrorCode;
+export type GitNetworkOperationError = HostGitNetworkError;
 
 export class GitNetworkOperationRequestError extends Error {
   readonly code: GitNetworkOperationErrorCode;
@@ -740,91 +550,11 @@ export class GitNetworkOperationRequestError extends Error {
   }
 }
 
-export type GitCheckoutHydrationStatus =
-  | 'succeeded'
-  | 'authorization-required'
-  | 'invalid'
-  | 'client-missing'
-  | 'failed'
-  | 'cancelled'
-  | 'not-needed';
+export type GitCheckoutHydrationStatus = HostGitHydrationStatus;
+export type GitCheckoutHydrationResult = HostGitHydration;
 
-interface GitCheckoutHydrationItemResult {
-  path: string;
-  status: GitCheckoutHydrationStatus;
-  endpoint?: GitNetworkRedactedEndpoint;
-  error?: GitNetworkOperationError;
-}
-
-interface GitCheckoutLfsResult {
-  path: string;
-  status: GitCheckoutHydrationStatus;
-  endpoint?: GitNetworkRedactedEndpoint;
-  error?: GitNetworkOperationError;
-}
-
-export interface GitCheckoutHydrationResult {
-  status: GitCheckoutHydrationStatus;
-  submodules: GitCheckoutHydrationItemResult[];
-  lfs: GitCheckoutLfsResult[];
-}
-
-type GitNetworkOperationBase = {
-  operationId: string;
-  runtimeIdentity: GitNetworkRuntimeIdentity;
-  transport: GitNetworkTransport | { fetch: GitNetworkTransport; push: GitNetworkTransport };
-  target: GitNetworkOperationTarget;
-  completedSteps: GitNetworkOperationStep[];
-  stepResults?: GitNetworkSyncStepResult[];
-  hydration?: GitCheckoutHydrationResult;
-};
-
-export type GitNetworkOperationPlan = GitNetworkOperationBase & { state: 'planned' };
-
-export type GitNetworkOperation =
-  | GitNetworkOperationPlan
-  | (GitNetworkOperationBase & { state: 'running' })
-  | (GitNetworkOperationBase & { state: 'succeeded' })
-  | (GitNetworkOperationBase & {
-    state: 'partial';
-    error: GitNetworkOperationError<
-      | 'INVALID_REQUEST'
-      | 'AUTHENTICATION_REQUIRED'
-      | 'AUTHENTICATION_FAILED'
-      | 'TRANSPORT_FAILED'
-      | 'RUNTIME_UNSUPPORTED'
-      | 'GIT_LFS_CLIENT_MISSING'
-      | 'CHECKOUT_TOO_LARGE'
-      | 'UNKNOWN'
-    >;
-  })
-  | (GitNetworkOperationBase & {
-    state: 'failed';
-    error: GitNetworkOperationError<
-      | 'INVALID_REQUEST'
-      | 'AUTHENTICATION_REQUIRED'
-      | 'AUTHENTICATION_FAILED'
-      | 'TRANSPORT_FAILED'
-      | 'RUNTIME_UNSUPPORTED'
-      | 'GIT_LFS_CLIENT_MISSING'
-      | 'CHECKOUT_TOO_LARGE'
-      | 'UNKNOWN'
-    >;
-  })
-  | (GitNetworkOperationBase & {
-    state: 'cancelled';
-    error: GitNetworkOperationError<'CANCELLED' | 'TIMEOUT'>;
-  })
-  | (GitNetworkOperationBase & {
-    state: 'outcome-unknown';
-    error: GitNetworkOperationError<'OUTCOME_UNKNOWN'>;
-  })
-  | (GitNetworkOperationBase & {
-    state: 'conflicted';
-    error: GitNetworkOperationError<
-      'STALE_REPOSITORY' | 'STALE_BINDING' | 'STALE_CONFIG' | 'REMOTE_CHANGED' | 'CONFLICT'
-    >;
-  });
+export type GitNetworkOperationPlan = HostGitNetworkOperationPlan;
+export type GitNetworkOperation = HostGitNetworkOperation;
 
 export interface GitStashEntry {
   ref: string;
@@ -936,13 +666,7 @@ export interface GitWorktreePinResult {
   branch: string;
 }
 
-export interface GitContributorWorktreeProvenance {
-  kind: 'contributor-fork';
-  revision: number;
-  trust: 'untrusted';
-  push: 'destination-selection-required';
-  prunable?: boolean;
-}
+export type GitContributorWorktreeProvenance = HostGitContributorWorktreeProvenance;
 
 export class GitWorktreeRequestError extends Error {
   readonly code: string;
@@ -958,14 +682,7 @@ export class GitWorktreeRequestError extends Error {
   }
 }
 
-export interface GitWorktreeBootstrapStatus {
-  status: 'pending' | 'ready' | 'failed';
-  phase?: 'directory-created' | 'git-ready' | 'setup-ready';
-  error: string | null;
-  errorCode?: GitNetworkOperationErrorCode;
-  updatedAt: number;
-  hydration?: GitCheckoutHydrationResult;
-}
+export type GitWorktreeBootstrapStatus = HostGitWorktreeBootstrapStatus;
 
 export interface CreateGitWorktreePayload {
   mode?: 'new' | 'existing';
@@ -1010,11 +727,7 @@ export interface GitWorktreeCreateResult {
   provenance?: GitContributorWorktreeProvenance;
 }
 
-export interface GitCheckoutTrustInspection {
-  state: 'awaiting-trust';
-  digest: string;
-  actions: Array<{ kind: 'post-checkout-hook' | 'project-start-command' | 'setup-command'; label: string }>;
-}
+export type GitCheckoutTrustInspection = HostGitCheckoutTrust;
 
 export interface RemoveGitWorktreePayload {
   directory: string;
@@ -1259,27 +972,11 @@ export interface GitContributorDestinationRequest {
   transportMode: 'managed';
 }
 
-export interface GitContributorDestinationSelection {
-  selectionId: string;
-  provenanceRevision: number;
-  sourceSha: string;
-  expiresInMs: number;
-}
+export type GitContributorDestinationSelection = HostGitContributorDestination;
 
-export type GitContributorDestinationClassification = 'contributor-fork' | 'own-fork' | 'bound-repository' | 'other';
+export type GitContributorDestinationClassification = HostGitContributorDestinationCandidate['classification'];
 
-export type GitContributorDestinationCandidates = { kind: 'ordinary' } | {
-  kind: 'contributor';
-  repositoryId: string;
-  bindingRevision: number;
-  configRevision: string;
-  provenanceRevision: number;
-  candidates: Array<{
-    remote: GitNetworkRemoteTarget;
-    transportMode: 'managed';
-    classification: GitContributorDestinationClassification;
-  }>;
-};
+export type GitContributorDestinationCandidates = HostGitContributorDestinationCandidates;
 
 export interface FileListEntry {
   name: string;

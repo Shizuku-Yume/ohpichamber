@@ -43,7 +43,7 @@ describe('useDraftTarget while a new worktree attaches', () => {
     let dirty = false;
     let failStatus = false;
     let lightStatusReads = 0;
-    const status = () => ({ current: 'main', tracking: null, ahead: 0, behind: 0,
+    const status = () => ({ current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0,
       files: dirty ? [{ path: 'file.txt', index: change === 'staged' ? 'M' : ' ', working_dir: change === 'unstaged' ? 'M' : ' ' }] : [], isClean: !dirty });
     globalThis.fetch = Object.assign(async (input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');

@@ -8,7 +8,7 @@ import { SOURCE_CONTROL_MUTATION_KINDS } from './mutation-storage.js';
 export interface AuditRuntime {
   id: string;
   platform: string;
-  label?: string;
+  label?: string | undefined;
 }
 
 type SingleTransportReference = { kind: 'anonymous' } | { kind: 'managed'; credentialId: string }

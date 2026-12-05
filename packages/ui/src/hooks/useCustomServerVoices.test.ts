@@ -72,6 +72,19 @@ describe('readVoiceListAnswer', () => {
     expect(readVoiceListAnswer(502, body)).toEqual({ kind: 'failed', code: 'rejected_key' });
   });
 
+  test('a problem whose type does not match its code is not a trusted failure answer', () => {
+    const mismatched = JSON.stringify({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 502,
+      detail: 'The voice list could not be read from the custom server',
+      code: 'INVALID_REQUEST',
+      retryable: true,
+      details: { reason: 'rejected_key' },
+    });
+    expect(readVoiceListAnswer(502, mismatched)).toEqual({ kind: 'failed', code: 'upstream_error' });
+  });
+
   test('a server too old to have the route has no list to offer', () => {
     expect(readVoiceListAnswer(404, '{"error":"Not found"}')).toEqual({ kind: 'none' });
     expect(readVoiceListAnswer(405, '')).toEqual({ kind: 'none' });

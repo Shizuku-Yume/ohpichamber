@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isOpenCodeProviderId, QUOTA_PROVIDERS_MAX } from 'ohpichamber-sdk';
 
+import { throwHostError } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import type { ExtensionQuotaProviderId, QuotaProviderId } from '@/types';
 
@@ -36,7 +37,7 @@ export type QuotaProvidersChangedProperties = z.infer<typeof quotaProvidersChang
 
 export const fetchExtensionQuotaProviders = async ({ signal }: { signal?: AbortSignal } = {}): Promise<ExtensionQuotaProvider[]> => {
   const response = await runtimeFetch('/api/quota/extensions', { signal });
-  if (!response.ok) throw new Error(`Failed to list usage providers (${response.status})`);
+  if (!response.ok) await throwHostError(response);
   return providersAnswerSchema.parse(await response.json()).extensions;
 };
 

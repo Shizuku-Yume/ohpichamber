@@ -2,6 +2,7 @@ import React from 'react';
 import { toast } from '@/components/ui';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useI18n } from '@/lib/i18n';
+import { problemMessage } from '@/lib/problemMessage';
 import { normalizePath, getDisplayPath } from './fileViewPaths';
 import { moveWorkspacePath } from '../moveWorkspacePath';
 import { type useFileDirectory } from './useFileDirectory';
@@ -81,7 +82,7 @@ export function useFileOperations({ fileDirectory, fileDocument, layout, scope, 
           }
           finishDialogOperation();
         })
-        .catch(() => failDialogOperation(t('sidebarFilesTree.toast.operationFailed')))
+        .catch((error) => failDialogOperation(problemMessage(error, t('sidebarFilesTree.toast.operationFailed'))))
         .finally(done);
       return;
     }
@@ -104,7 +105,7 @@ export function useFileOperations({ fileDirectory, fileDocument, layout, scope, 
           }
           finishDialogOperation();
         })
-        .catch(() => failDialogOperation(t('sidebarFilesTree.toast.operationFailed')))
+        .catch((error) => failDialogOperation(problemMessage(error, t('sidebarFilesTree.toast.operationFailed'))))
         .finally(done);
       return;
     }
@@ -142,8 +143,8 @@ export function useFileOperations({ fileDirectory, fileDocument, layout, scope, 
         } else {
           failDialogOperation(t('sidebarFilesTree.toast.operationFailed'));
         }
-      } catch {
-        failDialogOperation(t('sidebarFilesTree.toast.operationFailed'));
+      } catch (error) {
+        failDialogOperation(problemMessage(error, t('sidebarFilesTree.toast.operationFailed')));
       } finally {
         done();
       }
@@ -182,7 +183,7 @@ export function useFileOperations({ fileDirectory, fileDocument, layout, scope, 
           }
           finishDialogOperation();
         })
-        .catch(() => failDialogOperation(t('sidebarFilesTree.toast.operationFailed')))
+        .catch((error) => failDialogOperation(problemMessage(error, t('sidebarFilesTree.toast.operationFailed'))))
         .finally(done);
       return;
     }

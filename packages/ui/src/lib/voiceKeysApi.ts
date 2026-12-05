@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { throwHostError } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
 const voiceApiKeyStateSchema = z.object({
@@ -18,7 +19,7 @@ const VOICE_API_KEY_KINDS = ['stt'] as const satisfies readonly VoiceApiKeyKind[
 
 export const fetchVoiceApiKeys = async (): Promise<VoiceApiKeyState> => {
   const response = await runtimeFetch('/api/voice/keys', { headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error(`Failed to read voice keys: ${response.status}`);
+  if (!response.ok) await throwHostError(response);
   return voiceApiKeyStateSchema.parse(await response.json());
 };
 
@@ -30,7 +31,7 @@ export const updateVoiceApiKeys = async (
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(patch),
   });
-  if (!response.ok) throw new Error(`Failed to save voice keys: ${response.status}`);
+  if (!response.ok) await throwHostError(response);
   return voiceApiKeyStateSchema.parse(await response.json());
 };
 

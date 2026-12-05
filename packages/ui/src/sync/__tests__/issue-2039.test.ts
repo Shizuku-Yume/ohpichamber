@@ -286,6 +286,32 @@ describe("issue 2039 draft auto-accept", () => {
   })
 
 
+  test("hands the failure to onToggleFailed so the toast can carry the cause", async () => {
+    const failure = new Error("host refused the permission write")
+    const setDraftPermissionMode = mock(() => undefined)
+    const setSessionMode = mock(async () => { throw failure })
+    const onOpenSessionFirst = mock(() => undefined)
+    const onToggleFailed = mock(() => undefined)
+
+    cyclePermissionMode({
+      permissionScopeSessionId: "ses_toggle_failure",
+      newSessionDraftOpen: false,
+      currentMode: "ask",
+      setDraftPermissionMode,
+      setSessionMode,
+      onOpenSessionFirst,
+      onToggleFailed,
+    })
+
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(onToggleFailed).toHaveBeenCalledTimes(1)
+    expect(onToggleFailed).toHaveBeenCalledWith(failure)
+    expect(onOpenSessionFirst).not.toHaveBeenCalled()
+  })
+
+
   test("stores auto-accept in the draft and applies it when the session materializes", async () => {
     useSessionUIStore.getState().openNewSessionDraft()
 

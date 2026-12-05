@@ -105,6 +105,7 @@ Imports retry once by default. Browser failures reload once per error signature 
 - Small-model failures preserve verbatim note text where permitted; source provider overrides composer choice, and short selections skip summarization.
 - Model selection uses catalog IDs; effort uses `named | Default | unset` (explicit `Default` blocks fallback, and any picker change supersedes in-flight sends; missing favorites stay stored). Configured default effort applies only to its configured model; model references keep provider/model/variant spelling and variant IDs.
 - Voice keys migrate server-side only after confirmed write and are removed from browser storage; env/notification credentials stay server-side (UI sees names/set-state only; secret answers route to the session's server).
+- Secret answer/field failures keep their fixed context sentence and append the Host problem detail after it, because a bare problem `detail` can echo a submitted secret value; the card toast shows only the translated fixed sentence, so the detail reaches logs and debugging surfaces without risking the secret on screen.
 - Memory badges compare timestamps per scope so acknowledging one project never clears another, keeping new vs rewritten badges distinct.
 
 ### Files, Git and interaction

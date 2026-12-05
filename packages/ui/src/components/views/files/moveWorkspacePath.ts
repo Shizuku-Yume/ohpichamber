@@ -3,7 +3,7 @@ import type { FilesAPI } from '@/lib/api/types';
 import { beginFilePathMove } from '@/lib/filePathMoves';
 import { useUIStore } from '@/stores/useUIStore';
 
-type WorkspacePathMoveResult = 'moved' | 'conflict' | 'failed';
+export type WorkspacePathMoveResult = 'moved' | 'conflict' | 'failed';
 
 export const moveWorkspacePath = async (
   files: FilesAPI,
@@ -23,7 +23,8 @@ export const moveWorkspacePath = async (
     }
   } catch (error) {
     move.abort();
-    return isFilesystemError(error) && error.reason === 'already-exists' ? 'conflict' : 'failed';
+    if (isFilesystemError(error) && error.reason === 'already-exists') return 'conflict';
+    throw error;
   }
 
   move.commit(toPath);

@@ -11,6 +11,7 @@ import {
     type PermissionPolicySnapshot,
 } from "./utils/permissionAutoAccept";
 import { getAllSyncSessionMap } from "@/sync/sync-refs";
+import { readHostProblem } from "@/lib/hostProblem";
 import { runtimeFetch, type RuntimeFetchOptions } from "@/lib/runtime-fetch";
 import { createDeferredSafeJSONStorage } from "./utils/safeStorage";
 import type { LoadPhase } from "./loadPhase";
@@ -42,7 +43,7 @@ interface PermissionStore {
 }
 
 const readSnapshot = async (response: Response): Promise<PermissionPolicySnapshot> => {
-    if (!response.ok) throw new Error(`Permission auto-accept request failed (${response.status})`);
+    if (!response.ok) throw new Error((await readHostProblem(response))?.detail ?? `Permission auto-accept request failed (${response.status})`);
     const parsed = permissionPolicyWireSchema.safeParse(await response.json());
     if (!parsed.success) throw new Error("Invalid permission auto-accept response");
     return policySnapshotFromWire(parsed.data);

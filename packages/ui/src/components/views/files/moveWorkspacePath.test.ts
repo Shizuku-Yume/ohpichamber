@@ -67,12 +67,14 @@ describe('moveWorkspacePath', () => {
     expect(fileTabPaths()).toEqual(['/repo/src/a.ts']);
   });
 
-  test('reports any other failure as failed', async () => {
+  test('rethrows any other failure so the caller can surface its cause, and releases the move', async () => {
+    const refusal = new Error('Access denied');
     const files = createFiles(async () => {
-      throw new Error('Access denied');
+      throw refusal;
     });
 
-    expect(await moveWorkspacePath(files, { tabs: '/repo', files: '/repo' }, '/repo/src/a.ts', '/repo/lib/a.ts')).toBe('failed');
+    const failure = await moveWorkspacePath(files, { tabs: '/repo', files: '/repo' }, '/repo/src/a.ts', '/repo/lib/a.ts').catch((cause) => cause);
+    expect(failure).toBe(refusal);
     expect(isFilePathMoveInFlight('/repo/src/a.ts')).toBe(false);
     expect(fileTabPaths()).toEqual(['/repo/src/a.ts']);
   });

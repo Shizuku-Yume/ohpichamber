@@ -92,8 +92,3 @@ export const throwHostError = async (response: Response): Promise<never> => {
   throw await readHostError(response);
 };
 
-export const hostErrorMessage = (cause: unknown): string => {
-  if (cause instanceof HostRequestError) return cause.problem.detail;
-  if (cause instanceof Error && cause.message.trim()) return cause.message;
-  return genericMessage();
-};

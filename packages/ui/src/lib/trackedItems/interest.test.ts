@@ -12,6 +12,7 @@ function setup() {
   let visible = true;
   const posts: Request[] = [];
   const applied: Array<Array<{ key: string; record: TrackedItemState }>> = [];
+  const warnings: string[] = [];
   let respond: (path: string) => Response = () => Response.json({ states: [] });
   const interest = createTrackedItemsInterest({
     subscribe: (next) => { listener = next; },
@@ -19,6 +20,7 @@ function setup() {
     apply: (records: Array<{ key: string; record: TrackedItemState }>) => { applied.push(records); },
     isVisible: () => visible,
     onVisibilityChange: (next) => { visibilityListener = next; },
+    warn: (message) => { warnings.push(message); },
   });
   return {
     interest,
@@ -27,6 +29,7 @@ function setup() {
     ready: (connectionId: string) => listener?.({ type: 'event-stream-ready', connectionId }),
     setVisible: (value: boolean) => { visible = value; visibilityListener?.(); },
     respondWith: (next: (path: string) => Response) => { respond = next; },
+    warnings,
   };
 }
 
@@ -105,6 +108,23 @@ describe('tracked items interest', () => {
     const resent = posts[1].body.items ?? [];
     expect(resent).toHaveLength(300);
     expect(resent.slice(0, 3)).toEqual([pull(1), pull(2), pull(1000)]);
+  });
+
+  test('reads the Host problem detail into the failure warning', async () => {
+    const { interest, ready, respondWith, warnings } = setup();
+    const problem = {
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'connectionId and at most 300 items are required',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    };
+    respondWith(() => new Response(JSON.stringify(problem), { status: 400, headers: { 'content-type': 'application/problem+json' } }));
+    interest.declare(Symbol('row'), [pull(1)]);
+    ready('c1');
+    await settle(0);
+    expect(warnings.some((message) => message.includes('connectionId and at most 300 items are required'))).toBe(true);
   });
 
   test('retries a failed send later and waits for the next connection after a 409', async () => {

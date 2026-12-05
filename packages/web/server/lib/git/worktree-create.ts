@@ -116,11 +116,6 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
       : resolved.checkoutRef;
     worktreeAddArgs.push(candidate.directory, checkoutStart);
     if (resolved.createLocalBranch) branchStart = { start: checkoutStart, force: Boolean(movedLocalBranch) };
-    if (movedLocalBranch && contributorFork) {
-      await runGitCommand(context.primaryWorktree, ['config', '--unset-all', `branch.${localBranch}.remote`]);
-      await runGitCommand(context.primaryWorktree, ['config', '--unset-all', `branch.${localBranch}.merge`]);
-    }
-
     if (resolved.upstream) {
       inferredUpstream = {
         remote: resolved.upstream.remote,
@@ -180,12 +175,16 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
   const releaseLocalBranch = async () => {
     if (createdLocalBranch) return (await runGitCommand(context.primaryWorktree, ['branch', '-D', localBranch])).success;
     if (movedLocalBranch) {
-      return (await runGitCommand(context.primaryWorktree, ['branch', '-f', localBranch, movedLocalBranch.tip])).success;
+      return (await runGitCommand(context.primaryWorktree, ['branch', '-f', `refs/heads/${localBranch}`, movedLocalBranch.tip])).success;
     }
     return true;
   };
 
-  try {
+  const runCreationMutation = () => withGitRepositoryMutationQueue(context.primaryWorktree, async () => {
+    if (movedLocalBranch && contributorFork) {
+      await runGitCommand(context.primaryWorktree, ['config', '--unset-all', `branch.${localBranch}.remote`]);
+      await runGitCommand(context.primaryWorktree, ['config', '--unset-all', `branch.${localBranch}.merge`]);
+    }
     if (createCommand) {
       const directory = await createWorktreeWithCommand({
         primaryWorktree: context.primaryWorktree,
@@ -204,6 +203,14 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
     } else {
       await worktreeRegistry.add(context.primaryWorktree, worktreeAddArgs, candidate.directory, 'Failed to create git worktree', { timeoutMs: gitMutationTimeoutMs() });
     }
+    if (mode === 'new') {
+      const parent = parsedStartBranch ?? await localBranchNameOf(context.primaryWorktree, startRef);
+      await recordBranchParent(context.primaryWorktree, localBranch, parent);
+    }
+  });
+
+  try {
+    await runCreationMutation();
   } catch (error) {
     if (branchNameConflict && !errorField(error, 'code')) {
       if (!hasErrorFields(error)) throw error;
@@ -214,19 +221,17 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
 
   await publishWorktreeTopologyChange(context.primaryWorktree);
 
-  if (mode === 'new') {
-    const parent = parsedStartBranch ?? await localBranchNameOf(context.primaryWorktree, startRef);
-    await withGitRepositoryMutationQueue(context.primaryWorktree, () => recordBranchParent(context.primaryWorktree, localBranch, parent));
-  }
-
   if (expectedRevision) {
     const createdHead = await runGitCommand(candidate.directory, ['rev-parse', '--verify', 'HEAD']);
     if (!createdHead.success || String(createdHead.stdout || '').trim() !== expectedRevision) {
-      const removed = await runGitCommand(context.primaryWorktree, ['worktree', 'remove', '--force', candidate.directory]);
-      if (removed.success && !(await releaseLocalBranch())) {
+      const removed = await withGitRepositoryMutationQueue(context.primaryWorktree, async () => {
+        const removal = await runGitCommand(context.primaryWorktree, ['worktree', 'remove', '--force', candidate.directory]);
+        return { removal, released: removal.success ? await releaseLocalBranch() : true };
+      });
+      if (removed.removal.success && !removed.released) {
         throw new Error('Created worktree revision does not match the requested change request head, and the local branch could not be restored safely');
       }
-      if (!removed.success) {
+      if (!removed.removal.success) {
         throw new Error('Created worktree revision does not match the requested change request head, and the worktree could not be removed safely');
       }
       throw new Error('Created worktree revision does not match the requested change request head');
@@ -254,8 +259,10 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
         setupCommand: String(input?.startCommand || '').trim(),
       });
     } catch (error) {
-      const removed = await runGitCommand(context.primaryWorktree, ['worktree', 'remove', '--force', candidate.directory]);
-      if (removed.success) await releaseLocalBranch();
+      await withGitRepositoryMutationQueue(context.primaryWorktree, async () => {
+        const removal = await runGitCommand(context.primaryWorktree, ['worktree', 'remove', '--force', candidate.directory]);
+        if (removal.success) await releaseLocalBranch();
+      });
       throw error;
     }
   }

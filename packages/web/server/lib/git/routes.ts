@@ -775,7 +775,10 @@ export function registerGitRoutes(app: Application, {
     if (!query) return;
     try {
       const result = await lib.resolveWorktreeTopLevel(query.directory);
-      res.json(result);
+      if (!result.isRepository) {
+        return problem(res, 404, 'NOT_FOUND', 'The directory is not inside a git repository.', { details: { reason: 'not-a-git-repository' } });
+      }
+      res.json({ root: result.root, prefix: result.prefix });
     } catch (error) {
       failOperation(res, 'Failed to resolve git worktree toplevel', 'The worktree toplevel could not be resolved.', error, query.directory);
     }

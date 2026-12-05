@@ -3,7 +3,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { canonicalPath, normalizeDirectoryPath, toCanonicalRepositoryDirectoryKey, toRepositoryDirectoryKey } from './mutation-queue.js';
 import { errorField, gitMutationTimeoutMs, hasErrorFields, runGitCommand, runGitCommandOrThrow } from './git-exec.js';
-import { isInsideOrSameDirectory, toGitPath } from './repository-context.js';
+import { isInsideOrSameDirectory, toGitPath, withGitRepositoryMutationQueue } from './repository-context.js';
 import { WORKTREE_BOOTSTRAP_FAILED, cancelWorktreeSetup, clearWorktreeBootstrapState, waitForActiveWorktreeBootstrap, worktreeBootstrapState } from './worktree-bootstrap-state.js';
 import { listWorktreeEntries, worktreeRegistry } from './worktree-registry-server.js';
 import { directoryReachability } from '../directory-reachability/index.js';
@@ -238,7 +238,7 @@ const removeGitWorktreeWhenFree = async (primaryWorktree: string, worktreePath: 
   for (let attempt = 0; ; attempt += 1) {
     await directoryReachability.assertReachable(worktreePath);
     await worktreeRegistry.assertEnumerable(primaryWorktree);
-    const result = await runGitCommand(primaryWorktree, removeArgs, { timeoutMs: gitMutationTimeoutMs() });
+    const result = await withGitRepositoryMutationQueue(primaryWorktree, () => runGitCommand(primaryWorktree, removeArgs, { timeoutMs: gitMutationTimeoutMs() }));
     if (result.success) return true;
     const busy = isWorktreeBusyError(result.message);
     if (!busy && result.exitCode === 128) {
@@ -431,11 +431,11 @@ export async function removeWorktree(
   if (deleteLocalBranch) {
     const branchName = cleanBranchName(String(matchedEntry.branchRef || matchedEntry.branch || '').trim());
     if (branchName && !(await isBranchKeptOnWorktreeRemoval(context.primaryWorktree, branchName))) {
-      await runGitCommandOrThrow(
+      await withGitRepositoryMutationQueue(context.primaryWorktree, () => runGitCommandOrThrow(
         context.primaryWorktree,
         ['branch', '-D', branchName],
         `Failed to delete local branch ${branchName}`
-      );
+      ));
     }
   }
 

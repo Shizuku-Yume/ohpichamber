@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fingerprintRemoteUrl } from '../source-control/url-redaction.js';
 import { createHttpsCredentialReference, createSshCredentialReference } from './credential-resolver.js';
 import { createNetworkOperations, createTrustedDirectoriesConfig } from './network-operations.js';
+import { commit } from './commit.js';
 import { createGitNetworkOperationStore } from './network-operation-storage.js';
 import { SUBMODULE_DISCOVERY_LIMITS } from './submodule-discovery.js';
 import { createBindingService } from '../source-control/binding-service.js';
@@ -208,6 +209,9 @@ const setup = ({ mode = 'managed', transport = 'https', credentialId = 'opaque-c
     applyGitIdentity,
     bindClonedRepository,
     inspectMergeState,
+    // The mocked spawn harness owns no real repository for the queue key probe;
+    // serialization itself is covered end-to-end by the real-repository race test.
+    mutationQueue: (directory, task) => task(),
     enumerateManagedConfigKeys,
     resolveChangeRequestSource,
     validateGitAuxiliaryContext,
@@ -4114,11 +4118,20 @@ process.exit(safe ? 0 : 1);
   });
 
   it('stops sync after a pull conflict and skips push', async () => {
+    const state = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-sync-conflict-state-'));
+    temporaryDirectories.push(state);
+    const gitDirectory = path.join(state, 'gitdir');
+    await fs.mkdir(path.join(gitDirectory, 'rebase-merge'), { recursive: true });
     const setupValue = setup({
       spawnResults: [
         { code: 0 },
         { code: 1, stderr: 'CONFLICT (content): merge conflict' },
-      ]
+      ],
+      spawnResponder: ({ args }) => {
+        if (args.includes('--git-path')) return { code: 0, stdout: `${path.join(gitDirectory, args.at(-1))}\n` };
+        if (args.includes('--diff-filter=U')) return { code: 0, stdout: 'conflicted.txt\0' };
+        return undefined;
+      },
     });
     const plan = await setupValue.service.plan(syncRequest());
 
@@ -4130,8 +4143,9 @@ process.exit(safe ? 0 : 1);
         { step: 'push', status: 'skipped' },
       ],
     });
-    // Fetch, the two local configuration reads, the rebase.
-    expect(setupValue.calls).toHaveLength(4);
+    // Fetch, the two local configuration reads, the rebase, then the two
+    // state-probe processes that prove the stopped rebase.
+    expect(setupValue.calls).toHaveLength(6);
   });
 
   it('honors cancellation between sync steps without starting the next process', async () => {
@@ -5092,6 +5106,233 @@ process.exit(safe ? 0 : 1);
     await expect(fs.readFile(path.join(parent, quarantine, 'object', 'user-replacement'), 'utf8')).resolves.toBe('keep');
     expect(fsImpl.cp).not.toHaveBeenCalled();
   });
+});
+
+describe('pull integration serialization and conflict classification', () => {
+  const pollCondition = async (probe, { timeout = 12_000 } = {}) => {
+    let observed = false;
+    try {
+      await vi.waitFor(() => {
+        observed = probe() || observed;
+        expect(observed).toBe(true);
+      }, { timeout, interval: 5 });
+      return true;
+    } catch {
+      return observed;
+    }
+  };
+
+  // Two wrapper git binaries split the observable windows of the race test:
+  // the network wrapper stalls the pull's rebase before real git runs behind
+  // `rebase-stall` and proves the rebase was invoked through `rebase-entered`;
+  // the queued-write wrapper proves a queued mutation started index-writing
+  // git work by touching `write-entered` on its first `add`/`commit` and holds
+  // it behind `write-hold`. Sentinels are created and removed only by the
+  // test, so ordering assertions never depend on timing margins.
+  const writeStallingWrappers = () => {
+    const bin = fsSync.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-network-queue-bin-'));
+    temporaryDirectories.push(bin);
+    const rebaseStall = path.join(bin, 'rebase-stall');
+    const rebaseEntered = path.join(bin, 'rebase-entered');
+    const writeHold = path.join(bin, 'write-hold');
+    const writeEntered = path.join(bin, 'write-entered');
+    const scan = [
+      'command=""',
+      'prev=""',
+      'for arg in "$@"; do',
+      '  if [ -n "$command" ]; then break; fi',
+      '  case "$prev" in',
+      '    -C|-c|--git-dir|--work-tree) prev="$arg"; continue;;',
+      '  esac',
+      '  case "$arg" in',
+      '    -*) prev="$arg"; continue;;',
+      '    *) command="$arg";;',
+      '  esac',
+      'done',
+    ].join('\n');
+    const networkWrapper = path.join(bin, 'network-git');
+    fsSync.writeFileSync(networkWrapper, [
+      '#!/bin/sh',
+      scan,
+      `if [ "$command" = "rebase" ] && [ -f "${rebaseStall}" ]; then`,
+      `  touch "${rebaseEntered}"`,
+      `  while [ -f "${rebaseStall}" ]; do echo waiting; sleep 0.01; done`,
+      'fi',
+      'exec git "$@"',
+      '',
+    ].join('\n'), { mode: 0o755 });
+    const writeWrapper = path.join(bin, 'write-git');
+    fsSync.writeFileSync(writeWrapper, [
+      '#!/bin/sh',
+      scan,
+      `if [ "$command" = "add" ] || [ "$command" = "commit" ]; then`,
+      `  touch "${writeEntered}"`,
+      `  while [ -f "${writeHold}" ]; do echo waiting; sleep 0.01; done`,
+      'fi',
+      'exec git "$@"',
+      '',
+    ].join('\n'), { mode: 0o755 });
+    fsSync.writeFileSync(rebaseStall, 'wait\n');
+    fsSync.writeFileSync(writeHold, 'wait\n');
+    return {
+      networkWrapper,
+      writeWrapper,
+      rebaseEntered,
+      writeEntered,
+      releaseRebase() { fsSync.rmSync(rebaseStall, { force: true }); },
+      releaseWrite() { fsSync.rmSync(writeHold, { force: true }); },
+    };
+  };
+
+  const createPullFixture = async () => {
+    const fixture = await createLocalRepository();
+    await fixture.git('checkout', '-b', 'incoming');
+    await fs.writeFile(path.join(fixture.directory, 'incoming.txt'), 'incoming content\n');
+    await fixture.git('add', '.');
+    await fixture.git('commit', '-m', 'incoming');
+    const incomingSha = await fixture.git('rev-parse', 'HEAD');
+    await fixture.git('checkout', 'published');
+    await fs.writeFile(path.join(fixture.directory, 'local.txt'), 'local content\n');
+    await fixture.git('add', '.');
+    await fixture.git('commit', '-m', 'local work');
+    return { ...fixture, incomingSha };
+  };
+
+  const systemPullService = ({ fixture, gitBinary, spawnImpl, idFactory }) => createNetworkOperations({
+    validateGitTransportContext: async () => ({
+      endpoint: ENDPOINT, endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
+      transportMode: 'system', transportRevision: 'one',
+    }),
+    credentialResolver: { resolve: vi.fn() },
+    inheritedEnv: fixture.env,
+    runtimeIdentity: { id: 'fixture', platform: 'web' },
+    idFactory,
+    gitBinary,
+    spawnImpl,
+  });
+
+  const pullRequestFor = (directory) => request('pull', {
+    directory,
+    transportMode: 'system',
+    remote: { name: 'publish', endpoint: { displayUrl: ENDPOINT, fingerprint: fingerprintRemoteUrl(ENDPOINT) } },
+    sourceRef: 'refs/heads/incoming',
+    destinationRef: 'refs/heads/published',
+  });
+
+  it('serializes a queued commit behind a pull\'s in-flight rebase in the same repository', async () => {
+    const fixture = await createPullFixture();
+    const wrappers = writeStallingWrappers();
+    vi.stubEnv('GIT_BINARY', wrappers.writeWrapper);
+    try {
+      const service = systemPullService({
+        fixture,
+        gitBinary: wrappers.networkWrapper,
+        idFactory: () => 'git_operation_one',
+        spawnImpl: (binary, args, options) => {
+          const transfer = args.findIndex((arg) => arg === 'fetch');
+          if (transfer >= 0) {
+            const replacement = ['update-ref', args.at(-1).split(':')[1], fixture.incomingSha];
+            return spawn(binary, [...args.slice(0, transfer), ...replacement], options);
+          }
+          return spawn(binary, args, options);
+        },
+      });
+      const plan = await service.plan(pullRequestFor(fixture.directory));
+      const executing = service.execute(plan.operationId);
+      // The pull may only be treated as inside its rebase once the wrapper
+      // proves the rebase process was launched; before that the queue ordering
+      // under test is not yet established.
+      expect(await pollCondition(() => fsSync.existsSync(wrappers.rebaseEntered))).toBe(true);
+      fsSync.writeFileSync(path.join(fixture.directory, 'racing.txt'), 'racing\n');
+      const racing = commit(fixture.directory, 'racing commit', { addAll: true }).then(
+        (value) => ({ status: 'fulfilled', value }),
+        (error) => ({ status: 'rejected', error }),
+      );
+      // Unqueued, the commit reaches its first index-writing git command while
+      // the rebase is still stalled — the overlap is proven as soon as
+      // `writeEntered` exists, so the rebase is released at that exact moment.
+      // Queued behind the pull's integration, the commit cannot start git work
+      // at all; the bounded poll simply expires before the release.
+      await pollCondition(() => fsSync.existsSync(wrappers.writeEntered), { timeout: 500 });
+      wrappers.releaseRebase();
+      const result = await executing;
+      expect(result, JSON.stringify(result)).toMatchObject({ state: 'succeeded' });
+      // A serialized commit is only just leaving the mutation queue here, so
+      // its index-writing git work cannot have started while the pull held the
+      // repository. Unqueued, it armed long before the rebase settled.
+      expect(fsSync.existsSync(wrappers.writeEntered)).toBe(false);
+      wrappers.releaseWrite();
+      const outcome = await racing;
+      expect(outcome.status, outcome.status === 'rejected' ? String(outcome.error) : '').toBe('fulfilled');
+      const head = await fixture.git('rev-parse', 'HEAD');
+      expect(await fixture.git('cat-file', '-p', head)).toContain('racing commit');
+      expect(await fixture.git('status', '--porcelain')).toBe('');
+    } finally {
+      wrappers.releaseRebase();
+      wrappers.releaseWrite();
+      vi.unstubAllEnvs();
+    }
+    expect(fsSync.existsSync(wrappers.writeEntered)).toBe(true);
+  }, 30_000);
+
+  it('classifies a pull conflict from rebase state when stderr carries no conflict wording', async () => {
+    const fixture = await createLocalRepository();
+    await fixture.git('checkout', '-b', 'incoming');
+    await fs.writeFile(path.join(fixture.directory, 'README.md'), 'incoming rewrite\n');
+    await fixture.git('add', '.');
+    await fixture.git('commit', '-m', 'incoming');
+    const incomingSha = await fixture.git('rev-parse', 'HEAD');
+    await fixture.git('checkout', 'published');
+    await fs.writeFile(path.join(fixture.directory, 'README.md'), 'local rewrite\n');
+    await fixture.git('add', '.');
+    await fixture.git('commit', '-m', 'local rewrite');
+    const rebaseOutput = [];
+    const service = systemPullService({
+      fixture,
+      idFactory: () => 'git_operation_one',
+      spawnImpl: (binary, args, options) => {
+        const transfer = args.findIndex((arg) => arg === 'fetch');
+        if (transfer >= 0) {
+          const replacement = ['update-ref', args.at(-1).split(':')[1], incomingSha];
+          return spawn(binary, [...args.slice(0, transfer), ...replacement], options);
+        }
+        if (!args.includes('rebase')) return spawn(binary, args, options);
+        // A rebase whose stderr/stdout lose every English conflict hint: the
+        // operation still stops mid-application with real sequencer state, so
+        // classification must come from the repository, not the message.
+        const real = spawn(binary, args, options);
+        const child = new EventEmitter();
+        child.pid = real.pid;
+        child.killed = false;
+        child.stdout = new PassThrough();
+        child.stderr = new PassThrough();
+        child.stdin = new PassThrough();
+        child.kill = vi.fn((signal = 'SIGTERM') => {
+          real.kill(signal);
+          return true;
+        });
+        child.unref = () => real.unref();
+        real.stdout?.on('data', () => { });
+        real.stderr?.on('data', () => { });
+        real.stdout?.on('end', () => child.stdout.end('rebase stopped\n'));
+        real.stderr?.on('end', () => child.stderr.end('rebase stopped\n'));
+        real.once('close', (code, signal) => queueMicrotask(() => child.emit('close', code, signal)));
+        real.once('error', (error) => queueMicrotask(() => child.emit('error', error)));
+        rebaseOutput.push('rebase stopped\n');
+        return child;
+      },
+    });
+    const plan = await service.plan(pullRequestFor(fixture.directory));
+    const result = await service.execute(plan.operationId);
+    expect(result, JSON.stringify(result)).toMatchObject({
+      state: 'conflicted',
+      error: { code: 'CONFLICT', message: expect.stringContaining('conflicts') },
+    });
+    expect(rebaseOutput.join('\n')).not.toMatch(/\bCONFLICT\b|automatic merge failed|unmerged files|could not apply/i);
+    const rebaseState = path.join(fixture.directory, '.git', 'rebase-merge');
+    expect(fsSync.existsSync(rebaseState)).toBe(true);
+    await fixture.git('rebase', '--abort');
+  }, 30_000);
 });
 
 describe('createTrustedDirectoriesConfig', () => {

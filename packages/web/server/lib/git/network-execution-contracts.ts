@@ -227,6 +227,7 @@ export type NetworkOperationsOptions = Omit<PlannerOptions, 'resolveRef' | 'reso
   applyGitIdentity?: (directory: string, id: string) => Promise<void>;
   bindClonedRepository?: ReturnType<typeof createBindingService>['bindClonedRepository'];
   inspectMergeState?: (directory: string) => Promise<boolean>;
+  mutationQueue?: <Result>(directory: string, task: () => Promise<Result>) => Promise<Result>;
   enumerateManagedConfigKeys?: (plan: TransportPlan, controls: ExecutionControls, deadline: number, env: NodeJS.ProcessEnv) => Promise<string[]>;
   resolveChangeRequestSource?: (input: SourceRequest) => Promise<ResolvedChangeRequestSource>;
   validateGitAuxiliaryContext?: ReturnType<typeof createBindingService>['validateGitAuxiliaryContext'];

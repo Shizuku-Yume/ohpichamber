@@ -763,8 +763,11 @@ export async function resolveGitRepositoryPrefix(directory: string): Promise<str
 export async function resolveGitTopLevel(directory: string): Promise<{ root: string }> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/toplevel`, directory));
   if (!response.ok) await throwHostError(response);
-  const payload = await response.json().catch(() => ({})) as { root?: string };
-  return { root: typeof payload.root === 'string' && payload.root ? payload.root : directory };
+  const payload = await response.json().catch(() => ({})) as { root?: string | null };
+  if (typeof payload.root !== 'string' || !payload.root) {
+    throw new Error('The server did not report the repository root');
+  }
+  return { root: payload.root };
 }
 
 export async function getGitCommitSummaries(

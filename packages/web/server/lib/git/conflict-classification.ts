@@ -1,12 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import type { SimpleGit } from 'simple-git';
 import { normalizeGitOutputPath } from './output-path.js';
 import { parseGitErrorText } from '../shared/git-error-text.js';
 
 const fsp = fs.promises;
 
 export type SequencerOperation = 'cherry-pick' | 'revert' | 'merge' | 'rebase';
+
+export interface GitRawProbe {
+  raw: (args: string[]) => Promise<string>;
+}
 
 export type SequencerFailureResolution =
   | { outcome: 'conflict'; conflictFiles: string[] }
@@ -20,7 +23,7 @@ const SEQUENCER_STATE_FILES = {
   rebase: ['rebase-merge', 'rebase-apply'],
 } as const satisfies Record<SequencerOperation, readonly string[]>;
 
-const resolveGitInternalPath = async (repoRoot: string, git: SimpleGit, gitPath: string) => {
+const resolveGitInternalPath = async (repoRoot: string, git: GitRawProbe, gitPath: string) => {
   const resolved = await git.raw(['rev-parse', '--git-path', gitPath]);
   return path.resolve(repoRoot, normalizeGitOutputPath(resolved.trim()));
 };
@@ -30,7 +33,7 @@ const absentOnFsMiss = <Absent>(absent: Absent) => (error: NodeJS.ErrnoException
   throw error;
 };
 
-const operationStateExists = async (repoRoot: string, git: SimpleGit, operation: SequencerOperation) => {
+const operationStateExists = async (repoRoot: string, git: GitRawProbe, operation: SequencerOperation) => {
   for (const name of SEQUENCER_STATE_FILES[operation]) {
     const target = await resolveGitInternalPath(repoRoot, git, name);
     if (await fsp.stat(target).then(() => true, absentOnFsMiss(false))) return true;
@@ -51,7 +54,7 @@ const messageLooksLikeSequencerConflict = (errorText: string) => {
     || text.includes('unmerged');
 };
 
-const currentHeadMatches = async (git: SimpleGit, revision: string): Promise<boolean | null> => {
+const currentHeadMatches = async (git: GitRawProbe, revision: string): Promise<boolean | null> => {
   const current = await git.raw(['rev-parse', '--verify', 'HEAD']).then((output) => output.trim(), () => null);
   if (!current) return null;
   const before = await git.raw(['rev-parse', '--verify', revision]).then((output) => output.trim(), () => null);
@@ -59,13 +62,13 @@ const currentHeadMatches = async (git: SimpleGit, revision: string): Promise<boo
   return current === before;
 };
 
-const readConflictedFiles = async (git: SimpleGit) => {
+const readConflictedFiles = async (git: GitRawProbe) => {
   const listing = await git.raw(['diff', '--name-only', '--diff-filter=U', '-z']);
   return String(listing || '').split('\0').map((line) => line.trim()).filter(Boolean);
 };
 
 export const resolveSequencerFailure = async <Failure>(
-  git: SimpleGit,
+  git: GitRawProbe,
   repoRoot: string,
   operation: SequencerOperation,
   error: Failure,

@@ -1825,12 +1825,13 @@ describe('worktree root resolution', () => {
   expect(fs.realpathSync((await resolveWorktreeTopLevel(subdirectory)).root)).toBe(fs.realpathSync(repo));
  });
 
- it('answers without a prefix when git cannot read the directory, so a failure is not "at the root"', async () => {
+ it('reports a directory git cannot read as not a repository instead of echoing it as the root', async () => {
   if (!canRunGit()) return;
 
   const missing = path.join(createTempDir(), 'does-not-exist');
   const resolved = await resolveWorktreeTopLevel(missing);
-  expect(resolved.root).toBe(missing);
+  expect(resolved.isRepository).toBe(false);
+  expect(resolved.root).toBeNull();
   expect(resolved).not.toHaveProperty('prefix');
  });
 

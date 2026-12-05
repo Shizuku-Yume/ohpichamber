@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 import { isDiskPathRemoteUrl } from '../source-control/url-redaction.js';
+import { canonicalPath } from './mutation-queue.js';
+import { withGitRepositoryMutationQueue } from './repository-context.js';
 import type { GitCommandResult } from './service-contracts.js';
 
 interface RemoteProvisioningDependencies {
   runGitCommand(cwd: string, args: string[]): Promise<GitCommandResult>;
   runGitCommandOrThrow(cwd: string, args: string[], fallbackMessage?: string): Promise<GitCommandResult>;
+  withMutationQueue?<Result>(directory: string, task: () => Promise<Result>): Promise<Result>;
 }
 
 export interface RemoteProvisioning {
@@ -18,8 +20,8 @@ export interface RemoteProvisioning {
   restoreProvisionedRemote(primaryWorktree: string, remoteName: string, provisionedUrl: string, previous: { exists: boolean; url: string }): Promise<void>;
 }
 
-export const createRemoteProvisioning = ({ runGitCommand, runGitCommandOrThrow }: RemoteProvisioningDependencies): RemoteProvisioning => {
-  const remoteProvisioningQueues = new Map<string, Promise<unknown>>();
+export const createRemoteProvisioning = ({ runGitCommand, runGitCommandOrThrow, withMutationQueue = withGitRepositoryMutationQueue }: RemoteProvisioningDependencies): RemoteProvisioning => {
+  const remoteProvisioningOrder = new Map<string, Promise<unknown>>();
 
   const networkRemoteName = async (primaryWorktree: string, remoteName: string) => {
     for (const urlArgs of remoteName ? [['remote', 'get-url', remoteName], ['remote', 'get-url', '--push', remoteName]] : []) {
@@ -30,15 +32,15 @@ export const createRemoteProvisioning = ({ runGitCommand, runGitCommandOrThrow }
   };
 
   const withRemoteProvisioningQueue = async <Result>(primaryWorktree: string, remoteName: string, task: () => Promise<Result>) => {
-    const key = `${path.resolve(primaryWorktree)}::${remoteName}`;
-    const previous = remoteProvisioningQueues.get(key) || Promise.resolve();
+    const orderKey = `${await canonicalPath(primaryWorktree)}::${remoteName}`;
+    const previous = remoteProvisioningOrder.get(orderKey) || Promise.resolve();
     const current = previous.catch(() => { }).then(task);
     const tail = current.catch(() => { });
-    remoteProvisioningQueues.set(key, tail);
+    remoteProvisioningOrder.set(orderKey, tail);
     try {
       return await current;
     } finally {
-      if (remoteProvisioningQueues.get(key) === tail) remoteProvisioningQueues.delete(key);
+      if (remoteProvisioningOrder.get(orderKey) === tail) remoteProvisioningOrder.delete(orderKey);
     }
   };
 
@@ -51,7 +53,7 @@ export const createRemoteProvisioning = ({ runGitCommand, runGitCommandOrThrow }
     return rewritten.success && String(rewritten.stdout || '').trim() === effectiveUrl;
   };
 
-  const ensureRemoteWithUrlUnlocked = async (primaryWorktree: string, remoteName: string, remoteUrl: string) => {
+  const ensureRemoteWithUrlUnlocked = async (primaryWorktree: string, remoteName: string, remoteUrl: string) => withMutationQueue(primaryWorktree, async () => {
     const name = String(remoteName || '').trim();
     const url = String(remoteUrl || '').trim();
     if (!name || !url) {
@@ -71,12 +73,12 @@ export const createRemoteProvisioning = ({ runGitCommand, runGitCommandOrThrow }
     }
 
     await runGitCommandOrThrow(primaryWorktree, ['remote', 'add', '--', name, url], 'Failed to add git remote');
-  };
+  });
 
   const ensureRemoteWithUrl = (primaryWorktree: string, remoteName: string, remoteUrl: string) => withRemoteProvisioningQueue(
     primaryWorktree,
     remoteName,
-    () => ensureRemoteWithUrlUnlocked(primaryWorktree, remoteName, remoteUrl)
+    () => ensureRemoteWithUrlUnlocked(primaryWorktree, remoteName, remoteUrl),
   );
 
   const captureRemoteUrl = async (primaryWorktree: string, remoteName: string) => {
@@ -86,7 +88,7 @@ export const createRemoteProvisioning = ({ runGitCommand, runGitCommandOrThrow }
       : { exists: false, url: '' };
   };
 
-  const restoreProvisionedRemote = async (primaryWorktree: string, remoteName: string, provisionedUrl: string, previous: { exists: boolean; url: string }) => {
+  const restoreProvisionedRemote = async (primaryWorktree: string, remoteName: string, provisionedUrl: string, previous: { exists: boolean; url: string }) => withMutationQueue(primaryWorktree, async () => {
     const current = await captureRemoteUrl(primaryWorktree, remoteName);
     if (!current.exists) {
       if (!previous.exists) return;
@@ -99,7 +101,7 @@ export const createRemoteProvisioning = ({ runGitCommand, runGitCommandOrThrow }
       return;
     }
     await runGitCommandOrThrow(primaryWorktree, ['remote', 'remove', '--', remoteName], 'Failed to remove provisioned git remote');
-  };
+  });
 
   return {
     networkRemoteName, withRemoteProvisioningQueue, isSameRemoteUrl, ensureRemoteWithUrlUnlocked,

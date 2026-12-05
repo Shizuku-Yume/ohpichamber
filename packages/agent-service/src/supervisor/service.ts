@@ -1,7 +1,5 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { AgentServiceReadySchema, ApprovalReplySchema, CounterSchema, EntityIdSchema, HistoryPageRequestSchema, JsonObjectSchema, ProblemDetailsSchema, PromptReceiptResultSchema, PromptRequestSchema, QuestionReplySchema, SessionBranchRequestSchema, SessionCacheWarmingUpdateRequestSchema, SessionTitleRequestSchema, MCPConfigureRequestSchema, MCPApplyRequestSchema, MCPReconnectRequestSchema, MCPOAuthRequestSchema, SkillsApplyRequestSchema, SkillExpandRequestSchema, SessionControlRequestSchema, SessionControlAckSchema, TurnDiffSchema, type TurnDiff } from '@ohpichamber/agent-contract';
@@ -33,6 +31,7 @@ import { SessionReferenceError } from '../sessions/references.ts';
 import { sessionSurfaceRoute } from '../sessions/routes.ts';
 import { WorkerOperationError, WorkerRegistry, type RegisteredWorkerInfo, type WorkerDiagnostic, type WorkerCapacityPolicy, type WorktreeLeaseAcquireResult } from './workers.ts';
 import { watchCallerStop } from './stop-escalation.ts';
+import { probeWorkerReadiness } from './readiness-probe.ts';
 import { deliverSessionStream } from './event-stream.ts';
 import { CatalogCoordinator, CatalogCoordinatorError, type CatalogAdmission, type CatalogBootstrap } from './catalog.ts';
 import { WorkspaceCatalogs } from './workspaces.ts';
@@ -381,27 +380,10 @@ export class AgentService {
     });
     const address = ListeningAddressSchema.parse(server.address());
     process.stdout.write(`${JSON.stringify({ type: 'agent-service.listening', port: address.port })}\n`);
-    let profile: string | undefined;
     try {
-      profile = await mkdtemp(join(tmpdir(), 'ohpichamber-agent-ready-'));
-      const cwd = join(profile, 'workspace');
-      const agentDirectory = join(profile, 'agent');
-      const sessionsDirectory = join(profile, 'sessions');
-      await Promise.all([cwd, agentDirectory, sessionsDirectory].map(path => mkdir(path, { mode: 0o700 })));
-      const rootSessionId = randomUUID();
-      await this.workers.start({
-        rootSessionId, projectId: randomUUID(), workspaceId: randomUUID(), cwd, agentDirectory, sessionsDirectory,
-        env: { HOME: profile, XDG_CONFIG_HOME: join(profile, 'config'), XDG_DATA_HOME: join(profile, 'data') },
-      });
-      if (!await this.workers.stop(rootSessionId, { cooperativeGraceMs: process.platform === 'win32' ? 1_000 : 0 })) throw new Error('SDK readiness disposal failed');
+      await probeWorkerReadiness(this.workers);
       if (!this.closing) this.ready = true;
     } catch (error) { await this.stop(); throw error; }
-    finally {
-      // The probe writes HOME-scoped caches (.bun/install) the readiness rm
-      // must tolerate asynchronously, so removal cannot throw startup or
-      // shutdown off its path even when a lingering process still holds files.
-      if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
-    }
   }
   async stop(): Promise<void> {
     if (this.stopping) return this.stopping;

@@ -3,7 +3,6 @@ import type { SyntheticContextPart } from "./input-store"
 
 export type NewSessionDraftTarget = "chat" | "project"
 
-/** Modes a draft can hold before its session exists; Main is the absence of a value. */
 export type DraftSessionMode = "plan" | "vibe" | "goal"
 export type DraftGoalObjective = { objective: string; tokenBudget: number | null }
 
@@ -14,9 +13,7 @@ export type NewSessionDraftState = {
   selectedProjectId?: string | null
   directoryOverride: string | null
   permissionMode?: PermissionMode
-  /** Chosen with the composer's mode dropdown; applied after the session is created. */
   mode?: DraftSessionMode
-  /** Required for `mode: "goal"`; creates the native goal and its first turn instead of a prompt. */
   goalObjective?: DraftGoalObjective
   pendingWorktreeRequestId?: string | null
   bootstrapPendingDirectory?: string | null

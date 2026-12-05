@@ -64,10 +64,7 @@ const writeRuntimeSessionMemory = (key: string, patch: Partial<RuntimeSessionMem
   })
 }
 
-export const getRememberedSessionDirectory = (sessionId: string): {
-  runtime: string | null
-  persisted: string | null
-} => {
+export const getRememberedSessionDirectory = (sessionId: string) => {
   const key = runtimeMemoryKey()
   const runtimeMemory = runtimeSessionMemory.get(key)
   const persisted = readLastActiveSession(key)
@@ -368,9 +365,6 @@ export const rekeySessionImpl = (
   const ownedDirectory = normalizePath(directory ?? get().getDirectoryForSession(previousSessionId))
   const globalStore = useGlobalSessionsStore.getState()
   const previousRow = globalStore.entityById.get(previousSessionId)
-  // The service rekeys a root to a self-rooted session whose branch carries
-  // the pre-branch conversation, so the projection keeps the same owner and
-  // only the identity changes.
   if (previousRow && ownedDirectory) {
     const membership = getMultiRunMembership(previousRow)
     const metadata = membership
@@ -384,9 +378,6 @@ export const rekeySessionImpl = (
   } else if (previousRow) {
     globalStore.removeSessions([previousSessionId])
   }
-  // Retire the pre-branch identity in one pass: its cached loads, child-store
-  // projection and live recovery stream all address an id both authorities
-  // now answer 404 for, so leaving the stream attached makes it retry forever.
   if (ownedDirectory) {
     retireRekeyedSession(previousSessionId, sessionId, [ownedDirectory])
     getImperativeSessionMessageLoader()?.touchSessionCache({ directory: ownedDirectory, sessionId })
@@ -453,11 +444,6 @@ export const getCurrentAgentImpl = (sessionId: string): string | undefined => {
   return useSelectionStore.getState().sessionAgentSelections.get(sessionId) ?? undefined
 }
 
-// Inversion registration: the session-action kernel resolves directories
-// without importing this feature module or the UI store. The selected
-// directory is supplied by the kernel's UI-store access hooks, and the UI
-// store registers its navigation hooks from its own module. Registered at
-// module init; mirrors the registerSyncActionDeps pattern.
 registerSessionDirectoryResolver((sessionId, selected) => resolveSessionDirectoryForKernel(sessionId, selected ?? null))
 
 registerSessionSelectionAccess({

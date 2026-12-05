@@ -141,6 +141,11 @@ export function noteRelistedSessionList(rows: readonly Session[]): void {
  for (const row of rows) noteSessionRelisted(row.sessionId)
 }
 
+export function mergeRelistedHostSessions(rows: readonly Session[], entityById: ReadonlyMap<string, Session>): Session[] {
+ noteRelistedSessionList(rows)
+ return rows.map((row) => mergeHostSession(row, entityById.get(row.sessionId)))
+}
+
 
 const omitPendingMetadata = (record: Record<string, SessionMetadataState>, sessionId: string) => {
  const next = { ...record }

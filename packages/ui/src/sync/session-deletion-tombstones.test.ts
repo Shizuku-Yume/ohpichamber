@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
-import type { Session } from "@ohpichamber/agent-contract"
+import type { Session, SessionMetadataState } from "@ohpichamber/agent-contract"
 import { canonicalClient } from "@/api/canonicalClient"
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/lib/runtime-switch"
 import * as chatDirectories from "@/lib/chatDirectories"
@@ -89,10 +89,10 @@ describe("deletion tombstones", () => {
     const store = seed()
     // Patch in flight: the metadata read resolves, but the write is still pending
     // when the delete finalizes. Its completion must not re-create the record.
-    const write = deferred<{ sessionId: string; revision: string; metadata: Record<string, never> }>()
+    const write = deferred<SessionMetadataState>()
     const writeStarted = deferred<void>()
     spyOn(canonicalClient, "getSessionMetadata").mockImplementation(async sessionId => ({ sessionId, revision: "1", metadata: {} }))
-    spyOn(canonicalClient, "patchSessionMetadata").mockImplementation(() => { writeStarted.resolve(); return write.promise as never })
+    spyOn(canonicalClient, "patchSessionMetadata").mockImplementation(() => { writeStarted.resolve(); return write.promise })
     const patch = patchSessionMetadata("session-a", directory, (metadata) => metadata)
     await writeStarted.promise
 

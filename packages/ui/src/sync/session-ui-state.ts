@@ -15,7 +15,6 @@ export type SessionUIState = {
   abortControllers: Map<string, AbortController>
   isLoading: boolean
   lastLoadedDirectory: string | null
-  // Plan mode - per-session plan file availability (set when plan_enter tool creates a plan)
   sessionPlanAvailable: Map<string, boolean>
   markSessionPlanAvailable: (sessionId: string) => void
   isSessionPlanAvailable: (sessionId: string) => boolean
@@ -47,12 +46,6 @@ export type SessionUIState = {
   setDraftBootstrapPendingDirectory: (directory: string | null) => void
   setPendingDraftWorktreeRequest: (requestId: string | null) => void
 
-  /**
-   * Seeds the in-memory selection a fresh session sends its first message
-   * with, from the catalog of the agents it was created against. The
-   * authoritative record stays with the session; this only fills the composer
-   * state that `sendMessage` reads for a session nothing has opened yet.
-   */
   initializeNewOhPiChamberSession: (sessionId: string, agents: readonly unknown[]) => void
 
   getSessionsByDirectory: (directory: string) => Session[]
@@ -60,18 +53,6 @@ export type SessionUIState = {
   getLastUserChoice: (sessionId: string) => { agent?: string; providerId?: string; modelId?: string; variant?: string } | null
   getCurrentAgent: (sessionId: string) => string | undefined
   setSessionDirectory: (sessionId: string, directory: string | null) => void
-  /**
-   * Follow a session the Agent Service rekeyed to a new id (a completed `/btw`
-   * branch mints a new native session). The pre-branch id is retired by the
-   * service and the Host, so every identity keyed by it — the selected
-   * session, the projected row, cached history and the active stream — is
-   * replaced in one publish before any later read can address the old id.
-   */
   rekeySession: (previousSessionId: string, sessionId: string, directory?: string | null) => void
-  /**
-   * Replace a guessed selection directory with the authoritative one once sync
-   * has indexed the session. Safe to call at any time: it only ever promotes a
-   * guess, never overrides a confirmed selection.
-   */
   adoptAuthoritativeSessionDirectory: (sessionId?: string) => void
 }

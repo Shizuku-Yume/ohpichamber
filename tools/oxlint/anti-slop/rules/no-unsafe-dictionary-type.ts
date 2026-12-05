@@ -6,6 +6,7 @@ import {
 	createTypeEnvironment,
 	type TypeEnvironment,
 } from "../shared/dictionary-types.ts";
+import { readBoundaryOptions } from "../shared/rule-options.ts";
 
 import type { ESTree } from "@oxlint/plugins";
 
@@ -114,6 +115,7 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 		defaultOptions: [{ allowInTypeGuards: false }],
 	},
 	createOnce(context) {
+		let allowInTypeGuards = false;
 		let environment: TypeEnvironment | null = null;
 		const report = (node: ESTree.Node, value: string) => {
 			context.report({ node, messageId: "unsafeDictionary", data: { value } });
@@ -122,14 +124,14 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 			if (environment === null || !shouldReportType(node, environment)) return;
 			const unsafe = classifyUnsafeDictionary(node, environment);
 			if (unsafe === null) return;
-			const option = context.options?.[0];
-			if (typeof option === "object" && option !== null
-				&& "allowInTypeGuards" in option && option.allowInTypeGuards === true
-				&& unsafe.unsafeValue === "unknown" && isTypeGuardResult(node)) return;
+			if (allowInTypeGuards && unsafe.unsafeValue === "unknown" && isTypeGuardResult(node)) return;
 			report(node, unsafe.unsafeValue);
 		};
 
 		return {
+			before() {
+				({ allowInTypeGuards } = readBoundaryOptions(context.options?.[0]));
+			},
 			Program(node) {
 				environment = createTypeEnvironment(node);
 			},

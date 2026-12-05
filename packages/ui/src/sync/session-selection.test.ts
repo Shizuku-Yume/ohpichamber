@@ -5,7 +5,7 @@ import { hostFilesystem } from '@/lib/host-filesystem';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
-import type { NewSessionDraftState } from './draft-session';
+import type { NewSessionDraftState } from './draft-session-state';
 import { useSessionWorktreeStore } from './session-worktree-store';
 import { useSessionUIStore } from './session-ui-store';
 import { installHarness } from './session-ui-store-test-harness';

@@ -2,7 +2,7 @@ import React from 'react';
 import { useIdleDesktopUpdate } from '@/hooks/useIdleDesktopUpdate';
 import type { Session, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import { canUseElectronDesktopIPC, getDesktopBridge, getDesktopPlatform, invokeDesktop, isDesktopLocalOriginActive, isElectronTrayEnabled } from '@/lib/desktop';
-import { getRuntimeApiBaseUrl } from '@/lib/runtime-switch';
+import { getRuntimeApiBaseUrl, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { desktopHostsGet, getDesktopHostApiUrl, locationMatchesHost, redactSensitiveUrl } from '@/lib/desktopHosts';
 import { getLocalDesktopOrigin } from '@/lib/desktopCurrentHost';
 import { getSyncChildStores } from '@/sync/sync-refs';
@@ -425,6 +425,7 @@ export const useTraySync = (): void => {
         scheduleFlush();
       }
     });
+    const unsubscribeEndpointChanged = subscribeRuntimeEndpointChanged(() => scheduleFlush());
     const stopBadgeSync = () => {
       disposed = true;
       if (flushTimer !== null) window.clearTimeout(flushTimer);
@@ -432,6 +433,7 @@ export const useTraySync = (): void => {
       unsubscribeGlobal();
       unsubscribeLocale();
       unsubscribeUI();
+      unsubscribeEndpointChanged();
     };
 
     if (!trayEnabled) {

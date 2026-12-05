@@ -1,6 +1,5 @@
 import type { StoreApi } from "zustand"
 import type { Workspace } from "@ohpichamber/agent-contract"
-import type { PermissionMode } from "@/stores/utils/permissionAutoAccept"
 import { canonicalClient } from "@/api/canonicalClient"
 import { useConfigStore } from "@/stores/useConfigStore"
 import { useProjectsStore } from "@/stores/useProjectsStore"
@@ -12,70 +11,37 @@ import { CHAT_DRAFT_PROJECT_ID, createChatDirectory, deleteChatDirectory, isChat
 import { isDirectoryInRemovingWorktree } from "@/lib/worktrees/worktreeRemovalState"
 import { createSessionDraftId } from "@/stores/useSessionDraftsStore"
 import { resolveProjectForSessionDirectory } from "@/lib/projectResolution"
-import { useInputStore, type SyntheticContextPart } from "./input-store"
+import { useInputStore } from "./input-store"
 import { useUIStore } from "@/stores/useUIStore"
 import { useSessionWorktreeStore } from "./session-worktree-store"
 import { getRuntimeKey, getRuntimeSwitchRevision } from "@/lib/runtime-switch"
 import { assertSendRuntime } from "./session-send-path"
-import {
-  activateConfigForDirectory,
-  bumpAdmissionNavigationRevision,
-  runtimeMemoryKey,
-  writeRuntimeSessionMemory,
-} from "./session-selection"
+import { sessionSelectionAccess, sessionUIStoreAccess } from "./session-action-deps"
 import { clearLastActiveSession } from "./last-session-cache"
-import type { SessionUIState } from "./session-ui-store"
-import { useSessionUIStore } from "./session-ui-store"
+import type { SessionUIState } from "./session-ui-state"
+import type { NewSessionDraftState } from "./draft-session-state"
+
+const requireSelectionAccess = () => {
+  const access = sessionSelectionAccess()
+  if (!access) throw new Error("Session selection access not registered")
+  return access
+}
+
+const readSessionUIState = () => {
+  const access = sessionUIStoreAccess()
+  if (!access) throw new Error("Session UI store access not registered")
+  return access.readDraftState()
+}
+
+const replaceSessionUIDraft = (nextDraft: NewSessionDraftState): void => {
+  const access = sessionUIStoreAccess()
+  if (!access) throw new Error("Session UI store access not registered")
+  access.replaceDraft(nextDraft)
+}
 
 type SetState = StoreApi<SessionUIState>["setState"]
 type GetState = StoreApi<SessionUIState>["getState"]
 
-type NewSessionDraftTarget = "chat" | "project"
-
-/** Modes a draft can hold before its session exists; Main is the absence of a value. */
-export type DraftSessionMode = "plan" | "vibe" | "goal"
-export type DraftGoalObjective = { objective: string; tokenBudget: number | null }
-
-export type NewSessionDraftState = {
-  draftId: number
-  workDraftId?: string | null
-  open: boolean
-  selectedProjectId?: string | null
-  directoryOverride: string | null
-  permissionMode?: PermissionMode
-  /** Chosen with the composer's mode dropdown; applied after the session is created. */
-  mode?: DraftSessionMode
-  /** Required for `mode: "goal"`; creates the native goal and its first turn instead of a prompt. */
-  goalObjective?: DraftGoalObjective
-  pendingWorktreeRequestId?: string | null
-  bootstrapPendingDirectory?: string | null
-  preserveDirectoryOverride?: boolean
-  parentID: string | null
-  title?: string
-  initialPrompt?: string
-  syntheticParts?: SyntheticContextPart[]
-  targetFolderId?: string
-  projectContextPins?: { notes: string[]; plans: string[] }
-  target: NewSessionDraftTarget
-  preparedChatDirectory?: string | null
-}
-
-export const DEFAULT_DRAFT: NewSessionDraftState = {
-  draftId: 0,
-  open: false,
-  directoryOverride: null,
-  parentID: null,
-  target: "chat",
-}
-
-export const cloneDraft = (draft: NewSessionDraftState): NewSessionDraftState => ({
-  ...draft,
-  syntheticParts: draft.syntheticParts?.map((part) => ({ ...part, attachments: part.attachments ? [...part.attachments] : undefined })),
-  projectContextPins: draft.projectContextPins
-    ? { notes: [...draft.projectContextPins.notes], plans: [...draft.projectContextPins.plans] }
-    : undefined,
-  goalObjective: draft.goalObjective ? { ...draft.goalObjective } : undefined,
-})
 
 let nextDraftId = 1
 
@@ -219,10 +185,10 @@ const applyDraftTargetSelectionDefaults = (
       projectDefaultVariant: draft.target === 'chat' ? useConfigStore.getState().chatsDefaultVariant : currentProject?.defaultVariant,
     })
   }
-  const activation = activateConfigForDirectory(configDirectory, { preserveManualModel: !projectChanged && draft.target === 'project' })
+  const activation = requireSelectionAccess().activateConfigForDirectory(configDirectory, { preserveManualModel: !projectChanged && draft.target === 'project' })
   applyDefaults()
   void activation.then(() => {
-    const current = useSessionUIStore.getState()
+    const current = readSessionUIState()
     if (revision !== draftDefaultsRevision || getRuntimeKey() !== runtimeKey
       || current.currentSessionId || !current.newSessionDraft.open
       || current.newSessionDraft.draftId !== draft.draftId
@@ -284,7 +250,7 @@ export const resolveCreatableDraftDirectory = async (
     if (getRuntimeKey() !== runtimeKey) return { status: "aborted" }
     return { status: "ok", directory: availability === "missing" ? activeProjectDirectory : directory }
   }
-  const currentDraft = useSessionUIStore.getState().newSessionDraft
+  const currentDraft = readSessionUIState().newSessionDraft
   const currentDirectory = normalizePath(currentDraft.directoryOverride)
   const capturedDirectory = normalizePath(draftDirectory)
   const recoveredToActiveProject = currentDirectory === activeProjectDirectory
@@ -314,7 +280,7 @@ const recoverStaleDraftDirectory = async (openedDraft: NewSessionDraftState): Pr
   const original = normalizePath(openedDraft.directoryOverride)
   if (!recovered || recovered === original) return
 
-  const currentDraft = useSessionUIStore.getState().newSessionDraft
+  const currentDraft = readSessionUIState().newSessionDraft
   if (!currentDraft.open) return
   if (currentDraft.target !== "project") return
   if (currentDraft.preserveDirectoryOverride === true) return
@@ -329,10 +295,10 @@ const recoverStaleDraftDirectory = async (openedDraft: NewSessionDraftState): Pr
     selectedProjectId: recoveredProject?.id ?? currentDraft.selectedProjectId,
     directoryOverride: recovered,
   }
-  useSessionUIStore.setState({ newSessionDraft: nextDraft })
-  writeRuntimeSessionMemory(runtimeMemoryKey(), { draft: nextDraft })
+  replaceSessionUIDraft(nextDraft)
+  requireSelectionAccess().writeRuntimeSessionMemory(requireSelectionAccess().runtimeMemoryKey(), { draft: nextDraft })
   persistDraftTarget({ projectId: nextDraft.selectedProjectId ?? null, directory: recovered, target: nextDraft.target })
-  void activateConfigForDirectory(recovered)
+  void requireSelectionAccess().activateConfigForDirectory(recovered)
 }
 
 
@@ -341,9 +307,9 @@ export const openNewSessionDraftImpl = (
   get: GetState,
   options?: Partial<NewSessionDraftState> & { automatic?: boolean },
 ): void => {
-  if (!options?.automatic) bumpAdmissionNavigationRevision()
+  if (!options?.automatic) requireSelectionAccess().bumpAdmissionNavigationRevision()
   if (!options?.automatic) {
-    clearLastActiveSession(runtimeMemoryKey())
+    clearLastActiveSession(requireSelectionAccess().runtimeMemoryKey())
   }
   const projectsState = useProjectsStore.getState()
   const projects = projectsState.projects
@@ -480,7 +446,7 @@ export const openNewSessionDraftImpl = (
     error: null,
   })
 
-  writeRuntimeSessionMemory(runtimeMemoryKey(), { sessionId: null, directory, draft: nextDraft })
+  requireSelectionAccess().writeRuntimeSessionMemory(requireSelectionAccess().runtimeMemoryKey(), { sessionId: null, directory, draft: nextDraft })
   if (options?.initialPrompt) {
     useInputStore.getState().setPendingInputText(options.initialPrompt)
   }
@@ -598,7 +564,7 @@ export const closeNewSessionDraftImpl = (
   set({
     newSessionDraft: nextDraft,
   })
-  writeRuntimeSessionMemory(runtimeMemoryKey(), { draft: nextDraft })
+  requireSelectionAccess().writeRuntimeSessionMemory(requireSelectionAccess().runtimeMemoryKey(), { draft: nextDraft })
 }
 
 export const setNewSessionDraftTargetImpl = (

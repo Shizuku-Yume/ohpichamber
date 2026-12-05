@@ -2,6 +2,8 @@
 import type { AdvisorNote, CanonicalEvent, Message, Part, QueueState, Run, Session, SessionMetadataState, SessionSnapshot } from "@ohpichamber/agent-contract"
 import type { AdvisorState, CleanseProgressState, State } from "./types"
 import { omitKeys } from "@/lib/omitKeys"
+import { noteSessionRelisted } from "./session-deletion-tombstones"
+
 
 export function compareCounters(left: string, right: string): number {
  return left.length === right.length ? (left < right ? -1 : left > right ? 1 : 0) : left.length < right.length ? -1 : 1
@@ -126,6 +128,7 @@ export function installHostSession(state: State, incoming: Session): State {
  * released. Installing the list directly left a stale title and a leaked entry.
  */
 export function installSessionList(state: State, rows: readonly Session[]): State {
+ for (const row of rows) noteSessionRelisted(row.sessionId)
  const buffered = state.pendingMetadata
  if (!buffered) return { ...state, session: [...rows], sessionTotal: rows.length }
  const settled = rows.filter((row) => buffered[row.sessionId] === undefined)
@@ -133,6 +136,11 @@ export function installSessionList(state: State, rows: readonly Session[]): Stat
  for (const row of rows) if (buffered[row.sessionId] !== undefined) next = installHostSession(next, row)
  return next
 }
+
+export function noteRelistedSessionList(rows: readonly Session[]): void {
+ for (const row of rows) noteSessionRelisted(row.sessionId)
+}
+
 
 const omitPendingMetadata = (record: Record<string, SessionMetadataState>, sessionId: string) => {
  const next = { ...record }

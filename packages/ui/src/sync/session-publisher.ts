@@ -1,3 +1,5 @@
+import { isSessionDeletionTombstoned } from "./session-deletion-tombstones"
+
 import type { LoopState, RuntimeSession, Session } from "@ohpichamber/agent-contract"
 import type { StoreApi } from "zustand"
 import type { ChildStoreManager } from "./child-store"
@@ -82,8 +84,9 @@ type OptionalRuntimeFields = {
 }
 
 const unionOptionalRuntimeFields = (frame: Session, copies: readonly Session[], runtimeWinner: Session): void => {
+ const candidates = copies.filter((copy) => copy !== runtimeWinner).sort(compareRuntimeCopies)
  const fallback = <K extends keyof OptionalRuntimeFields>(key: K): OptionalRuntimeFields[K] => (
-  copies.find((copy) => copy !== runtimeWinner && copy[key] !== undefined)?.[key]
+  candidates.find((copy) => copy[key] !== undefined)?.[key]
  )
  const title = runtimeWinner.title ?? fallback("title")
  if (title === undefined) delete frame.title
@@ -238,22 +241,25 @@ export function publishSessionRecord(
  options?: { directory?: string | null },
 ): Session {
  const merged = mergePublishedRecord(stores, incoming)
+ if (isSessionDeletionTombstoned(incoming.sessionId)) return merged
  stores.globalSessions.getState().upsertSession(merged)
  fanOut(stores, merged, options?.directory)
  return merged
 }
+
 
 export function publishSessionRecords(
  stores: PublishedSessionStores,
  incoming: readonly Session[],
  options?: { directory?: string | null },
 ): Session[] {
- if (incoming.length === 0) return []
- const merged = incoming.map((record) => mergePublishedRecord(stores, record))
+ const merged = incoming.map((record) => mergePublishedRecord(stores, record)).filter((record) => !isSessionDeletionTombstoned(record.sessionId))
+ if (merged.length === 0) return []
  stores.globalSessions.getState().upsertSessions(merged)
  for (const record of merged) fanOut(stores, record, options?.directory)
  return merged
 }
+
 
 export function revisePublishedSession(
  stores: PublishedSessionStores,

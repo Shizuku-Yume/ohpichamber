@@ -5,7 +5,7 @@ import { canonicalClient } from '@/api/canonicalClient';
 import { isSessionDiscoveryFailed, registerWorkspaceDirectory, resetWorkspaceDirectories, resolveWorkspaceDirectory, resolveWorkspaceDisplayPath, splitGlobalSessionsByArchived, subscribeWorkspaceDirectories } from '@/stores/globalSessions';
 import { normalizePath } from '@/lib/pathNormalization';
 import { raiseSessionOrderingBaselines } from '@/sync/session-ordering';
-import { mergeHostSession } from '@/sync/event-reducer';
+import { mergeHostSession, noteRelistedSessionList } from '@/sync/event-reducer';
 import { mapWithConcurrency } from '@/lib/concurrency';
 import {
   persistGlobalSessionSnapshot,
@@ -822,6 +822,7 @@ export const useGlobalSessionsStore = create<GlobalSessionsState>((set, get) => 
           if (generation !== loadGeneration) return { activeSessions: [], archivedSessions: [] };
           set((state) => {
             const incoming = [...result.items, ...children.sessions];
+            noteRelistedSessionList(incoming);
             const incomingIds = new Set(incoming.map((session) => session.sessionId));
             const retained = [...state.activeSessions, ...state.archivedSessions].filter((session) => (
               !incomingIds.has(session.sessionId) && (isSessionDiscoveryFailed(session, result.errors)

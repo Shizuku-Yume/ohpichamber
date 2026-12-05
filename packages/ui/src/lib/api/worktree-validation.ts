@@ -1,14 +1,4 @@
-export interface GitWorktreeValidationError {
-  code: string;
-  message: string;
-  setupFailed?: boolean;
-}
+import type { HostGitWorktreeValidationError, HostGitWorktreeValidationResult } from '@ohpichamber/agent-contract';
 
-export interface GitWorktreeValidationResult {
-  ok: boolean;
-  errors: GitWorktreeValidationError[];
-  resolved?: {
-    mode?: 'new' | 'existing';
-    localBranch?: string | null;
-  };
-}
+export type GitWorktreeValidationError = HostGitWorktreeValidationError;
+export type GitWorktreeValidationResult = HostGitWorktreeValidationResult;

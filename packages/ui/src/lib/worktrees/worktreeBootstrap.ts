@@ -1,4 +1,4 @@
-import * as gitHttp from '@/lib/api/git-worktrees';
+import * as gitWorktrees from '@/lib/api/git-worktrees';
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
 import type { GitWorktreeBootstrapStatus } from '@/lib/api/types';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
@@ -103,7 +103,7 @@ const getGitWorktreeBootstrapStatus = async (directory: string): Promise<GitWork
   if (runtimeGit?.getGitWorktreeBootstrapStatus) {
     return runtimeGit.getGitWorktreeBootstrapStatus(directory);
   }
-  return gitHttp.getGitWorktreeBootstrapStatus(directory);
+  return gitWorktrees.getGitWorktreeBootstrapStatus(directory);
 };
 
 export const markWorktreeBootstrapPending = (directory: string): void => {

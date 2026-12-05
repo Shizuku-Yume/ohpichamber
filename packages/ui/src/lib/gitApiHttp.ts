@@ -2,13 +2,30 @@ import { readGitStatus } from './git-status/batch';
 import { z } from 'zod';
 import {
   HostGitBranchListSchema,
+  HostGitBranchMutationResultSchema,
+  HostGitBranchPushStatusSchema,
+  HostGitCanonicalWorktreeStateSchema,
+  HostGitChangeIdResultSchema,
+  HostGitCheckoutTrustDecisionSchema,
   HostGitCheckoutTrustSchema,
+  HostGitCommitFileDiffSchema,
+  HostGitCommitResultSchema,
+  HostGitConflictDetailsSchema,
   HostGitContributorDestinationCandidatesSchema,
   HostGitContributorDestinationSchema,
   HostGitNetworkErrorCodeSchema,
   HostGitNetworkOperationPlanSchema,
   HostGitNetworkOperationSnapshotSchema,
+  HostGitSequencerResultSchema,
+  HostGitStashFileCountsSchema,
+  HostGitStashListSchema,
+  HostGitStashPushResultSchema,
+  HostGitStashRefResultSchema,
   HostGitStatusSchema,
+  HostGitSuccessResultSchema,
+  HostGitValidateDirectoryResultSchema,
+  type HostGitCanonicalWorktreeState,
+  type HostGitValidateDirectoryResult,
 } from '@ohpichamber/agent-contract';
 import type {
   GitStatus,
@@ -54,7 +71,8 @@ import type {
   ResetToCommitResponse,
 } from './api/types';
 import { GitNetworkOperationRequestError } from './api/types';
-import { readProjectOverview, wireProjectOverviewRepositoryCache } from './api/git-worktrees';
+import { readProjectOverview } from './api/git-worktrees';
+import { readGitRepositoryCache, seedGitRepositoryCache } from './git-status/repository-cache';
 import {
   gitIdentityMutationResultSchema,
   gitIdentityProfileSchema,
@@ -154,12 +172,9 @@ async function rangeResponseError(response: Response): Promise<Error> {
   return readHostError(response);
 }
 const GIT_STATUS_CACHE_TTL_MS = 1200;
-const GIT_REPO_CHECK_CACHE_TTL_MS = 5000;
 const gitStatusCache = new Map<string, { value: GitStatus; expiresAt: number }>();
 const gitStatusInFlight = new Map<string, Promise<GitStatus>>();
 const gitStatusCacheVersions = new Map<string, number>();
-const gitRepoCache = new Map<string, { value: boolean; expiresAt: number }>();
-const gitRepoInFlight = new Map<string, Promise<boolean>>();
 const NETWORK_OPERATION_TRACKING_MAX_ENTRIES = 256;
 const NETWORK_OPERATION_ACTIVE_RETENTION_MS = 15 * 60 * 1000;
 const NETWORK_OPERATION_TERMINAL_RETENTION_MS = 60 * 60 * 1000;
@@ -194,12 +209,6 @@ const clearGitStatusCache = (runtimeKey: string, directory: string): void => {
   }
 };
 
-wireProjectOverviewRepositoryCache((runtimeKey, directory, isGitRepository) => {
-  gitRepoCache.set(getDirectoryCacheKey(runtimeKey, directory), {
-    value: isGitRepository,
-    expiresAt: Date.now() + GIT_REPO_CHECK_CACHE_TTL_MS,
-  });
-});
 
 const getTrackingKey = (runtimeKey: string, serverRuntimeId: string, operationId: string): string =>
   JSON.stringify([runtimeKey, serverRuntimeId, operationId]);
@@ -441,21 +450,20 @@ const transportMatches = (
 
 subscribeGitStatusInvalidations((directory) => {
   clearGitStatusCache(getRuntimeKey(), directory);
-  gitRepoCache.delete(getDirectoryCacheKey(getRuntimeKey(), directory));
 });
 
 const invalidateGitStatusCache = (directory: string): void => {
   notifyGitStatusInvalidated(directory);
 };
 
-const completeStatusMutation = async <T>(directory: string, response: Response): Promise<T> => {
-  // SAFETY: every caller rejects non-ok responses before reaching here, and on
-  // success each git route returns the body declared by that route's return
-  // type in `./api/types`. The assertion names that per-route contract; there is
-  // no narrower type available at this shared success path.
-  const result = await response.json() as T;
+const completeStatusMutation = async <Output>(
+  directory: string,
+  response: Response,
+  schema: z.ZodType<Output>,
+): Promise<Output> => {
+  const payload = await response.json();
   invalidateGitStatusCache(directory);
-  return result;
+  return schema.parse(payload);
 };
 /** The commit exists; at least one requested extra did not apply. */
 export class GitCommitExtrasError extends Error {
@@ -498,36 +506,10 @@ export async function initializeGit(directory: string): Promise<void> {
 }
 
 export async function checkIsGitRepository(directory: string): Promise<boolean> {
-  const key = getDirectoryCacheKey(getRuntimeKey(), directory);
-  const now = Date.now();
-  const cached = gitRepoCache.get(key);
-  if (cached && cached.expiresAt > now) {
-    return cached.value;
-  }
-
-  const inFlight = gitRepoInFlight.get(key);
-  if (inFlight) {
-    return inFlight;
-  }
-
-  const task = (async () => {
+  return readGitRepositoryCache(directory, async () => {
     const overview = await readProjectOverview(directory, 'repo');
-    const isGitRepository = overview.isGitRepository === true;
-    gitRepoCache.set(key, {
-      value: isGitRepository,
-      expiresAt: Date.now() + GIT_REPO_CHECK_CACHE_TTL_MS,
-    });
-    return isGitRepository;
-  })();
-
-  gitRepoInFlight.set(key, task);
-  try {
-    return await task;
-  } finally {
-    if (gitRepoInFlight.get(key) === task) {
-      gitRepoInFlight.delete(key);
-    }
-  }
+    return overview.isGitRepository === true;
+  });
 }
 
 export class GitDirectoriesUnsupportedError extends Error {
@@ -585,10 +567,7 @@ export async function getGitStatus(directory: string, options?: { mode?: 'light'
     });
     const payload = result.status;
     if (getStatusCacheVersion(runtimeKey, directory) === cacheVersion) {
-      if (result.isGitRepository !== undefined) gitRepoCache.set(getDirectoryCacheKey(runtimeKey, directory), {
-        value: result.isGitRepository,
-        expiresAt: Date.now() + GIT_REPO_CHECK_CACHE_TTL_MS,
-      });
+      if (result.isGitRepository !== undefined) seedGitRepositoryCache(runtimeKey, directory, result.isGitRepository);
       gitStatusCache.set(key, {
         value: payload,
         expiresAt: Date.now() + GIT_STATUS_CACHE_TTL_MS,
@@ -898,7 +877,7 @@ export async function getGitUnpushedBranchCounts(directory: string, branches: st
     body: JSON.stringify({ branches }),
   });
   if (!response.ok) await throwHostError(response);
-  return response.json();
+  return HostGitBranchPushStatusSchema.parse(await response.json());
 }
 
 export async function deleteGitBranch(directory: string, payload: GitDeleteBranchPayload): Promise<{ success: boolean }> {
@@ -914,7 +893,7 @@ export async function deleteGitBranch(directory: string, payload: GitDeleteBranc
 
   if (!response.ok) await throwHostError(response);
 
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSuccessResultSchema);
 }
 
 
@@ -932,7 +911,7 @@ export async function removeRemote(directory: string, payload: GitRemoveRemotePa
 
   if (!response.ok) await throwHostError(response);
 
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSuccessResultSchema);
 }
 
 
@@ -972,8 +951,30 @@ export async function createGitCommit(
     }
     throw hostError;
   }
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitCommitResultSchema);
 }
+
+// Legacy /push /pull /fetch always answer a 409 problem on current hosts, so the
+// shared wire contract deliberately has no schema for them. An older host can
+// still answer the legacy payload; the client only acts on the `success` flag,
+// so these loose schemas pin exactly that and pass the rest of the legacy shape
+// through rather than freezing keys a cross-version producer may not emit.
+const legacyGitPushResultSchema = z.looseObject({
+  success: z.boolean(),
+  pushed: z.array(z.looseObject({ local: z.string(), remote: z.string() })).optional(),
+  repo: z.string().optional(),
+  ref: z.unknown().optional(),
+});
+const legacyGitPullResultSchema = z.looseObject({
+  success: z.boolean(),
+  summary: z.looseObject({ changes: z.number(), insertions: z.number(), deletions: z.number() }).optional(),
+  files: z.array(z.string()).optional(),
+  insertions: z.number().optional(),
+  deletions: z.number().optional(),
+  conflict: z.boolean().optional(),
+  conflictFiles: z.array(z.string()).optional(),
+});
+const legacyGitFetchResultSchema = z.looseObject({ success: z.boolean() });
 
 export async function gitPush(
   directory: string,
@@ -986,7 +987,8 @@ export async function gitPush(
     body: JSON.stringify(options),
   });
   if (!response.ok) await throwHostError(response);
-  const result = await completeStatusMutation<GitPushResult>(directory, response);
+  const result = legacyGitPushResultSchema.parse(await response.json());
+  invalidateGitStatusCache(directory);
   if (result.success) notifyGitPush(directory, runtimeKey);
   return result;
 }
@@ -1001,7 +1003,9 @@ export async function gitPull(
     body: JSON.stringify(options),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  const result = legacyGitPullResultSchema.parse(await response.json());
+  invalidateGitStatusCache(directory);
+  return result;
 }
 
 export async function gitFetch(
@@ -1014,7 +1018,9 @@ export async function gitFetch(
     body: JSON.stringify(options),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  const result = legacyGitFetchResultSchema.parse(await response.json());
+  invalidateGitStatusCache(directory);
+  return result;
 }
 
 const parseNetworkOperationErrorCode = (reason: string | undefined): GitNetworkOperationErrorCode => {
@@ -1178,7 +1184,7 @@ export async function decideCheckoutTrust(
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ digest, decision }),
   });
   if (!response.ok) await throwHostError(response);
-  return z.object({ state: z.string().min(1) }).passthrough().parse(await response.json());
+  return z.union([HostGitCheckoutTrustDecisionSchema, HostGitNetworkOperationSnapshotSchema]).parse(await response.json());
 }
 
 const requestTrackedNetworkOperation = async (
@@ -1212,7 +1218,7 @@ export async function cancelNetworkOperation(operationId: string): Promise<GitNe
 export async function listGitStashes(directory: string): Promise<{ stashes: GitStashEntry[] }> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/stashes`, directory));
   if (!response.ok) await throwHostError(response);
-  return response.json();
+  return HostGitStashListSchema.parse(await response.json());
 }
 
 export async function countGitStashFiles(directory: string, refs: string[]): Promise<{ counts: Record<string, number> }> {
@@ -1222,7 +1228,7 @@ export async function countGitStashFiles(directory: string, refs: string[]): Pro
     body: JSON.stringify({ refs }),
   });
   if (!response.ok) await throwHostError(response);
-  return response.json();
+  return HostGitStashFileCountsSchema.parse(await response.json());
 }
 
 export async function stashGitChanges(directory: string, options: { message?: string } = {}): Promise<{ success: boolean; created: boolean; message: string; output: string }> {
@@ -1232,7 +1238,7 @@ export async function stashGitChanges(directory: string, options: { message?: st
     body: JSON.stringify(options),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitStashPushResultSchema);
 }
 
 const postStashRef = async (directory: string, path: string, options: { ref: string }): Promise<{ success: boolean; ref: string }> => {
@@ -1242,7 +1248,7 @@ const postStashRef = async (directory: string, path: string, options: { ref: str
     body: JSON.stringify(options),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitStashRefResultSchema);
 };
 
 export const applyGitStash = (directory: string, options: { ref: string }) => postStashRef(directory, 'stash/apply', options);
@@ -1256,7 +1262,7 @@ export async function checkoutBranch(directory: string, branch: string): Promise
     body: JSON.stringify({ branch }),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitBranchMutationResultSchema);
 }
 
 export async function createBranch(
@@ -1270,7 +1276,7 @@ export async function createBranch(
     body: JSON.stringify({ name, startPoint }),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitBranchMutationResultSchema);
 }
 
 export async function renameBranch(
@@ -1284,7 +1290,7 @@ export async function renameBranch(
     body: JSON.stringify({ oldName, newName }),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitBranchMutationResultSchema);
 }
 
 export async function getGitLog(
@@ -1304,8 +1310,6 @@ export async function getGitLog(
   return gitLogSchema.parse(await response.json());
 }
 
-const changeIdAmendSchema = z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/), changeId: z.string().regex(/^I[0-9a-f]{40}$/) });
-
 export async function addChangeIdToHead(directory: string, expectedHead: string): Promise<{ sha: string; changeId: string }> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/change-id`, directory), {
     method: 'POST',
@@ -1314,7 +1318,7 @@ export async function addChangeIdToHead(directory: string, expectedHead: string)
   });
   if (!response.ok) await throwHostError(response);
   invalidateGitStatusCache(directory);
-  return changeIdAmendSchema.parse(await response.json());
+  return HostGitChangeIdResultSchema.parse(await response.json());
 }
 
 export async function getCommitFiles(
@@ -1362,7 +1366,7 @@ export async function getCommitFileDiff(
     })
   );
   if (!response.ok) await throwHostError(response);
-  return response.json();
+  return HostGitCommitFileDiffSchema.parse(await response.json());
 }
 
 export async function getGitIdentities(): Promise<GitIdentityProfile[]> {
@@ -1464,7 +1468,7 @@ export async function rebase(
     body: JSON.stringify(options),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSequencerResultSchema);
 }
 
 export async function abortRebase(directory: string): Promise<{ success: boolean }> {
@@ -1472,7 +1476,7 @@ export async function abortRebase(directory: string): Promise<{ success: boolean
     method: 'POST',
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSuccessResultSchema);
 }
 
 export async function merge(
@@ -1485,7 +1489,7 @@ export async function merge(
     body: JSON.stringify(options),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSequencerResultSchema);
 }
 
 export async function checkoutCommit(
@@ -1498,7 +1502,7 @@ export async function checkoutCommit(
     body: JSON.stringify({ hash }),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSuccessResultSchema);
 }
 
 export async function cherryPick(
@@ -1511,7 +1515,7 @@ export async function cherryPick(
     body: JSON.stringify({ hash }),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSequencerResultSchema);
 }
 
 export async function revertCommit(
@@ -1524,7 +1528,7 @@ export async function revertCommit(
     body: JSON.stringify({ hash }),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSequencerResultSchema);
 }
 
 export async function resetToCommit(
@@ -1539,7 +1543,7 @@ export async function resetToCommit(
     body: JSON.stringify({ hash, mode, force }),
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSuccessResultSchema);
 }
 
 export async function abortMerge(directory: string): Promise<{ success: boolean }> {
@@ -1547,7 +1551,7 @@ export async function abortMerge(directory: string): Promise<{ success: boolean 
     method: 'POST',
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSuccessResultSchema);
 }
 
 export async function continueRebase(directory: string): Promise<{ success: boolean; conflict: boolean; conflictFiles?: string[] }> {
@@ -1555,7 +1559,7 @@ export async function continueRebase(directory: string): Promise<{ success: bool
     method: 'POST',
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSequencerResultSchema);
 }
 
 export async function continueMerge(directory: string): Promise<{ success: boolean; conflict: boolean; conflictFiles?: string[] }> {
@@ -1563,7 +1567,7 @@ export async function continueMerge(directory: string): Promise<{ success: boole
     method: 'POST',
   });
   if (!response.ok) await throwHostError(response);
-  return completeStatusMutation(directory, response);
+  return completeStatusMutation(directory, response, HostGitSequencerResultSchema);
 }
 
 export async function stash(
@@ -1582,44 +1586,30 @@ export async function stashPop(directory: string): Promise<{ success: boolean }>
 export async function getConflictDetails(directory: string): Promise<MergeConflictDetails> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/conflict-details`, directory));
   if (!response.ok) await throwHostError(response);
-  return response.json();
+  return HostGitConflictDetailsSchema.parse(await response.json());
 }
 
 export async function validateWorktreeDirectory(
   directory: string,
   worktreeRoot: string
-): Promise<{
-  valid: boolean;
-  insideWorktreeRoot: boolean;
-  resolvedWorktreeRoot: string | null;
-  resolvedCwd: string | null;
-}> {
+): Promise<HostGitValidateDirectoryResult> {
   const response = await runtimeFetch(`${API_BASE}/validate-directory`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ directory, worktreeRoot }),
   });
   if (!response.ok) await throwHostError(response);
-  return response.json();
+  return HostGitValidateDirectoryResultSchema.parse(await response.json());
 }
 
 export async function canonicalizeWorktreeState(
   directory: string
-): Promise<{
-  worktreeRoot: string | null;
-  cwd: string | null;
-  branch: string | null;
-  headState: 'branch' | 'detached' | 'unborn';
-  worktreeStatus: 'pending' | 'ready' | 'missing' | 'invalid' | 'not-a-repo';
-  legacy: boolean;
-  degraded: boolean;
-  attentionReason?: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'bisect' | null;
-}> {
+): Promise<HostGitCanonicalWorktreeState> {
   const response = await runtimeFetch(`${API_BASE}/canonicalize-worktree-state`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ directory }),
   });
   if (!response.ok) await throwHostError(response);
-  return response.json();
+  return HostGitCanonicalWorktreeStateSchema.parse(await response.json());
 }

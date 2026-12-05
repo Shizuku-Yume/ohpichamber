@@ -42,6 +42,15 @@ import {
   removeRemote,
   renameBranch,
   resetToCommit,
+  canonicalizeWorktreeState,
+  countGitStashFiles,
+  decideCheckoutTrust,
+  getCommitFileDiff,
+  getConflictDetails,
+  getGitUnpushedBranchCounts,
+  listGitStashes,
+  validateWorktreeDirectory,
+  addChangeIdToHead,
   revertCommit,
   stageGitFile,
   stageGitFiles,
@@ -269,7 +278,12 @@ const installFetchMock = () => {
   const calls: FetchCall[] = [];
   globalThis.fetch = (async (input, init) => {
     calls.push({ input, init });
-    const payload = String(input).includes('/api/git/branches') ? { all: [], current: '', branches: {} } : { success: true };
+    const url = String(input);
+    const payload = url.includes('/api/git/branches')
+      ? { all: [], current: '', branches: {} }
+      : url.includes('/api/git/commit')
+        ? { success: true, commit: 'a'.repeat(40), branch: 'main', summary: { changes: 1, insertions: 1, deletions: 0 } }
+        : { success: true };
     return new Response(JSON.stringify(payload), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
@@ -883,15 +897,48 @@ const installStatusMutationFetchMock = () => {
   // SAFETY: the mock receives only the (input, init) pair production code passes
   // and always resolves to a Response, so it honours the fetch contract; the
   // assertion supplies the overload signatures a plain arrow function cannot.
-  globalThis.fetch = (async (input) => {
+  globalThis.fetch = (async (input, init) => {
     const url = String(input);
     if (url.startsWith('/api/git/status')) {
       mock.statusUrls.push(url);
       return jsonResponse(statusPayload({ behind: mock.behind }));
     }
-    return jsonResponse({ success: true });
+    return jsonResponse(mutationSuccessPayload(url, init?.method ?? 'GET'));
   }) as typeof fetch;
   return mock;
+};
+
+// The strict mutation schemas each demand more than a bare `{success: true}`;
+// this answers the smallest valid success payload for the endpoint a mutation
+// hits, so the invalidation tests exercise parsing rather than a parse failure.
+const mutationSuccessPayload = (url: string, method: string): Record<string, unknown> => {
+  if (url.includes('/api/git/stash/apply') || url.includes('/api/git/stash/pop') || url.includes('/api/git/stash/drop')) {
+    return { success: true, ref: 'stash@{0}' };
+  }
+  if (url.includes('/api/git/stash')) {
+    return { success: true, created: true, message: 'WIP', output: 'Saved working directory' };
+  }
+  if (url.includes('/api/git/checkout-commit')) {
+    return { success: true };
+  }
+  if (url.includes('/api/git/checkout')) {
+    return { success: true, branch: 'feature' };
+  }
+  if (url.includes('/api/git/branches')) {
+    return method === 'DELETE' ? { success: true } : { success: true, branch: 'feature' };
+  }
+  if (url.includes('/api/git/rebase/abort') || url.includes('/api/git/merge/abort')
+    || url.includes('/api/git/reset-to-commit')) {
+    return { success: true };
+  }
+  if (url.includes('/api/git/rebase') || url.includes('/api/git/merge')
+    || url.includes('/api/git/cherry-pick') || url.includes('/api/git/revert-commit')) {
+    return { success: true, conflict: false };
+  }
+  if (url.includes('/api/git/commit')) {
+    return { success: true, commit: 'a'.repeat(40), branch: 'main', summary: { changes: 1, insertions: 1, deletions: 0 } };
+  }
+  return { success: true };
 };
 
 /**
@@ -1018,7 +1065,7 @@ describe('gitApiHttp post-mutation status invalidation (#2281)', () => {
     const statusUrls: string[] = [];
     // SAFETY: see installStatusMutationFetchMock - the mock honours the fetch
     // contract; the assertion supplies its overload signatures.
-    globalThis.fetch = (async (input) => {
+    globalThis.fetch = (async (input, init) => {
       const url = String(input);
       if (url.startsWith('/api/git/status')) {
         statusUrls.push(url);
@@ -1026,7 +1073,7 @@ describe('gitApiHttp post-mutation status invalidation (#2281)', () => {
           statusResolvers.push(resolve);
         });
       }
-      return jsonResponse({ success: true });
+      return jsonResponse(mutationSuccessPayload(url, init?.method ?? 'GET'));
     }) as typeof fetch;
 
     try {
@@ -2356,5 +2403,203 @@ describe('createGitCommit extras request', () => {
     } finally {
       restoreMocks();
     }
+  });
+});
+
+// Mutation and read endpoints below used to cross the wire through the generic
+// `completeStatusMutation` cast or a bare `response.json()`. Each now parses its
+// success payload with the shared Host git contract schema, so a malformed body
+// surfaces as a parse error at the boundary instead of a partly-typed object.
+describe('mutation response contract validation', () => {
+  const installPayloadFetch = (payload: unknown): void => {
+    installWindowMock();
+    // SAFETY: this is a fetch test double; the cast restores the `fetch` signature the test assigns.
+    globalThis.fetch = (async () => Response.json(payload)) as typeof fetch;
+  };
+
+  describe('bare success results', () => {
+    const run = {
+      deleteGitBranch: () => deleteGitBranch('/repo-bare', { branch: 'feature' }),
+      removeRemote: () => removeRemote('/repo-bare', { remote: 'origin' }),
+      checkoutCommit: () => checkoutCommit('/repo-bare', 'a'.repeat(40)),
+      abortRebase: () => abortRebase('/repo-bare'),
+      abortMerge: () => abortMerge('/repo-bare'),
+      resetToCommit: () => resetToCommit('/repo-bare', 'a'.repeat(40), 'hard'),
+    };
+    for (const [name, invoke] of Object.entries(run)) {
+      test(`${name} rejects a malformed success payload`, async () => {
+        installPayloadFetch({});
+        await expect(invoke()).rejects.toThrow();
+      });
+    }
+    test('a well-formed success payload still parses', async () => {
+      installPayloadFetch({ success: true });
+      await expect(abortMerge('/repo-bare')).resolves.toEqual({ success: true });
+    });
+  });
+
+  describe('branch mutation results', () => {
+    const run = {
+      createBranch: () => createBranch('/repo-branch', 'feature'),
+      renameBranch: () => renameBranch('/repo-branch', 'old', 'new'),
+      checkoutBranch: () => checkoutBranch('/repo-branch', 'feature'),
+    };
+    for (const [name, invoke] of Object.entries(run)) {
+      test(`${name} rejects a malformed success payload`, async () => {
+        installPayloadFetch({ success: true });
+        await expect(invoke()).rejects.toThrow();
+      });
+    }
+    test('a well-formed branch mutation payload still parses', async () => {
+      installPayloadFetch({ success: true, branch: 'feature' });
+      await expect(checkoutBranch('/repo-branch', 'feature')).resolves.toEqual({ success: true, branch: 'feature' });
+    });
+  });
+
+  describe('sequencer results', () => {
+    const run = {
+      cherryPick: () => cherryPick('/repo-seq', 'a'.repeat(40)),
+      revertCommit: () => revertCommit('/repo-seq', 'a'.repeat(40)),
+      rebase: () => rebase('/repo-seq', { onto: 'main' }),
+      continueRebase: () => continueRebase('/repo-seq'),
+      merge: () => merge('/repo-seq', { branch: 'feature' }),
+      continueMerge: () => continueMerge('/repo-seq'),
+    };
+    for (const [name, invoke] of Object.entries(run)) {
+      test(`${name} rejects a success payload missing conflict`, async () => {
+        installPayloadFetch({ success: true });
+        await expect(invoke()).rejects.toThrow();
+      });
+    }
+    test('a conflictless success payload still parses', async () => {
+      installPayloadFetch({ success: true, conflict: false });
+      await expect(merge('/repo-seq', { branch: 'feature' })).resolves.toEqual({ success: true, conflict: false });
+    });
+    test('conflictFiles without a conflicted result is rejected', async () => {
+      installPayloadFetch({ success: false, conflict: false, conflictFiles: ['a.ts'] });
+      await expect(continueMerge('/repo-seq')).rejects.toThrow();
+    });
+  });
+
+  test('createGitCommit rejects a malformed success payload', async () => {
+    installPayloadFetch({ success: true, commit: 'a'.repeat(40) });
+    await expect(createGitCommit('/repo-commit', 'feat: x', { files: ['a.txt'] })).rejects.toThrow();
+  });
+
+  test('stashGitChanges rejects a malformed success payload', async () => {
+    installPayloadFetch({ success: true, created: true });
+    await expect(stashGitChanges('/repo-stash', { message: 'wip' })).rejects.toThrow();
+  });
+
+  test('stashGitChanges returns the validated push result', async () => {
+    installPayloadFetch({ success: true, created: true, message: 'wip', output: 'Saved working directory' });
+    await expect(stashGitChanges('/repo-stash', { message: 'wip' }))
+      .resolves.toEqual({ success: true, created: true, message: 'wip', output: 'Saved working directory' });
+  });
+
+  describe('stash ref results', () => {
+    const run = {
+      applyGitStash: () => applyGitStash('/repo-stashref', { ref: 'stash@{0}' }),
+      popGitStash: () => popGitStash('/repo-stashref', { ref: 'stash@{0}' }),
+      dropGitStash: () => dropGitStash('/repo-stashref', { ref: 'stash@{0}' }),
+    };
+    for (const [name, invoke] of Object.entries(run)) {
+      test(`${name} rejects a malformed success payload`, async () => {
+        installPayloadFetch({ success: true });
+        await expect(invoke()).rejects.toThrow();
+      });
+    }
+    test('a well-formed stash ref payload still parses', async () => {
+      installPayloadFetch({ success: true, ref: 'stash@{0}' });
+      await expect(dropGitStash('/repo-stashref', { ref: 'stash@{0}' })).resolves.toEqual({ success: true, ref: 'stash@{0}' });
+    });
+  });
+
+  test('addChangeIdToHead rejects a malformed success payload', async () => {
+    installPayloadFetch({ sha: 'a'.repeat(40) });
+    await expect(addChangeIdToHead('/repo-changeid', 'a'.repeat(40))).rejects.toThrow();
+  });
+
+  describe('read endpoints', () => {
+    test('listGitStashes rejects a malformed payload', async () => {
+      installPayloadFetch({ stashes: [{ ref: 'stash@{0}' }] });
+      await expect(listGitStashes('/repo-read')).rejects.toThrow();
+    });
+
+    test('listGitStashes returns validated stash entries', async () => {
+      installPayloadFetch({ stashes: [{ ref: 'stash@{0}', message: 'wip', relativeTime: '1 hour ago', hash: 'a'.repeat(40) }] });
+      const result = await listGitStashes('/repo-read');
+      expect(result.stashes).toHaveLength(1);
+    });
+
+    test('countGitStashFiles rejects a malformed payload', async () => {
+      installPayloadFetch({ counts: 'not-an-object' });
+      await expect(countGitStashFiles('/repo-read', ['stash@{0}'])).rejects.toThrow();
+    });
+
+    test('getGitUnpushedBranchCounts rejects a malformed payload', async () => {
+      installPayloadFetch({ counts: { feature: 'many' } });
+      await expect(getGitUnpushedBranchCounts('/repo-read', ['feature'])).rejects.toThrow();
+    });
+
+    test('getConflictDetails rejects a malformed payload', async () => {
+      installPayloadFetch({ statusPorcelain: 'UU a.ts', unmergedFiles: ['a.ts'] });
+      await expect(getConflictDetails('/repo-read')).rejects.toThrow();
+    });
+
+    test('getConflictDetails returns validated details without dead fields', async () => {
+      installPayloadFetch({
+        statusPorcelain: 'UU a.ts', unmergedFiles: ['a.ts'], diff: 'diff --git a/a.ts b/a.ts',
+        headInfo: 'MERGE_HEAD: abc', operation: 'merge',
+      });
+      const result = await getConflictDetails('/repo-read');
+      expect(result.operation).toBe('merge');
+      expect('original' in result).toBe(false);
+    });
+
+    test('getCommitFileDiff rejects a malformed payload', async () => {
+      installPayloadFetch({ original: 'before', modified: 'after' });
+      await expect(getCommitFileDiff('/repo-read', 'a'.repeat(40), 'a.ts', false)).rejects.toThrow();
+    });
+
+    test('validateWorktreeDirectory rejects a malformed payload', async () => {
+      installPayloadFetch({ valid: true, insideWorktreeRoot: true });
+      await expect(validateWorktreeDirectory('/repo-read', '/repo-read/root')).rejects.toThrow();
+    });
+
+    test('canonicalizeWorktreeState rejects a malformed payload', async () => {
+      installPayloadFetch({ worktreeRoot: null, cwd: null, branch: 'main' });
+      await expect(canonicalizeWorktreeState('/repo-read')).rejects.toThrow();
+    });
+
+    test('canonicalizeWorktreeState returns the validated canonical state', async () => {
+      installPayloadFetch({
+        worktreeRoot: null, cwd: null, branch: 'main', headState: 'branch',
+        worktreeStatus: 'ready', legacy: false, degraded: false, attentionReason: null,
+      });
+      const result = await canonicalizeWorktreeState('/repo-read');
+      expect(result.headState).toBe('branch');
+    });
+  });
+
+  describe('decideCheckoutTrust', () => {
+    const digest = 'a'.repeat(43);
+    test('parses the skip branch as a trust decision', async () => {
+      installPayloadFetch({ state: 'skipped', digest });
+      const result = await decideCheckoutTrust('/repo-trust', digest, 'skip');
+      expect(result).toEqual({ state: 'skipped', digest });
+    });
+
+    test('parses the run branch as a network operation snapshot', async () => {
+      const snapshot = networkOperation('running', 'push');
+      installPayloadFetch(snapshot);
+      const result = await decideCheckoutTrust('/repo-trust', digest, 'run');
+      expect(result.state).toBe('running');
+    });
+
+    test('rejects a payload matching neither branch', async () => {
+      installPayloadFetch({ state: 'mystery' });
+      await expect(decideCheckoutTrust('/repo-trust', digest, 'run')).rejects.toThrow();
+    });
   });
 });

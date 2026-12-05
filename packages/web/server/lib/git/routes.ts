@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import {
   HostGitBranchListSchema,
+  HostGitBranchMutationResultSchema,
+  HostGitCommitResultSchema,
+  HostGitSequencerResultSchema,
+  HostGitStashPushResultSchema,
+  HostGitStashRefResultSchema,
   HostGitStatusSchema,
+  HostGitSuccessResultSchema,
   HostGitWorktreeListSchema,
 } from '@ohpichamber/agent-contract';
 import type { HostGitWorktreeArchiveSessionBinding } from '@ohpichamber/agent-contract';
@@ -897,7 +903,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       await lib.revertFile(query.directory, body.path, { scope: body.scope });
-      res.json({ success: true });
+      sendValidatedJson(res, HostGitSuccessResultSchema, { success: true },
+        'Git revert result violates the wire contract', 'The file could not be reverted.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to revert git file', 'The file could not be reverted.', error, query.directory);
     }
@@ -915,7 +922,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       await lib.stageFiles(query.directory, readStagePaths(body));
-      res.json({ success: true });
+      sendValidatedJson(res, HostGitSuccessResultSchema, { success: true },
+        'Git stage result violates the wire contract', 'The files could not be staged.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to stage git file', 'The files could not be staged.', error, query.directory);
     }
@@ -928,7 +936,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       await lib.unstageFiles(query.directory, readStagePaths(body));
-      res.json({ success: true });
+      sendValidatedJson(res, HostGitSuccessResultSchema, { success: true },
+        'Git unstage result violates the wire contract', 'The files could not be unstaged.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to unstage git file', 'The files could not be unstaged.', error, query.directory);
     }
@@ -941,7 +950,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       await lib.applyHunk(query.directory, body.path, { patch: body.patch, action: body.action });
-      res.json({ success: true });
+      sendValidatedJson(res, HostGitSuccessResultSchema, { success: true },
+        'Git apply-hunk result violates the wire contract', 'The hunk could not be applied.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to apply git hunk', 'The hunk could not be applied.', error, query.directory);
     }
@@ -975,7 +985,8 @@ export function registerGitRoutes(app: Application, {
     const body = parseBody(z.looseObject({}), req, res);
     if (!body) return;
     try {
-      res.json(await lib.stashPush(query.directory, body));
+      sendValidatedJson(res, HostGitStashPushResultSchema, await lib.stashPush(query.directory, body),
+        'Git stash push result violates the wire contract', 'The changes could not be stashed.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to stash changes', 'The changes could not be stashed.', error, query.directory);
     }
@@ -987,7 +998,8 @@ export function registerGitRoutes(app: Application, {
     const body = parseBody(z.looseObject({}), req, res);
     if (!body) return;
     try {
-      res.json(await lib.stashApply(query.directory, body));
+      sendValidatedJson(res, HostGitStashRefResultSchema, await lib.stashApply(query.directory, body),
+        'Git stash apply result violates the wire contract', 'The stash could not be applied.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to apply stash', 'The stash could not be applied.', error, query.directory);
     }
@@ -999,7 +1011,8 @@ export function registerGitRoutes(app: Application, {
     const body = parseBody(z.looseObject({}), req, res);
     if (!body) return;
     try {
-      res.json(await lib.stashPop(query.directory, body));
+      sendValidatedJson(res, HostGitStashRefResultSchema, await lib.stashPop(query.directory, body),
+        'Git stash pop result violates the wire contract', 'The stash could not be popped.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to pop stash', 'The stash could not be popped.', error, query.directory);
     }
@@ -1011,7 +1024,8 @@ export function registerGitRoutes(app: Application, {
     const body = parseBody(z.looseObject({}), req, res);
     if (!body) return;
     try {
-      res.json(await lib.stashDrop(query.directory, body));
+      sendValidatedJson(res, HostGitStashRefResultSchema, await lib.stashDrop(query.directory, body),
+        'Git stash drop result violates the wire contract', 'The stash could not be dropped.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to drop stash', 'The stash could not be dropped.', error, query.directory);
     }
@@ -1078,7 +1092,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       const result = await lib.rebase(query.directory, body.onto === undefined ? {} : { onto: body.onto });
-      res.json(result);
+      sendValidatedJson(res, HostGitSequencerResultSchema, result,
+        'Git rebase result violates the wire contract', 'The rebase could not be completed.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to rebase', 'The rebase could not be completed.', error, query.directory);
     }
@@ -1089,7 +1104,8 @@ export function registerGitRoutes(app: Application, {
     if (!query) return;
     try {
       const result = await lib.abortRebase(query.directory);
-      res.json(result);
+      sendValidatedJson(res, HostGitSuccessResultSchema, result,
+        'Git rebase abort result violates the wire contract', 'The rebase could not be aborted.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to abort rebase', 'The rebase could not be aborted.', error, query.directory);
     }
@@ -1102,7 +1118,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       const result = await lib.merge(query.directory, body.branch === undefined ? {} : { branch: body.branch });
-      res.json(result);
+      sendValidatedJson(res, HostGitSequencerResultSchema, result,
+        'Git merge result violates the wire contract', 'The merge could not be completed.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to merge', 'The merge could not be completed.', error, query.directory);
     }
@@ -1113,7 +1130,8 @@ export function registerGitRoutes(app: Application, {
     if (!query) return;
     try {
       const result = await lib.abortMerge(query.directory);
-      res.json(result);
+      sendValidatedJson(res, HostGitSuccessResultSchema, result,
+        'Git merge abort result violates the wire contract', 'The merge could not be aborted.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to abort merge', 'The merge could not be aborted.', error, query.directory);
     }
@@ -1124,7 +1142,8 @@ export function registerGitRoutes(app: Application, {
     if (!query) return;
     try {
       const result = await lib.continueRebase(query.directory);
-      res.json(result);
+      sendValidatedJson(res, HostGitSequencerResultSchema, result,
+        'Git rebase continue result violates the wire contract', 'The rebase could not be continued.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to continue rebase', 'The rebase could not be continued.', error, query.directory);
     }
@@ -1135,7 +1154,8 @@ export function registerGitRoutes(app: Application, {
     if (!query) return;
     try {
       const result = await lib.continueMerge(query.directory);
-      res.json(result);
+      sendValidatedJson(res, HostGitSequencerResultSchema, result,
+        'Git merge continue result violates the wire contract', 'The merge could not be continued.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to continue merge', 'The merge could not be continued.', error, query.directory);
     }
@@ -1167,7 +1187,8 @@ export function registerGitRoutes(app: Application, {
         notes: body.notes,
         notesMessage: body.message,
       });
-      res.json(result);
+      sendValidatedJson(res, HostGitCommitResultSchema, result,
+        'Git commit result violates the wire contract', 'The commit could not be created.', query.directory);
     } catch (error) {
       const errorInfo = errorFields(error);
       if (errorInfo?.code === 'COMMIT_EXTRAS_FAILED') {
@@ -1214,7 +1235,8 @@ export function registerGitRoutes(app: Application, {
     const { createBranch } = lib;
     try {
       const result = await createBranch(query.directory, body.name, body.startPoint === undefined ? {} : { startPoint: body.startPoint });
-      res.json(result);
+      sendValidatedJson(res, HostGitBranchMutationResultSchema, result,
+        'Git create branch result violates the wire contract', 'The branch could not be created.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to create branch', 'The branch could not be created.', error, query.directory);
     }
@@ -1227,7 +1249,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       const result = await lib.deleteBranch(query.directory, body.branch, { force: body.force });
-      res.json(result);
+      sendValidatedJson(res, HostGitSuccessResultSchema, result,
+        'Git delete branch result violates the wire contract', 'The branch could not be deleted.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to delete branch', 'The branch could not be deleted.', error, query.directory);
     }
@@ -1240,7 +1263,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       const result = await lib.renameBranch(query.directory, body.oldName, body.newName);
-      res.json(result);
+      sendValidatedJson(res, HostGitBranchMutationResultSchema, result,
+        'Git rename branch result violates the wire contract', 'The branch could not be renamed.', query.directory);
     } catch (error) {
       if (errorFields(error)?.statusCode === 409) {
         return problem(res, 409, 'CONFLICT', 'The branch could not be renamed.');
@@ -1255,7 +1279,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       const result = await lib.checkoutBranch(query.directory, body.branch);
-      res.json(result);
+      sendValidatedJson(res, HostGitBranchMutationResultSchema, result,
+        'Git checkout branch result violates the wire contract', 'The branch could not be checked out.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to checkout branch', 'The branch could not be checked out.', error, query.directory);
     }
@@ -1268,7 +1293,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       const result = await lib.checkoutCommit(query.directory, body.hash);
-      res.json(result);
+      sendValidatedJson(res, HostGitSuccessResultSchema, result,
+        'Git checkout commit result violates the wire contract', 'The commit could not be checked out.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to checkout commit', 'The commit could not be checked out.', error, query.directory);
     }
@@ -1281,7 +1307,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       const result = await lib.cherryPick(query.directory, body.hash);
-      res.json(result);
+      sendValidatedJson(res, HostGitSequencerResultSchema, result,
+        'Git cherry-pick result violates the wire contract', 'The commit could not be cherry-picked.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to cherry-pick', 'The commit could not be cherry-picked.', error, query.directory);
     }
@@ -1294,7 +1321,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       const result = await lib.revertCommit(query.directory, body.hash);
-      res.json(result);
+      sendValidatedJson(res, HostGitSequencerResultSchema, result,
+        'Git revert commit result violates the wire contract', 'The commit could not be reverted.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to revert commit', 'The commit could not be reverted.', error, query.directory);
     }
@@ -1307,7 +1335,8 @@ export function registerGitRoutes(app: Application, {
     if (!body) return;
     try {
       const result = await lib.resetToCommit(query.directory, body.hash, body.mode, body.force === true);
-      res.json(result);
+      sendValidatedJson(res, HostGitSuccessResultSchema, result,
+        'Git reset to commit result violates the wire contract', 'The reset could not be completed.', query.directory);
     } catch (error) {
       failOperation(res, 'Failed to reset to commit', 'The reset could not be completed.', error, query.directory);
     }

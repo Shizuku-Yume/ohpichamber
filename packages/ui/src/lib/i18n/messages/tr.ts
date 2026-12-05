@@ -1323,6 +1323,7 @@ export const dict = {
   "gitView.toast.rebaseAborted": "Rebase iptal edildi",
   "gitView.toast.rebaseConflictsDetected": "Rebase çakışmaları tespit edildi",
   "gitView.toast.rebaseStepCompleted": "Rebase adımı tamamlandı",
+  "gitView.toast.rebaseParentRecordUnreadable": "Rebase devam etti, ancak üst dal kaydı okunamadı — dal izleme bilgileri eksik olabilir.",
   "gitView.toast.rebasedOntoBranch": "{currentBranch}, {branch} üzerine rebase edildi",
   "gitView.toast.refreshRepositoryFailed": "Depo yenilenemedi",
   "gitView.toast.remoteNameRequired": "Uzak depo adı gerekli",

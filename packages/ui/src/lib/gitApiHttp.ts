@@ -86,6 +86,7 @@ import { runtimeFetch } from './runtime-fetch';
 import { getRuntimeUrlResolver } from './runtime-url';
 import { getRuntimeKey } from './runtime-switch';
 import { notifyGitStatusInvalidated, subscribeGitStatusInvalidations } from './gitStatusInvalidation';
+import { completeGitStatusMutation } from './gitResponseContract';
 import { notifyGitPush } from './gitPushEvents';
 import { gitSubmoduleStateSchema, pathDiffResponseError } from './api/git-path-diff';
 export { getGitFileDiff } from './api/git-file-diff';
@@ -458,26 +459,11 @@ const invalidateGitStatusCache = (directory: string): void => {
   notifyGitStatusInvalidated(directory);
 };
 
-export class GitHostResponseContractError extends Error {
-  constructor(cause: z.ZodError) {
-    super('The host git response did not match the expected contract.', { cause });
-    this.name = 'GitHostResponseContractError';
-  }
-}
-
-const completeStatusMutation = async <Output>(
+const completeStatusMutation = <Output>(
   directory: string,
   response: Response,
   schema: z.ZodType<Output>,
-): Promise<Output> => {
-  const payload = await response.json();
-  invalidateGitStatusCache(directory);
-  try {
-    return schema.parse(payload);
-  } catch (error) {
-    throw error instanceof z.ZodError ? new GitHostResponseContractError(error) : error;
-  }
-};
+): Promise<Output> => completeGitStatusMutation(directory, response, schema, invalidateGitStatusCache);
 /** The commit exists; at least one requested extra did not apply. */
 export class GitCommitExtrasError extends Error {
   readonly result: GitCommitExtrasFailure;

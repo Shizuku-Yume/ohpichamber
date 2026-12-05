@@ -1,5 +1,4 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import type { WorktreeProjectContext } from './service-contracts.js';
 import { createProjectIdFromPath } from '../projects/project-id.js';
@@ -8,24 +7,9 @@ import { errorField, readProjectWorktreeDirectory, runGitCommand, runGitCommandO
 import { normalizeDirectoryPath } from './mutation-queue.js';
 import { normalizeGitOutputPath } from './output-path.js';
 import { resolveWorktreeDirectory } from './worktree-directory.js';
+import { getOhPiChamberDataPath } from './data-path.js';
 
 const fsp = fs.promises;
-
-export const getOhPiChamberDataPath = () => (
-  process.env.OHPICHAMBER_DATA_DIR
-    ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
-    : path.join(os.homedir(), '.config', 'ohpichamber')
-);
-
-export const checkPathExists = async (targetPath: string) => {
-  try {
-    await fsp.stat(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 
 
 const ensureRepositoryRootCommitId = async (primaryWorktree: string) => {

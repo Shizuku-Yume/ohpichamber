@@ -130,7 +130,9 @@ export async function listUntrackedPaths(directory: string) {
     '--others',
     '--exclude-standard',
   ]);
-  if (!result.success) return [];
+  if (!result.success) {
+    throw new Error(result.message || 'Failed to list untracked files');
+  }
   return String(result.stdout || '')
     .split('\n')
     .map((line) => line.trim())

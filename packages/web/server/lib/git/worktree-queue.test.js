@@ -124,25 +124,34 @@ const useCommitAndWriteStallingGit = (writeCommand, writeToken) => {
 };
 
 // The write launched while the queued commit observably sat inside its
-// critical section. Once the commit has fully settled, a serialized write is
-// only just leaving the mutation queue, so its git work cannot have started:
-// `writeArmed` is categorically absent. On unfixed code the write overlapped
-// the commit and armed long before this point — the exact defect these tests
-// pin. `write-hold` then keeps the write's git process open so the write
-// cannot settle before the test inspects final state ordering.
+// critical section. A serialized write cannot arm while the commit is still
+// inside the mutation queue, so `writeArmed` observed before the commit is
+// released is categorically absent on fixed code. On unfixed code the write
+// overlapped the commit and armed while it was still open — the exact defect
+// these tests pin. `write-hold` then keeps the write's git process open so
+// the write cannot settle before the test inspects final state ordering.
 const expectSerializedBehindCommit = async (commitPromise, writePromise, order, gates) => {
-  // The write launched while the commit observably sat inside its critical
-  // section. An unqueued write proceeds in parallel and reaches its own git
-  // mutation while the commit is still held, arming `writeArmed` long before
-  // the poll times out; a serialized write cannot arm at all until the commit
-  // leaves the mutation queue, so the poll running empty is the proof of
-  // serialization. Only then is the commit released.
-  const overlappedWhileCommitHeld = await waitForCondition(() => fs.existsSync(gates.writeArmed), 5_000);
+  // The positive barrier is observed while the commit is still held open,
+  // not after it settles and not a fixed empty poll. The write launched while
+  // the commit observably sat inside its critical section, so an unqueued
+  // write overlaps it and arms within milliseconds — the short poll only
+  // bounds how long that overlap takes to surface and never gates the
+  // passing path. At this point the commit is still inside the mutation
+  // queue, so a serialized write cannot have armed: `writeArmed` is
+  // categorically absent. Capturing the state here — before any release — is
+  // what makes it a categorical barrier rather than a timing margin: how fast
+  // the write starts once the commit settles cannot affect a state observed
+  // while the commit was still open. The commit is then released and its
+  // settlement awaited, which is itself positive proof the queue drained in
+  // order before the write completed.
+  const overlappedWhileCommitHeld = await waitForCondition(() => fs.existsSync(gates.writeArmed), 300);
+  const armedWhileCommitHeld = fs.existsSync(gates.writeArmed);
   gates.releaseCommit();
-  gates.releaseWrite();
   const committed = await commitPromise;
   expect(committed.status).toBe('fulfilled');
+  expect(armedWhileCommitHeld).toBe(false);
   expect(overlappedWhileCommitHeld).toBe(false);
+  gates.releaseWrite();
   const outcome = await writePromise;
   expect(order).toEqual(['commit', 'write']);
   return outcome;

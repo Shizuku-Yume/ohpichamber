@@ -37,13 +37,24 @@ export async function getRemoteUrl(directory: string, remoteName = 'origin') {
   }
 }
 
+const readConfigValue = async (directory: string, scope: 'local' | 'global', key: string) => {
+  const result = await runGitCommand(directory, ['config', `--${scope}`, '--get', '--null', key]);
+  if (result.success) {
+    const value = result.stdout.endsWith('\0') ? result.stdout.slice(0, -1) : result.stdout;
+    return value || null;
+  }
+  if (result.exitCode === 1) {
+    return null;
+  }
+  throw new Error(result.message || `Failed to read git config ${key}`);
+};
+
 export async function getCurrentIdentity(directory: string) {
-  const git = await createGit(directory);
+  const directoryPath = normalizeDirectoryPath(directory);
   const localOrGlobal = async (key: string) => {
-    const local = await git.getConfig(key, 'local').catch(() => null);
-    if (local?.value) return local.value;
-    const global = await git.getConfig(key, 'global').catch(() => null);
-    return global?.value || null;
+    const local = await readConfigValue(directoryPath, 'local', key);
+    if (local) return local;
+    return readConfigValue(directoryPath, 'global', key);
   };
 
   try {
@@ -55,23 +66,21 @@ export async function getCurrentIdentity(directory: string) {
     return { userName, userEmail, sshCommand };
   } catch (error) {
     console.error('Failed to get current Git identity:', error);
-    return {
-      userName: null,
-      userEmail: null,
-      sshCommand: null
-    };
+    throw error;
   }
 }
 
 export async function hasLocalIdentity(directory: string) {
-  const git = await createGit(directory);
-
+  const directoryPath = normalizeDirectoryPath(directory);
   try {
-    const localUserName = await git.getConfig('user.name', 'local').catch(() => null);
-    const localUserEmail = await git.getConfig('user.email', 'local').catch(() => null);
-    return Boolean(localUserName?.value?.trim() && localUserEmail?.value?.trim());
-  } catch {
-    return false;
+    const [localUserName, localUserEmail] = await Promise.all([
+      readConfigValue(directoryPath, 'local', 'user.name'),
+      readConfigValue(directoryPath, 'local', 'user.email'),
+    ]);
+    return Boolean(localUserName?.trim() && localUserEmail?.trim());
+  } catch (error) {
+    console.error('Failed to check local Git identity:', error);
+    throw error;
   }
 }
 

@@ -5289,19 +5289,28 @@ describe('pull integration serialization and conflict classification', () => {
         (value) => ({ status: 'fulfilled', value }),
         (error) => ({ status: 'rejected', error }),
       );
-      // Unqueued, the commit reaches its first index-writing git command while
-      // the rebase is still stalled — the overlap is proven as soon as
-      // `writeEntered` exists, so the rebase is released at that exact moment.
-      // Queued behind the pull's integration, the commit cannot start git work
-      // at all; the bounded poll simply expires before the release.
-      await pollCondition(() => fsSync.existsSync(wrappers.writeEntered), { timeout: 500 });
+      // Unqueued, the commit reaches its first index-writing git command
+      // while the rebase is still stalled — the overlap is proven as soon as
+      // `writeEntered` exists. Queued behind the pull's integration, the
+      // commit cannot start git work at all, so the short poll only bounds
+      // how long an unqueued overlap takes to surface; it never gates the
+      // passing path.
+      await pollCondition(() => fsSync.existsSync(wrappers.writeEntered), { timeout: 300 });
+      // The positive barrier is observed before the rebase is released, not
+      // after it settles. At this point the rebase is still inside the
+      // mutation queue holding the repository, so a serialized commit cannot
+      // have entered its first index-writing git command: `writeEntered` is
+      // categorically absent. An unqueued commit overlapped the stalled
+      // rebase and armed within milliseconds of its launch, surfacing in the
+      // poll above. Capturing the state here — before any release — is what
+      // makes the assertion a categorical barrier rather than a spawn-timing
+      // margin: nothing about how fast the commit starts after the rebase
+      // settles can affect a state observed while the rebase was still open.
+      const enteredWhileRebaseHeld = fsSync.existsSync(wrappers.writeEntered);
       wrappers.releaseRebase();
       const result = await executing;
       expect(result, JSON.stringify(result)).toMatchObject({ state: 'succeeded' });
-      // A serialized commit is only just leaving the mutation queue here, so
-      // its index-writing git work cannot have started while the pull held the
-      // repository. Unqueued, it armed long before the rebase settled.
-      expect(fsSync.existsSync(wrappers.writeEntered)).toBe(false);
+      expect(enteredWhileRebaseHeld).toBe(false);
       wrappers.releaseWrite();
       const outcome = await racing;
       expect(outcome.status, outcome.status === 'rejected' ? String(outcome.error) : '').toBe('fulfilled');

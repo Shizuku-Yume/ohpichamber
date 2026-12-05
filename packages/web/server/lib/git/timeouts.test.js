@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { createWorktree } from './worktree-create.js';
 import { continueRebase, rebase } from './sequencer.js';
-import { getRemotes } from './branches.js';
+import { getBranches } from './branches.js';
 import { initializeRepository } from './repository-probe.js';
 
 const tempDirs = [];
@@ -110,11 +110,11 @@ describePosix('git command deadlines', () => {
   }, 8_000);
 
   it('stops a stalled simple-git read at the default stall deadline', async () => {
-    useHangingGit('remote');
+    useHangingGit('branch');
     vi.stubEnv('OHPICHAMBER_GIT_STALL_TIMEOUT_MS', '200');
 
     const repository = createRepository();
-    const outcome = await getRemotes(repository).then(() => 'completed', (error) => error);
+    const outcome = await getBranches(repository).then(() => 'completed', (error) => error);
     expect(outcome).toBeInstanceOf(Error);
   }, 8_000);
 

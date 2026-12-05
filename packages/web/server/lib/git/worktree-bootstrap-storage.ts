@@ -17,7 +17,7 @@ const ERROR_CODES = new Set([
   'REMOTE_CHANGED', 'AUTHENTICATION_REQUIRED', 'AUTHENTICATION_FAILED', 'TRANSPORT_FAILED',
   'CONFLICT', 'CANCELLED', 'TIMEOUT', 'OUTCOME_UNKNOWN', 'RUNTIME_UNSUPPORTED', 'UNKNOWN',
   'GIT_LFS_CLIENT_MISSING', 'PATH_LENGTH_LIMIT', 'CHECKOUT_TOO_LARGE',
-  'BRANCH_NAME_CONFLICT', 'SUBMODULE_SOURCE_LOCAL', 'LFS_SOURCE_LOCAL',
+  'BRANCH_NAME_CONFLICT', 'SUBMODULE_SOURCE_LOCAL', 'LFS_SOURCE_LOCAL', 'UPSTREAM_CONFIGURATION_FAILED',
 ]);
 const HYDRATION_STATUSES = new Set([
   'succeeded', 'authorization-required', 'invalid', 'client-missing', 'failed', 'cancelled', 'not-needed',
@@ -43,6 +43,7 @@ const SAFE_ERROR_MESSAGES: Readonly<Record<PropertyKey, string>> = Object.freeze
   CHECKOUT_TOO_LARGE: 'Worktree checkout has too many files to inspect',
   PATH_LENGTH_LIMIT: 'Git reported "File name too long". The worktree checkout path exceeds this system\'s path-length limit. Enable OS long paths or use a shorter repository path.',
   BRANCH_NAME_CONFLICT: 'Git could not create the worktree branch: its name clashes with an existing branch (the same name, or one nested inside the other). Rename the branch and create the worktree again.',
+  UPSTREAM_CONFIGURATION_FAILED: 'Worktree upstream tracking could not be configured. The checkout is usable; set the upstream branch manually or inspect the server log.',
   SUBMODULE_SOURCE_LOCAL: 'Submodules weren\'t fetched: OhPiChamber fetches them only through a network remote, and this worktree has none to use. The repository\'s remote is a folder on this computer, it has no remote, or its branch tracks none. Work in the repository folder itself, or start the worktree from a branch whose upstream is a network remote.',
   LFS_SOURCE_LOCAL: 'Git LFS files weren\'t fetched: OhPiChamber fetches them only through a network remote, and this worktree has none to use. The repository\'s remote is a folder on this computer, it has no remote, or its branch tracks none. Work in the repository folder itself, or start the worktree from a branch whose upstream is a network remote.',
 });
@@ -56,7 +57,7 @@ const KNOWN_FAILURE_CODES = new Map<string, string>([
   ['SOURCE_CONTROL_BINDING_STALE', 'STALE_BINDING'],
   ['SOURCE_CONTROL_BINDING_REPOSITORY_MISMATCH', 'STALE_REPOSITORY'],
   ['SOURCE_CONTROL_BINDING_CONTEXT_MISMATCH', 'STALE_CONFIG'],
-  ...['BRANCH_NAME_CONFLICT', 'STALE_BINDING', 'STALE_REPOSITORY', 'STALE_CONFIG', 'REMOTE_CHANGED', 'TIMEOUT', 'CANCELLED', 'RUNTIME_UNSUPPORTED', 'OUTCOME_UNKNOWN']
+  ...['BRANCH_NAME_CONFLICT', 'STALE_BINDING', 'STALE_REPOSITORY', 'STALE_CONFIG', 'REMOTE_CHANGED', 'TIMEOUT', 'CANCELLED', 'RUNTIME_UNSUPPORTED', 'OUTCOME_UNKNOWN', 'UPSTREAM_CONFIGURATION_FAILED']
     .map((code): [string, string] => [code, code]),
 ]);
 

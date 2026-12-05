@@ -7,7 +7,8 @@ import { isInsideOrSameDirectory, toGitPath, withGitRepositoryMutationQueue } fr
 import { WORKTREE_BOOTSTRAP_FAILED, cancelWorktreeSetup, clearWorktreeBootstrapState, waitForActiveWorktreeBootstrap, worktreeBootstrapState } from './worktree-bootstrap-state.js';
 import { listWorktreeEntries, worktreeRegistry } from './worktree-registry-server.js';
 import { directoryReachability } from '../directory-reachability/index.js';
-import { checkPathExists, resolveWorktreeProjectContext } from './worktree-project.js';
+import { checkPathExists } from './path-exists.js';
+import { resolveWorktreeProjectContext } from './worktree-project.js';
 import { isBranchKeptOnWorktreeRemoval } from './worktree-naming.js';
 import { readWorktreeCreatedByCommand, removeCreateCommandLink, runWorktreeStartCommand, shownCommandFailure } from './worktree-start-command.js';
 import { disposeWorktreeInstanceBestEffort } from './worktree-bootstrap-status.js';

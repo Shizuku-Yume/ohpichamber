@@ -59,7 +59,7 @@ export type FailOperation = <Cause>(res: Response, logLabel: string, detail: str
 export type SendValidatedJson = <Payload>(res: Response, schema: z.ZodType, payload: Payload, logLabel: string, detail: string, directory?: string, statusCode?: number) => Response | undefined;
 export type SendNetworkOperationError = <Cause>(req: Request, res: Response, error: Cause) => Response;
 
-export const createLogRedacted = (errorRedactionSecrets: readonly string[]): LogRedacted => {
+export const createLogRedacted = (errorRedactionSecrets: readonly (string | undefined)[]): LogRedacted => {
   const requestSecrets = (directory?: string) => directory
     ? [...errorRedactionSecrets, directory]
     : [...errorRedactionSecrets];
@@ -81,7 +81,7 @@ export const createSendValidatedJson = (failOperation: FailOperation): SendValid
   return res.status(statusCode).json(payload);
 };
 
-export const createSendNetworkOperationError = (errorRedactionSecrets: readonly string[]): SendNetworkOperationError => {
+export const createSendNetworkOperationError = (errorRedactionSecrets: readonly (string | undefined)[]): SendNetworkOperationError => {
   const NETWORK_ERROR_MESSAGES = {
     NOT_FOUND: 'Git network operation was not found',
     INVALID_REQUEST: 'Invalid Git network operation request',

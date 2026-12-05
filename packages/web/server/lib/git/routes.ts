@@ -15,7 +15,7 @@ import {
 import { registerGitRangeRoutes } from './range-routes.js';
 import { isPlainObject, isString, isNonNullObject } from '../shared/guards.js';
 import { parseBody, parseQuery, problem } from '../shared/http-problem.js';
-import { redactGitText } from './redaction.js';
+import { createGitRedactor, redactGitText } from './redaction.js';
 import { runAsUserAction } from '../environment/refresh-scope.js';
 import { isDiskPathRemoteUrl, redactRemoteUrl } from '../source-control/url-redaction.js';
 import { parsePublicGitIdentityProfile, toPublicGitIdentityProfile } from './identity-storage.js';

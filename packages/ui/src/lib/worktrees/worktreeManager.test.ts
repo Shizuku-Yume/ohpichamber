@@ -145,7 +145,6 @@ mock.module('@/lib/worktrees/worktreeBootstrap', () => ({
 
 type WorktreeStoreTestState = typeof sessionState & typeof attachmentState;
 const mergedWorktreeState = (): WorktreeStoreTestState => ({ ...sessionState, ...attachmentState });
-const attachmentKeys: ReadonlySet<string> = new Set(Object.keys(attachmentState));
 
 mock.module('@/sync/session-worktree-store', () => ({
   useSessionWorktreeStore: {

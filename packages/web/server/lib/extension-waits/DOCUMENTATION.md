@@ -35,6 +35,26 @@ Wired in `server/index.js` after `../pr-watch`, passed to `ohpichamber-control` 
 
 Visible state changes bump `revision` and broadcast `ohpichamber:extension-waits.updated` `{ revision, sessionID, waits[] }` on the control stream (`packages/ui/src/sync/extension-waits.ts`).
 
+## Error contract
+
+Every `/api/extension-waits` error response is `application/problem+json` in
+the shared Host problem shape (`../shared/http-problem.ts`): `{ type, title,
+status, detail, code, retryable }`. `respondError` reads the control-layer
+error's `statusCode` / `status` and `message` through `controlErrorFields` and
+answers with the same human sentence the failure carried, or the route's
+fallback sentence when the error has no usable message. An integer control
+status in the 400–599 range is passed through unchanged (the control layer
+uses `404` for a session that is gone and `409` when the wait capacity caps
+are full); anything else answers `500`.
+
+The status picks the problem `code`: `400 INVALID_REQUEST`, `403 FORBIDDEN`,
+`404 NOT_FOUND`, `409 CONFLICT`, `413 PAYLOAD_TOO_LARGE`,
+`415 UNSUPPORTED_MEDIA_TYPE`, `422 UNPROCESSABLE_CONTENT`,
+`503 SERVICE_UNAVAILABLE` (an unreachable extension service or an unreadable
+extension catalog); other 5xx statuses answer `OPERATION_FAILED` with
+`title: 'Host operation failed'` (`retryable: true`), and any other 4xx falls
+back to `INVALID_REQUEST`.
+
 ## Runtime parity and decisions
 
 - **Host-driven polling:** Keeping wait state and timers on the Host lets extension services stay stateless across idle-stops (`../pr-watch` follows the same pattern; `wake` capability grants one-shot wake rights without `sessionControl` arbitrary-send access).

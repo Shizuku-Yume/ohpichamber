@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { publicNotificationsSchema } from '@/lib/guests/parse';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { readHostProblem } from '@/lib/hostProblem';
 
 
 const accountSchema = z.object({
@@ -27,11 +28,6 @@ const channelSchema = z.object({
 });
 
 const listSchema = z.object({ channels: z.array(z.unknown()) });
-
-const failureSchema = z.object({
-  error: z.string().min(1),
-  code: z.string().min(1).max(64).optional(),
-});
 
 type NotificationChannelAccount = z.infer<typeof channelAccountSchema>;
 export type NotificationChannel = z.infer<typeof channelSchema>;
@@ -92,10 +88,10 @@ const KNOWN_FAILURES = ['CHANNEL_UNKNOWN', 'TOKEN_REQUIRED', 'USERNAME_REQUIRED'
 const knownFailureSchema = z.enum(KNOWN_FAILURES);
 
 const readFailure = async (response: Response): Promise<ConnectChannelResult> => {
-  const parsed = failureSchema.safeParse(await response.json().catch(() => null));
-  if (!parsed.success) return { ok: false, code: 'failed', message: null };
-  const known = knownFailureSchema.safeParse(parsed.data.code);
-  return { ok: false, code: known.success ? known.data : 'failed', message: parsed.data.error };
+  const problem = await readHostProblem(response);
+  if (!problem) return { ok: false, code: 'failed', message: null };
+  const known = knownFailureSchema.safeParse(problem.details?.reason);
+  return { ok: false, code: known.success ? known.data : 'failed', message: problem.detail };
 };
 
 export const connectNotificationChannel = async (providerId: string, input: ConnectChannelInput): Promise<ConnectChannelResult> => {

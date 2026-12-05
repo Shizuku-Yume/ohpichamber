@@ -39,11 +39,21 @@ describe('public tunnel password requirement', () => {
     let body;
     const response = {
       status(code) { status = code; return this; },
+      header() { return this; },
+      type() { return this; },
       json(payload) { body = payload; return this; },
     };
     await routes.get('POST /api/ohpichamber/tunnel/start')({ body: {} }, response);
     expect(status).toBe(403);
-    expect(body.code).toBe('ui_password_required');
+    expect(body).toEqual({
+      type: 'urn:ohpichamber:problem:FORBIDDEN',
+      title: 'Host request failed',
+      status: 403,
+      detail: 'A UI password is required before starting a public tunnel. Restart OhPiChamber with --ui-password.',
+      code: 'FORBIDDEN',
+      retryable: false,
+      details: { reason: 'ui_password_required' },
+    });
     expect(getStarts()).toBe(0);
   });
 
@@ -132,6 +142,8 @@ describe('tunnel status managed token presence', () => {
     let body;
     await routes.get('GET /api/ohpichamber/tunnel/status')({}, {
       status(code) { status = code; return this; },
+      header() { return this; },
+      type() { return this; },
       json(payload) { body = payload; return this; },
     });
     return { status, body };
@@ -160,6 +172,13 @@ describe('tunnel status managed token presence', () => {
   it('does not turn a settings read failure into an empty status', async () => {
     const { status, body } = await statusResponse({ readSettingsError: new Error('unreadable settings') });
     expect(status).toBe(500);
-    expect(body).toEqual({ error: 'Failed to get tunnel status' });
+    expect(body).toEqual({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 500,
+      detail: 'Failed to get tunnel status',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+    });
   });
 });

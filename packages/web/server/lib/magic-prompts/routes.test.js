@@ -165,7 +165,10 @@ describe('magic prompt routes', () => {
       await writeShared(repo, '{ broken');
 
       const read = await request(app).get(`/api/magic-prompts?${new URLSearchParams({ sessionDirectory: repo })}`).expect(409);
-      expect(read.body.code).toBe('project_prompts_invalid');
+      expect(read.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(read.body.code).toBe('CONFLICT');
+      expect(read.body.details).toEqual({ reason: 'project_prompts_invalid' });
+      expect(read.body.detail).toMatch(/cannot be read/);
       // Settings still shows the readable global scope beside the broken one.
       const view = await request(app).get('/api/magic-prompts?projectId=repo').expect(200);
       expect(view.body.scopes.project.status).toBe('invalid');
@@ -178,7 +181,8 @@ describe('magic prompt routes', () => {
       await fsPromises.rm(sharedPathOf(repo));
       await fsPromises.writeFile(globalPath, '{ broken');
       const globalRead = await request(app).get(`/api/magic-prompts?${new URLSearchParams({ sessionDirectory: path.join(tempRoot, 'elsewhere') })}`).expect(409);
-      expect(globalRead.body.code).toBe('global_prompts_invalid');
+      expect(globalRead.body.code).toBe('CONFLICT');
+      expect(globalRead.body.details).toEqual({ reason: 'global_prompts_invalid' });
       await request(app).put('/api/magic-prompts/plan.todo.visible').send({ text: 'X' }).expect(409);
       expect(await fsPromises.readFile(globalPath, 'utf8')).toBe('{ broken');
     });

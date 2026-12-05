@@ -8,6 +8,8 @@ import type { ProviderReadContext } from '../source-control/provider-contract.js
 import type { WalkthroughSource } from './contracts.js';
 import type { ModelJson } from './schema.js';
 import { isString } from '../shared/guards.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
+import { JsonValueSchema, type JsonObject } from '@ohpichamber/agent-contract';
 
 interface ReadContextInput {
   repositoryId?: unknown;
@@ -48,9 +50,6 @@ interface RouteFailure {
 type WalkthroughModule = typeof import('./index.js');
 type PullRequestModule = typeof import('./pull-request.js');
 
-interface WalkthroughErrorResponse extends Pick<RouteFailure, 'code' | 'model' | 'requiredChars' | 'availableChars'> {
-  error: RouteFailure['message'];
-}
 
 interface GenerationProgress {
   stage: ReturnType<WalkthroughModule['getGenerationStage']>;
@@ -127,14 +126,18 @@ export function registerWalkthroughRoutes(
     if (statusCode >= 500) {
       console.error(`${fallback}:`, cause);
     }
-    const body: WalkthroughErrorResponse = {
-      error: error?.message || fallback,
-    };
-    if (error?.code) body.code = error.code;
-    if (error?.model) body.model = error.model;
-    if (Number.isFinite(error?.requiredChars)) body.requiredChars = error?.requiredChars;
-    if (Number.isFinite(error?.availableChars)) body.availableChars = error?.availableChars;
-    res.status(statusCode).json(body);
+    const details: JsonObject = {};
+    if (isString(error?.code)) details.reason = error.code;
+    const model = JsonValueSchema.safeParse(error?.model);
+    if (error?.model && model.success) details.model = model.data;
+    const requiredChars = z.number().finite().safeParse(error?.requiredChars);
+    if (requiredChars.success) details.requiredChars = requiredChars.data;
+    const availableChars = z.number().finite().safeParse(error?.availableChars);
+    if (availableChars.success) details.availableChars = availableChars.data;
+    const detail = isString(error?.message) && error.message ? error.message : fallback;
+    const title: 'Host operation failed' | 'Host request failed' = statusCode >= 500 ? 'Host operation failed' : 'Host request failed';
+    if (Object.keys(details).length > 0) return problem(res, statusCode, problemCodeForStatus(statusCode), detail, { title, details });
+    return problem(res, statusCode, problemCodeForStatus(statusCode), detail, { title });
   };
 
   const readSource = (value: QueryValue | null | undefined): ModelJson => {
@@ -191,7 +194,7 @@ export function registerWalkthroughRoutes(
     try {
       const directory = isString(req.query.directory) ? req.query.directory : '';
       if (!directory) {
-        return res.status(400).json({ error: 'directory parameter is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'directory parameter is required');
       }
 
       const source = readSource(req.query.source);
@@ -221,9 +224,9 @@ export function registerWalkthroughRoutes(
     try {
       const query = new URL(req.originalUrl, 'http://localhost').searchParams;
       const directory = query.get('directory')?.trim() ?? '';
-      if (!directory) return res.status(400).json({ error: 'directory parameter is required' });
+      if (!directory) return problem(res, 400, 'INVALID_REQUEST', 'directory parameter is required');
       const source = parseSource(readSource(query.get('source')));
-      if (source.kind !== 'pr') return res.status(400).json({ error: 'A pull request source is required' });
+      if (source.kind !== 'pr') return problem(res, 400, 'INVALID_REQUEST', 'A pull request source is required');
       const readContext = await validatePullRequestContext(isPullRequestInput(source) ? source : undefined, Object.fromEntries(query), directory);
       const { getPullRequestDiff } = await getWalkthroughService();
       const { patch } = await getPullRequestDiff(readContext?.directory ?? directory, source.number, readContext, {
@@ -241,11 +244,11 @@ export function registerWalkthroughRoutes(
     try {
       const query = new URL(req.originalUrl, 'http://localhost').searchParams;
       const directory = query.get('directory')?.trim() ?? '';
-      if (!directory) return res.status(400).json({ error: 'directory parameter is required' });
+      if (!directory) return problem(res, 400, 'INVALID_REQUEST', 'directory parameter is required');
       const source = parseSource(readSource(query.get('source')));
-      if (source.kind !== 'pr') return res.status(400).json({ error: 'A pull request source is required' });
+      if (source.kind !== 'pr') return problem(res, 400, 'INVALID_REQUEST', 'A pull request source is required');
       const path = query.get('path')?.trim() ?? '';
-      if (!path) return res.status(400).json({ error: 'path parameter is required' });
+      if (!path) return problem(res, 400, 'INVALID_REQUEST', 'path parameter is required');
       const previousPath = query.get('previousPath')?.trim() || undefined;
       const status = query.get('status') ?? 'M';
       const readContext = await validatePullRequestContext(isPullRequestInput(source) ? source : undefined, Object.fromEntries(query), directory);
@@ -268,7 +271,7 @@ export function registerWalkthroughRoutes(
       const body = isWalkthroughBody(req.body) ? req.body : undefined;
       const { directory, source, force, model, providerID, modelID, language } = body ?? {};
       if (!directory || !isString(directory)) {
-        return res.status(400).json({ error: 'directory is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'directory is required');
       }
 
       const readContext = await validatePullRequestContext(isPullRequestInput(source) ? source : undefined, body, directory);
@@ -300,7 +303,7 @@ export function registerWalkthroughRoutes(
     try {
       const directory = isString(req.query.directory) ? req.query.directory : '';
       if (!directory) {
-        return res.status(400).json({ error: 'directory parameter is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'directory parameter is required');
       }
 
       const source = readSource(req.query.source);
@@ -319,7 +322,7 @@ export function registerWalkthroughRoutes(
     try {
       const { directory, source } = isWalkthroughBody(req.body) ? req.body : {};
       if (!directory || !isString(directory)) {
-        return res.status(400).json({ error: 'directory is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'directory is required');
       }
 
       const readContext = await validatePullRequestContext(isPullRequestInput(source) ? source : undefined, isWalkthroughBody(req.body) ? req.body : undefined, directory);

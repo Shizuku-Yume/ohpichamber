@@ -3,11 +3,12 @@ import { isRecord } from '../shared/guards.js';
 import { createMagicPromptOwnerResolver, createMagicPromptRuntime, createProjectMagicPromptRuntime } from './runtime.js';
 import type { JsonValue, MagicPromptOwnerDependencies, MagicPromptProject, ProjectMagicPromptDependencies } from './runtime.js';
 import { createMagicPromptService } from './service.js';
-import type { MagicPromptHttpResponse, MagicPromptQueryValue, MagicPromptRequest } from './service.js';
+import type { MagicPromptQueryValue, MagicPromptRequest } from './service.js';
 import type { Request, Response, Router } from '../shared/http-contracts.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 
 type HttpRequest = Request<unknown, { id: string }, Record<string, MagicPromptQueryValue | undefined>>;
-type HttpResponse = Response<MagicPromptHttpResponse['body']>;
+type HttpResponse = Response;
 type RouteHandler = (req: HttpRequest, res: HttpResponse) => Promise<HttpResponse>;
 type RouteApp = Pick<Router, 'get' | 'put' | 'delete'>;
 
@@ -54,8 +55,12 @@ export const registerMagicPromptRoutes = (app: RouteApp, dependencies: RouteDepe
   });
 
   const answer = (method: MagicPromptRequest['method'], withId: boolean): RouteHandler => async (req, res) => {
-    const { status, body } = await service.handle(requestOf(req, method, withId ? req.params.id : null));
-    return res.status(status).json(body);
+    const result = await service.handle(requestOf(req, method, withId ? req.params.id : null));
+    if (result.failure !== undefined) {
+      const details = result.failure.reason === undefined ? undefined : { reason: result.failure.reason };
+      return problem(res, result.failure.status, problemCodeForStatus(result.failure.status), result.failure.detail, details === undefined ? undefined : { details });
+    }
+    return res.status(result.status).json(result.body);
   };
 
   app.get('/api/magic-prompts', answer('GET', false));

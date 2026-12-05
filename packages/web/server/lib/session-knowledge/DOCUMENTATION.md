@@ -6,7 +6,7 @@ Memory and session-linking are not part of prompt knowledge: `buildKnowledgeText
 
 ## Ownership
 
-Knowledge resolution runs in the Host rather than the UI so non-UI prompt paths (scheduled tasks and dispatched sessions) receive pinned context, and delivery signatures live with session metadata across tab closes and compactions. The UI reads `/api/session-knowledge/summary` and writes pins via `POST /api/session-knowledge/pin`.
+Knowledge resolution runs in the Host rather than the UI so non-UI prompt paths (scheduled tasks and dispatched sessions) receive pinned context, and delivery signatures live with session metadata across tab closes and compactions. The UI reads `/api/session-knowledge/summary` and writes pins via `POST /api/session-knowledge/pin`. Pin writes fail in the Host problem shape (`application/problem+json`): 400 `INVALID_REQUEST` for a malformed body, 500 `OPERATION_FAILED` with the underlying message in `detail`.
 ## The contract
 
 `session.metadata.ohpichamber.project_context_pins` owns the note and plan ids

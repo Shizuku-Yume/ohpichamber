@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import type { NextFunction, Request, Response } from '../shared/http-contracts.js';
 import { rateLimitKey } from '../security/client-address.js';
 import { isString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 
 type ScopeRequest = Pick<Request, 'headers' | 'socket' | 'connection'> & Partial<Pick<Request, 'hostname'>>;
 
@@ -532,10 +533,8 @@ export const createTunnelAuth = () => {
     }
 
     clearTunnelSessionCookie(req, res);
-    res.status(401).json({
-      error: 'Tunnel authentication required',
-      locked: true,
-      tunnelLocked: true,
+    problem(res, 401, 'UNAUTHORIZED', 'Tunnel authentication required', {
+      details: { locked: true, tunnelLocked: true },
     });
   };
 

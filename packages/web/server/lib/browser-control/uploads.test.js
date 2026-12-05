@@ -38,7 +38,14 @@ describe('upload download route', () => {
     const empty = await request(app).get(`/api/browser-control/uploads/${ticket.token}/1`).expect(200);
     expect(empty.body.length).toBe(0);
     for (const suffix of ['other/0', `${ticket.token}/-1`, `${ticket.token}/1.5`, `${ticket.token}/2`]) {
-      await request(app).get(`/api/browser-control/uploads/${suffix}`).expect(404);
+      await request(app).get(`/api/browser-control/uploads/${suffix}`).expect(404, {
+        type: 'urn:ohpichamber:problem:NOT_FOUND',
+        title: 'Host request failed',
+        status: 404,
+        detail: 'No such upload, or it expired',
+        code: 'NOT_FOUND',
+        retryable: false,
+      });
     }
     clock = 2 * 60 * 1000;
     await request(app).get(`/api/browser-control/uploads/${ticket.token}/0`).expect(404);

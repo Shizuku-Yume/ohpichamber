@@ -6,6 +6,7 @@ import type { Application, QueryValue, Request } from '../shared/http-contracts.
 import type { SettingsDocument } from '../settings/settings-helpers.js';
 import { isString } from '../shared/object-guards.js';
 
+import { problem } from '../shared/http-problem.js';
 import { INERT_IMAGE_CSP, injectSvgRootColor } from './project-icon-routes.js';
 
 export interface ProviderLogo {
@@ -137,7 +138,7 @@ export const registerProviderLogoRoutes = (app: Application, dependencies: Provi
   app.get('/api/provider/:providerId/logo', async (req, res) => {
     const providerId = readProviderId(req);
     if (!providerId) {
-      return res.status(400).json({ error: 'providerId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'providerId is required');
     }
 
     try {
@@ -146,7 +147,7 @@ export const registerProviderLogoRoutes = (app: Application, dependencies: Provi
       const logo = hasLogoFields(stored) ? stored : undefined;
       const mime = logo?.mime;
       if (!isProviderLogoMime(mime) || !logo || !isSafeInteger(logo.updatedAt) || logo.updatedAt <= 0) {
-        return res.status(404).json({ error: 'Provider logo not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Provider logo not found');
       }
 
       let data;
@@ -154,7 +155,7 @@ export const registerProviderLogoRoutes = (app: Application, dependencies: Provi
         data = await fsPromises.readFile(logoPath(providerId, { mime, updatedAt: logo.updatedAt }));
       } catch (error) {
         if (hasErrorCode(error) && error.code === 'ENOENT') {
-          return res.status(404).json({ error: 'Provider logo not found' });
+          return problem(res, 404, 'NOT_FOUND', 'Provider logo not found');
         }
         throw error;
       }
@@ -172,19 +173,19 @@ export const registerProviderLogoRoutes = (app: Application, dependencies: Provi
       return res.send(themedLogoSvg(data, theme) ?? data);
     } catch (error) {
       console.warn('Failed to read provider logo:', error);
-      return res.status(500).json({ error: 'Failed to read provider logo' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to read provider logo', { title: 'Host operation failed' });
     }
   });
 
   app.put('/api/provider/:providerId/logo', async (req, res) => {
     const providerId = readProviderId(req);
     if (!providerId) {
-      return res.status(400).json({ error: 'providerId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'providerId is required');
     }
     const bodyResult = logoUploadBodySchema.safeParse(req.body);
     const parsed = parseLogoDataUrl(bodyResult.success ? bodyResult.data.dataUrl : undefined);
     if (!parsed.ok) {
-      return res.status(400).json({ error: parsed.error });
+      return problem(res, 400, 'INVALID_REQUEST', parsed.error);
     }
 
     try {
@@ -205,14 +206,14 @@ export const registerProviderLogoRoutes = (app: Application, dependencies: Provi
       return res.json({ logo });
     } catch (error) {
       console.warn('Failed to upload provider logo:', error);
-      return res.status(500).json({ error: 'Failed to upload provider logo' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to upload provider logo', { title: 'Host operation failed' });
     }
   });
 
   app.delete('/api/provider/:providerId/logo', async (req, res) => {
     const providerId = readProviderId(req);
     if (!providerId) {
-      return res.status(400).json({ error: 'providerId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'providerId is required');
     }
 
     try {
@@ -223,7 +224,7 @@ export const registerProviderLogoRoutes = (app: Application, dependencies: Provi
       return res.json({ logo: null });
     } catch (error) {
       console.warn('Failed to remove provider logo:', error);
-      return res.status(500).json({ error: 'Failed to remove provider logo' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to remove provider logo', { title: 'Host operation failed' });
     }
   });
 };

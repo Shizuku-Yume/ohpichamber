@@ -23,12 +23,12 @@ class FakeAudioContext {
     createBufferSource() {
         return {
             buffer: null,
-            connect() {},
+            connect() { },
             start() {
                 starts += 1;
                 queueMicrotask(() => this.onended?.());
             },
-            stop() {},
+            stop() { },
             onended: null as (() => void) | null,
         };
     }
@@ -90,6 +90,38 @@ describe('useLocalTTS cancellation', () => {
         expect(tts.error).toBe('Synthesis failed');
         expect(tts.isPlaying).toBe(false);
         expect(errors).toEqual(['Synthesis failed']);
+    });
+
+    test('keeps the readiness sentence for a 503 model-readiness refusal', async () => {
+        fetchChunk = async () => {
+            requests += 1;
+            return Response.json(
+                { type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', title: 'Host request failed', status: 503, detail: 'The speech model is still downloading', code: 'SERVICE_UNAVAILABLE', retryable: true, details: { reason: 'model_download_in_progress' } },
+                { status: 503 },
+            );
+        };
+        const errors: string[] = [];
+        await act(async () => {
+            await tts.speak(text, { onError: (error) => { errors.push(error); } });
+        });
+        expect(tts.error).toBe('The speech model is still downloading');
+        expect(errors).toEqual(['The speech model is still downloading']);
+    });
+
+    test('reads the problem detail sentence for a plain host failure', async () => {
+        fetchChunk = async () => {
+            requests += 1;
+            return Response.json(
+                { type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host operation failed', status: 500, detail: 'Failed to synthesize speech', code: 'OPERATION_FAILED', retryable: true },
+                { status: 500 },
+            );
+        };
+        const errors: string[] = [];
+        await act(async () => {
+            await tts.speak(text, { onError: (error) => { errors.push(error); } });
+        });
+        expect(tts.error).toBe('Failed to synthesize speech');
+        expect(errors).toEqual(['Failed to synthesize speech']);
     });
 
     for (const throws of [true, false]) {

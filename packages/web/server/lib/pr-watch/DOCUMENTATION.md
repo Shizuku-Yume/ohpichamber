@@ -52,6 +52,8 @@ The wake payload is a `synthetic` context (`<ohpichamber-pull-request url number
 
 Mutations broadcast `ohpichamber:pr-watch.updated` `{ revision, sessionID, watch: PublicPrWatch | null }` on the control stream. The UI projection lives in `packages/ui/src/sync/pr-watch.ts`.
 
+Route errors use the shared `application/problem+json` Host problem shape (`../shared/http-problem.ts`). A control error carrying an integer status in 400–499 and a message answers with that status, the message verbatim in `detail`, and the generic code matching the status (`NOT_FOUND` for 404, `CONFLICT` for 409, otherwise `INVALID_REQUEST`). Anything else — unexpected exceptions, 5xx control errors, or causes without a usable status — is logged and answers `500 OPERATION_FAILED` (`Host operation failed` title) with the fixed fallback sentence (`Failed to load pull request watches` / `Failed to stop watching the pull request`); raw exception text never enters the response body.
+
 ## Runtime parity
 
 Web, desktop, and both mobile clients render the composer row and working mark for watches on the connected server.

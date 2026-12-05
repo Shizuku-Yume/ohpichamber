@@ -44,3 +44,5 @@ The grouped endpoint filters lifecycle, directory, and role before grouping, pic
 - `DELETE /api/ohpichamber/message-search/index` — deletes `<dataDir>/message-search.sqlite*` and returns the resulting status (restarting immediately when search is enabled).
 
 Repeated query keys arrive as arrays and are normalized across all parameters.
+
+Error responses use the shared Host problem shape (`problem()` in `../shared/http-problem.ts`): `application/problem+json` with generic `code` (`INVALID_REQUEST` for malformed grouped-search input, `OPERATION_FAILED` for 5xx) and the human message in `detail`.

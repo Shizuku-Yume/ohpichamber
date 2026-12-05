@@ -199,6 +199,8 @@ describe('realtime proxy', () => {
       });
 
       expect(response.status).toBe(401);
+      expect(response.headers.get('content-type')).toMatch(/^application\/problem\+json/);
+      expect(await response.json()).toMatchObject({ code: 'UNAUTHORIZED', status: 401, detail: 'UI authentication required' });
       expect(upstream.requests).toHaveLength(0);
     } finally {
       runtime.stop();

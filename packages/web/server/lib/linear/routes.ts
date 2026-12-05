@@ -2,7 +2,9 @@ import express from 'express';
 import { disconnectCurrentLinearWorkspace, readLinearAuthStatus, storeLinearAuthorization } from './auth-status.js';
 import { LINEAR_SIGN_IN_SETTING, LINEAR_SIGN_IN_SETTINGS_KEY } from './auth.js';
 import { readTrimmedString } from './parse.js';
-import type { Application, Request } from '../shared/http-contracts.js';
+import { isString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
+import type { Application, Request, Response } from '../shared/http-contracts.js';
 import type { linearLibraries } from './index.js';
 
 type CallbackPage = { title: string; message: string; desktopReturn?: boolean };
@@ -46,6 +48,13 @@ function routeErrorMessage(cause: unknown) {
       : `Cannot read properties of ${cause} (reading 'message')`);
   }
   return cause.message;
+}
+
+function failLinearOperation<Cause>(res: Response, label: string, fallback: string, error: Cause) {
+  console.error(`${label}:`, error);
+  const message = routeErrorMessage(error);
+  const detail = (isString(message) && message) || fallback;
+  return problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
 }
 
 function escapeHtml(value: string) {
@@ -146,8 +155,7 @@ export function registerLinearRoutes(app: Application) {
         },
       });
     } catch (error) {
-      console.error('Failed to get Linear auth status:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to get Linear auth status' });
+      return failLinearOperation(res, 'Failed to get Linear auth status', 'Failed to get Linear auth status', error);
     }
   });
 
@@ -161,11 +169,13 @@ export function registerLinearRoutes(app: Application) {
       const userFixable = canReadRouteError(error)
         && (error.code === 'LINEAR_CLIENT_ID_MISSING' || error.code === 'LINEAR_BROKER_NOT_CONFIGURED');
       if (!userFixable) console.error('Failed to start Linear authorization:', error);
-      const message = routeErrorMessage(error) || 'Failed to start Linear authorization';
+      const rawMessage = routeErrorMessage(error);
+      const message = (isString(rawMessage) && rawMessage) || 'Failed to start Linear authorization';
       if (userFixable && canReadRouteError(error)) {
-        return res.status(400).json({ error: message, code: error.code });
+        const reason = isString(error.code) ? error.code : 'LINEAR_AUTH_NOT_CONFIGURED';
+        return problem(res, 400, 'INVALID_REQUEST', message, { details: { reason } });
       }
-      return res.status(500).json({ error: message });
+      return problem(res, 500, 'OPERATION_FAILED', message, { title: 'Host operation failed' });
     }
   });
 
@@ -182,8 +192,7 @@ export function registerLinearRoutes(app: Application) {
       });
       return res.json(result);
     } catch (error) {
-      console.error('Failed to list Linear issues:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to list Linear issues' });
+      return failLinearOperation(res, 'Failed to list Linear issues', 'Failed to list Linear issues', error);
     }
   });
 
@@ -191,14 +200,13 @@ export function registerLinearRoutes(app: Application) {
     try {
       const id = queryValue(req, 'id');
       if (!id) {
-        return res.status(400).json({ error: 'id is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'id is required');
       }
       const { getLinearIssue } = await getLinearLibraries();
       const result = await getLinearIssue(id);
       return res.json(result);
     } catch (error) {
-      console.error('Failed to load Linear issue:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to load Linear issue' });
+      return failLinearOperation(res, 'Failed to load Linear issue', 'Failed to load Linear issue', error);
     }
   });
 
@@ -206,17 +214,16 @@ export function registerLinearRoutes(app: Application) {
     try {
       const teamId = queryValue(req, 'teamId');
       if (!teamId) {
-        return res.status(400).json({ error: 'teamId is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'teamId is required');
       }
       const { listLinearIssueStates } = await getLinearLibraries();
       const result = await listLinearIssueStates(teamId);
       return res.json(result);
     } catch (error) {
-      if (isLinearUserError(error)) {
-        return res.status(400).json({ error: error.message });
+      if (isLinearUserError(error) && isString(error.message)) {
+        return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: 'LINEAR_USER_ERROR' } });
       }
-      console.error('Failed to load Linear workflow states:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to load Linear workflow states' });
+      return failLinearOperation(res, 'Failed to load Linear workflow states', 'Failed to load Linear workflow states', error);
     }
   });
 
@@ -229,11 +236,10 @@ export function registerLinearRoutes(app: Application) {
       });
       return res.json(result);
     } catch (error) {
-      if (isLinearUserError(error)) {
-        return res.status(400).json({ error: error.message });
+      if (isLinearUserError(error) && isString(error.message)) {
+        return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: 'LINEAR_USER_ERROR' } });
       }
-      console.error('Failed to update Linear issue:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to update Linear issue' });
+      return failLinearOperation(res, 'Failed to update Linear issue', 'Failed to update Linear issue', error);
     }
   });
 
@@ -254,7 +260,7 @@ export function registerLinearRoutes(app: Application) {
         stored = readStoredLinearMapping();
       } catch (error) {
         if (error instanceof LinearMappingError && error.code === 'MALFORMED') {
-          return res.status(500).json({ error: error.message });
+          return problem(res, 500, 'OPERATION_FAILED', error.message, { title: 'Host operation failed', details: { reason: 'LINEAR_MAPPING_MALFORMED' } });
         }
         throw error;
       }
@@ -263,8 +269,7 @@ export function registerLinearRoutes(app: Application) {
         ...mergeLinearMappingView(stored, teamsResult.teams),
       });
     } catch (error) {
-      console.error('Failed to load Linear mapping:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to load Linear mapping' });
+      return failLinearOperation(res, 'Failed to load Linear mapping', 'Failed to load Linear mapping', error);
     }
   });
 
@@ -286,7 +291,7 @@ export function registerLinearRoutes(app: Application) {
         stored = setStoredLinearMapping(req.body);
       } catch (error) {
         if (error instanceof LinearMappingError && error.code === 'INVALID') {
-          return res.status(400).json({ error: error.message });
+          return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: 'LINEAR_MAPPING_INVALID' } });
         }
         throw error;
       }
@@ -302,8 +307,7 @@ export function registerLinearRoutes(app: Application) {
         ...mergeLinearMappingView(stored, teamsResult.teams),
       });
     } catch (error) {
-      console.error('Failed to save Linear mapping:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to save Linear mapping' });
+      return failLinearOperation(res, 'Failed to save Linear mapping', 'Failed to save Linear mapping', error);
     }
   });
 
@@ -320,16 +324,15 @@ export function registerLinearRoutes(app: Application) {
         return res.json(result);
       } catch (error) {
         if (error instanceof LinearSessionStatusError && error.code === 'INVALID') {
-          return res.status(400).json({ error: error.message });
+          return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: 'LINEAR_SESSION_STATUS_INVALID' } });
         }
         if (error instanceof LinearSessionStatusError && error.code === 'MALFORMED') {
-          return res.status(500).json({ error: error.message });
+          return problem(res, 500, 'OPERATION_FAILED', error.message, { title: 'Host operation failed', details: { reason: 'LINEAR_SESSION_STATUS_MALFORMED' } });
         }
         throw error;
       }
     } catch (error) {
-      console.error('Failed to post Linear session status:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to post Linear session status' });
+      return failLinearOperation(res, 'Failed to post Linear session status', 'Failed to post Linear session status', error);
     }
   });
 
@@ -338,8 +341,7 @@ export function registerLinearRoutes(app: Application) {
       const { getLinearSessionCommentsEnabled } = await getLinearLibraries();
       return res.json({ sessionComments: getLinearSessionCommentsEnabled() });
     } catch (error) {
-      console.error('Failed to load Linear preferences:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to load Linear preferences' });
+      return failLinearOperation(res, 'Failed to load Linear preferences', 'Failed to load Linear preferences', error);
     }
   });
 
@@ -347,13 +349,12 @@ export function registerLinearRoutes(app: Application) {
     try {
       const sessionComments = req.body?.sessionComments;
       if (sessionComments !== true && sessionComments !== false) {
-        return res.status(400).json({ error: 'sessionComments must be a boolean' });
+        return problem(res, 400, 'INVALID_REQUEST', 'sessionComments must be a boolean');
       }
       const { setLinearSessionCommentsEnabled } = await getLinearLibraries();
       return res.json({ sessionComments: setLinearSessionCommentsEnabled(sessionComments) });
     } catch (error) {
-      console.error('Failed to save Linear preferences:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to save Linear preferences' });
+      return failLinearOperation(res, 'Failed to save Linear preferences', 'Failed to save Linear preferences', error);
     }
   });
 
@@ -367,11 +368,11 @@ export function registerLinearRoutes(app: Application) {
       } = await getLinearLibraries();
       const organizationId = readTrimmedString(req.body?.organizationId);
       if (!organizationId) {
-        return res.status(400).json({ error: 'organizationId is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'organizationId is required');
       }
       const activated = activateLinearAuth(organizationId);
       if (!activated) {
-        return res.status(404).json({ error: 'Linear workspace not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Linear workspace not found');
       }
       const auth = getLinearAuth();
       if (!auth) {
@@ -379,8 +380,7 @@ export function registerLinearRoutes(app: Application) {
       }
       return res.json(toLinearPublicStatus(auth, getLinearAuthWorkspaces()));
     } catch (error) {
-      console.error('Failed to switch Linear workspace:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to switch Linear workspace' });
+      return failLinearOperation(res, 'Failed to switch Linear workspace', 'Failed to switch Linear workspace', error);
     }
   });
 
@@ -389,8 +389,7 @@ export function registerLinearRoutes(app: Application) {
       const removed = await disconnectCurrentLinearWorkspace(await getLinearLibraries());
       return res.json({ success: true, removed });
     } catch (error) {
-      console.error('Failed to disconnect Linear:', error);
-      return res.status(500).json({ error: routeErrorMessage(error) || 'Failed to disconnect Linear' });
+      return failLinearOperation(res, 'Failed to disconnect Linear', 'Failed to disconnect Linear', error);
     }
   });
 }

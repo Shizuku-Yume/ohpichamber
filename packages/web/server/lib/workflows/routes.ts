@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type fs from 'node:fs/promises';
 import type pathModule from 'node:path';
 
-import { asControlError } from '../ohpichamber-control/error.js';
+import { controlErrorProblem, problem } from '../shared/http-problem.js';
 import type { Application } from '../shared/http-contracts.js';
 import { createWorkflowAgentSessions } from './agent-session.js';
 import type { WorkflowSessionService, WorkflowWorkspaceScope } from './agent-session.js';
@@ -34,40 +34,38 @@ const startBodySchema = z.object({
   args: z.json().optional(),
 });
 
+
 export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntime): void => {
   app.get('/api/ohpichamber/workflows', async (req, res) => {
     const query = listQuerySchema.safeParse(req.query);
-    if (!query.success) return res.status(400).json({ error: 'sessionId or directory is required' });
+    if (!query.success) return problem(res, 400, 'INVALID_REQUEST', 'sessionId or directory is required');
     try {
       const runs = 'sessionId' in query.data
         ? await runtime.list({ sessionId: query.data.sessionId })
         : await runtime.listByDirectory({ directories: [query.data.directory].flat() });
       return res.json({ runs });
     } catch (error) {
-      const controlError = asControlError(error, 'Could not read workflow runs');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      return controlErrorProblem(res, error, 'Could not read workflow runs');
     }
   });
 
   app.get('/api/ohpichamber/workflows/saved', async (req, res) => {
     const query = directoryQuerySchema.safeParse(req.query);
-    if (!query.success) return res.status(400).json({ error: 'directory is required' });
+    if (!query.success) return problem(res, 400, 'INVALID_REQUEST', 'directory is required');
     try {
       return res.json(await runtime.listSaved({ directory: query.data.directory }));
     } catch (error) {
-      const controlError = asControlError(error, 'Could not read saved workflows');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      return controlErrorProblem(res, error, 'Could not read saved workflows');
     }
   });
 
   app.post('/api/ohpichamber/workflows/start', express.json({ limit: '64kb' }), async (req, res) => {
     const body = startBodySchema.safeParse(req.body);
-    if (!body.success) return res.status(400).json({ error: 'directory and name are required' });
+    if (!body.success) return problem(res, 400, 'INVALID_REQUEST', 'directory and name are required');
     try {
       return res.json(await runtime.startSaved(body.data));
     } catch (error) {
-      const controlError = asControlError(error, 'Could not start the workflow');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      return controlErrorProblem(res, error, 'Could not start the workflow');
     }
   });
 
@@ -75,8 +73,7 @@ export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntim
     try {
       return res.json(await runtime.detail({ runId: req.params.runId }));
     } catch (error) {
-      const controlError = asControlError(error, 'Could not read the workflow run');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      return controlErrorProblem(res, error, 'Could not read the workflow run');
     }
   });
 
@@ -84,8 +81,7 @@ export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntim
     try {
       return res.json(await runtime.agentDetail({ runId: req.params.runId, key: req.params.key }));
     } catch (error) {
-      const controlError = asControlError(error, 'Could not read the workflow agent');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      return controlErrorProblem(res, error, 'Could not read the workflow agent');
     }
   });
 
@@ -93,19 +89,17 @@ export const registerWorkflowRoutes = (app: Application, runtime: WorkflowRuntim
     try {
       return res.json(await runtime.remove({ runId: req.params.runId }));
     } catch (error) {
-      const controlError = asControlError(error, 'Could not delete the workflow run');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      return controlErrorProblem(res, error, 'Could not delete the workflow run');
     }
   });
 
   app.post<unknown, { runId: string; action: string }>('/api/ohpichamber/workflows/:runId/:action', express.json({ limit: '4kb' }), async (req, res) => {
     const { runId, action } = req.params;
-    if (!isWorkflowAction(action)) return res.status(404).json({ error: `Unknown workflow action: ${action}` });
+    if (!isWorkflowAction(action)) return problem(res, 404, 'NOT_FOUND', `Unknown workflow action: ${action}`);
     try {
       return res.json(await runtime[action]({ runId }));
     } catch (error) {
-      const controlError = asControlError(error, `Could not ${action} the workflow`);
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      return controlErrorProblem(res, error, `Could not ${action} the workflow`);
     }
   });
 };

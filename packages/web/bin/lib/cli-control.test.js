@@ -11,7 +11,7 @@ describe('requestControlAction', () => {
     const directory = "/fixture/someone's worktree";
     vi.mocked(requestJson).mockResolvedValueOnce({
       response: { ok: false, status: 503 },
-      body: { error: 'Session selection is not ready', partial: true, partialAction: 'worktree-created', directory },
+      body: { detail: 'Session selection is not ready', details: { partial: true, partialAction: 'worktree-created', directory } },
     });
     const error = await requestControlAction(3000, 'session.create', {
       worktree: { name: 'task' }, prompt: 'Review this', agent: 'plan', model: 'example/model', variant: 'high',
@@ -27,7 +27,7 @@ describe('requestControlAction', () => {
     vi.stubGlobal('process', { ...process, platform: 'win32' });
     vi.mocked(requestJson).mockResolvedValueOnce({
       response: { ok: false, status: 503 },
-      body: { error: 'Not ready', partial: true, partialAction: 'worktree-created', directory: "C:/someone's checkout" },
+      body: { detail: 'Not ready', details: { partial: true, partialAction: 'worktree-created', directory: "C:/someone's checkout" } },
     });
     const error = await requestControlAction(3000, 'session.create', { prompt: "Review someone's code" }).catch((error) => error);
     expect(error.message).toContain("--directory 'C:/someone''s checkout'");

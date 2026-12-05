@@ -55,8 +55,8 @@ describe('GitHub account routes', () => {
 
     const response = await request(makeApp()).get('/api/source-control/github/auth/accounts').expect(503);
 
-    expect(response.body).toMatchObject({ code: 'SOURCE_CONTROL_LOCK_BUSY' });
-    expect(response.body.error).toContain('Retry in a moment');
+    expect(response.body).toMatchObject({ details: { reason: 'SOURCE_CONTROL_LOCK_BUSY' } });
+    expect(response.body.detail).toContain('Retry in a moment');
   });
 
   it('reports invalid auth storage without replacing it with an empty inventory', async () => {
@@ -64,7 +64,7 @@ describe('GitHub account routes', () => {
 
     const response = await request(makeApp()).get('/api/source-control/github/auth/accounts').expect(500);
 
-    expect(response.body).toEqual({ error: 'GitHub auth storage is invalid', code: 'INVALID_GITHUB_AUTH' });
+    expect(response.body).toMatchObject({ detail: 'GitHub auth storage is invalid', details: { reason: 'INVALID_GITHUB_AUTH' } });
     expect(await fs.readFile(path.join(directory, 'github-auth.json'), 'utf8')).toBe('{broken');
   });
 
@@ -75,9 +75,9 @@ describe('GitHub account routes', () => {
     const app = makeApp({ validateReadContext: fail, onAccountRemoved: fail });
     const read = await request(app).get('/api/source-control/github/pr/status')
       .query(boundQuery(account.accountId, { branch: 'feature' })).expect(status);
-    expect(read.body).toEqual({ error: message, code });
+    expect(read.body).toMatchObject({ detail: message, details: { reason: code } });
     const removal = await request(app).delete('/api/source-control/github/auth').query({ accountId: account.accountId }).expect(status);
-    expect(removal.body).toEqual({ error: message, code });
+    expect(removal.body).toMatchObject({ detail: message, details: { reason: code } });
     expect(await auth.getGitHubAuthByAccountId(account.accountId)).not.toBeNull();
   });
 
@@ -130,9 +130,9 @@ describe('GitHub account routes', () => {
     const onAccountRemoved = vi.fn();
     const app = makeApp({ onAccountRemoved });
 
-    await request(app).delete('/api/source-control/github/auth').expect(400, { error: 'accountId is required' });
+    await request(app).delete('/api/source-control/github/auth').expect(400).expect(({ body }) => { if (body.detail !== 'accountId is required') throw new Error(`unexpected detail ${body.detail}`); });
     await request(app).delete('/api/source-control/github/auth').query({ accountId: ` ${first.accountId} ` })
-      .expect(400, { error: 'accountId is required' });
+      .expect(400).expect(({ body }) => { if (body.detail !== 'accountId is required') throw new Error(`unexpected detail ${body.detail}`); });
     expect(await auth.getGitHubAuthByAccountId(first.accountId)).not.toBeNull();
     expect(await auth.getGitHubAuthByAccountId(current.accountId)).not.toBeNull();
     expect(onAccountRemoved).not.toHaveBeenCalled();
@@ -149,9 +149,8 @@ describe('GitHub account routes', () => {
     const getAuth = vi.spyOn(auth, 'getGitHubAuth');
     const app = makeApp();
 
-    await request(app).get('/api/github/me').expect(410, {
-      error: 'GitHub account user route is retired',
-      code: 'SOURCE_CONTROL_ACCOUNT_CONTEXT_REQUIRED',
+    await request(app).get('/api/github/me').expect(410).expect(({ body }) => {
+      if (body.detail !== 'GitHub account user route is retired' || body.details?.reason !== 'SOURCE_CONTROL_ACCOUNT_CONTEXT_REQUIRED') throw new Error(`unexpected retired body ${JSON.stringify(body)}`);
     });
     expect(getAuth).not.toHaveBeenCalled();
   });
@@ -197,7 +196,7 @@ describe('GitHub account routes', () => {
       .query({ directory, branch: 'feature', remote: 'origin' })
       .expect(410);
 
-    expect(response.body.code).toBe('SOURCE_CONTROL_CONTEXT_REQUIRED');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_CONTEXT_REQUIRED');
     expect(validateReadContext).not.toHaveBeenCalled();
   });
 
@@ -246,7 +245,7 @@ describe('GitHub account routes', () => {
 
     const refused = await request(makeApp({ resolveGitHubPrStatus: async () => { throw httpError(403, restricted); } }))
       .get('/api/source-control/github/pr/status').query(query).expect(403);
-    expect(refused.body).toEqual({ error: restricted });
+    expect(refused.body).toMatchObject({ detail: restricted });
 
     const missing = await request(makeApp({ resolveGitHubPrStatus: async () => { throw httpError(404, 'Not Found'); } }))
       .get('/api/source-control/github/pr/status').query(query).expect(200);
@@ -335,7 +334,7 @@ describe('GitHub account routes', () => {
       .query({ directory, branch: 'feature', repositoryId: 'repo_one', bindingRevision: 2, accountId: account.accountId })
       .expect(409);
 
-    expect(response.body.current).toEqual(current);
+    expect(response.body.details?.current).toEqual(current);
     expect(getAccount).not.toHaveBeenCalled();
   });
 
@@ -357,7 +356,7 @@ describe('GitHub account routes', () => {
       instance: 'github.com',
     }).expect(409);
 
-    expect(response.body.code).toBe('SOURCE_CONTROL_BINDING_STALE');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_BINDING_STALE');
     expect(getAccount).not.toHaveBeenCalled();
     expect(resolveGitHubRepoFromDirectory).not.toHaveBeenCalled();
   });
@@ -421,7 +420,7 @@ describe('GitHub account routes', () => {
     }).expect(503);
 
     const legacy = await request(makeApp(routeOptions)).get('/api/github/pulls/list').query({ directory }).expect(410);
-    expect(legacy.body.code).toBe('SOURCE_CONTROL_CONTEXT_REQUIRED');
+    expect(legacy.body.details?.reason).toBe('SOURCE_CONTROL_CONTEXT_REQUIRED');
   });
 
   it('returns successful canonical repositories with explicit incomplete scopes', async () => {
@@ -703,9 +702,9 @@ describe('GitHub account routes', () => {
     });
 
     await expect(request(app).get('/api/github/pulls/list').query({ directory }))
-      .resolves.toMatchObject({ status: 410, body: { code: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } });
+      .resolves.toMatchObject({ status: 410, body: { code: 'OPERATION_FAILED', details: { reason: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } } });
     await expect(request(app).get('/api/github/pulls/context').query({ directory, number: 5 }))
-      .resolves.toMatchObject({ status: 410, body: { code: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } });
+      .resolves.toMatchObject({ status: 410, body: { code: 'OPERATION_FAILED', details: { reason: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } } });
   });
 
   it('keeps malformed workflow-job detail non-authoritative', async () => {
@@ -917,7 +916,7 @@ describe('GitHub account routes', () => {
     ];
     for (const [route, routeQuery] of reads) {
       const response = await request(app).get(route).query(routeQuery).expect(409);
-      expect(response.body.code).toBe('SOURCE_CONTROL_BINDING_STALE');
+      expect(response.body.details?.reason).toBe('SOURCE_CONTROL_BINDING_STALE');
     }
 
     expect(validateReadContext).toHaveBeenCalledTimes(reads.length);
@@ -979,7 +978,7 @@ describe('GitHub account routes', () => {
       ]),
     })).get('/api/github/repo/upstream').query({ directory }).expect(410);
 
-    expect(response.body.code).toBe('SOURCE_CONTROL_CONTEXT_REQUIRED');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_CONTEXT_REQUIRED');
   });
 
   it('constrains canonical issue and branch selectors to the bound fork network', async () => {
@@ -1196,11 +1195,11 @@ describe('GitHub account routes', () => {
     });
 
     await expect(request(app).get('/api/github/repo/branches').query({ directory, owner: 'team', repo: 'project' }))
-      .resolves.toMatchObject({ status: 410, body: { code: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } });
+      .resolves.toMatchObject({ status: 410, body: { code: 'OPERATION_FAILED', details: { reason: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } } });
     await expect(request(app).get('/api/github/issues/list').query({ directory }))
-      .resolves.toMatchObject({ status: 410, body: { code: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } });
+      .resolves.toMatchObject({ status: 410, body: { code: 'OPERATION_FAILED', details: { reason: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } } });
     await expect(request(app).get('/api/github/issues/comments').query({ directory, number: 3 }))
-      .resolves.toMatchObject({ status: 410, body: { code: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } });
+      .resolves.toMatchObject({ status: 410, body: { code: 'OPERATION_FAILED', details: { reason: 'SOURCE_CONTROL_CONTEXT_REQUIRED' } } });
   });
 
   it('retires legacy issue reads without ambient account or repository work', async () => {
@@ -1217,7 +1216,7 @@ describe('GitHub account routes', () => {
       .query({ directory, accountId: nonActive.accountId })
       .expect(410);
 
-    expect(response.body.code).toBe('SOURCE_CONTROL_CONTEXT_REQUIRED');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_CONTEXT_REQUIRED');
     expect(validateReadContext).not.toHaveBeenCalled();
     expect(resolveGitHubRepoFromDirectory).not.toHaveBeenCalled();
     expect(resolveRepoNetwork).not.toHaveBeenCalled();
@@ -1573,7 +1572,7 @@ describe('POST /api/source-control/github/auth/token (GitHub Enterprise PAT)', (
         .query({ instance })
         .send({ token: 'ghe-pat' })
         .expect(400);
-      expect(response.body.error).toBeTruthy();
+      expect(response.body.detail).toBeTruthy();
     }
     expect(fetch).not.toHaveBeenCalled();
     expect(await auth.getGitHubAuthAccounts()).toEqual([]);

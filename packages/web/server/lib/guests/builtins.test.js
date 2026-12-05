@@ -21,11 +21,13 @@ afterEach(async () => {
 
 const manifest = (panelId = id) => ({
   name: 'fixture', version: '1.0.0', type: 'module',
-  ohpichamber: { apiVersion: 1, contributes: {
-    panel: { id: panelId, name: 'Fixture', icon: 'puzzle', entry: 'panel/index.html' },
-    capabilities: ['files', 'sessions'],
-    integration: { name: 'Fixture', description: 'GitHub', token: { apiOrigin: 'https://api.github.com', scheme: 'bearer', account: { path: '/user', name: 'login' } } },
-  } },
+  ohpichamber: {
+    apiVersion: 1, contributes: {
+      panel: { id: panelId, name: 'Fixture', icon: 'puzzle', entry: 'panel/index.html' },
+      capabilities: ['files', 'sessions'],
+      integration: { name: 'Fixture', description: 'GitHub', token: { apiOrigin: 'https://api.github.com', scheme: 'bearer', account: { path: '/user', name: 'login' } } },
+    }
+  },
 });
 const writePackage = async (root, definition) => {
   await fs.mkdir(path.join(root, 'panel'), { recursive: true });
@@ -76,10 +78,14 @@ describe('app-owned extensions', () => {
     expect((await readExtensionStore(persistPath)).capabilityGrants).toEqual({});
     await api.post(`/api/guests/${id}/files`).send({ op: 'read', path: 'README.md' }).expect(200);
     const deniedModel = await api.post(`/api/guests/${id}/generate`).send({ prompt: 'not declared' }).expect(400);
-    expect(deniedModel.body.error).toBe('NOT_GRANTED');
-    await api.put(`/api/guests/${id}/capabilities`).send({ granted: [] }).expect(400, { error: 'bundled' });
-    await api.delete(`/api/guests/${id}`).expect(400, { error: 'bundled' });
-    await api.post(`/api/guests/${id}/update`).expect(400, { error: 'not-git' });
+    expect(deniedModel.body.details?.reason).toBe('NOT_GRANTED');
+    expect(deniedModel.body.detail).toContain('not been allowed to use the Small Model');
+    const deniedCapabilities = await api.put(`/api/guests/${id}/capabilities`).send({ granted: [] }).expect(400);
+    expect(deniedCapabilities.body.details?.reason).toBe('bundled');
+    const deniedDelete = await api.delete(`/api/guests/${id}`).expect(400);
+    expect(deniedDelete.body.details?.reason).toBe('bundled');
+    const deniedUpdate = await api.post(`/api/guests/${id}/update`).expect(400);
+    expect(deniedUpdate.body.details?.reason).toBe('not-git');
   });
 
   test('disable survives a new application version and preserves storage and credentials', async () => {
@@ -91,11 +97,12 @@ describe('app-owned extensions', () => {
     } finally { fetch.mockRestore(); }
     await api.put(`/api/guests/${id}/enabled`).send({ enabled: false }).expect(200);
     const deniedFile = await api.post(`/api/guests/${id}/files`).send({ op: 'read', path: 'README.md' }).expect(400);
-    expect(deniedFile.body.error).toBe('DISABLED');
+    expect(deniedFile.body.details?.reason).toBe('DISABLED');
+    expect(deniedFile.body.detail).toContain('is disabled in Settings');
     const blockedFetch = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Disabled extension reached the provider'));
     try {
       const deniedRequest = await api.post(`/api/guests/${id}/request`).send({ method: 'GET', path: '/user' }).expect(400);
-      expect(deniedRequest.body.error).toBe('DISABLED');
+      expect(deniedRequest.body.details?.reason).toBe('DISABLED');
       expect(blockedFetch.mock.calls).toHaveLength(0);
     } finally { blockedFetch.mockRestore(); }
     const next = manifest();
@@ -125,7 +132,8 @@ describe('app-owned extensions', () => {
     expect(installed.body.guest.source).toBe('path');
     expect(installed.body.guest.capabilities.granted).toEqual([]);
     await writePackage(forged, manifest());
-    await api.post('/api/guests').send({ path: forged, replace: true }).expect(400, { error: 'reserved-id' });
+    const deniedReplace = await api.post('/api/guests').send({ path: forged, replace: true }).expect(400);
+    expect(deniedReplace.body.details?.reason).toBe('reserved-id');
     await writeExtensionStore(persistPath, { paths: [forged], sources: {}, capabilityGrants: { [id]: ['files', 'network'] } });
     const guests = await listInstalledGuests({ persistPath });
     expect(guests).toHaveLength(1);

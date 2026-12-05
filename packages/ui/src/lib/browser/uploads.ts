@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { readHostError } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
 export const uploadTicketSchema = z.object({
@@ -28,7 +29,7 @@ export const stageBrowserUpload = async (
   const staged: StagedFile[] = [];
   for (const [index, file] of ticket.files.entries()) {
     const response = await runtimeFetch(`/api/browser-control/uploads/${encodeURIComponent(ticket.token)}/${index}`);
-    if (!response.ok) throw new Error(`Could not fetch ${file.name} for the upload (HTTP ${response.status})`);
+    if (!response.ok) throw await readHostError(response);
     staged.push({ name: file.name, base64: await toBase64(await response.blob()) });
   }
   return stage(staged);

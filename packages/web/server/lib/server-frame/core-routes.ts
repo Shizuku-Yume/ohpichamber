@@ -5,12 +5,10 @@ import type { BearerRequest, ClientInput, CreatedClient, PairingInput, PairingSe
 import { candidateUrlType, isLocalOnlyCandidateSet, isLoopbackCandidateUrl, normalizeCandidateUrl } from '../client-auth/pairing-candidates.js';
 import type { BootstrapExchangeResult, TunnelSession, createTunnelAuth } from '../tunnels/tunnel-auth.js';
 import type { RawValue } from '../settings/settings-normalization-runtime.js';
-import { registerThemeCatalogRoutes } from '../appearance/theme-catalog.js';
-import { ThemeImportStorageError } from '../appearance/theme-runtime.js';
-import type { NormalizedTheme } from '../appearance/theme-runtime.js';
 import { collectLocalFileDiagnostics } from '../diagnostics/local-files.js';
 import { hasLegacyOpenCodeData } from '../host/legacy-data.js';
 import type { Application, ExpressFactory, NextFunction, Request, RequestHandler, Response } from '../shared/http-contracts.js';
+import { problem, operationFailedProblem, reasonProblem } from '../shared/http-problem.js';
 import { isBoolean, isRecord, isString } from '../shared/object-guards.js';
 import { parseJsonObject } from '../shared/json-values.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -103,12 +101,6 @@ export interface AuthAndAccessRouteDependencies {
   getDirectCandidateUrls?: ((req: Request) => string[]) | undefined;
   getServerId?: (() => Promise<string | null> | string | null) | undefined;
   getServerLabel?: (() => string) | undefined;
-}
-
-export interface SettingsUtilityRouteDependencies {
-  readCustomThemesFromDisk: () => Promise<NormalizedTheme[]>;
-  saveImportedTheme: (raw: Request['body']) => Promise<NormalizedTheme>;
-  deleteImportedTheme: (id: string | undefined) => Promise<void>;
 }
 
 export interface CommonRequestMiddlewareDependencies {
@@ -341,7 +333,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
 
   const requireLocalDiagnostics = (req: Request, res: Response, next: NextFunction) => {
     if (!isLocalPeer(req)) {
-      res.status(403).json({ error: 'Local diagnostics require a loopback connection' });
+      problem(res, 403, 'FORBIDDEN', 'Local diagnostics require a loopback connection');
       return;
     }
     if (uiAuthController?.requireAuth) return uiAuthController.requireAuth(req, res, next);
@@ -352,8 +344,9 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
     try {
       const webPort = getServerPort();
       res.json(await collectLocalFileDiagnostics(webPort !== null ? { webPort } : {}));
-    } catch {
-      res.status(500).json({ error: 'Diagnostics unavailable' });
+    } catch (error) {
+      console.error('Failed to collect local file diagnostics:', error);
+      operationFailedProblem(res, 'Diagnostics unavailable');
     }
   });
 
@@ -380,7 +373,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
 
   const requireShutdownAuth = async (req: Request, res: Response, next: NextFunction) => {
     if (!uiAuthController?.requireAuth) {
-      res.status(403).json({ error: 'Shutdown requires authentication' });
+      problem(res, 403, 'FORBIDDEN', 'Shutdown requires authentication');
       return;
     }
     const requestScope = tunnelAuthController?.classifyRequestScope
@@ -410,10 +403,10 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
 
   app.post('/api/system/dev-shutdown', express.json({ limit: '64kb' }), async (req, res, next) => {
     if (!isDevShutdownAllowed()) {
-      return res.status(403).json({ ok: false, error: 'Dev shutdown is disabled' });
+      return problem(res, 403, 'FORBIDDEN', 'Dev shutdown is disabled');
     }
     if (!isSameOriginRequest(req)) {
-      return res.status(403).json({ ok: false, error: 'Invalid origin' });
+      return problem(res, 403, 'FORBIDDEN', 'Invalid origin');
     }
 
     try {
@@ -606,7 +599,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
             await handler({ ...context, client });
             return;
           }
-          return res.status(403).json({ error: "Client tokens cannot create remote clients" });
+          return problem(res, 403, 'FORBIDDEN', "Client tokens cannot create remote clients");
         }
       }
       await runWithUiAuth(req, res, next, async () => {
@@ -698,7 +691,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
     return candidates;
   };
   const sendPairingRedeemError = (res: Response, statusCode: number) => {
-    res.status(statusCode).json({ error: 'Invalid or expired pairing session' });
+    problem(res, statusCode, statusCode === 429 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', 'Invalid or expired pairing session');
   };
   const selfAuthenticatedApiPaths = new Set(['/api/git/repository-credential']);
   const isGuestOauthCallback = (req: Request) => req.method === 'GET' && /^\/(?:guests\/[a-z][a-z0-9-]*|tracker\/ext-[a-z][a-z0-9-]*)\/oauth\/callback$/.test(req.path || '');
@@ -730,14 +723,15 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
     }
     try {
       await uiAuthController.handleSessionStatus(req, res);
-    } catch {
-      res.status(500).json({ error: "Internal server error" });
+    } catch (error) {
+      console.error('Failed to load the session status:', error);
+      operationFailedProblem(res, 'The session status could not be loaded');
     }
   });
   app.post("/auth/session", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Password login is disabled for tunnel scope", tunnelLocked: true });
+      return reasonProblem(res, 403, "Password login is disabled for tunnel scope", 'tunnel_locked');
     }
     return uiAuthController.handleSessionCreate(req, res);
   });
@@ -758,21 +752,21 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.post("/auth/passkey/authenticate/options", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey login is disabled for tunnel scope", tunnelLocked: true });
+      return reasonProblem(res, 403, "Passkey login is disabled for tunnel scope", 'tunnel_locked');
     }
     return uiAuthController.handlePasskeyAuthenticationOptions(req, res);
   });
   app.post("/auth/passkey/authenticate/verify", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey login is disabled for tunnel scope", tunnelLocked: true });
+      return reasonProblem(res, 403, "Passkey login is disabled for tunnel scope", 'tunnel_locked');
     }
     return uiAuthController.handlePasskeyAuthenticationVerify(req, res);
   });
   app.post("/auth/passkey/register/options", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey setup is disabled for tunnel scope", tunnelLocked: true });
+      return reasonProblem(res, 403, "Passkey setup is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -785,7 +779,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.post("/auth/passkey/register/verify", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey setup is disabled for tunnel scope", tunnelLocked: true });
+      return reasonProblem(res, 403, "Passkey setup is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -798,7 +792,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.get("/api/passkeys", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey management is disabled for tunnel scope", tunnelLocked: true });
+      return reasonProblem(res, 403, "Passkey management is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -811,7 +805,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.delete("/api/passkeys/:id", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey management is disabled for tunnel scope", tunnelLocked: true });
+      return reasonProblem(res, 403, "Passkey management is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -824,7 +818,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.patch("/api/passkeys/:id", express.json({ limit: "8kb" }), async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Passkey management is disabled for tunnel scope", tunnelLocked: true });
+      return reasonProblem(res, 403, "Passkey management is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -840,7 +834,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.post("/api/auth/reset", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.status(403).json({ error: "Global sign-out is disabled for tunnel scope", tunnelLocked: true });
+      return reasonProblem(res, 403, "Global sign-out is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -882,13 +876,13 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
         if (actingClient?.clientKind !== 'desktop-local') {
           const clientId = clientIdFromAuthContext(authContext);
           if (!clientId || clientId !== targetClientId) {
-            return res.status(403).json({ revoked: false, error: 'Client tokens can only revoke themselves' });
+            return problem(res, 403, 'FORBIDDEN', 'Client tokens can only revoke themselves');
           }
         }
       }
       const result = await remoteClientAuthRuntime.revokeClient(targetClientId);
       if (!result.revoked) {
-        return res.status(404).json({ revoked: false, error: 'Client not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Client not found');
       }
       await removeClientPushDevices([targetClientId]).catch((error) => {
         console.warn('Failed to remove push registrations of a revoked client:', error instanceof Error ? error.message : error);
@@ -902,7 +896,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
       if (authContext.type === "client") {
         const actingClient = await clientRecordFromAuthContext(authContext);
         if (actingClient?.clientKind !== "desktop-local") {
-          return res.status(403).json({ purged: 0, error: "Client tokens cannot purge revoked devices" });
+          return problem(res, 403, 'FORBIDDEN', "Client tokens cannot purge revoked devices");
         }
       }
       const clients = await remoteClientAuthRuntime.listClients();
@@ -1001,7 +995,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
     await runWithClientCreateAuth(req, res, next, async () => {
       const result = await clientPairingRuntime.cancelPairingSession(req.params?.id ?? '');
       if (!result.cancelled) {
-        return res.status(404).json({ cancelled: false, error: "Pairing session not found" });
+        return problem(res, 404, 'NOT_FOUND', "Pairing session not found");
       }
       reconcileRelay();
       res.json(result);
@@ -1015,7 +1009,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
       res.setHeader("X-RateLimit-Reset", rateLimit.reset);
       if (!rateLimit.allowed) {
         if (rateLimit.retryAfter !== undefined) res.setHeader('Retry-After', rateLimit.retryAfter);
-        return res.status(429).json({ error: 'Invalid or expired pairing session' });
+        return problem(res, 429, 'OPERATION_FAILED', 'Invalid or expired pairing session', rateLimit.retryAfter === undefined ? undefined : { details: { retryAfter: rateLimit.retryAfter } });
       }
       const body = parseJsonObject(req.body) ?? {};
       const result = await clientPairingRuntime.redeemPairingSession({
@@ -1086,7 +1080,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
         const parsedBody = probeUrlBodySchema.safeParse(req.body);
         const url = parsedBody.success ? parseLoopbackUrl(parsedBody.data.url) : null;
         if (!url) {
-          return res.status(400).json({ ok: false, error: 'Invalid loopback URL' });
+          return problem(res, 400, 'INVALID_REQUEST', 'Invalid loopback URL');
         }
         try {
           const response = await fetch(url.toString(), {
@@ -1126,48 +1120,6 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   return { requireApiAuth };
 };
 
-export const registerSettingsUtilityRoutes = (app: Application, dependencies: SettingsUtilityRouteDependencies) => {
-  const {
-    readCustomThemesFromDisk,
-    saveImportedTheme,
-    deleteImportedTheme,
-  } = dependencies;
-
-  app.get('/api/config/themes', async (_req, res) => {
-    try {
-      const customThemes = await readCustomThemesFromDisk();
-      res.json({ themes: customThemes });
-    } catch (error) {
-      console.error('Failed to load custom themes:', error);
-      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to load custom themes' });
-    }
-  });
-
-  app.post('/api/config/themes', async (req, res) => {
-    try {
-      const theme = await saveImportedTheme((parseJsonObject(req.body) ?? {}).theme);
-      res.status(201).json({ theme });
-    } catch (error) {
-      if (error instanceof ThemeImportStorageError) {
-        res.status(error.status).json({ error: error.code });
-        return;
-      }
-      console.error('[themes] Failed to save imported theme');
-      res.status(500).json({ error: 'save' });
-    }
-  });
-
-  registerThemeCatalogRoutes(app);
-  app.delete('/api/config/themes/:id', async (req, res) => {
-    try {
-      await deleteImportedTheme(req.params.id);
-      res.json({ success: true });
-    } catch (error) {
-      res.status(error instanceof ThemeImportStorageError ? error.status : 500).json({ error: 'delete' });
-    }
-  });
-};
-
 export const registerCommonRequestMiddleware = (app: Application, dependencies: CommonRequestMiddlewareDependencies) => {
   const { express, verboseRequestLogs = false, skipBodyParsing = () => false } = dependencies;
 
@@ -1179,7 +1131,7 @@ export const registerCommonRequestMiddleware = (app: Application, dependencies: 
     } else if (req.path.startsWith('/api/behavior')) {
       const contentLength = parseInt(req.headers['content-length'] || '0', 10);
       if (contentLength > 1024 * 1024) {
-        return res.status(413).json({ error: 'Content exceeds maximum size of 1048576 bytes' });
+        return problem(res, 413, 'PAYLOAD_TOO_LARGE', 'Content exceeds maximum size of 1048576 bytes');
       }
       express.json({ limit: '1mb' })(req, res, next);
     } else if (req.path.startsWith('/api/source-control')) {

@@ -2,6 +2,7 @@ import { runtimeFetch } from '@/lib/runtime-fetch';
 import { readAssetBlob } from '@/lib/runtime-asset';
 import { getRuntimeUrlResolver, type RuntimeUrlResolver } from '@/lib/runtime-url';
 import { isFilePathWithinDirectory, toAbsoluteFilePath } from '@/lib/path-utils';
+import { readHostError, type HostRequestError } from '@/lib/hostProblem';
 
 const MAX_MARKDOWN_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_PREPARE_CACHE_ENTRIES = 1024;
@@ -105,8 +106,12 @@ const validateDataImage = async (source: string): Promise<void> => {
 };
 
 export class ImageGrantRequestError extends Error {
-  constructor(readonly status: number) {
-    super(`Unable to prepare images (${status})`);
+  readonly status: number;
+
+  constructor(error: HostRequestError) {
+    super(error.message);
+    this.name = 'ImageGrantRequestError';
+    this.status = error.status;
   }
 }
 
@@ -155,7 +160,7 @@ export const prepareLocalMarkdownImages = async ({
       signal,
     },
   );
-  if (!response.ok) throw new ImageGrantRequestError(response.status);
+  if (!response.ok) throw new ImageGrantRequestError(await readHostError(response));
   const payload = await response.json() as {
     results?: Array<{
       source?: string;
@@ -271,7 +276,7 @@ export const getPreparedMarkdownImageUrl = (
     allowOutsideWorkspace: image.outsideFileGrant ? 'true' : undefined,
     outsideFileGrant: image.outsideFileGrant,
   },
-  );
+);
 
 export const loadMessageImageBlob = async ({ source, directory, sessionId, messageId, signal }: {
   source: string;

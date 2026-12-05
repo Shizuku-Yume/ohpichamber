@@ -32,9 +32,6 @@ export const reasonProblem = (res: Response, status: number, detail: string, rea
   problem(res, status, problemCodeForStatus(status), detail, { details: { reason } })
 );
 
-export const operationReasonProblem = (res: Response, status: number, detail: string, reason: string): Response => (
-  problem(res, status, problemCodeForStatus(status), detail, { title: 'Host operation failed', details: { reason } })
-);
 export const problemCodeForStatus = (status: number): HostProblemCode => {
   if (status === 400) return 'INVALID_REQUEST';
   if (status === 401) return 'UNAUTHORIZED';

@@ -13,7 +13,6 @@ export const runtimeIdentityMatches = (left: RuntimeIdentity, right: RuntimeIden
 };
 
 const legacyTunnelLockedSchema = z.object({ tunnelLocked: z.boolean().optional() }).loose();
-const legacyRetryAfterSchema = z.object({ retryAfter: z.number().optional() }).loose();
 
 export const readTunnelLocked = (text: string): boolean => {
   const problem = parseHostProblemText(text);
@@ -27,10 +26,5 @@ export const readTunnelLocked = (text: string): boolean => {
 
 export const readRetryAfter = (text: string): number | undefined => {
   const problem = parseHostProblemText(text);
-  if (problem) return hostProblemDetailNumber(problem, 'retryAfter');
-  try {
-    return legacyRetryAfterSchema.parse(JSON.parse(text)).retryAfter;
-  } catch {
-    return undefined;
-  }
+  return problem ? hostProblemDetailNumber(problem, 'retryAfter') : undefined;
 };

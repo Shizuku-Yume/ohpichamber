@@ -82,7 +82,8 @@ mapping layer.
 - `cli-entry-runtime.ts`: direct-execution detection, option parsing, and server bootstrap.
 - `bootstrap-runtime.ts`: `createBootstrapRuntime` wiring base routes, `uiAuthController`, canonical host routes, `/api` directory gate, notifications, TTS, and ohpichamber routes.
 - `api-auth-gate.ts`: `isRouteGatedApiRequest` and `createApiAuthGate` middleware.
-- `core-routes.ts`: `isRequestAuthorized`, `registerServerStatusRoutes`, `registerAuthAndAccessRoutes`, and `registerCommonRequestMiddleware`; re-exports `registerSettingsUtilityRoutes` from `settings-utility-routes.ts` (theme import/list/delete plus the theme catalog).
+- `core-routes.ts`: `isRequestAuthorized`, `registerServerStatusRoutes`, `registerAuthAndAccessRoutes`, and `registerCommonRequestMiddleware`.
+- `settings-utility-routes.ts`: `registerSettingsUtilityRoutes` (theme import/list/delete plus the theme catalog), registered by `feature-routes-runtime.ts`.
 - `free-port-route.ts`: `registerFreePortRoute` (`GET /api/system/free-port`).
 - `health-route.ts`: `registerHealthRoute` (`/health` allowlist vs local diagnostics snapshot).
 - `server-utils-runtime.ts`: `createServerUtilsRuntime` exporting `buildAugmentedPath`, `searchPathFor`, and `isExecutable`.

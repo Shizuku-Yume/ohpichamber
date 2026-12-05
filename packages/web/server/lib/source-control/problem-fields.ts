@@ -87,7 +87,7 @@ export const problemTitle = (status: number): 'Host operation failed' | 'Host re
   status >= 500 ? 'Host operation failed' : 'Host request failed'
 );
 
-export const errorDetail = (message: string | undefined, fallback = ''): string => message || fallback;
+export const errorDetail = (message: string | undefined, fallback = ''): string => message || fallback || 'Source control request failed';
 
 export const reasonDetails = (reason: string | undefined, extras?: JsonObject): JsonObject => {
   const details: JsonObject = { ...(extras ?? {}) };
@@ -117,7 +117,7 @@ export const failureExtras = (extras: FailureExtras): JsonObject => {
 
 export const sendFailureProblem = (res: Response, cause: unknown, status: number, fallbackDetail: string, extras?: FailureExtras): Response => {
   const error = operationError(cause);
-  const detail = errorDetail(error?.message, fallbackDetail) || 'Source control request failed';
+  const detail = errorDetail(error?.message, fallbackDetail);
   return problem(res, status, problemCodeForStatus(status), detail, {
     title: problemTitle(status),
     details: reasonDetails(error?.code, failureExtras(extras ?? {})),

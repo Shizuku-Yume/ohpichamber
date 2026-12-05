@@ -85,7 +85,7 @@ const sendBindingError = (res: Response, cause: unknown) => {
     });
   }
   if (error?.code === 'RUNTIME_UNSUPPORTED') {
-    return problem(res, 501, 'NOT_IMPLEMENTED', errorDetail(error.message) || 'Source control operation is unavailable', {
+    return problem(res, 501, 'NOT_IMPLEMENTED', errorDetail(error.message, 'Source control operation is unavailable'), {
       title: 'Host operation failed',
       details: reasonDetails(error.code),
     });

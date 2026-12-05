@@ -16,7 +16,7 @@ Authorizes and serves local images referenced by settled assistant messages so W
 
 ## Error shape
 
-Failures answer the shared Host problem shape (`application/problem+json` via `problem()` in `../shared/http-problem.ts`): `INVALID_REQUEST` (400), `FORBIDDEN` (403), `NOT_FOUND` (404), and `OPERATION_FAILED` (503), with the human sentence in `detail`.
+Failures answer the shared Host problem shape (`application/problem+json` via `problem()` in `../shared/http-problem.ts`): `INVALID_REQUEST` (400), `FORBIDDEN` (403), `NOT_FOUND` (404), and `SERVICE_UNAVAILABLE` (503), with the human sentence in `detail`.
 
 ## Decisions
 

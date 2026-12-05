@@ -122,9 +122,7 @@ export function createDictationRuntime({
       });
       if (hasSpeechError(result)) {
         problem(res, 503, 'SERVICE_UNAVAILABLE', result.error, {
-          details: result.reasonCode
-            ? { retryable: result.retryable !== false, reason: result.reasonCode }
-            : { retryable: result.retryable !== false },
+          details: result.reasonCode ? { reason: result.reasonCode } : undefined,
         });
         return;
       }

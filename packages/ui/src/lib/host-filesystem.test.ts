@@ -137,6 +137,12 @@ describe('Host filesystem boundary without an agent SDK', () => {
     }, { status: 400 }));
     await expect(hostFilesystem.setWorkingDirectory('/unreadable')).rejects.toThrow('Directory is not readable');
     responses.push(new Response('not json', { status: 500 }));
-    await expect(hostFilesystem.setWorkingDirectory('/unreadable')).rejects.not.toThrow('Directory is not readable');
+    const fallbackFailure = await hostFilesystem.setWorkingDirectory('/unreadable').then(
+      () => { throw new Error('expected the switch to reject'); },
+      (cause: unknown) => cause,
+    );
+    if (!(fallbackFailure instanceof Error)) throw new Error('expected an Error rejection');
+    expect(fallbackFailure.message).not.toBe('Directory is not readable');
+    expect(fallbackFailure.message.length).toBeGreaterThan(0);
   });
 });

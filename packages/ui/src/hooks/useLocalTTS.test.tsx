@@ -94,7 +94,7 @@ describe('useLocalTTS cancellation', () => {
         fetchChunk = async () => {
             requests += 1;
             return Response.json(
-                { type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', title: 'Host request failed', status: 503, detail: 'The speech model is still downloading', code: 'SERVICE_UNAVAILABLE', retryable: true, details: { retryable: true, reason: 'model_download_in_progress' } },
+                { type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', title: 'Host request failed', status: 503, detail: 'The speech model is still downloading', code: 'SERVICE_UNAVAILABLE', retryable: true, details: { reason: 'model_download_in_progress' } },
                 { status: 503 },
             );
         };

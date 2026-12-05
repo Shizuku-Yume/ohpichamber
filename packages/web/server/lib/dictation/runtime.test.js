@@ -107,7 +107,7 @@ describe('dictation runtime boundaries', () => {
       code: 'SERVICE_UNAVAILABLE',
       status: 503,
       retryable: true,
-      details: { retryable: true, reason: 'model_download_in_progress' },
+      details: { reason: 'model_download_in_progress' },
     }));
   });
 

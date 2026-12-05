@@ -989,7 +989,7 @@ export const createUiAuth = ({
   const respondPasskeyError = (res: Response, cause: unknown) => {
     const error = hasErrorDetails(cause) ? cause : undefined;
     const statusCode = isNumber(error?.statusCode) ? error.statusCode : 400;
-    problem(res, statusCode, statusCode >= 500 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', error?.message || 'Passkey request failed', statusCode >= 500 ? { title: 'Host operation failed' } : undefined);
+    problem(res, statusCode, statusCode >= 500 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', String(error?.message || 'Passkey request failed'), statusCode >= 500 ? { title: 'Host operation failed' } : undefined);
   };
 
 

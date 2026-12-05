@@ -247,7 +247,8 @@ describe('useProjectsStore persistence ordering', () => {
     const result = await useProjectsStore.getState().discoverProjectIcon('x');
 
     expect(result?.status).toBe('failed');
-    expect(typeof result?.error === 'string' && result.error.length > 0).toBe(true);
-    expect(result?.error).not.toBe('Project not found');
+    if (result?.status !== 'failed') throw new Error('expected a failed discovery result');
+    expect(typeof result.error === 'string' && result.error.length > 0).toBe(true);
+    expect(result.error).not.toBe('Project not found');
   });
 });

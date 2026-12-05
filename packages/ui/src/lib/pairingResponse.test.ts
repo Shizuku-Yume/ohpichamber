@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readPairingResponse } from './pairingResponse';
 
-const rejectedProblem = (status) => ({
+const rejectedProblem = (status: number) => ({
   type: 'urn:ohpichamber:problem:INVALID_REQUEST',
   title: 'Host request failed',
   status,

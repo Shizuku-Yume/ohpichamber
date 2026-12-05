@@ -765,7 +765,7 @@ export function createTerminalRuntime({
       const shells = await shellResolver.list();
       res.json(shells.map(({ id, name, supportsLogin }) => ({ id, name, supportsLogin })));
     } catch (error) {
-      problem(res, 500, 'OPERATION_FAILED', (hasErrorFields(error) && error.message) || 'Failed to list terminal shells', { title: 'Host operation failed' });
+      problem(res, 500, 'OPERATION_FAILED', String((hasErrorFields(error) && error.message) || 'Failed to list terminal shells'), { title: 'Host operation failed' });
     }
   });
   const listTerminals = ({ directory }: { directory?: string | undefined } = {}): TerminalListing[] => {
@@ -852,7 +852,7 @@ export function createTerminalRuntime({
     }
     catch (error) {
       const failure = hasErrorFields(error) ? error : undefined;
-      problem(res, failure?.message === 'Maximum terminal sessions reached' ? 429 : 400, 'INVALID_REQUEST', failure?.message || 'Failed to create terminal session', { details: terminalProblemDetails(failure) });
+      problem(res, failure?.message === 'Maximum terminal sessions reached' ? 429 : 400, 'INVALID_REQUEST', String(failure?.message || 'Failed to create terminal session'), { details: terminalProblemDetails(failure) });
     }
   });
   app.post('/api/terminal/:sessionId/resize', (req, res) => {
@@ -870,7 +870,7 @@ export function createTerminalRuntime({
       }
       res.json({ success: true, cols: session.cols, rows: session.rows, orderedResize: true });
     }
-    catch (error) { problem(res, 500, 'OPERATION_FAILED', (hasErrorFields(error) && error.message) || 'Failed to resize terminal', { title: 'Host operation failed' }); }
+    catch (error) { problem(res, 500, 'OPERATION_FAILED', String((hasErrorFields(error) && error.message) || 'Failed to resize terminal'), { title: 'Host operation failed' }); }
   });
   app.post('/api/terminal/:sessionId/appearance', (req, res) => {
     const session = req.params.sessionId === undefined ? undefined : sessions.get(req.params.sessionId);
@@ -915,7 +915,7 @@ export function createTerminalRuntime({
     try {
       await restart;
       res.json({ sessionId: session.id, cols, rows, status: session.status });
-    } catch (error) { const failure = hasErrorFields(error) ? error : undefined; problem(res, 400, 'INVALID_REQUEST', failure?.message || 'Failed to restart terminal', { details: terminalProblemDetails(failure) }); }
+    } catch (error) { const failure = hasErrorFields(error) ? error : undefined; problem(res, 400, 'INVALID_REQUEST', String(failure?.message || 'Failed to restart terminal'), { details: terminalProblemDetails(failure) }); }
     finally { if (pendingSessionRestarts.get(session.id) === restart) pendingSessionRestarts.delete(session.id); }
   });
   const closeTerminal = async (sessionId: string | undefined): Promise<boolean> => {

@@ -389,7 +389,7 @@ export const registerMarkdownImageGrantRoutes = (app: Application, dependencies:
       }
       return res.json({ results });
     } catch {
-      return problem(res, 503, 'OPERATION_FAILED', 'Failed to prepare session images', { title: 'Host operation failed' });
+      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Failed to prepare session images', { title: 'Host operation failed' });
     }
   });
   app.get(`${route}/:grantId/raw`, async (req, res) => {
@@ -424,6 +424,6 @@ export const registerMarkdownImageGrantRoutes = (app: Application, dependencies:
         res.set({ 'Content-Type': mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
         return res.send(bytes);
       } finally { await handle.close(); }
-    } catch { return problem(res, 503, 'OPERATION_FAILED', 'Image unavailable', { title: 'Host operation failed' }); }
+    } catch { return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Image unavailable', { title: 'Host operation failed' }); }
   });
 };

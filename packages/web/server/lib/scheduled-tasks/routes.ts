@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { asNonEmptyString } from '../shared/guards.js';
 import { randomUUID } from 'node:crypto';
 import { controlErrorFields, type ControlErrorFields } from '../ohpichamber-control/error.js';
@@ -44,15 +45,15 @@ const controlErrorDetails = (fields: ControlErrorFields): ContractJsonObject | u
 };
 
 const respondControlError = (res: Response, fields: ControlErrorFields): Response => {
+  // SAFETY: callers only invoke this after isStatusCode(fields.statusCode) confirms an integer status code.
   const status = fields.statusCode as number;
-  const message = typeof fields.message === 'string' && fields.message.trim() ? fields.message : 'The scheduled task request was refused';
+  const parsedMessage = z.string().trim().min(1).safeParse(fields.message);
+  const message = parsedMessage.success ? parsedMessage.data : 'The scheduled task request was refused';
   return problem(res, status, problemCodeForStatus(status), message, { details: controlErrorDetails(fields) });
 };
 
-const failOperation = (res: Response, logLabel: string, detail: string, error: unknown): Response => {
-  console.error(logLabel, error);
-  return problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
-};
+const failOperation = (res: Response, detail: string): Response =>
+  problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
 
 export const registerScheduledTaskRoutes = (app: Application, dependencies: ScheduledTaskRouteDependencies) => {
   const {
@@ -74,7 +75,8 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     } catch (error) {
       const fields = controlErrorFields(error);
       if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
-      return failOperation(res, '[ScheduledTasks] failed to load tasks:', 'Failed to load scheduled tasks', error);
+      console.error('[ScheduledTasks] failed to load tasks:', error);
+      return failOperation(res, 'Failed to load scheduled tasks');
     }
   });
 
@@ -98,7 +100,8 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
       if (message.toLowerCase().includes('required') || message.toLowerCase().includes('invalid')) {
         return problem(res, 400, 'INVALID_REQUEST', message);
       }
-      return failOperation(res, '[ScheduledTasks] failed to save task:', 'Failed to save scheduled task', error);
+      console.error('[ScheduledTasks] failed to save task:', error);
+      return failOperation(res, 'Failed to save scheduled task');
     }
   });
 
@@ -122,7 +125,8 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     } catch (error) {
       const fields = controlErrorFields(error);
       if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
-      return failOperation(res, '[ScheduledTasks] failed to resolve eligible targets:', 'Failed to resolve eligible targets', error);
+      console.error('[ScheduledTasks] failed to resolve eligible targets:', error);
+      return failOperation(res, 'Failed to resolve eligible targets');
     }
   });
 
@@ -141,7 +145,8 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     } catch (error) {
       const fields = controlErrorFields(error);
       if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
-      return failOperation(res, '[ScheduledTasks] failed to delete task:', 'Failed to delete scheduled task', error);
+      console.error('[ScheduledTasks] failed to delete task:', error);
+      return failOperation(res, 'Failed to delete scheduled task');
     }
   });
 
@@ -157,7 +162,8 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     } catch (error) {
       const fields = controlErrorFields(error);
       if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
-      return failOperation(res, '[ScheduledTasks] failed to update loop file:', 'Failed to update loop file', error);
+      console.error('[ScheduledTasks] failed to update loop file:', error);
+      return failOperation(res, 'Failed to update loop file');
     }
   });
 
@@ -171,7 +177,8 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     } catch (error) {
       const fields = controlErrorFields(error);
       if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
-      return failOperation(res, '[ScheduledTasks] failed to delete loop file:', 'Failed to delete loop file', error);
+      console.error('[ScheduledTasks] failed to delete loop file:', error);
+      return failOperation(res, 'Failed to delete loop file');
     }
   });
 
@@ -190,7 +197,8 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     } catch (error) {
       const fields = controlErrorFields(error);
       if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
-      return failOperation(res, '[ScheduledTasks] failed to run task:', 'Failed to run scheduled task', error);
+      console.error('[ScheduledTasks] failed to run task:', error);
+      return failOperation(res, 'Failed to run scheduled task');
     }
   });
 
@@ -198,7 +206,8 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     try {
       return res.json(await scheduledTaskService.status());
     } catch (error) {
-      return failOperation(res, '[ScheduledTasks] failed to resolve scheduled task status:', 'Failed to resolve scheduled task status', error);
+      console.error('[ScheduledTasks] failed to resolve scheduled task status:', error);
+      return failOperation(res, 'Failed to resolve scheduled task status');
     }
   });
 

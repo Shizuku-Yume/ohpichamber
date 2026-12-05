@@ -17,15 +17,21 @@ const fixture = async ({ sources = ['image.png'], markdown } = {}) => {
   await fs.mkdir(directory); await fs.mkdir(approvedTempRoot); await fs.writeFile(path.join(directory, 'image.png'), PNG);
   let text = markdown ?? sources.map((source) => `![image](${source})`).join('\n');
   let currentScope = { projectId: 'project', workspaceId: 'workspace', cwd: directory, agentDirectoryId: 'agent', agentDirectory: root, rootSessionId: 'session' };
-  const sessionService = { open: vi.fn(async () => snapshot([message({ parts: [{ type: 'text', partId: 't', content: text }] })], [turn()])),
-    history: vi.fn(async () => history([], [])) };
+  const sessionService = {
+    open: vi.fn(async () => snapshot([message({ parts: [{ type: 'text', partId: 't', content: text }] })], [turn()])),
+    history: vi.fn(async () => history([], []))
+  };
   let at = 1; let fullReads = 0;
   const app = express();
-  registerMarkdownImageGrantRoutes(app, { fsPromises: { ...fs, readFile: async (...args) => { fullReads += 1; return fs.readFile(...args); } },
-    path, crypto, approvedTempRoot, sessionService, resolveSessionScope: async () => currentScope, now: () => at });
-  return { app, root, directory, approvedTempRoot, sessionService, fullReads: () => fullReads,
+  registerMarkdownImageGrantRoutes(app, {
+    fsPromises: { ...fs, readFile: async (...args) => { fullReads += 1; return fs.readFile(...args); } },
+    path, crypto, approvedTempRoot, sessionService, resolveSessionScope: async () => currentScope, now: () => at
+  });
+  return {
+    app, root, directory, approvedTempRoot, sessionService, fullReads: () => fullReads,
     setText(value) { text = value; }, setScope(value) { currentScope = value; }, expire() { at += 600001; },
-    prepare: (input = sources, extra = {}) => request(app).post('/api/ohpichamber/sessions/session/markdown-image-grants').send({ messageId: 'assistant', sources: input, ...extra }) };
+    prepare: (input = sources, extra = {}) => request(app).post('/api/ohpichamber/sessions/session/markdown-image-grants').send({ messageId: 'assistant', sources: input, ...extra })
+  };
 };
 
 describe('canonical markdown image grants', () => {
@@ -101,11 +107,11 @@ describe('canonical markdown image grants', () => {
     f.sessionService.history.mockRejectedValue(new Error('private /path credential=secret'));
     const response = await f.prepare().expect(503);
     expect(response.body).toMatchObject({
-      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE',
       title: 'Host operation failed',
       status: 503,
       detail: 'Failed to prepare session images',
-      code: 'OPERATION_FAILED',
+      code: 'SERVICE_UNAVAILABLE',
       retryable: true,
     });
   });

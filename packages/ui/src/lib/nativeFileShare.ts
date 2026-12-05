@@ -3,23 +3,15 @@ type FileSharePlugin = {
   share: (options: { fileName: string; mimeType: string; data: string }) => Promise<void>;
 };
 
-type CapacitorGlobal = {
-  getPlatform?: () => string;
-  registerPlugin?: (name: string) => FileSharePlugin;
-};
+type CapacitorGlobal = NonNullable<typeof window.Capacitor>;
 
 let androidPlugin: FileSharePlugin | null = null;
-
-// SAFETY: `window.Capacitor` is injected by the native shell with this shape and
-// is absent in every other runtime, which the optional members account for.
-const getCapacitor = (): CapacitorGlobal | undefined =>
-  (window as typeof window & { Capacitor?: CapacitorGlobal }).Capacitor;
 
 const getAndroidPlugin = (capacitor: CapacitorGlobal): FileSharePlugin | null => {
   if (capacitor.getPlatform?.() !== 'android' || !capacitor.registerPlugin) {
     return null;
   }
-  androidPlugin ??= capacitor.registerPlugin('FileShare');
+  androidPlugin ??= capacitor.registerPlugin<FileSharePlugin>('FileShare');
   return androidPlugin;
 };
 
@@ -33,7 +25,7 @@ const readAsBase64 = async (blob: Blob): Promise<string> => {
 };
 
 export const shareFileFromNativeApp = async (file: File): Promise<void> => {
-  const capacitor = getCapacitor();
+  const capacitor = window.Capacitor;
   const plugin = capacitor ? getAndroidPlugin(capacitor) : null;
   if (plugin) {
     await plugin.share({

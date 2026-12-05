@@ -197,6 +197,17 @@ const FILES = {
   'packages/web/server/lib/opencode/feature.test.js': ["import { expandSnippets } from '../snippets/snippets.js';", 'export const used = expandSnippets;'],
   'packages/web/server/lib/settings/frame.js': ["import { registerSettingsUtilityRoutes } from '../server-frame/core-routes.js';", 'export const used = registerSettingsUtilityRoutes;'],
   'scripts/tool.mjs': ['// a script comment', 'setTimeout(() => {}, 0);'],
+  'packages/ui/src/api/runtime-fetch-mock.test.ts': [
+    "import { mock } from 'bun:test';",
+    "mock.module('../lib/runtime-fetch', () => ({}));",
+    "mock.module('./runtime-fetch', () => ({}));",
+    "mock.module('@/lib/runtime-fetch', () => ({}));",
+  ],
+  'packages/ui/src/lib/runtime-fetch-spellings.test.ts': [
+    "import { mock } from 'bun:test';",
+    "mock.module('./runtime-fetch', () => ({}));",
+    "mock.module('../../src/lib/runtime-fetch', () => ({}));",
+  ],
   'packages/ui/src/lib/i18n/messages/panel.i18n.ts': ['// Shown under the panel title.', "export const panel = { title: 'Panel' };"],
 };
 
@@ -224,6 +235,7 @@ before(() => {
     file: diagnostic.filename.replaceAll('\\', '/'),
     rule: diagnostic.code.replace(/^ohpichamber\((.*)\)$/, '$1'),
     line: diagnostic.labels[0].span.line,
+    message: diagnostic.message,
   }));
 });
 
@@ -270,7 +282,7 @@ test('the owning modules, tests, message catalogs and code outside shared UI are
 
 test('server code keeps JSDoc types, timers and fetch, and takes no other comment', () => {
   assert.deepEqual(
-    findings.filter((finding) => finding.file === 'packages/web/server/lib/thing.js'),
+    findings.filter((finding) => finding.file === 'packages/web/server/lib/thing.js').map(({ message: _message, ...finding }) => finding),
     [{ file: 'packages/web/server/lib/thing.js', rule: 'no-comments', line: 3 }],
   );
 });
@@ -293,6 +305,22 @@ test('a test takes no module mock, real wait or source file read as text', () =>
   assert.deepEqual(linesOf(file, 'no-real-waits-in-tests'), [6]);
   assert.deepEqual(linesOf('packages/ui/src/components/Panel.test.tsx', 'no-real-waits-in-tests'), [3]);
   assert.deepEqual(linesOf('packages/ui/src/lib/thing.test.ts', 'no-timers'), []);
+});
+
+test('a runtime-fetch module mock is caught in every spelling and pointed at the seam', () => {
+  const seamFinding = (file, line) => findings.find((finding) =>
+    finding.file === file && finding.rule === 'no-module-mocks-in-tests' && finding.line === line);
+  for (const [file, line] of [
+    ['packages/ui/src/api/runtime-fetch-mock.test.ts', 2],
+    ['packages/ui/src/api/runtime-fetch-mock.test.ts', 4],
+    ['packages/ui/src/lib/runtime-fetch-spellings.test.ts', 2],
+    ['packages/ui/src/lib/runtime-fetch-spellings.test.ts', 3],
+  ]) {
+    assert.match(seamFinding(file, line)?.message ?? '', /installFakeRuntimeFetch/);
+  }
+  const wrongDirectory = seamFinding('packages/ui/src/api/runtime-fetch-mock.test.ts', 3);
+  assert.ok(wrongDirectory);
+  assert.doesNotMatch(wrongDirectory.message, /installFakeRuntimeFetch/);
 });
 
 test('source reads resolve literal paths, file URLs and immutable aliases for every code extension', () => {

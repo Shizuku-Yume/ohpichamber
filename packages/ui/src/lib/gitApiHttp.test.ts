@@ -35,7 +35,6 @@ import {
   getCommitFiles,
   getGitLog,
   getGitStatus,
-  GitHostResponseContractError,
   GitCommitExtrasError,
   gitRemoteListSchema,
   gitFetch,
@@ -67,6 +66,7 @@ import {
   unstageGitFile,
   unstageGitFiles,
 } from './gitApiHttp';
+import { GitHostResponseContractError } from './gitResponseContract';
 import { getGitWorktreeBootstrapStatus, listGitWorktrees } from './api/git-worktrees';
 import { gitIdentitySummarySchema } from './api/git-identity';
 import { GitRepositoryUnreadableError } from './gitRepositoryUnreadable';
@@ -2513,8 +2513,9 @@ describe('mutation response contract validation', () => {
       installPayloadFetch({ success: true });
       const failure = await continueRebase('/repo-seq').catch((error: unknown) => error);
       expect(failure).toBeInstanceOf(GitHostResponseContractError);
-      expect((failure as Error).message).toBe('The host git response did not match the expected contract.');
-      expect((failure as Error).name).not.toBe('ZodError');
+      if (!(failure instanceof GitHostResponseContractError)) return;
+      expect(failure.message).toBe('The host git response did not match the expected contract.');
+      expect(failure.name).not.toBe('ZodError');
     });
   });
 

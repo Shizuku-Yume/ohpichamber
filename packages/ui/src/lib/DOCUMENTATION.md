@@ -111,6 +111,7 @@ Imports retry once by default. Browser failures reload once per error signature 
 ### Files, Git and interaction
 
 - Omitted Git methods on a registered runtime are unsupported (never fall back to HTTP); successful mutations invalidate status once after payload acceptance, guarded against stale runtimes.
+- Sequencer continue results report through `gitSequencerContinueToast.ts` (`reportSequencerContinueResult`), the single owner of the conflict-error/success/parent-record-unreadable toast decision shared by the desktop Git view and the mobile changes surface: a rebase continue with an unreadable parent record warns instead of reporting plain success, and conflicted continues hand their file list back for the caller's conflict dialog.
 - Git batches isolate field, runtime, and space contexts, separate cheap checks from slow status reads, chunk overflow, reject on runtime switch before flush, and bump cache versions on forced reads. Generated Git text samples repo history and prefers provider templates; per-file diff concurrency tracks staged/unstaged pairs.
 - Managed network operations recover lost execute responses by original operation ID; preconditions run before planning, and review pushes keep dedicated refspecs.
 - Worktree creation locks draft targets until settled, restores on cancel, never previews non-existent checkouts, and preserves project subfolders. Branch auto-rename keeps issue prefixes; nested repo detection ignores hidden tooling repos, picks deepest containment for files, and avoids scanning unrelated home checkouts.

@@ -10,6 +10,7 @@ import { useIsContributorWorktree } from '@/hooks/useIsContributorWorktree';
 import { WhitespaceToggleIcon } from '@/components/views/WhitespaceToggleIcon';
 
 import { toast } from '@/components/ui';
+import { reportSequencerContinueResult } from '@/lib/gitSequencerContinueToast';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';
@@ -1075,24 +1076,11 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
  const handleContinueOperation = React.useCallback(async () => {
   if (!currentDirectory) return;
   try {
-   if (mergeInProgress) {
-    const result = await git.continueMerge(currentDirectory);
-    if (result.conflict) {
-     openConflictDialog(result.conflictFiles ?? [], 'merge');
-     toast.error(t('gitView.toast.mergeConflictsDetected'));
-    } else {
-     toast.success(t('gitView.toast.mergeCompleted'));
-    }
-   } else {
-    const result = await git.continueRebase(currentDirectory);
-    if (result.conflict) {
-     openConflictDialog(result.conflictFiles ?? [], 'rebase');
-     toast.error(t('gitView.toast.rebaseConflictsDetected'));
-    } else if (result.parentRecordUnreadable) {
-     toast.warning(t('gitView.toast.rebaseParentRecordUnreadable'));
-    } else {
-     toast.success(t('gitView.toast.rebaseStepCompleted'));
-    }
+   const operation = mergeInProgress ? 'merge' : 'rebase';
+   const result = operation === 'merge' ? await git.continueMerge(currentDirectory) : await git.continueRebase(currentDirectory);
+   const outcome = reportSequencerContinueResult(result, operation, t);
+   if (outcome.conflicted) {
+    openConflictDialog(outcome.conflictFiles, operation);
    }
    await refreshStatusAndBranches(false);
   } catch (error) {

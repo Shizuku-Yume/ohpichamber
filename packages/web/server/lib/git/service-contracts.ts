@@ -65,24 +65,24 @@ export interface BootstrapOptions {
   bootstrapStore?: BootstrapStore | undefined;
 }
 export interface WorktreeCreateInput {
-  mode?: string;
-  name?: string;
-  worktreeName?: string;
-  branchName?: string;
-  existingBranch?: string;
-  startRef?: string | null;
-  expectedRevision?: string;
-  setUpstream?: boolean;
-  upstreamRemote?: string;
-  upstreamBranch?: string;
-  ensureRemoteName?: string;
-  ensureRemoteUrl?: string;
-  contributorFork?: boolean;
-  contributorTransferComplete?: boolean;
-  changeRequestTransfer?: boolean;
-  returnAfterDirectoryCreated?: boolean;
-  createCommand?: string;
-  startCommand?: string;
+  mode?: string | undefined;
+  name?: string | undefined;
+  worktreeName?: string | undefined;
+  branchName?: string | undefined;
+  existingBranch?: string | undefined;
+  startRef?: string | null | undefined;
+  expectedRevision?: string | undefined;
+  setUpstream?: boolean | undefined;
+  upstreamRemote?: string | undefined;
+  upstreamBranch?: string | undefined;
+  ensureRemoteName?: string | undefined;
+  ensureRemoteUrl?: string | undefined;
+  contributorFork?: boolean | undefined;
+  contributorTransferComplete?: boolean | undefined;
+  changeRequestTransfer?: boolean | undefined;
+  returnAfterDirectoryCreated?: boolean | undefined;
+  createCommand?: string | undefined;
+  startCommand?: string | undefined;
 }
 export interface ContributorSource {
   headRef: string;

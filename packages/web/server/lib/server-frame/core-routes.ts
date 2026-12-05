@@ -5,13 +5,10 @@ import type { BearerRequest, ClientInput, CreatedClient, PairingInput, PairingSe
 import { candidateUrlType, isLocalOnlyCandidateSet, isLoopbackCandidateUrl, normalizeCandidateUrl } from '../client-auth/pairing-candidates.js';
 import type { BootstrapExchangeResult, TunnelSession, createTunnelAuth } from '../tunnels/tunnel-auth.js';
 import type { RawValue } from '../settings/settings-normalization-runtime.js';
-import { registerThemeCatalogRoutes } from '../appearance/theme-catalog.js';
-import { ThemeImportStorageError } from '../appearance/theme-runtime.js';
-import type { NormalizedTheme } from '../appearance/theme-runtime.js';
 import { collectLocalFileDiagnostics } from '../diagnostics/local-files.js';
 import { hasLegacyOpenCodeData } from '../host/legacy-data.js';
 import type { Application, ExpressFactory, NextFunction, Request, RequestHandler, Response } from '../shared/http-contracts.js';
-import { problem } from '../shared/http-problem.js';
+import { problem, operationFailedProblem, reasonProblem } from '../shared/http-problem.js';
 import { isBoolean, isRecord, isString } from '../shared/object-guards.js';
 import { parseJsonObject } from '../shared/json-values.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -104,12 +101,6 @@ export interface AuthAndAccessRouteDependencies {
   getDirectCandidateUrls?: ((req: Request) => string[]) | undefined;
   getServerId?: (() => Promise<string | null> | string | null) | undefined;
   getServerLabel?: (() => string) | undefined;
-}
-
-export interface SettingsUtilityRouteDependencies {
-  readCustomThemesFromDisk: () => Promise<NormalizedTheme[]>;
-  saveImportedTheme: (raw: Request['body']) => Promise<NormalizedTheme>;
-  deleteImportedTheme: (id: string | undefined) => Promise<void>;
 }
 
 export interface CommonRequestMiddlewareDependencies {
@@ -355,7 +346,7 @@ export const registerServerStatusRoutes = (app: Application, dependencies: Serve
       res.json(await collectLocalFileDiagnostics(webPort !== null ? { webPort } : {}));
     } catch (error) {
       console.error('Failed to collect local file diagnostics:', error);
-      problem(res, 500, 'OPERATION_FAILED', 'Diagnostics unavailable', { title: 'Host operation failed' });
+      operationFailedProblem(res, 'Diagnostics unavailable');
     }
   });
 
@@ -734,13 +725,13 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
       await uiAuthController.handleSessionStatus(req, res);
     } catch (error) {
       console.error('Failed to load the session status:', error);
-      problem(res, 500, 'OPERATION_FAILED', 'The session status could not be loaded', { title: 'Host operation failed' });
+      operationFailedProblem(res, 'The session status could not be loaded');
     }
   });
   app.post("/auth/session", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return problem(res, 403, 'FORBIDDEN', "Password login is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
+      return reasonProblem(res, 403, "Password login is disabled for tunnel scope", 'tunnel_locked');
     }
     return uiAuthController.handleSessionCreate(req, res);
   });
@@ -761,21 +752,21 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.post("/auth/passkey/authenticate/options", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return problem(res, 403, 'FORBIDDEN', "Passkey login is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
+      return reasonProblem(res, 403, "Passkey login is disabled for tunnel scope", 'tunnel_locked');
     }
     return uiAuthController.handlePasskeyAuthenticationOptions(req, res);
   });
   app.post("/auth/passkey/authenticate/verify", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return problem(res, 403, 'FORBIDDEN', "Passkey login is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
+      return reasonProblem(res, 403, "Passkey login is disabled for tunnel scope", 'tunnel_locked');
     }
     return uiAuthController.handlePasskeyAuthenticationVerify(req, res);
   });
   app.post("/auth/passkey/register/options", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return problem(res, 403, 'FORBIDDEN', "Passkey setup is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
+      return reasonProblem(res, 403, "Passkey setup is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -788,7 +779,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.post("/auth/passkey/register/verify", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return problem(res, 403, 'FORBIDDEN', "Passkey setup is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
+      return reasonProblem(res, 403, "Passkey setup is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -801,7 +792,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.get("/api/passkeys", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return problem(res, 403, 'FORBIDDEN', "Passkey management is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
+      return reasonProblem(res, 403, "Passkey management is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -814,7 +805,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.delete("/api/passkeys/:id", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return problem(res, 403, 'FORBIDDEN', "Passkey management is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
+      return reasonProblem(res, 403, "Passkey management is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -827,7 +818,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.patch("/api/passkeys/:id", express.json({ limit: "8kb" }), async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return problem(res, 403, 'FORBIDDEN', "Passkey management is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
+      return reasonProblem(res, 403, "Passkey management is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -843,7 +834,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.post("/api/auth/reset", async (req, res, next) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return problem(res, 403, 'FORBIDDEN', "Global sign-out is disabled for tunnel scope", { details: { reason: 'tunnel_locked' } });
+      return reasonProblem(res, 403, "Global sign-out is disabled for tunnel scope", 'tunnel_locked');
     }
     try {
       await uiAuthController.requireSessionAuth?.(req, res, async () => {
@@ -1127,59 +1118,6 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
     }
   });
   return { requireApiAuth };
-};
-
-export const registerSettingsUtilityRoutes = (app: Application, dependencies: SettingsUtilityRouteDependencies) => {
-  const {
-    readCustomThemesFromDisk,
-    saveImportedTheme,
-    deleteImportedTheme,
-  } = dependencies;
-
-  app.get('/api/config/themes', async (_req, res) => {
-    try {
-      const customThemes = await readCustomThemesFromDisk();
-      res.json({ themes: customThemes });
-    } catch (error) {
-      console.error('Failed to load custom themes:', error);
-      problem(res, 500, 'OPERATION_FAILED', 'Failed to load custom themes', { title: 'Host operation failed' });
-    }
-  });
-
-  app.post('/api/config/themes', async (req, res) => {
-    try {
-      const theme = await saveImportedTheme((parseJsonObject(req.body) ?? {}).theme);
-      res.status(201).json({ theme });
-    } catch (error) {
-      if (error instanceof ThemeImportStorageError) {
-        if (error.status === 409) {
-          problem(res, 409, 'CONFLICT', 'An imported theme with this identity already exists', { details: { reason: error.code } });
-        } else if (error.status === 413) {
-          problem(res, 413, 'PAYLOAD_TOO_LARGE', 'The theme exceeds the size limit', { details: { reason: error.code } });
-        } else {
-          problem(res, 400, 'INVALID_REQUEST', 'The imported theme is invalid', { details: { reason: error.code } });
-        }
-        return;
-      }
-      console.error('[themes] Failed to save imported theme:', error);
-      problem(res, 500, 'OPERATION_FAILED', 'The theme could not be saved', { title: 'Host operation failed' });
-    }
-  });
-
-  registerThemeCatalogRoutes(app);
-  app.delete('/api/config/themes/:id', async (req, res) => {
-    try {
-      await deleteImportedTheme(req.params.id);
-      res.json({ success: true });
-    } catch (error) {
-      if (error instanceof ThemeImportStorageError) {
-        problem(res, error.status, error.status === 409 ? 'CONFLICT' : error.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_REQUEST', 'The theme could not be deleted', { details: { reason: error.code } });
-        return;
-      }
-      console.error('[themes] Failed to delete imported theme:', error);
-      problem(res, 500, 'OPERATION_FAILED', 'The theme could not be deleted', { title: 'Host operation failed' });
-    }
-  });
 };
 
 export const registerCommonRequestMiddleware = (app: Application, dependencies: CommonRequestMiddlewareDependencies) => {

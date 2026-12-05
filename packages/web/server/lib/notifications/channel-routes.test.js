@@ -67,14 +67,15 @@ describe('notification channel routes', () => {
     await handlers.get('GET /api/notifications/channels')({}, response);
     expect(response.status).toHaveBeenCalledWith(status);
     expect(response.type).toHaveBeenCalledWith('application/problem+json');
-    expect(response.json).toHaveBeenCalledWith({
+    const expected = {
       type: `urn:ohpichamber:problem:${code}`,
       title,
       status,
       detail,
       code,
       retryable,
-      ...(reason !== undefined ? { details: { reason } } : {}),
-    });
+    };
+    if (reason !== undefined) expected.details = { reason };
+    expect(response.json).toHaveBeenCalledWith(expected);
   });
 });

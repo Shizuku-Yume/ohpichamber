@@ -53,15 +53,16 @@ function createResponse() {
 }
 
 const expectProblem = (body, status, code, detail, reason) => {
-  expect(body).toEqual({
+  const expected = {
     type: `urn:ohpichamber:problem:${code}`,
     title: status >= 500 ? 'Host operation failed' : 'Host request failed',
     status,
     detail,
     code,
     retryable: status >= 500,
-    ...(reason === undefined ? {} : { details: { reason } }),
-  });
+  };
+  if (reason !== undefined) expected.details = { reason };
+  expect(body).toEqual(expected);
 };
 
 async function openTerminalSocket(socketUrl) {

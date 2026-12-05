@@ -1,5 +1,6 @@
 import { problemMessage } from '@/lib/problemMessage';
 import { HostProblemDetailsSchema } from '@ohpichamber/agent-contract';
+import { hostProblemDetailString } from '@/lib/hostProblem';
 import React from 'react';
 import QRCode from 'qrcode';
 import { toast } from '@/components/ui';
@@ -166,7 +167,6 @@ interface TunnelStatusResponse {
 }
 
 interface TunnelStartResponse {
-  ok?: boolean;
   url?: string;
   connectUrl?: string | null;
   bootstrapExpiresAt?: number | null;
@@ -910,21 +910,18 @@ export const TunnelSettings: React.FC = () => {
         }),
       });
       const payload: unknown = await res.json().catch(() => null);
-      const parsedProblem = HostProblemDetailsSchema.safeParse(payload);
-      const problem = parsedProblem.success ? parsedProblem.data : undefined;
-
+      const problem = HostProblemDetailsSchema.safeParse(payload).data;
       if (!res.ok || typeof payload !== 'object' || payload === null || problem) {
-        const detail = problem?.detail;
-        if (tunnelMode === 'managed-remote' && typeof detail === 'string' && detail.includes('Managed remote tunnel token is required')) {
+        if (tunnelMode === 'managed-remote' && problem?.detail?.includes('Managed remote tunnel token is required')) {
           setState('idle');
           setManagedRemoteValidationError(t('settings.ohpichamber.tunnel.toast.managedRemoteTokenRequiredBeforeStarting'));
           toast.error(t('settings.ohpichamber.tunnel.toast.addManagedRemoteTokenBeforeStarting'));
           return;
         }
         setState('error');
-        setErrorMessage(detail || t('settings.ohpichamber.tunnel.toast.startFailed'));
-        setApprovalUrl(typeof problem?.details?.approvalUrl === 'string' ? problem.details.approvalUrl : null);
-        toast.error(detail || t('settings.ohpichamber.tunnel.toast.startFailed'));
+        setErrorMessage(problem?.detail || t('settings.ohpichamber.tunnel.toast.startFailed'));
+        setApprovalUrl(hostProblemDetailString(problem, 'approvalUrl') ?? null);
+        toast.error(problem?.detail || t('settings.ohpichamber.tunnel.toast.startFailed'));
         return;
       }
       const data = payload as TunnelStartResponse;

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import type { HostProblemDetails } from '@ohpichamber/agent-contract';
+
 import { parseGuestRequestProxyResponse } from './oauth.ts';
 
 const jsonResponse = (status: number, body: string): Response => (
@@ -9,8 +11,8 @@ const jsonResponse = (status: number, body: string): Response => (
   })
 );
 
-const problemResponse = (status: number, code: string, detail: string, reason?: string): Response => {
-  const problem: Record<string, unknown> = {
+const problemResponse = (status: number, code: HostProblemDetails['code'], detail: string, reason?: string): Response => {
+  const problem: HostProblemDetails = {
     type: `urn:ohpichamber:problem:${code}`,
     title: 'Host operation failed',
     status,

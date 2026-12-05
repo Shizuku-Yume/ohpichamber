@@ -1,6 +1,6 @@
 import express from 'express';
 
-import { renderOauthCallbackPage, requestOrigin } from '../guests/routes.js';
+import { renderOauthCallbackPage, requestOrigin } from '../guests/integration-auth-routes.js';
 import { hasErrorMessage, isPlainObject, isString } from '../shared/guards.js';
 import { TrackerRouteError } from './route-error.js';
 import { problem, problemCodeForStatus } from '../shared/http-problem.js';

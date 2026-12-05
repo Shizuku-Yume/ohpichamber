@@ -12,15 +12,18 @@ import { TrackerRouteError } from './route-error.js';
 import { registerTrackerRoutes } from './routes.js';
 
 
-const problemBody = (status, code, detail, reason) => ({
-  type: `urn:ohpichamber:problem:${code}`,
-  title: status >= 500 ? 'Host operation failed' : 'Host request failed',
-  status,
-  detail,
-  code,
-  retryable: status >= 500,
-  ...(reason === undefined ? {} : { details: { reason } }),
-});
+const problemBody = (status, code, detail, reason) => {
+  const body = {
+    type: `urn:ohpichamber:problem:${code}`,
+    title: status >= 500 ? 'Host operation failed' : 'Host request failed',
+    status,
+    detail,
+    code,
+    retryable: status >= 500,
+  };
+  if (reason !== undefined) body.details = { reason };
+  return body;
+};
 
 const descriptorFor = (id, capabilities = {}) => {
   const descriptor = structuredClone(LINEAR_TRACKER_DESCRIPTOR);
@@ -93,7 +96,7 @@ describe('tracker routes', () => {
   });
 
   it('answers 500 for an error that carries a status and a code without being the route layer\'s own, as the legacy Linear routes do', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => { });
     // Linear's token failures carry both (`linear/oauth.js`); the upstream's status is not the client's to see.
     tracker.auth.start.mockRejectedValueOnce(Object.assign(new Error('Linear token request failed (401)'), { status: 401, code: 'LINEAR_TOKEN_FAILED' }));
     const upstream = await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(500);
@@ -278,7 +281,7 @@ describe('tracker routes', () => {
     tracker.auth.start.mockRejectedValueOnce({ code: 'INVALID', message });
     const invalidUser = await request(app).post('/api/tracker/fake/auth/start').send({}).expect(400);
     expect(invalidUser.body).toEqual(problemBody(400, 'INVALID_REQUEST', 'The tracker refused the request', 'INVALID'));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => { });
     tracker.auth.start.mockRejectedValueOnce({ message });
     const unchecked = await request(app).post('/api/tracker/fake/auth/start').send({}).expect(500);
     expect(unchecked.body).toEqual(problemBody(500, 'OPERATION_FAILED', 'Failed to start authorization'));

@@ -4,18 +4,21 @@ import { pipeline } from 'node:stream/promises';
 
 import { hasProperties, isString } from '../shared/guards.js';
 import { problem, problemCodeForStatus } from '../shared/http-problem.js';
+import {
+  errorDetail, failureExtras, failureKindText, hasCodePrefix, operationError, problemTitle, providerResponseBody,
+  reasonDetails, sendFailureProblem, sendLockProblem, type OperationError,
+} from './problem-fields.js';
 import { createOAuthFlowRegistry } from './oauth-flow-registry.js';
-import { mutationReceipt } from './mutation-executor.js';
-import { classifyMutationError, upstreamStatusOf } from './mutation-classification.js';
+import { executeProviderMutation, sendProviderMutationError } from './provider-mutations.js';
+import { upstreamStatusOf } from './mutation-classification.js';
 import { readBranchTip } from './change-id.js';
 import { createChangeRequestStatusCache } from './status-cache.js';
 import { allowsTopLevelProjects } from './project-path.js';
 import { MUTATION_ROUTES } from './mutation-routes.js';
-import { isProviderUserId, isProviderUsername } from './provider-id.js';
-import { assertMutationContextObject } from './binding-input.js';
+import { isProviderUsername } from './provider-id.js';
 import type { SourceControlJson } from 'ohpichamber-sdk';
 import type { Query, QueryValue, Request, RequestHandler, Response, Router } from '../shared/http-contracts.js';
-import type { AccountIdentity, ProviderDescriptor, ProviderMutationContext, ProviderReadContext, ReadContextRequest } from './provider-contract.js';
+import type { ProviderDescriptor, ProviderMutationContext, ProviderReadContext, ReadContextRequest } from './provider-contract.js';
 import type { createMutationExecutor } from './mutation-executor.js';
 import type { MutationRecord } from './mutation-storage.js';
 import type { RegisteredMutationInput, RegisteredProvider, createSourceControlProviders } from './provider-registry.js';
@@ -39,32 +42,6 @@ export interface ProviderRouteOptions {
 }
 type QueryRequest = Pick<Request, 'query'>;
 type ProviderHandler = RequestHandler<SourceControlJson | undefined>;
-interface RouteError {
-  cause?: unknown;
-  response?: unknown;
-  status?: unknown;
-  statusCode?: unknown;
-  code?: unknown;
-  kind?: unknown;
-  message?: unknown;
-  current?: unknown;
-  sourceControlResponse?: unknown;
-  sourceControlIdentity?: unknown;
-  sourceControlAccountUnavailable?: unknown;
-  sourceControlAuthUnknown?: unknown;
-  sourceControlPersistedAccount?: unknown;
-  sourceControlServiceLogin?: unknown;
-}
-const isRouteError = (value: unknown): value is RouteError => value != null;
-const routeError = (cause: unknown): RouteError | undefined => (isRouteError(cause) ? cause : undefined);
-const isProviderResponse = (value: unknown): value is { status?: unknown; body?: unknown } => value != null;
-const isFailedIdentity = (value: unknown): value is FailedIdentity => value != null;
-const failedIdentity = (error: RouteError | undefined) => (isFailedIdentity(error?.sourceControlIdentity) ? error.sourceControlIdentity : undefined);
-const isInteger = (value: unknown): value is number => Number.isInteger(value);
-const isProjectKey = (value: string): value is 'id' | 'owner' | 'name' => ['id', 'owner', 'name'].includes(value);
-const isReferenceKind = (value: string): value is 'issue' | 'pull' | 'discussion' => ['issue', 'pull', 'discussion'].includes(value);
-const isSafeInteger = (value: unknown): value is number => Number.isSafeInteger(value);
-const hasCapabilityKey = (value: unknown): value is Readonly<Record<string, unknown>> => value != null;
 interface BoundReadInput { req: QueryRequest; res: Response; impl: RegisteredProvider; instance: string; directory: string; trustedContext: ProviderReadContext }
 interface BoundReadChecks {
   validate?: (req: QueryRequest) => string | { error: string; code: string } | null;
@@ -72,10 +49,10 @@ interface BoundReadChecks {
 }
 interface ListFilter { state: string; people: string; labels?: string[] }
 interface ChangeRequestStatus { fetchedAt?: unknown }
-interface FailedIdentity { provider?: unknown; instance?: unknown; accountId?: unknown }
-interface StartedMutation { settle: (() => void) | null }
+const isInteger = (value: unknown): value is number => Number.isInteger(value);
+const isReferenceKind = (value: string): value is 'issue' | 'pull' | 'discussion' => ['issue', 'pull', 'discussion'].includes(value);
+const hasCapabilityKey = (value: unknown): value is Readonly<Record<string, unknown>> => value != null;
 const bodyField = <Body>(body: Body, key: string) => (hasProperties(body) ? body[key] : undefined);
-
 
 const STATUS_CACHE_TTL_MS = 90_000;
 const STATUS_RESOLVE_TIMEOUT_MS = 12_000;
@@ -95,64 +72,34 @@ const withTimeout = async <Value>(promise: Promise<Value>, timeoutMs: number, la
   }
 };
 
-
 function errorStatus<Kind>(kind: Kind) {
   return kind === 'temporarily-unavailable' ? 503 : kind === 'unreachable' ? 502 : 500;
 }
-const errorDetail = (value: unknown, fallback: string) => (isString(value) && value ? value : fallback || 'Source control request failed');
-
-const problemDetailsOf = (reason: unknown, extras: Record<string, unknown> = {}) => {
-  const entries = Object.entries(extras).filter(([, value]) => value !== undefined);
-  return {
-    ...(isString(reason) && reason ? { reason } : {}),
-    ...Object.fromEntries(entries),
-  };
-};
-
-const problemTitle = (status: number) => (status >= 500 ? 'Host operation failed' as const : 'Host request failed' as const);
-
-
-const sendFailureProblem = (res: Response, cause: unknown, status: number, fallbackDetail: string, extras: Record<string, unknown> = {}) => {
-  const error = routeError(cause);
-  return problem(res, status, problemCodeForStatus(status), errorDetail(error?.message, fallbackDetail), {
-    title: problemTitle(status),
-    details: problemDetailsOf(error?.code, extras),
-  });
-};
-
-const lockProblem = (res: Response, error: RouteError | undefined) => {
-  const status = isInteger(error?.status) && error.status >= 400 && error.status <= 599 ? error.status : 500;
-  return problem(res, status, problemCodeForStatus(status), errorDetail(error?.message, ''), {
-    title: problemTitle(status),
-    details: problemDetailsOf(error?.code),
-  });
-};
-const hasCodePrefix = (error: RouteError | undefined, prefix: string) => isString(error?.code) && error.code.startsWith(prefix);
 
 function sendAuthStorageError(res: Response, cause: unknown) {
   const answered = sendProviderResponse(res, cause);
   if (answered) return answered;
-  const error = routeError(cause);
+  const error = operationError(cause);
   if (hasCodePrefix(error, 'SOURCE_CONTROL_LOCK_')) {
-    return lockProblem(res, error);
+    return sendLockProblem(res, error);
   }
   if (error?.code === 'INVALID_SOURCE_CONTROL_AUTH') {
-    return problem(res, 500, 'OPERATION_FAILED', errorDetail(error.message, ''), {
+    return problem(res, 500, 'OPERATION_FAILED', errorDetail(error.message), {
       title: 'Host operation failed',
-      details: problemDetailsOf(error.code),
+      details: reasonDetails(error.code),
     });
   }
   return null;
 }
 
 function sendProviderResponse(res: Response, cause: unknown) {
-  const response = routeError(cause)?.sourceControlResponse;
-  if (!response || !isProviderResponse(response)) return null;
-  const status = isInteger(response.status) && response.status >= 400 && response.status <= 599 ? response.status : 500;
-  const body = hasProperties(response.body) ? response.body : {};
-  return problem(res, status, problemCodeForStatus(status), errorDetail(body.error, ''), {
+  const response = operationError(cause)?.sourceControlResponse;
+  if (!response) return null;
+  const status = response.status !== undefined && response.status >= 400 && response.status <= 599 ? response.status : 500;
+  const body = providerResponseBody(response.body) ?? {};
+  return problem(res, status, problemCodeForStatus(status), errorDetail(body.error), {
     title: problemTitle(status),
-    details: problemDetailsOf(body.code, { provider: body.provider, status: body.status }),
+    details: reasonDetails(body.code, failureExtras({ provider: body.provider, status: body.status })),
   });
 }
 
@@ -216,49 +163,19 @@ function readUploadParams(params: Record<string, string>) {
   return UPLOAD_SECRET_RE.test(secret) && plainName ? { secret, filename } : null;
 }
 
-const isReadContextError = (error: RouteError | undefined) => hasCodePrefix(error, 'SOURCE_CONTROL_BINDING_')
+const isReadContextError = (error: OperationError | undefined) => hasCodePrefix(error, 'SOURCE_CONTROL_BINDING_')
   || hasCodePrefix(error, 'SOURCE_CONTROL_LOCK_')
   || error?.code === 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE'
   || error?.code === 'INVALID_SOURCE_CONTROL_READ_CONTEXT'
   || error?.code === 'INVALID_SOURCE_CONTROL_BINDING';
 
 const sendSourceControlFailure = (res: Response, cause: unknown, fallbackStatus: number, fallbackDetail = '') => {
-  const error = routeError(cause);
-  const status = isInteger(error?.status) && error.status >= 400 && error.status <= 599 ? error.status : fallbackStatus;
+  const error = operationError(cause);
+  const status = error?.status ?? fallbackStatus;
   return problem(res, status, problemCodeForStatus(status), errorDetail(error?.message, fallbackDetail), {
     title: problemTitle(status),
-    details: problemDetailsOf(error?.code, error !== undefined && Object.hasOwn(error, 'current') ? { current: error.current } : {}),
+    details: reasonDetails(error?.code, failureExtras({ current: error?.current })),
   });
-};
-
-const mutationConflict = () => Object.assign(
-  new Error('Source control mutation idempotency key was already used with different input'),
-  { code: 'SOURCE_CONTROL_MUTATION_CONFLICT', status: 409 },
-);
-
-const requireReplayMatch = (record: MutationRecord, kind: string, actor: AccountIdentity, context: ProviderMutationContext) => {
-  if (record.kind !== kind
-    || record.actor?.provider !== actor.provider
-    || record.actor?.instance !== actor.instance
-    || record.actor?.accountId !== actor.accountId
-    || record.target?.repositoryId !== context.repositoryId
-    || record.target?.bindingRevision !== context.bindingRevision
-    || record.target?.primaryRemote !== context.primaryRemote) throw mutationConflict();
-  const expected = context.target;
-  for (const [key, value] of Object.entries(expected.project)) {
-    if (isProjectKey(key) && record.target?.project?.[key] !== value) throw mutationConflict();
-  }
-  for (const key of ['number', 'head', 'base', 'headSha'] as const) {
-    if (Object.hasOwn(expected, key) && record.target?.[key] !== expected[key]) throw mutationConflict();
-  }
-};
-
-
-const changeRequestReceipt = (record: MutationRecord, replayed: boolean, providerAccountId: string) => {
-  const receipt = mutationReceipt(record, replayed, providerAccountId);
-  if (receipt.target.number !== undefined || !receipt.result || !isSafeInteger(receipt.result.number)) return receipt;
-  const { number, ...result } = receipt.result;
-  return { ...receipt, target: { ...receipt.target, number }, result };
 };
 
 const REVISION_RE = /^[0-9a-f]{40}$/;
@@ -285,7 +202,6 @@ const unsupportedCapability = (res: Response) => problem(res, 501, 'NOT_IMPLEMEN
 });
 const enabled = (capabilities: ProviderDescriptor['capabilities'], capability: string) => capability.split('.')
   .reduce<unknown>((value, key) => (hasCapabilityKey(value) ? value[key] : undefined), capabilities);
-
 
 export function registerProviderRoutes(app: Router, {
   providers,
@@ -386,30 +302,30 @@ export function registerProviderRoutes(app: Router, {
     const optionalProject = (req: QueryRequest) => requestedProject(req).project;
     const projectSelectorProblem = (req: QueryRequest) => requestedProject(req).state === 'incomplete';
 
-    const invalidateAccount = async (impl: RegisteredProvider, identity: FailedIdentity, persisted: boolean) => {
+    const invalidateAccount = async (impl: RegisteredProvider, identity: NonNullable<OperationError['sourceControlIdentity']>, persisted: boolean) => {
       statusCache.invalidate({ instance: identity.instance, accountId: identity.accountId });
       return impl.auth.invalidateAccount({ instance: identity.instance, accountId: identity.accountId, persisted });
     };
 
     const invalidateRefusedAccount = async (res: Response, impl: RegisteredProvider, cause: unknown) => {
-      const error = routeError(cause);
+      const error = operationError(cause);
       if (upstreamStatusOf(error) !== 401 || error?.sourceControlAccountUnavailable) return null;
-      const identity = failedIdentity(error);
+      const identity = error?.sourceControlIdentity;
       if (!identity?.accountId) return null;
       try {
         await invalidateAccount(impl, identity, Boolean(error?.sourceControlPersistedAccount));
         return null;
       } catch (thrown) {
-        const failure = routeError(thrown);
+        const failure = operationError(thrown);
         if (hasCodePrefix(failure, 'SOURCE_CONTROL_LOCK_')) {
-          return lockProblem(res, failure);
+          return sendLockProblem(res, failure);
         }
         throw thrown;
       }
     };
 
     const sendResourceError = async (res: Response, impl: RegisteredProvider, cause: unknown) => {
-      const error = routeError(cause);
+      const error = operationError(cause);
       const upstreamStatus = upstreamStatusOf(error);
       const lockFailure = await invalidateRefusedAccount(res, impl, error);
       if (lockFailure) return lockFailure;
@@ -448,7 +364,7 @@ export function registerProviderRoutes(app: Router, {
           const early = validate?.(req);
           if (early) {
             return problem(res, 400, 'INVALID_REQUEST', isString(early) ? early : early.error, {
-              details: isString(early) ? undefined : problemDetailsOf(early.code),
+              details: isString(early) ? undefined : reasonDetails(early.code),
             });
           }
           const instance = requestInstance(req);
@@ -459,13 +375,14 @@ export function registerProviderRoutes(app: Router, {
           if (!trustedContext) return problem(res, 501, 'NOT_IMPLEMENTED', 'Bound source control status is unavailable', { title: 'Host operation failed' });
           return await read({ req, res, impl, instance, directory, trustedContext });
         } catch (error) {
-          if (isReadContextError(routeError(error))) return sendSourceControlFailure(res, error, 400);
+          if (isReadContextError(operationError(error))) return sendSourceControlFailure(res, error, 400);
           if (!impl) return sendSourceControlFailure(res, error, 500);
           return sendProviderResponse(res, error) ?? sendResourceError(res, impl, error);
         }
       });
     };
     const sessionFor = (impl: RegisteredProvider, instance: string, accountId: string) => impl.auth.resolveAccount({ instance, accountId });
+    const failureKind = (impl: RegisteredProvider | undefined, cause: unknown) => failureKindText(impl ? impl.classifyFailure(cause) : 'provider-error') ?? 'provider-error';
     const requireResource = <Method extends keyof Resources>(impl: RegisteredProvider, method: Method) => {
       const resource = impl.resources?.[method];
       if (!(resource instanceof Function)) {
@@ -497,7 +414,7 @@ export function registerProviderRoutes(app: Router, {
         };
         return res.json(capabilities.draftConversion ? { ...published, draftConversion: true } : published);
       } catch (error) {
-        const kind = impl ? impl.classifyFailure(error) : 'provider-error';
+        const kind = failureKind(impl, error);
         return sendFailureProblem(res, error, errorStatus(kind), `Failed to probe ${label}`, { status: kind });
       }
     });
@@ -509,7 +426,7 @@ export function registerProviderRoutes(app: Router, {
       } catch (cause) {
         const lockResponse = sendAuthStorageError(res, cause);
         if (lockResponse) return lockResponse;
-        const error = routeError(cause);
+        const error = operationError(cause);
         if (error?.sourceControlAuthUnknown) {
           return sendFailureProblem(res, cause, errorStatus(error.kind), '');
         }
@@ -554,7 +471,7 @@ export function registerProviderRoutes(app: Router, {
       } catch (error) {
         const answered = sendProviderResponse(res, error);
         if (answered) return answered;
-        const kind = impl ? impl.classifyFailure(error) : 'provider-error';
+        const kind = failureKind(impl, error);
         return sendFailureProblem(res, error, errorStatus(kind), `Failed to start ${label} device flow`, { status: kind });
       }
     }, authPaths('/auth/start'));
@@ -576,9 +493,9 @@ export function registerProviderRoutes(app: Router, {
           flow = oauthFlowRegistry.acquire({ flowId, provider: id, instance });
           acquired = true;
         } catch (cause) {
-          const error = routeError(cause);
-          if (error?.code === 'SOURCE_CONTROL_OAUTH_FLOW_BUSY') return problem(res, 409, 'CONFLICT', 'OAuth flow is busy', { details: problemDetailsOf(error.code) });
-          if (error?.code === 'SOURCE_CONTROL_OAUTH_FLOW_UNAVAILABLE') return problem(res, 410, 'OPERATION_FAILED', 'OAuth flow is unavailable', { details: problemDetailsOf(error.code) });
+          const error = operationError(cause);
+          if (error?.code === 'SOURCE_CONTROL_OAUTH_FLOW_BUSY') return problem(res, 409, 'CONFLICT', 'OAuth flow is busy', { details: reasonDetails(error.code) });
+          if (error?.code === 'SOURCE_CONTROL_OAUTH_FLOW_UNAVAILABLE') return problem(res, 410, 'OPERATION_FAILED', 'OAuth flow is unavailable', { details: reasonDetails(error.code) });
           throw cause;
         }
         const outcome = await impl.auth.completeDeviceFlow({ instance, deviceCode: flow.deviceCode, clientId: flow.clientId }, {
@@ -596,7 +513,7 @@ export function registerProviderRoutes(app: Router, {
         if (acquired) oauthFlowRegistry.release(flowId);
         const lockResponse = sendAuthStorageError(res, error);
         if (lockResponse) return lockResponse;
-        const kind = impl ? impl.classifyFailure(error) : 'provider-error';
+        const kind = failureKind(impl, error);
         return sendFailureProblem(res, error, errorStatus(kind), `Failed to complete ${label} device flow`, { status: kind });
       }
     }, authPaths('/auth/complete'));
@@ -626,11 +543,11 @@ export function registerProviderRoutes(app: Router, {
       } catch (cause) {
         const lockResponse = sendAuthStorageError(res, cause);
         if (lockResponse) return lockResponse;
-        const error = routeError(cause);
+        const error = operationError(cause);
         if (error?.kind === 'invalid-token') {
           return problem(res, 401, 'UNAUTHORIZED', errorDetail(error?.message, `${label} token is invalid`), { details: { reason: 'INVALID_TOKEN' } });
         }
-        const kind = impl ? impl.classifyFailure(cause) : 'provider-error';
+        const kind = failureKind(impl, cause);
         return sendFailureProblem(res, cause, errorStatus(kind), `Failed to verify ${label} token`, { status: kind });
       }
     });
@@ -654,7 +571,7 @@ export function registerProviderRoutes(app: Router, {
         if (lockResponse) return lockResponse;
         const answered = sendProviderResponse(res, error);
         if (answered) return answered;
-        const kind = impl ? impl.classifyFailure(error) : 'provider-error';
+        const kind = failureKind(impl, error);
         return sendFailureProblem(res, error, errorStatus(kind), `Failed to save ${label} SSH URL`, { status: kind });
       }
     });
@@ -738,106 +655,23 @@ export function registerProviderRoutes(app: Router, {
         ? 'directory and branch are required' : null),
     });
 
-    const executeMutation = async (impl: RegisteredProvider, mutations: RegisteredMutations, route: string, body: SourceControlJson) => {
-      if (!(validateMutationContext instanceof Function)
-        || !(mutationExecutor?.read instanceof Function)
-        || !(mutationExecutor?.execute instanceof Function)) {
-        throw Object.assign(new Error('Canonical source control mutations are unavailable'), {
-          code: 'SOURCE_CONTROL_MUTATIONS_UNAVAILABLE', status: 501,
-        });
-      }
-      const context = await validateMutationContext(body);
-      assertMutationContextObject(body);
-      const actor = { provider: id, instance: context.instance, accountId: context.accountId };
-      const session = await sessionFor(impl, context.instance, context.accountId);
-      if (session.accountId !== context.accountId
-        || !isSafeInteger(session.credentialRevision) || session.credentialRevision < 1
-        || !isProviderUserId(id, context.instance, session.providerUserId)) {
-        throw Object.assign(new Error(`${label} account is unavailable`), {
-          code: 'SOURCE_CONTROL_ACCOUNT_UNAVAILABLE', status: 401,
-        });
-      }
-      const credential = { accountId: session.accountId, credentialRevision: session.credentialRevision };
-      const existing = await mutationExecutor.read(context.idempotencyKey);
-      const prepared = mutations.prepare({ route, input: body, context, actor, credential });
-      const { kind, input } = prepared;
-      const record = (target: ResolvedMutation['target']) => ({ key: context.idempotencyKey, inputDigest: prepared.digest(target), kind, actor, target });
-      const classifyError = mutations.classifyError ?? classifyMutationError;
-      let execution;
-      const started: StartedMutation = { settle: null };
-      const starting = (target: ResolvedMutation['target']) => {
-        try { started.settle = onMutationStarting({ context, kind, input, target }) ?? null; }
-        catch { started.settle = null; }
-      };
-      try {
-        if (existing) {
-          starting(existing.target);
-          requireReplayMatch(existing, kind, actor, context);
-          let replayResolution: ResolvedMutation | undefined;
-          const resolveReplay = async () => {
-            replayResolution ??= await mutations.resolveTarget({ session, context, kind, input, replayOf: existing });
-            return replayResolution;
-          };
-          execution = await mutationExecutor.execute({
-            record: record(existing.target),
-            providerAccountId: session.providerUserId,
-            perform: () => { throw mutationConflict(); },
-            reconcile: async () => mutations.reconcile({ session, route, kind, input, resolved: await resolveReplay() }),
-            classifyError,
-          });
-        } else {
-          const resolved = await mutations.resolveTarget({ session, context, kind, input });
-          starting(resolved.target);
-          execution = await mutationExecutor.execute({
-            record: record(resolved.target),
-            providerAccountId: session.providerUserId,
-            perform: () => mutations.perform({ session, route, kind, input, resolved }),
-            reconcile: () => mutations.reconcile({ session, route, kind, input, resolved }),
-            classifyError,
-          });
-        }
+    const mutationExecution = {
+      id, label, validateMutationContext, mutationExecutor, sessionFor,
+      invalidateMutationStatus: (context: ProviderMutationContext) => {
         statusCache.invalidate({ instance: context.instance, accountId: context.accountId, repositoryId: context.repositoryId });
-        try { await onMutationSucceeded({ context, kind, input, record: execution.record, replayed: execution.replayed }); }
-        catch (error) {
-          console.warn('[source-control] post-mutation follow failed:', routeError(error)?.code ?? 'FOLLOW_FAILED');
-        }
-      } finally {
-        started.settle?.();
-      }
-      if (mutations.afterSuccess instanceof Function) {
-        try { await mutations.afterSuccess({ session, target: execution.record.target }); }
-        catch { void 0; }
-      }
-      return changeRequestReceipt(execution.record, execution.replayed, session.providerUserId);
+      },
+      onMutationStarting, onMutationSucceeded,
     };
-    const sendMutationError = async (res: Response, impl: RegisteredProvider | undefined, cause: unknown) => {
-      if (impl?.mutations?.presentError instanceof Function) {
-        const lockFailure = await invalidateRefusedAccount(res, impl, cause);
-        if (lockFailure) return lockFailure;
-        const { status, body } = impl.mutations.presentError(cause);
-        const fields: Record<string, unknown> = hasProperties(body) ? body : {};
-        const httpStatus = isInteger(status) && status >= 400 && status <= 599 ? status : 500;
-        return problem(res, httpStatus, problemCodeForStatus(httpStatus), errorDetail(fields.error, ''), {
-          title: problemTitle(httpStatus),
-          details: problemDetailsOf(fields.code, Object.hasOwn(fields, 'current') ? { current: fields.current } : {}),
-        });
-      }
-      const failure = routeError(cause);
-      if (hasCodePrefix(failure, 'SOURCE_CONTROL_') || hasCodePrefix(failure, 'INVALID_SOURCE_CONTROL_')) {
-        return sendSourceControlFailure(res, cause, 409);
-      }
-      if (!impl) return sendFailureProblem(res, cause, 500, `${label} resource request failed`);
-      return sendResourceError(res, impl, cause);
-    };
+    const mutationErrors = { label, invalidateRefusedAccount, sendResourceError, sendSourceControlFailure };
     for (const [suffix, capability] of MUTATION_ROUTES) {
       route('post', suffix, capability, async (req, res) => {
         let impl;
         try {
           impl = await loadImplementation(id);
           if (!impl.mutations?.routes?.includes(suffix)) return unsupportedCapability(res);
-          return res.json(await executeMutation(impl, impl.mutations, suffix, req.body ?? {}));
+          return res.json(await executeProviderMutation(impl, impl.mutations, suffix, req.body ?? {}, mutationExecution));
         } catch (error) {
-          return sendMutationError(res, impl, error);
+          return sendProviderMutationError(res, impl, error, mutationErrors);
         }
       });
     }
@@ -979,7 +813,7 @@ export function registerProviderRoutes(app: Router, {
       } catch (error) {
         if (abort.signal.aborted) return undefined;
         if (res.headersSent) return res.destroy();
-        if (isReadContextError(routeError(error))) return sendSourceControlFailure(res, error, 400);
+        if (isReadContextError(operationError(error))) return sendSourceControlFailure(res, error, 400);
         if (!impl) return sendSourceControlFailure(res, error, 500);
         return sendResourceError(res, impl, error);
       }
@@ -1096,16 +930,18 @@ export function registerProviderRoutes(app: Router, {
     try {
       return await read({ session, directory: context.directory, remote: context.primaryRemote, ...input });
     } catch (cause) {
-      const error = routeError(cause);
+      const error = operationError(cause);
       const upstreamStatus = upstreamStatusOf(error);
-      const identity = upstreamStatus === 401 && !error?.sourceControlAccountUnavailable ? failedIdentity(error) : undefined;
+      const identity = upstreamStatus === 401 && !error?.sourceControlAccountUnavailable ? error?.sourceControlIdentity : undefined;
       if (identity?.accountId) {
         (isString(identity.provider) ? statusCaches.get(identity.provider) : undefined)?.invalidate({ instance: identity.instance, accountId: identity.accountId });
         await impl.auth.invalidateAccount({
           instance: identity.instance, accountId: identity.accountId, persisted: Boolean(error?.sourceControlPersistedAccount),
         });
       }
-      if (error && isInteger(upstreamStatus) && upstreamStatus >= 400 && upstreamStatus < 600) error.statusCode = upstreamStatus;
+      if (cause != null && isInteger(upstreamStatus) && upstreamStatus >= 400 && upstreamStatus < 600) {
+        Object.assign(cause, { statusCode: upstreamStatus });
+      }
       throw cause;
     }
   };
@@ -1149,14 +985,14 @@ export function registerProviderRoutes(app: Router, {
           instance: descriptor.instance.normalize(instance), accountId: accountId ?? '', orCurrent: true,
         });
       } catch (error) {
-        if (routeError(error)?.sourceControlAccountUnavailable) return { connected: false };
+        if (operationError(error)?.sourceControlAccountUnavailable) return { connected: false };
         throw error;
       }
       try {
         return { connected: true, ...(await impl.resources.liveSummaries({ session, refs, issueRefs, discussionRefs: askedDiscussions, details })) };
       } catch (cause) {
-        const error = routeError(cause);
-        const identity = error?.sourceControlServiceLogin && error.code === 'ACCOUNT_CHANGED' ? failedIdentity(error) : undefined;
+        const error = operationError(cause);
+        const identity = error?.sourceControlServiceLogin === true && error.code === 'ACCOUNT_CHANGED' ? error?.sourceControlIdentity : undefined;
         if (identity?.accountId) {
           (isString(identity.provider) ? statusCaches.get(identity.provider) : undefined)?.invalidate({ instance: identity.instance, accountId: identity.accountId });
           await impl.auth.invalidateAccount({ instance: identity.instance, accountId: identity.accountId, persisted: false });

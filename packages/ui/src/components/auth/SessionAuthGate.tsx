@@ -18,9 +18,8 @@ import { AuthExpiredBanner } from './AuthExpiredBanner';
 import { getRuntimeExtraHeadersSync } from '@/lib/runtime-auth';
 import { getRuntimeApiBaseUrl, getRuntimeKey, subscribeRuntimeEndpointChanged, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { desktopHostsGet, desktopHostsSet, getDesktopHostApiUrl, normalizeHostUrl } from '@/lib/desktopHosts';
-import { HostProblemDetailsSchema } from '@ohpichamber/agent-contract';
-import { readHostProblem } from '@/lib/hostProblem';
-import { runtimeIdentityMatches, type GateState, type RuntimeIdentity } from './sessionAuthGateState';
+import { hostProblemDetailNumber, readHostProblem } from '@/lib/hostProblem';
+import { readRetryAfter, readTunnelLocked, runtimeIdentityMatches, type GateState, type RuntimeIdentity } from './sessionAuthGateState';
 import {
   authenticateWithPasskey,
   cancelPasskeyCeremony,
@@ -454,46 +453,20 @@ export const SessionAuthGate: React.FC<SessionAuthGateProps> = ({
         return;
       }
       if (response.status === 401) {
-        let payload: unknown = null;
-        try {
-          payload = JSON.parse(responseText);
-        } catch {
-          payload = null;
-        }
-        const parsed = HostProblemDetailsSchema.safeParse(payload);
-        const problem = parsed.success ? parsed.data : undefined;
-        const data = (!problem && payload !== null && typeof payload === 'object')
-          ? payload as { tunnelLocked?: boolean; debug?: { hasRefreshToken: boolean; message: string } }
-          : {};
         resetTransientRetry();
-        setIsTunnelLocked(problem ? problem.details?.tunnelLocked === true : data.tunnelLocked === true);
+        setIsTunnelLocked(readTunnelLocked(responseText));
         setPasskeyStatus(latestPasskeyStatus);
         setState('locked');
         setRetryAfter(undefined);
         return;
       }
       if (response.status === 429) {
-        let payload: unknown = null;
-        try {
-          payload = JSON.parse(responseText);
-        } catch {
-          payload = null;
-        }
-        const parsed = HostProblemDetailsSchema.safeParse(payload);
-        let retryAfter: number | undefined;
-        if (parsed.success) {
-          retryAfter = typeof parsed.data.details?.retryAfter === 'number' ? parsed.data.details.retryAfter : undefined;
-        } else if (payload !== null && typeof payload === 'object') {
-          const value = (payload as { retryAfter?: unknown }).retryAfter;
-          retryAfter = typeof value === 'number' ? value : undefined;
-        }
         resetTransientRetry();
-        setRetryAfter(retryAfter);
+        setRetryAfter(readRetryAfter(responseText));
         setIsTunnelLocked(false);
         setState('rate-limited');
         return;
       }
-      if (scheduleTransientRetry()) return;
       setState('error');
       setIsTunnelLocked(false);
     } catch (error) {
@@ -712,8 +685,7 @@ export const SessionAuthGate: React.FC<SessionAuthGateProps> = ({
       }
 
       if (response.status === 429) {
-        const problem = await readHostProblem(response);
-        setRetryAfter(typeof problem?.details?.retryAfter === 'number' ? problem.details.retryAfter : undefined);
+        setRetryAfter(hostProblemDetailNumber(await readHostProblem(response), 'retryAfter'));
         setIsTunnelLocked(false);
         setState('rate-limited');
         return;

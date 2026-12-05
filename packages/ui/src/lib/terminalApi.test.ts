@@ -150,8 +150,14 @@ describe('terminal transport', () => {
       await expect(createTerminalSession(options)).rejects.toThrow('Invalid working directory');
       expect(await createTerminalSession(options).then(() => false, isTerminalCwdMissingError)).toBe(true);
 
-      const withoutReason: Record<string, unknown> = { ...problemBody };
-      delete withoutReason.details;
+      const withoutReason = {
+        type: problemBody.type,
+        title: problemBody.title,
+        status: problemBody.status,
+        detail: problemBody.detail,
+        code: problemBody.code,
+        retryable: problemBody.retryable,
+      };
       nextFetchResponse = () => new Response(JSON.stringify(withoutReason), { status: 400, headers: { 'content-type': 'application/problem+json' } });
       await expect(createTerminalSession(options)).rejects.toThrow(TerminalRequestError);
       await expect(createTerminalSession(options)).rejects.toThrow('Invalid working directory');

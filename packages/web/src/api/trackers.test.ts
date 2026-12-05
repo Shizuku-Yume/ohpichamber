@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { HostProblemDetails } from '@ohpichamber/agent-contract';
 import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import { switchRuntimeEndpoint } from '@ohpichamber/ui/lib/runtime-switch';
 import { linearLikeTrackerDescriptor } from '@ohpichamber/ui/lib/trackers/descriptor.fixture';
@@ -38,15 +39,18 @@ const trackerServer = (answer: (path: string) => Response) => {
   ));
 };
 
-const problemJson = (status: number, code: string, detail: string, reason?: string) => Response.json({
-  type: `urn:ohpichamber:problem:${code}`,
-  title: status >= 500 ? 'Host operation failed' : 'Host request failed',
-  status,
-  detail,
-  code,
-  retryable: status >= 500,
-  ...(reason === undefined ? {} : { details: { reason } }),
-}, { status });
+const problemJson = (status: number, code: HostProblemDetails['code'], detail: string, reason?: string) => {
+  const body: HostProblemDetails = {
+    type: `urn:ohpichamber:problem:${code}`,
+    title: status >= 500 ? 'Host operation failed' : 'Host request failed',
+    status,
+    detail,
+    code,
+    retryable: status >= 500,
+  };
+  if (reason !== undefined) body.details = { reason };
+  return Response.json(body, { status });
+};
 
 describe('web trackers: an extension tracker\'s status', () => {
   it('keeps the written-off accounts a disconnected status lists, and the connect block beside them', async () => {

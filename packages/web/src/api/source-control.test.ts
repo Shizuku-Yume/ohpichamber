@@ -19,10 +19,38 @@ import { githubLikeDescriptor } from '@ohpichamber/ui/lib/source-control/provide
 import { configureWebTransportBinding, createWebSourceControlAPI, removeWebTransportBinding } from './source-control';
 
 const runtimeFetchMock = vi.fn(async (_input?: string, _init?: RuntimeFetchOptions): Promise<Response> => Response.json({}));
-const problemResponse = (status: number, detail: string, reason?: string, extras?: Record<string, unknown>) => Response.json({
-  type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host request failed', status, detail, code: 'OPERATION_FAILED', retryable: false,
-  ...(reason || extras ? { details: { ...(reason ? { reason } : {}), ...extras } } : {}),
-}, { status });
+interface ProblemExtras {
+  alias?: string;
+  provider?: string;
+}
+
+interface TestProblemDetails {
+  reason?: string;
+  alias?: string;
+  provider?: string;
+}
+
+interface TestHostProblem {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  code: string;
+  retryable: boolean;
+  details?: TestProblemDetails;
+}
+
+const problemResponse = (status: number, detail: string, reason?: string, extras?: ProblemExtras) => {
+  const details: TestProblemDetails = {};
+  if (reason) details.reason = reason;
+  if (extras?.alias !== undefined) details.alias = extras.alias;
+  if (extras?.provider !== undefined) details.provider = extras.provider;
+  const body: TestHostProblem = {
+    type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host request failed', status, detail, code: 'OPERATION_FAILED', retryable: false,
+  };
+  if (reason || extras) body.details = details;
+  return Response.json(body, { status });
+};
 const identity: SourceControlIdentity = { provider: 'github', instance: 'https://GitHub.com/' };
 const readContext: SourceControlReadContext = {
   ...identity,

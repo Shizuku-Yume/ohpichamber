@@ -130,8 +130,10 @@ parameters, return values and storage contracts still require a value contract.
 input. Its primitive-string check keeps non-string inputs away from `.trim()`.
 The `allowInParsers` option in `anti-slop/no-unknown-parameters` and
 `anti-slop/no-runtime-typeof` admits this boundary alongside type predicates.
-The configured path pattern covers only TypeScript files directly in this
-shared folder. A parser must be directly exported, take exactly one plain
+The configured path pattern covers TypeScript files directly in this
+shared folder plus `../source-control/problem-fields.ts`, the source-control
+module's own boundary parser for thrown operation errors. A parser must be
+directly exported, take exactly one plain
 `unknown` parameter and declare a union return containing `null`. Unknown and
 any return branches, internal helpers, extra parameters and nested callbacks
 do not receive the exception.

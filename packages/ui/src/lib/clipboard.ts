@@ -42,19 +42,12 @@ type ClipboardTextPlugin = {
   read: () => Promise<{ text: string }>;
 };
 
-type CapacitorGlobal = {
-  getPlatform?: () => string;
-  registerPlugin?: (name: string) => ClipboardTextPlugin;
-};
-
 let androidClipboardPlugin: ClipboardTextPlugin | null = null;
 
 const getAndroidClipboardPlugin = (): ClipboardTextPlugin | null => {
-  // SAFETY: `window.Capacitor` is injected by the native shell with this shape and
-  // is absent in every other runtime, which the optional members account for.
-  const capacitor = (window as typeof window & { Capacitor?: CapacitorGlobal }).Capacitor;
+  const capacitor = window.Capacitor;
   if (capacitor?.getPlatform?.() !== 'android' || !capacitor.registerPlugin) return null;
-  androidClipboardPlugin ??= capacitor.registerPlugin('ClipboardText');
+  androidClipboardPlugin ??= capacitor.registerPlugin<ClipboardTextPlugin>('ClipboardText');
   return androidClipboardPlugin;
 };
 

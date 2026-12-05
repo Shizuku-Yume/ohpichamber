@@ -11,9 +11,7 @@ import { useUIStore } from '@/stores/useUIStore';
 
 export const isCapacitorMobileApp = (): boolean => {
   if (typeof window === 'undefined') return false;
-  const maybeCapacitor = (window as typeof window & {
-    Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string };
-  }).Capacitor;
+  const maybeCapacitor = window.Capacitor;
   if (maybeCapacitor?.isNativePlatform?.() === true) return true;
   return window.location.protocol === 'capacitor:';
 };
@@ -32,7 +30,7 @@ export const useNativeMobileChrome = (): void => {
     const cleanup: Array<() => void> = [];
     const root = document.documentElement;
     root.classList.add('oc-capacitor-app');
-    const capacitorPlatform = (window as typeof window & { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
+    const capacitorPlatform = window.Capacitor?.getPlatform?.();
     if (capacitorPlatform === 'android') {
       root.classList.add('oc-platform-android');
     }
@@ -45,7 +43,7 @@ export const useNativeMobileChrome = (): void => {
 
     void import('@capacitor/status-bar').then(async ({ StatusBar, Style }) => {
       if (disposed) return;
-      const platform = (window as typeof window & { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
+      const platform = window.Capacitor?.getPlatform?.();
       const applyStatusBar = async () => {
         if (platform === 'android') {
           const isDark = document.documentElement.classList.contains('dark');
@@ -113,7 +111,7 @@ export const useNativeMobileChrome = (): void => {
 
     void import('@capacitor/keyboard').then(async ({ Keyboard }) => {
       if (disposed) return;
-      const platform = (window as typeof window & { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
+      const platform = window.Capacitor?.getPlatform?.();
       if (platform === 'android') {
         const willShowHandle = await Keyboard.addListener('keyboardWillShow', (info) => {
           observeNativeKeyboardHeight(info.keyboardHeight);

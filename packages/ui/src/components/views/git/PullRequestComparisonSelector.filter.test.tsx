@@ -122,12 +122,12 @@ const withPicker = async (
         projects: dirs.map((d) => ({
           directory: d,
           isGitRepository: true,
-          status: { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true },
+          status: { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, unborn: false, aheadBase: null },
         })),
       });
     }
     if (url.pathname === '/api/git/status') {
-      return Response.json({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
+      return Response.json({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, unborn: false, aheadBase: null });
     }
     if (url.pathname === '/api/fs/home' || url.pathname === '/api/session-folders') return new Promise<Response>(() => { });
     if (url.pathname === '/api/source-control/github/pr/status') {

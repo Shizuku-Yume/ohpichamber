@@ -348,7 +348,7 @@ export function registerGitRoutes(app: Application, {
     logRedacted(logLabel, error, directory);
     return problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
   };
-  const sendValidatedJson = (res: Response, schema: z.ZodType, payload: unknown, logLabel: string, detail: string, directory?: string, statusCode = 200): Response | undefined => {
+  const sendValidatedJson = <Payload>(res: Response, schema: z.ZodType, payload: Payload, logLabel: string, detail: string, directory?: string, statusCode = 200): Response | undefined => {
     const parsed = schema.safeParse(payload);
     if (!parsed.success) {
       return failOperation(res, logLabel, detail, parsed.error, directory);

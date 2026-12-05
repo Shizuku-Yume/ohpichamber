@@ -175,9 +175,8 @@ const isValidCompletion = (completion: unknown): completion is RegistryCompletio
   if (completion.state === 'succeeded' && hydration?.success
     && !includes(['succeeded', 'not-needed'], hydration.data.status)) return false;
   if (completion.state === 'succeeded') return completion.error === undefined;
-  const errorSchema = completion.state in HostGitNetworkOperationStateErrorSchemas
-    ? HostGitNetworkOperationStateErrorSchemas[completion.state as keyof typeof HostGitNetworkOperationStateErrorSchemas]
-    : undefined;
+  const errorSchema = Object.entries(HostGitNetworkOperationStateErrorSchemas)
+    .find(([state]) => state === completion.state)?.[1];
   return errorSchema !== undefined && errorSchema.safeParse(completion.error).success;
 };
 const normalizeCompletion = (result: Completion | void, cancellationRequested: boolean): RegistryCompletion => {

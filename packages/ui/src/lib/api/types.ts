@@ -4,14 +4,10 @@ import type {
   HostGitCheckoutTrust,
   HostGitCompletedStep,
   HostGitContributorDestination,
-  HostGitContributorDestinationCandidate,
   HostGitContributorDestinationCandidates,
   HostGitContributorWorktreeProvenance,
-  HostGitHydration,
-  HostGitHydrationStatus,
   HostGitMergeInProgress,
   HostGitRebaseInProgress,
-  HostGitNetworkError,
   HostGitNetworkErrorCode,
   HostGitNetworkOperation,
   HostGitNetworkOperationPlan,
@@ -536,7 +532,6 @@ export type GitNetworkOperationStep = HostGitCompletedStep;
 
 
 export type GitNetworkOperationErrorCode = HostGitNetworkErrorCode;
-export type GitNetworkOperationError = HostGitNetworkError;
 
 export class GitNetworkOperationRequestError extends Error {
   readonly code: GitNetworkOperationErrorCode;
@@ -550,8 +545,6 @@ export class GitNetworkOperationRequestError extends Error {
   }
 }
 
-export type GitCheckoutHydrationStatus = HostGitHydrationStatus;
-export type GitCheckoutHydrationResult = HostGitHydration;
 
 export type GitNetworkOperationPlan = HostGitNetworkOperationPlan;
 export type GitNetworkOperation = HostGitNetworkOperation;
@@ -974,7 +967,6 @@ export interface GitContributorDestinationRequest {
 
 export type GitContributorDestinationSelection = HostGitContributorDestination;
 
-export type GitContributorDestinationClassification = HostGitContributorDestinationCandidate['classification'];
 
 export type GitContributorDestinationCandidates = HostGitContributorDestinationCandidates;
 

@@ -6,7 +6,6 @@ import {
   HostGitContributorDestinationSchema,
   HostGitHydrationSchema,
   HostGitNetworkOperationPlanSchema,
-  HostGitNetworkOperationSchema,
   HostGitNetworkOperationSnapshotSchema,
   HostGitStatusBatchEntrySchema,
   HostGitStatusSchema,
@@ -187,9 +186,8 @@ describe('host git worktree wire schema', () => {
 
 describe('host git network operation schemas', () => {
   test('round-trips a planned push operation', () => {
-    expect(HostGitNetworkOperationSchema.parse(plannedOperation)).toEqual(plannedOperation);
-    expect(HostGitNetworkOperationPlanSchema.parse(plannedOperation)).toEqual(plannedOperation);
     expect(HostGitNetworkOperationSnapshotSchema.parse(plannedOperation)).toEqual(plannedOperation);
+    expect(HostGitNetworkOperationPlanSchema.parse(plannedOperation)).toEqual(plannedOperation);
   });
 
   test('plan schema rejects terminal state and extra keys', () => {
@@ -198,25 +196,25 @@ describe('host git network operation schemas', () => {
   });
 
   test('snapshot rejects server-internal bookkeeping fields', () => {
-    expect(HostGitNetworkOperationSchema.safeParse({ ...plannedOperation, createdAt: 1 }).success).toBe(false);
-    expect(HostGitNetworkOperationSchema.safeParse({ ...plannedOperation, finishedAt: null }).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...plannedOperation, createdAt: 1 }).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...plannedOperation, finishedAt: null }).success).toBe(false);
   });
 
   test('enforces per-state error code allowlists', () => {
     const failed = { ...plannedOperation, state: 'failed', error: { code: 'TRANSPORT_FAILED', message: 'broken' } };
-    expect(HostGitNetworkOperationSchema.safeParse(failed).success).toBe(true);
-    expect(HostGitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(failed).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...failed, error: { code: 'CONFLICT', message: 'x' },
     }).success).toBe(false);
     const cancelled = { ...plannedOperation, state: 'cancelled', error: { code: 'CANCELLED', message: 'x' } };
-    expect(HostGitNetworkOperationSchema.safeParse(cancelled).success).toBe(true);
-    expect(HostGitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(cancelled).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...cancelled, error: { code: 'UNKNOWN', message: 'x' },
     }).success).toBe(false);
-    expect(HostGitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...plannedOperation, state: 'outcome-unknown', error: { code: 'OUTCOME_UNKNOWN', message: 'x' },
     }).success).toBe(true);
-    expect(HostGitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...plannedOperation, state: 'conflicted', error: { code: 'STALE_CONFIG', message: 'x' },
     }).success).toBe(true);
   });
@@ -254,7 +252,7 @@ describe('host git network operation schemas', () => {
         ? { fetch: transport, push: transport }
         : transport;
       const operation = { ...plannedOperation, target, transport: syncTransport };
-      expect(HostGitNetworkOperationSchema.safeParse(operation).success).toBe(true);
+      expect(HostGitNetworkOperationSnapshotSchema.safeParse(operation).success).toBe(true);
     }
   });
 
@@ -266,8 +264,8 @@ describe('host git network operation schemas', () => {
       pull: { destinationRef: 'refs/heads/main' },
       push: { name: 'origin', endpoint, sourceRef: 'refs/heads/main', destinationRef: 'refs/heads/main' },
     };
-    expect(HostGitNetworkOperationSchema.safeParse({ ...plannedOperation, target: syncTarget }).success).toBe(false);
-    expect(HostGitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...plannedOperation, target: syncTarget }).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...plannedOperation, transport: { fetch: transport, push: transport },
     }).success).toBe(false);
   });
@@ -286,7 +284,7 @@ describe('host git network operation schemas', () => {
       transport: { fetch: transport, push: transport },
     };
     const missing = { ...syncBase, state: 'succeeded' };
-    expect(HostGitNetworkOperationSchema.safeParse(missing).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(missing).success).toBe(false);
     const withSteps = {
       ...missing,
       stepResults: [
@@ -295,7 +293,7 @@ describe('host git network operation schemas', () => {
         { step: 'push', status: 'skipped' },
       ],
     };
-    expect(HostGitNetworkOperationSchema.safeParse(withSteps).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(withSteps).success).toBe(true);
     const brokenStep = {
       ...missing,
       stepResults: [
@@ -304,9 +302,9 @@ describe('host git network operation schemas', () => {
         { step: 'push', status: 'skipped' },
       ],
     };
-    expect(HostGitNetworkOperationSchema.safeParse(brokenStep).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(brokenStep).success).toBe(false);
     const nonSync = { ...plannedOperation, stepResults: withSteps.stepResults };
-    expect(HostGitNetworkOperationSchema.safeParse(nonSync).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(nonSync).success).toBe(false);
     const reordered = {
       ...missing,
       stepResults: [
@@ -315,7 +313,7 @@ describe('host git network operation schemas', () => {
         { step: 'push', status: 'skipped' },
       ],
     };
-    expect(HostGitNetworkOperationSchema.safeParse(reordered).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(reordered).success).toBe(false);
   });
 
   test('enforces hydration summary consistency', () => {
@@ -340,7 +338,7 @@ describe('host git network operation schemas', () => {
       target: { operation: 'checkout-hydration', ...authority, remote, requirements: [] },
       transport: { mode: 'system', verification: { status: 'unverified', reason: 'local-checkout-actions' } },
     };
-    expect(HostGitNetworkOperationSchema.safeParse(actionsOperation).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(actionsOperation).success).toBe(true);
     const actorOperation = {
       ...plannedOperation,
       transport: {
@@ -349,7 +347,7 @@ describe('host git network operation schemas', () => {
         actor: { kind: 'ssh-key', fingerprint: sshFingerprint },
       },
     };
-    expect(HostGitNetworkOperationSchema.safeParse(actorOperation).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(actorOperation).success).toBe(true);
     const providerActor = {
       ...plannedOperation,
       transport: {
@@ -358,7 +356,7 @@ describe('host git network operation schemas', () => {
         actor: { kind: 'provider', provider: 'github', instance: 'https://github.com', accountId: 'acct-1', login: 'user' },
       },
     };
-    expect(HostGitNetworkOperationSchema.safeParse(providerActor).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(providerActor).success).toBe(true);
   });
 
   test('round-trips server-side checkout-actions and contributor-fetch targets', () => {
@@ -367,7 +365,7 @@ describe('host git network operation schemas', () => {
       target: { operation: 'checkout-actions' },
       transport: { mode: 'system', verification: { status: 'unverified', reason: 'local-checkout-actions' } },
     };
-    expect(HostGitNetworkOperationSchema.safeParse(checkoutActions).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(checkoutActions).success).toBe(true);
     const contributorFetch = {
       ...plannedOperation,
       target: {
@@ -377,7 +375,7 @@ describe('host git network operation schemas', () => {
         destinationRef: 'refs/heads/contrib/main',
       },
     };
-    expect(HostGitNetworkOperationSchema.safeParse(contributorFetch).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(contributorFetch).success).toBe(true);
   });
 
   test('round-trips a null transport internal hydration snapshot', () => {
@@ -386,15 +384,15 @@ describe('host git network operation schemas', () => {
       transport: null,
       target: { operation: 'checkout-hydration' },
     };
-    expect(HostGitNetworkOperationSchema.safeParse(internal).success).toBe(true);
-    expect(HostGitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(internal).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...internal,
       target: { operation: 'checkout-hydration', ...authority, remote, requirements: [] },
     }).success).toBe(false);
   });
 
   test('rejects malformed operation identifiers and endpoints', () => {
-    expect(HostGitNetworkOperationSchema.safeParse({ ...plannedOperation, operationId: 'bad id' }).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...plannedOperation, operationId: 'bad id' }).success).toBe(false);
     const credentialed = {
       ...plannedOperation,
       target: {
@@ -402,7 +400,7 @@ describe('host git network operation schemas', () => {
         remote: { name: 'origin', endpoint: { displayUrl: 'https://user:pw@example.com/x.git', fingerprint } },
       },
     };
-    expect(HostGitNetworkOperationSchema.safeParse(credentialed).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(credentialed).success).toBe(false);
   });
 
   test('accepts loopback http display endpoints and rejects non-loopback http', () => {
@@ -413,10 +411,10 @@ describe('host git network operation schemas', () => {
         remote: { name: 'origin', endpoint: { displayUrl, fingerprint } },
       },
     });
-    expect(HostGitNetworkOperationSchema.safeParse(withDisplayUrl('http://127.0.0.1:3000/owner/repo.git')).success).toBe(true);
-    expect(HostGitNetworkOperationSchema.safeParse(withDisplayUrl('http://localhost:3000/owner/repo.git')).success).toBe(true);
-    expect(HostGitNetworkOperationSchema.safeParse(withDisplayUrl('http://[::1]:3000/owner/repo.git')).success).toBe(true);
-    expect(HostGitNetworkOperationSchema.safeParse(withDisplayUrl('http://example.com/owner/repo.git')).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(withDisplayUrl('http://127.0.0.1:3000/owner/repo.git')).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(withDisplayUrl('http://localhost:3000/owner/repo.git')).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(withDisplayUrl('http://[::1]:3000/owner/repo.git')).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(withDisplayUrl('http://example.com/owner/repo.git')).success).toBe(false);
   });
 });
 

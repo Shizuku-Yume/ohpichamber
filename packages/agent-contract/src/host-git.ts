@@ -481,7 +481,7 @@ export const HostGitNetworkOperationStateSchema = z.enum([
 ]);
 export type HostGitNetworkOperationState = z.infer<typeof HostGitNetworkOperationStateSchema>;
 
-export const HostGitNetworkOperationSchema = z.discriminatedUnion('state', [
+export const HostGitNetworkOperationSnapshotSchema = z.discriminatedUnion('state', [
   z.strictObject({ ...operationBaseFields, state: z.literal('planned') }),
   z.strictObject({ ...operationBaseFields, state: z.literal('running') }),
   z.strictObject({ ...operationBaseFields, state: z.literal('succeeded') }),
@@ -511,9 +511,7 @@ export const HostGitNetworkOperationSchema = z.discriminatedUnion('state', [
     error: HostGitNetworkOperationConflictedErrorSchema,
   }),
 ]).superRefine(operationRefinements);
-export type HostGitNetworkOperation = z.infer<typeof HostGitNetworkOperationSchema>;
-
-export const HostGitNetworkOperationSnapshotSchema = HostGitNetworkOperationSchema;
+export type HostGitNetworkOperation = z.infer<typeof HostGitNetworkOperationSnapshotSchema>;
 export type HostGitNetworkOperationSnapshot = HostGitNetworkOperation;
 
 export const HostGitNetworkOperationPlanSchema = z.strictObject({

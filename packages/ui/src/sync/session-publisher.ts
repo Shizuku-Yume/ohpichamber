@@ -1,4 +1,5 @@
 import { isSessionDeletionTombstoned } from "./session-deletion-tombstones"
+import { isRetiredSessionId } from "./session-rekey-registry"
 
 import type { LoopState, RuntimeSession, Session } from "@ohpichamber/agent-contract"
 import type { StoreApi } from "zustand"
@@ -14,6 +15,7 @@ type GlobalSessionsPublisher = {
   entityById: ReadonlyMap<string, Session>
   upsertSession: (session: Session) => void
   upsertSessions: (sessions: Session[]) => void
+  removeSessions: (ids: Iterable<string>) => void
  }
 }
 
@@ -241,7 +243,7 @@ export function publishSessionRecord(
  options?: { directory?: string | null },
 ): Session {
  const merged = mergePublishedRecord(stores, incoming)
- if (isSessionDeletionTombstoned(incoming.sessionId)) return merged
+ if (isSessionDeletionTombstoned(incoming.sessionId) || isRetiredSessionId(incoming.sessionId)) return merged
  stores.globalSessions.getState().upsertSession(merged)
  fanOut(stores, merged, options?.directory)
  return merged
@@ -252,11 +254,27 @@ export function publishSessionRecords(
  incoming: readonly Session[],
  options?: { directory?: string | null },
 ): Session[] {
- const merged = incoming.map((record) => mergePublishedRecord(stores, record)).filter((record) => !isSessionDeletionTombstoned(record.sessionId))
+ const merged = incoming.map((record) => mergePublishedRecord(stores, record)).filter((record) => !isSessionDeletionTombstoned(record.sessionId) && !isRetiredSessionId(record.sessionId))
  if (merged.length === 0) return []
  stores.globalSessions.getState().upsertSessions(merged)
  for (const record of merged) fanOut(stores, record, options?.directory)
  return merged
+}
+
+export function removePublishedSession(stores: PublishedSessionStores, sessionId: string): void {
+ stores.globalSessions.getState().removeSessions([sessionId])
+ for (const store of stores.childStores?.children.values() ?? []) {
+  store.setState((state) => {
+   if (!overlaps(state, sessionId)) return state
+   const session = state.session.filter((row) => row.sessionId !== sessionId)
+   return {
+    ...state,
+    session,
+    sessionTotal: session.length,
+    ...sessionRowsMutationPatch(state, [sessionId], true),
+   }
+  })
+ }
 }
 
 export function revisePublishedSession(

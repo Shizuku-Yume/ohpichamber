@@ -26,8 +26,8 @@ import { setActiveSession } from "./stream-lifecycle"
 import { registerSessionDirectory } from "./sync-refs"
 import { getImperativeSessionMessageLoader } from "./session-message-loader"
 import { fetchMessagesForSession } from "./session-lifecycle"
-import { retireRekeyedSession } from "./session-action-deps"
-import { registerSessionDirectoryResolver, registerSessionSelectionAccess } from "./session-action-deps"
+import { actionDeps, actionStores, registerSessionDirectoryResolver, registerSessionSelectionAccess, retireRekeyedSession } from "./session-action-deps"
+import { publishSessionRecord, removePublishedSession } from "./session-publisher"
 import { useSessionWorktreeStore, prepareWorktreeTopologyForRuntimeSwitch, restoreWorktreeTopologyForRuntimeSwitch } from "./session-worktree-store"
 import { getAttachedSessionDirectory } from "./session-worktree-contract"
 import { persistLastActiveSession, readLastActiveSession } from "./last-session-cache"
@@ -363,23 +363,25 @@ export const rekeySessionImpl = (
 ): void => {
   if (!previousSessionId || !sessionId || previousSessionId === sessionId) return
   const ownedDirectory = normalizePath(directory ?? get().getDirectoryForSession(previousSessionId))
-  const globalStore = useGlobalSessionsStore.getState()
-  const previousRow = globalStore.entityById.get(previousSessionId)
+  const stores = actionStores(actionDeps())
+  const previousRow = stores.globalSessions.getState().entityById.get(previousSessionId)
   if (previousRow && ownedDirectory) {
     const membership = getMultiRunMembership(previousRow)
     const metadata = membership
       ? withMultiRunMembership(previousRow, { ...membership, sessionID: sessionId })
       : previousRow.metadata
-    globalStore.applySessionMutations([
-      { type: "remove", sessionId: previousSessionId },
-      { type: "upsert", session: { ...previousRow, sessionId, rootSessionId: sessionId, parentSessionId: undefined, metadata } },
-    ])
+    removePublishedSession(stores, previousSessionId)
+    publishSessionRecord(
+      stores,
+      { ...previousRow, sessionId, rootSessionId: sessionId, parentSessionId: undefined, metadata },
+      { directory: ownedDirectory },
+    )
     registerSessionDirectory(sessionId, ownedDirectory)
   } else if (previousRow) {
-    globalStore.removeSessions([previousSessionId])
+    removePublishedSession(stores, previousSessionId)
   }
+  retireRekeyedSession(previousSessionId, sessionId, ownedDirectory ? [ownedDirectory] : [])
   if (ownedDirectory) {
-    retireRekeyedSession(previousSessionId, sessionId, [ownedDirectory])
     getImperativeSessionMessageLoader()?.touchSessionCache({ directory: ownedDirectory, sessionId })
   }
   const previousDirectory = get().currentSessionDirectory

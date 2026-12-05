@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { hostProblemDetailString, readHostError } from './hostProblem';
 import { runtimeFetch } from './runtime-fetch';
 import { getRuntimeKey } from './runtime-switch';
 
@@ -961,8 +962,6 @@ const scopesPayloadSchema = z.object({
   scopes: z.object({ global: scopeStateSchema, project: scopeStateSchema }),
 });
 
-const errorPayloadSchema = z.object({ detail: z.string().min(1), details: z.object({ reason: z.string().min(1) }).partial().optional() });
-
 const request = async <T>(
   path: string,
   init: {
@@ -982,14 +981,11 @@ const request = async <T>(
     query: init.query,
     cache: 'no-store',
   });
-  const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = errorPayloadSchema.safeParse(payload);
-    throw new MagicPromptError(
-      error.success ? error.data.detail : failureMessage,
-      error.success ? error.data.details?.reason ?? null : null,
-    );
+    const hostError = await readHostError(response);
+    throw new MagicPromptError(hostError.problem.detail, hostProblemDetailString(hostError.problem, 'reason') ?? null);
   }
+  const payload = await response.json().catch(() => null);
   const parsed = schema.safeParse(payload);
   if (!parsed.success) {
     throw new MagicPromptError(`${failureMessage}: unexpected response`);

@@ -5,6 +5,7 @@ import type { Application, Query, Request } from './shared/http-contracts.js';
 import type { RawData } from './shared/websocket-contracts.js';
 import { isString, isNonNullObject } from './shared/guards.js';
 import { problem } from './shared/http-problem.js';
+import { redactGitText } from './git/redaction.js';
 
 export interface DesktopRuntimeConfig {
   apiBaseUrl?: unknown;
@@ -209,8 +210,11 @@ export const attachRealtimeProxy = ({ app, server, getDesktopRuntimeConfig, getU
       }
       res.end();
     } catch (error) {
+      if (!abort.signal.aborted) {
+        console.error('Realtime proxy SSE upstream failed:', redactGitText(error));
+      }
       if (!abort.signal.aborted && !res.headersSent) {
-        problem(res, 502, 'OPERATION_FAILED', error instanceof Error && error.message.trim() ? error.message : 'Realtime proxy failed', { title: 'Host operation failed' });
+        problem(res, 502, 'OPERATION_FAILED', 'The realtime proxy could not reach the runtime stream', { title: 'Host operation failed' });
       } else if (!res.destroyed) {
         res.end();
       }

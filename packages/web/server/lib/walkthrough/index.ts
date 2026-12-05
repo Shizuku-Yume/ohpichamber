@@ -17,7 +17,7 @@ import {
   writeCachedWalkthrough,
   writePointer,
 } from './store.js';
-import { loadSourceSections, parseSource, sourceKey } from './sources.js';
+import { loadSourceSections, parseSource, sourceKey, type SourceDependencies } from './sources.js';
 import { supportsChangeRequestPatch } from './pull-request.js';
 import { formatModelRef, modelRefKey } from '@ohpichamber/agent-contract';
 import type { ReadContext, WalkthroughSource } from './contracts.js';
@@ -39,9 +39,12 @@ export interface WalkthroughInput {
   force?: boolean;
 }
 
-export interface WalkthroughDependencies {
-  getPullRequestDiff?: WalkthroughRouteService['getPullRequestDiff'] | undefined;
+export interface WalkthroughDependencies extends Omit<SourceDependencies, 'readContext'> {
   readWalkthroughInstructions?: WalkthroughRouteService['readWalkthroughInstructions'] | undefined;
+  getRepositoryRoot?: typeof getRepositoryRoot | undefined;
+  isOutsideGitRepository?: typeof isOutsideGitRepository | undefined;
+  describeSmallModel?: typeof describeSmallModel | undefined;
+  generateSmallModelText?: typeof generateSmallModelText | undefined;
 }
 
 type Model = SmallModelDescription & {
@@ -171,11 +174,13 @@ export function isGenerating(repoRoot: string, sourceKeyValue: string, readConte
 }
 
 const UNSUPPORTED_REPOSITORY_MESSAGE = 'Directory is not a supported Git repository';
-const resolveRepositoryRoot = async (directory: string) => {
+const resolveRepositoryRoot = async (directory: string, deps: WalkthroughDependencies) => {
+  const readRepositoryRoot = deps.getRepositoryRoot ?? getRepositoryRoot;
+  const probeOutside = deps.isOutsideGitRepository ?? isOutsideGitRepository;
   try {
-    return await getRepositoryRoot(directory);
+    return await readRepositoryRoot(directory);
   } catch (error) {
-    if (!await isOutsideGitRepository(directory)) throw error;
+    if (!await probeOutside(directory)) throw error;
     throw Object.assign(new Error(UNSUPPORTED_REPOSITORY_MESSAGE), {
       code: 'UNSUPPORTED_SOURCE_CONTROL_REPOSITORY',
       reason: 'not-a-git-repository',
@@ -187,15 +192,16 @@ export async function getRepositoryRootFor(
   directory: string,
   rawSource: Parameters<typeof parseSource>[0],
   rawReadContext?: ReadContext,
+  deps: WalkthroughDependencies = {},
 ) {
   const source = parseSource(rawSource);
   const readContext = readContextForSource(source, rawReadContext);
-  return { repoRoot: await resolveRepositoryRoot(directory), sourceKey: sourceKey(source), readContext };
+  return { repoRoot: await resolveRepositoryRoot(directory, deps), sourceKey: sourceKey(source), readContext };
 }
-export async function cancelWalkthroughGeneration({ directory, source: rawSource, readContext: rawReadContext }: WalkthroughInput) {
+export async function cancelWalkthroughGeneration({ directory, source: rawSource, readContext: rawReadContext }: WalkthroughInput, deps: WalkthroughDependencies = {}) {
   const source = parseSource(rawSource);
   const readContext = readContextForSource(source, rawReadContext);
-  const repoRoot = await resolveRepositoryRoot(directory);
+  const repoRoot = await resolveRepositoryRoot(directory, deps);
   const job = jobs.get(jobKey(repoRoot, sourceKey(source), readContext));
   if (!job) return addReadContext({ cancelled: false }, readContext);
   job.controller.abort();
@@ -209,7 +215,8 @@ const resolveModel = (
   explicitModel: string | undefined,
   providerID: string | undefined,
   modelID: string | undefined,
-): Promise<Model | null> => describeSmallModel({
+  deps: WalkthroughDependencies,
+): Promise<Model | null> => (deps.describeSmallModel ?? describeSmallModel)({
   workspaceId,
   outputReserveTokens: walkthroughOutputTokens,
   overrideModel: explicitModel,
@@ -290,14 +297,14 @@ export async function getWalkthrough(
 ) {
   const source = parseSource(rawSource);
   const readContext = readContextForSource(source, rawReadContext);
-  const repoRoot = await resolveRepositoryRoot(directory);
+  const repoRoot = await resolveRepositoryRoot(directory, deps);
   const key = sourceKey(source);
   const language = normalizeLanguage(rawLanguage);
 
   const pointer = readPointer(repoRoot, key, readContext);
   const [built, model, instructions] = await Promise.all([
     loadCurrentDiff(directory, source, deps, readContext),
-    resolveModel(workspaceId, explicitModel, providerID, modelID).catch(() => null),
+    resolveModel(workspaceId, explicitModel, providerID, modelID, deps).catch(() => null),
     readInstructions(directory, deps).catch(() => ''),
   ]);
   const { files } = built;
@@ -393,7 +400,7 @@ export async function generateWalkthrough(
 ) {
   const source = parseSource(rawSource);
   const readContext = readContextForSource(source, rawReadContext);
-  const repoRoot = await resolveRepositoryRoot(directory);
+  const repoRoot = await resolveRepositoryRoot(directory, deps);
   const key = sourceKey(source);
   const language = normalizeLanguage(rawLanguage);
 
@@ -416,7 +423,7 @@ async function runGeneration(
   { directory, workspaceId, source, repoRoot, key, force, explicitModel, providerID, modelID, language, readContext, signal }: GenerationInput,
   deps: WalkthroughDependencies,
 ) {
-  const model = await resolveModel(workspaceId, explicitModel, providerID, modelID);
+  const model = await resolveModel(workspaceId, explicitModel, providerID, modelID, deps);
   if (!model) {
     throw fail('No model is available — sign in to a provider first', 404, { code: 'no-model' });
   }
@@ -498,7 +505,7 @@ async function runGeneration(
     );
   }
 
-  const run = (options: Pick<GenerateSmallModelTextOptions, 'prompt' | 'system' | 'responseSchema'>) => generateSmallModelText({
+  const run = (options: Pick<GenerateSmallModelTextOptions, 'prompt' | 'system' | 'responseSchema'>) => (deps.generateSmallModelText ?? generateSmallModelText)({
     prompt: options.prompt,
     system: options.system,
     workspaceId: workspaceId ?? '',

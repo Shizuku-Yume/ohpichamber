@@ -729,19 +729,14 @@ export async function resolveGitHubPrStatus({ octokit, directory, branch, remote
     : resolvedTargets.filter((target) => target.remoteName === primaryRemoteName);
   const coverage = { authoritative: true };
 
-  let fallbackRepo = resolvedTargets[0].repo;
-  let fallbackRemoteName = resolvedTargets[0].remoteName;
-  let fallbackDefaultBranch = await getRepoDefaultBranch(octokit, fallbackRepo);
+  const fallbackRepo = resolvedTargets[0].repo;
+  const fallbackRemoteName = resolvedTargets[0].remoteName;
+  const fallbackDefaultBranch = await getRepoDefaultBranch(octokit, fallbackRepo);
 
   let historicalMatch: FoundPull | null = null;
 
   for (const target of resolvedTargets) {
     const defaultBranch = await getRepoDefaultBranch(octokit, target.repo);
-    if (!fallbackRepo) {
-      fallbackRepo = target.repo;
-      fallbackRemoteName = target.remoteName;
-      fallbackDefaultBranch = defaultBranch;
-    }
 
     const hasCrossRepoSource = sourceCandidates.some((candidate) => normalizeRepoKey(candidate.repo?.owner, candidate.repo?.repo) !== normalizeRepoKey(target.repo?.owner, target.repo?.repo));
     for (const candidateBranch of branchCandidates) {

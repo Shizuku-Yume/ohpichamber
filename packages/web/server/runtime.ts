@@ -881,8 +881,6 @@ configureAgentService(hostAgentRuntime.service, {
  resolveWorkspaceScope: hostAgentRuntime.resolveWorkspaceScope,
 });
 
-
-
 const notificationTemplateRuntime = createNotificationTemplateRuntime({
  sessionService: ohPiChamberSessionService,
  resolveSessionScope: hostAgentRuntime.resolveSessionScope,
@@ -1183,8 +1181,6 @@ const hostEventPipeline = createHostEventPipeline({
  notificationTriggerRuntime,
 });
 globalMessageStreamHub.subscribeEvent(hostEventPipeline.processCanonicalEvent);
-
-
 
 const serverUtilsRuntime = createServerUtilsRuntime({
  os,

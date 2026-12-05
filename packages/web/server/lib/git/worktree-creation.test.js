@@ -4,49 +4,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorktreeCreationError, createWorktreeCreation } from './worktree-creation.js';
-import { resolveRepositoryGitPaths } from './repository-reads.js';
+import { resolveRepositoryGitPaths, getRepositoryRemoteUrls } from './repository-reads.js';
 import { validateWorktreeCreate } from './worktree-create-validation.js';
 import { createWorktree } from './worktree-create.js';
-import { getRepositoryRemoteUrls } from './repository-reads.js';
+import { markGeneratedBranchName, seedBranchTaskTitle } from './worktree-metadata.js';
 import { getWorktreeBootstrapStatus } from './worktree-bootstrap-status.js';
 import { waitForActiveWorktreeBootstrap } from './worktree-bootstrap-state.js';
-
-vi.mock('./worktree-create.js', async (importOriginal) => {
-  const original = await importOriginal();
-  realImplementations.createWorktree = original.createWorktree;
-  return { ...original, createWorktree: vi.fn(async () => ({ path: '/worktrees/feature', branch: 'feature' })) };
-});
-vi.mock('./worktree-create-validation.js', async (importOriginal) => {
-  const original = await importOriginal();
-  realImplementations.validateWorktreeCreate = original.validateWorktreeCreate;
-  return { ...original, validateWorktreeCreate: vi.fn(async () => ({ ok: false, errors: [{ code: 'contributor_transfer_unavailable', message: 'transfer first' }] })) };
-});
-vi.mock('./repository-reads.js', async (importOriginal) => {
-  const original = await importOriginal();
-  realImplementations.getRepositoryRemoteUrls = original.getRepositoryRemoteUrls;
-  return { ...original, getRepositoryRemoteUrls: vi.fn(async () => []) };
-});
 
 const gitLibraries = {
   resolveRepositoryGitPaths, validateWorktreeCreate, waitForActiveWorktreeBootstrap, getWorktreeBootstrapStatus,
 };
 
-const libraries = { createWorktree, validateWorktreeCreate, getRepositoryRemoteUrls };
-
-const realImplementations = vi.hoisted(() => ({}));
-
-beforeEach(() => {
-  createWorktree.mockReset().mockImplementation((...args) => realImplementations.createWorktree(...args));
-  validateWorktreeCreate.mockReset().mockImplementation((...args) => realImplementations.validateWorktreeCreate(...args));
-  getRepositoryRemoteUrls.mockReset().mockImplementation((...args) => realImplementations.getRepositoryRemoteUrls(...args));
-});
-
-const armCreationStubs = () => {
-  createWorktree.mockImplementation(async () => ({ path: '/worktrees/feature', branch: 'feature' }));
-  validateWorktreeCreate.mockImplementation(async () => ({ ok: false, errors: [{ code: 'contributor_transfer_unavailable', message: 'transfer first' }] }));
-  getRepositoryRemoteUrls.mockImplementation(async () => []);
+const creationLibraries = {
+  createWorktree, validateWorktreeCreate, getRepositoryRemoteUrls, markGeneratedBranchName, seedBranchTaskTitle,
 };
-
 import { createContributorProvenanceStore } from './contributor-provenance-storage.js';
 import { createWithPlannedRemote, hydrateFollowingPlannedRemotes } from './planned-remotes.js';
 import { createNetworkOperations } from './network-operations.js';
@@ -78,7 +49,14 @@ const validAccount = {
 };
 
 const setup = (overrides = {}) => {
+  const libraries = {
+    createWorktree: vi.fn(async () => ({ path: '/worktrees/feature', branch: 'feature' })),
+    validateWorktreeCreate: vi.fn(async () => ({ ok: false, errors: [{ code: 'contributor_transfer_unavailable', message: 'transfer first' }] })),
+    getRepositoryRemoteUrls: vi.fn(async () => []),
+    ...overrides.libraries,
+  };
   const dependencies = {
+    getGitLibraries: async () => libraries,
     networkOperations: {
       hydrateBoundCheckout: vi.fn(),
       transferContributorHead: vi.fn(async () => ({ state: 'succeeded' })),
@@ -91,18 +69,12 @@ const setup = (overrides = {}) => {
     worktreeBootstrapStore: { read: vi.fn(), write: vi.fn() },
     ...overrides.dependencies,
   };
-  if (overrides.libraries) {
-    for (const [name, implementation] of Object.entries(overrides.libraries)) {
-      libraries[name].mockImplementation((...args) => implementation(...args));
-    }
-  }
   return { libraries, dependencies, creation: createWorktreeCreation(dependencies) };
 };
 
 const request = { mode: 'existing', branchName: 'feature', worktreeName: 'feature', changeRequestSource: sourceRequest };
 
 describe('worktree creation from a change request', () => {
-  beforeEach(armCreationStubs);
   it('creates a contributor worktree from the server-resolved head only', async () => {
     const { libraries, dependencies, creation } = setup();
 
@@ -390,10 +362,10 @@ describe('worktree creation from a change request', () => {
       classification: 'same-repository', requestedRemoteName: 'origin', endpoint: 'https://gerrit.example.com/acme/app',
     };
     const changeRequest = { ...request, branchName: 'whatever', changeRequestSource: { ...sourceRequest, context: changeContext } };
-    const overrideLibraries = { getRepositoryRemoteUrls: vi.fn(async () => [{ name: 'origin', fetchUrl: 'https://gerrit.example.com/acme/app' }]) };
+    const libraries = { getRepositoryRemoteUrls: vi.fn(async () => [{ name: 'origin', fetchUrl: 'https://gerrit.example.com/acme/app' }]) };
 
     it('fetches the revision ref and checks it out on change-<number>', async () => {
-      const { dependencies, creation, libraries: used } = setup({ libraries: overrideLibraries, dependencies: { resolveChangeRequestSource: vi.fn(async () => changeSource) } });
+      const { dependencies, creation, libraries: used } = setup({ libraries, dependencies: { resolveChangeRequestSource: vi.fn(async () => changeSource) } });
       await creation.create('/repo', changeRequest);
       expect(dependencies.networkOperations.transferContributorHead).toHaveBeenCalledWith(expect.objectContaining({
         destinationRef: 'refs/remotes/origin/change-42',
@@ -407,7 +379,7 @@ describe('worktree creation from a change request', () => {
       ['a fork', { classification: 'contributor-fork' }],
       ['a malformed revision ref', { headRef: 'refs/changes/41/42/3' }],
     ])('refuses it from %s', async (_name, overrides) => {
-      const { dependencies, creation } = setup({ libraries: overrideLibraries, dependencies: { resolveChangeRequestSource: vi.fn(async () => ({ ...changeSource, ...overrides })) } });
+      const { dependencies, creation } = setup({ libraries, dependencies: { resolveChangeRequestSource: vi.fn(async () => ({ ...changeSource, ...overrides })) } });
       await expect(creation.create('/repo', changeRequest)).rejects.toMatchObject({ status: 409, code: 'INVALID_REQUEST' });
       expect(dependencies.networkOperations.transferContributorHead).not.toHaveBeenCalled();
     });
@@ -485,6 +457,7 @@ describe('the first worktree from a contributor fork, with real Git', () => {
     const source = { ...resolvedSource, headSha, context: { ...resolvedSource.context, bindingRevision: 0 } };
     const resolve = vi.fn(async () => source);
     const creation = createWorktreeCreation({
+      getGitLibraries: async () => creationLibraries,
       networkOperations: {
         ...operations,
         transferContributorHead: async ({ destinationRef }) => {

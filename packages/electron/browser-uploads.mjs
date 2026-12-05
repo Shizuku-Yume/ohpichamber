@@ -12,16 +12,18 @@ const BROWSER_UPLOAD_KEEP_MS = 24 * 60 * 60 * 1000;
  * pruned after a day. See DOCUMENTATION.md#browser-panel.
  *
  * @param {string} tempDir system temp directory the upload root sits under
+ * @param {{ now?: () => number }} [options]
  */
-export const createBrowserUploadStaging = (tempDir) => {
+export const createBrowserUploadStaging = (tempDir, { now = Date.now } = {}) => {
   const root = path.join(tempDir, 'ohpichamber-browser-uploads');
-  let pruned = false;
+  let lastPruneAt = 0;
 
   const prune = async () => {
-    if (pruned) return;
-    pruned = true;
+    const nowMs = now();
+    if (lastPruneAt !== 0 && nowMs - lastPruneAt <= BROWSER_UPLOAD_KEEP_MS) return;
+    lastPruneAt = nowMs;
     const entries = await fsp.readdir(root).catch(() => []);
-    const cutoff = Date.now() - BROWSER_UPLOAD_KEEP_MS;
+    const cutoff = nowMs - BROWSER_UPLOAD_KEEP_MS;
     await Promise.all(entries.map(async (entry) => {
       const folder = path.join(root, entry);
       const stat = await fsp.stat(folder).catch(() => null);
@@ -45,16 +47,21 @@ export const createBrowserUploadStaging = (tempDir) => {
     await fsp.mkdir(folder, { recursive: true });
     let total = 0;
     const paths = [];
-    for (const [index, file] of files.entries()) {
-      const name = path.basename(file.name);
-      if (!name || name === '.' || name === '..') throw new Error('Every file needs a name');
-      const bytes = Buffer.from(file.base64, 'base64');
-      total += bytes.length;
-      if (total > BROWSER_UPLOAD_MAX_BYTES) throw new Error('The files are larger than an upload may be (25 MB)');
-      await fsp.mkdir(path.join(folder, String(index)));
-      const target = path.join(folder, String(index), name);
-      await fsp.writeFile(target, bytes);
-      paths.push(target);
+    try {
+      for (const [index, file] of files.entries()) {
+        const name = path.basename(file.name);
+        if (!name || name === '.' || name === '..') throw new Error('Every file needs a name');
+        const bytes = Buffer.from(file.base64, 'base64');
+        total += bytes.length;
+        if (total > BROWSER_UPLOAD_MAX_BYTES) throw new Error('The files are larger than an upload may be (25 MB)');
+        await fsp.mkdir(path.join(folder, String(index)));
+        const target = path.join(folder, String(index), name);
+        await fsp.writeFile(target, bytes);
+        paths.push(target);
+      }
+    } catch (error) {
+      await fsp.rm(folder, { recursive: true, force: true }).catch(() => { });
+      throw error;
     }
     return paths;
   };

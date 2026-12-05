@@ -29,3 +29,4 @@ export * from './settings.ts';
 export * from './modelSelector.ts';
 export * from './turn-diff.ts';
 export * from './host-git.ts';
+export * from './host-git-mutations.ts';

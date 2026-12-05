@@ -27,7 +27,7 @@ The former `service.ts` is split into focused modules. There is no re-export bar
 - `worktree-registry.ts` / `worktree-registry-server.ts`: `worktree-registry.ts` probes recorded folders via `../directory-reachability` and builds worktree porcelain from `<common dir>/worktrees` when Git's own listing would hang; `worktree-registry-server.ts` wires it to `runGitCommandOrThrow` as the `worktreeRegistry` singleton and exposes `listWorktreeEntries`.
 - `worktree-bootstrap-state.ts`: In-memory bootstrap state machine and task tracking. Owns `activeWorktreeBootstrapTasks` (per-directory in-flight bootstrap task sets) and the `rolledBackAttemptFailures` weak set, plus the `WORKTREE_BOOTSTRAP_*` status/phase constants, `trackWorktreeBootstrapTask`/`waitForActiveWorktreeBootstrap`/`cancelWorktreeSetup`, and rollback-failure retention.
 - `worktree-bootstrap-storage.ts`: Durable bootstrap record store keyed by canonical directory SHA-256 fingerprint (max 512 records / 2 MB), so symlink and platform path aliases share one record.
-- `service-contracts.ts`: Shared unchecked input/output contracts. Keeps unchecked bootstrap error metadata (`hydration`, `errorCode`) and rebase-parent JSON fields until `worktree-bootstrap-storage.ts` and runtime checks validate them.
+- `service-contracts.ts`: Shared unchecked input/output contracts. Keeps unchecked bootstrap error metadata (`hydration`, `errorCode`) and rebase-parent JSON fields until `worktree-bootstrap-storage.ts` and runtime checks validate them. `WorktreeCreateResult` derives from the contract `HostGitWorktreeCreateResult` (`@ohpichamber/agent-contract`) with only the internal `bootstrapStatus` widened to the server-side bootstrap state machine.
 - `serial-refresh.ts`, `output-path.ts`, `reachable-disk.ts`, `existing-branch-refs.ts` (the canonical `cleanBranchName`), `worktree-fingerprint.ts` (`<common dir>/worktrees` fingerprint read), `worktree-directory.ts` (pure personal `worktreeDirectory` path resolution): leaf helpers.
 
 #### Probe, identity, and reads
@@ -46,7 +46,7 @@ The former `service.ts` is split into focused modules. There is no re-export bar
 - `stash.ts`: Stash list/count/push/apply/drop/pop (+ unqueued `*Queued` variants for composition inside the mutation queue).
 
 #### Commit, sequencer, log
-- `commit.ts`: `commit`, `getCommitFiles`, `getCommitDiff`.
+- `commit.ts`: `commit`, `getCommitFiles`, `getCommitDiff`. The commit response is typed and validated as the contract `HostGitCommitResult` (`@ohpichamber/agent-contract`).
 - `sequencer.ts`: `rebase`/`merge` and their abort/continue forms plus `getConflictDetails`.
 - `log.ts`: `getLog` and `resolveBaseRefForLog`.
 - `conflict-classification.ts`: Decides conflict-vs-error after failed sequencer operations (cherry-pick, revert, merge, rebase) from Git state rather than message text.
@@ -583,7 +583,7 @@ On Windows, `DELETE /api/git/worktrees` acquires the same scoped Agent Service l
 - Worktree population enables `core.longpaths` (local repo config plus `-c core.longpaths=true` on `git reset --hard`) so deeply nested checkouts under the data-dir worktree root do not fail on Windows MAX_PATH with "Filename too long". The reset disables hooks, lazy fetch, network protocols, recursive submodules, LFS smudge, and every effective executable content filter before materializing checkout files; path-component limits the filesystem itself rejects still fail bootstrap, with path-length guidance in the error.
 
 ### Worktree archive routes
-- `GET /api/git/worktrees/archives?directory=<project>`: Joins Git archive refs with Host session binding status (`bound`, `verified-empty`, `unbound`, `ref-changed`); Host read failures error.
+- `GET /api/git/worktrees/archives?directory=<project>`: Joins Git archive refs with Host session binding status (`bound`, `verified-empty`, `unbound`, `ref-changed`); Host read failures error. The joined session-binding view is typed as the contract `HostGitWorktreeArchiveSessionBinding` (`@ohpichamber/agent-contract`).
 - `POST /api/git/worktrees/archives?directory=<project>`: Takes `{ directory, id, title? }` (Host derives sessions).
 - `DELETE /api/git/worktrees/archives?directory=<project>`: Takes `{ id, deleteBranch? }`. Requested branch deletion refuses `WORKTREE_ARCHIVE_BRANCH_IN_USE` or `WORKTREE_ARCHIVE_BRANCH_CHANGED` before session or ref effects and rechecks immediately before the exact ref transaction; recovery refuses ambiguous state, preserves the snapshot and target, and accepts explicit revision-bound new-checkout recovery only before session moves.
 - `POST /api/git/worktrees/archives/restore?directory=<project>`: Takes `{ id, recovery? }`. Restore comparison checkouts preserve symlink text verbatim, including relative targets, so their fingerprint matches the caller-created checkout without weakening the preflight safety check.

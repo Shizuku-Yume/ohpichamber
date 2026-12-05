@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { z } from 'zod';
@@ -129,12 +129,69 @@ describe('http-problem', () => {
 
   it('controlErrorProblem clamps an out-of-range status to 500 and keeps the operation title', async () => {
     const app = express();
-    app.get('/probe', (_req, res) => {
-      controlErrorProblem(res, Object.assign(new Error('broken'), { statusCode: 99 }), 'fallback');
-    });
-    const res = await request(app).get('/probe');
-    expect(res.status).toBe(500);
-    expect(res.body).toMatchObject({ code: 'OPERATION_FAILED', title: 'Host operation failed', detail: 'broken', retryable: true });
+    vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      app.get('/probe', (_req, res) => {
+        controlErrorProblem(res, Object.assign(new Error('broken'), { statusCode: 99 }), 'fallback');
+      });
+      const res = await request(app).get('/probe');
+      expect(res.status).toBe(500);
+      expect(res.body).toMatchObject({ code: 'OPERATION_FAILED', title: 'Host operation failed', detail: 'fallback', retryable: true });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('controlErrorProblem answers >=500 failures with the fixed fallback and keeps the raw message out of the body', async () => {
+    const planted = 'planted-token-qs07control';
+    const app = express();
+    vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      app.get('/probe', (_req, res) => {
+        controlErrorProblem(res, new Error(`upstream fetch failed: https://user:${planted}@127.0.0.1:59999/api/global/event`), 'Could not read workflow runs');
+      });
+      const res = await request(app).get('/probe');
+      expect(res.status).toBe(500);
+      expect(res.body.detail).toBe('Could not read workflow runs');
+      expect(JSON.stringify(res.body)).not.toContain(planted);
+      expect(JSON.stringify(res.body)).not.toContain('127.0.0.1:59999');
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('controlErrorProblem logs the raw >=500 failure server-side redacted', async () => {
+    const planted = 'planted-token-qs07log';
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    const app = express();
+    try {
+      app.get('/probe', (_req, res) => {
+        controlErrorProblem(res, new Error(`upstream fetch failed: https://user:${planted}@127.0.0.1:59999/api/global/event`), 'route fallback');
+      });
+      const res = await request(app).get('/probe');
+      expect(res.status).toBe(500);
+      expect(spy).toHaveBeenCalled();
+      const logged = spy.mock.calls.map((call) => call.map(String).join(' ')).join('\n');
+      expect(logged).toContain('upstream fetch failed');
+      expect(logged).not.toContain(planted);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('controlErrorProblem does not log control failures answered with a <500 status', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    const app = express();
+    try {
+      app.get('/probe', (_req, res) => {
+        controlErrorProblem(res, Object.assign(new Error('Already running'), { statusCode: 409 }), 'fallback');
+      });
+      const res = await request(app).get('/probe');
+      expect(res.status).toBe(409);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('controlErrorProblem falls back when the message is empty and honors the TypeError status', async () => {

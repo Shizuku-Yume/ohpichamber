@@ -202,6 +202,18 @@ Host routes use the generic codes and the canonical generic codes
 (`INVALID_REQUEST`, `UNAUTHORIZED`, `UNSUPPORTED_MEDIA_TYPE`,
 `PAYLOAD_TOO_LARGE`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`).
 
+`controlErrorProblem(res, cause, fallback, options?)` resolves a thrown control
+cause to a problem response: `statusCode`/`status` clamped into 400–599 (or
+`options.typeErrorStatus` for a `TypeError`), defaulting to 500. When the
+resolved status is below 500 the control error's own non-empty message is the
+`detail`, because control errors carry intentional user-facing text. When the
+resolved status is 500 or above the `detail` is always the fixed `fallback`
+sentence — never the caught message, which can embed upstream URLs,
+credentials, or paths — and the raw cause is logged server-side through
+`redactGitText` with the fallback as its label, so exactly one redacted log
+line is written per answered failure. Because the helper owns that logging,
+route callers must not log the same cause again.
+
 `parseBody(schema, req, res)` and `parseQuery(schema, req, res)` validate
 `req.body` / `req.query` with one zod schema. On success they return the parsed
 data. On failure they answer a `400` `INVALID_REQUEST` problem whose

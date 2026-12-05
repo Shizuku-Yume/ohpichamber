@@ -40,12 +40,15 @@ Visible state changes bump `revision` and broadcast `ohpichamber:extension-waits
 Every `/api/extension-waits` error response is `application/problem+json` in
 the shared Host problem shape (`../shared/http-problem.ts`): `{ type, title,
 status, detail, code, retryable }`. `respondError` reads the control-layer
-error's `statusCode` / `status` and `message` through `controlErrorFields` and
-answers with the same human sentence the failure carried, or the route's
-fallback sentence when the error has no usable message. An integer control
-status in the 400–599 range is passed through unchanged (the control layer
-uses `404` for a session that is gone and `409` when the wait capacity caps
-are full); anything else answers `500`.
+error's `statusCode` / `status` through `controlErrorFields` and answers
+through `controlErrorProblem` (`../shared/http-problem.ts`): a resolved
+status below 500 keeps the failure's own message, or the route's fallback
+sentence when the error has no usable message, while a resolved status of
+500 or above answers the fixed fallback sentence as `detail` — never the
+caught message — and logs the raw cause server-side once, redacted. An
+integer control status in the 400–599 range is passed through unchanged (the
+control layer uses `404` for a session that is gone and `409` when the wait
+capacity caps are full); anything else answers `500`.
 
 The status picks the problem `code`: `400 INVALID_REQUEST`, `403 FORBIDDEN`,
 `404 NOT_FOUND`, `409 CONFLICT`, `413 PAYLOAD_TOO_LARGE`,

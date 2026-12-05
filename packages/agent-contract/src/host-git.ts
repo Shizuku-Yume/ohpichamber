@@ -525,7 +525,6 @@ export const HostGitNetworkOperationSnapshotSchema = z.discriminatedUnion('state
   }),
 ]).superRefine(operationRefinements);
 export type HostGitNetworkOperation = z.infer<typeof HostGitNetworkOperationSnapshotSchema>;
-export type HostGitNetworkOperationSnapshot = HostGitNetworkOperation;
 
 export const HostGitNetworkOperationPlanSchema = z.strictObject({
   ...operationBaseFields,

@@ -1,6 +1,6 @@
 
 import * as gitHttp from './gitApiHttp';
-import type { CompletionResult } from '@ohpichamber/agent-contract';
+import type { CompletionResult, HostGitWorktreeInfo } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 import { mapWithConcurrency } from './concurrency';
 import { SmallModelCompletionError, requestSmallModel, type SmallModelRequest } from './smallModelRequest';
@@ -468,7 +468,7 @@ export async function generatePullRequestDescription(
 }
 
 
-async function listGitWorktrees(directory: string): Promise<import('./api/types').GitWorktreeInfo[]> {
+async function listGitWorktrees(directory: string): Promise<HostGitWorktreeInfo[]> {
   const runtime = getRuntimeGit();
   if (runtime?.worktree?.list) {
     return runtime.worktree.list(directory);

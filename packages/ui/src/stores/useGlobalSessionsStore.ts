@@ -5,7 +5,7 @@ import { canonicalClient } from '@/api/canonicalClient';
 import { isSessionDiscoveryFailed, registerWorkspaceDirectory, resetWorkspaceDirectories, resolveWorkspaceDirectory, resolveWorkspaceDisplayPath, splitGlobalSessionsByArchived, subscribeWorkspaceDirectories } from '@/stores/globalSessions';
 import { normalizePath } from '@/lib/pathNormalization';
 import { raiseSessionOrderingBaselines } from '@/sync/session-ordering';
-import { mergeHostSession, mergeRelistedHostSessions } from '@/sync/event-reducer';
+import { mergeHostSession, mergeRelistedHostSessions, releaseRelistedRetiredIds } from '@/sync/event-reducer';
 import { mapWithConcurrency } from '@/lib/concurrency';
 import {
   persistGlobalSessionSnapshot,
@@ -835,7 +835,7 @@ export const useGlobalSessionsStore = create<GlobalSessionsState>((set, get) => 
             const reconciled = overlayMutationsSince(state, active, archived, baselineRevision);
             const newErrors = new Map<string, string>(Object.entries(result.errors)
               .filter(([, code]) => !retryPartial || code !== 'SERVICE_UNAVAILABLE'));
-            const retainedIds = new Set([...reconciled.activeSessions, ...reconciled.archivedSessions].map((session) => session.sessionId));
+            const retainedIds = releaseRelistedRetiredIds(incomingIds, new Set([...reconciled.activeSessions, ...reconciled.archivedSessions].map((session) => session.sessionId)));
             const failedChildDiscoveryParents = new Set([...state.failedChildDiscoveryParents]
               .filter((parentId) => retainedIds.has(parentId) && !children.succeededParents.has(parentId)));
             for (const parentId of children.failedParents) failedChildDiscoveryParents.add(parentId);

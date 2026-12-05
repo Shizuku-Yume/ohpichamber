@@ -1,11 +1,14 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { registerWorkspaceDirectory, resolveWorkspaceDirectory } from '@/stores/globalSessions';
 import { useSessionUIStore } from './session-ui-store';
 import { mergePublishedRecord, publishSessionRecord } from './session-publisher';
+import { installSessionList } from './event-reducer';
+import { resetSessionRekeyRegistry } from './session-rekey-registry';
 import { installHarness } from './session-ui-store-test-harness';
 
 const h = installHarness();
+afterEach(() => resetSessionRekeyRegistry());
 const { hostSession } = h;
 
 const WORKSPACE_ID = 'workspace-a';
@@ -89,6 +92,24 @@ describe('rekey through the session publisher', () => {
     expect(rowsFor(OLD_ID)).toHaveLength(0);
     expect(useGlobalSessionsStore.getState().entityById.get(OLD_ID)).toBeUndefined();
     expect(useGlobalSessionsStore.getState().entityById.get(NEW_ID)).toBeDefined();
+  });
+
+  test('a session list that carries the retired id again makes it publishable', () => {
+    const seeded = seedRekeyedSession(OLD_ID);
+    useSessionUIStore.setState({ currentSessionId: OLD_ID, currentSessionDirectory: DIR });
+    useSessionUIStore.getState().rekeySession(OLD_ID, NEW_ID, DIR);
+
+    const child = h.manager.children.get(DIR)!;
+    child.setState(installSessionList(child.getState(), [...child.getState().session, seeded]));
+    publishSessionRecord(
+      { childStores: h.manager, globalSessions: useGlobalSessionsStore },
+      seeded,
+      { directory: DIR },
+    );
+
+    expect(useGlobalSessionsStore.getState().entityById.get(OLD_ID)).toBeDefined();
+    expect(useGlobalSessionsStore.getState().entityById.get(NEW_ID)).toBeDefined();
+    expect(rowsFor(OLD_ID)).toHaveLength(1);
   });
 
   test('a rekey resolves the owning directory even without a hint or selection', () => {

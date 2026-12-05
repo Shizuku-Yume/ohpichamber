@@ -37,6 +37,10 @@ export function isRetiredSessionId(sessionId: string | null | undefined, runtime
   return sessionId ? runtimeEntries(runtimeKey).has(sessionId) : false
 }
 
+export function releaseRetiredSessionId(sessionId: string): void {
+  for (const entries of retiredByRuntime.values()) entries.delete(sessionId)
+}
+
 /** Forget a runtime's retirement map when its transport is replaced. */
 export function resetSessionRekeyRegistry(runtimeKey?: string): void {
   if (runtimeKey === undefined) retiredByRuntime.clear()

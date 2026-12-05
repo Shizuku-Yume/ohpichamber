@@ -8,6 +8,7 @@ Host Git commands set `LC_ALL=C` after applying user/project environment overlay
 ## Entrypoints and structure
 - `packages/web/server/lib/git/`
   - `routes.ts`: Express route registration for `/api/git/*` endpoints, wired by `../server-frame/feature-routes-runtime.ts`. There is no `index.ts` barrel — every consumer imports the owning module directly.
+  - `network-operation-routes.ts`: Registration for the network-operation route family (`/api/git/network-operations*`, `/api/git/contributor-destinations`, `/api/git/worktrees/checkout-trust`, and the legacy `pull`/`push`/`fetch`/`remote-branches` refusal routes) plus the shared outbound response helpers `createLogRedacted`/`createFailOperation`/`createSendValidatedJson`/`createSendNetworkOperationError` — `sendValidatedJson` validates every wire-contract response against its `@ohpichamber/agent-contract` schema and falls back to the same redacted `OPERATION_FAILED` problem the operation itself would have produced. `registerGitRoutes` builds the helpers once and registers this family at the position the network routes always held.
 
 ### Module map
 
@@ -79,6 +80,7 @@ These are independent of the `service.ts` split (network transfer, credentials, 
 - `credentials.ts`: Managed SSH credential inventory, host discovery, and import.
 - `identity-storage.ts`: Git identity profile storage — signature (`user.name`, `user.email`, signing) plus optional provider account and transport.
 - `identity-provisioning.ts`: Provisions an identity per connected provider account, backfills accounts connected before identities carried accounts, and updates identities on re-authentication.
+- `network-operation-routes.ts`: Network-operation, contributor-destination, and checkout-trust HTTP routes plus the shared validated-response/error-problem helpers used across the git route surface.
 - `network-operation-plan.ts`: Strict immutable plans for push, fetch, pull, clone, and checkout hydration.
 - `network-operation-registry.ts`: Bounded process-local operation state, execution joining, progress steps, cancellation, and terminal retention.
 - `network-operations.ts`: Transport resolution, Git process ownership, redaction, deadlines, clone checkout copying, cleanup, and execution.

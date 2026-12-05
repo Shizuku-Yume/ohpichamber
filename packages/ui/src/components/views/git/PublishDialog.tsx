@@ -11,7 +11,8 @@ import {
 } from '@/components/sections/shared/SettingsSection';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { GitPublishContext, GitPublishTargets } from '@/lib/boundGitNetworkOperation';
+import type { GitPublishTargets } from '@/lib/boundGitNetworkOperation';
+import type { GitPublishContext } from '@/lib/gitPublish';
 import { effectiveRepositoryBinding } from '@/lib/source-control/types';
 
 const CONTROL_CLASS = 'max-w-none';

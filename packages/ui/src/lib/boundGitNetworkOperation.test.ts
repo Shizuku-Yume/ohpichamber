@@ -21,13 +21,12 @@ import {
   runBoundRemoteBranchDelete,
   runGitClone,
   runCheckoutHydration,
-  prepareGitPublish,
-  runPreparedGitPublish,
   GitOperationResultError,
   refreshGitOperation,
   type GitOperationRead,
   describeGitSyncOutcome,
 } from './boundGitNetworkOperation';
+import { prepareGitPublish, runPreparedGitPublish } from './gitPublish';
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
 beforeEach(() => {

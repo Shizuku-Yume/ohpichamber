@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { GitPublishContext } from '@/lib/boundGitNetworkOperation';
+import type { GitPublishContext } from '@/lib/gitPublish';
 import { obviousPublishTargets } from './useGitPublishChooser';
 
 const ENDPOINT = { displayUrl: 'https://example.com/team/repo.git', fingerprint: 'f'.repeat(64) };

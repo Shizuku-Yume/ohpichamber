@@ -2,11 +2,13 @@ import React from 'react';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useI18n } from '@/lib/i18n';
 import {
-  BoundGitNetworkOperationError, prepareGitPublish, readGitPublishContext,
-  runContributorAwarePush, runContributorAwareSync, runPreparedGitPublish,
-  validateGitPublishSelection,
-  type GitPublishContext, type GitPublishSelection, type GitPublishTargets,
+  BoundGitNetworkOperationError, runContributorAwarePush, runContributorAwareSync,
+  type GitPublishTargets,
 } from '@/lib/boundGitNetworkOperation';
+import {
+  prepareGitPublish, readGitPublishContext, runPreparedGitPublish, validateGitPublishSelection,
+  type GitPublishContext, type GitPublishSelection,
+} from '@/lib/gitPublish';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import type { ContributorDestinationCandidate } from './contributorDestination';
 import { effectiveRepositoryBinding } from '@/lib/source-control/types';

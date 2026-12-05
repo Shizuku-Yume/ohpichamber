@@ -25,8 +25,13 @@ declare global {
     __OHPICHAMBER_UPDATE_PWA_MANIFEST__?: () => void;
     __ohpichamberAppReady?: boolean;
     webkitAudioContext?: typeof AudioContext;
-    Capacitor?: { getPlatform?: () => string; isNativePlatform?: () => boolean };
+    Capacitor?: {
+      getPlatform?: () => string;
+      isNativePlatform?: () => boolean;
+      registerPlugin?: <T = unknown>(name: string) => T;
+      Plugins?: Record<string, unknown>;
+    };
   }
 }
 
-export {};
+export { };

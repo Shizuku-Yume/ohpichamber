@@ -25,6 +25,7 @@ import { useNestedGitDirectory } from '@/hooks/useNestedGitDirectory';
 import { useWorktreeBootstrapPending } from '@/hooks/useWorktreeBootstrapPending';
 import { NestedRepoResolutionStates } from './git/NestedRepoResolutionStates';
 import { toast } from '@/components/ui';
+import { reportSequencerContinueResult } from '@/lib/gitSequencerContinueToast';
 import {
  Dialog,
  DialogContent,
@@ -2029,25 +2030,14 @@ const GitViewBody: React.FC<GitViewProps> = ({
    const isMerge = !!status?.mergeInProgress?.head;
    const isRebase = !!(status?.rebaseInProgress?.headName || status?.rebaseInProgress?.onto);
 
-   if (isMerge) {
-    const result = await git.continueMerge(gitDirectory);
-    if (result.conflict) {
-     openConflictDialog(result.conflictFiles ?? [], 'merge');
-     toast.error(t('gitView.toast.mergeConflictsDetected'));
+   if (isMerge || isRebase) {
+    const operation = isMerge ? 'merge' : 'rebase';
+    const result = operation === 'merge' ? await git.continueMerge(gitDirectory) : await git.continueRebase(gitDirectory);
+    const outcome = reportSequencerContinueResult(result, operation, t);
+    if (outcome.conflicted) {
+     openConflictDialog(outcome.conflictFiles, operation);
     } else {
      clearConflictState();
-     toast.success(t('gitView.toast.mergeCompleted'));
-     await refreshStatusAndBranches();
-     await refreshLog();
-    }
-   } else if (isRebase) {
-    const result = await git.continueRebase(gitDirectory);
-    if (result.conflict) {
-     openConflictDialog(result.conflictFiles ?? [], 'rebase');
-     toast.error(t('gitView.toast.rebaseConflictsDetected'));
-    } else {
-     clearConflictState();
-     toast.success(t('gitView.toast.rebaseStepCompleted'));
      await refreshStatusAndBranches();
      await refreshLog();
     }

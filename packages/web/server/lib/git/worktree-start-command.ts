@@ -95,13 +95,15 @@ export const shownCommandFailure = (result: StartCommandResult, maxChars: number
   return text.length > maxChars ? `...${text.slice(-maxChars)}` : text;
 };
 
-export const createWorktreeWithCommand = async ({ primaryWorktree, directory, branch, branchStart, command }: { primaryWorktree: string; directory: string; branch: string; branchStart: BranchStart | null; command: string }) => {
+export const createWorktreeWithCommand = async ({ primaryWorktree, directory, branch, branchStart, command, withMutationQueue }: { primaryWorktree: string; directory: string; branch: string; branchStart: BranchStart | null; command: string; withMutationQueue?: <Result>(directory: string, task: () => Promise<Result>) => Promise<Result> }) => {
   if (branchStart) {
     const branchArgs = ['branch'];
     if (branchStart.noTrack) branchArgs.push('--no-track');
     if (branchStart.force) branchArgs.push('-f');
     branchArgs.push(branch, branchStart.start);
-    await runGitCommandOrThrow(primaryWorktree, branchArgs, 'Failed to create git worktree');
+    const createBranch = () => runGitCommandOrThrow(primaryWorktree, branchArgs, 'Failed to create git worktree');
+    if (withMutationQueue) await withMutationQueue(primaryWorktree, createBranch);
+    else await createBranch();
   }
   const failure = (message: string) => Object.assign(createCommandFailure(message), { branchMade: Boolean(branchStart) });
   const result = await runWorktreeStartCommand(primaryWorktree, command, {

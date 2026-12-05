@@ -23,13 +23,13 @@ import { assertSendRuntime } from "./session-send-path"
 import { activateConfigForDirectory } from "./session-selection"
 import { useSessionFoldersStore } from "@/stores/useSessionFoldersStore"
 import { useSessionUIStore } from "./session-ui-store"
+import { cloneDraft } from "./draft-session-state"
+import type { NewSessionDraftState } from "./draft-session-state"
 import {
-  cloneDraft,
   clearPendingDraftPreparation,
   persistDraftTarget,
   resolveCreatableDraftDirectory,
   resolveDraftWorkspace,
-  type NewSessionDraftState,
 } from "./draft-session"
 
 export type MaterializedDraftSession = {

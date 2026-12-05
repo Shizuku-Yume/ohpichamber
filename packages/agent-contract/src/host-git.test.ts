@@ -508,3 +508,4 @@ describe('host git checkout trust and bootstrap schemas', () => {
     expect(HostGitWorktreeBootstrapStatusSchema.safeParse({ ...ready, hydration: failed.hydration }).success).toBe(false);
   });
 });
+

@@ -4,6 +4,7 @@ import {
   HostGitStatusSchema,
   HostGitWorktreeListSchema,
 } from '@ohpichamber/agent-contract';
+import type { HostGitWorktreeArchiveSessionBinding } from '@ohpichamber/agent-contract';
 import { registerGitStatusBatchRoute } from './status-batch.js';
 import { whileReachable } from '../directory-reachability/while-reachable.js';
 import { DIRECTORY_UNREACHABLE } from '../directory-reachability/index.js';
@@ -13,6 +14,7 @@ import {
   registerGitNetworkOperationRoutes,
 } from './network-operation-routes.js';
 import { registerGitRangeRoutes } from './range-routes.js';
+import { registerGitMutationRoutes } from './mutation-routes.js';
 import { registerGitRepositoryRootsRoutes } from './repository-roots-routes.js';
 import { isPlainObject, isString, isNonNullObject } from '../shared/guards.js';
 import { parseBody, parseQuery, problem } from '../shared/http-problem.js';
@@ -159,59 +161,6 @@ const diffsBodySchema = z.object({
   paths: z.array(z.string().min(1)).min(1).max(GIT_DIFFS_MAX_PATHS),
   staged: z.boolean().optional(),
   context: z.number().int().min(0).optional(),
-}).loose();
-
-const stageBodySchema = z.object({
-  path: z.string().optional(),
-  paths: z.array(z.unknown()).optional(),
-}).loose()
-  .refine((body) => {
-    const values = Array.isArray(body.paths) ? body.paths : (body.path === undefined ? [] : [body.path]);
-    return values.some((value) => isString(value) && value.trim());
-  }, { message: 'path parameter is required', path: ['path'] });
-
-const applyHunkBodySchema = z.object({
-  path: z.string().min(1),
-  patch: z.string().trim().min(1),
-  action: z.enum(['stage', 'unstage', 'discard']),
-}).loose();
-
-const commitBodySchema = z.object({
-  message: z.string().min(1),
-  changeId: z.boolean().optional(),
-  notes: z.boolean().optional(),
-  addAll: z.boolean().optional(),
-  files: z.unknown().optional(),
-  stageFiles: z.unknown().optional(),
-}).loose();
-
-const branchBodySchema = z.object({
-  branch: z.string().min(1),
-}).loose();
-
-const createBranchBodySchema = z.object({
-  name: z.string().min(1),
-  startPoint: z.string().optional(),
-}).loose();
-
-const deleteBranchBodySchema = z.object({
-  branch: z.string().min(1),
-  force: z.unknown().optional(),
-}).loose();
-
-const renameBranchBodySchema = z.object({
-  oldName: z.string().min(1),
-  newName: z.string().min(1),
-}).loose();
-
-const hashBodySchema = z.object({
-  hash: z.string().regex(COMMIT_HASH, 'hash must be a valid commit SHA'),
-}).loose();
-
-const resetBodySchema = z.object({
-  hash: z.string().regex(COMMIT_HASH, 'hash must be a valid commit SHA'),
-  mode: z.enum(['soft', 'mixed', 'hard']),
-  force: z.unknown().optional(),
 }).loose();
 
 const removeRemoteBodySchema = z.object({
@@ -889,62 +838,7 @@ export function registerGitRoutes(app: Application, {
 
   registerGitRangeRoutes(app, { networkOperations, getSourceControlBinding });
 
-  app.post('/api/git/revert', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(z.object({ path: z.string().min(1), scope: z.enum(['working', 'all']).optional() }).loose(), req, res);
-    if (!body) return;
-    try {
-      await lib.revertFile(query.directory, body.path, { scope: body.scope });
-      res.json({ success: true });
-    } catch (error) {
-      failOperation(res, 'Failed to revert git file', 'The file could not be reverted.', error, query.directory);
-    }
-  });
-
-  const readStagePaths = (body: { path?: string | undefined; paths?: unknown[] | undefined }) => {
-    const filePaths = Array.isArray(body.paths) ? body.paths : (body.path === undefined ? [] : [body.path]);
-    return filePaths.filter((value): value is string => typeof value === 'string');
-  };
-
-  app.post('/api/git/stage', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(stageBodySchema, req, res);
-    if (!body) return;
-    try {
-      await lib.stageFiles(query.directory, readStagePaths(body));
-      res.json({ success: true });
-    } catch (error) {
-      failOperation(res, 'Failed to stage git file', 'The files could not be staged.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/unstage', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(stageBodySchema, req, res);
-    if (!body) return;
-    try {
-      await lib.unstageFiles(query.directory, readStagePaths(body));
-      res.json({ success: true });
-    } catch (error) {
-      failOperation(res, 'Failed to unstage git file', 'The files could not be unstaged.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/apply-hunk', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(applyHunkBodySchema, req, res);
-    if (!body) return;
-    try {
-      await lib.applyHunk(query.directory, body.path, { patch: body.patch, action: body.action });
-      res.json({ success: true });
-    } catch (error) {
-      failOperation(res, 'Failed to apply git hunk', 'The hunk could not be applied.', error, query.directory);
-    }
-  });
+  registerGitMutationRoutes(app, { lib, failOperation, sendValidatedJson, userAction, errorFields, isJsonValue });
 
   app.get('/api/git/stashes', async (req, res) => {
     const query = parseQuery(directoryQuerySchema, req, res);
@@ -965,54 +859,6 @@ export function registerGitRoutes(app: Application, {
       res.json({ counts: await lib.countStashFiles(query.directory, body.refs) });
     } catch (error) {
       failOperation(res, 'Failed to count stash files', 'The stash files could not be counted.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/stash', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(z.looseObject({}), req, res);
-    if (!body) return;
-    try {
-      res.json(await lib.stashPush(query.directory, body));
-    } catch (error) {
-      failOperation(res, 'Failed to stash changes', 'The changes could not be stashed.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/stash/apply', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(z.looseObject({}), req, res);
-    if (!body) return;
-    try {
-      res.json(await lib.stashApply(query.directory, body));
-    } catch (error) {
-      failOperation(res, 'Failed to apply stash', 'The stash could not be applied.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/stash/pop', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(z.looseObject({}), req, res);
-    if (!body) return;
-    try {
-      res.json(await lib.stashPop(query.directory, body));
-    } catch (error) {
-      failOperation(res, 'Failed to pop stash', 'The stash could not be popped.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/stash/drop', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(z.looseObject({}), req, res);
-    if (!body) return;
-    try {
-      res.json(await lib.stashDrop(query.directory, body));
-    } catch (error) {
-      failOperation(res, 'Failed to drop stash', 'The stash could not be dropped.', error, query.directory);
     }
   });
 
@@ -1070,76 +916,6 @@ export function registerGitRoutes(app: Application, {
     }
   }));
 
-  app.post('/api/git/rebase', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(z.looseObject({ onto: z.string().optional() }), req, res);
-    if (!body) return;
-    try {
-      const result = await lib.rebase(query.directory, body.onto === undefined ? {} : { onto: body.onto });
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to rebase', 'The rebase could not be completed.', error, query.directory);
-    }
-  }));
-
-  app.post('/api/git/rebase/abort', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    try {
-      const result = await lib.abortRebase(query.directory);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to abort rebase', 'The rebase could not be aborted.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/merge', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(z.looseObject({ branch: z.string().optional() }), req, res);
-    if (!body) return;
-    try {
-      const result = await lib.merge(query.directory, body.branch === undefined ? {} : { branch: body.branch });
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to merge', 'The merge could not be completed.', error, query.directory);
-    }
-  }));
-
-  app.post('/api/git/merge/abort', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    try {
-      const result = await lib.abortMerge(query.directory);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to abort merge', 'The merge could not be aborted.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/rebase/continue', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    try {
-      const result = await lib.continueRebase(query.directory);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to continue rebase', 'The rebase could not be continued.', error, query.directory);
-    }
-  }));
-
-  app.post('/api/git/merge/continue', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    try {
-      const result = await lib.continueMerge(query.directory);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to continue merge', 'The merge could not be continued.', error, query.directory);
-    }
-  }));
-
   app.get('/api/git/conflict-details', async (req, res) => {
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
@@ -1151,35 +927,6 @@ export function registerGitRoutes(app: Application, {
     }
   });
 
-
-  app.post('/api/git/commit', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(commitBodySchema, req, res);
-    if (!body) return;
-    try {
-      const result = await lib.commit(query.directory, body.message, {
-        addAll: body.addAll === true,
-        files: body.files,
-        stageFiles: body.stageFiles,
-        changeId: body.changeId,
-        notes: body.notes,
-        notesMessage: body.message,
-      });
-      res.json(result);
-    } catch (error) {
-      const errorInfo = errorFields(error);
-      if (errorInfo?.code === 'COMMIT_EXTRAS_FAILED') {
-        const details: ContractJsonObject = { reason: 'COMMIT_EXTRAS_FAILED' };
-        if (isJsonValue(errorInfo.commit)) details.commit = errorInfo.commit;
-        if (isJsonValue(errorInfo.branch)) details.branch = errorInfo.branch;
-        if (isJsonValue(errorInfo.extras)) details.extras = errorInfo.extras;
-        return problem(res, isInteger(errorInfo.status) ? errorInfo.status : 409, 'CONFLICT',
-          'The commit was created but not every requested extra was applied.', { details });
-      }
-      failOperation(res, 'Failed to commit', 'The commit could not be created.', error, query.directory);
-    }
-  }));
 
   app.get('/api/git/branches', async (req, res) => {
     const query = parseQuery(branchesQuerySchema, req, res);
@@ -1202,113 +949,6 @@ export function registerGitRoutes(app: Application, {
       res.json(await lib.getUnpushedBranchCounts(query.directory, body.branches));
     } catch (error) {
       failOperation(res, 'Failed to get branch push status', 'The branch push status could not be read.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/branches', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(createBranchBodySchema, req, res);
-    if (!body) return;
-    const { createBranch } = lib;
-    try {
-      const result = await createBranch(query.directory, body.name, body.startPoint === undefined ? {} : { startPoint: body.startPoint });
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to create branch', 'The branch could not be created.', error, query.directory);
-    }
-  }));
-
-  app.delete('/api/git/branches', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(deleteBranchBodySchema, req, res);
-    if (!body) return;
-    try {
-      const result = await lib.deleteBranch(query.directory, body.branch, { force: body.force });
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to delete branch', 'The branch could not be deleted.', error, query.directory);
-    }
-  });
-
-  app.put('/api/git/branches/rename', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(renameBranchBodySchema, req, res);
-    if (!body) return;
-    try {
-      const result = await lib.renameBranch(query.directory, body.oldName, body.newName);
-      res.json(result);
-    } catch (error) {
-      if (errorFields(error)?.statusCode === 409) {
-        return problem(res, 409, 'CONFLICT', 'The branch could not be renamed.');
-      }
-      failOperation(res, 'Failed to rename branch', 'The branch could not be renamed.', error, query.directory);
-    }
-  });
-  app.post('/api/git/checkout', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(branchBodySchema, req, res);
-    if (!body) return;
-    try {
-      const result = await lib.checkoutBranch(query.directory, body.branch);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to checkout branch', 'The branch could not be checked out.', error, query.directory);
-    }
-  }));
-
-  app.post('/api/git/checkout-commit', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(hashBodySchema, req, res);
-    if (!body) return;
-    try {
-      const result = await lib.checkoutCommit(query.directory, body.hash);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to checkout commit', 'The commit could not be checked out.', error, query.directory);
-    }
-  }));
-
-  app.post('/api/git/cherry-pick', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(hashBodySchema, req, res);
-    if (!body) return;
-    try {
-      const result = await lib.cherryPick(query.directory, body.hash);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to cherry-pick', 'The commit could not be cherry-picked.', error, query.directory);
-    }
-  }));
-
-  app.post('/api/git/revert-commit', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(hashBodySchema, req, res);
-    if (!body) return;
-    try {
-      const result = await lib.revertCommit(query.directory, body.hash);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to revert commit', 'The commit could not be reverted.', error, query.directory);
-    }
-  }));
-
-  app.post('/api/git/reset-to-commit', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    const body = parseBody(resetBodySchema, req, res);
-    if (!body) return;
-    try {
-      const result = await lib.resetToCommit(query.directory, body.hash, body.mode, body.force === true);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to reset to commit', 'The reset could not be completed.', error, query.directory);
     }
   });
 
@@ -1473,12 +1113,7 @@ export function registerGitRoutes(app: Application, {
     ['WORKTREE_ARCHIVE_PARTIAL', 409],
     ['WORKTREE_BOOTSTRAP_FAILED', 409],
   ]);
-  interface ArchiveSessionBindingView {
-    status: 'unbound' | 'ref-changed' | 'bound' | 'verified-empty';
-    phase?: string;
-    revision?: number;
-    recoveryHead?: string;
-  }
+  type ArchiveSessionBindingView = HostGitWorktreeArchiveSessionBinding;
   const sendArchiveError = <Cause>(res: Response, error: Cause, fallback: string, directory?: string) => {
     const fields = errorFields(error);
     const status = ARCHIVE_ERROR_STATUS.get(fields?.code)

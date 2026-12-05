@@ -4,6 +4,7 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
+import { isStringLiteral } from "../shared/literal.ts";
 import { isUiSource, toPosix } from "../shared/scope.ts";
 
 const RUNTIME_PACKAGE = /\/packages\/(web|electron|vscode|mobile)\//;
@@ -28,9 +29,10 @@ export const noCrossRuntimeImportsRule = defineRule({
   },
   createOnce(context) {
     const check = (source: ESTree.Node | null | undefined) => {
-      if (!source || source.type !== "Literal" || typeof source.value !== "string") return;
+      if (!isStringLiteral(source)) return;
+      const specifier = source.value;
       if (!isUiSource(context.filename)) return;
-      if (reachesRuntimePackage(context.filename, source.value)) {
+      if (reachesRuntimePackage(context.filename, specifier)) {
         context.report({ node: source, messageId: "crossRuntime" });
       }
     };

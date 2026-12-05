@@ -1427,6 +1427,7 @@ const part1 = {
   "gitView.toast.rebaseAborted": "Rebase afgebroken",
   "gitView.toast.rebaseConflictsDetected": "Rebaseconflicten gedetecteerd",
   "gitView.toast.rebaseStepCompleted": "Rebasestap voltooid",
+  "gitView.toast.rebaseParentRecordUnreadable": "De rebase is voortgezet, maar het record van de bovenliggende branch kon niet worden gelezen — de branch-administratie kan onvolledig zijn.",
   "gitView.toast.rebasedOntoBranch": "{currentBranch} op {branch} gerebased",
   "gitView.toast.refreshRepositoryFailed": "Kan de repository niet vernieuwen",
   "gitView.toast.remoteNameRequired": "Naam van remote is verplicht",

@@ -14,7 +14,7 @@ const summarizeIssues = (error) => error.issues
  * exactly; a mismatch is a programmer error and fails at construction.
  *
  * @param {Record<string, DesktopCommandSpec>} specs
- * @param {Record<string, (browserWindow: unknown, args: any) => unknown>} handlers
+ * @param {Record<string, (browserWindow: unknown, args: unknown) => unknown>} handlers
  */
 export const createIpcRegistry = (specs, handlers) => {
   const specCommands = Object.keys(specs);

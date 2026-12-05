@@ -75,9 +75,9 @@ test('a tool whose catalog label only repeats its id renders its name once', asy
   expect(view.textContent).not.toContain('(bash)');
   expect(view.textContent).not.toContain('Bash (bash)');
   expect(view.textContent).toContain('Bash');
-  // The host tool keeps its rebranded presentation label beside the raw tool id.
+  // The host tool's rebranded presentation label differs from the raw id only by case, so the id echo stays hidden.
   expect(view.textContent).toContain('OhPiChamber');
-  expect(view.textContent).toContain('(ohpichamber)');
+  expect(view.textContent).not.toContain('(ohpichamber)');
 });
 
 test('a tool whose label adds information keeps the id beside it', async () => {
@@ -86,6 +86,20 @@ test('a tool whose label adds information keeps the id beside it', async () => {
   ]);
   expect(view.textContent).toContain('Manage skill');
   expect(view.textContent).toContain('(manage_skill)');
+});
+
+test('a tool whose label differs from its id only by case renders its name once', async () => {
+  const view = await render([
+    { name: 'github', label: 'GitHub', description: 'Interact with GitHub', tier: 'exec', availability: true },
+    { name: 'lsp', label: 'LSP', description: 'Language server queries', tier: 'exec', availability: true },
+    { name: 'ida', label: 'IDA', description: 'Disassembler', tier: 'exec', availability: true },
+  ]);
+  expect(view.textContent).toContain('GitHub');
+  expect(view.textContent).not.toContain('(github)');
+  expect(view.textContent).toContain('LSP');
+  expect(view.textContent).not.toContain('(lsp)');
+  expect(view.textContent).toContain('IDA');
+  expect(view.textContent).not.toContain('(ida)');
 });
 
 test('tool descriptions are hidden from inline row text and reachable via SettingsInfoHint', async () => {

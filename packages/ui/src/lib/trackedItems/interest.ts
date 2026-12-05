@@ -1,6 +1,7 @@
 import React from 'react';
 import { z } from 'zod';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
+import { readHostError } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useTrackedItemsStore } from '@/stores/useTrackedItemsStore';
@@ -82,7 +83,10 @@ export function createTrackedItemsInterest({
       const response = await post({ path: '/api/tracked-items/interest', body: { connectionId: connection, visible: isVisible(), items: [...items.values()] } });
       if (requestGeneration !== generation) return;
       if (response.status === 409) return;
-      if (!response.ok) throw new Error(`Tracked items returned ${response.status}`);
+      if (!response.ok) {
+        const hostError = await readHostError(response);
+        throw new Error(`Tracked items interest failed: ${hostError.message}`);
+      }
       const parsed = interestResponseSchema.safeParse(await response.json());
       if (!parsed.success) throw new Error('Tracked items answered without states');
       sentSignature = signature;

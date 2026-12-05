@@ -1,7 +1,7 @@
 import { resolveSequencerFailure } from './conflict-classification.js';
 import { cleanBranchName } from './existing-branch-refs.js';
 import { isValidCommitHash, normalizeUpstreamTarget } from './branch-support.js';
-import { isNotGitRepositoryError } from './repository-probe.js';
+import { parseRemoteListing } from './repository-reads.js';
 import { publishWorktreeTopologyChange } from './worktree-topology.js';
 import { listWorktreeEntries } from './worktree-registry-server.js';
 import { errorField, gitMutationTimeoutMs, runGitCommand, runGitCommandOrThrow } from './git-exec.js';
@@ -432,23 +432,21 @@ export async function renameBranch(directory: string, oldName: string, newName: 
 }
 
 export async function getRemotes(directory: string) {
-  const { git } = await createRepositoryGitContext(directory);
+  const { repoRoot } = await createRepositoryGitContext(directory);
+  const [namesResult, listResult] = await Promise.all([
+    runGitCommand(repoRoot, ['remote']),
+    runGitCommand(repoRoot, ['remote', '-v']),
+  ]);
 
-  try {
-    const remotes = await git.getRemotes(true);
-
-    return remotes.map((remote) => ({
-      name: remote.name,
-      fetchUrl: remote.refs.fetch,
-      pushUrl: remote.refs.push
-    }));
-  } catch (error) {
-    if (isNotGitRepositoryError(error)) {
-      return [];
-    }
+  const failed = [namesResult, listResult].find((result) => !result.success);
+  if (failed) {
+    const error = new Error(failed.message || 'Failed to read git remotes');
     console.error('Failed to get remotes:', error);
     throw error;
   }
+
+  const names = String(namesResult.stdout || '').split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
+  return parseRemoteListing(names, listResult.stdout);
 }
 
 export async function removeRemote(directory: string, options: { remote?: string } = {}) {

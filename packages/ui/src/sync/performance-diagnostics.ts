@@ -1,10 +1,5 @@
 const STORAGE_KEY = "ohpichamber_sync_perf"
 
-export type SyncPerformanceWindowApi = {
-  getSnapshot: () => SyncPerformanceCounters | null
-  reset: () => void
-}
-
 export type SyncPerformanceCounters = {
   pipelineRawEvents: number
   pipelineCoalescedEvents: number
@@ -134,6 +129,15 @@ export function countSyncPersistenceSerialization(serialized: string): void {
 
 export function countSyncPersistenceStorageWrite(): void {
   if (activeCounters) activeCounters.persistenceStorageWrites += 1
+}
+
+declare global {
+  interface Window {
+    __ohpichamberSyncPerformance?: {
+      getSnapshot: () => SyncPerformanceCounters | null
+      reset: () => void
+    }
+  }
 }
 
 if (typeof window !== "undefined") {

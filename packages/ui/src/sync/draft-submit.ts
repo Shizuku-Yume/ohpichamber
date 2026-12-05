@@ -15,7 +15,7 @@ import { useSelectionStore, ROOT_SELECTION_AGENT } from './selection-store';
 import { getViewportSessionMemory, useViewportStore, viewportSessionKey } from './viewport-store';
 import { useSessionUIStore } from './session-ui-store';
 import { materializeOpenDraftSession } from './draft-materialize';
-import type { NewSessionDraftState, DraftSessionMode } from './draft-session';
+import type { NewSessionDraftState, DraftSessionMode } from './draft-session-state';
 import { routeMessage, admitPromptAttachments, assertSendRuntime } from './session-send-path';
 import { AmbiguousSendAdoptedError, optimisticAdd, optimisticRemove } from './session-send-actions';
 

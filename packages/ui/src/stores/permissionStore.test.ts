@@ -92,6 +92,20 @@ describe('permission store server policy', () => {
     expect(usePermissionStore.getState().modes).toEqual({});
   });
 
+  test('a refused mode write surfaces the host problem detail in the thrown error', async () => {
+    fetchImpl = async () => json({
+      type: 'urn:ohpichamber:problem:FORBIDDEN',
+      title: 'Host request failed',
+      status: 403,
+      detail: 'The approval policy is managed by the workspace administrator',
+      code: 'FORBIDDEN',
+      retryable: false,
+    }, 403);
+    const failure = await usePermissionStore.getState().setSessionMode('root', 'auto').catch((error) => error);
+    expect(failure instanceof Error && failure.message).toBe('The approval policy is managed by the workspace administrator');
+    expect(usePermissionStore.getState().modes).toEqual({});
+  });
+
   test('sends the session directory for immediate pending reconciliation', async () => {
     let body: unknown;
     fetchImpl = async (_input, init) => {

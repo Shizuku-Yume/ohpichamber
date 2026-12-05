@@ -1,4 +1,5 @@
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
+import { readHostProblem } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { seedGlobalSessionStatusFromHost } from './host-session-status-seed';
@@ -15,7 +16,7 @@ import {
 const fetchPrWatchSnapshot = async (): Promise<void> => {
   const isCurrent = captureRuntimeInstance();
   const response = await runtimeFetch('/api/pr-watch', { signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new Error(`Pull request watches failed to load (${response.status})`);
+  if (!response.ok) throw new Error((await readHostProblem(response))?.detail ?? `Pull request watches failed to load (${response.status})`);
   const parsed = prWatchSnapshotSchema.safeParse(await response.json());
   if (!parsed.success) throw new Error('Invalid pull request watch response');
   if (!isCurrent()) return;
@@ -52,5 +53,6 @@ export const stopPrWatch = async (sessionID: string, url?: string): Promise<void
   if (response?.ok) return;
   if (previous) restorePrWatches(previous);
   retrier.runEpisode(isCurrent);
-  throw new Error(`Stopping the pull request watch failed (${response?.status ?? 'network'})`);
+  const detail = response ? (await readHostProblem(response))?.detail : undefined;
+  throw new Error(detail ?? `Stopping the pull request watch failed (${response?.status ?? 'network'})`);
 };

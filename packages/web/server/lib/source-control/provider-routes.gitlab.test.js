@@ -231,7 +231,8 @@ describe('GitLab routes', () => {
     const response = await request(appWith({ store })).get('/api/source-control/gitlab/auth/accounts')
       .query({ instance: origin }).expect(status);
 
-    expect(response.body).toMatchObject({ detail: message, details: { reason: code } });
+    expect(response.body).toMatchObject({ detail: 'Source control request failed', details: { reason: code } });
+    expect(JSON.stringify(response.body)).not.toContain(message);
   });
 
   it('groups credential availability by provider user without merging credential rows', async () => {
@@ -261,9 +262,11 @@ describe('GitLab routes', () => {
     const setup = canonicalMutationOptions({ validateMutationContext: fail, validateReadContext: fail });
     const app = appWith(setup.options);
     const mutation = await request(app).post('/api/source-control/gitlab/pr/create').send(mutationBody()).expect(status);
-    expect(mutation.body).toMatchObject({ detail: message, details: { reason: code } });
+    expect(mutation.body).toMatchObject({ detail: 'Source control request failed', details: { reason: code } });
+    expect(JSON.stringify(mutation.body)).not.toContain(message);
     const read = await request(app).get('/api/source-control/gitlab/pr/status').query({ instance: origin, directory: '/repo', branch: 'feature' }).expect(status);
-    expect(read.body).toMatchObject({ detail: message, details: { reason: code } });
+    expect(read.body).toMatchObject({ detail: 'Source control request failed', details: { reason: code } });
+    expect(JSON.stringify(read.body)).not.toContain(message);
     expect(setup.calls.create).not.toHaveBeenCalled();
   });
 

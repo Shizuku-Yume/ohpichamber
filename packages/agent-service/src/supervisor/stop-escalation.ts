@@ -2,7 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import { cleanupWorkerDescendants, snapshotWorkerDescendants, stopWorkerProcess, terminateWorkerProcessTree, type WindowsWorkerProcess } from './workers.ts';
 import type { WorkerDiagnostic } from './workers.ts';
 
-export type StopEscalationInput = {
+type StopEscalationInput = {
   child: ChildProcess;
   exited: Promise<void>;
   stopMessage: object;
@@ -11,7 +11,7 @@ export type StopEscalationInput = {
   platform: NodeJS.Platform;
 };
 
-export type StopEscalationOutcome = {
+type StopEscalationOutcome = {
   successful: boolean;
   neededEscalation: boolean;
   failure: string;
@@ -85,7 +85,7 @@ export const workerStopFailureDiagnostic = (
     : `Worker stop failed (${outcome.failure})`,
 });
 
-export const callerStopFailureDiagnostic = (
+const callerStopFailureDiagnostic = (
   rootSessionId: string,
   workerGeneration: string,
   context: string,

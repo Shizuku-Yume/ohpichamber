@@ -22,7 +22,7 @@ import { birthtimeHoldsStill } from './directory-birthtime.js';
 import { withGitRepositoryMutationQueue } from './repository-context.js';
 import { probePullRebaseConflict } from './network-rebase-probe.js';
 import { logNullConfigGitFailure } from './null-config-git-log.js';
-import { terminateProcessTree } from './trusted-directories.js';
+import { killProcessTree } from '../shared/kill-process-tree.js';
 import type { ChildProcess } from 'node:child_process';
 import type { Stats } from 'node:fs';
 import type { BinaryLike } from 'node:crypto';
@@ -424,7 +424,7 @@ export function createNetworkOperations({
   };
   const withMutationQueue = mutationQueue ?? withGitRepositoryMutationQueue;
 
-  const cancelChild = (child: ChildProcess) => terminateProcessTree(child, { platform, spawnImpl, escalationMs });
+  const cancelChild = (child: ChildProcess) => void killProcessTree(child, { platform, spawnProcess: spawnImpl, escalationMs, skipIfExited: true, unref: true, bareTaskkill: true });
   const registryOptions = { cancelChild, store: operationStore };
   const operationRegistry = registry ?? createNetworkOperationRegistry(registryOptions);
   if (auditStore && (!(auditStore.plan instanceof Function)

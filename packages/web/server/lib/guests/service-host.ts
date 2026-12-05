@@ -8,7 +8,7 @@ import { buildGuestMarksChangedEvent, guestMarks } from './marks.js';
 import { createServiceHostApi } from './service-host-api.js';
 import type { ServiceHostApiOptions, ServiceHostControl } from './service-host-api.js';
 import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import type { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 
 interface GuestServiceHostOptions {
@@ -17,7 +17,7 @@ interface GuestServiceHostOptions {
   control: Pick<ServiceHostControl, 'execute' | 'resolveSessionDirectory'>;
   sessions: {
     open: (sessionId: string) => Promise<SessionSnapshot>;
-    control: ReturnType<typeof createOhPiChamberSessionService>['control'];
+    control: ReturnType<typeof createCanonicalSessionService>['control'];
   };
   request: (pathname: string, init: RequestInit) => Promise<Response>;
   broadcast: (event: JsonObject) => void;

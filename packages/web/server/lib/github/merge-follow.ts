@@ -66,7 +66,7 @@ export function createMergeFollowRuntime({ dataDir, notify, now = Date.now }: Me
   const serialize = (operation: () => Promise<void>) => {
     const result = queue.then(operation);
     queue = result.catch((cause: GitHubEnvelope['data']) => {
-      console.warn('[merge-follow] a queued update failed; its in-memory change was rolled back:', errorField(cause, 'message'));
+      console.warn('[merge-follow] a queued update failed:', errorField(cause, 'message'));
     });
     return result;
   };

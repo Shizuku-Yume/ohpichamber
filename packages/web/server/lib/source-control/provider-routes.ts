@@ -3,10 +3,10 @@ import express from 'express';
 import { pipeline } from 'node:stream/promises';
 
 import { hasProperties, isString } from '../shared/guards.js';
-import { problem, problemCodeForStatus } from '../shared/http-problem.js';
+import { problem } from '../shared/http-problem.js';
 import {
-  errorDetail, failureExtras, failureKindText, hasCodePrefix, operationError, problemTitle, providerResponseBody,
-  reasonDetails, sendFailureProblem, sendLockProblem, type OperationError,
+  errorDetail, failureKindText, hasCodePrefix, operationError,
+  reasonDetails, sendAuthStorageError, sendFailureProblem, sendLockProblem, sendProviderResponse, sendSourceControlFailure, type OperationError,
 } from './problem-fields.js';
 import { createOAuthFlowRegistry } from './oauth-flow-registry.js';
 import { executeProviderMutation, sendProviderMutationError } from './provider-mutations.js';
@@ -76,32 +76,6 @@ function errorStatus<Kind>(kind: Kind) {
   return kind === 'temporarily-unavailable' ? 503 : kind === 'unreachable' ? 502 : 500;
 }
 
-function sendAuthStorageError(res: Response, cause: unknown) {
-  const answered = sendProviderResponse(res, cause);
-  if (answered) return answered;
-  const error = operationError(cause);
-  if (hasCodePrefix(error, 'SOURCE_CONTROL_LOCK_')) {
-    return sendLockProblem(res, error);
-  }
-  if (error?.code === 'INVALID_SOURCE_CONTROL_AUTH') {
-    return problem(res, 500, 'OPERATION_FAILED', errorDetail(error.message), {
-      title: 'Host operation failed',
-      details: reasonDetails(error.code),
-    });
-  }
-  return null;
-}
-
-function sendProviderResponse(res: Response, cause: unknown) {
-  const response = operationError(cause)?.sourceControlResponse;
-  if (!response) return null;
-  const status = response.status !== undefined && response.status >= 400 && response.status <= 599 ? response.status : 500;
-  const body = providerResponseBody(response.body) ?? {};
-  return problem(res, status, problemCodeForStatus(status), errorDetail(body.error), {
-    title: problemTitle(status),
-    details: reasonDetails(body.code, failureExtras({ provider: body.provider, status: body.status })),
-  });
-}
 
 function requestText<Value>(value: Value) {
   return isString(value) ? value.trim() : '';
@@ -168,15 +142,6 @@ const isReadContextError = (error: OperationError | undefined) => hasCodePrefix(
   || error?.code === 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE'
   || error?.code === 'INVALID_SOURCE_CONTROL_READ_CONTEXT'
   || error?.code === 'INVALID_SOURCE_CONTROL_BINDING';
-
-const sendSourceControlFailure = (res: Response, cause: unknown, fallbackStatus: number, fallbackDetail = '') => {
-  const error = operationError(cause);
-  const status = error?.status ?? fallbackStatus;
-  return problem(res, status, problemCodeForStatus(status), errorDetail(error?.message, fallbackDetail), {
-    title: problemTitle(status),
-    details: reasonDetails(error?.code, failureExtras({ current: error?.current })),
-  });
-};
 
 const REVISION_RE = /^[0-9a-f]{40}$/;
 const invalidReadContext = (message: string) => Object.assign(new Error(message), {

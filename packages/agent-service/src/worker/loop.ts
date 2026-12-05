@@ -20,6 +20,12 @@ const emitLoopState = (loop: LoopRuntimeState, emit: Emit): void => {
   emit([{ timestamp: Date.now(), event: { type: 'session.updated', loop: loop.state } }]);
 };
 
+const disarmLoop = (loop: LoopRuntimeState): void => {
+  loop.condition = undefined;
+  loop.durationMs = undefined;
+  loop.startedAtMs = undefined;
+};
+
 const publishLoopFailedNotice = (
   loop: LoopRuntimeState,
   cause: unknown,
@@ -29,7 +35,7 @@ const publishLoopFailedNotice = (
 ): void => {
   const iteration = loop.state.iteration;
   loop.state = { ...loop.state, active: false };
-  loop.condition = undefined;
+  disarmLoop(loop);
   const timestamp = Date.now();
   emit([{ timestamp, event: { type: 'session.updated', loop: loop.state } }]);
   const message = sanitizeProviderError(cause instanceof Error ? cause.message : String(cause));
@@ -77,7 +83,7 @@ export class WorkerLoopController {
 
   stop(): void {
     this.runtime.state = { active: false, iteration: 0 };
-    this.runtime.condition = undefined;
+    disarmLoop(this.runtime);
     this.runtime.generation += 1;
     emitLoopState(this.runtime, this.hooks.emit);
   }
@@ -115,6 +121,7 @@ export class WorkerLoopController {
 
   private endLoop(): void {
     this.runtime.state = { ...this.runtime.state, active: false };
+    disarmLoop(this.runtime);
     emitLoopState(this.runtime, this.hooks.emit);
   }
 

@@ -1,4 +1,5 @@
 import type { SimpleGit, SimpleGitOptions } from 'simple-git';
+import type { HostGitWorktreeCreateResult } from '@ohpichamber/agent-contract';
 import type { EnvironmentRuntime } from '../environment/runtime.js';
 
 export type GitEnvironment = Pick<EnvironmentRuntime, 'forDirectory'>;
@@ -145,18 +146,9 @@ export interface WorktreeProjectContext {
   defaultWorktreeRoot: string;
   legacyWorktreeRoot?: string | undefined;
 }
-export interface WorktreeCreateResult {
-  head: string;
-  name: string;
-  branch: string;
-  path: string;
-  directoryCreated: boolean;
+export type WorktreeCreateResult = Omit<HostGitWorktreeCreateResult, 'bootstrapStatus'> & {
   bootstrapStatus: WorktreeBootstrapState;
-  sourceFetchFailed?: boolean;
-  sourceFetchReason?: string;
-  branchBackup?: string;
-  provenance?: { kind: string; revision: number; trust: string; push: string };
-}
+};
 export interface UpstreamConfiguration {
   primaryWorktree: string;
   worktreeDirectory: string;

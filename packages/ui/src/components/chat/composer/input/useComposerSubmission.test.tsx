@@ -11,7 +11,7 @@ import { useInputStore } from '@/sync/input-store';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useAuthSessionStore } from '@/lib/runtime-auth-expiry';
 import { useCommandsStore } from '@/stores/useCommandsStore';
-import type { NewSessionDraftState } from '@/sync/draft-session';
+import type { NewSessionDraftState } from '@/sync/draft-session-state';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import * as draftSubmit from '@/sync/draft-submit';
 import { ChildStoreManager } from '@/sync/child-store';

@@ -16,6 +16,7 @@ import { SessionMessageLoader, setImperativeSessionMessageLoader } from "./sessi
 import { deferred, nativeApproval, nativeClient, nativeHistory, nativeMessage, nativeQuestion, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { useSessionUIStore } from "./session-ui-store"
 import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from "./sync-runtime-registry"
+import { clearSessionDeletionTombstonesForTests } from "./session-deletion-tombstones"
 import "./session-selection"
 import { NothingToForkError, deleteSession, deleteSessions, forkAfterMessage, forkFromLastCompletedTurn, forkFromMessage, moveSessionToDirectory, reconcileExternallyDeletedSession, revertToMessage, handleSlashUndo, handleSlashRedo } from "./session-lifecycle"
 import { archiveSession, archiveSessions, unarchiveSession, unarchiveSessions } from "./session-archive"
@@ -77,6 +78,7 @@ beforeEach(() => {
       now: () => virtualNow,
     }
   })())
+  clearSessionDeletionTombstonesForTests()
   resetWorkspaceDirectories()
   replaceGlobalSessionStatusById(new Map())
   resetSessionActionFailures()

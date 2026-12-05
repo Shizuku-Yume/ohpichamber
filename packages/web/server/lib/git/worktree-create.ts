@@ -180,43 +180,60 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
     return true;
   };
 
-  const runCreationMutation = () => withGitRepositoryMutationQueue(context.primaryWorktree, async () => {
-    if (movedLocalBranch && contributorFork) {
-      await runGitCommand(context.primaryWorktree, ['config', '--unset-all', `branch.${localBranch}.remote`]);
-      await runGitCommand(context.primaryWorktree, ['config', '--unset-all', `branch.${localBranch}.merge`]);
-    }
-    if (createCommand) {
+  if (createCommand) {
+    try {
       const directory = await createWorktreeWithCommand({
         primaryWorktree: context.primaryWorktree,
         directory: candidate.directory,
         branch: localBranch,
         branchStart,
         command: createCommand,
+        withMutationQueue: withGitRepositoryMutationQueue,
       }).catch(async (error) => {
         if (error?.branchMade && !(await findBranchInUse(context.primaryWorktree, localBranch))) {
-          if (mode === 'new') await runGitCommand(context.primaryWorktree, ['branch', '-D', localBranch]);
-          else await releaseLocalBranch();
+          await withGitRepositoryMutationQueue(context.primaryWorktree, async () => {
+            if (mode === 'new') await runGitCommand(context.primaryWorktree, ['branch', '-D', localBranch]);
+            else await releaseLocalBranch();
+          });
         }
         throw error;
       });
       candidate = { ...candidate, directory };
-    } else {
+      if (mode === 'new') {
+        const parent = parsedStartBranch ?? await localBranchNameOf(context.primaryWorktree, startRef);
+        await withGitRepositoryMutationQueue(context.primaryWorktree, async () => {
+          await recordBranchParent(context.primaryWorktree, localBranch, parent);
+        });
+      }
+    } catch (error) {
+      if (branchNameConflict && !errorField(error, 'code')) {
+        if (!hasErrorFields(error)) throw error;
+        throw Object.assign(error, { code: 'BRANCH_NAME_CONFLICT' });
+      }
+      throw error;
+    }
+  } else {
+    const runCreationMutation = () => withGitRepositoryMutationQueue(context.primaryWorktree, async () => {
+      if (movedLocalBranch && contributorFork) {
+        await runGitCommand(context.primaryWorktree, ['config', '--unset-all', `branch.${localBranch}.remote`]);
+        await runGitCommand(context.primaryWorktree, ['config', '--unset-all', `branch.${localBranch}.merge`]);
+      }
       await worktreeRegistry.add(context.primaryWorktree, worktreeAddArgs, candidate.directory, 'Failed to create git worktree', { timeoutMs: gitMutationTimeoutMs() });
-    }
-    if (mode === 'new') {
-      const parent = parsedStartBranch ?? await localBranchNameOf(context.primaryWorktree, startRef);
-      await recordBranchParent(context.primaryWorktree, localBranch, parent);
-    }
-  });
+      if (mode === 'new') {
+        const parent = parsedStartBranch ?? await localBranchNameOf(context.primaryWorktree, startRef);
+        await recordBranchParent(context.primaryWorktree, localBranch, parent);
+      }
+    });
 
-  try {
-    await runCreationMutation();
-  } catch (error) {
-    if (branchNameConflict && !errorField(error, 'code')) {
-      if (!hasErrorFields(error)) throw error;
-      throw Object.assign(error, { code: 'BRANCH_NAME_CONFLICT' });
+    try {
+      await runCreationMutation();
+    } catch (error) {
+      if (branchNameConflict && !errorField(error, 'code')) {
+        if (!hasErrorFields(error)) throw error;
+        throw Object.assign(error, { code: 'BRANCH_NAME_CONFLICT' });
+      }
+      throw error;
     }
-    throw error;
   }
 
   await publishWorktreeTopologyChange(context.primaryWorktree);

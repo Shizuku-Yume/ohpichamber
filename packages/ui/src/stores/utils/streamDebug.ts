@@ -9,18 +9,24 @@ export const streamDebugEnabled = (): boolean => {
 
 const STREAM_PERF_STORAGE_KEY = 'ohpichamber_stream_perf';
 
-export type StreamPerfCounter = {
+type StreamPerfCounter = {
     count: number;
     total: number;
     max: number;
     last: number;
 };
 
-export type StreamPerfState = {
-    counters: Map<string, StreamPerfCounter>;
-    startedAt: number;
-    lastUpdatedAt: number;
-};
+declare global {
+    interface Window {
+        __ohpichamberStreamPerfState?: {
+            counters: Map<string, StreamPerfCounter>;
+            startedAt: number;
+            lastUpdatedAt: number;
+        };
+    }
+}
+
+type StreamPerfState = NonNullable<Window['__ohpichamberStreamPerfState']>;
 
 export type StreamPerfEntry = {
     metric: string;
@@ -37,12 +43,6 @@ export type StreamPerfSnapshot = {
     lastUpdatedAt: number | null;
     durationMs: number;
     entries: StreamPerfEntry[];
-};
-
-export type StreamPerformanceWindowApi = {
-    setEnabled: (enabled: boolean) => void;
-    reset: () => void;
-    getSnapshot: () => StreamPerfSnapshot;
 };
 
 const readInitialStreamPerfEnabled = (): boolean => {
@@ -229,6 +229,16 @@ export const streamPerfMeasure = <T>(metric: string, fn: () => T): T => {
         updatePerfCounter(metric, nowMs() - start);
     }
 };
+
+declare global {
+    interface Window {
+        __ohpichamberStreamPerformance?: {
+            setEnabled: (enabled: boolean) => void;
+            reset: () => void;
+            getSnapshot: () => StreamPerfSnapshot;
+        };
+    }
+}
 
 if (typeof window !== 'undefined') {
     window.__ohpichamberStreamPerformance = {

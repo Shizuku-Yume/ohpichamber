@@ -198,4 +198,32 @@ describe('subscribePrWatchSync', () => {
     expect(usePrWatchStore.getState().bySession.has('ses_a')).toBe(true);
     expect(usePrWatchStore.getState().status).toBe('ready');
   });
+
+  test('a refused stop surfaces the host problem detail in the thrown error', async () => {
+    answer = () => Response.json({ revision: 1, watches: [watch('ses_a')] });
+    subscribe();
+    await flushMicrotasks();
+    expect(usePrWatchStore.getState().bySession.has('ses_a')).toBe(true);
+
+    globalThis.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      if (request.method === 'DELETE') {
+        return Response.json({
+          type: 'urn:ohpichamber:problem:CONFLICT',
+          title: 'Host request failed',
+          status: 409,
+          detail: 'The pull request watch is leased by an active review run',
+          code: 'CONFLICT',
+          retryable: false,
+        }, { status: 409 });
+      }
+      fetchCalls += 1;
+      return answer();
+    };
+    fetchCalls = 0;
+    const failure = await stopPrWatch('ses_a').catch((error) => error);
+    expect(failure instanceof Error && failure.message).toBe('The pull request watch is leased by an active review run');
+    await flushMicrotasks();
+    expect(usePrWatchStore.getState().bySession.has('ses_a')).toBe(true);
+  });
 });

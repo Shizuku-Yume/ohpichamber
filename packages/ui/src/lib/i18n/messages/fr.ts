@@ -1247,6 +1247,7 @@ const part1 = {
   "gitView.toast.rebaseAborted": "Rebase abandonné",
   "gitView.toast.rebaseConflictsDetected": "Conflits de rebase détectés",
   "gitView.toast.rebaseStepCompleted": "Étape de rebase terminée",
+  "gitView.toast.rebaseParentRecordUnreadable": "Le rebase a continué, mais l'enregistrement de la branche parente était illisible — le suivi des branches peut être incomplet.",
   "gitView.toast.rebasedOntoBranch": "Rebasage de {currentBranch} sur {branch}",
   "gitView.toast.refreshRepositoryFailed": "Échec de l'actualisation du dépôt",
   "gitView.toast.remoteNameRequired": "Le nom du dépôt distant est requis",

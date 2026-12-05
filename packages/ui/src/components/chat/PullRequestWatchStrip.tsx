@@ -5,6 +5,7 @@ import { toast } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n, type I18nKey } from '@/lib/i18n';
+import { problemMessage } from '@/lib/problemMessage';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import { changeRequestTermOfUrl, useRepositoryUrlMatcher, type RepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { usePrWatchStore, type PrWatch } from '@/sync/pr-watch';
@@ -63,7 +64,7 @@ export const PullRequestWatchStrip = memo(({ sessionId }: { sessionId: string | 
   const stop = (url?: string) => {
     void stopPrWatch(sessionId, url).catch((error) => {
       console.warn('[pr-watch] failed to stop watching', error);
-      toast.error(t('chat.prWatch.toast.stopFailed'));
+      toast.error(problemMessage(error, t('chat.prWatch.toast.stopFailed')));
     });
   };
   const stopOne = (watch: PrWatch) => stop(watch.url);

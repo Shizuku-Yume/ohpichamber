@@ -831,5 +831,24 @@ describe("server-owned message queue", () => {
     if (!lateTarget) throw new Error("missing late target")
     expect(useMessageQueueStore.getState().queuedMessages[getMessageQueueKey(lateTarget)]?.map((m) => m.content)).toEqual(["early"])
   })
+  test("a server-failed take rethrows with the host problem detail", async () => {
+    respond = () => json(snapshot([queueState([serverItem("q1", "busy")], "3")]))
+    await useMessageQueueStore.getState().resync()
+    respond = (call) => call.path.endsWith("/take")
+      ? json({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+        title: 'Host operation failed',
+        status: 500,
+        detail: 'The queue store lost its lease table',
+        code: 'OPERATION_FAILED',
+        retryable: true,
+      }, 500)
+      : json(snapshot([queueState([serverItem("q1", "busy")], "3")]))
+
+    const failure = await useMessageQueueStore.getState().takeQueuedItem(target, "q1").catch((error) => error)
+
+    expect(failure instanceof Error && failure.message).toBe("The queue store lost its lease table")
+  })
+
 })
 

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 
-export type AuthSessionState = 'ok' | 'expired' | 'reauthenticating';
+type AuthSessionState = 'ok' | 'expired' | 'reauthenticating';
 
 interface AuthSessionStore {
   state: AuthSessionState;

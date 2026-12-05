@@ -1327,6 +1327,7 @@ export const dict = {
   "gitView.toast.rebaseAborted": "Rebase abgebrochen",
   "gitView.toast.rebaseConflictsDetected": "Rebase-Konflikte erkannt",
   "gitView.toast.rebaseStepCompleted": "Rebase-Schritt abgeschlossen",
+  "gitView.toast.rebaseParentRecordUnreadable": "Rebase fortgesetzt, aber der Datensatz des übergeordneten Branches war nicht lesbar — die Branch-Verwaltungsdaten können unvollständig sein.",
   "gitView.toast.rebasedOntoBranch": "{currentBranch} neu basiert auf {branch}",
   "gitView.toast.refreshRepositoryFailed": "Fehler beim Aktualisieren des Repositorys",
   "gitView.toast.remoteNameRequired": "Remote-Name ist erforderlich",

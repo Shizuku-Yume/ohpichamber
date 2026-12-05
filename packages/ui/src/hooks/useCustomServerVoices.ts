@@ -5,7 +5,7 @@ import { runtimeFetch } from '@/lib/runtime-fetch';
 import { autoSelectedKeyProvider, voiceKeyProvidersFor } from '@/hooks/useVoiceKeyProviders';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
-import { HostProblemDetailsSchema } from '@ohpichamber/agent-contract';
+import { hostProblemDetailString, parseHostProblemText } from '@/lib/hostProblem';
 
 const VOICE_LIST_FAILURES = ['invalid_base_url', 'remote_disabled', 'rejected_key', 'unreachable', 'redirected', 'list_too_large', 'credential_unavailable', 'upstream_error'] as const;
 export type VoiceListFailure = (typeof VOICE_LIST_FAILURES)[number];
@@ -37,9 +37,9 @@ export const readVoiceListAnswer = (status: number, text: string): CustomServerV
   const body = parseJson(text);
   const voices = voiceListAnswerSchema.safeParse(body);
   if (voices.success) return voices.data.voices.length > 0 ? { kind: 'listed', voices: voices.data.voices } : NO_LIST;
-  const problem = HostProblemDetailsSchema.safeParse(body);
-  if (problem.success) {
-    const reason = voiceListFailureSchema.safeParse(problem.data.details?.reason);
+  const problem = parseHostProblemText(text);
+  if (problem) {
+    const reason = voiceListFailureSchema.safeParse(hostProblemDetailString(problem, 'reason'));
     if (reason.success) return { kind: 'failed', code: reason.data };
   }
   return ROUTE_MISSING_STATUSES.has(status) ? NO_LIST : LOAD_FAILED;

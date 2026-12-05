@@ -2,13 +2,15 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
+import { isStringLiteral } from "../shared/literal.ts";
+
 // A physical horizontal Tailwind class (`ml-`, `pr-`, `left-`, `text-right`,
 // `rounded-l`, `border-r`...) inside a class list. `left-1/2` stays allowed: it
 // centres together with `-translate-x-1/2`, which only works physically.
 const PHYSICAL_CLASS = new RegExp(
   "(^|[\\s:!])-?(m[lr]|p[lr]|left|right|scroll-[mp][lr])-(?!1/2)(\\d|\\[|\\(|(auto|px|full)(?=$|[\\s!]))" +
-    "|(^|[\\s:!])text-(left|right)(?=$|[\\s!])" +
-    "|(^|[\\s:!])(rounded-(l|r|tl|tr|bl|br)|border-(l|r))(?=$|[\\s!-])",
+  "|(^|[\\s:!])text-(left|right)(?=$|[\\s!])" +
+  "|(^|[\\s:!])(rounded-(l|r|tl|tr|bl|br)|border-(l|r))(?=$|[\\s!-])",
 );
 
 const CLASS_ATTRIBUTE = /[Cc]lass[Nn]ame$/;
@@ -54,7 +56,7 @@ export const noPhysicalSidesRule = defineRule({
   createOnce(context) {
     return {
       Literal(node) {
-        if (typeof node.value !== "string" || !PHYSICAL_CLASS.test(node.value)) return;
+        if (!isStringLiteral(node) || !PHYSICAL_CLASS.test(node.value)) return;
         if (insideClassList(node)) context.report({ node, messageId: "physicalSide" });
       },
       TemplateElement(node) {

@@ -25,7 +25,7 @@ import type {
 import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { GuestRecord } from './contracts.js';
 import type { proxyGuestServiceRequest } from './service.js';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import type { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { SessionMetadata } from '../ohpichamber-sessions/session-metadata-store.js';
 
 import { parseApprovalDetails } from '../shared/approval-details.js';
@@ -94,7 +94,7 @@ export interface SessionEventsOptions {
   listGuests: () => Promise<GuestRecord[]>;
   proxyServiceRequest: (request: ProxyRequest) => ReturnType<typeof proxyGuestServiceRequest>;
   persistPath: string;
-  sessionService: Pick<ReturnType<typeof createOhPiChamberSessionService>, 'open' | 'list'>;
+  sessionService: Pick<ReturnType<typeof createCanonicalSessionService>, 'open' | 'list'>;
   fetchLastAssistantMessageText: (sessionId: string, messageId: string | undefined, maxLength: number) => Promise<string>;
   readSessionMetadata?: ((sessionId: string) => SessionMetadata | null | undefined | Promise<SessionMetadata | null | undefined>) | null;
   isPermissionAutoAnswered?: (sessionId: string, permissionId: string, directory: string | null) => Promise<boolean> | boolean;

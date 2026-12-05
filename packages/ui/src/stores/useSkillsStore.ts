@@ -1,5 +1,6 @@
 
 import { create } from 'zustand';
+import type { StoreApi, UseBoundStore } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import type { FileResourceSkillEntry, SkillFileCatalogState, SkillFilesState, SkillInstallResult } from '@ohpichamber/agent-contract';
 import { SkillInstallResultSchema } from '@ohpichamber/agent-contract';
@@ -26,7 +27,7 @@ interface SkillDraft {
   pendingFiles?: PendingFile[];
 }
 interface SkillDetail { content: string; supportingFiles: SupportingFile[] }
-export interface SkillsStore {
+interface SkillsStore {
   selectedSkillName: string | null;
   selectedAuthoredSkill: AuthoredSkillReference | null;
   setSelectedAuthoredSkill: (skill: AuthoredSkillReference | null) => void;
@@ -51,6 +52,12 @@ export interface SkillsStore {
   readSupportingFile: (skillId: SkillReference, path: string, directory?: string | null) => Promise<string | null>;
   writeSupportingFile: (skillId: SkillReference, path: string, content: string, directory?: string | null) => Promise<boolean>;
   deleteSupportingFile: (skillId: SkillReference, path: string, directory?: string | null) => Promise<boolean>;
+}
+
+declare global {
+  interface Window {
+    __zustand_skills_store__?: UseBoundStore<StoreApi<SkillsStore>>;
+  }
 }
 
 const resolveDirectory = (directory?: string | null): string | null => directory === undefined

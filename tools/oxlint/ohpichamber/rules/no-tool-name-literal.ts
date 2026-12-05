@@ -2,6 +2,8 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
+import { stringLiteralValue } from "../shared/literal.ts";
+
 // One registry owns what each OMP tool is called, how it is drawn, grouped and
 // described: `packages/ui/src/lib/toolPresentation/`. A `toolName === 'read'`
 // comparison anywhere else forks that knowledge, and the fork drifts the moment
@@ -33,11 +35,6 @@ const isToolOperand = (node: ESTree.Node): boolean => {
   return node.property.type === "Identifier" && node.property.name === "toolName";
 };
 
-/** The literal text of a comparison operand, when it is a plain string. */
-function literalText(node: ESTree.Node | undefined): string | undefined {
-  if (node?.type !== "Literal" || typeof node.value !== "string") return undefined;
-  return node.value;
-}
 
 /** Disallow tool-name literal comparisons outside the presentation registry. */
 export const noToolNameLiteralRule = defineRule({
@@ -60,16 +57,16 @@ export const noToolNameLiteralRule = defineRule({
     return {
       BinaryExpression(node) {
         if (node.operator !== "===" && node.operator !== "!==" && node.operator !== "==" && node.operator !== "!=") return;
-        const literal = literalText(node.right) ?? literalText(node.left);
+        const literal = stringLiteralValue(node.right) ?? stringLiteralValue(node.left);
         if (literal === undefined) return;
-        const operand = literalText(node.right) === undefined ? node.right : node.left;
+        const operand = stringLiteralValue(node.right) === undefined ? node.right : node.left;
         if (!isToolOperand(operand)) return;
         context.report({ node, messageId: "literal" });
       },
       SwitchStatement(node) {
         if (!isToolOperand(node.discriminant)) return;
         for (const switchCase of node.cases) {
-          if (switchCase.test && literalText(switchCase.test) !== undefined) {
+          if (switchCase.test && stringLiteralValue(switchCase.test) !== undefined) {
             context.report({ node: switchCase, messageId: "literal" });
           }
         }

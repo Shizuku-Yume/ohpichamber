@@ -2,6 +2,7 @@ import type { PlatformPath } from 'node:path';
 import { MagicPromptStorageError, MagicPromptValidationError, mergeEffectiveOverrides } from './runtime.js';
 import type { MagicPromptGlobalState, MagicPromptOverrides, MagicPromptProject, MagicPromptRuntime, MagicPromptScopeState, ProjectMagicPromptRuntime } from './runtime.js';
 import { isString } from '../shared/guards.js';
+import { redactGitText } from '../git/redaction.js';
 
 export type MagicPromptQueryValue = string | { [key: string]: MagicPromptQueryValue | undefined } | MagicPromptQueryValue[];
 
@@ -104,11 +105,14 @@ const selectorOf = (request: MagicPromptRequest, mutation: boolean, pathModule: 
 };
 
 const errorResponse = (error: Error | null, fallbackMessage: string): MagicPromptHttpResponse => {
-  const message = error instanceof Error && error.message ? error.message : fallbackMessage;
-  if (error instanceof SelectorError) return { status: error.status, failure: { status: error.status, detail: message, reason: error.code } };
-  if (error instanceof MagicPromptValidationError) return { status: 400, failure: { status: 400, detail: message, reason: 'invalid_prompt' } };
-  if (error instanceof MagicPromptStorageError) return { status: 409, failure: { status: 409, detail: message, reason: error.code } };
-  return { status: 500, failure: { status: 500, detail: message } };
+  if (error instanceof SelectorError || error instanceof MagicPromptValidationError || error instanceof MagicPromptStorageError) {
+    const message = error.message ? error.message : fallbackMessage;
+    if (error instanceof SelectorError) return { status: error.status, failure: { status: error.status, detail: message, reason: error.code } };
+    if (error instanceof MagicPromptValidationError) return { status: 400, failure: { status: 400, detail: message, reason: 'invalid_prompt' } };
+    return { status: 409, failure: { status: 409, detail: message, reason: error.code } };
+  }
+  console.error(fallbackMessage, redactGitText(error));
+  return { status: 500, failure: { status: 500, detail: fallbackMessage } };
 };
 
 export const createMagicPromptService = ({ path, runtime, projectRuntime, listProjects, ownerOfDirectory }: ServiceDependencies) => {

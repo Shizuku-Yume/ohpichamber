@@ -45,7 +45,7 @@ export const NotificationSettings: React.FC = () => {
   const isDesktop = React.useMemo(() => isDesktopShell(), []);
   const isNativeApp = React.useMemo(() => {
     if (typeof window === 'undefined') return false;
-    const capacitor = (window as typeof window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    const capacitor = window.Capacitor;
     return capacitor?.isNativePlatform?.() === true || window.location.protocol === 'capacitor:';
   }, []);
   const isBrowser = !isDesktop && !isNativeApp;

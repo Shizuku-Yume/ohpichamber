@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from './session-state.js';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 
 const options = {
   providerId: 'provider',
@@ -64,7 +64,7 @@ const makeHarness = async ({ dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oh
     if (pathname.endsWith('/steer')) return steerAck('session-a', 'run-steered');
     return followUpAck('session-a', 'follow-up-1');
   });
-  const service = createOhPiChamberSessionService({
+  const service = createCanonicalSessionService({
     agentScopeStore: state.agentScopeStore,
     service: {
       request: async (pathname, init = {}) => {

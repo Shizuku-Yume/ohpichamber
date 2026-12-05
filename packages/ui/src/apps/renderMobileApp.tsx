@@ -34,7 +34,7 @@ export function renderMobileApp(apis: RuntimeAPIs) {
     throw new Error('Root element not found');
   }
 
-  const capacitor = (window as typeof window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  const capacitor = window.Capacitor;
   const isNativeShell = capacitor?.isNativePlatform?.() === true || window.location.protocol === 'capacitor:';
   const resolvedApis = isNativeShell
     ? { ...apis, notifications: { notifyAgentCompletion: async () => false, canNotify: () => false } }

@@ -10,7 +10,7 @@ import { findBranchInUse, normalizeStartRef, resolveBranchForExistingMode } from
 import { createWorktreeResume } from './worktree-resume.js';
 import { normalizeGitOutputPath } from './output-path.js';
 import { startWorktreeBootstrap } from './worktree-bootstrap-run.js';
-import { checkPathExists } from './worktree-project.js';
+import { checkPathExists } from './path-exists.js';
 import type { BootstrapStore, WorktreeCreateInput, WorktreeProjectContext } from './service-contracts.js';
 
 export const resolveRemoteBranchRef = async (primaryWorktree: string, value: string) => {
@@ -244,14 +244,14 @@ export const resolvePublishedLocalBranchUpstream = async (primaryWorktree: strin
   return { remote, branch: remoteBranch, localRef, trackingRef };
 };
 
-const sourceFetchFailure = <Failure>(error: Failure) => {
+const sourceFetchFailure = <Failure>(error: Failure): { sourceFetchFailed: true; sourceFetchReason?: 'access' } => {
   const message = error instanceof Error ? error.message : String(error ?? '');
   const access = errorField(error, 'reason') === 'needs-attention' || errorField(error, 'code') === 'AUTHENTICATION_REQUIRED'
     || /authentication failed|could not read username|permission denied/i.test(message);
   return access ? { sourceFetchFailed: true, sourceFetchReason: 'access' } : { sourceFetchFailed: true };
 };
 
-export const preparePublishedLocalBranchSource = async (context: WorktreeProjectContext, input: WorktreeCreateInput, startRef: string) => {
+export const preparePublishedLocalBranchSource = async (context: WorktreeProjectContext, input: WorktreeCreateInput, startRef: string): Promise<{ input: WorktreeCreateInput; sourceFetchFailed: boolean; sourceFetchReason?: 'access' }> => {
   const upstream = await resolvePublishedLocalBranchUpstream(context.primaryWorktree, startRef);
   if (!upstream) return { input, sourceFetchFailed: false };
   try {
@@ -268,7 +268,7 @@ export const preparePublishedLocalBranchSource = async (context: WorktreeProject
   };
 };
 
-export const prepareWorktreeCreateSource = async (context: WorktreeProjectContext, input: WorktreeCreateInput = {}) => {
+export const prepareWorktreeCreateSource = async (context: WorktreeProjectContext, input: WorktreeCreateInput = {}): Promise<{ input: WorktreeCreateInput; sourceFetchFailed: boolean; sourceFetchReason?: 'access' }> => {
   if (input?.mode === 'existing') {
     return { input, sourceFetchFailed: false };
   }

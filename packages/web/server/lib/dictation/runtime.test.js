@@ -54,37 +54,82 @@ function response() {
 }
 
 describe('dictation runtime boundaries', () => {
-  it('keeps rejection of missing, non-string and blank speech text', async () => {
+  it('answers a malformed speech body with a 400 problem', async () => {
     const { routes } = setup();
     const speak = routes.get('/api/dictation/tts/speak');
-    for (const body of [null, undefined, false, 2, 'text', [], { text: '  ' }, { text: 42 }]) {
+    for (const body of [null, undefined, false, 2, 'text', [], { text: 42 }, { text: 'hi', speed: 'fast' }]) {
       const res = response();
       await speak({ body }, res);
       expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.type).toHaveBeenCalledWith('application/problem+json');
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        detail: 'Text is required',
         code: 'INVALID_REQUEST',
         status: 400,
       }));
     }
+    const res = response();
+    await speak({ body: { text: '  ' } }, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ detail: 'Text is required' }));
   });
 
-  it('keeps inherited speech fields and arbitrary rejection messages', async () => {
-    const { routes } = setup();
+  it('keeps inherited speech fields, and a 500 from synthesis is a fixed sentence', async () => {
+    const secretMessage = 'ENOENT: /home/private/secret-model/config.json unreadable';
+    const { routes } = setup({
+      synthesizeSpeech: async () => { throw new Error(secretMessage); },
+      shutdown: () => { },
+    });
     const speak = routes.get('/api/dictation/tts/speak');
-    for (const rejection of [{ message: 42 }, null, { message: '' }]) {
-      const body = Object.create({
-        text: 'inherited',
-        get model() { throw rejection; },
-      });
+    const body = Object.create({ text: 'inherited' });
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
       const res = response();
       await speak({ body }, res);
       expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.type).toHaveBeenCalledWith('application/problem+json');
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-        detail: String(rejection?.message || 'Failed to synthesize speech'),
+        detail: 'Failed to synthesize speech',
         code: 'OPERATION_FAILED',
         status: 500,
       }));
+      const payload = res.json.mock.calls[0][0];
+      expect(JSON.stringify(payload)).not.toContain('/home/private');
+      expect(JSON.stringify(payload)).not.toContain('ENOENT');
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy.mock.calls[0][1]).toContain('ENOENT');
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('answers failing status, download and delete operations with fixed sentences', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const failing = {
+        getStatus: async () => { throw new Error('EIO: /home/private/models/hidden.bin'); },
+        requestModelDownload: async () => { throw new Error('EIO: /home/private/models/hidden.bin'); },
+        deleteModel: async () => { throw new Error('EIO: /home/private/models/hidden.bin'); },
+        shutdown: () => { },
+      };
+      const { routes } = setup(failing);
+      const cases = [
+        [routes.get('/api/dictation/status'), { query: {} }, 'Failed to read dictation status'],
+        [routes.get('/api/dictation/models/:modelId/download'), { params: { modelId: 'x' } }, 'Failed to start model download'],
+        [routes.get('DELETE /api/dictation/models/:modelId'), { params: { modelId: 'x' } }, 'Failed to delete model'],
+      ];
+      for (const [handler, req, detail] of cases) {
+        const res = response();
+        await handler(req, res);
+        expect(res.status).toHaveBeenCalledWith(500);
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+          detail,
+          code: 'OPERATION_FAILED',
+          status: 500,
+        }));
+        expect(JSON.stringify(res.json.mock.calls[0][0])).not.toContain('/home/private');
+      }
+    } finally {
+      errorSpy.mockRestore();
     }
   });
 
@@ -109,6 +154,58 @@ describe('dictation runtime boundaries', () => {
       retryable: true,
       details: { reason: 'model_download_in_progress' },
     }));
+  });
+
+  it('keeps upstream download text out of the 503 detail and logs it redacted once', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const secret = 'https://user:secret@downloads.example.com/model.tar.bz2';
+      const { routes } = setup({
+        synthesizeSpeech: async () => ({
+          error: `The TTS model download failed`,
+          retryable: true,
+          reasonCode: 'model_download_failed',
+          upstream: secret,
+        }),
+        shutdown: () => { },
+      });
+      const speak = routes.get('/api/dictation/tts/speak');
+      const res = response();
+      await speak({ body: { text: 'hello' } }, res);
+      expect(res.status).toHaveBeenCalledWith(503);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        detail: 'The TTS model download failed',
+        code: 'SERVICE_UNAVAILABLE',
+        status: 503,
+        details: { reason: 'model_download_failed' },
+      }));
+      expect(JSON.stringify(res.json.mock.calls[0][0])).not.toContain('downloads.example.com');
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const logged = errorSpy.mock.calls[0].map((part) => String(part)).join(' ');
+      expect(logged).not.toContain('user:secret@');
+
+      const verbose = response();
+      const verboseService = setup({
+        synthesizeSpeech: async () => ({
+          error: `Failed to download TTS model: connect ECONNREFUSED 10.0.0.9:443 ${secret}`,
+          retryable: true,
+          reasonCode: 'model_download_failed',
+        }),
+        shutdown: () => { },
+      });
+      errorSpy.mockClear();
+      await verboseService.routes.get('/api/dictation/tts/speak')({ body: { text: 'hello' } }, verbose);
+      expect(verbose.json).toHaveBeenCalledWith(expect.objectContaining({
+        detail: 'The TTS model download failed',
+      }));
+      expect(JSON.stringify(verbose.json.mock.calls[0][0])).not.toContain('10.0.0.9');
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const verboseLogged = errorSpy.mock.calls[0].map((part) => String(part)).join(' ');
+      expect(verboseLogged).toContain('ECONNREFUSED');
+      expect(verboseLogged).not.toContain('user:secret@');
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('reads status with unchecked query values without downloading models', async () => {

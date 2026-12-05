@@ -19,7 +19,7 @@ import { assertSendRuntime } from "./session-send-path"
 import { sessionSelectionAccess, sessionUIStoreAccess } from "./session-action-deps"
 import { clearLastActiveSession } from "./last-session-cache"
 import type { SessionUIState } from "./session-ui-state"
-import type { NewSessionDraftState } from "./draft-session-state"
+import type { NewSessionDraftState, NewSessionDraftTarget } from "./draft-session-state"
 
 const requireSelectionAccess = () => {
   const access = sessionSelectionAccess()

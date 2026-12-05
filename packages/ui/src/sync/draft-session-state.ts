@@ -1,7 +1,7 @@
 import type { PermissionMode } from "@/stores/utils/permissionAutoAccept"
 import type { SyntheticContextPart } from "./input-store"
 
-type NewSessionDraftTarget = "chat" | "project"
+export type NewSessionDraftTarget = "chat" | "project"
 
 /** Modes a draft can hold before its session exists; Main is the absence of a value. */
 export type DraftSessionMode = "plan" | "vibe" | "goal"

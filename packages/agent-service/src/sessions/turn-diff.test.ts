@@ -1,6 +1,6 @@
-import { expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,16 @@ import { mutationEvidenceInMessages } from './turn-diff.ts';
 import { AgentService } from '../supervisor/service.ts';
 import { WorkerProjection } from '../worker/projection.ts';
 import type { AgentSessionEvent } from '@oh-my-pi/pi-coding-agent/session/agent-session-events';
+
+const cleanupDirs: string[] = [];
+afterEach(async () => {
+  await Promise.all(cleanupDirs.splice(0).map(dir => rm(dir, { recursive: true, force: true })));
+});
+
+function trackCleanup(root: string): string {
+  cleanupDirs.push(root);
+  return root;
+}
 
 type NativeMessage = Extract<AgentSessionEvent, { type: 'message_start' }>['message'];
 type RecordableMessage = Extract<NativeMessage, { role: 'user' | 'assistant' | 'toolResult' }>;
@@ -37,7 +47,7 @@ async function writeSessionFixture(options: {
   readonly assistantToolName?: string;
   readonly secondTurn?: { readonly toolName?: string; readonly startedAtOffset?: number; readonly finishedAtOffset?: number };
 }): Promise<Fixture> {
-  const root = await mkdtemp(join(tmpdir(), 'turn-diff-'));
+  const root = trackCleanup(await mkdtemp(join(tmpdir(), 'turn-diff-')));
   const previousHome = process.env.HOME;
   const previousAgentDirectory = process.env.PI_CODING_AGENT_DIR;
   process.env.HOME = root;
@@ -431,7 +441,7 @@ test('two turns: each turn answers 200 with its own files, cold read', async () 
 });
 
 test('fragmented run: a multi-step user prompt is one turn whose diff aggregates every step write, cold read', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'turn-diff-fragmented-'));
+  const root = trackCleanup(await mkdtemp(join(tmpdir(), 'turn-diff-fragmented-')));
   const previousHome = process.env.HOME;
   const previousAgentDirectory = process.env.PI_CODING_AGENT_DIR;
   process.env.HOME = root;

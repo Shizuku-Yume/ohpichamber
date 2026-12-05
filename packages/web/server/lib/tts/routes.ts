@@ -225,15 +225,18 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
       const path = await import('node:path');
       const execFileAsync = promisify(execFile);
 
-      const tempFile = path.join(os.tmpdir(), `say-${Date.now()}.m4a`);
+      const tempFile = path.join(os.tmpdir(), `say-${Date.now()}-${Math.random().toString(36).slice(2)}.m4a`);
 
       console.log('[TTS-Say] Generating speech:', { textLength: text.length, voice, rate });
 
-      await execFileAsync('say', ['-v', voice, '-r', String(rate), '-o', tempFile, '--data-format=aac', '--', text.trim()]);
+      let audioBuffer: Buffer;
+      try {
+        await execFileAsync('say', ['-v', voice, '-r', String(rate), '-o', tempFile, '--data-format=aac', '--', text.trim()]);
 
-      const audioBuffer = await fs.promises.readFile(tempFile);
-
-      fs.promises.unlink(tempFile).catch(() => { });
+        audioBuffer = await fs.promises.readFile(tempFile);
+      } finally {
+        fs.promises.unlink(tempFile).catch(() => { });
+      }
 
       res.setHeader('Content-Type', 'audio/mp4');
       res.setHeader('X-Speech-Voice', speechVoiceHeaderValue(voice));

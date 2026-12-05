@@ -12,37 +12,47 @@ const sourceCli = process.argv.includes('--source-cli');
 const builtCli = process.argv.includes('--built-cli');
 const label = sourceCli ? 'Node source CLI' : builtCli ? 'Node built CLI' : 'Node built entry';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-built-server-'));
-const listener = net.createServer();
-await new Promise((resolve, reject) => listener.once('error', reject).listen(0, 'localhost', resolve));
-const port = listener.address().port;
-await new Promise((resolve) => listener.close(resolve));
-const env = Object.fromEntries(['PATH', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'SystemRoot', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP']
-  .filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]));
-for (const folder of ['home', 'config', 'data', 'cache', 'state', 'ohpichamber', 'desktop', 'agent']) fs.mkdirSync(path.join(root, folder));
-Object.assign(env, {
-  HOME: path.join(root, 'home'),
-  XDG_CONFIG_HOME: path.join(root, 'config'),
-  XDG_DATA_HOME: path.join(root, 'data'),
-  XDG_CACHE_HOME: path.join(root, 'cache'),
-  XDG_STATE_HOME: path.join(root, 'state'),
-  OHPICHAMBER_DATA_DIR: path.join(root, 'ohpichamber'),
-  OHPICHAMBER_DESKTOP_USER_DATA_DIR: path.join(root, 'desktop'),
-  PI_CONFIG_DIR: path.join(root, 'agent'),
-  OHPICHAMBER_RELAY_HOST: 'off',
-});
-const log = fs.openSync(path.join(root, 'server.log'), 'w');
-const args = sourceCli
-  ? [path.join(webRoot, 'bin/cli.js'), 'serve', '--foreground', '--api-only']
-  : builtCli
-    ? [path.join(webRoot, 'build/bin/cli.js'), 'serve', '--foreground']
-    : [path.join(webRoot, 'build/server/index.js')];
-const child = spawn(process.execPath, [...args, '--host', 'localhost', '--port', String(port)], {
-  cwd: webRoot, env, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', log, log],
-});
-const exited = new Promise((resolve) => {
-  child.once('error', (error) => resolve(error));
-  child.once('exit', (code, signal) => resolve({ code, signal }));
-});
+let port;
+let env;
+let log;
+let child;
+let exited;
+try {
+  const listener = net.createServer();
+  await new Promise((resolve, reject) => listener.once('error', reject).listen(0, 'localhost', resolve));
+  port = listener.address().port;
+  await new Promise((resolve) => listener.close(resolve));
+  env = Object.fromEntries(['PATH', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'SystemRoot', 'ComSpec', 'PATHEXT', 'TEMP', 'TMP']
+    .filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name]]));
+  for (const folder of ['home', 'config', 'data', 'cache', 'state', 'ohpichamber', 'desktop', 'agent']) fs.mkdirSync(path.join(root, folder));
+  Object.assign(env, {
+    HOME: path.join(root, 'home'),
+    XDG_CONFIG_HOME: path.join(root, 'config'),
+    XDG_DATA_HOME: path.join(root, 'data'),
+    XDG_CACHE_HOME: path.join(root, 'cache'),
+    XDG_STATE_HOME: path.join(root, 'state'),
+    OHPICHAMBER_DATA_DIR: path.join(root, 'ohpichamber'),
+    OHPICHAMBER_DESKTOP_USER_DATA_DIR: path.join(root, 'desktop'),
+    PI_CONFIG_DIR: path.join(root, 'agent'),
+    OHPICHAMBER_RELAY_HOST: 'off',
+  });
+  log = fs.openSync(path.join(root, 'server.log'), 'w');
+  const args = sourceCli
+    ? [path.join(webRoot, 'bin/cli.js'), 'serve', '--foreground', '--api-only']
+    : builtCli
+      ? [path.join(webRoot, 'build/bin/cli.js'), 'serve', '--foreground']
+      : [path.join(webRoot, 'build/server/index.js')];
+  child = spawn(process.execPath, [...args, '--host', 'localhost', '--port', String(port)], {
+    cwd: webRoot, env, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', log, log],
+  });
+  exited = new Promise((resolve) => {
+    child.once('error', (error) => resolve(error));
+    child.once('exit', (code, signal) => resolve({ code, signal }));
+  });
+} catch (error) {
+  fs.rmSync(root, { recursive: true, force: true });
+  throw error;
+}
 try {
   const deadline = Date.now() + 60_000;
   let ready = false;

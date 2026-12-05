@@ -194,5 +194,6 @@ test('a deferred registration failure surfaces with its cause as a session error
   } finally {
     process.env.HOME = previousHome;
     await service.stop();
+    await rm(root, { recursive: true, force: true });
   }
 }, 30_000);

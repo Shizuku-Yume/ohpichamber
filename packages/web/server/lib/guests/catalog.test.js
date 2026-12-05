@@ -1,10 +1,15 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { GUEST_PROVIDER_LOGO_BYTES_MAX } from 'ohpichamber-sdk';
 import { guestAssetContentType, hasGuestFrame, inspectGuestPackage, listInstalledGuests, noteGuestPackageChanged, resolveGuestAssetPath, resolveGuestServedFile, toPublicGuest } from './catalog.js';
 import { setCapabilityGrants, writeExtensionPaths } from './persist.js';
+
+const directories = [];
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
+});
 
 const writeBuiltGuest = async (root) => {
   await fs.mkdir(path.join(root, 'panel'), { recursive: true });
@@ -25,6 +30,7 @@ const writeBuiltGuest = async (root) => {
 describe('resolveGuestAssetPath', () => {
   test('stays inside the package and rejects escapes', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(root);
     await fs.writeFile(path.join(root, 'index.html'), '<html></html>');
     await fs.mkdir(path.join(root, 'panel'));
     await fs.writeFile(path.join(root, 'panel', 'index.html'), '<html></html>');
@@ -50,6 +56,7 @@ describe('guestAssetContentType', () => {
 describe('listInstalledGuests', () => {
   test('does not auto-install the repo sample', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     expect(await listInstalledGuests({ persistPath })).toEqual([]);
     await fs.rm(dir, { recursive: true, force: true });
@@ -57,6 +64,7 @@ describe('listInstalledGuests', () => {
 
   test('serves a path-installed guest', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const guestRoot = path.join(dir, 'hello');
     await writeBuiltGuest(guestRoot);
@@ -123,6 +131,7 @@ describe('listInstalledGuests', () => {
 
   test('skips a missing folder and keeps the rest', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const guestRoot = path.join(dir, 'clone');
     await fs.mkdir(path.join(guestRoot, 'panel'), { recursive: true });
@@ -147,6 +156,7 @@ describe('listInstalledGuests', () => {
 
   test('skips a package whose entry script was never built', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const guestRoot = path.join(dir, 'source-only');
     await fs.mkdir(path.join(guestRoot, 'panel'), { recursive: true });
@@ -170,6 +180,7 @@ describe('listInstalledGuests', () => {
 
   test('checks a declared dialog entry like panel.entry and exposes it on the public row', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const guestRoot = path.join(dir, 'tasks');
     const writeManifest = async () => fs.writeFile(path.join(guestRoot, 'package.json'), JSON.stringify({
       name: '@ohpichamber/tasks',
@@ -209,6 +220,7 @@ describe('listInstalledGuests', () => {
 
   test('a page docked beside a shared surface reaches the public row with its edge and size', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const guestRoot = path.join(dir, 'sim');
     await fs.mkdir(path.join(guestRoot, 'panel'), { recursive: true });
     await fs.writeFile(path.join(guestRoot, 'panel', 'index.html'), '<script src="./main.js"></script>');
@@ -244,6 +256,7 @@ describe('listInstalledGuests', () => {
 describe('page-less packages', () => {
   test('validates full-screen HTML and built scripts and publishes its title', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-page-'));
+    directories.push(dir);
     try {
       await fs.mkdir(path.join(dir, 'panel'));
       await fs.writeFile(path.join(dir, 'panel/index.html'), '<p>Panel</p>');
@@ -265,6 +278,7 @@ describe('page-less packages', () => {
   });
   test('publishes the phone opt-in, with a page of true following the panel', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-page-phone-'));
+    directories.push(dir);
     try {
       await fs.writeFile(path.join(dir, 'index.html'), '<p>Panel</p>');
       const write = (contributes) => fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.0.0', ohpichamber: { apiVersion: 1, contributes } }));
@@ -278,6 +292,7 @@ describe('page-less packages', () => {
   });
   test('a page-only package publishes its page without a panel entry and is served as a frame', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-page-only-'));
+    directories.push(dir);
     try {
       await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
         version: '1.0.0', ohpichamber: {
@@ -298,6 +313,7 @@ describe('page-less packages', () => {
   });
   test('a status-section-only package validates its HTML and scripts and publishes title and height without a panel entry', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-status-'));
+    directories.push(dir);
     try {
       await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
         version: '1.0.0', ohpichamber: {
@@ -322,6 +338,7 @@ describe('page-less packages', () => {
 
   test('a file-editor-only package validates each editor page, publishes the editors, and counts as a frame', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-file-editor-'));
+    directories.push(dir);
     try {
       const editor = { id: 'canvas', title: 'Excalidraw', match: ['*.excalidraw'], entry: 'editor/index.html' };
       const sheets = { id: 'sheets', title: 'Sheets', match: ['*.xlsx'], entry: 'editor/index.html', content: 'binary' };
@@ -347,6 +364,7 @@ describe('page-less packages', () => {
 
   test('installs a tools-only package without entry, omits entry from the row, and never serves it a frame', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const guestRoot = path.join(dir, 'tools-only');
     await fs.mkdir(path.join(guestRoot, 'icons'), { recursive: true });
     await fs.writeFile(path.join(guestRoot, 'icons', 'tool.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
@@ -395,6 +413,7 @@ describe('page-less packages', () => {
 
   test('refuses a page-less package that declares a page-only contribution', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const guestRoot = path.join(dir, 'no-entry');
     await fs.mkdir(guestRoot, { recursive: true });
     await fs.writeFile(path.join(guestRoot, 'package.json'), JSON.stringify({
@@ -416,6 +435,7 @@ describe('page-less packages', () => {
 describe('actions and commands on the public row', () => {
   test('copies declared actions and commands and asks for conversation when a session action wants messages', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(root);
     await writeBuiltGuest(root);
     const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
     pkg.version = '1.0.0';
@@ -464,6 +484,7 @@ describe('actions and commands on the public row', () => {
 describe('links on the public row', () => {
   test('copies the declaration, asks for links, and serves compiled patterns, not templates', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(root);
     await writeBuiltGuest(root);
     const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
     pkg.version = '1.0.0';
@@ -487,6 +508,7 @@ describe('links on the public row', () => {
 
   test('a template the compiler refuses drops that row\'s links and keeps the row', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(root);
     await writeBuiltGuest(root);
     const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
     pkg.version = '1.0.0';
@@ -516,6 +538,7 @@ describe('provider logos in the package', () => {
 
   test('the install refuses a logo that cannot be drawn', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-logos-'));
+    directories.push(dir);
     const root = path.join(dir, 'logos');
     const cases = [{}, { 'acme.svg': '' }, { 'acme.svg': 'x'.repeat(GUEST_PROVIDER_LOGO_BYTES_MAX + 1) }];
     for (const files of cases) {
@@ -527,6 +550,7 @@ describe('provider logos in the package', () => {
 
   test('a page-less package lists them on its row and serves them, asking for no capability', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-logos-'));
+    directories.push(dir);
     const root = path.join(dir, 'logos');
     await writeLogoGuest(root, { 'acme.svg': '<svg/>' });
 
@@ -564,6 +588,7 @@ describe('grant scopes', () => {
 
   test('a widened filesystem list drops that grant until the user approves again', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const root = path.join(dir, 'scoped');
     try {
@@ -588,6 +613,7 @@ describe('grant scopes', () => {
 describe('catalog cache under a store write', () => {
   test('a listing that started before a withdrawal is not cached as current', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const root = path.join(dir, 'hello');
     try {
@@ -609,6 +635,7 @@ describe('catalog cache under a store write', () => {
 describe('package revision', () => {
   test('a changed package shows a new revision on the next listing, past the cache', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const guestRoot = path.join(dir, 'hello');
     await writeBuiltGuest(guestRoot);
@@ -626,6 +653,7 @@ describe('package revision', () => {
 
   test('a folder whose build emptied its output keeps the row it last loaded with', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const guestRoot = path.join(dir, 'hello');
     await writeBuiltGuest(guestRoot);
@@ -643,6 +671,7 @@ describe('package revision', () => {
 describe('session events', () => {
   test('a service-only subscriber publishes its events and whether it reads their text, and loads no frame', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-session-events-'));
+    directories.push(dir);
     try {
       await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
         version: '1.0.0', ohpichamber: {
@@ -672,6 +701,7 @@ describe('session events', () => {
 describe('usage providers', () => {
   test('a quota package publishes the providers whose credentials it receives, for the dialog, and loads no frame', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-quota-'));
+    directories.push(dir);
     try {
       await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
         version: '1.0.0', ohpichamber: {
@@ -701,6 +731,7 @@ describe('usage providers', () => {
 describe('notification channels', () => {
   test('a channel package publishes its contribution for the card and the dialog, and loads no frame', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-channel-'));
+    directories.push(dir);
     try {
       await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
         version: '1.0.0', ohpichamber: {

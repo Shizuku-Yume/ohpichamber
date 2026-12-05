@@ -38,8 +38,14 @@ const routeOptions = () => ({
   validateReadContext: vi.fn(async (context) => ({ ...context, bindingRevision: Number(context.bindingRevision) })),
 });
 
+// Hoisted to file scope so the file-level afterAll can remove it: the
+// github/auth module binds its storage constants to this dir for the entire
+// file, so end-of-file is the dir's real end-of-life (see the across
+// describe's afterAll note).
+const acrossDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-github-across-'));
+
 describe('POST /api/source-control/github/references/across', () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-github-across-'));
+  const dataDir = acrossDataDir;
   let accounts;
   let app;
   let validate;
@@ -96,7 +102,12 @@ describe('POST /api/source-control/github/references/across', () => {
   afterAll(() => {
     if (previousDataDir === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
     else process.env.OHPICHAMBER_DATA_DIR = previousDataDir;
-    fs.rmSync(dataDir, { recursive: true, force: true });
+    // dataDir is not removed here: the github/auth module resolves
+    // OHPICHAMBER_DATA_DIR into module constants the first time a test
+    // dynamically imports it — this describe's beforeEach — so every later
+    // describe in the file keeps writing github-auth.json into this same
+    // dir, and removing it now would just let the next write recreate it.
+    // The file-level afterAll at the end of this file removes it instead.
   });
 
   it('validates every context and retains valid folders alongside invalid and missing repos', async () => {
@@ -1667,4 +1678,12 @@ describe('GET /api/source-control/github/pr/status host answers without a creden
     expect(res.body).toMatchObject({ identity: { provider: 'github', instance: 'github.com' }, project: null, changeRequest: null });
     expect(fetch).not.toHaveBeenCalled();
   });
+});
+
+afterAll(() => {
+  fs.rmSync(path.join(os.tmpdir(), 'ohpichamber-github-route-tests'), { recursive: true, force: true });
+  // The references/across describe's data dir is the one the github/auth
+  // module binds for the whole file (see the note in that describe's
+  // afterAll), so end-of-file is the earliest safe removal.
+  if (acrossDataDir) fs.rmSync(acrossDataDir, { recursive: true, force: true });
 });

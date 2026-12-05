@@ -2,13 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 describe('lazy-loaded route module exports', () => {
   it.each([
-    ['./git/index.js', [
-      'computeIntegratePlan',
-      'createBranch',
-      'deleteProfile',
-      'getCommitSummaries',
-      'listStashes',
-    ]],
+    ['./git/integrate-service.js', ['computeIntegratePlan']],
+    ['./git/branches.js', ['createBranch']],
+    ['./git/identity-storage.js', ['deleteProfile']],
+    ['./git/repository-reads.js', ['getCommitSummaries']],
+    ['./git/stash.js', ['listStashes']],
     ['./quota/index.js', ['fetchQuotaForProvider', 'listConfiguredQuotaProviders']],
     ['./walkthrough/index.js', ['getRepositoryRootFor']],
   ])('%s keeps the exports its routes load dynamically', async (specifier, names) => {

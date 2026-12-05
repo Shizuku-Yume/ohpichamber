@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises';
-import { getRemotes, getTrackingBranch, isAncestorOfHead, isPatchEquivalentOfHead } from '../git/index.js';
+import { getRemotes } from '../git/branches.js';
+import { getTrackingBranch, isAncestorOfHead, isPatchEquivalentOfHead } from '../git/status.js';
 import { resolveGitHubRepoFromDirectory } from './repo/index.js';
 import { noteIfGitHubRateLimit } from './rate-limit.js';
 import { getOctokitCacheIdentity } from './octokit.js';

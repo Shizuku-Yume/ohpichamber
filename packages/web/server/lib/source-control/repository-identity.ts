@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
-import { getRepositoryRemoteUrls, resolveRepositoryGitPaths } from '../git/service.js';
+import { getRepositoryRemoteUrls, resolveRepositoryGitPaths } from '../git/repository-reads.js';
 import { readEffectiveGitTransportRevision } from '../git/transport-config.js';
 import { fingerprintRemoteUrl, isDiskPathRemoteUrl, redactRemoteUrl } from './url-redaction.js';
 import { resolveRepositoryFilesystemId } from './repository-id-storage.js';

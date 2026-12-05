@@ -3155,7 +3155,8 @@ process.exit(safe ? 0 : 1);
   });
 
   it.each(['ordinary', 'lfs', 'submodule'])('creates a bound local HEAD worktree with truthful $0 hydration', async (kind) => {
-    const { createWorktree, getWorktreeBootstrapStatus } = await import('./service.js');
+    const { createWorktree } = await import('./worktree-create.js');
+    const { getWorktreeBootstrapStatus } = await import('./worktree-bootstrap-status.js');
     const { parent, directory, env, git } = await createLocalRepository();
     if (kind === 'lfs') {
       await fs.writeFile(path.join(directory, 'asset.bin'), `version https://git-lfs.github.com/spec/v1\noid sha256:${'d'.repeat(64)}\nsize 12\n`);

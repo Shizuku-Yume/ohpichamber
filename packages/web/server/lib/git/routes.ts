@@ -19,8 +19,29 @@ import type { ContributorProvenance, createContributorProvenanceStore } from './
 import type { createManagedSshInventory } from './credentials.js';
 import type { createHttpsCredentialReference } from './credential-resolver.js';
 import type { createNetworkOperations } from './network-operations.js';
-import type * as gitIndex from './index.js';
-import type { subscribeWorktreeTopologyChanges } from './service.js';
+import { checkoutBranch, checkoutCommit, cherryPick, createBranch, deleteBranch, getBranches, getRemotes, getUnpushedBranchCounts, removeRemote, renameBranch, resetToCommit, revertCommit } from './branches.js';
+import { commit, getCommitDiff, getCommitFiles } from './commit.js';
+import { getPathDiff, getPathDiffs } from './diff.js';
+import { getCommitFileDiff, getFileDiff } from './diff-file.js';
+import { applyHunk, revertFile, stageFiles, unstageFiles } from './file-mutations.js';
+import { clearLocalIdentity, getCurrentIdentity, getGlobalIdentity, getRemoteUrl, hasLocalIdentity, setLocalIdentity } from './identity.js';
+import { createProfile, deleteProfile, getProfile, getProfiles, updateProfile } from './identity-storage.js';
+import { abortIntegrate, computeIntegratePlan, continueIntegrate, getIntegrateConflictDetails, integrateWorktreeCommits, isIntegrateInProgress, listIntegrateConflicts } from './integrate-service.js';
+import { getLog } from './log.js';
+import { initializeRepository, isGitRepository } from './repository-probe.js';
+import { getCommitSummaries, getRepositoryRemoteUrls, resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel } from './repository-reads.js';
+import { abortMerge, abortRebase, continueMerge, continueRebase, getConflictDetails, merge, rebase } from './sequencer.js';
+import { countStashFiles, listStashes, stashApply, stashDrop, stashPop, stashPush } from './stash.js';
+import { getStatus } from './status.js';
+import { archiveWorktree, deleteWorktreeArchive, listWorktreeArchives, restoreWorktreeArchive } from './worktree-archive.js';
+import { getWorktreeBootstrapStatus } from './worktree-bootstrap-status.js';
+import { previewWorktreeCreate, validateWorktreeCreate } from './worktree-create-validation.js';
+import { setWorktreePinned, setWorktreeTaskTitle } from './worktree-metadata.js';
+import { canonicalizeWorktreeState, getWorktrees, isLinkedWorktree, observeWorktreeTopology, validateWorktreeDirectory } from './worktree-observation.js';
+import { inspectContributorCheckoutActions } from './worktree-populate.js';
+import { removeWorktree, teardownWorktree } from './worktree-removal.js';
+import { snapshotWorktree } from './worktree-snapshot.js';
+import { subscribeWorktreeTopologyChanges } from './worktree-topology.js';
 import type { WorktreeArchiveSessionService, WorktreeLeaseControl } from './service-contracts.js';
 import type { createWorktreeBootstrapStore } from './worktree-bootstrap-storage.js';
 
@@ -43,7 +64,6 @@ export interface GitRouteDependencies {
   worktreeInstanceDisposer?: ((directory: string) => Promise<void>) | undefined;
   onBranchRewritten?: BindingRoutes['invalidateBranchStatus'];
 }
-type GitLibraries = typeof gitIndex;
 type ErrorFields = {
   readonly message?: unknown; readonly code?: unknown; readonly status?: unknown; readonly statusCode?: unknown;
   readonly reason?: unknown; readonly stderr?: unknown; readonly stdout?: unknown; readonly remoteName?: unknown;
@@ -296,16 +316,9 @@ export function registerGitRoutes(app: Application, {
   worktreeLeaseControl, worktreeArchiveSessionService, worktreeInstanceDisposer,
   emitWorktreeChanged, onBranchRewritten,
 }: GitRouteDependencies = {}) {
-  let gitLibraries: GitLibraries | null = null;
-  const getGitLibraries = async (): Promise<GitLibraries> => {
-    if (!gitLibraries) {
-      gitLibraries = await import('./index.js');
-      if (emitWorktreeChanged) {
-        gitLibraries.subscribeWorktreeTopologyChanges(emitWorktreeChanged);
-      }
-    }
-    return gitLibraries;
-  };
+  if (emitWorktreeChanged) {
+    subscribeWorktreeTopologyChanges(emitWorktreeChanged);
+  }
 
   const requestSecrets = (directory?: string) => directory
     ? [...errorRedactionSecrets, directory]
@@ -513,7 +526,6 @@ export function registerGitRoutes(app: Application, {
     }
   });
   const worktreeCreation = createWorktreeCreation({
-    getGitLibraries,
     networkOperations,
     getSourceControlBinding,
     contributorProvenance,
@@ -665,7 +677,6 @@ export function registerGitRoutes(app: Application, {
     }
     const directory = query.directory;
     try {
-      const { inspectContributorCheckoutActions } = await getGitLibraries();
       const record = await contributorProvenance.read(directory);
       if (record.provenance?.kind !== 'contributor-fork') {
         return problem(res, 409, 'CONFLICT', 'Git repository configuration changed', { details: { reason: 'STALE_CONFIG' } });
@@ -690,7 +701,6 @@ export function registerGitRoutes(app: Application, {
     const body = parseBody(checkoutTrustBodySchema, req, res);
     if (!body) return;
     try {
-      const { inspectContributorCheckoutActions } = await getGitLibraries();
       if (!contributorProvenance) throw new TypeError('Contributor provenance is unavailable');
       const record = await contributorProvenance.read(query.directory);
       if (record.provenance?.kind !== 'contributor-fork') {
@@ -764,7 +774,6 @@ export function registerGitRoutes(app: Application, {
 
   let identitiesBackfilled = false;
   app.get('/api/git/identities', async (_req, res) => {
-    const { getProfiles } = await getGitLibraries();
     try {
       if (!identitiesBackfilled && backfillIdentities instanceof Function) {
         identitiesBackfilled = true;
@@ -779,7 +788,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/identities', async (req, res) => {
-    const { createProfile } = await getGitLibraries();
     try {
       const profile = createProfile(parsePublicGitIdentityProfile(req.body));
       res.json(toPublicGitIdentityProfile(profile));
@@ -790,7 +798,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.put<unknown, { id: string }>('/api/git/identities/:id', async (req, res) => {
-    const { updateProfile } = await getGitLibraries();
     try {
       const profile = updateProfile(req.params.id, parsePublicGitIdentityProfile(req.body, req.params.id));
       res.json(toPublicGitIdentityProfile(profile));
@@ -801,7 +808,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.delete<unknown, { id: string }>('/api/git/identities/:id', async (req, res) => {
-    const { deleteProfile } = await getGitLibraries();
     try {
       deleteProfile(req.params.id);
       res.json({ success: true });
@@ -812,7 +818,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/global-identity', async (_req, res) => {
-    const { getGlobalIdentity } = await getGitLibraries();
     try {
       const identity = await getGlobalIdentity();
       res.json(toGitIdentitySummary(identity));
@@ -822,7 +827,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/check', async (req, res) => {
-    const { isGitRepository } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -871,7 +875,6 @@ export function registerGitRoutes(app: Application, {
   app.post('/api/git/projects', async (req, res) => {
     const body = parseBody(projectsBatchBodySchema, req, res);
     if (!body) return;
-    const { isGitRepository, getStatus, resolvePrimaryWorktreeRoot, observeWorktreeTopology } = await getGitLibraries();
     const fields: unknown[] = Array.isArray(body.fields) ? body.fields : [];
     const wantsStatus = fields.includes('status');
     const wantsRoot = fields.includes('root');
@@ -929,7 +932,6 @@ export function registerGitRoutes(app: Application, {
   app.post('/api/git/project-worktrees', async (req, res) => {
     const body = parseBody(projectsBatchBodySchema, req, res);
     if (!body) return;
-    const { getWorktrees, observeWorktreeTopology } = await getGitLibraries();
     return readProjectBatch(res, body, async (directory) => {
       try {
         const worktrees = await enrichWorktreeProvenance(await getWorktrees(directory));
@@ -943,7 +945,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/init', userAction(async (req, res) => {
-    const { initializeRepository } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -960,7 +961,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.get('/api/git/remote-url', async (req, res) => {
-    const { getRemoteUrl } = await getGitLibraries();
     const query = parseQuery(remoteUrlQuerySchema, req, res);
     if (!query) return;
     try {
@@ -974,7 +974,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/current-identity', async (req, res) => {
-    const { getCurrentIdentity } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -986,7 +985,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/has-local-identity', async (req, res) => {
-    const { hasLocalIdentity } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -998,7 +996,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/set-identity', async (req, res) => {
-    const { getProfile, setLocalIdentity, clearLocalIdentity, getGlobalIdentity } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.strictObject({ profileId: z.string().trim().min(1) }), req, res);
@@ -1030,7 +1027,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   registerGitStatusBatchRoute(app, (directory, mode) => whileReachable(directory, async () => {
-    const { getStatus, isGitRepository, observeWorktreeTopology } = await getGitLibraries();
     const isRepo = await isGitRepository(directory, probeOptions);
     if (!isRepo) return {
       isGitRepository: false,
@@ -1041,7 +1037,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.get('/api/git/status', async (req, res) => {
-    const { getStatus, isGitRepository, observeWorktreeTopology } = await getGitLibraries();
     const query = parseQuery(optionalModeQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1067,7 +1062,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/primary-root', async (req, res) => {
-    const { resolvePrimaryWorktreeRoot } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1079,7 +1073,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/toplevel', async (req, res) => {
-    const { resolveWorktreeTopLevel } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1091,7 +1084,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/commit-summaries', async (req, res) => {
-    const { getCommitSummaries } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(commitSummariesBodySchema, req, res);
@@ -1121,41 +1113,33 @@ export function registerGitRoutes(app: Application, {
   };
 
   handleIntegrateAction('plan', 'The integration plan could not be computed.', async () => {
-    const { computeIntegratePlan } = await getGitLibraries();
     return (body) => computeIntegratePlan(body);
   });
 
   handleIntegrateAction('conflict-details', 'The integration conflict details could not be read.', async () => {
-    const { getIntegrateConflictDetails } = await getGitLibraries();
     return (body) => getIntegrateConflictDetails(body.tempWorktreePath);
   });
 
   handleIntegrateAction('conflicts', 'The integration conflicts could not be listed.', async () => {
-    const { listIntegrateConflicts } = await getGitLibraries();
     return (body) => listIntegrateConflicts(body.directory);
   });
   handleIntegrateAction('cherry-pick-status', 'The integration status could not be read.', async () => {
-    const { isIntegrateInProgress } = await getGitLibraries();
     return (body) => isIntegrateInProgress(body.tempWorktreePath);
   });
 
   handleIntegrateAction('run', 'The integration could not run.', async () => {
-    const { integrateWorktreeCommits } = await getGitLibraries();
     return (body) => runAsUserAction(() => integrateWorktreeCommits(isPlainObject(body.plan) ? body.plan : undefined));
   });
 
   handleIntegrateAction('abort', 'The integration could not be aborted.', async () => {
-    const { abortIntegrate } = await getGitLibraries();
     return (body) => abortIntegrate(isPlainObject(body.state) ? body.state : undefined);
   });
 
   handleIntegrateAction('continue', 'The integration could not continue.', async () => {
-    const { continueIntegrate } = await getGitLibraries();
     return (body) => runAsUserAction(() => continueIntegrate(isPlainObject(body.state) ? body.state : undefined));
   });
 
   app.get('/api/git/diff', async (req, res) => {
-    const { getPathDiff } = await getGitLibraries();
     const query = parseQuery(pathQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1177,7 +1161,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/diffs', async (req, res) => {
-    const { getPathDiffs } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(diffsBodySchema, req, res);
@@ -1199,7 +1182,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/file-diff', async (req, res) => {
-    const { getFileDiff } = await getGitLibraries();
     const query = parseQuery(fileDiffQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1225,10 +1207,9 @@ export function registerGitRoutes(app: Application, {
     }
   });
 
-  registerGitRangeRoutes(app, getGitLibraries, { networkOperations, getSourceControlBinding });
+  registerGitRangeRoutes(app, { networkOperations, getSourceControlBinding });
 
   app.post('/api/git/revert', async (req, res) => {
-    const { revertFile } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.object({ path: z.string().min(1), scope: z.enum(['working', 'all']).optional() }).loose(), req, res);
@@ -1247,7 +1228,6 @@ export function registerGitRoutes(app: Application, {
   };
 
   app.post('/api/git/stage', async (req, res) => {
-    const { stageFiles } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(stageBodySchema, req, res);
@@ -1261,7 +1241,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/unstage', async (req, res) => {
-    const { unstageFiles } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(stageBodySchema, req, res);
@@ -1275,7 +1254,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/apply-hunk', async (req, res) => {
-    const { applyHunk } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(applyHunkBodySchema, req, res);
@@ -1301,7 +1279,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/stashes', async (req, res) => {
-    const { listStashes } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1312,7 +1289,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/stashes/file-counts', async (req, res) => {
-    const { countStashFiles } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.looseObject({}), req, res);
@@ -1325,7 +1301,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/stash', async (req, res) => {
-    const { stashPush } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.looseObject({}), req, res);
@@ -1338,7 +1313,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/stash/apply', async (req, res) => {
-    const { stashApply } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.looseObject({}), req, res);
@@ -1351,7 +1325,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/stash/pop', async (req, res) => {
-    const { stashPop } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.looseObject({}), req, res);
@@ -1364,7 +1337,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/stash/drop', async (req, res) => {
-    const { stashDrop } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.looseObject({}), req, res);
@@ -1383,7 +1355,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/remotes', async (req, res) => {
-    const { getRemotes, getRepositoryRemoteUrls } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1398,7 +1369,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.delete('/api/git/remotes', async (req, res) => {
-    const { removeRemote } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(removeRemoteBodySchema, req, res);
@@ -1439,7 +1409,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/rebase', userAction(async (req, res) => {
-    const { rebase } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.looseObject({ onto: z.string().optional() }), req, res);
@@ -1453,7 +1422,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/rebase/abort', async (req, res) => {
-    const { abortRebase } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1465,7 +1433,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/merge', userAction(async (req, res) => {
-    const { merge } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.looseObject({ branch: z.string().optional() }), req, res);
@@ -1479,7 +1446,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/merge/abort', async (req, res) => {
-    const { abortMerge } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1491,7 +1457,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/rebase/continue', userAction(async (req, res) => {
-    const { continueRebase } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1503,7 +1468,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/merge/continue', userAction(async (req, res) => {
-    const { continueMerge } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1515,7 +1479,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.get('/api/git/conflict-details', async (req, res) => {
-    const { getConflictDetails } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1528,7 +1491,6 @@ export function registerGitRoutes(app: Application, {
 
 
   app.post('/api/git/commit', userAction(async (req, res) => {
-    const { commit } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(commitBodySchema, req, res);
@@ -1558,7 +1520,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.get('/api/git/branches', async (req, res) => {
-    const { getBranches } = await getGitLibraries();
     const query = parseQuery(branchesQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1570,7 +1531,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/branch-push-status', async (req, res) => {
-    const { getUnpushedBranchCounts } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(branchPushStatusBodySchema, req, res);
@@ -1583,7 +1543,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/branches', userAction(async (req, res) => {
-    const { createBranch } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(createBranchBodySchema, req, res);
@@ -1597,7 +1556,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.delete('/api/git/branches', async (req, res) => {
-    const { deleteBranch } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(deleteBranchBodySchema, req, res);
@@ -1611,7 +1569,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.put('/api/git/branches/rename', async (req, res) => {
-    const { renameBranch } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(renameBranchBodySchema, req, res);
@@ -1633,7 +1590,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/checkout', userAction(async (req, res) => {
-    const { checkoutBranch } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(branchBodySchema, req, res);
@@ -1647,7 +1603,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/checkout-commit', userAction(async (req, res) => {
-    const { checkoutCommit } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(hashBodySchema, req, res);
@@ -1661,7 +1616,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/cherry-pick', userAction(async (req, res) => {
-    const { cherryPick } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(hashBodySchema, req, res);
@@ -1675,7 +1629,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/revert-commit', userAction(async (req, res) => {
-    const { revertCommit } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(hashBodySchema, req, res);
@@ -1689,7 +1642,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/reset-to-commit', async (req, res) => {
-    const { resetToCommit } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(resetBodySchema, req, res);
@@ -1703,7 +1655,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/worktrees', async (req, res) => {
-    const { getWorktrees, observeWorktreeTopology } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1721,7 +1672,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.put('/api/git/worktrees/title', userAction(async (req, res) => {
-    const { setWorktreeTaskTitle } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(worktreeTitleBodySchema, req, res);
@@ -1740,7 +1690,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.put('/api/git/worktrees/pin', userAction(async (req, res) => {
-    const { setWorktreePinned } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(worktreePinBodySchema, req, res);
@@ -1772,7 +1721,6 @@ export function registerGitRoutes(app: Application, {
   };
 
   app.post('/api/git/worktrees/validate', async (req, res) => {
-    const { validateWorktreeCreate } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1813,7 +1761,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/worktrees/preview', async (req, res) => {
-    const { previewWorktreeCreate } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1825,7 +1772,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/worktrees/bootstrap-status', async (req, res) => {
-    const { getWorktreeBootstrapStatus } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -1844,7 +1790,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.delete('/api/git/worktrees', userAction(async (req, res) => {
-    const { removeWorktree } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(removeWorktreeBodySchema, req, res);
@@ -1856,7 +1801,7 @@ export function registerGitRoutes(app: Application, {
         });
       }
 
-      const removeOptions: Parameters<GitLibraries['removeWorktree']>[2] = { bootstrapStore: worktreeBootstrapStore };
+      const removeOptions: Parameters<typeof removeWorktree>[2] = { bootstrapStore: worktreeBootstrapStore };
       if (worktreeLeaseControl) removeOptions.removalWorkers = worktreeLeaseControl;
       const result = await removeWorktree(query.directory, {
         directory: body.directory,
@@ -1891,7 +1836,6 @@ export function registerGitRoutes(app: Application, {
   };
 
   app.post('/api/git/worktrees/teardown', userAction(async (req, res) => {
-    const { teardownWorktree } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(removeWorktreeBodySchema, req, res);
@@ -1912,7 +1856,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/worktrees/snapshot', async (req, res) => {
-    const { snapshotWorktree } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(z.looseObject({}), req, res);
@@ -1957,7 +1900,6 @@ export function registerGitRoutes(app: Application, {
   };
 
   app.get('/api/git/worktrees/archives', async (req, res) => {
-    const { listWorktreeArchives } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -2002,7 +1944,6 @@ export function registerGitRoutes(app: Application, {
         title: 'Host operation failed', details: { reason: 'RUNTIME_UNSUPPORTED' },
       });
     }
-    const { archiveWorktree } = await getGitLibraries();
     try {
       res.json(await archiveWorktree(query.directory, {
         directory: body.directory,
@@ -2016,7 +1957,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.post('/api/git/worktrees/archives/restore', userAction(async (req, res) => {
-    const { restoreWorktreeArchive } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(restoreArchiveBodySchema, req, res);
@@ -2029,7 +1969,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.delete('/api/git/worktrees/archives', userAction(async (req, res) => {
-    const { deleteWorktreeArchive } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     const body = parseBody(deleteArchiveBodySchema, req, res);
@@ -2042,7 +1981,6 @@ export function registerGitRoutes(app: Application, {
   }));
 
   app.get('/api/git/worktree-type', async (req, res) => {
-    const { isLinkedWorktree } = await getGitLibraries();
     const query = parseQuery(directoryQuerySchema, req, res);
     if (!query) return;
     try {
@@ -2054,7 +1992,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/validate-directory', async (req, res) => {
-    const { validateWorktreeDirectory } = await getGitLibraries();
     const body = parseBody(validateDirectoryBodySchema, req, res);
     if (!body) return;
     try {
@@ -2066,7 +2003,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.post('/api/git/canonicalize-worktree-state', async (req, res) => {
-    const { canonicalizeWorktreeState } = await getGitLibraries();
     const body = parseBody(canonicalizeBodySchema, req, res);
     if (!body) return;
     try {
@@ -2078,7 +2014,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/log', async (req, res) => {
-    const { getLog } = await getGitLibraries();
     const query = parseQuery(logQuerySchema, req, res);
     if (!query) return;
     try {
@@ -2099,7 +2034,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/commit-files', async (req, res) => {
-    const { getCommitFiles } = await getGitLibraries();
     const query = parseQuery(commitFilesQuerySchema, req, res);
     if (!query) return;
     try {
@@ -2111,7 +2045,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/commit-diff', async (req, res) => {
-    const { getCommitDiff } = await getGitLibraries();
     const query = parseQuery(commitDiffQuerySchema, req, res);
     if (!query) return;
     try {
@@ -2128,7 +2061,6 @@ export function registerGitRoutes(app: Application, {
   });
 
   app.get('/api/git/commit-file-diff', async (req, res) => {
-    const { getCommitFileDiff } = await getGitLibraries();
     const query = parseQuery(commitFileDiffQuerySchema, req, res);
     if (!query) return;
     try {

@@ -1,5 +1,6 @@
 import { isString } from '../shared/guards.js';
-import { getRepositoryRoot, isOutsideGitRepository } from '../git/service.js';
+import { isOutsideGitRepository } from '../git/repository-probe.js';
+import { getRepositoryRoot } from '../git/repository-context.js';
 import { describeSmallModel, generateSmallModelText } from '../small-model/index.js';
 import { buildSchemaInstruction, fittingChars } from '../small-model/input-budget.js';
 import { buildDigest } from './digest.js';

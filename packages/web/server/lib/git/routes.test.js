@@ -39,42 +39,94 @@ const gitLibraries = {
   inspectContributorCheckoutActions: vi.fn(),
 };
 
-vi.mock('./index.js', () => ({
+vi.mock('./branches.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  getRemotes: gitLibraries.getRemotes,
+}));
+vi.mock('./diff.js', async (importOriginal) => ({
+  ...await importOriginal(),
   getPathDiff: gitLibraries.getPathDiff,
   getPathDiffs: gitLibraries.getPathDiffs,
+}));
+vi.mock('./diff-file.js', async (importOriginal) => ({
+  ...await importOriginal(),
   getFileDiff: gitLibraries.getFileDiff,
-  getLog: gitLibraries.getLog,
+}));
+vi.mock('./file-mutations.js', async (importOriginal) => ({
+  ...await importOriginal(),
   stageFiles: gitLibraries.stageFiles,
   unstageFiles: gitLibraries.unstageFiles,
-  isGitRepository: gitLibraries.isGitRepository,
+}));
+vi.mock('./identity.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  clearLocalIdentity: gitLibraries.clearLocalIdentity,
+  getCurrentIdentity: gitLibraries.getCurrentIdentity,
+  getGlobalIdentity: gitLibraries.getGlobalIdentity,
+  getRemoteUrl: gitLibraries.getRemoteUrl,
+  setLocalIdentity: gitLibraries.setLocalIdentity,
+}));
+vi.mock('./identity-storage.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  createProfile: gitLibraries.createProfile,
+  getProfile: gitLibraries.getProfile,
+  getProfiles: gitLibraries.getProfiles,
+  updateProfile: gitLibraries.updateProfile,
+}));
+vi.mock('./log.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  getLog: gitLibraries.getLog,
+}));
+vi.mock('./repository-probe.js', async (importOriginal) => ({
+  ...await importOriginal(),
   initializeRepository: gitLibraries.initializeRepository,
+  isGitRepository: gitLibraries.isGitRepository,
+}));
+vi.mock('./repository-reads.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  getRepositoryRemoteUrls: gitLibraries.getRepositoryRemoteUrls,
+  resolvePrimaryWorktreeRoot: gitLibraries.resolvePrimaryWorktreeRoot,
+}));
+vi.mock('./status.js', async (importOriginal) => ({
+  ...await importOriginal(),
   getStatus: gitLibraries.getStatus,
+}));
+vi.mock('./worktree-archive.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  archiveWorktree: gitLibraries.archiveWorktree,
+  deleteWorktreeArchive: gitLibraries.deleteWorktreeArchive,
+  listWorktreeArchives: gitLibraries.listWorktreeArchives,
+}));
+vi.mock('./worktree-create.js', async (importOriginal) => ({
+  ...await importOriginal(),
   createWorktree: gitLibraries.createWorktree,
+}));
+vi.mock('./worktree-create-validation.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  validateWorktreeCreate: gitLibraries.validateWorktreeCreate,
+}));
+vi.mock('./worktree-metadata.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  markGeneratedBranchName: gitLibraries.markGeneratedBranchName,
   seedBranchTaskTitle: gitLibraries.seedBranchTaskTitle,
   setWorktreeTaskTitle: gitLibraries.setWorktreeTaskTitle,
-  markGeneratedBranchName: gitLibraries.markGeneratedBranchName,
-  validateWorktreeCreate: gitLibraries.validateWorktreeCreate,
+}));
+vi.mock('./worktree-observation.js', async (importOriginal) => ({
+  ...await importOriginal(),
   getWorktrees: gitLibraries.getWorktrees,
-  resolvePrimaryWorktreeRoot: gitLibraries.resolvePrimaryWorktreeRoot,
-  getGlobalIdentity: gitLibraries.getGlobalIdentity,
-  getCurrentIdentity: gitLibraries.getCurrentIdentity,
-  getRemoteUrl: gitLibraries.getRemoteUrl,
-  getRemotes: gitLibraries.getRemotes,
-  getRepositoryRemoteUrls: gitLibraries.getRepositoryRemoteUrls,
-  getProfiles: gitLibraries.getProfiles,
-  createProfile: gitLibraries.createProfile,
-  updateProfile: gitLibraries.updateProfile,
-  getProfile: gitLibraries.getProfile,
-  setLocalIdentity: gitLibraries.setLocalIdentity,
-  clearLocalIdentity: gitLibraries.clearLocalIdentity,
   observeWorktreeTopology: gitLibraries.observeWorktreeTopology,
-  subscribeWorktreeTopologyChanges: gitLibraries.subscribeWorktreeTopologyChanges,
+}));
+vi.mock('./worktree-populate.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  inspectContributorCheckoutActions: gitLibraries.inspectContributorCheckoutActions,
+}));
+vi.mock('./worktree-removal.js', async (importOriginal) => ({
+  ...await importOriginal(),
   removeWorktree: gitLibraries.removeWorktree,
   teardownWorktree: gitLibraries.teardownWorktree,
-  archiveWorktree: gitLibraries.archiveWorktree,
-  listWorktreeArchives: gitLibraries.listWorktreeArchives,
-  deleteWorktreeArchive: gitLibraries.deleteWorktreeArchive,
-  inspectContributorCheckoutActions: gitLibraries.inspectContributorCheckoutActions,
+}));
+vi.mock('./worktree-topology.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  subscribeWorktreeTopologyChanges: gitLibraries.subscribeWorktreeTopologyChanges,
 }));
 
 const { registerGitRoutes } = await import('./routes.js');

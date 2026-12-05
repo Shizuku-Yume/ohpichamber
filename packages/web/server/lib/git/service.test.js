@@ -19,97 +19,33 @@ import { resolveSshAuthSock } from './ssh-auth-sock.js';
 import { createHostSessionState } from '../host/session-state.js';
 import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
 
-import {
- abortRebase,
- createBranch,
- deleteBranch,
- configureGitEnvironment,
- configureProjectWorktreeDirectory,
- initializeRepository,
- getCurrentIdentity,
- checkoutBranch,
- checkoutCommit,
- cherryPick,
- commit,
- archiveWorktree,
- getPathDiffs,
- createWorktree,
- getWorktreeBootstrapStatus,
- waitForActiveWorktreeBootstrap,
- getBranches,
- getRepositoryRemoteUrls,
- parseRemoteListing,
- getRepositoryRoot,
- getUnpushedBranchCounts,
- getRangeDiff,
- getCommitFileDiff,
- getRangeFileVersions,
- getBranchBase,
- getCommitDiff,
- getCommitFiles,
- getLog,
- getStatus,
- getTrackingBranch,
- getCheckedOutBranch,
- getWorktrees,
-
- setWorktreeTaskTitle,
- setWorktreePinned,
- seedBranchTaskTitle,
- markGeneratedBranchName,
- readRenameableGeneratedBranch,
- renameGeneratedWorktreeBranch,
- isGitRepository,
- isOutsideGitRepository,
- isPatchEquivalentOfHead,
- observeWorktreeTopology,
- populateWorktreeWithLockRecovery,
- previewWorktreeCreate,
- removeWorktree,
- teardownWorktree,
- waitForWorktreeRemoval,
- snapshotWorktree,
- archiveWorktree as archiveWorktreeService,
- listWorktreeArchives,
- restoreWorktreeArchive as restoreWorktreeArchiveService,
- deleteWorktreeArchive as deleteWorktreeArchiveService,
- resolvePrimaryWorktreeRoot,
- resolveWorktreeTopLevel,
- resetToCommit,
- resolveBaseRefForLog,
- revertCommit,
- setLocalIdentity,
- clearLocalIdentity,
- configureRepositoryTransport,
- getGlobalIdentity,
- stageFiles,
- subscribeWorktreeTopologyChanges,
- renameBranch,
- unstageFiles,
- applyHunk,
- getDiff,
- getPathDiff,
- revertFile,
- getUntrackedDiffs,
- getFileDiff,
- hasLocalIdentity,
- validateWorktreeCreate,
- parseBranchCreationSource,
- getRangeFiles,
- refreshRemoteRef,
- getPathsWithoutChanges,
- stashPush,
- stashApply,
- listStashes,
- inspectContributorCheckoutActions,
- getConflictDetails,
- continueMerge,
- continueRebase,
- merge,
- rebase,
- canonicalizeWorktreeState,
- removeRemote,
-} from './service.js';
+import { createWorktree } from './worktree-create.js';
+import { previewWorktreeCreate, validateWorktreeCreate } from './worktree-create-validation.js';
+import { getWorktreeBootstrapStatus } from './worktree-bootstrap-status.js';
+import { checkoutBranch, checkoutCommit, cherryPick, createBranch, deleteBranch, getBranches, getUnpushedBranchCounts, removeRemote, renameBranch, resetToCommit, revertCommit } from './branches.js';
+import { commit, getCommitDiff, getCommitFiles } from './commit.js';
+import { clearLocalIdentity, configureRepositoryTransport, getCurrentIdentity, getGlobalIdentity, hasLocalIdentity, setLocalIdentity } from './identity.js';
+import { getLog, resolveBaseRefForLog } from './log.js';
+import { initializeRepository, isGitRepository, isOutsideGitRepository } from './repository-probe.js';
+import { getRepositoryRemoteUrls, parseRemoteListing, resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel } from './repository-reads.js';
+import { abortRebase, continueMerge, continueRebase, getConflictDetails, merge, rebase } from './sequencer.js';
+import { inspectContributorCheckoutActions, populateWorktreeWithLockRecovery } from './worktree-populate.js';
+import { getWorktrees, observeWorktreeTopology, canonicalizeWorktreeState } from './worktree-observation.js';
+import { setWorktreeTaskTitle, setWorktreePinned, seedBranchTaskTitle, markGeneratedBranchName, readRenameableGeneratedBranch, renameGeneratedWorktreeBranch } from './worktree-metadata.js';
+import { removeWorktree, teardownWorktree, waitForWorktreeRemoval } from './worktree-removal.js';
+import { archiveWorktree, archiveWorktree as archiveWorktreeService, listWorktreeArchives, restoreWorktreeArchive as restoreWorktreeArchiveService, deleteWorktreeArchive as deleteWorktreeArchiveService } from './worktree-archive.js';
+import { snapshotWorktree } from './worktree-snapshot.js';
+import { subscribeWorktreeTopologyChanges } from './worktree-topology.js';
+import { getBranchBase, parseBranchCreationSource } from './branch-base.js';
+import { getDiff, getPathDiff, getPathDiffs, getUntrackedDiffs } from './diff.js';
+import { getCommitFileDiff, getFileDiff } from './diff-file.js';
+import { getRangeDiff, getRangeFileVersions, getRangeFiles, refreshRemoteRef } from './diff-range.js';
+import { applyHunk, revertFile, stageFiles, unstageFiles } from './file-mutations.js';
+import { listStashes, stashApply, stashPush } from './stash.js';
+import { getCheckedOutBranch, getPathsWithoutChanges, getStatus, getTrackingBranch, isPatchEquivalentOfHead } from './status.js';
+import { configureGitEnvironment, configureProjectWorktreeDirectory } from './git-exec.js';
+import { getRepositoryRoot } from './repository-context.js';
+import { waitForActiveWorktreeBootstrap } from './worktree-bootstrap-state.js';
 import { resolveSequencerFailure } from './conflict-classification.js';
 
 // ---------------------------------------------------------------------------

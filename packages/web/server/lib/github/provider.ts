@@ -70,7 +70,7 @@ const loadModules = async () => {
     import('./checks-summary.js'),
     import('./repo/index.js'),
     import('./repo/fork-detection.js'),
-    import('../git/index.js'),
+    import('../git/branches.js'),
   ]);
   return { octokit, summaries, rateLimit, patch, prStatus, checks, repo, forks, git };
 };

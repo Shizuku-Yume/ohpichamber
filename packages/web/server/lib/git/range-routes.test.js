@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import * as gitIndex from './index.js';
 import { registerGitRangeRoutes } from './range-routes.js';
 
 const tempDirs = [];
@@ -34,7 +33,7 @@ describe('registerGitRangeRoutes', () => {
         handlers.set(`POST ${routePath}`, handler);
       },
     };
-    registerGitRangeRoutes(app, async () => gitIndex);
+    registerGitRangeRoutes(app);
 
     const handler = handlers.get('POST /api/git/refresh-remote-ref');
     expect(handler).toBeDefined();

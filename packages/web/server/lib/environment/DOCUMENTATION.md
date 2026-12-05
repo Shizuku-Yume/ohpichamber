@@ -17,9 +17,9 @@ Manages user-configured environment variables for Host-spawned tools and process
 
 | Process | Variables | Wired in |
 |---|---|---|
-| Git commands & hooks (excluding `git/network-operations.js`, which uses its own scrubbed environment) | user, command output, project (minus `simple-git` exclusions and repo-location vars) | `git/service.js` `configureGitEnvironment` / `buildGitEnv` |
+| Git commands & hooks (excluding `git/network-operations.js`, which uses its own scrubbed environment) | user, command output, project (minus `simple-git` exclusions and repo-location vars) | `git/git-exec.js` `configureGitEnvironment` / `buildGitEnv` |
 | Terminal & project actions | user, command output, project | `terminal/runtime.ts` `environmentRuntime` |
-| Worktree setup commands | same as Git | `git/service.js` `runWorktreeStartCommand` |
+| Worktree setup commands | same as Git | `git/worktree-start-command.js` `runWorktreeStartCommand` |
 | `/api/fs/exec` | user, command output, project | `fs/routes.ts` `environmentRuntime` |
 
 ## Invariants

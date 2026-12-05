@@ -241,9 +241,9 @@ platform declaration boundaries.
 ## Process-tree kill
 
 `kill-process-tree.ts` owns the single process-tree kill implementation shared
-by `run-command.ts`, `fs/exec-command.ts`, `git/service.ts` and
-`git/network-operations.ts` (previously four copies with subtly different
-guards).
+by `run-command.ts`, `fs/exec-command.ts`, `git/status.ts`,
+`git/worktree-start-command.ts`, and `git/network-operations.ts` (previously
+four copies with subtly different guards).
 
 ### Why one module with per-call-site options
 

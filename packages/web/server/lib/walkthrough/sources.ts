@@ -1,4 +1,6 @@
-import { getDiff, getRangeDiff, getCommitDiff, getUntrackedDiffs, listUntrackedPaths } from '../git/service.js';
+import { getDiff, getUntrackedDiffs, listUntrackedPaths } from '../git/diff.js';
+import { getRangeDiff } from '../git/diff-range.js';
+import { getCommitDiff } from '../git/commit.js';
 import assert from 'node:assert/strict';
 import { isString } from '../shared/guards.js';
 import { joinProjectPath } from '../source-control/project-path.js';

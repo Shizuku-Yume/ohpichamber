@@ -1,4 +1,4 @@
-import { resolvePrimaryWorktreeRoot } from '../git/service.js';
+import { resolvePrimaryWorktreeRoot } from '../git/repository-reads.js';
 import { createProjectIdFromPath } from './project-id.js';
 
 export async function resolveProjectContextId(directory: string | null | undefined) {

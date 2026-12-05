@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Application } from '../shared/http-contracts.js';
 import { parseBody } from '../shared/http-problem.js';
-import type { getStatus } from './service.js';
+import type { getStatus } from './status.js';
 
 export type NonRepositoryStatus = { current: ''; tracking: null; ahead: 0; behind: 0; files: []; isClean: true };
 export type StatusBatchDirectoryResult =

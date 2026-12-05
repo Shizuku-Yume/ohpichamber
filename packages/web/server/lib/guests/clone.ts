@@ -244,7 +244,7 @@ export const prepareGuestGitNetwork = async (source: string, { gitIdentityId, lo
     const addresses = await publicAddressesOf(ssh.hostname, lookup);
     if (!addresses) return null;
     if (!sshCommand) {
-      const { getGlobalIdentity } = await import('../git/index.js');
+      const { getGlobalIdentity } = await import('../git/identity.js');
       const globalIdentity = await getGlobalIdentity();
       sshCommand = globalIdentity.sshCommand || (process.env.GIT_SSH ? quoteSshPath(process.env.GIT_SSH) : 'ssh');
     }

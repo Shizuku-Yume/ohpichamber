@@ -9,13 +9,12 @@ import {
   abortIntegrate,
   computeIntegratePlan,
   continueIntegrate,
-  getWorktrees,
   listIntegrateConflicts,
-  observeWorktreeTopology,
-  subscribeWorktreeTopologyChanges,
   integrateWorktreeCommits,
   isIntegrateInProgress,
-} from './service.js';
+} from './integrate-service.js';
+import { getWorktrees, observeWorktreeTopology } from './worktree-observation.js';
+import { subscribeWorktreeTopologyChanges } from './worktree-topology.js';
 
 let root;
 let repo;
@@ -393,7 +392,7 @@ describe('listing worktrees while a conflict is open', () => {
 
     expect(await integrateRows()).toEqual([fs.realpathSync(state.tempWorktreePath)]);
     vi.resetModules();
-    const restarted = await import('./service.js');
+    const restarted = await import('./worktree-observation.js');
     expect((await restarted.getWorktrees(source)).filter((entry) => entry.integrateCheckout)).toHaveLength(1);
 
     await abortIntegrate(state);
@@ -459,7 +458,7 @@ describe('restoring a conflict from the record beside the checkout', () => {
   it('lists it from any checkout of the repository after a restart, and finishes it', async () => {
     const state = await startConflict();
     vi.resetModules();
-    const restarted = await import('./service.js');
+    const restarted = await import('./integrate-service.js');
 
     const [fromMain] = await restarted.listIntegrateConflicts(repo);
     const [fromTask] = await restarted.listIntegrateConflicts(source);
@@ -760,7 +759,10 @@ describe('sessions in the temporary checkout', () => {
     const tip = tipOf('main');
 
     vi.resetModules();
-    const restarted = await import('./service.js');
+    const restarted = {
+      ...(await import('./worktree-observation.js')),
+      ...(await import('./integrate-service.js')),
+    };
     down = false;
     connect(await import('./integrate-sessions.js'), fake);
     await restarted.getWorktrees(source);
@@ -801,7 +803,7 @@ describe('sessions in the temporary checkout', () => {
     fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), finish: { outcome: 'publishing', moved: 1, result } }));
     const sessions = [{ id: 'resolver', directory: state.tempWorktreePath }];
     vi.resetModules();
-    const restarted = await import('./service.js');
+    const restarted = await import('./integrate-service.js');
     const ready = await import('./integrate-sessions.js');
     connect(ready, ohPiChamber(sessions));
     await vi.waitFor(async () => expect((await restarted.listIntegrateConflicts(repo)).map((conflict) => conflict.state.finish)).toEqual(published ? [] : [undefined]), { timeout: 10_000 });

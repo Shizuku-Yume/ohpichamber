@@ -108,14 +108,17 @@ import { createContributorProvenanceStore } from '../git/contributor-provenance-
 import { createGitNetworkOperationStore } from '../git/network-operation-storage.js';
 import { createWithPlannedRemote, hydrateFollowingPlannedRemotes } from '../git/planned-remotes.js';
 import { readEffectiveGitTransportRevision } from '../git/transport-config.js';
+import { completeWorktreeCheckoutHydration, getWorktreeBootstrapStatus } from '../git/worktree-bootstrap-status.js';
+import { configureRepositoryTransport } from '../git/identity.js';
+import { deleteBranch as deleteBranchService, getBranches as gitBranchesService } from '../git/branches.js';
+import { isGitRepository as isGitRepositoryService } from '../git/repository-probe.js';
+import { removeWorktree as removeWorktreeService } from '../git/worktree-removal.js';
+import { getPathsWithoutChanges as gitPathsWithoutChangesService } from '../git/status.js';
 import {
-  completeWorktreeCheckoutHydration, configureRepositoryTransport,
-  deleteBranch as deleteBranchService, isGitRepository as isGitRepositoryService,
-  removeWorktree as removeWorktreeService, waitForActiveWorktreeBootstrap, getWorktreeBootstrapStatus,
-  stashPush as gitStashPushService, getPathsWithoutChanges as gitPathsWithoutChangesService,
-  stashApply as gitStashApplyService, stashDrop as gitStashDropService,
-  listStashes as gitListStashesService, getBranches as gitBranchesService,
-} from '../git/service.js';
+  stashPush as gitStashPushService, stashApply as gitStashApplyService,
+  stashDrop as gitStashDropService, listStashes as gitListStashesService,
+} from '../git/stash.js';
+import { waitForActiveWorktreeBootstrap } from '../git/worktree-bootstrap-state.js';
 import { fillSessionWorktreeMoveBridge } from '../ohpichamber-sessions/worktree-move-bridge.js';
 import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
 import { worktreeSetupOf } from '../projects/worktree-setup.js';
@@ -446,9 +449,9 @@ export const createFeatureRoutesRuntime = () => {
       approvedTempRoot: os.tmpdir(),
     });
 
-
-
-    const { getProfile, getGlobalIdentity, resolveRepositoryGitPaths, spawnOutsideProjects } = await import('../git/index.js');
+    const [{ getProfile }, { getGlobalIdentity }, { resolveRepositoryGitPaths }, { spawnOutsideProjects }] = await Promise.all([
+      import('../git/identity-storage.js'), import('../git/identity.js'), import('../git/repository-reads.js'), import('../git/git-launch.js'),
+    ]);
 
     const extensionQuotaGuests = () => listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) });
     const readExtensionCredential: NonNullable<QuotaRoutesDependencies<InstalledGuest>['readExtensionCredential']> = async (req, _guest, nativeProviderId) => {

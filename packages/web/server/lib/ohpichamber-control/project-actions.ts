@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { asNonEmptyString } from '../shared/guards.js';
-import { getCheckedOutBranch, isLinkedWorktree } from '../git/service.js';
+import { getCheckedOutBranch } from '../git/status.js';
+import { isLinkedWorktree } from '../git/worktree-observation.js';
 import { OhPiChamberControlError } from './error.js';
 import type { TerminalListing, TerminalRead, TerminalRequestFields } from '../terminal/runtime.js';
 import type { ActionPlatform, ProjectAction } from '../projects/contracts.js';

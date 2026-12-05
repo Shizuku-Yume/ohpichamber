@@ -8,13 +8,19 @@ process.env.OHPICHAMBER_DATA_DIR = TEMP_DATA_DIR;
 
 // Mocking git rather than this module's own source loading: fewer of our own
 // seams faked means the test exercises the real digest and prompt path.
-vi.mock('../git/service.js', () => ({
+vi.mock('../git/repository-context.js', () => ({
   getRepositoryRoot: vi.fn(async () => '/repo'),
+}));
+vi.mock('../git/repository-probe.js', () => ({
   isOutsideGitRepository: vi.fn(async () => false),
+}));
+vi.mock('../git/diff.js', () => ({
   getDiff: vi.fn(),
-  getRangeDiff: vi.fn(),
   getUntrackedDiffs: vi.fn(async () => []),
   listUntrackedPaths: vi.fn(async () => []),
+}));
+vi.mock('../git/diff-range.js', () => ({
+  getRangeDiff: vi.fn(),
 }));
 vi.mock('../small-model/index.js', () => ({
   describeSmallModel: vi.fn(),
@@ -30,7 +36,7 @@ const {
   __testing: walkthroughTesting,
 } = await import('./index.js');
 const { describeSmallModel, generateSmallModelText } = await import('../small-model/index.js');
-const { getDiff } = await import('../git/service.js');
+const { getDiff } = await import('../git/diff.js');
 
 // bun's vitest shim has no `vi.waitFor`.
 const waitFor = async (predicate, { timeout = 2_000, interval = 5 } = {}) => {
@@ -357,7 +363,8 @@ describe('non-repository directories', () => {
   const gitRefusal = () => Object.assign(new Error('fatal: Kein Git-Repository (oder eines der Elternverzeichnisse): .git'), { exitCode: 128 });
 
   it('reports a directory outside any repository as a typed precondition without reading the message', async () => {
-    const { getRepositoryRoot, isOutsideGitRepository } = await import('../git/service.js');
+    const { isOutsideGitRepository } = await import('../git/repository-probe.js');
+    const { getRepositoryRoot } = await import('../git/repository-context.js');
     getRepositoryRoot.mockRejectedValueOnce(gitRefusal());
     isOutsideGitRepository.mockResolvedValueOnce(true);
 
@@ -366,7 +373,8 @@ describe('non-repository directories', () => {
   });
 
   it('does the same for every entrypoint that keys work by repository root', async () => {
-    const { getRepositoryRoot, isOutsideGitRepository } = await import('../git/service.js');
+    const { isOutsideGitRepository } = await import('../git/repository-probe.js');
+    const { getRepositoryRoot } = await import('../git/repository-context.js');
     for (const run of [
       () => getWalkthrough({ directory: '/not-a-repo', workspaceId: 'workspace-1', source: SOURCE }),
       () => generateWalkthrough({ directory: '/not-a-repo', workspaceId: 'workspace-1', source: SOURCE }),
@@ -380,7 +388,8 @@ describe('non-repository directories', () => {
   });
 
   it('leaves a repository it cannot read as the failure Git reported', async () => {
-    const { getRepositoryRoot, isOutsideGitRepository } = await import('../git/service.js');
+    const { isOutsideGitRepository } = await import('../git/repository-probe.js');
+    const { getRepositoryRoot } = await import('../git/repository-context.js');
     const unreadable = Object.assign(new Error('Permission denied'), { code: 'GIT_REPOSITORY_UNREADABLE' });
     getRepositoryRoot.mockRejectedValueOnce(unreadable);
     // A repository Git found but refused: there is a `.git` entry, so this is
@@ -392,7 +401,8 @@ describe('non-repository directories', () => {
   });
 
   it('leaves an unclassified Git failure alone even when the wording looked like a refusal', async () => {
-    const { getRepositoryRoot, isOutsideGitRepository } = await import('../git/service.js');
+    const { isOutsideGitRepository } = await import('../git/repository-probe.js');
+    const { getRepositoryRoot } = await import('../git/repository-context.js');
     // A reworded diagnostic must not be the classification, in either direction:
     // text that happens to read like the old message does not make a failure a
     // "outside a repository" case when the probe declines to claim it.

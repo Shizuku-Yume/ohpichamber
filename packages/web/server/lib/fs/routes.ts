@@ -450,7 +450,7 @@ const resolveWorkspacePathFromWorktrees = async ({ targetPath, baseDirectory, pa
   const resolvedBase = path.resolve(baseDirectory || os.homedir());
 
   try {
-    const { getWorktrees } = await import('../git/index.js');
+    const { getWorktrees } = await import('../git/worktree-observation.js');
     const worktrees = await getWorktrees(resolvedBase);
 
     for (const worktree of worktrees) {

@@ -1,4 +1,5 @@
-import { getRemotes, getStatus } from '../git/index.js';
+import { getRemotes } from '../git/branches.js';
+import { getStatus } from '../git/status.js';
 import { isString } from '../shared/guards.js';
 import { splitProjectPath } from '../source-control/project-path.js';
 import { normalizeGerritInstance } from './instance.js';

@@ -1,4 +1,4 @@
-import { getRemoteUrl } from '../../git/index.js';
+import { getRemoteUrl } from '../../git/identity.js';
 import { sshHostNameOf, sshUserOf } from '../../git/ssh-host-alias.js';
 import { isTrustedGitHubHostOrStored } from '../host-trust.js';
 

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { directoryReachability } from '../directory-reachability/index.js';
 import { assertRepositoryReachable } from './reachable-disk.js';
-import { canonicalizeWorktreeState, getWorktrees, isGitRepository } from './service.js';
+import { canonicalizeWorktreeState, getWorktrees } from './worktree-observation.js';
+import { isGitRepository } from './repository-probe.js';
 
 const OFFLINE = path.resolve('/offline');
 let root;

@@ -179,6 +179,27 @@ export const shellCommandSpecs = {
     schema: noArgs,
     remoteSafe: false,
   },
+  desktop_browser_drive: {
+    schema: z.looseObject({
+      webContentsId,
+      op: nonEmptyString,
+      files: z.array(z.string()).optional(),
+    }),
+    remoteSafe: false,
+  },
+  desktop_browser_stage_upload: {
+    schema: z.object({
+      files: z.array(z.object({
+        name: z.string(),
+        base64: z.string(),
+      })).min(1),
+    }),
+    remoteSafe: false,
+  },
+  desktop_collect_local_diagnostics: {
+    schema: noArgs,
+    remoteSafe: false,
+  },
   desktop_browser_set_color_scheme: {
     schema: z.object({
       webContentsId,

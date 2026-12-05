@@ -1,6 +1,6 @@
 const STORAGE_KEY = "ohpichamber_sync_perf"
 
-export type SyncPerformanceWindowApi = {
+type SyncPerformanceWindowApi = {
   getSnapshot: () => SyncPerformanceCounters | null
   reset: () => void
 }

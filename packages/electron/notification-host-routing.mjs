@@ -10,7 +10,7 @@ const optionalString = z.string().catch('').transform((value) => value.trim());
 
 export const readTrimmedString = (value) => optionalString.parse(value);
 
-const notificationInput = z.union([z.looseObject({}), z.array(z.unknown())]);
+const notificationInput = z.looseObject({});
 
 const runtimeKeyForHostUrl = (raw) => {
   const trimmed = readTrimmedString(raw);
@@ -80,7 +80,7 @@ export const resolveForwardedNotificationRuntimeKey = ({ runtimeKey, hostWindowI
 };
 
 export const normalizeNotificationInput = (raw) => {
-  const input = /** @type {Record<string, unknown>} */ (notificationInput.parse(raw));
+  const input = notificationInput.parse(raw);
   const payload = notificationInput.safeParse(input.payload);
   return payload.success ? { ...input, ...payload.data } : input;
 };

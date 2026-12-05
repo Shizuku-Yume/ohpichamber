@@ -56,7 +56,7 @@ export type SessionLoadPerformanceEvent = {
   at: number
 }
 
-export type SessionLoadPerformanceState = {
+type SessionLoadPerformanceState = {
   events: SessionLoadPerformanceEvent[]
 }
 

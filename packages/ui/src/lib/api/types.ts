@@ -69,7 +69,7 @@ import type { TrackerAPI } from '../trackers/types';
 
 import type { GitPathUnavailableReason } from './git-path-diff';
 import type { GitFileDiffResponse, GetGitFileDiffOptions } from './git-file-diff';
-export type { GitFileDiffResponse, GetGitFileDiffOptions };
+export type { GitFileDiffResponse };
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { DesktopSettings } from '@/lib/settings/registry';
 import type { GitIdentityProfile, GitIdentitySummary } from './git-identity';

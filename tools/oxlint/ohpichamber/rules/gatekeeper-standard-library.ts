@@ -3,6 +3,7 @@ import { isBuiltin } from "node:module";
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
+import { isStringLiteral } from "../shared/literal.ts";
 import { toPosix } from "../shared/scope.ts";
 
 export const gatekeeperStandardLibraryRule = defineRule({
@@ -16,7 +17,7 @@ export const gatekeeperStandardLibraryRule = defineRule({
   createOnce(context) {
     const check = (source: ESTree.Node) => {
       if (!toPosix(context.filename).endsWith("/packages/web/server/lib/spaces/gatekeeper-program.cjs")) return;
-      if (source.type === "Literal" && typeof source.value === "string" && isBuiltin(source.value)) return;
+      if (isStringLiteral(source) && isBuiltin(source.value)) return;
       context.report({ node: source, messageId: "dependency" });
     };
     return {

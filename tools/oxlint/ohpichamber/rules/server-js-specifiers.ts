@@ -1,6 +1,8 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
+import { stringLiteralValue } from "../shared/literal.ts";
+
 export const serverJsSpecifiersRule = defineRule({
   meta: {
     type: "problem",
@@ -11,8 +13,9 @@ export const serverJsSpecifiersRule = defineRule({
   },
   createOnce(context) {
     const check = (source: ESTree.Node | null | undefined) => {
-      if (!source || source.type !== "Literal" || typeof source.value !== "string") return;
-      if (source.value.startsWith(".") && !/\.(?:js|json|cjs|mjs)$/.test(source.value)) {
+      const specifier = stringLiteralValue(source);
+      if (specifier === undefined) return;
+      if (specifier.startsWith(".") && !/\.(?:js|json|cjs|mjs)$/.test(specifier)) {
         context.report({ node: source, messageId: "emittedExtension" });
       }
     };

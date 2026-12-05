@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import { createHostSessionState } from '../host/session-state.js';
 import { runtimeSession, snapshot as snapshotFixture } from '../event-stream/canonical-test-fixtures.js';
 
@@ -765,7 +765,7 @@ describe('createPrWatchRuntime', () => {
     expect(() => runtime.stop()).not.toThrow();
   });
 
-  it('composes the real createOhPiChamberSessionService and proves the wake payload passes canonical admission', async () => {
+  it('composes the real createCanonicalSessionService and proves the wake payload passes canonical admission', async () => {
     const dataDir = await makeDataDir();
     const stateDataDir = path.join(dataDir, 'state');
     await fs.mkdir(stateDataDir, { recursive: true });
@@ -840,7 +840,7 @@ describe('createPrWatchRuntime', () => {
       unarchive: async () => ({ restored: [], failedIds: [] }),
     };
 
-    const realSessionService = createOhPiChamberSessionService({
+    const realSessionService = createCanonicalSessionService({
       agentScopeStore: hostState.agentScopeStore,
       directCommandAdmissionStore: hostState.directCommandAdmissionStore,
       archiveStore,

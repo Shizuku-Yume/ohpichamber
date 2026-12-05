@@ -3,14 +3,14 @@ import { createHash } from 'node:crypto';
 
 import { controlErrorFields } from './error.js';
 import type { PromptRequest } from '@ohpichamber/agent-contract';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import type { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { SyntheticMessage } from '../workflows/contracts.js';
 
 const KEEP_SESSION_MODEL: PromptRequest['options'] = { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null };
 const runActiveRefusalSchema = z.object({ code: z.literal('RUN_ACTIVE') });
 
 export interface SyntheticDeliveryOptions {
-  sessionService: Pick<ReturnType<typeof createOhPiChamberSessionService>, 'send' | 'steer'>;
+  sessionService: Pick<ReturnType<typeof createCanonicalSessionService>, 'send' | 'steer'>;
 }
 
 export const createSyntheticDelivery = ({ sessionService }: SyntheticDeliveryOptions) => async (sessionId: string, message: SyntheticMessage) => {

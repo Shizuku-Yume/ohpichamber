@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
+import { stringLiteralValue } from "../shared/literal.ts";
 import { isUiSource, isUnder } from "../shared/scope.ts";
 
 const WIRE_CLIENT = /^@opencode\/client(\/|$)/;
@@ -20,8 +21,9 @@ export const noWireClientImportsRule = defineRule({
   },
   createOnce(context) {
     const check = (source: ESTree.Node | null | undefined) => {
-      if (!source || source.type !== "Literal" || typeof source.value !== "string") return;
-      if (!WIRE_CLIENT.test(source.value)) return;
+      const specifier = stringLiteralValue(source);
+      if (specifier === undefined) return;
+      if (!WIRE_CLIENT.test(specifier)) return;
       if (!isUiSource(context.filename) || isUnder(context.filename, OWNERS)) return;
       context.report({ node: source, messageId: "wireClient" });
     };

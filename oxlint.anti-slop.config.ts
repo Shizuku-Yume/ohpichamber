@@ -26,7 +26,6 @@ export default defineConfig({
     "packages/sdk/examples/**/*.js",
     "patches/**",
     "bun-patches/**",
-    "tools/oxlint/**",
   ],
   jsPlugins: [
     { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
@@ -59,6 +58,23 @@ export default defineConfig({
     "ohpichamber/no-wire-client-imports": "error",
   },
   overrides: [{
+    files: ["tools/oxlint/**/*.ts"],
+    rules: {
+      "anti-slop/no-runtime-typeof": ["error", { allowInTypeGuards: true }],
+      "anti-slop/no-unknown-parameters": ["error", { allowInTypeGuards: true }],
+      "anti-slop/no-unsafe-dictionary-type": ["error", { allowInTypeGuards: true }],
+    },
+  }, {
+    // Visitor-key child walking reads heterogeneous node fields through one
+    // dictionary view: ESTree unions carry no index signature, so the access
+    // cannot type-check without the shapes these three rules reject.
+    files: ["tools/oxlint/anti-slop/shared/lexical-type-parameters.ts"],
+    rules: {
+      "anti-slop/no-chained-type-assertions": "off",
+      "anti-slop/no-unknown-parameters": "off",
+      "anti-slop/no-unsafe-dictionary-type": "off",
+    },
+  }, {
     files: ["packages/web/server/**/*.ts", "packages/web/bin/**/*.ts"],
     rules: {
       "anti-slop/no-runtime-typeof": ["error", { allowInTypeGuards: true, allowInParsers: ["(?:^|/)packages/web/server/lib/(?:shared/[^/]+|source-control/problem-fields)\.ts$"] }],

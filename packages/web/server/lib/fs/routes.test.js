@@ -11,7 +11,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mintOutsideFileGrant, registerFsRoutes } from './routes.js';
-import { killCommandTree, runCommandInDirectory } from './exec-command.js';
+import { runCommandInDirectory } from './exec-command.js';
+import { killProcessTree } from '../shared/kill-process-tree.js';
 import { createRipgrepResolver } from './ripgrep.js';
 import { isString } from '../shared/guards.js';
 import { createProjectDirectoryRuntime } from '../projects/project-directory-runtime.js';
@@ -1732,7 +1733,7 @@ describe('fs exec command timeout', () => {
     const kill = vi.fn();
     const child = { pid: 4242, kill: vi.fn() };
 
-    killCommandTree(child, vi.fn(), { platform: 'linux', kill });
+    killProcessTree(child, { spawnProcess: vi.fn(), platform: 'linux', kill, forceTaskkill: true, fallbackOnTaskkillExit: true });
 
     expect(kill).toHaveBeenCalledWith(-4242, 'SIGKILL');
     expect(child.kill).not.toHaveBeenCalled();
@@ -1743,7 +1744,7 @@ describe('fs exec command timeout', () => {
     const spawnProcess = vi.fn(() => taskkill);
     const child = { pid: 4242, kill: vi.fn() };
 
-    killCommandTree(child, spawnProcess, { platform: 'win32', systemRoot: 'C:\\Windows' });
+    killProcessTree(child, { spawnProcess: spawnProcess, platform: 'win32', systemRoot: 'C:\\Windows', forceTaskkill: true, fallbackOnTaskkillExit: true });
 
     expect(spawnProcess).toHaveBeenCalledWith('C:\\Windows\\System32\\taskkill.exe', ['/T', '/F', '/PID', '4242'], {
       windowsHide: true,
@@ -1758,7 +1759,7 @@ describe('fs exec command timeout', () => {
       const taskkill = new EventEmitter();
       const child = { pid: 4242, kill: vi.fn() };
 
-      killCommandTree(child, vi.fn(() => taskkill), { platform: 'win32', systemRoot: 'C:\\Windows' });
+      killProcessTree(child, { spawnProcess: vi.fn(() => taskkill), platform: 'win32', systemRoot: 'C:\\Windows', forceTaskkill: true, fallbackOnTaskkillExit: true });
       expect(child.kill).not.toHaveBeenCalled();
       taskkill.emit(...outcome);
 
@@ -1772,7 +1773,7 @@ describe('fs exec command timeout', () => {
 
     for (const pid of [undefined, 0, 1]) {
       const child = { pid, kill: vi.fn() };
-      killCommandTree(child, spawnProcess, { platform: 'linux', kill });
+      killProcessTree(child, { spawnProcess: spawnProcess, platform: 'linux', kill, forceTaskkill: true, fallbackOnTaskkillExit: true });
       expect(child.kill).toHaveBeenCalled();
     }
 
@@ -1865,7 +1866,7 @@ describe('fs exec command timeout', () => {
     vi.useFakeTimers();
 
     try {
-      const done = killCommandTree(child, vi.fn(() => taskkill), { platform: 'win32', systemRoot: 'C:\\Windows' })
+      const done = killProcessTree(child, { spawnProcess: vi.fn(() => taskkill), platform: 'win32', systemRoot: 'C:\\Windows', forceTaskkill: true, fallbackOnTaskkillExit: true })
         .then(() => { settled = true; });
       await vi.advanceTimersByTimeAsync(10);
       expect(settled).toBe(false);

@@ -68,7 +68,7 @@ export const createGitMutationQueueRunner = ({ createGit }: {
     raw: (args: string[]) => Promise<string>;
   }>;
 }) => {
-  return async <Result>(directory: string, task: () => Promise<Result>): Promise<Result> => {
+  return async <Result>(directory: string, task: () => Promise<Result>, { keyWhenNotRepository }: { keyWhenNotRepository?: string } = {}): Promise<Result> => {
     let key = toRepositoryDirectoryKey(directory);
     let isRepository = false;
     try {
@@ -85,7 +85,7 @@ export const createGitMutationQueueRunner = ({ createGit }: {
       void 0;
     }
     if (!key || !isRepository) {
-      return task();
+      return keyWhenNotRepository ? enqueueGitRepositoryMutation(keyWhenNotRepository, task) : task();
     }
 
     return enqueueGitRepositoryMutation(key, task);

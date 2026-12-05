@@ -447,22 +447,18 @@ describe('worktree create command', () => {
 });
 
 describe('initializeRepository mutation queueing', () => {
-  it('runs git init through the repository mutation queue keyed on the target directory', async () => {
+  it('serializes concurrent git init requests for a directory that is not a repository yet', async () => {
     const { initializeRepository } = await import('./repository-probe.js');
-    // The queue runner derives its key from one `rev-parse --git-common-dir`
-    // probe before running the task, so a queued init is always preceded by
-    // that probe; unqueued, init would run with no probe at all.
     const bin = createTempDir('ohpichamber-git-minors-bin-');
-    const probes = path.join(bin, 'probes');
-    const wrapper = path.join(bin, 'init-sentinel-git');
+    const starts = path.join(bin, 'starts');
+    const release = path.join(bin, 'release');
+    const wrapper = path.join(bin, 'init-gate-git');
     fs.writeFileSync(wrapper, [
       '#!/bin/sh',
       'case " $* " in',
-      '  *" rev-parse "*" --git-common-dir"*|*"--git-common-dir "*)',
-      `    echo rev-parse >> "${probes}"`,
-      '    ;;',
       '  *" init"*)',
-      `    echo init >> "${probes}"`,
+      `    echo start >> "${starts}"`,
+      `    while [ ! -f "${release}" ]; do sleep 0.05; done`,
       '    ;;',
       'esac',
       `exec "${vanillaGit}" "$@"`,
@@ -472,13 +468,17 @@ describe('initializeRepository mutation queueing', () => {
 
     const target = path.join(createTempDir(), 'init-target');
     fs.mkdirSync(target);
-    await initializeRepository(target);
+    const readStarts = () => (fs.existsSync(starts) ? fs.readFileSync(starts, 'utf8').trim().split('\n').length : 0);
 
+    const first = initializeRepository(target);
+    const second = initializeRepository(target);
+    expect(await waitForCondition(() => readStarts() === 1, 10_000)).toBe(true);
+    expect(await waitForCondition(() => readStarts() > 1, 400)).toBe(false);
+
+    fs.writeFileSync(release, '');
+    await Promise.all([first, second]);
+    expect(readStarts()).toBe(2);
     expect(fs.existsSync(path.join(target, '.git'))).toBe(true);
-    const recorded = fs.existsSync(probes) ? fs.readFileSync(probes, 'utf8').trim().split('\n') : [];
-    expect(recorded).toContain('rev-parse');
-    expect(recorded).toContain('init');
-    expect(recorded.indexOf('rev-parse')).toBeLessThan(recorded.indexOf('init'));
   }, 30_000);
 
   it('holds the queue for a directory that already is a repository so init serializes behind in-flight mutations', async () => {

@@ -5,7 +5,7 @@ import { parseGitErrorText } from '../shared/git-error-text.js';
 import { isString } from '../shared/guards.js';
 import { assertLinkedRepositoryReachable, assertPathReachable, assertRepositoryReachable, directoryExists } from './reachable-disk.js';
 import { buildGitEnv, errorField, runGitCommand } from './git-exec.js';
-import { normalizeDirectoryPath } from './mutation-queue.js';
+import { canonicalPath, normalizeDirectoryPath } from './mutation-queue.js';
 import { toRepositoryRoot, withGitRepositoryMutationQueue } from './repository-context.js';
 import { unsupportedRepositoryRootReason } from './repository-root.js';
 
@@ -52,7 +52,8 @@ export async function initializeRepository(directory: string) {
     throw Object.assign(new Error('Git is not initialized at the root of a disk.'), { statusCode: 400 });
   }
   await fsp.stat(directoryPath);
-  const result = await withGitRepositoryMutationQueue(directoryPath, () => runGitCommand(directoryPath, ['init']));
+  const freshRepositoryKey = path.join(await canonicalPath(directoryPath), '.git');
+  const result = await withGitRepositoryMutationQueue(directoryPath, () => runGitCommand(directoryPath, ['init']), { keyWhenNotRepository: freshRepositoryKey });
   if (!result.success) {
     throw Object.assign(new Error(result.message || 'Failed to initialize Git'), { statusCode: 500 });
   }

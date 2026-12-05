@@ -39,12 +39,6 @@ export type StreamPerfSnapshot = {
     entries: StreamPerfEntry[];
 };
 
-type StreamPerformanceWindowApi = {
-    setEnabled: (enabled: boolean) => void;
-    reset: () => void;
-    getSnapshot: () => StreamPerfSnapshot;
-};
-
 const readInitialStreamPerfEnabled = (): boolean => {
     if (typeof window === 'undefined') return false;
     try {
@@ -229,6 +223,16 @@ export const streamPerfMeasure = <T>(metric: string, fn: () => T): T => {
         updatePerfCounter(metric, nowMs() - start);
     }
 };
+
+declare global {
+    interface Window {
+        __ohpichamberStreamPerformance?: {
+            setEnabled: (enabled: boolean) => void;
+            reset: () => void;
+            getSnapshot: () => StreamPerfSnapshot;
+        };
+    }
+}
 
 if (typeof window !== 'undefined') {
     window.__ohpichamberStreamPerformance = {

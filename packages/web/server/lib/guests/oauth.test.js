@@ -323,6 +323,109 @@ describe('consumeGuestAuthorization', () => {
       expect(error.code).toBe('STATE_MISMATCH');
     }
   });
+
+  test('a provider-declined callback keeps the provider text server-side and logs it redacted', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
+    const persistPath = guestAuthPersistPath(dir);
+    const secret = 'https://user:secret@idp.example.com/authorize';
+    const errors = [];
+    const originalError = console.error;
+    console.error = (...args) => { errors.push(args.map((part) => String(part)).join(' ')); };
+    try {
+      await expect(consumeGuestAuthorization({
+        guest: clickupGuest,
+        persistPath,
+        error: 'access_denied',
+        errorDescription: `user declined at ${secret}`,
+      })).rejects.toMatchObject({
+        message: 'The sign-in was declined.',
+        code: 'GUEST_OAUTH_FAILED',
+        serverDetail: `user declined at ${secret}`,
+      });
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('idp.example.com');
+      expect(errors[0]).not.toContain('user:secret@');
+      expect(errors[0]).not.toContain('secret');
+    } finally {
+      console.error = originalError;
+    }
+  });
+
+  test('a refused token exchange answers a fixed message and keeps the provider description server-side', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
+    const persistPath = guestAuthPersistPath(dir);
+    await patchGuestAuth('clickup', { clientId: 'app-id', clientSecret: 'app-secret', clientTarget: credentialTarget(clickupGuest.integration) }, persistPath);
+    const started = await startGuestAuthorization({
+      guest: clickupGuest,
+      persistPath,
+      origin: 'http://127.0.0.1:4096',
+    });
+    const state = new URL(started.authorizationUrl).searchParams.get('state');
+    const secret = 'https://user:secret@idp.example.com/token';
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => Response.json(
+      { error: 'invalid_grant', error_description: `code replayed against ${secret}` },
+      { status: 400 },
+    );
+    const errors = [];
+    const originalError = console.error;
+    console.error = (...args) => { errors.push(args.map((part) => String(part)).join(' ')); };
+    try {
+      await expect(consumeGuestAuthorization({
+        guest: clickupGuest,
+        persistPath,
+        code: 'auth-code',
+        state,
+      })).rejects.toMatchObject({
+        message: 'The token request was refused.',
+        serverDetail: `code replayed against ${secret}`,
+      });
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('idp.example.com');
+      expect(errors[0]).not.toContain('user:secret@');
+    } finally {
+      console.error = originalError;
+      globalThis.fetch = originalFetch;
+    }
+    expect((await getGuestAuth('clickup', persistPath))?.accessToken).toBeUndefined();
+  });
+
+  test('a refused token refresh answers a fixed message and logs the provider detail redacted once', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
+    directories.push(dir);
+    const persistPath = guestAuthPersistPath(dir);
+    await patchGuestAuth('clickup', {
+      clientId: 'app-id',
+      clientSecret: 'app-secret',
+      clientTarget: credentialTarget(clickupGuest.integration),
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      target: credentialTarget(clickupGuest.integration),
+    }, persistPath);
+    const secret = 'https://user:secret@idp.example.com/token';
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => Response.json(
+      { error: 'invalid_grant', error_description: `refresh token revoked at ${secret}` },
+      { status: 400 },
+    );
+    const errors = [];
+    const originalError = console.error;
+    console.error = (...args) => { errors.push(args.map((part) => String(part)).join(' ')); };
+    try {
+      await expect(refreshGuestAccessToken({ guest: clickupGuest, persistPath })).rejects.toMatchObject({
+        message: 'The token request was refused.',
+        serverDetail: `refresh token revoked at ${secret}`,
+      });
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain('idp.example.com');
+      expect(errors[0]).not.toContain('user:secret@');
+    } finally {
+      console.error = originalError;
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 describe('saveGuestAccessToken with a basic scheme', () => {
@@ -343,8 +446,8 @@ describe('saveGuestAccessToken with a basic scheme', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-basic-'));
     directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
-      await expect(saveGuestAccessToken({ guest: jiraGuest, persistPath, token: 'api-token' }))
-        .rejects.toMatchObject({ code: 'USERNAME_MISSING' });
+    await expect(saveGuestAccessToken({ guest: jiraGuest, persistPath, token: 'api-token' }))
+      .rejects.toMatchObject({ code: 'USERNAME_MISSING' });
   });
 
   test('uses the username as the account label when the manifest declares no account probe', async () => {
@@ -352,8 +455,8 @@ describe('saveGuestAccessToken with a basic scheme', () => {
     directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     const guest = { ...jiraGuest, integration: { ...jiraGuest.integration, token: { apiOrigin: 'https://acme.atlassian.net', scheme: 'basic' } } };
-      const result = await saveGuestAccessToken({ guest, persistPath, token: 'api-token', username: 'ada@acme.example' });
-      expect(result).toEqual({ connected: true, account: 'ada@acme.example' });
+    const result = await saveGuestAccessToken({ guest, persistPath, token: 'api-token', username: 'ada@acme.example' });
+    expect(result).toEqual({ connected: true, account: 'ada@acme.example' });
   });
 });
 
@@ -427,10 +530,10 @@ describe('client credentials after the package moved its endpoints', () => {
     directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
     await patchGuestAuth('clickup', { clientId: 'app-id', clientSecret: 'app-secret', clientTarget: credentialTarget(clickupGuest.integration) }, persistPath);
-      await expect(startGuestAuthorization({ guest: moved, persistPath, origin: 'http://127.0.0.1:4096' }))
-        .rejects.toMatchObject({ code: 'CLIENT_MISSING' });
-      expect(toPublicGuestAuth(await getGuestAuth('clickup', persistPath), moved.integration).hasClient).toBe(false);
-      expect(toPublicGuestAuth(await getGuestAuth('clickup', persistPath), clickupGuest.integration).hasClient).toBe(true);
+    await expect(startGuestAuthorization({ guest: moved, persistPath, origin: 'http://127.0.0.1:4096' }))
+      .rejects.toMatchObject({ code: 'CLIENT_MISSING' });
+    expect(toPublicGuestAuth(await getGuestAuth('clickup', persistPath), moved.integration).hasClient).toBe(false);
+    expect(toPublicGuestAuth(await getGuestAuth('clickup', persistPath), clickupGuest.integration).hasClient).toBe(true);
   });
 
   test('a refresh that finished after a new Connect for other endpoints is dropped', async () => {
@@ -485,22 +588,22 @@ describe('saveGuestOAuthClient', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-oauth-'));
     directories.push(dir);
     const persistPath = guestAuthPersistPath(dir);
-      await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id', clientSecret: 'app-secret' });
-      await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id' });
-      expect((await getGuestAuth('clickup', persistPath)).clientSecret).toBe('app-secret');
+    await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id', clientSecret: 'app-secret' });
+    await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id' });
+    expect((await getGuestAuth('clickup', persistPath)).clientSecret).toBe('app-secret');
 
-      // Same endpoints, new client id: the old secret does not belong to it.
-      await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id-2' });
-      expect((await getGuestAuth('clickup', persistPath)).clientSecret).toBeUndefined();
+    // Same endpoints, new client id: the old secret does not belong to it.
+    await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id-2' });
+    expect((await getGuestAuth('clickup', persistPath)).clientSecret).toBeUndefined();
 
-      // Same client id, moved endpoints: the old secret must not follow.
-      await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id-2', clientSecret: 'secret-2' });
-      await saveGuestOAuthClient({ guest: moved, persistPath, clientId: 'app-id-2' });
-      const stored = await getGuestAuth('clickup', persistPath);
-      expect(stored.clientSecret).toBeUndefined();
-      expect(stored.clientTarget).toEqual(credentialTarget(moved.integration));
-      await expect(startGuestAuthorization({ guest: moved, persistPath, origin: 'http://127.0.0.1:4096' }))
-        .resolves.toMatchObject({ authorizationUrl: expect.stringContaining('client_id=app-id-2') });
+    // Same client id, moved endpoints: the old secret must not follow.
+    await saveGuestOAuthClient({ guest: clickupGuest, persistPath, clientId: 'app-id-2', clientSecret: 'secret-2' });
+    await saveGuestOAuthClient({ guest: moved, persistPath, clientId: 'app-id-2' });
+    const stored = await getGuestAuth('clickup', persistPath);
+    expect(stored.clientSecret).toBeUndefined();
+    expect(stored.clientTarget).toEqual(credentialTarget(moved.integration));
+    await expect(startGuestAuthorization({ guest: moved, persistPath, origin: 'http://127.0.0.1:4096' }))
+      .resolves.toMatchObject({ authorizationUrl: expect.stringContaining('client_id=app-id-2') });
   });
 });
 

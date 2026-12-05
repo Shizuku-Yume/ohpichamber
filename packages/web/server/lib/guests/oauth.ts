@@ -14,6 +14,7 @@ import type { GuestAuthEntry } from './auth-store.js';
 import type { IntegrationContribution } from 'ohpichamber-sdk';
 import type { GuestRecord, JsonValue } from './contracts.js';
 import { isJsonObject as isPlainObject, isString } from '../shared/guards.js';
+import { redactGitText } from '../git/redaction.js';
 
 const PENDING_AUTHORIZATION_TTL_MS = 10 * 60_000;
 
@@ -26,10 +27,12 @@ const pendingByGuestId = new Map<string, PendingAuthorization & { state: string 
 
 export class GuestOAuthError extends Error {
   code: string;
-  constructor(message: string, code = 'GUEST_OAUTH_FAILED') {
+  serverDetail?: string | undefined;
+  constructor(message: string, code = 'GUEST_OAUTH_FAILED', serverDetail?: string | undefined) {
     super(message);
     this.name = 'GuestOAuthError';
     this.code = code;
+    this.serverDetail = serverDetail;
   }
 }
 
@@ -99,8 +102,9 @@ const parseTokenPayload = (payload: JsonValue) => {
   }
   if (readTrimmedString(payload.error)) {
     throw new GuestOAuthError(
-      readTrimmedString(payload.error_description) || readTrimmedString(payload.error),
+      'The sign-in was refused.',
       readTrimmedString(payload.error).toUpperCase() || 'GUEST_OAUTH_FAILED',
+      readTrimmedString(payload.error_description) || readTrimmedString(payload.error),
     );
   }
   const accessToken = readTrimmedString(payload.access_token);
@@ -119,7 +123,7 @@ const readTokenError = (payload: JsonValue, status: number) => {
   const description = isPlainObject(payload)
     ? (readTrimmedString(payload.error_description) || readTrimmedString(payload.error))
     : '';
-  return description || `Token request failed (${status})`;
+  return { message: 'The token request was refused.', serverDetail: description || `Token request failed (${status})` };
 };
 
 const postForm = async (url: string, body: Record<string, string | undefined>) => {
@@ -134,7 +138,8 @@ const postForm = async (url: string, body: Record<string, string | undefined>) =
   });
   const payload: JsonValue = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new GuestOAuthError(readTokenError(payload, response.status));
+    const failure = readTokenError(payload, response.status);
+    throw new GuestOAuthError(failure.message, 'GUEST_OAUTH_FAILED', failure.serverDetail);
   }
   return parseTokenPayload(payload);
 };
@@ -151,7 +156,8 @@ const postJson = async (url: string, body: Record<string, JsonValue | undefined>
   });
   const payload: JsonValue = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new GuestOAuthError(readTokenError(payload, response.status));
+    const failure = readTokenError(payload, response.status);
+    throw new GuestOAuthError(failure.message, 'GUEST_OAUTH_FAILED', failure.serverDetail);
   }
   return parseTokenPayload(payload);
 };
@@ -390,7 +396,9 @@ export const consumeGuestAuthorization = async ({ guest, persistPath, code, stat
   pruneExpiredPending();
   if (readTrimmedString(error)) {
     dropPendingForGuest(guest.id);
-    throw new GuestOAuthError(readTrimmedString(errorDescription) || readTrimmedString(error));
+    const providerDetail = readTrimmedString(errorDescription) || readTrimmedString(error);
+    console.error(`Failed to finish guest oauth (extension ${guest.id}):`, redactGitText(providerDetail));
+    throw new GuestOAuthError('The sign-in was declined.', 'GUEST_OAUTH_FAILED', providerDetail);
   }
   const pending = takePending(guest.id, state);
   if (!pending) {
@@ -404,22 +412,30 @@ export const consumeGuestAuthorization = async ({ guest, persistPath, code, stat
   if (!clientId || !code) {
     throw new GuestOAuthError('Authorization code or client credentials were missing.');
   }
-  const tokens = await exchangeAuthorizationCode(
-    requiredTokenUrl(pending.target),
-    {
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: pending.redirectUri,
-      client_id: clientId,
-      client_secret: clientSecret,
-      code_verifier: pending.codeVerifier,
-    },
-    {
-      client_id: clientId,
-      client_secret: clientSecret,
-      code,
-    },
-  );
+  let tokens;
+  try {
+    tokens = await exchangeAuthorizationCode(
+      requiredTokenUrl(pending.target),
+      {
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: pending.redirectUri,
+        client_id: clientId,
+        client_secret: clientSecret,
+        code_verifier: pending.codeVerifier,
+      },
+      {
+        client_id: clientId,
+        client_secret: clientSecret,
+        code,
+      },
+    );
+  } catch (failure) {
+    if (failure instanceof GuestOAuthError && failure.serverDetail) {
+      console.error(`Failed to finish guest oauth (extension ${guest.id}):`, redactGitText(failure.serverDetail));
+    }
+    throw failure;
+  }
   let account = '';
   try {
     const api = guest.integration ? resolveIntegrationApi(guest.integration) : null;
@@ -465,12 +481,20 @@ export const refreshGuestAccessToken = async ({ guest, persistPath }: GuestAuthO
   const target = stored.target;
   if (!target) throw new Error('Usable OAuth credentials have no target');
   const previousAccessToken = stored.accessToken;
-  const tokens = await postForm(requiredTokenUrl(target), {
-    grant_type: 'refresh_token',
-    refresh_token: refreshToken,
-    client_id: clientId,
-    client_secret: clientSecret,
-  });
+  let tokens;
+  try {
+    tokens = await postForm(requiredTokenUrl(target), {
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: clientId,
+      client_secret: clientSecret,
+    });
+  } catch (failure) {
+    if (failure instanceof GuestOAuthError && failure.serverDetail) {
+      console.error(`Failed to refresh guest oauth token (extension ${guest.id}):`, redactGitText(failure.serverDetail));
+    }
+    throw failure;
+  }
   const saved = await patchGuestAuth(guest.id, {
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken ?? refreshToken,

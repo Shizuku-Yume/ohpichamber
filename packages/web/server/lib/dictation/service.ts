@@ -23,6 +23,7 @@ import {
   isLocalSttModelId,
   isLocalTtsModelId,
 } from './local/model-catalog.js';
+import { redactGitText } from '../git/redaction.js';
 import { ensureLocalSttModel, isLocalSttModelInstalled } from './local/model-downloader.js';
 import type { LocalModelCatalog } from './local/model-catalog.js';
 import type { DictationSessionResult, DictationStartOptions } from './stream-manager.js';
@@ -160,8 +161,9 @@ export function createDictationService({ modelsDir }: { modelsDir: string }) {
       if (state === 'error') {
         const message = downloadErrors.get(modelId) || 'Model download failed';
         downloadStates.delete(modelId);
+        console.error('Failed to download dictation model:', redactGitText(message));
         return {
-          error: `Failed to download dictation model: ${message}`,
+          error: 'The dictation model download failed',
           retryable: true,
           reasonCode: 'model_download_failed',
         };
@@ -214,7 +216,7 @@ export function createDictationService({ modelsDir }: { modelsDir: string }) {
         installed: await isLocalSttModelInstalled(modelsDir, id),
         downloading: downloadStates.get(id) === 'downloading',
         downloadProgress: downloadProgress.get(id) ?? null,
-        downloadError: downloadErrors.get(id) || null,
+        downloadError: downloadErrors.has(id) ? 'The model download failed' : null,
       };
     };
 
@@ -282,8 +284,9 @@ export function createDictationService({ modelsDir }: { modelsDir: string }) {
       if (state === 'error') {
         const message = downloadErrors.get(modelId) || 'Model download failed';
         downloadStates.delete(modelId);
+        console.error('Failed to download TTS model:', redactGitText(message));
         return {
-          error: `Failed to download TTS model: ${message}`,
+          error: 'The TTS model download failed',
           retryable: true,
           reasonCode: 'model_download_failed',
         };

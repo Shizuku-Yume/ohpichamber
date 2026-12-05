@@ -4,13 +4,14 @@ import { runGuestStorage } from './storage.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { z } from 'zod';
-import type { Application, Request, Response, QueryValue } from '../shared/http-contracts.js';
+import type { Application, Request, Response } from '../shared/http-contracts.js';
 import { problem, problemCodeForStatus, operationFailedProblem, reasonProblem } from '../shared/http-problem.js';
 import { registerGuestIntegrationAuthRoutes } from './integration-auth-routes.js';
 import type { InstalledGuest } from './catalog.js';
 import type { JsonValue } from './contracts.js';
 import type { TrackerRegistry } from '../trackers/tracker-contract.js';
 import { hasErrorCode, hasErrorMessage, hasErrorName, hasStatusCode, isRecord, isString } from '../shared/guards.js';
+import { redactGitText } from '../git/redaction.js';
 
 import {
   GUEST_CAPABILITIES,
@@ -20,7 +21,6 @@ import {
   GUEST_GENERATE_TEXT_MAX,
   GUEST_FILE_CONTENT_MAX,
   GUEST_FILE_PATH_MAX,
-  guestFramePolicy,
   guestToolLinkSettingIds,
   isGuestRequestPath,
   requestedGuestCapabilities,
@@ -35,19 +35,16 @@ import {
   lastLoadedGuestAt,
   listInstalledGuests,
   noteGuestPackageChanged,
-  resolveGuestServedFile,
   toPublicGuest,
 } from './catalog.js';
 import { readInstallFolders, readUploadFolders, registerGuestAvailabilityRoutes } from './availability-routes.js';
-import { guestMarks, mayGuestShowMarks } from './marks.js';
+import { registerGuestMentionRoutes } from './mention-routes.js';
+import { registerGuestAssetRoutes } from './asset-routes.js';
+import { guestMarks } from './marks.js';
 import { createGuestPackageWatch } from './package-watch.js';
 import { runGuestFileOperation } from './files.js';
 import { createGuestFrameGrants } from './frame-grants.js';
-import { injectGuestAssetTokens, parseGuestUrlToken } from './html-tokens.js';
-import { injectGuestDocumentStyles } from './html-styles.js';
-import { injectSvgRootColor } from '../appearance/project-icon-routes.js';
 
-const SVG_THEME_COLORS = new Map([['light', '#111111'], ['dark', '#f5f5f5']]);
 import { installGuest, installGuestFromZipBuffer, parseInstallRequest, uninstallGuest } from './install.js';
 import { guestUploadMaxBytes, readGuestUploadBody } from './upload.js';
 import { checkAllGuestUpdates, updateGuest, withGuestUpdate } from './updates.js';
@@ -55,7 +52,6 @@ import { extensionsPersistPath, readExtensionStore, setCapabilityGrants } from '
 import { guestGrantScope, sameCredentialTarget } from './grant-scope.js';
 import { dropGuestTokens, forgetGuestAuth, guestAuthPersistPath, readGuestAuthStore } from './auth-store.js';
 import { GuestOAuthError, toolLinkSettingsOf } from './oauth.js';
-import { isMentionGuest, resolveGuestMention, searchGuestMentions } from './mentions.js';
 import { proxyGuestRequest } from './request.js';
 import {
   GuestServiceError,
@@ -66,8 +62,6 @@ import {
   stopGuestService,
 } from './service.js';
 import { buildQuotaProvidersChangedEvent } from '../quota/extension-registry.js';
-
-
 
 const json16 = express.json({ limit: '16kb' });
 const json80 = express.json({ limit: '80kb' });
@@ -103,8 +97,6 @@ const generateBodySchema = z.object({
 });
 
 const providerHeaderSchema = z.string().trim().min(1).max(200);
-
-const guestHostSchema = z.string().regex(/^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/);
 
 const socketOverrideBodySchema = z.object({
   id: z.string().trim().regex(/^[a-z][a-z0-9-]*$/).max(64),
@@ -332,51 +324,7 @@ export const registerGuestRoutes = (app: Application, {
     return findInstalledGuest(id, persistPath);
   };
 
-  app.post('/api/guests/mentions/search', json16, async (req, res) => {
-    const body = isRecord(req.body) ? req.body : {};
-    const query = isString(body.query) ? body.query.slice(0, 200) : '';
-    const directory = isString(body.directory) && body.directory ? body.directory : null;
-    try {
-      const guests = await listInstalledGuests({ persistPath });
-      const abort = new AbortController();
-      res.on('close', () => { if (!res.writableEnded) abort.abort(); });
-      const groups = await searchGuestMentions({ guests, query, directory, persistPath, signal: abort.signal });
-      if (!abort.signal.aborted) res.json({ groups });
-    } catch (error) {
-      console.error('Failed to search extension mentions:', error);
-      operationFailedProblem(res, 'Failed to search extension mentions');
-    }
-  });
-
-  app.get(/^\/api\/guests\/marks$/, async (_req, res) => {
-    try {
-      const guests = await listInstalledGuests({ persistPath });
-      res.json({
-        marks: guests.filter(mayGuestShowMarks).flatMap((guest) => marks.list(guest.id).map(({ target, mark }) => ({ guestId: guest.id, target, mark }))),
-      });
-    } catch (error) {
-      console.error('Failed to list extension marks:', error);
-      operationFailedProblem(res, 'Failed to list extension marks');
-    }
-  });
-
-  app.post('/api/guests/:id/mentions/resolve', json16, async (req, res) => {
-    const body = isRecord(req.body) ? req.body : {};
-    const id = isString(body.id) ? body.id : '';
-    if (!id) return problem(res, 400, 'INVALID_REQUEST', 'The mention resolve request is invalid.', { details: { reason: 'BAD_REQUEST' } });
-    try {
-      const guest = await loadGuest(req.params.id);
-      if (!guest?.mentions || !isMentionGuest(guest)) return problem(res, 404, 'NOT_FOUND', 'The extension is not installed or does not resolve mentions.', { details: { reason: 'NOT_FOUND' } });
-      const service = guest.service;
-      if (!service) throw new TypeError("Cannot read properties of undefined (reading 'keepRunning')");
-      res.json({ text: await resolveGuestMention({ guest: { ...guest, service }, id, persistPath }) });
-    } catch (error) {
-      console.warn(`[mentions] ${req.params.id}: reading a picked row failed (${(hasErrorCode(error) ? error.code : undefined) ?? 'error'})`);
-      problem(res, 502, 'OPERATION_FAILED', 'The mention could not be resolved.', { title: 'Host operation failed', details: { reason: 'MENTION_FAILED' } });
-    }
-  });
-
-
+  registerGuestMentionRoutes(app, { persistPath, loadGuest, marks });
 
   const storedLinkSettings = async (guests: InstalledGuest[]) => {
     if (!guests.some((guest) => guestToolLinkSettingIds(guest.tools).length > 0)) return {};
@@ -394,17 +342,12 @@ export const registerGuestRoutes = (app: Application, {
       const stored = await storedLinkSettings(guests);
       res.json({
         guests: guests.map((guest) => toPublicGuest(withGuestUpdate(guest, persistPath), toolLinkSettingsOf(stored[guest.id], guest))),
-
       });
     } catch (error) {
-      console.error('Failed to list guests:', error);
+      console.error('Failed to list guests:', redactGitText(error));
       operationFailedProblem(res, 'Failed to list guests');
     }
   });
-
-
-
-
 
   app.post<JsonValue | undefined>('/api/guests', json16, async (req, res) => {
     try {
@@ -420,7 +363,7 @@ export const registerGuestRoutes = (app: Application, {
       if (result.ok) await packageChanged(result.guest.id, declaredBefore === null ? undefined : declaredBefore.has(result.guest.id));
       sendInstallResult(res, result);
     } catch (error) {
-      console.error('Failed to install guest:', error);
+      console.error('Failed to install guest:', redactGitText(error));
       operationFailedProblem(res, 'Failed to install guest');
     }
   });
@@ -439,7 +382,7 @@ export const registerGuestRoutes = (app: Application, {
       if (result.ok) await packageChanged(result.guest.id, declaredBefore === null ? undefined : declaredBefore.has(result.guest.id));
       sendInstallResult(res, result);
     } catch (error) {
-      console.error('Failed to install uploaded guest:', error);
+      console.error('Failed to install uploaded guest:', redactGitText(error));
       operationFailedProblem(res, 'Failed to install guest');
     }
   });
@@ -457,7 +400,7 @@ export const registerGuestRoutes = (app: Application, {
       });
       res.json({ updates });
     } catch (error) {
-      console.error('Failed to check guest updates:', error);
+      console.error('Failed to check guest updates:', redactGitText(error));
       operationFailedProblem(res, 'Failed to check guest updates');
     }
   });
@@ -488,7 +431,7 @@ export const registerGuestRoutes = (app: Application, {
       }
       res.json({ guest: toPublicGuest(withGuestUpdate(next, persistPath)) });
     } catch (error) {
-      console.error('Failed to update guest:', error);
+      console.error('Failed to update guest:', redactGitText(error));
       operationFailedProblem(res, 'Failed to update guest');
     }
   });
@@ -509,7 +452,7 @@ export const registerGuestRoutes = (app: Application, {
       await deactivated({ guestId: id, guestName: removed?.name ?? id, removed: true, quotaDeclared: Boolean(removed?.quota) });
       res.status(204).end();
     } catch (error) {
-      console.error('Failed to uninstall guest:', error);
+      console.error('Failed to uninstall guest:', redactGitText(error));
       operationFailedProblem(res, 'Failed to uninstall guest');
     }
   });
@@ -552,9 +495,12 @@ export const registerGuestRoutes = (app: Application, {
     } catch (error) {
       if (error instanceof GuestOAuthError) {
         const status = error.code === 'DISCONNECTED' ? 409 : error.code === 'RESPONSE_TOO_LARGE' ? 502 : 400;
-        return problem(res, status, status === 409 ? 'CONFLICT' : status === 502 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', error.message, { title: status === 502 ? 'Host operation failed' : 'Host request failed', details: { reason: error.code } });
+        if (status === 502 && error.serverDetail) {
+          console.error('Failed to proxy guest request:', redactGitText(error.serverDetail));
+        }
+        return problem(res, status, status === 409 ? 'CONFLICT' : status === 502 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', status === 502 ? 'The external service could not be reached.' : error.message, { title: status === 502 ? 'Host operation failed' : 'Host request failed', details: { reason: error.code } });
       }
-      console.error('Failed to proxy guest request:', error);
+      console.error('Failed to proxy guest request:', redactGitText(error));
       operationFailedProblem(res, 'Failed to proxy guest request');
     }
   });
@@ -589,7 +535,7 @@ export const registerGuestRoutes = (app: Application, {
         const status = ['SERVICE_FAILED', 'REQUEST_FAILED', 'RESPONSE_TOO_LARGE'].includes(error.code) ? 502 : 400;
         return problem(res, status, status === 502 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', error.message, { title: status === 502 ? 'Host operation failed' : 'Host request failed', details: { reason: error.code } });
       }
-      console.error('Failed to proxy guest service request:', error);
+      console.error('Failed to proxy guest service request:', redactGitText(error));
       operationFailedProblem(res, 'Failed to proxy guest service request');
     }
   });
@@ -704,7 +650,7 @@ export const registerGuestRoutes = (app: Application, {
       }
       res.json({ status: getServiceStatus(guest.id) });
     } catch (error) {
-      console.error('Failed to read guest service status:', error);
+      console.error('Failed to read guest service status:', redactGitText(error));
       operationFailedProblem(res, 'Failed to read guest service status');
     }
   });
@@ -717,7 +663,7 @@ export const registerGuestRoutes = (app: Application, {
       }
       res.json({ failure: getServiceFailure(guest.id) });
     } catch (error) {
-      console.error('Failed to read guest service failure:', error);
+      console.error('Failed to read guest service failure:', redactGitText(error));
       operationFailedProblem(res, 'Failed to read guest service failure');
     }
   });
@@ -760,7 +706,7 @@ export const registerGuestRoutes = (app: Application, {
       }
       res.json({ guest: toPublicGuest(next) });
     } catch (error) {
-      console.error('Failed to record guest capabilities:', error);
+      console.error('Failed to record guest capabilities:', redactGitText(error));
       operationFailedProblem(res, 'Failed to record guest capabilities');
     }
   });
@@ -794,100 +740,12 @@ export const registerGuestRoutes = (app: Application, {
       }
       res.json({ guest: toPublicGuest(next) });
     } catch (error) {
-      console.error('Failed to update guest service socket path:', error);
+      console.error('Failed to update guest service socket path:', redactGitText(error));
       operationFailedProblem(res, 'Failed to update guest service socket path');
     }
   });
 
-  const sendGuestFile = async (res: Response, guest: InstalledGuest, rawPath: string | string[] | undefined, { token = '', packageSource, theme }: { token?: string; packageSource: string | null; theme?: QueryValue | undefined }) => {
-    let relativePath;
-    try {
-      relativePath = decodeURIComponent(Array.isArray(rawPath) ? rawPath.join('/') : (rawPath || ''));
-    } catch {
-      return res.status(404).end();
-    }
-    const served = await resolveGuestServedFile(guest.packageRoot, relativePath, {
-      hasRuntime: hasGuestFrame(guest),
-    });
-    if (!served) {
-      return res.status(404).end();
-    }
-    const { filePath, contentType } = served;
-    let raw;
-    try {
-      raw = await fs.readFile(filePath);
-    } catch {
-      return res.status(404).end();
-    }
-    const logoThemeColor = contentType === 'image/svg+xml' ? SVG_THEME_COLORS.get(isString(theme) ? theme : '') : undefined;
-    const body = contentType.startsWith('text/html')
-      ? injectGuestDocumentStyles(injectGuestAssetTokens(raw.toString('utf8'), token))
-      : logoThemeColor ? injectSvgRootColor(raw.toString('utf8'), logoThemeColor) : raw;
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'no-store');
-    const origins = guest.capabilityGrants?.includes('origins') && Array.isArray(guest.origins) ? guest.origins : [];
-    res.setHeader('Content-Security-Policy', `sandbox allow-scripts; ${guestFramePolicy(packageSource, origins)}`);
-    if (!res.getHeader('Access-Control-Allow-Origin')) {
-      res.setHeader('Access-Control-Allow-Origin', 'null');
-    }
-    return res.send(body);
-  };
-
-  const packageSourceFor = (req: Request, packagePath: string) => {
-    const hostHeader = guestHostSchema.safeParse(req.headers.host);
-    return hostHeader.success ? `${req.protocol === 'https' ? 'https' : 'http'}://${hostHeader.data}${packagePath}` : null;
-  };
-
-  app.post('/api/guests/:id/frame-grant', async (req, res) => {
-    try {
-      const guest = await loadGuest(req.params.id);
-      if (!guest || !hasGuestFrame(guest)) {
-        return reasonProblem(res, 404, 'The extension is not installed.', 'not-found');
-      }
-      res.setHeader('Cache-Control', 'no-store');
-      res.json(frameGrants.mint(guest.id));
-    } catch (error) {
-      console.error('Failed to grant extension frame:', error);
-      operationFailedProblem(res, 'Failed to grant extension frame');
-    }
-  });
-
-  app.get('/api/guest-files/:grant/{*filePath}', async (req, res) => {
-    try {
-      const guestId = frameGrants.use(req.params.grant ?? '');
-      if (!guestId) {
-        return res.status(403).end();
-      }
-      const guest = await loadGuest(guestId);
-      if (!guest) {
-        return res.status(404).end();
-      }
-      return await sendGuestFile(res, guest, req.params.filePath, {
-        packageSource: packageSourceFor(req, `/api/guest-files/${req.params.grant}/`),
-      });
-    } catch (error) {
-      console.error('Failed to serve guest asset:', error);
-      operationFailedProblem(res, 'Failed to serve guest asset');
-    }
-  });
-
-  app.get('/api/guests/:id/{*filePath}', async (req, res) => {
-    try {
-      const guest = await loadGuest(req.params.id);
-      if (!guest) {
-        return res.status(404).end();
-      }
-      return await sendGuestFile(res, guest, req.params.filePath, {
-        token: parseGuestUrlToken(req.query.oc_url_token),
-        packageSource: packageSourceFor(req, `/api/guests/${guest.id}/`),
-        theme: req.query.theme,
-      });
-    } catch (error) {
-      console.error('Failed to serve guest asset:', error);
-      operationFailedProblem(res, 'Failed to serve guest asset');
-    }
-  });
+  registerGuestAssetRoutes(app, { loadGuest, frameGrants });
 
   return { stopPackageWatch: () => packageWatch?.stop() };
 };

@@ -85,9 +85,15 @@ export function registerTrackerRoutes(app: Application, { registry }: { registry
         return res.json(await run({ req, descriptor, tracker }));
       } catch (error) {
         if (error instanceof TrackerRouteError) {
-          if (error.status >= 500) console.error(`Failed to ${action} (tracker ${req.params.provider}):`, redactGitText(error));
+          if (error.status >= 500) {
+            console.error(`Failed to ${action} (tracker ${req.params.provider}):`, redactGitText(error));
+            return problem(res, error.status, problemCodeForStatus(error.status), `Failed to ${action}`, {
+              title: 'Host operation failed',
+              details: { reason: error.code },
+            });
+          }
           return problem(res, error.status, problemCodeForStatus(error.status), error.message || `Failed to ${action}`, {
-            title: error.status >= 500 ? 'Host operation failed' : 'Host request failed',
+            title: 'Host request failed',
             details: { reason: error.code },
           });
         }

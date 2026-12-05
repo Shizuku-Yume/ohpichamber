@@ -90,8 +90,7 @@ function getAudioContext(): AudioContext {
   if (!sharedAudioContext) {
     sharedAudioContext = new (
       window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext
+      window.webkitAudioContext
     )();
   }
   return sharedAudioContext;

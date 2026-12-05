@@ -1,6 +1,7 @@
 import React from 'react';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { isDesktopLocalOriginActive, isDesktopShell } from '@/lib/desktop';
+import { getLocalDesktopOrigin } from '@/lib/desktopCurrentHost';
 import { desktopHostsGet, getDesktopHostApiUrl, locationMatchesHost, redactSensitiveUrl } from '@/lib/desktopHosts';
 import { setDesktopWindowTitle } from '@/lib/desktopNative';
 import { getRuntimeApiBaseUrl } from '@/lib/runtime-switch';
@@ -69,7 +70,7 @@ export const useWindowTitle = () => {
           return;
         }
 
-        const localOrigin = window.__OHPICHAMBER_LOCAL_ORIGIN__ || window.location.origin;
+        const localOrigin = getLocalDesktopOrigin() || window.location.origin;
         const runtimeApiBaseUrl = getRuntimeApiBaseUrl();
 
         if (runtimeApiBaseUrl && locationMatchesHost(runtimeApiBaseUrl, localOrigin)) {

@@ -92,7 +92,7 @@ const ACTIVE_PROJECT_STORAGE_KEY = 'activeProjectId';
 
 const getLocalRuntimeOrigin = (): string => {
   if (typeof window === 'undefined') return '';
-  const value = (window as typeof window & { __OHPICHAMBER_LOCAL_ORIGIN__?: string }).__OHPICHAMBER_LOCAL_ORIGIN__;
+  const value = window.__OHPICHAMBER_LOCAL_ORIGIN__;
   return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
 };
 

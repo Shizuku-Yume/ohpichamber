@@ -33,7 +33,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -242,7 +241,6 @@ export const dict = {
   ...sharePagesI18n.de,
   ...receivedPagesI18n.de,
   ...usageToolI18n.de,
-  ...externalOpenCodePluginI18n.de,
   ...ohpichamberToolsLayoutI18n.de,
   ...ohpichamberToolOutputI18n.de,
   ...agentStatusI18n.de,
@@ -6583,7 +6581,7 @@ export const dict = {
   "settings.extensions.request.noResponse": "Keine HTTP-Antwort erhalten. Prüfe die Verbindung zu dieser Instanz.",
   "settings.extensions.request.invalidResponse": "Unerwartete Serverantwort (HTTP {status}).",
   "settings.page.extensions.title": "Gast-Erweiterungen",
-  "settings.page.extensions.description": "Erweiterungen aus Ordner, ZIP oder Git-URL — Panels, Anheften-Menüs, Integrationen und lokale Dienste. Keine OpenCode-Plugins.",
+  "settings.page.extensions.description": "Erweiterungen aus Ordner, ZIP oder Git-URL — Panels, Anheften-Menüs, Integrationen und lokale Dienste.",
   "settings.extensions.section.installed": "Installiert",
   "settings.extensions.empty": "Keine Erweiterungen geladen.",
   "settings.extensions.unsupported": "Gasterweiterungen laufen in OhPiChamber im Web und auf dem Desktop. Mobilgeräte laden sie noch nicht.",
@@ -7752,7 +7750,6 @@ export const dict = {
   "integrationsCatalog.action.installNamed": "{name} installieren",
   "integrationsCatalog.detail.info": "Informationen",
   "integrationsCatalog.group.mcp": "MCP-Server",
-  "integrationsCatalog.group.plugin": "OpenCode-Plugins",
   "integrationsCatalog.group.skills": "Skills",
   "integrationsCatalog.detail.dataNote": "Nach dem Verbinden kann der Agent diesen Dienst mit deinem Konto aufrufen. Was er anfragt und was zurückkommt, wird Teil der Session. Die Integration kannst du jederzeit hier oder in den Einstellungen entfernen.",
   "integrationsCatalog.detail.skillNote": "Wird über die Skill-Katalog-Seite installiert, die auch die Updates verwaltet.",
@@ -7789,7 +7786,6 @@ export const dict = {
   "integrationsCatalog.status.token": "Token",
   "integrationsCatalog.status.noAuth": "Ohne Anmeldung",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "OpenCode-Plugin",
   "integrationsCatalog.status.skill": "Skill",
   "integrationsCatalog.action.install": "Installieren",
   "integrationsCatalog.action.installing": "Wird installiert…",
@@ -7820,13 +7816,7 @@ export const dict = {
   "integrationsCatalog.uninstall.success": "{name} entfernt",
   "integrationsCatalog.uninstall.failed": "{name} konnte nicht entfernt werden",
   "integrationsCatalog.uninstall.mcpDetail": "Der MCP-Server konnte nicht gelöscht werden",
-  "integrationsCatalog.uninstall.pluginDetail": "Das Plugin {spec} konnte nicht gelöscht werden",
   "integrationsCatalog.uninstall.skillDetail": "Der Skill {name} konnte nicht gelöscht werden",
-  "integrationsCatalog.plugin.confirm.title": "Das Plugin {name} installieren?",
-  "integrationsCatalog.plugin.confirm.description": "OpenCode-Plugins sind Code, der innerhalb von OpenCode mit den Fähigkeiten deiner Session läuft. Er wird als {spec} von npm installiert und gilt für alle deine Projekte.",
-  "integrationsCatalog.plugin.confirm.license": "Lizenz: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "Keine Lizenz angegeben",
-  "integrationsCatalog.plugin.confirm.cancel": "Abbrechen",
   "integrationsCatalog.input.region": "Region",
   "integrationsCatalog.input.site": "Site",
   "integrationsCatalog.input.org": "Organisation",

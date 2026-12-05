@@ -34,7 +34,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -253,7 +252,6 @@ export const dict: Record<I18nKey, string> = {
   ...sharePagesI18n.es,
   ...receivedPagesI18n.es,
   ...usageToolI18n.es,
-  ...externalOpenCodePluginI18n.es,
   ...ohpichamberToolsLayoutI18n.es,
   ...ohpichamberToolOutputI18n.es,
   ...agentStatusI18n.es,
@@ -6584,7 +6582,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.extensions.request.noResponse": "No se recibió una respuesta HTTP. Revisa la conexión con esta instancia.",
   "settings.extensions.request.invalidResponse": "Respuesta inesperada del servidor (HTTP {status}).",
   "settings.page.extensions.title": "Extensiones de invitado",
-  "settings.page.extensions.description": "Extensiones desde una carpeta, un ZIP o una URL de git: paneles, menús de adjuntar, integraciones y servicios locales. No son plugins de OpenCode.",
+  "settings.page.extensions.description": "Extensiones desde una carpeta, un ZIP o una URL de git: paneles, menús de adjuntar, integraciones y servicios locales.",
   "settings.extensions.section.installed": "Instaladas",
   "settings.extensions.empty": "No hay extensiones cargadas.",
   "settings.extensions.unsupported": "Las extensiones invitadas funcionan en OhPiChamber en web y escritorio. El móvil aún no las carga.",
@@ -7753,7 +7751,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.action.installNamed": "Instalar {name}",
   "integrationsCatalog.detail.info": "Información",
   "integrationsCatalog.group.mcp": "Servidor MCP",
-  "integrationsCatalog.group.plugin": "Plugins de OpenCode",
   "integrationsCatalog.group.skills": "Habilidades",
   "integrationsCatalog.detail.dataNote": "Una vez conectado, el agente puede llamar a este servicio con tu cuenta. Lo que pide y lo que recibe pasa a formar parte de la sesión. Puedes quitar la integración aquí o en Ajustes cuando quieras.",
   "integrationsCatalog.detail.skillNote": "Se instala desde la página del catálogo de habilidades, que también gestiona las actualizaciones.",
@@ -7790,7 +7787,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.status.token": "Token",
   "integrationsCatalog.status.noAuth": "Sin inicio de sesión",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "Plugin de OpenCode",
   "integrationsCatalog.status.skill": "Habilidad",
   "integrationsCatalog.action.install": "Instalar",
   "integrationsCatalog.action.installing": "Instalando…",
@@ -7821,13 +7817,7 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.success": "{name} eliminada",
   "integrationsCatalog.uninstall.failed": "No se pudo eliminar {name}",
   "integrationsCatalog.uninstall.mcpDetail": "No se pudo eliminar el servidor MCP",
-  "integrationsCatalog.uninstall.pluginDetail": "No se pudo eliminar el plugin {spec}",
   "integrationsCatalog.uninstall.skillDetail": "No se pudo eliminar la habilidad {name}",
-  "integrationsCatalog.plugin.confirm.title": "¿Instalar el plugin {name}?",
-  "integrationsCatalog.plugin.confirm.description": "Los plugins de OpenCode son código que se ejecuta dentro de OpenCode con las capacidades de tu sesión. Se instala desde npm como {spec} y se aplica a todos tus proyectos.",
-  "integrationsCatalog.plugin.confirm.license": "Licencia: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "Sin licencia indicada",
-  "integrationsCatalog.plugin.confirm.cancel": "Cancelar",
   "integrationsCatalog.input.region": "Región",
   "integrationsCatalog.input.site": "Sitio",
   "integrationsCatalog.input.org": "Organización",

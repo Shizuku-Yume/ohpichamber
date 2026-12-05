@@ -65,7 +65,7 @@ const loadGuestCatalogOnce = async (runtimeKey: string): Promise<void> => {
       return;
     }
     const previous = useGuestsStore.getState().guests;
-    useGuestsStore.getState().replaceCatalog(catalog.guests, runtimeKey, catalog.unreadable, catalog.opencodePlugins);
+    useGuestsStore.getState().replaceCatalog(catalog.guests, runtimeKey, catalog.unreadable);
     closeGuestTabsOutsideChangedFolders(previous, catalog.guests);
   } catch {
     useGuestsStore.getState().markFailed(runtimeKey, { method: 'GET', path: '/api/guests', kind: 'network' });

@@ -2,12 +2,6 @@ import { useFilesViewTabsStore } from '@/stores/useFilesViewTabsStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { CONTEXT_ZONES } from '@/lib/workspace/zones';
 
-declare global {
-  interface Window {
-    __OHPICHAMBER_SAFE_START__?: boolean;
-  }
-}
-
 /**
  * Forget the saved layout a crashing window restores on every load: expanded
  * folders, open files and open panels. Runs before the first render, and the

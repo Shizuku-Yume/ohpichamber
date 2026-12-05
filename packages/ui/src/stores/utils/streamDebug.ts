@@ -9,20 +9,20 @@ export const streamDebugEnabled = (): boolean => {
 
 const STREAM_PERF_STORAGE_KEY = 'ohpichamber_stream_perf';
 
-type PerfCounter = {
+export type StreamPerfCounter = {
     count: number;
     total: number;
     max: number;
     last: number;
 };
 
-type StreamPerfState = {
-    counters: Map<string, PerfCounter>;
+export type StreamPerfState = {
+    counters: Map<string, StreamPerfCounter>;
     startedAt: number;
     lastUpdatedAt: number;
 };
 
-type StreamPerfEntry = {
+export type StreamPerfEntry = {
     metric: string;
     count: number;
     avg: number;
@@ -39,16 +39,11 @@ export type StreamPerfSnapshot = {
     entries: StreamPerfEntry[];
 };
 
-declare global {
-    interface Window {
-        __ohpichamberStreamPerfState?: StreamPerfState;
-        __ohpichamberStreamPerformance?: {
-            setEnabled: (enabled: boolean) => void;
-            reset: () => void;
-            getSnapshot: () => StreamPerfSnapshot;
-        };
-    }
-}
+export type StreamPerformanceWindowApi = {
+    setEnabled: (enabled: boolean) => void;
+    reset: () => void;
+    getSnapshot: () => StreamPerfSnapshot;
+};
 
 const readInitialStreamPerfEnabled = (): boolean => {
     if (typeof window === 'undefined') return false;
@@ -87,7 +82,7 @@ const ensureStreamPerfState = (): StreamPerfState | null => {
     if (!window.__ohpichamberStreamPerfState) {
         const startedAt = Date.now();
         window.__ohpichamberStreamPerfState = {
-            counters: new Map<string, PerfCounter>(),
+            counters: new Map<string, StreamPerfCounter>(),
             startedAt,
             lastUpdatedAt: startedAt,
         };
@@ -96,7 +91,7 @@ const ensureStreamPerfState = (): StreamPerfState | null => {
     return window.__ohpichamberStreamPerfState;
 };
 
-const normalizePerfEntries = (counters: Map<string, PerfCounter>): StreamPerfEntry[] => {
+const normalizePerfEntries = (counters: Map<string, StreamPerfCounter>): StreamPerfEntry[] => {
     return Array.from(counters.entries())
         .map(([metric, bucket]) => ({
             metric,
@@ -134,7 +129,7 @@ export const setStreamPerfEnabled = (enabled: boolean): void => {
         if (enabled) {
             window.localStorage.setItem(STREAM_PERF_STORAGE_KEY, '1');
             window.__ohpichamberStreamPerfState = {
-                counters: new Map<string, PerfCounter>(),
+                counters: new Map<string, StreamPerfCounter>(),
                 startedAt: Date.now(),
                 lastUpdatedAt: Date.now(),
             };
@@ -169,7 +164,7 @@ export const resetStreamPerf = (): void => {
 
     if (isStreamPerfEnabled()) {
         window.__ohpichamberStreamPerfState = {
-            counters: new Map<string, PerfCounter>(),
+            counters: new Map<string, StreamPerfCounter>(),
             startedAt: Date.now(),
             lastUpdatedAt: Date.now(),
         };

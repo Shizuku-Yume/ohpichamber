@@ -14,14 +14,7 @@ import { preloadMarkdownRenderer } from './components/chat/markdownRendererLoade
 import { startTypographyWatcher } from './lib/typographyWatcher'
 import { startModelPrefsAutoSave } from './lib/modelPrefsAutoSave'
 import { initializeLocale, I18nProvider } from './lib/i18n'
-import type { RuntimeAPIs } from './lib/api/types'
 import { installRuntimeEndpointReset } from './apps/runtimeEndpointReset'
-
-declare global {
-  interface Window {
-    __OHPICHAMBER_RUNTIME_APIS__?: RuntimeAPIs;
-  }
-}
 
 const runtimeAPIs = (typeof window !== 'undefined' && window.__OHPICHAMBER_RUNTIME_APIS__) || (() => {
   throw new Error('Runtime APIs not provided for legacy UI entrypoint.');

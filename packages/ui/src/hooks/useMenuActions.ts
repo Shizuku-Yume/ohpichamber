@@ -1,4 +1,5 @@
 import React from 'react';
+import { getDesktopBridge } from '@/lib/desktop';
 import { toast } from '@/components/ui';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { readOrderedActiveSessions, stepSession } from '@/lib/sessionListOrder';
@@ -62,13 +63,6 @@ const copyCurrentSelectionFallback = async (): Promise<boolean> => {
 const MENU_ACTION_EVENT = 'ohpichamber:menu-action';
 // Electron's menu item emits this; the desktop app is the only updater.
 const CHECK_FOR_UPDATES_EVENT = 'ohpichamber:check-for-updates';
-
-type DesktopBridgeGlobal = {
-  listen?: (
-    event: string,
-    handler: (evt: { payload?: unknown }) => void
-  ) => Promise<() => void>;
-};
 
 type MenuAction =
   | 'about'
@@ -357,7 +351,7 @@ export const useMenuActions = (
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    const desktop = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
+    const desktop = getDesktopBridge();
     const listen = desktop?.listen;
     if (typeof listen !== 'function') return;
 

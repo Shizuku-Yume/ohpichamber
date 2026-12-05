@@ -1,9 +1,26 @@
 import { z } from 'zod';
 import type { RuntimeAPIs } from '@/lib/api/types';
+import { getDesktopBridge } from '@/lib/desktopBridge';
 import { getInjectedBootOutcome } from '@/lib/desktopBoot';
 import { getRuntimeBearerTokenSync } from '@/lib/runtime-auth';
 import { getRuntimeApiBaseUrl, getRuntimeKey } from '@/lib/runtime-switch';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
+
+export { getDesktopBridge } from '@/lib/desktopBridge';
+export type { DesktopBridge, DesktopClipboardBridge } from '@/lib/desktopBridge';
+export {
+ DEFAULT_DESKTOP_WINDOW_CONTROLS_POSITION,
+ getDesktopWindowControlsOrder,
+ normalizeDesktopWindowControlsPosition,
+ resolveDesktopWindowControlsSide,
+ usesFramelessElectronChrome,
+} from '@/lib/desktopWindowControls';
+export type {
+ DesktopWindowControlAction,
+ DesktopWindowControlsPosition,
+ DesktopWindowControlsSide,
+ DesktopWindowControlsStyle,
+} from '@/lib/desktopWindowControls';
 
 /**
  * What the desktop updater reports for its own feed: the release it offers,
@@ -26,91 +43,33 @@ export type UpdateProgress = {
 
 export type { SkillCatalogConfig } from '@/lib/settings/parsers';
 
-export type DesktopWindowControlsPosition = 'left' | 'right';
-export type DesktopWindowControlsSide = 'left' | 'right';
-export type DesktopWindowControlAction = 'close' | 'minimize' | 'maximize';
-export type DesktopWindowControlsStyle = 'classic' | 'traffic-lights';
-
 export type { DesktopSettings } from '@/lib/settings/registry';
 
-type DesktopClipboardBridge = {
- readSelection?: () => Promise<string>;
- writeSelection?: (text: string) => Promise<boolean>;
-};
-
-type DesktopBridgeGlobal = {
- pickThemeFile?: () => Promise<unknown>;
- clipboard?: DesktopClipboardBridge;
- invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
- openDialog?: (options: Record<string, unknown>) => Promise<unknown>;
- grantFileAccess?: (path: string) => Promise<unknown>;
- openExternal?: (url: string) => Promise<unknown>;
- pathForFile?: (file: File) => string;
- listen?: (
-  event: string,
-  handler: (evt: { payload?: unknown }) => void,
- ) => Promise<() => void>;
-};
-
-type ElectronRuntimeGlobal = {
- runtime?: string;
- arch?: string;
- trayEnabled?: boolean;
- nativeFrame?: boolean;
-};
-
-const getElectronRuntime = (): ElectronRuntimeGlobal | null => {
+const getElectronRuntime = (): NonNullable<Window['__OHPICHAMBER_ELECTRON__']> | null => {
  if (typeof window === 'undefined') return null;
- return (window as unknown as { __OHPICHAMBER_ELECTRON__?: ElectronRuntimeGlobal }).__OHPICHAMBER_ELECTRON__ ?? null;
-};
-
-export const getDesktopBridge = (): DesktopBridgeGlobal | null => {
- if (typeof window === 'undefined') return null;
- return (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__ ?? null;
+ return window.__OHPICHAMBER_ELECTRON__ ?? null;
 };
 
 export const isElectronShell = (): boolean => getElectronRuntime()?.runtime === 'electron';
 
-const getElectronPlatform = (): string | null => {
+export const hasElectronRuntime = (): boolean => getElectronRuntime() !== null;
+
+export const getDesktopPlatform = (): string | null => {
  if (typeof window === 'undefined') return null;
- const platform = (window as unknown as { __OHPICHAMBER_PLATFORM__?: string }).__OHPICHAMBER_PLATFORM__;
+ const platform = window.__OHPICHAMBER_PLATFORM__;
  return typeof platform === 'string' ? platform : null;
 };
 
-export const DEFAULT_DESKTOP_WINDOW_CONTROLS_POSITION: DesktopWindowControlsPosition = 'right';
+export const isDesktopPlatform = (platform: 'darwin' | 'win32' | 'linux'): boolean =>
+ getDesktopPlatform() === platform;
 
-export const usesFramelessElectronChrome = (): boolean => {
- if (!isElectronShell()) return false;
- const platform = getElectronPlatform();
- if (platform === 'linux') return getElectronRuntime()?.nativeFrame !== true;
- return platform === 'win32';
+export const getDesktopMacosMajorVersion = (): number => {
+ if (typeof window === 'undefined') return 0;
+ const value = window.__OHPICHAMBER_MACOS_MAJOR__;
+ return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 };
 
-export const normalizeDesktopWindowControlsPosition = (
- value: unknown,
-): DesktopWindowControlsPosition | undefined => {
- if (value === 'left' || value === 'right') {
-  return value;
- }
- if (value === 'auto') {
-  return DEFAULT_DESKTOP_WINDOW_CONTROLS_POSITION;
- }
- return undefined;
-};
-
-export const resolveDesktopWindowControlsSide = (
- preference: DesktopWindowControlsPosition | undefined,
-): DesktopWindowControlsSide => {
- return preference === 'left' ? 'left' : DEFAULT_DESKTOP_WINDOW_CONTROLS_POSITION;
-};
-
-export const getDesktopWindowControlsOrder = (
- side: DesktopWindowControlsSide,
-): DesktopWindowControlAction[] => {
- return side === 'left'
-  ? ['close', 'minimize', 'maximize']
-  : ['minimize', 'maximize', 'close'];
-};
+export const isElectronTrayEnabled = (): boolean => getElectronRuntime()?.trayEnabled !== false;
 
 export const hasDesktopInvoke = (): boolean => {
  return typeof getDesktopBridge()?.invoke === 'function';
@@ -151,7 +110,7 @@ export const invokeDesktop = async <T = unknown>(command: string, args?: Record<
 };
 
 export const clearDesktopSessionNotifications = (sessionId: string): void => {
- if (getElectronPlatform() !== 'darwin' || !canUseElectronDesktopIPC()) return;
+ if (getDesktopPlatform() !== 'darwin' || !canUseElectronDesktopIPC()) return;
  void invokeDesktop('desktop_clear_session_notifications', { sessionId }).catch(() => { });
 };
 

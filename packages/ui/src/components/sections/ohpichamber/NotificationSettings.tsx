@@ -1,6 +1,6 @@
 import React from 'react';
 import { useUIStore } from '@/stores/useUIStore';
-import { isDesktopShell } from '@/lib/desktop';
+import { isDesktopPlatform, isDesktopShell } from '@/lib/desktop';
 import { toast } from '@/components/ui';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { useWaitingBlink } from '@/hooks/useDurationTicker';
@@ -345,11 +345,11 @@ export const NotificationSettings: React.FC = () => {
       });
 
       if (success) {
-        toast.success(t(isDesktop && window.__OHPICHAMBER_PLATFORM__ === 'darwin'
+        toast.success(t(isDesktop && isDesktopPlatform('darwin')
           ? 'settings.notifications.page.toast.testNotificationMacSent'
           : 'settings.notifications.page.toast.testNotificationSent'));
       } else {
-        toast.error(t(isDesktop && window.__OHPICHAMBER_PLATFORM__ === 'darwin'
+        toast.error(t(isDesktop && isDesktopPlatform('darwin')
           ? 'settings.notifications.page.toast.testNotificationMacUnavailable'
           : 'settings.notifications.page.toast.testNotificationFailed'));
       }

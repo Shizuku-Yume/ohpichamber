@@ -1,4 +1,5 @@
 import React from 'react';
+import { hasElectronRuntime } from '@/lib/desktop';
 import { useShallow } from 'zustand/react/shallow';
 
 import { TerminalView } from '@/components/views/TerminalView';
@@ -332,7 +333,7 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
     return { loadedBrowserTabs: loaded, sleepingBrowserTabs: sleeping };
   }, [contextPanelByDirectory, directoryKey, liveBrowserTabLimit, recentBrowserTabs, recordingPanels, visibleBrowserTabId]);
   React.useEffect(() => {
-    if (!window.__OHPICHAMBER_ELECTRON__) return;
+    if (!hasElectronRuntime()) return;
     const unregister = sleepingBrowserTabs.map((tab) => registerSleepingBrowserTab({
       tabId: tab.id,
       directory: tab.directory,

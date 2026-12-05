@@ -12,15 +12,7 @@ import { DatePicker, TimePill } from '@/components/ui/date-time';
 import { Input as FieldInput } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useCalendarPreferences } from '@/components/ui/useCalendarPreferences';
-import { useI18n as useBaseI18n } from '@/lib/i18n';
-const useI18n = () => {
- const { t: baseT, ...rest } = useBaseI18n();
- const t = React.useCallback((key: string, optsOrFallback?: unknown, fallback?: string): string => {
-  const translated = (baseT as unknown as (k: string, o?: unknown, f?: string) => string)(key, optsOrFallback, fallback);
-  return translated || (typeof optsOrFallback === 'string' ? optsOrFallback : key);
- }, [baseT]);
- return { ...rest, t };
-};
+import { useI18n } from '@/lib/i18n';
 import { KIT_SHARED_CSS, kitVariables, seriesColor } from '../lib/visualKit';
 import { cn } from '@/lib/utils';
 import { MarkdownContent } from '../MarkdownRenderer';
@@ -61,17 +53,17 @@ const notesFrom = (host: UiBlockHost): Notes => (host.kind === 'reply' && host.a
  : new Map());
 
 type FormState = {
-  values: Record<string, UiBlockFieldValue>;
-  setValue: (name: string, value: UiBlockFieldValue) => void;
-  press: (button: string, value?: string) => void;
-  disabled: boolean;
-  chosen: Chosen;
-  folds: boolean;
-  titles: ReadonlySet<string>;
-  notes: Notes;
-  setNote: (decision: string, note: string) => void;
-  answerWithNote: (decision: string) => void;
-  reopen: (decision: string) => void;
+ values: Record<string, UiBlockFieldValue>;
+ setValue: (name: string, value: UiBlockFieldValue) => void;
+ press: (button: string, value?: string) => void;
+ disabled: boolean;
+ chosen: Chosen;
+ folds: boolean;
+ titles: ReadonlySet<string>;
+ notes: Notes;
+ setNote: (decision: string, note: string) => void;
+ answerWithNote: (decision: string) => void;
+ reopen: (decision: string) => void;
 };
 
 const FormContext = React.createContext<FormState>({
@@ -184,20 +176,20 @@ function Stack({ props }: NodeProps) {
 }
 
 function Row({ props }: NodeProps) {
-  const value = useBlockProps(blockProps.Row, props);
-  const trailing = React.useContext(RowTrailingContext);
-  if (!value) return null;
-  const stats = value.children.length > 0 && value.children.every((child) => blockNode.safeParse(child).data?.typeName === 'Stat');
-  return (
-    <div
-      className={stats
-        ? 'grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 [&>div]:w-full'
-        : 'flex flex-wrap items-stretch gap-3 [&>div]:min-w-[12rem] [&>div]:flex-1 [&>button]:self-center [&>span]:self-center'}
-    >
-      <RowTrailingContext.Provider value={null}><Children nodes={value.children} /></RowTrailingContext.Provider>
-      {trailing}
-    </div>
-  );
+ const value = useBlockProps(blockProps.Row, props);
+ const trailing = React.useContext(RowTrailingContext);
+ if (!value) return null;
+ const stats = value.children.length > 0 && value.children.every((child) => blockNode.safeParse(child).data?.typeName === 'Stat');
+ return (
+  <div
+   className={stats
+    ? 'grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 [&>div]:w-full'
+    : 'flex flex-wrap items-stretch gap-3 [&>div]:min-w-[12rem] [&>div]:flex-1 [&>button]:self-center [&>span]:self-center'}
+  >
+   <RowTrailingContext.Provider value={null}><Children nodes={value.children} /></RowTrailingContext.Provider>
+   {trailing}
+  </div>
+ );
 }
 
 const isBadgeNode = (value: BlockValue) => blockNode.safeParse(value).data?.typeName === 'Badge';
@@ -244,53 +236,53 @@ function Card({ props }: NodeProps) {
 }
 
 function CardNoteSlot({ decision, card, children }: { decision: string; card: BlockValue; children: React.ReactNode }) {
-  const { t } = useI18n();
-  const form = React.useContext(FormContext);
-  const path = React.useContext(PathContext);
-  const note = form.notes.get(decision) ?? '';
-  const [open, setOpen] = React.useState(note !== '');
-  const [opened, setOpened] = React.useState(false);
-  const place = noteSlot(card);
-  if (!place || (form.disabled && !note)) return <>{children}</>;
-  const element = open ? (
-    <ShortTextarea
-      value={note}
-      placeholder={t('chat.uiBlock.note.placeholder')}
-      aria-label={t('chat.uiBlock.note.label')}
-      disabled={form.disabled}
-      onChange={(event) => form.setNote(decision, event.target.value)}
-      rows={1}
-      autoFocus={opened}
-    />
-  ) : null;
-  const trailing = form.disabled ? null : !open ? (
-    <UiButton
-      type="button"
-      variant="ghost"
-      size="icon"
-      className="text-muted-foreground hover:bg-transparent hover:text-foreground"
-      aria-label={t('chat.uiBlock.note.add')}
-      title={t('chat.uiBlock.note.add')}
-      onClick={() => {
-        setOpen(true);
-        setOpened(true);
-      }}
-    >
-      <Icon name="sticky-note" className="size-4" />
-    </UiButton>
-  ) : (
-    <UiButton
-      type="button"
-      variant="ghost"
-      className="text-muted-foreground hover:bg-transparent hover:text-foreground"
-      disabled={!note.trim()}
-      onClick={() => form.answerWithNote(decision)}
-    >
-      {t('chat.uiBlock.note.answerOnly')}
-    </UiButton>
-  );
-  const slot = { parent: place.parent ? `${path}/${place.parent}` : path, index: place.index, element, trailing };
-  return <SlotContext.Provider value={slot}>{children}</SlotContext.Provider>;
+ const { t } = useI18n();
+ const form = React.useContext(FormContext);
+ const path = React.useContext(PathContext);
+ const note = form.notes.get(decision) ?? '';
+ const [open, setOpen] = React.useState(note !== '');
+ const [opened, setOpened] = React.useState(false);
+ const place = noteSlot(card);
+ if (!place || (form.disabled && !note)) return <>{children}</>;
+ const element = open ? (
+  <ShortTextarea
+   value={note}
+   placeholder={t('chat.uiBlock.note.placeholder')}
+   aria-label={t('chat.uiBlock.note.label')}
+   disabled={form.disabled}
+   onChange={(event) => form.setNote(decision, event.target.value)}
+   rows={1}
+   autoFocus={opened}
+  />
+ ) : null;
+ const trailing = form.disabled ? null : !open ? (
+  <UiButton
+   type="button"
+   variant="ghost"
+   size="icon"
+   className="text-muted-foreground hover:bg-transparent hover:text-foreground"
+   aria-label={t('chat.uiBlock.note.add')}
+   title={t('chat.uiBlock.note.add')}
+   onClick={() => {
+    setOpen(true);
+    setOpened(true);
+   }}
+  >
+   <Icon name="sticky-note" className="size-4" />
+  </UiButton>
+ ) : (
+  <UiButton
+   type="button"
+   variant="ghost"
+   className="text-muted-foreground hover:bg-transparent hover:text-foreground"
+   disabled={!note.trim()}
+   onClick={() => form.answerWithNote(decision)}
+  >
+   {t('chat.uiBlock.note.answerOnly')}
+  </UiButton>
+ );
+ const slot = { parent: place.parent ? `${path}/${place.parent}` : path, index: place.index, element, trailing };
+ return <SlotContext.Provider value={slot}>{children}</SlotContext.Provider>;
 }
 
 function NoteToggle({ onOpen }: { onOpen: () => void }) {
@@ -345,13 +337,13 @@ function Text({ props }: NodeProps) {
 }
 
 function Badge({ props }: NodeProps) {
-  const value = useBlockProps(blockProps.Badge, props);
-  if (!value) return null;
-  return (
-    <span className="oc-badge w-fit" data-tone={value.tone && value.tone !== 'neutral' ? value.tone : undefined}>
-      {value.label}
-    </span>
-  );
+ const value = useBlockProps(blockProps.Badge, props);
+ if (!value) return null;
+ return (
+  <span className="oc-badge w-fit" data-tone={value.tone && value.tone !== 'neutral' ? value.tone : undefined}>
+   {value.label}
+  </span>
+ );
 }
 
 function Callout({ props }: NodeProps) {
@@ -372,29 +364,29 @@ function Callout({ props }: NodeProps) {
 }
 
 function KeyValue({ props }: NodeProps) {
-  const value = useBlockProps(blockProps.KeyValue, props);
-  if (!value) return null;
-  return (
-    <dl className="m-0 grid max-w-lg grid-cols-[fit-content(55%)_minmax(0,1fr)] gap-y-0.5">
-      {value.items.map((item, index) => (
-        <React.Fragment key={index}>
-          <dt className="flex min-w-0 items-baseline gap-3 text-muted-foreground">
-            <span className="min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
-            <span aria-hidden className="min-w-4 flex-1 border-b border-dotted border-border" />
-          </dt>
-          <dd className="m-0 flex min-w-0 items-baseline">
-            <span aria-hidden className="min-w-0 flex-1 border-b border-dotted border-border" />
-            <span className="ps-3 text-end tabular-nums [overflow-wrap:anywhere]">{display(item.value)}</span>
-          </dd>
-        </React.Fragment>
-      ))}
-    </dl>
-  );
+ const value = useBlockProps(blockProps.KeyValue, props);
+ if (!value) return null;
+ return (
+  <dl className="m-0 grid max-w-lg grid-cols-[fit-content(55%)_minmax(0,1fr)] gap-y-0.5">
+   {value.items.map((item, index) => (
+    <React.Fragment key={index}>
+     <dt className="flex min-w-0 items-baseline gap-3 text-muted-foreground">
+      <span className="min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
+      <span aria-hidden className="min-w-4 flex-1 border-b border-dotted border-border" />
+     </dt>
+     <dd className="m-0 flex min-w-0 items-baseline">
+      <span aria-hidden className="min-w-0 flex-1 border-b border-dotted border-border" />
+      <span className="ps-3 text-end tabular-nums [overflow-wrap:anywhere]">{display(item.value)}</span>
+     </dd>
+    </React.Fragment>
+   ))}
+  </dl>
+ );
 }
 
 const tableCell = (cell: string | number | undefined) => (cell === undefined ? '' : number.safeParse(cell).success
-  ? display(cell)
-  : String(cell).replace(/(\\*)\|/g, (match, slashes: string) => (slashes.length % 2 ? match : `${slashes}\\|`)).replace(/\r?\n/g, ' '));
+ ? display(cell)
+ : String(cell).replace(/(\\*)\|/g, (match, slashes: string) => (slashes.length % 2 ? match : `${slashes}\\|`)).replace(/\r?\n/g, ' '));
 
 function Table({ props }: NodeProps) {
  const value = useBlockProps(blockProps.Table, props);
@@ -423,55 +415,55 @@ function TableMarkdown({ source }: { source: string }) {
 const deltaDirection = (delta: string) => (/^\+/.test(delta) ? 'up' : /^[-\u2212]/.test(delta) ? 'down' : null);
 
 function Stat({ props }: NodeProps) {
-  const value = useBlockProps(blockProps.Stat, props);
-  if (!value) return null;
-  const direction = value.delta ? deltaDirection(value.delta) : null;
-  return (
-    <div className="oc-box flex w-fit min-w-[10rem] flex-col gap-1">
-      <span className="typography-meta text-muted-foreground">{value.label}</span>
-      <span className="text-[1.625rem] font-semibold leading-tight tracking-[-0.01em] tabular-nums">{display(value.value)}</span>
-      {value.delta && (
-        <span className="oc-badge w-fit gap-0.5 tabular-nums" data-tone={value.tone && value.tone !== 'neutral' ? value.tone : undefined}>
-          {direction && <Icon name={direction === 'up' ? 'arrow-up' : 'arrow-down'} className="size-3" />}
-          {direction ? value.delta.slice(1) : value.delta}
-        </span>
-      )}
-    </div>
-  );
+ const value = useBlockProps(blockProps.Stat, props);
+ if (!value) return null;
+ const direction = value.delta ? deltaDirection(value.delta) : null;
+ return (
+  <div className="oc-box flex w-fit min-w-[10rem] flex-col gap-1">
+   <span className="typography-meta text-muted-foreground">{value.label}</span>
+   <span className="text-[1.625rem] font-semibold leading-tight tracking-[-0.01em] tabular-nums">{display(value.value)}</span>
+   {value.delta && (
+    <span className="oc-badge w-fit gap-0.5 tabular-nums" data-tone={value.tone && value.tone !== 'neutral' ? value.tone : undefined}>
+     {direction && <Icon name={direction === 'up' ? 'arrow-up' : 'arrow-down'} className="size-3" />}
+     {direction ? value.delta.slice(1) : value.delta}
+    </span>
+   )}
+  </div>
+ );
 }
 
 function Progress({ props }: NodeProps) {
-  const { t } = useI18n();
-  const value = useBlockProps(blockProps.Progress, props);
-  if (!value) return null;
-  const max = value.max ?? 100;
-  const share = Math.max(0, Math.min(1, value.value / max));
-  const done = share >= 1;
-  const percent = done ? 100 : Math.max(0, Math.min(99, Math.floor((value.value * 100) / max)));
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate">{value.label}</span>
-        <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
-          {max !== 100 && (
-            <span className="typography-meta text-muted-foreground">
-              {t('chat.uiBlock.progress.ofTotal', { value: formatNumber(value.value), max: formatNumber(max) })}
-            </span>
-          )}
-          <span className={cn('flex items-center gap-0.5 font-semibold', done && 'text-[var(--status-success)]')}>
-            {done && <Icon name="check" className="size-3.5" />}
-            {percent}%
-          </span>
-        </span>
-      </div>
-      <div className="oc-track h-2 overflow-hidden rounded-full" role="progressbar" aria-valuenow={value.value} aria-valuemax={max} aria-label={value.label}>
-        <div
-          className="oc-bar-grow h-full rounded-full"
-          style={{ width: `${share * 100}%`, background: done ? 'var(--status-success)' : seriesColor(0) }}
-        />
-      </div>
-    </div>
-  );
+ const { t } = useI18n();
+ const value = useBlockProps(blockProps.Progress, props);
+ if (!value) return null;
+ const max = value.max ?? 100;
+ const share = Math.max(0, Math.min(1, value.value / max));
+ const done = share >= 1;
+ const percent = done ? 100 : Math.max(0, Math.min(99, Math.floor((value.value * 100) / max)));
+ return (
+  <div className="flex flex-col gap-1.5">
+   <div className="flex items-baseline justify-between gap-3">
+    <span className="min-w-0 truncate">{value.label}</span>
+    <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+     {max !== 100 && (
+      <span className="typography-meta text-muted-foreground">
+       {t('chat.uiBlock.progress.ofTotal', { value: formatNumber(value.value), max: formatNumber(max) })}
+      </span>
+     )}
+     <span className={cn('flex items-center gap-0.5 font-semibold', done && 'text-[var(--status-success)]')}>
+      {done && <Icon name="check" className="size-3.5" />}
+      {percent}%
+     </span>
+    </span>
+   </div>
+   <div className="oc-track h-2 overflow-hidden rounded-full" role="progressbar" aria-valuenow={value.value} aria-valuemax={max} aria-label={value.label}>
+    <div
+     className="oc-bar-grow h-full rounded-full"
+     style={{ width: `${share * 100}%`, background: done ? 'var(--status-success)' : seriesColor(0) }}
+    />
+   </div>
+  </div>
+ );
 }
 
 type StepStatus = z.infer<typeof blockProps.Steps>['items'][number]['status'];
@@ -529,21 +521,21 @@ function useStepsFitRow(count: number) {
 }
 
 function Steps({ props }: NodeProps) {
-  const value = useBlockProps(blockProps.Steps, props);
-  const [ref, fits] = useStepsFitRow(value?.direction === 'row' ? value.items.length : 0);
-  if (!value) return null;
-  return <div ref={ref} className="ps-[3px] pt-[3px]">{value.direction === 'row' && fits ? <StepsRow items={value.items} /> : <StepsColumn items={value.items} />}</div>;
+ const value = useBlockProps(blockProps.Steps, props);
+ const [ref, fits] = useStepsFitRow(value?.direction === 'row' ? value.items.length : 0);
+ if (!value) return null;
+ return <div ref={ref} className="ps-[3px] pt-[3px]">{value.direction === 'row' && fits ? <StepsRow items={value.items} /> : <StepsColumn items={value.items} />}</div>;
 }
 
 type StepItems = z.infer<typeof blockProps.Steps>['items'];
 
 function StepText({ item }: { item: StepItems[number] }) {
-  return (
-    <>
-      <div className={cn('font-medium', item.status ? stepTitleTone[item.status] : '')}>{item.title}</div>
-      <Markdown source={item.markdown} className="typography-meta text-muted-foreground" />
-    </>
-  );
+ return (
+  <>
+   <div className={cn('font-medium', item.status ? stepTitleTone[item.status] : '')}>{item.title}</div>
+   <Markdown source={item.markdown} className="typography-meta text-muted-foreground" />
+  </>
+ );
 }
 
 function StepsRow({ items }: { items: StepItems }) {
@@ -588,40 +580,40 @@ const seriesOf = (nodes: BlockValue[]): Series[] => nodes.flatMap((node) => {
 });
 
 type SeriesFocus = {
-  focused: number | null;
-  picked: number | null;
-  hover: (index: number | null) => void;
-  rest: (index: number | null) => void;
-  toggle: (index: number) => void;
+ focused: number | null;
+ picked: number | null;
+ hover: (index: number | null) => void;
+ rest: (index: number | null) => void;
+ toggle: (index: number) => void;
 };
 
 const LINE_FOCUS_DELAY_MS = 200;
 const LINE_UNFOCUS_DELAY_MS = 120;
 
 function useSeriesFocus(count: number): SeriesFocus {
-  const [hovered, setHovered] = React.useState<number | null>(null);
-  const [picked, setPicked] = React.useState<number | null>(null);
-  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cancel = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-  };
-  React.useEffect(() => cancel, []);
-  const inRange = (index: number | null) => (index !== null && index < count ? index : null);
-  return {
-    focused: inRange(hovered) ?? inRange(picked),
-    picked: inRange(picked),
-    hover: (index) => {
-      cancel();
-      setHovered(index);
-    },
-    rest: (index) => {
-      cancel();
-      if (index === hovered) return;
-      timer.current = setTimeout(() => setHovered(index), index === null ? LINE_UNFOCUS_DELAY_MS : LINE_FOCUS_DELAY_MS);
-    },
-    toggle: (index) => setPicked((current) => (current === index ? null : index)),
-  };
+ const [hovered, setHovered] = React.useState<number | null>(null);
+ const [picked, setPicked] = React.useState<number | null>(null);
+ const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+ const cancel = () => {
+  if (timer.current) clearTimeout(timer.current);
+  timer.current = null;
+ };
+ React.useEffect(() => cancel, []);
+ const inRange = (index: number | null) => (index !== null && index < count ? index : null);
+ return {
+  focused: inRange(hovered) ?? inRange(picked),
+  picked: inRange(picked),
+  hover: (index) => {
+   cancel();
+   setHovered(index);
+  },
+  rest: (index) => {
+   cancel();
+   if (index === hovered) return;
+   timer.current = setTimeout(() => setHovered(index), index === null ? LINE_UNFOCUS_DELAY_MS : LINE_FOCUS_DELAY_MS);
+  },
+  toggle: (index) => setPicked((current) => (current === index ? null : index)),
+ };
 }
 
 function ChartHeader({ series, focus }: { series: Series[]; focus?: SeriesFocus }) {
@@ -667,9 +659,9 @@ function ChartFrame({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function HeadlineUnit({ unit, leading = false }: { unit?: string; leading?: boolean }) {
-  if (!unit || unitLeads(unit) !== leading) return null;
-  if (leading) return unit;
-  return <span className="typography-meta font-normal text-muted-foreground">{unitSuffix(unit)}</span>;
+ if (!unit || unitLeads(unit) !== leading) return null;
+ if (leading) return unit;
+ return <span className="typography-meta font-normal text-muted-foreground">{unitSuffix(unit)}</span>;
 }
 
 const formatShare = (share: number) => (share > 0 && share < 0.005 ? '<1%' : `${Math.round(share * 100)}%`);
@@ -1164,48 +1156,48 @@ function Input({ props }: NodeProps) {
 }
 
 function DateInput({ props }: NodeProps) {
-  const value = useBlockProps(blockProps.DateInput, props);
-  const form = React.useContext(FormContext);
-  const { t } = useI18n();
-  const { use24Hour } = useCalendarPreferences();
-  const current = value ? form.values[value.name] : undefined;
-  const text = Array.isArray(current) ? '' : current ?? '';
-  const date = text.slice(0, 10);
-  const [pendingTime, setPendingTime] = React.useState(DEFAULT_TIME);
-  if (!value) return null;
-  const time = text.slice(11, 16) || pendingTime;
-  const set = (nextDate: string, nextTime: string) => {
-    if (!form.disabled) form.setValue(value.name, value.time ? `${nextDate}T${nextTime}` : nextDate);
-  };
-  return (
-    <div className="flex flex-col gap-1">
-      {value.label && <span className="typography-meta font-medium text-foreground">{value.label}</span>}
-      <fieldset disabled={form.disabled} className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
-        <DatePicker
-          value={date}
-          onChange={(nextDate) => set(nextDate, time)}
-          placeholder={t('sessions.scheduledTasks.editor.date.placeholder')}
-          ariaLabel={value.label || value.name}
-          disabled={form.disabled}
-        />
-        {value.time && (
-          <TimePill
-            value={time}
-            use24Hour={use24Hour}
-            hourAriaLabel={t('sessions.scheduledTasks.editor.time.hourAria')}
-            minuteAriaLabel={t('sessions.scheduledTasks.editor.time.minuteAria')}
-            periodAriaLabel={t('sessions.scheduledTasks.editor.time.periodAria')}
-            amLabel={t('sessions.scheduledTasks.editor.time.period.am')}
-            pmLabel={t('sessions.scheduledTasks.editor.time.period.pm')}
-            onChange={(nextTime) => {
-              setPendingTime(nextTime);
-              if (date) set(date, nextTime);
-            }}
-          />
-        )}
-      </fieldset>
-    </div>
-  );
+ const value = useBlockProps(blockProps.DateInput, props);
+ const form = React.useContext(FormContext);
+ const { t } = useI18n();
+ const { use24Hour } = useCalendarPreferences();
+ const current = value ? form.values[value.name] : undefined;
+ const text = Array.isArray(current) ? '' : current ?? '';
+ const date = text.slice(0, 10);
+ const [pendingTime, setPendingTime] = React.useState(DEFAULT_TIME);
+ if (!value) return null;
+ const time = text.slice(11, 16) || pendingTime;
+ const set = (nextDate: string, nextTime: string) => {
+  if (!form.disabled) form.setValue(value.name, value.time ? `${nextDate}T${nextTime}` : nextDate);
+ };
+ return (
+  <div className="flex flex-col gap-1">
+   {value.label && <span className="typography-meta font-medium text-foreground">{value.label}</span>}
+   <fieldset disabled={form.disabled} className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
+    <DatePicker
+     value={date}
+     onChange={(nextDate) => set(nextDate, time)}
+     placeholder={t('sessions.scheduledTasks.editor.date.placeholder')}
+     ariaLabel={value.label || value.name}
+     disabled={form.disabled}
+    />
+    {value.time && (
+     <TimePill
+      value={time}
+      use24Hour={use24Hour}
+      hourAriaLabel={t('sessions.scheduledTasks.editor.time.hourAria')}
+      minuteAriaLabel={t('sessions.scheduledTasks.editor.time.minuteAria')}
+      periodAriaLabel={t('sessions.scheduledTasks.editor.time.periodAria')}
+      amLabel={t('sessions.scheduledTasks.editor.time.period.am')}
+      pmLabel={t('sessions.scheduledTasks.editor.time.period.pm')}
+      onChange={(nextTime) => {
+       setPendingTime(nextTime);
+       if (date) set(date, nextTime);
+      }}
+     />
+    )}
+   </fieldset>
+  </div>
+ );
 }
 
 const SLIDER_CLASS = 'h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--interactive-border)] disabled:cursor-not-allowed disabled:opacity-50 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[var(--primary-base)] [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-[var(--primary-base)]';
@@ -1266,26 +1258,26 @@ function Details({ props }: NodeProps) {
 }
 
 function Button({ props }: NodeProps) {
-  const value = useBlockProps(blockProps.Button, props);
-  const form = React.useContext(FormContext);
-  const cardTitle = React.useContext(CardTitleContext);
-  if (!value) return null;
-  const decision = form.folds ? decisionOf(form.titles, cardTitle, value.value) : value.value ?? '';
-  const chosen = form.chosen.get(decision) === value.label;
-  const recommended = value.variant === 'primary' && !form.chosen.has(decision);
-  return (
-    <UiButton
-      type="button"
-      variant={chosen || recommended ? 'default' : 'outline'}
-      className="w-fit"
-      aria-pressed={chosen}
-      disabled={form.disabled}
-      onClick={() => form.press(value.label, form.folds ? decision : value.value)}
-    >
-      {chosen && <Icon name="check" className="size-3.5" />}
-      {value.label}
-    </UiButton>
-  );
+ const value = useBlockProps(blockProps.Button, props);
+ const form = React.useContext(FormContext);
+ const cardTitle = React.useContext(CardTitleContext);
+ if (!value) return null;
+ const decision = form.folds ? decisionOf(form.titles, cardTitle, value.value) : value.value ?? '';
+ const chosen = form.chosen.get(decision) === value.label;
+ const recommended = value.variant === 'primary' && !form.chosen.has(decision);
+ return (
+  <UiButton
+   type="button"
+   variant={chosen || recommended ? 'default' : 'outline'}
+   className="w-fit"
+   aria-pressed={chosen}
+   disabled={form.disabled}
+   onClick={() => form.press(value.label, form.folds ? decision : value.value)}
+  >
+   {chosen && <Icon name="check" className="size-3.5" />}
+   {value.label}
+  </UiButton>
+ );
 }
 
 const renderers = {
@@ -1379,14 +1371,14 @@ function addKitStyles() {
 }
 
 export function UiBlock({ source, complete, host = noHost, onNotDrawn, actions, draft, theme, isImageExport = false }: {
-  source: string;
-  complete: boolean;
-  host?: UiBlockHost;
-  draft?: ReplyDraftStorage;
-  actions?: React.ReactNode;
-  onNotDrawn?: (errors: string[]) => void;
-  theme?: Theme;
-  isImageExport?: boolean;
+ source: string;
+ complete: boolean;
+ host?: UiBlockHost;
+ draft?: ReplyDraftStorage;
+ actions?: React.ReactNode;
+ onNotDrawn?: (errors: string[]) => void;
+ theme?: Theme;
+ isImageExport?: boolean;
 }) {
  const { t } = useI18n();
  const themeContext = useOptionalThemeSystem();

@@ -42,7 +42,7 @@ import { useSessionMarkdownExport } from '@/components/session/sidebar/sessions/
 import { HeaderContextUsage } from './HeaderContextUsage';
 import { HeaderProjectControls } from './HeaderProjectControls';
 import { HeaderTerminalAction } from './HeaderTerminalAction';
-import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, startDesktopWindowDrag } from '@/lib/desktop';
+import { canUseElectronDesktopIPC, getDesktopMacosMajorVersion, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, startDesktopWindowDrag } from '@/lib/desktop';
 import { Icon } from "@/components/icon/Icon";
 import { getInlineStartSide, useI18n } from '@/lib/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -147,8 +147,8 @@ export const Header: React.FC = () => {
       return null;
     }
 
-    const injected = (window as unknown as { __OHPICHAMBER_MACOS_MAJOR__?: unknown }).__OHPICHAMBER_MACOS_MAJOR__;
-    if (typeof injected === 'number' && Number.isFinite(injected) && injected > 0) {
+    const injected = getDesktopMacosMajorVersion();
+    if (injected > 0) {
       return injected;
     }
 

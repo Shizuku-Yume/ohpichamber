@@ -1,7 +1,5 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { z } from 'zod';
-
 import {
   GUEST_PROVIDER_LOGO_BYTES_MAX, hasGuestPage, requestedGuestCapabilities, resolveAttachEntry, resolveAttachMode, resolvePageEntry, resolvePageMobile, resolveStatusSectionEntry, resolveStatusSectionSource, toPublicNotifications,
   toPublicQuota, toPublicTracker, toPublicService, toPublicSessionEvents, toPublicSourceControl, toPublicIntegration, toPublicWaits, hostMeetsOhPiChamberEngine, ohPiChamberEngineMinimum
@@ -13,16 +11,10 @@ import { effectiveGrants, guestGrantScope } from './grant-scope.js';
 import { ensureGuestStorageIds, onExtensionStoreWrite, readExtensionStore } from './persist.js';
 import { buildPublicSocketBindings } from './sockets.js';
 import { isReservedBuiltInId, readBuiltInRegistry } from './builtins.js';
-import { resolveOpenCodePluginFolder } from './opencode-plugin.js';
 import { toPublicLinks } from './links.js';
 import type { AttachMode, GuestCapability } from 'ohpichamber-sdk';
 import type { GuestPackage, GuestRecord } from './contracts.js';
 import { hasErrorMessage, isString } from '../shared/guards.js';
-
-const rawPluginManifestSchema = z.object({
-  ohpichamber: z.object({ contributes: z.object({ opencodePlugin: z.string().optional() }).optional() }).optional(),
-  contributes: z.object({ opencodePlugin: z.string().optional() }).optional(),
-});
 
 export interface PublicGuest {
   id: string;
@@ -63,7 +55,7 @@ export interface PublicGuest {
   toolLinkSettings?: Record<string, string>;
   providerLogos?: NonNullable<GuestPackage['providerLogos']>;
   capabilities: {
-    requested: Array<GuestCapability | 'opencodePlugin'>;
+    requested: GuestCapability[];
     granted: GuestCapability[];
   };
   storageId?: unknown;
@@ -78,7 +70,6 @@ export interface PublicGuest {
   instructions?: true;
   marks?: true;
   skills?: true;
-  opencodePlugin?: true;
   mentions?: { label: string };
   links?: ReturnType<typeof toPublicLinks>;
   needsConfiguration?: string;
@@ -454,21 +445,6 @@ export const inspectGuestPackage = async (packageRoot: string, { ohpichamberVers
     }
     guest.skills = parsed.manifest.contributes.skills;
   }
-  let rawPlugin: string | undefined;
-  try {
-    const parsedRaw = rawPluginManifestSchema.safeParse(JSON.parse(raw));
-    if (parsedRaw.success) {
-      rawPlugin = parsedRaw.data.ohpichamber?.contributes?.opencodePlugin ?? parsedRaw.data.contributes?.opencodePlugin;
-    }
-  } catch {
-    rawPlugin = undefined;
-  }
-  if (rawPlugin) {
-    if (!await resolveOpenCodePluginFolder(fs, packageRoot, rawPlugin)) {
-      return { ok: false, code: 'invalid-opencode-plugin' };
-    }
-    guest.opencodePlugin = rawPlugin;
-  }
   return { ok: true, guest };
 };
 
@@ -629,12 +605,6 @@ export const toPublicGuest = (guest: GuestRecord, toolLinkSettings: Record<strin
   }
   if (guest.skills) {
     row.skills = true;
-  }
-  if (guest.opencodePlugin) {
-    row.opencodePlugin = true;
-    if (!row.capabilities.requested.includes('opencodePlugin')) {
-      row.capabilities.requested.push('opencodePlugin');
-    }
   }
   if (guest.mentions) {
     row.mentions = { label: guest.mentions.label };

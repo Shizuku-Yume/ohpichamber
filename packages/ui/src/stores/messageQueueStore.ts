@@ -18,6 +18,7 @@ import type { AttachedFile } from './types/sessionTypes';
 import { contextPartMetadataSchema } from '@/lib/messages/contextParts';
 import { updateDesktopSettings } from '@/lib/persistence';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
+import { HostRequestError, readHostError } from '@/lib/hostProblem';
 import { runtimeFetch, type RuntimeFetchOptions } from '@/lib/runtime-fetch';
 import { normalizePath } from '@/lib/pathNormalization';
 import { getQueuedMessagePreview } from '@/lib/messages/queuedMessagePreview';
@@ -361,20 +362,10 @@ type QueueRequestBody =
     | QueueDeleteRequest
     | QueueTakeRequest
     | { held: boolean; ttlMs?: number };
-class MessageQueueRequestError extends Error {
-    readonly status: number;
-    constructor(status: number) {
-        super(`Message queue request failed (${status})`);
-        this.name = 'MessageQueueRequestError';
-        this.status = status;
-    }
-}
 
 const requestJson = async <T,>(schema: z.ZodType<T>, path: string, init?: RuntimeFetchOptions): Promise<T> => {
     const response = await runtimeFetch(path, init);
-    if (!response.ok) {
-        throw new MessageQueueRequestError(response.status);
-    }
+    if (!response.ok) throw await readHostError(response);
     const parsed = schema.safeParse(await response.json());
     if (!parsed.success) throw new Error('Invalid message queue response');
     return parsed.data;
@@ -861,7 +852,7 @@ export const useMessageQueueStore = create<MessageQueueStore>()(
                                 toOwner(target, jsonInit('POST', { expectedRevision, queueItemId: messageId })),
                             );
                         } catch (error) {
-                            const status = error instanceof MessageQueueRequestError ? error.status : undefined;
+                            const status = error instanceof HostRequestError ? error.status : undefined;
                             if (status === 409) {
                                 await refreshSession(target);
                                 return { status: 'refused' } satisfies TakeQueuedItemResult;
@@ -998,7 +989,7 @@ export const useMessageQueueStore = create<MessageQueueStore>()(
 
                     setServerHold: async (sessionId, directory, held) => {
                         const response = await runtimeFetch(`${sessionPath(sessionId)}/hold`, { ...jsonInit('PUT', { held }), directory });
-                        if (!response.ok) throw new Error(`Message queue hold request failed (${response.status})`);
+                        if (!response.ok) throw await readHostError(response);
                     },
 
                     resetForRuntimeSwitch: (previousRuntimeKey) => {

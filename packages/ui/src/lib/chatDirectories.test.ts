@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { hostFilesystem } from '@/lib/host-filesystem';
+import { HostRequestError } from '@/lib/hostProblem';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { captureChatDirectoryCleanup, createChatDirectory, deleteChatDirectory, ensureChatsRootDirectory, getChatsRoot, getChatsRootFromDirectory, isChatDirectoryForHome, isChatDirectoryPath, subscribeChatsRoot, warmChatsRootDirectory } from './chatDirectories';
 import { getRuntimeKey } from './runtime-switch';
@@ -78,7 +79,24 @@ describe('server-owned chat directories', () => {
     request.mockResolvedValue(new Response('', { status: 404 }));
     await deleteChatDirectory('/srv/chats/day/session-a');
     request.mockResolvedValue(new Response('', { status: 500 }));
-    await expect(deleteChatDirectory('/srv/chats/day/session-b')).rejects.toThrow('Failed to delete chat directory (500)');
+    await expect(deleteChatDirectory('/srv/chats/day/session-b')).rejects.toThrow();
+  });
+
+  test('reads the Host problem detail into the deletion failure', async () => {
+    const problem = {
+      type: 'urn:ohpichamber:problem:INTERNAL_ERROR',
+      title: 'Host operation failed',
+      status: 500,
+      detail: 'Failed to delete path.',
+      code: 'INTERNAL_ERROR',
+      retryable: true,
+    };
+    request.mockResolvedValue(new Response(JSON.stringify(problem), { status: 500, headers: { 'content-type': 'application/problem+json' } }));
+    const failure: unknown = await deleteChatDirectory('/srv/chats/day/session-b').catch((cause: unknown) => cause);
+    expect(failure).toBeInstanceOf(HostRequestError);
+    if (!(failure instanceof HostRequestError)) return;
+    expect(failure.message).toBe('Failed to delete path.');
+    expect(failure.status).toBe(500);
   });
 
   test('does not adopt or delete a distinct case-variant project beside a server-owned root', async () => {

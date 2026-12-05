@@ -18,7 +18,7 @@
 
 ## Invariants
 
-- Each injected global is declared exactly once. Reads of the `__OHPICHAMBER_*` desktop bridge, platform, and Electron globals go through the `lib/desktop.ts` accessors rather than casting `window`; the remaining `window as typeof window & { ... }` sites cover other injected globals (Capacitor, widget snapshot hooks, and similar) and are outside this contract.
+- Each injected global is declared exactly once. Reads of the `__OHPICHAMBER_*` desktop bridge, platform, and Electron globals go through the `lib/desktop.ts` accessors rather than casting `window`; `window.Capacitor` reads go through the shared declaration in `window-globals-core.d.ts` directly, and the remaining `window as typeof window & { ... }` sites cover globals outside this contract (widget snapshot hooks and similar).
 - `window-globals-core.d.ts` stays free of `import()` type references so it adds no type-graph edges; globals whose types come from owning modules live in `window-globals.d.ts`, and a module inside the settings/i18n type graph must not depend on that file's augmentations being visible, because composite project references do not guarantee it.
 - `lib/i18n/runtime.ts` is consumed directly by Electron `.mjs` scripts whose compilation has no `@/` path mapping and none of the ui type declarations, so it keeps its own `declare global` for `__OHPICHAMBER_HOST_LANGUAGE__` and must not import `@/`-aliased modules; anything it needs from the ui tree has to resolve through extension-explicit relative imports that are themselves free of aliased imports.
 
@@ -105,6 +105,7 @@ Imports retry once by default. Browser failures reload once per error signature 
 - Small-model failures preserve verbatim note text where permitted; source provider overrides composer choice, and short selections skip summarization.
 - Model selection uses catalog IDs; effort uses `named | Default | unset` (explicit `Default` blocks fallback, and any picker change supersedes in-flight sends; missing favorites stay stored). Configured default effort applies only to its configured model; model references keep provider/model/variant spelling and variant IDs.
 - Voice keys migrate server-side only after confirmed write and are removed from browser storage; env/notification credentials stay server-side (UI sees names/set-state only; secret answers route to the session's server).
+- Secret answer/field failures keep their fixed context sentence and append the Host problem detail after it, because a bare problem `detail` can echo a submitted secret value; the card toast shows only the translated fixed sentence, so the detail reaches logs and debugging surfaces without risking the secret on screen.
 - Memory badges compare timestamps per scope so acknowledging one project never clears another, keeping new vs rewritten badges distinct.
 
 ### Files, Git and interaction

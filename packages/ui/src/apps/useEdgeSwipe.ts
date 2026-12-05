@@ -46,8 +46,7 @@ export const useEdgeSwipe = (
     if (!enabled) return;
     const element = ref.current;
     if (!element) return;
-    // SAFETY: Native Capacitor shells inject this bridge; both accesses are optional for web builds.
-    const platform = (window as typeof window & { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
+    const platform = window.Capacitor?.getPlatform?.();
     const edgeZone = platform === 'android' ? ANDROID_EDGE_ZONE : EDGE_ZONE;
     const ownerDocument = element.ownerDocument;
 

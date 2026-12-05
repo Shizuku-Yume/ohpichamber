@@ -1,10 +1,14 @@
-import { describe, expect, mock, spyOn, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 import { canonicalClient } from './canonicalClient';
 
 let fetchMockResult: unknown;
-mock.module('../lib/runtime-fetch', () => ({
-  runtimeFetch: async () => Response.json(fetchMockResult),
-}));
+installFakeRuntimeFetch(async () => Response.json(fetchMockResult));
+
+afterEach(() => {
+  resetFakeRuntimeFetch();
+  installFakeRuntimeFetch(async () => Response.json(fetchMockResult));
+});
 
 describe('canonicalClient image models and generation', () => {
   const workspaceId = 'workspace_123';

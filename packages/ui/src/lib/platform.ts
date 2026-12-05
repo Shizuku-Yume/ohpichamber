@@ -2,7 +2,7 @@ import { isDesktopShell } from '@/lib/desktop';
 
 export const isCapacitorApp = (): boolean => {
  if (typeof window === 'undefined') return false;
- const capacitor = (window as typeof window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+ const capacitor = window.Capacitor;
  return capacitor?.isNativePlatform?.() === true || window.location.protocol === 'capacitor:';
 };
 
@@ -27,7 +27,7 @@ type ClientPlatform = 'ios' | 'android' | 'desktop' | 'web';
 
 export const getClientPlatform = (): ClientPlatform => {
  if (typeof window !== 'undefined') {
-  const capacitor = (window as typeof window & { Capacitor?: { getPlatform?: () => string } }).Capacitor;
+  const capacitor = window.Capacitor;
   const native = capacitor?.getPlatform?.();
   if (native === 'ios' || native === 'android') return native;
  }

@@ -33,7 +33,21 @@ describe('secret Host transport', () => {
     globalThis.fetch = async () => new Response(null, { status: 404 });
     expect(await readSecretRunFields(identity, undefined)).toBeNull();
     globalThis.fetch = async () => Response.json({ error: 'private value' }, { status: 503 });
-    await expect(readSecretRunFields(identity, undefined)).rejects.toThrow('The secret fields could not be read (503)');
+    await expect(readSecretRunFields(identity, undefined)).rejects.toThrow('The secret fields could not be read:');
+  });
+
+  test('a Host problem detail reaches the thrown error for field reads and answers', async () => {
+    const problem = {
+      type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE',
+      title: 'Host operation failed',
+      status: 503,
+      detail: 'Could not read the secret card',
+      code: 'SERVICE_UNAVAILABLE',
+      retryable: true,
+    };
+    globalThis.fetch = async () => Response.json(problem, { status: 503 });
+    await expect(readSecretRunFields(identity, undefined)).rejects.toThrow('Could not read the secret card');
+    await expect(answerSecretRequest({ ...identity, declined: true }, undefined)).rejects.toThrow('Could not read the secret card');
   });
 
   test('malformed responses are errors rather than empty success', async () => {
@@ -62,6 +76,6 @@ describe('secret Host transport', () => {
 
   test('answer failures never echo the server response or submitted value', async () => {
     globalThis.fetch = async () => Response.json({ error: 'private-submitted-value' }, { status: 409 });
-    await expect(answerSecretRequest({ ...identity, values: { TOKEN: 'private-submitted-value' }, remember: [] }, undefined)).rejects.toThrow('The secrets were not sent (409)');
+    await expect(answerSecretRequest({ ...identity, values: { TOKEN: 'private-submitted-value' }, remember: [] }, undefined)).rejects.toThrow('The secrets were not sent:');
   });
 });

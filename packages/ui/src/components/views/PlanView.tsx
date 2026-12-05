@@ -4,6 +4,7 @@ import { KnowledgePinToggle } from '@/components/session/project-context/Knowled
 import { toast } from '@/components/ui/toast';
 import { PlanTodos } from '@/components/session/project-context/PlanTodos';
 import React from 'react';
+import { throwHostError } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { CodeMirrorEditor } from '@/components/ui/CodeMirrorEditor';
 import { PreviewToggleButton } from './PreviewToggleButton';
@@ -447,9 +448,7 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ path: target.filePath, content: text }),
       });
-      if (!response.ok) {
-        throw new Error(`Failed to write plan file (${response.status})`);
-      }
+      if (!response.ok) await throwHostError(response);
       return;
     }
     const saved = await useProjectContextStore.getState().savePlan(target.projectRef, target.planId, text);
@@ -539,9 +538,7 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
         // Avoid conditional requests (304 + empty body).
         cache: 'no-store',
       });
-      if (!response.ok) {
-        throw new Error(`Failed to read plan file (${response.status})`);
-      }
+      if (!response.ok) await throwHostError(response);
       return response.text();
     };
 

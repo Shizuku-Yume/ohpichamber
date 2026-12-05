@@ -27,16 +27,16 @@ import { registerSessionDirectory } from "./sync-refs"
 import { getImperativeSessionMessageLoader } from "./session-message-loader"
 import { fetchMessagesForSession } from "./session-lifecycle"
 import { retireRekeyedSession } from "./session-action-deps"
-import { registerSessionDirectoryResolver, registerSessionNavigationHooks } from "./session-action-deps"
+import { registerSessionDirectoryResolver, registerSessionSelectionAccess } from "./session-action-deps"
 import { useSessionWorktreeStore, prepareWorktreeTopologyForRuntimeSwitch, restoreWorktreeTopologyForRuntimeSwitch } from "./session-worktree-store"
 import { getAttachedSessionDirectory } from "./session-worktree-contract"
 import { persistLastActiveSession, readLastActiveSession } from "./last-session-cache"
 import { rememberRuntimeLiveStatus } from "./runtime-live-memory"
 import { getViewportSessionMemory, useViewportStore } from "./viewport-store"
 import { useSelectionStore } from "./selection-store"
-import type { SessionUIState, NewSessionDraftState } from "./session-ui-store"
-import { useSessionUIStore } from "./session-ui-store"
-import { cloneDraft, DEFAULT_DRAFT } from "./draft-session"
+import type { SessionUIState } from "./session-ui-state"
+import type { NewSessionDraftState } from "./draft-session-state"
+import { cloneDraft, DEFAULT_DRAFT } from "./draft-session-state"
 
 type SetState = StoreApi<SessionUIState>["setState"]
 type GetState = StoreApi<SessionUIState>["getState"]
@@ -49,12 +49,12 @@ type RuntimeSessionMemory = {
 }
 const runtimeSessionMemory = new Map<string, RuntimeSessionMemory>()
 
-export const runtimeMemoryKey = (value?: string | null): string => {
+const runtimeMemoryKey = (value?: string | null): string => {
   const key = (value ?? getRuntimeKey()).trim()
   return key || "default"
 }
 
-export const writeRuntimeSessionMemory = (key: string, patch: Partial<RuntimeSessionMemory>): void => {
+const writeRuntimeSessionMemory = (key: string, patch: Partial<RuntimeSessionMemory>): void => {
   const current = runtimeSessionMemory.get(key)
   runtimeSessionMemory.set(key, {
     sessionId: current?.sessionId ?? null,
@@ -64,10 +64,7 @@ export const writeRuntimeSessionMemory = (key: string, patch: Partial<RuntimeSes
   })
 }
 
-export const getRememberedSessionDirectory = (sessionId: string): {
-  runtime: string | null
-  persisted: string | null
-} => {
+export const getRememberedSessionDirectory = (sessionId: string) => {
   const key = runtimeMemoryKey()
   const runtimeMemory = runtimeSessionMemory.get(key)
   const persisted = readLastActiveSession(key)
@@ -164,13 +161,11 @@ let admissionNavigationRevision = 0
 
 export const getAdmissionNavigationRevision = (): number => admissionNavigationRevision
 
-export const bumpAdmissionNavigationRevision = (): void => {
+const bumpAdmissionNavigationRevision = (): void => {
   admissionNavigationRevision += 1
 }
 
-const readDirectoryForSession = (sessionId: string): string | null => {
-  const state = useSessionUIStore.getState()
-  const selected = sessionId === state.currentSessionId ? state.currentSessionDirectory : null
+const resolveSessionDirectoryForKernel = (sessionId: string, selected: string | null): string | null => {
   const resolved = resolveSessionDirectory(
     sessionId,
     (sid) => useSessionWorktreeStore.getState().worktreeMetadata.get(sid),
@@ -186,17 +181,7 @@ const readDirectoryForSession = (sessionId: string): string | null => {
 
 export const getDirectoryForSessionImpl = (get: GetState, sessionId: string): string | null => {
   const selected = sessionId === get().currentSessionId ? get().currentSessionDirectory : null
-  const resolved = resolveSessionDirectory(
-    sessionId,
-    (sid) => useSessionWorktreeStore.getState().worktreeMetadata.get(sid),
-    selected,
-  )
-  if (resolved) return resolved
-  const globalStore = useGlobalSessionsStore.getState()
-  const globalSession = [...globalStore.activeSessions, ...globalStore.archivedSessions]
-    .find((session) => session.sessionId === sessionId)
-  if (globalSession) return resolveGlobalSessionDirectory(globalSession)
-  return null
+  return resolveSessionDirectoryForKernel(sessionId, selected)
 }
 
 export const setCurrentSessionImpl = (
@@ -380,9 +365,6 @@ export const rekeySessionImpl = (
   const ownedDirectory = normalizePath(directory ?? get().getDirectoryForSession(previousSessionId))
   const globalStore = useGlobalSessionsStore.getState()
   const previousRow = globalStore.entityById.get(previousSessionId)
-  // The service rekeys a root to a self-rooted session whose branch carries
-  // the pre-branch conversation, so the projection keeps the same owner and
-  // only the identity changes.
   if (previousRow && ownedDirectory) {
     const membership = getMultiRunMembership(previousRow)
     const metadata = membership
@@ -396,9 +378,6 @@ export const rekeySessionImpl = (
   } else if (previousRow) {
     globalStore.removeSessions([previousSessionId])
   }
-  // Retire the pre-branch identity in one pass: its cached loads, child-store
-  // projection and live recovery stream all address an id both authorities
-  // now answer 404 for, so leaving the stream attached makes it retry forever.
   if (ownedDirectory) {
     retireRekeyedSession(previousSessionId, sessionId, [ownedDirectory])
     getImperativeSessionMessageLoader()?.touchSessionCache({ directory: ownedDirectory, sessionId })
@@ -465,28 +444,12 @@ export const getCurrentAgentImpl = (sessionId: string): string | undefined => {
   return useSelectionStore.getState().sessionAgentSelections.get(sessionId) ?? undefined
 }
 
-// Inversion registration: the session-action kernel resolves directories and
-// drives navigation without importing this feature module. Registered at
-// module init; mirrors the registerSyncActionDeps pattern.
-registerSessionDirectoryResolver((sessionId) => readDirectoryForSession(sessionId))
+registerSessionDirectoryResolver((sessionId, selected) => resolveSessionDirectoryForKernel(sessionId, selected ?? null))
 
-registerSessionNavigationHooks({
-  setCurrentSession: (id, directoryHint, transition) => {
-    useSessionUIStore.getState().setCurrentSession(id, directoryHint, transition)
-  },
-  clearSelectionIfCurrent: (sessionId) => {
-    const ui = useSessionUIStore.getState()
-    if (ui.currentSessionId === sessionId) ui.setCurrentSession(null)
-  },
-  markCreated: (sessionId) => {
-    useSessionUIStore.getState().markSessionAsOhPiChamberCreated(sessionId)
-  },
-  setSessionDirectory: (sessionId, directory) => {
-    useSessionUIStore.getState().setSessionDirectory(sessionId, directory)
-  },
-  clearWorktreeMetadata: (sessionId) => {
-    useSessionWorktreeStore.getState().setWorktreeMetadata(sessionId, null)
-  },
-  currentSessionId: () => useSessionUIStore.getState().currentSessionId,
+registerSessionSelectionAccess({
+  activateConfigForDirectory,
+  bumpAdmissionNavigationRevision,
+  runtimeMemoryKey,
+  writeRuntimeSessionMemory,
 })
 

@@ -11,7 +11,7 @@ import { useSelectionStore } from './selection-store';
 import { useSessionUIStore } from './session-ui-store';
 import { useSessionWorktreeStore } from './session-worktree-store';
 import { createSessionWithDraftLifecycle } from './draft-materialize';
-import { cloneDraft } from './draft-session';
+import { cloneDraft } from './draft-session-state';
 import { assertSendRuntime } from './session-send-path';
 import { submitSessionMessage } from './draft-submit';
 

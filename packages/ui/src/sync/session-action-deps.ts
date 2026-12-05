@@ -1,4 +1,5 @@
 import { ConnectionLostError } from './connection-lost-error';
+import type { NewSessionDraftState } from "./draft-session-state"
 
 import { beginAgentStartupWait } from './agent-startup-wait'
 import type { ChildStoreManager } from "./child-store"
@@ -112,7 +113,23 @@ export function getGlobalSessionSnapshot(sessionId: string): CanonicalSession | 
  return useGlobalSessionsStore.getState().entityById.get(sessionId) ?? null
 }
 
-type SessionDirectoryResolver = (sessionId: string) => string | null | undefined
+type SessionDirectoryResolver = (sessionId: string, selected?: string | null) => string | null | undefined
+
+export type SessionUIStoreAccess = {
+ readDraftState(): {
+  currentSessionId: string | null
+  currentSessionDirectory: string | null
+  newSessionDraft: NewSessionDraftState
+ }
+ replaceDraft(nextDraft: NewSessionDraftState): void
+}
+
+export type SessionSelectionAccess = {
+ activateConfigForDirectory(directory: string | null | undefined, options?: { preserveManualModel?: boolean }): Promise<void>
+ bumpAdmissionNavigationRevision(): void
+ runtimeMemoryKey(value?: string | null): string
+ writeRuntimeSessionMemory(key: string, patch: { sessionId?: string | null; directory?: string | null; draft?: NewSessionDraftState }): void
+}
 
 type HolderBox<T> = { current: T | null }
 
@@ -125,6 +142,36 @@ function directoryResolverHolder(): HolderBox<SessionDirectoryResolver> {
 
 export function registerSessionDirectoryResolver(fn: SessionDirectoryResolver): void {
  directoryResolverHolder().current = fn
+}
+
+function uiStoreAccessHolder(): HolderBox<SessionUIStoreAccess> {
+ type Self = typeof uiStoreAccessHolder & { box?: HolderBox<SessionUIStoreAccess> }
+ const self: Self = uiStoreAccessHolder
+ if (!self.box) self.box = { current: null }
+ return self.box
+}
+
+export function registerSessionUIStoreAccess(access: SessionUIStoreAccess): void {
+ uiStoreAccessHolder().current = access
+}
+
+export function sessionUIStoreAccess(): SessionUIStoreAccess | null {
+ return uiStoreAccessHolder().current
+}
+
+function selectionAccessHolder(): HolderBox<SessionSelectionAccess> {
+ type Self = typeof selectionAccessHolder & { box?: HolderBox<SessionSelectionAccess> }
+ const self: Self = selectionAccessHolder
+ if (!self.box) self.box = { current: null }
+ return self.box
+}
+
+export function registerSessionSelectionAccess(access: SessionSelectionAccess): void {
+ selectionAccessHolder().current = access
+}
+
+export function sessionSelectionAccess(): SessionSelectionAccess | null {
+ return selectionAccessHolder().current
 }
 
 export type SessionNavigationHooks = {
@@ -171,9 +218,11 @@ export function dir(deps: SyncActionDeps | null) {
 export function getSessionDirectory(deps: SyncActionDeps | null, sessionId: string): string | undefined {
  const globalSession = getGlobalSessionSnapshot(sessionId)
  const globalDirectory = globalSession ? resolveGlobalSessionDirectory(globalSession) ?? undefined : undefined
+ const uiState = uiStoreAccessHolder().current?.readDraftState()
+ const selected = uiState && sessionId === uiState.currentSessionId ? uiState.currentSessionDirectory : null
  return globalDirectory
   || findSessionDirectoryInChildStores(deps, sessionId)
-  || directoryResolverHolder().current?.(sessionId)
+  || directoryResolverHolder().current?.(sessionId, selected)
   || dir(deps)
 }
 

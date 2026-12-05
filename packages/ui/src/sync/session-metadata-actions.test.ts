@@ -15,6 +15,7 @@ import { SessionMessageLoader, setImperativeSessionMessageLoader } from "./sessi
 import { deferred, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { useSessionUIStore } from "./session-ui-store"
 import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from "./sync-runtime-registry"
+import { clearSessionDeletionTombstonesForTests } from "./session-deletion-tombstones"
 import { patchSessionMetadata, setSessionWorkState, updateSessionTitle, setLinkedIssue, addLinkedIssues } from "./session-metadata-actions"
 import { resetSendReconciliationForTests, setSendReconciliationTestClock } from "./send-reconciliation"
 import type { LinkedIssue } from "@/lib/linkedIssues"
@@ -59,6 +60,7 @@ beforeEach(() => {
       now: () => virtualNow,
     }
   })())
+  clearSessionDeletionTombstonesForTests()
   resetWorkspaceDirectories()
   replaceGlobalSessionStatusById(new Map())
   resetSessionActionFailures()

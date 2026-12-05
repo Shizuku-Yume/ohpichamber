@@ -12,7 +12,7 @@ import { deleteSession, deleteSessions } from './session-lifecycle';
 import { archiveSessions, unarchiveSessions } from './session-archive';
 import { submitSessionMessage } from './draft-submit';
 import type { SendMessageOptions } from './draft-submit';
-import type { NewSessionDraftState } from './draft-session';
+import type { NewSessionDraftState } from './draft-session-state';
 import { useSessionUIStore } from './session-ui-store';
 import { ROOT_SELECTION_AGENT, useSelectionStore } from './selection-store';
 import { deferred } from './session-message-loader-test-fixtures';

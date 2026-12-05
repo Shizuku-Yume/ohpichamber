@@ -6,6 +6,7 @@ import type {
   HostGitContributorDestination,
   HostGitContributorDestinationCandidates,
   HostGitContributorWorktreeProvenance,
+  HostGitWorktreeInfo,
   HostGitMergeInProgress,
   HostGitRebaseInProgress,
   HostGitNetworkErrorCode,
@@ -59,8 +60,6 @@ export type {
 } from '../trackers/types';
 import type { GitWorktreeValidationResult } from './worktree-validation';
 export type { GitWorktreeValidationResult };
-import type { GitWorktreeInfo } from './git-worktree-info';
-export type { GitWorktreeInfo } from './git-worktree-info';
 
 import type { RepositoryReferenceDetail } from './repository-reference-detail';
 import type { SetAssigneesInput, SetIssueStateInput } from '../source-control/mutation-writes';
@@ -817,7 +816,7 @@ export interface GeneratedPullRequestDescription {
 }
 
 interface GitWorktreeAPI {
-  list(directory: string): Promise<GitWorktreeInfo[]>;
+  list(directory: string): Promise<HostGitWorktreeInfo[]>;
   validate?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeValidationResult>;
   bootstrapStatus?(directory: string): Promise<GitWorktreeBootstrapStatus>;
   preview?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeCreateResult>;
@@ -870,7 +869,7 @@ export interface GitAPI {
     directory: string,
     payload: { base: string; head: string; context?: string; zenModel?: string; providerId?: string; modelId?: string }
   ): Promise<GeneratedPullRequestDescription>;
-  listGitWorktrees(directory: string): Promise<GitWorktreeInfo[]>;
+  listGitWorktrees(directory: string): Promise<HostGitWorktreeInfo[]>;
   validateGitWorktree?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeValidationResult>;
   getGitWorktreeBootstrapStatus?(directory: string): Promise<GitWorktreeBootstrapStatus>;
   previewGitWorktree?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeCreateResult>;

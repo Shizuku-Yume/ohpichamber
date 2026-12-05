@@ -5,7 +5,7 @@ import { canonicalClient } from '@/api/canonicalClient';
 import { isSessionDiscoveryFailed, registerWorkspaceDirectory, resetWorkspaceDirectories, resolveWorkspaceDirectory, resolveWorkspaceDisplayPath, splitGlobalSessionsByArchived, subscribeWorkspaceDirectories } from '@/stores/globalSessions';
 import { normalizePath } from '@/lib/pathNormalization';
 import { raiseSessionOrderingBaselines } from '@/sync/session-ordering';
-import { mergeHostSession } from '@/sync/event-reducer';
+import { mergeHostSession, mergeRelistedHostSessions } from '@/sync/event-reducer';
 import { mapWithConcurrency } from '@/lib/concurrency';
 import {
   persistGlobalSessionSnapshot,
@@ -829,7 +829,7 @@ export const useGlobalSessionsStore = create<GlobalSessionsState>((set, get) => 
                   || isSessionDiscoveryFailed(state.entityById.get(session.parentSessionId) ?? session, result.errors))))
             ));
             const { active, archived } = splitGlobalSessionsByArchived([
-              ...incoming.map((session) => mergeHostSession(session, state.entityById.get(session.sessionId))),
+              ...mergeRelistedHostSessions(incoming, state.entityById),
               ...retained,
             ]);
             const reconciled = overlayMutationsSince(state, active, archived, baselineRevision);

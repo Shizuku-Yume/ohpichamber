@@ -33,6 +33,7 @@ import {
  toError,
 } from "./session-action-deps"
 import { cleanupReviewMetadataBeforeDelete, patchSessionMetadata } from "./session-metadata-actions"
+import { tombstoneDeletedSessions } from "./session-deletion-tombstones"
 import { getSyncMessages } from "./sync-refs"
 import { revertAndReportFiles } from "./revert-outcome"
 
@@ -147,6 +148,7 @@ function finalizeConfirmedSessionDeletion(
  expectedRuntimeKey = getRuntimeKey(),
 ): void {
  const deps = actionDeps()
+ tombstoneDeletedSessions([sessionId])
  const snapshots = removeSessionFromLiveStores(deps, sessionId, sessionDirectory)
  removeGlobalSessionStatuses([sessionId])
  for (const store of deps?.childStores.children.values() ?? []) {

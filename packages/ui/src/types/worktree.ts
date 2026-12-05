@@ -1,5 +1,7 @@
+import type { HostGitContributorWorktreeProvenance } from '@ohpichamber/agent-contract';
+
 export interface WorktreeMetadata {
-  provenance?: import('@/lib/api/types').GitContributorWorktreeProvenance;
+  provenance?: HostGitContributorWorktreeProvenance;
 
   source?: 'sdk';
 

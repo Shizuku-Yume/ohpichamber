@@ -5,7 +5,6 @@ import type {
   HostGitCompletedStep,
   HostGitContributorDestination,
   HostGitContributorDestinationCandidates,
-  HostGitContributorWorktreeProvenance,
   HostGitWorktreeInfo,
   HostGitMergeInProgress,
   HostGitRebaseInProgress,
@@ -19,6 +18,23 @@ import type {
   HostGitStatus,
   HostGitTransport,
   HostGitWorktreeBootstrapStatus,
+  HostGitBranchPushStatus,
+  HostGitCommitFileDiff,
+  HostGitCommitResult,
+  HostGitConflictDetails,
+  HostGitStashEntry,
+  HostGitSuccessResult,
+  HostGitSequencerResult,
+  HostGitWorktreeArchive,
+  HostGitWorktreeArchiveDeleteResult,
+  HostGitWorktreeArchiveRestoreResult,
+  HostGitWorktreeCreateResult,
+  HostGitWorktreePinResult,
+  HostGitWorktreeSnapshotResult,
+  HostGitWorktreeTitleResult,
+  HostGitValidateDirectoryResult,
+  HostGitCanonicalWorktreeState,
+  HostGitWorktreePreviewResult,
 } from '@ohpichamber/agent-contract';
 
 export type {
@@ -288,9 +304,7 @@ export type GitRebaseInProgress = HostGitRebaseInProgress;
 export type GitRemoteComparison = HostGitRemoteComparison;
 export type GitStatus = HostGitStatus;
 
-export interface GitUnpushedBranchCounts {
-  counts: Record<string, number>;
-}
+export type GitUnpushedBranchCounts = HostGitBranchPushStatus;
 
 export interface GitDiffResponse {
   diff: string;
@@ -364,32 +378,24 @@ interface GitCommitSummary {
   deletions: number;
 }
 
-export interface GitCommitResult {
-  success: boolean;
-  commit: string;
-  /** Change-Id git appended, and whether a note was written. */
-  changeId?: string;
-  notes?: boolean;
-  branch: string;
-  summary: GitCommitSummary;
-}
+export type GitCommitResult = HostGitCommitResult;
 
 export interface GitPushResult {
   success: boolean;
-  pushed: Array<{
+  pushed?: Array<{
     local: string;
     remote: string;
   }>;
-  repo: string;
-  ref: unknown;
+  repo?: string;
+  ref?: unknown;
 }
 
 export interface GitPullResult {
   success: boolean;
-  summary: GitCommitSummary;
-  files: string[];
-  insertions: number;
-  deletions: number;
+  summary?: GitCommitSummary;
+  files?: string[];
+  insertions?: number;
+  deletions?: number;
   conflict?: boolean;
   conflictFiles?: string[];
 }
@@ -548,12 +554,7 @@ export class GitNetworkOperationRequestError extends Error {
 export type GitNetworkOperationPlan = HostGitNetworkOperationPlan;
 export type GitNetworkOperation = HostGitNetworkOperation;
 
-export interface GitStashEntry {
-  ref: string;
-  message: string;
-  relativeTime: string;
-  hash: string;
-}
+export type GitStashEntry = HostGitStashEntry;
 
 export interface GitRemote {
   name: string;
@@ -561,45 +562,19 @@ export interface GitRemote {
   pushUrl: string;
 }
 
-export interface GitMergeResult {
-  success: boolean;
-  conflict?: boolean;
-  conflictFiles?: string[];
-}
+export type GitMergeResult = HostGitSequencerResult;
 
-export interface CheckoutCommitResponse {
-  success: boolean;
-}
+export type CheckoutCommitResponse = HostGitSuccessResult;
 
-export interface CherryPickResponse {
-  success: boolean;
-  conflict?: boolean;
-  conflictFiles?: string[];
-}
+export type CherryPickResponse = HostGitSequencerResult;
 
-export interface RevertCommitResponse {
-  success: boolean;
-  conflict?: boolean;
-  conflictFiles?: string[];
-}
+export type RevertCommitResponse = HostGitSequencerResult;
 
-export interface ResetToCommitResponse {
-  success: boolean;
-}
+export type ResetToCommitResponse = HostGitSuccessResult;
 
-export interface GitRebaseResult {
-  success: boolean;
-  conflict?: boolean;
-  conflictFiles?: string[];
-}
+export type GitRebaseResult = HostGitSequencerResult;
 
-export interface MergeConflictDetails {
-  statusPorcelain: string;
-  unmergedFiles: string[];
-  diff: string;
-  headInfo: string;
-  operation: 'merge' | 'rebase';
-}
+export type MergeConflictDetails = HostGitConflictDetails;
 
 export interface GitLogEntry {
   hash: string;
@@ -641,24 +616,12 @@ export interface GetGitCommitDiffOptions {
   contextLines?: number;
 }
 
-export interface CommitFileDiffResponse {
-  original: string;
-  modified: string;
-  isBinary: boolean;
-}
+export type CommitFileDiffResponse = HostGitCommitFileDiff;
 
 
-export interface GitWorktreeTitleResult {
-  title: string;
-  branch: string;
-}
+export type GitWorktreeTitleResult = HostGitWorktreeTitleResult;
 
-export interface GitWorktreePinResult {
-  pinned: boolean;
-  branch: string;
-}
-
-export type GitContributorWorktreeProvenance = HostGitContributorWorktreeProvenance;
+export type GitWorktreePinResult = HostGitWorktreePinResult;
 
 export class GitWorktreeRequestError extends Error {
   readonly code: string;
@@ -706,18 +669,8 @@ export interface GitChangeRequestSourceRequest {
   requestedRemoteName: string;
 }
 
-export interface GitWorktreeCreateResult {
-  head: string;
-  name: string;
-  branch: string;
-  path: string;
-  directoryCreated?: true;
-  bootstrapStatus?: GitWorktreeBootstrapStatus;
-  sourceFetchFailed?: true;
-  sourceFetchReason?: 'access';
-  branchBackup?: string;
-  provenance?: GitContributorWorktreeProvenance;
-}
+export type GitWorktreeCreateResult = HostGitWorktreeCreateResult;
+export type GitWorktreePreviewResult = HostGitWorktreePreviewResult;
 
 export type GitCheckoutTrustInspection = HostGitCheckoutTrust;
 
@@ -737,27 +690,9 @@ export interface GitWorktreeSnapshotPayload {
   ref: string;
 }
 
-export interface GitWorktreeSnapshotResult {
-  ref: string;
-  commit: string;
-  head: string;
-}
+export type GitWorktreeSnapshotResult = HostGitWorktreeSnapshotResult;
 
-export interface GitWorktreeArchive {
-  id: string;
-  ref: string;
-  commit: string;
-  head: string;
-  path: string;
-  branch: string;
-  branchExists: boolean;
-  title: string;
-  archivedAt: number;
-  /** The sessions archived with it; the Host derives them, so a client read may omit them. */
-  sessionIds?: string[];
-  /** Host-derived authority; Git metadata does not authorize session mutations. The Host always reports one. */
-  sessionBinding: { status: 'bound' | 'verified-empty' | 'unbound' | 'ref-changed'; phase?: string; revision?: number; recoveryHead?: string };
-}
+export type GitWorktreeArchive = HostGitWorktreeArchive;
 
 export interface ArchiveGitWorktreePayload {
   directory: string;
@@ -768,10 +703,8 @@ export interface ArchiveGitWorktreePayload {
   title?: string;
 }
 
-export interface GitWorktreeArchiveRestoreResult {
-  id: string;
-  conflicts: boolean;
-}
+export type GitWorktreeArchiveRestoreResult = HostGitWorktreeArchiveRestoreResult;
+export type GitWorktreeArchiveDeleteResult = HostGitWorktreeArchiveDeleteResult;
 
 export interface DeleteGitWorktreeArchivePayload {
   id: string;
@@ -819,7 +752,7 @@ interface GitWorktreeAPI {
   list(directory: string): Promise<HostGitWorktreeInfo[]>;
   validate?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeValidationResult>;
   bootstrapStatus?(directory: string): Promise<GitWorktreeBootstrapStatus>;
-  preview?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeCreateResult>;
+  preview?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreePreviewResult>;
   create?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeCreateResult>;
   remove?(directory: string, payload: RemoveGitWorktreePayload): Promise<{ success: boolean }>;
   teardown?(directory: string, payload: TeardownGitWorktreePayload): Promise<{ success: boolean }>;
@@ -872,7 +805,7 @@ export interface GitAPI {
   listGitWorktrees(directory: string): Promise<HostGitWorktreeInfo[]>;
   validateGitWorktree?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeValidationResult>;
   getGitWorktreeBootstrapStatus?(directory: string): Promise<GitWorktreeBootstrapStatus>;
-  previewGitWorktree?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeCreateResult>;
+  previewGitWorktree?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreePreviewResult>;
   createGitWorktree?(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeCreateResult>;
   deleteGitWorktree?(directory: string, payload: RemoveGitWorktreePayload): Promise<{ success: boolean }>;
   teardownGitWorktree?(directory: string, payload: TeardownGitWorktreePayload): Promise<{ success: boolean }>;
@@ -932,23 +865,9 @@ export interface GitAPI {
   stashPop(directory: string): Promise<{ success: boolean }>;
   getConflictDetails(directory: string): Promise<MergeConflictDetails>;
   /** Phase 1: validate that a cwd is inside a worktreeRoot */
-  validateWorktreeDirectory?(directory: string, worktreeRoot: string): Promise<{
-    valid: boolean;
-    insideWorktreeRoot: boolean;
-    resolvedWorktreeRoot: string | null;
-    resolvedCwd: string | null;
-  }>;
+  validateWorktreeDirectory?(directory: string, worktreeRoot: string): Promise<HostGitValidateDirectoryResult>;
 
-  canonicalizeWorktreeState?(directory: string): Promise<{
-    worktreeRoot: string | null;
-    cwd: string | null;
-    branch: string | null;
-    headState: 'branch' | 'detached' | 'unborn';
-    worktreeStatus: 'pending' | 'ready' | 'missing' | 'invalid' | 'not-a-repo';
-    legacy: boolean;
-    degraded: boolean;
-    attentionReason?: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | 'bisect' | null;
-  }>;
+  canonicalizeWorktreeState?(directory: string): Promise<HostGitCanonicalWorktreeState>;
   worktree?: GitWorktreeAPI;
 }
 

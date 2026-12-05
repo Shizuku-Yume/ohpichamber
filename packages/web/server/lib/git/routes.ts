@@ -4,6 +4,7 @@ import {
   HostGitStatusSchema,
   HostGitWorktreeListSchema,
 } from '@ohpichamber/agent-contract';
+import type { HostGitWorktreeArchiveSessionBinding } from '@ohpichamber/agent-contract';
 import { registerGitStatusBatchRoute } from './status-batch.js';
 import { whileReachable } from '../directory-reachability/while-reachable.js';
 import { DIRECTORY_UNREACHABLE } from '../directory-reachability/index.js';
@@ -1473,12 +1474,7 @@ export function registerGitRoutes(app: Application, {
     ['WORKTREE_ARCHIVE_PARTIAL', 409],
     ['WORKTREE_BOOTSTRAP_FAILED', 409],
   ]);
-  interface ArchiveSessionBindingView {
-    status: 'unbound' | 'ref-changed' | 'bound' | 'verified-empty';
-    phase?: string;
-    revision?: number;
-    recoveryHead?: string;
-  }
+  type ArchiveSessionBindingView = HostGitWorktreeArchiveSessionBinding;
   const sendArchiveError = <Cause>(res: Response, error: Cause, fallback: string, directory?: string) => {
     const fields = errorFields(error);
     const status = ARCHIVE_ERROR_STATUS.get(fields?.code)

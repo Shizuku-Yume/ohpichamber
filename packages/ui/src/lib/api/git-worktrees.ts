@@ -1,14 +1,27 @@
 import { z } from 'zod';
 import {
+  HostGitSuccessResultSchema,
+  HostGitWorktreeArchiveDeleteResultSchema,
+  HostGitWorktreeArchiveListSchema,
+  HostGitWorktreeArchiveRestoreResultSchema,
+  HostGitWorktreeArchiveSchema,
   HostGitWorktreeBootstrapStatusSchema,
+  HostGitWorktreeCreateResultSchema,
   HostGitWorktreeListSchema,
+  HostGitWorktreePinResultSchema,
+  HostGitWorktreePreviewResultSchema,
+  HostGitWorktreeSnapshotResultSchema,
+  HostGitWorktreeTitleResultSchema,
+  HostGitWorktreeValidationResultSchema,
   type HostGitWorktreeInfo,
+  type HostGitWorktreePreviewResult,
 } from '@ohpichamber/agent-contract';
 import type {
   ArchiveGitWorktreePayload,
   CreateGitWorktreePayload,
   DeleteGitWorktreeArchivePayload,
   GitWorktreeArchive,
+  GitWorktreeArchiveDeleteResult,
   GitWorktreeArchiveRestoreResult,
   GitWorktreeBootstrapStatus,
   GitWorktreeCreateResult,
@@ -26,6 +39,7 @@ import { getRuntimeUrlResolver } from '../runtime-url';
 import { getRuntimeKey } from '../runtime-switch';
 import { GIT_REPOSITORY_UNREADABLE, GitRepositoryUnreadableError } from '../gitRepositoryUnreadable';
 import { readHostError, throwHostError } from '../hostProblem';
+import { seedGitRepositoryCache } from '../git-status/repository-cache';
 
 const API_BASE = '/api/git';
 
@@ -120,7 +134,7 @@ const flushProjectOverviews = async (batchKey: string): Promise<void> => {
 
   for (const [directory, project] of byDirectory) {
     if (typeof project.isGitRepository === 'boolean') {
-      noteProjectRepositoryState(batch.runtimeKey, directory, project.isGitRepository);
+      seedGitRepositoryCache(batch.runtimeKey, directory, project.isGitRepository);
     }
   }
 
@@ -167,13 +181,6 @@ export const readProjectOverview = (directory: string, field: ProjectOverviewFie
   });
 };
 
-let noteProjectRepositoryState: (runtimeKey: string, directory: string, isGitRepository: boolean) => void = () => undefined;
-
-export const wireProjectOverviewRepositoryCache = (
-  note: (runtimeKey: string, directory: string, isGitRepository: boolean) => void,
-): void => {
-  noteProjectRepositoryState = note;
-};
 
 export async function resolveGitPrimaryRoot(directory: string): Promise<{ root: string }> {
   const overview = await readProjectOverview(directory, 'root');
@@ -195,7 +202,7 @@ export async function validateGitWorktree(directory: string, payload: CreateGitW
 
   if (!response.ok) await throwHostError(response);
 
-  return response.json();
+  return HostGitWorktreeValidationResultSchema.parse(await response.json());
 }
 
 export async function getGitWorktreeBootstrapStatus(directory: string): Promise<GitWorktreeBootstrapStatus> {
@@ -204,7 +211,7 @@ export async function getGitWorktreeBootstrapStatus(directory: string): Promise<
   return HostGitWorktreeBootstrapStatusSchema.parse(await response.json());
 }
 
-export async function previewGitWorktree(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeCreateResult> {
+export async function previewGitWorktree(directory: string, payload: CreateGitWorktreePayload): Promise<HostGitWorktreePreviewResult> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/preview`, directory), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -213,7 +220,7 @@ export async function previewGitWorktree(directory: string, payload: CreateGitWo
 
   if (!response.ok) await throwHostError(response);
 
-  return response.json();
+  return HostGitWorktreePreviewResultSchema.parse(await response.json());
 }
 
 export async function createGitWorktree(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeCreateResult> {
@@ -231,7 +238,7 @@ export async function createGitWorktree(directory: string, payload: CreateGitWor
     );
   }
 
-  return response.json();
+  return HostGitWorktreeCreateResultSchema.parse(await response.json());
 }
 
 export async function deleteGitWorktree(directory: string, payload: RemoveGitWorktreePayload): Promise<{ success: boolean }> {
@@ -243,7 +250,7 @@ export async function deleteGitWorktree(directory: string, payload: RemoveGitWor
 
   if (!response.ok) await throwWorktreeTeardownAwareError(response);
 
-  return response.json();
+  return HostGitSuccessResultSchema.parse(await response.json());
 }
 
 export async function teardownGitWorktree(directory: string, payload: TeardownGitWorktreePayload): Promise<{ success: boolean }> {
@@ -253,15 +260,13 @@ export async function teardownGitWorktree(directory: string, payload: TeardownGi
     body: JSON.stringify(payload),
   });
   if (!response.ok) await throwWorktreeTeardownAwareError(response);
-  return response.json();
+  return HostGitSuccessResultSchema.parse(await response.json());
 }
 
 const throwWorktreeTeardownAwareError = async (response: Response): Promise<never> => {
   const hostError = await readHostError(response);
   throw hostError.reason ? new GitWorktreeRequestError(hostError.reason, hostError.message, response.status) : hostError;
 };
-
-const worktreeTitleResultSchema = z.object({ title: z.string(), branch: z.string() });
 
 export async function setGitWorktreeTitle(directory: string, title: string, by: 'user' | 'agent' = 'user'): Promise<GitWorktreeTitleResult> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/title`, directory), {
@@ -270,13 +275,8 @@ export async function setGitWorktreeTitle(directory: string, title: string, by: 
     body: JSON.stringify({ title, by }),
   });
   if (!response.ok) await throwHostError(response);
-  const body = await response.json().catch(() => null);
-  const parsed = worktreeTitleResultSchema.safeParse(body);
-  if (!parsed.success) throw new Error('Malformed task title response');
-  return parsed.data;
+  return HostGitWorktreeTitleResultSchema.parse(await response.json());
 }
-
-const worktreePinResultSchema = z.object({ pinned: z.boolean(), branch: z.string() });
 
 export async function setGitWorktreePinned(directory: string, pinned: boolean, list: string | null = null): Promise<GitWorktreePinResult> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/pin`, directory), {
@@ -285,31 +285,8 @@ export async function setGitWorktreePinned(directory: string, pinned: boolean, l
     body: JSON.stringify(list ? { pinned, list } : { pinned }),
   });
   if (!response.ok) await throwHostError(response);
-  const body = await response.json().catch(() => null);
-  const parsed = worktreePinResultSchema.safeParse(body);
-  if (!parsed.success) throw new Error('Malformed pin response');
-  return parsed.data;
+  return HostGitWorktreePinResultSchema.parse(await response.json());
 }
-
-const worktreeArchiveSchema = z.object({
-  id: z.string().min(1),
-  ref: z.string().min(1),
-  commit: z.string().min(1),
-  head: z.string(),
-  path: z.string().min(1),
-  branch: z.string(),
-  branchExists: z.boolean(),
-  title: z.string(),
-  archivedAt: z.number(),
-  sessionIds: z.array(z.string()),
-  // The Host derives the session binding and always reports one.
-  sessionBinding: z.object({
-    status: z.enum(['bound', 'verified-empty', 'unbound', 'ref-changed']),
-    phase: z.string().optional(),
-    revision: z.number().optional(),
-    recoveryHead: z.string().optional(),
-  }),
-});
 
 const worktreeArchiveRequest = async <T>(path: string, directory: string, init: RequestInit, schema: z.ZodType<T>): Promise<T> => {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/archives${path}`, directory), {
@@ -324,26 +301,20 @@ const worktreeArchiveRequest = async <T>(path: string, directory: string, init: 
 };
 
 export const archiveGitWorktree = (directory: string, payload: ArchiveGitWorktreePayload): Promise<GitWorktreeArchive> => (
-  worktreeArchiveRequest('', directory, { method: 'POST', body: JSON.stringify(payload) }, worktreeArchiveSchema)
+  worktreeArchiveRequest('', directory, { method: 'POST', body: JSON.stringify(payload) }, HostGitWorktreeArchiveSchema)
 );
 
 export const listGitWorktreeArchives = async (directory: string): Promise<GitWorktreeArchive[]> => (
-  (await worktreeArchiveRequest('', directory, { method: 'GET' }, z.object({ archives: z.array(worktreeArchiveSchema) }))).archives
+  (await worktreeArchiveRequest('', directory, { method: 'GET' }, HostGitWorktreeArchiveListSchema)).archives
 );
 
 export const restoreGitWorktreeArchive = (directory: string, id: string): Promise<GitWorktreeArchiveRestoreResult> => (
-  worktreeArchiveRequest('/restore', directory, { method: 'POST', body: JSON.stringify({ id }) }, z.object({ id: z.string(), conflicts: z.boolean() }))
+  worktreeArchiveRequest('/restore', directory, { method: 'POST', body: JSON.stringify({ id }) }, HostGitWorktreeArchiveRestoreResultSchema)
 );
 
-export const deleteGitWorktreeArchive = (directory: string, payload: DeleteGitWorktreeArchivePayload): Promise<{ id: string; branchDeleted: boolean }> => (
-  worktreeArchiveRequest('', directory, { method: 'DELETE', body: JSON.stringify(payload) }, z.object({ id: z.string(), branchDeleted: z.boolean() }))
+export const deleteGitWorktreeArchive = (directory: string, payload: DeleteGitWorktreeArchivePayload): Promise<GitWorktreeArchiveDeleteResult> => (
+  worktreeArchiveRequest('', directory, { method: 'DELETE', body: JSON.stringify(payload) }, HostGitWorktreeArchiveDeleteResultSchema)
 );
-
-const worktreeSnapshotResultSchema = z.object({
-  ref: z.string(),
-  commit: z.string().min(1),
-  head: z.string().min(1),
-});
 
 export async function snapshotGitWorktree(directory: string, payload: GitWorktreeSnapshotPayload): Promise<GitWorktreeSnapshotResult> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/snapshot`, directory), {
@@ -352,5 +323,5 @@ export async function snapshotGitWorktree(directory: string, payload: GitWorktre
     body: JSON.stringify(payload),
   });
   if (!response.ok) await throwHostError(response);
-  return worktreeSnapshotResultSchema.parse(await response.json());
+  return HostGitWorktreeSnapshotResultSchema.parse(await response.json());
 }

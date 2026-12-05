@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBindingService } from './binding-service.js';
 
 let directory;
@@ -20,6 +20,7 @@ beforeEach(async () => {
   ({ registerGitHubRoutes } = await import('./provider-routes.github.test-support.js'));
 });
 
+const directories = [];
 afterEach(async () => {
   if (previousDataDirectory === undefined) delete process.env.OHPICHAMBER_DATA_DIR;
   else process.env.OHPICHAMBER_DATA_DIR = previousDataDirectory;
@@ -27,6 +28,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   await fs.rm(directory, { recursive: true, force: true });
+  await Promise.all(directories.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
 const makeApp = (options = {}) => {
@@ -1254,6 +1256,7 @@ describe('gh CLI account consent', () => {
 
   it('lists capabilities for a trusted enterprise host', async () => {
     const ghConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-gh-hosts-'));
+    directories.push(ghConfigDir);
     await fs.writeFile(path.join(ghConfigDir, 'hosts.yml'), 'github.example.com:\n  user: ghe-user\n  oauth_token: gho_ghe\n');
     const previousConfigDir = process.env.GH_CONFIG_DIR;
     const previousClientId = process.env.OHPICHAMBER_GITHUB_CLIENT_ID;
@@ -1346,6 +1349,7 @@ describe('gh CLI account consent', () => {
 
   it('lists a trusted enterprise host gh login as an offer row without running gh or asking the host while its switch is off', async () => {
     const ghConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-gh-hosts-'));
+    directories.push(ghConfigDir);
     await fs.writeFile(path.join(ghConfigDir, 'hosts.yml'), 'github.example.com:\n  user: ghe-user\n  oauth_token: gho_ghe\n');
     const previousConfigDir = process.env.GH_CONFIG_DIR;
     process.env.GH_CONFIG_DIR = ghConfigDir;
@@ -1399,6 +1403,7 @@ describe('gh CLI account consent', () => {
 
   it('never runs gh for github.com while its switch is off and keeps the row that turns it back on', async () => {
     const ghConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-gh-hosts-'));
+    directories.push(ghConfigDir);
     const hostsFile = path.join(ghConfigDir, 'hosts.yml');
     await fs.writeFile(hostsFile, 'github.com:\n  user: cli-user\n  oauth_token: gho_cli\n');
     const previous = { GH_CONFIG_DIR: process.env.GH_CONFIG_DIR, GH_TOKEN: process.env.GH_TOKEN, GITHUB_TOKEN: process.env.GITHUB_TOKEN };
@@ -1429,6 +1434,7 @@ describe('gh CLI account consent', () => {
 
   it('keeps an enterprise host switch through a network failure and drops it once gh is rejected', async () => {
     const ghConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-gh-hosts-'));
+    directories.push(ghConfigDir);
     await fs.writeFile(path.join(ghConfigDir, 'hosts.yml'), 'github.example.com:\n  user: ghe-user\n  oauth_token: gho_ghe\n');
     const previousConfigDir = process.env.GH_CONFIG_DIR;
     process.env.GH_CONFIG_DIR = ghConfigDir;
@@ -1458,6 +1464,7 @@ describe('gh CLI account consent', () => {
   // the host on with the real id gh resolves.
   it('activates a host gh login from the placeholder id the card lists', async () => {
     const ghConfigDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-gh-hosts-'));
+    directories.push(ghConfigDir);
     await fs.writeFile(path.join(ghConfigDir, 'hosts.yml'), 'github.example.com:\n  user: ghe-user\n  oauth_token: gho_ghe\n');
     const previousConfigDir = process.env.GH_CONFIG_DIR;
     process.env.GH_CONFIG_DIR = ghConfigDir;
@@ -1493,6 +1500,7 @@ describe('gh CLI account consent', () => {
   // its config or ambient credentials).
   it('does not offer or accept gh for a trusted host with no gh login', async () => {
     const shimDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-gh-ghshim-'));
+    directories.push(shimDir);
     await fs.writeFile(path.join(shimDir, 'gh'), '#!/bin/sh\nexit 1\n');
     await fs.chmod(path.join(shimDir, 'gh'), 0o755);
     const previousHost = process.env.GH_HOST;
@@ -1577,4 +1585,8 @@ describe('POST /api/source-control/github/auth/token (GitHub Enterprise PAT)', (
     expect(fetch).not.toHaveBeenCalled();
     expect(await auth.getGitHubAuthAccounts()).toEqual([]);
   });
+});
+
+afterAll(async () => {
+  await fs.rm(path.join(os.tmpdir(), 'ohpichamber-github-route-tests'), { recursive: true, force: true });
 });

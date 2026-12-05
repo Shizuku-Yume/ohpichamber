@@ -49,8 +49,9 @@ test('rejects shapes the generator cannot render', () => {
   assert.throws(() => parseRelease('---\nversion: 1.2\ndate: 2026-01-31\n---\n', 'f.md'), /is not x\.y\.z/);
 });
 
-test('renders released versions only in canonical group order and preserves historical surface sections in the index', () => {
+test('renders released versions only in canonical group order and preserves historical surface sections in the index', (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'changelog-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   fs.writeFileSync(path.join(directory, '1.2.3.md'), release);
   fs.writeFileSync(path.join(directory, '1.2.4.md'), '---\nversion: 1.2.4\ndate: 2026-02-01\ntitle: Faster\n---\n\n## App\n\n### Improvements\n- Faster.\n');
   fs.writeFileSync(path.join(directory, 'unreleased.md'), '---\ntitle: Pending\n---\n\n## App\n\n### Fixes\n- Pending fix.\n\n## VS Code\n');
@@ -137,8 +138,9 @@ test('empty SDK groups add no heading or JSON field', () => {
   assert.equal(Object.hasOwn(entry.app, 'sdk'), false);
 });
 
-test('loadReleases refuses a file whose name and version disagree, and a release without a title', () => {
+test('loadReleases refuses a file whose name and version disagree, and a release without a title', (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'changelog-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   fs.writeFileSync(path.join(directory, '9.9.9.md'), release);
   assert.throws(() => loadReleases(directory), /does not match the file name 9\.9\.9/);
   fs.unlinkSync(path.join(directory, '9.9.9.md'));
@@ -146,8 +148,9 @@ test('loadReleases refuses a file whose name and version disagree, and a release
   assert.throws(() => loadReleases(directory), /needs a title/);
 });
 
-test('promoteUnreleased dates and titles the release, resets the template, and refuses an empty or untitled release', () => {
+test('promoteUnreleased dates and titles the release, resets the template, and refuses an empty or untitled release', (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'changelog-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   fs.writeFileSync(path.join(directory, 'unreleased.md'), '---\ntitle: Something shipped\n---\n\n## App\n\n### New\n- Something shipped.\n\n## VS Code\n');
   const created = promoteUnreleased(directory, '2.0.0', '2026-03-01');
   assert.equal(path.basename(created), '2.0.0.md');

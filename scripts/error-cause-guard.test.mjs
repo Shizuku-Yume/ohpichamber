@@ -2,12 +2,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 
 import { findTranslationOnlyCatches } from './error-cause-guard.mjs';
 
+const roots = [];
+after(() => {
+  for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+});
+
 const tree = (files) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'error-cause-'));
+  roots.push(root);
   for (const [name, content] of Object.entries(files)) {
     const target = path.join(root, name);
     fs.mkdirSync(path.dirname(target), { recursive: true });

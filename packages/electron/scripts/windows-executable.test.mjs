@@ -2,12 +2,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import { after, test } from 'node:test';
 
 import { readPeArchitecture } from './windows-executable.mjs';
 
+const directories = [];
+after(() => {
+  for (const directory of directories) fs.rmSync(directory, { recursive: true, force: true });
+});
+
+const mkdirectory = () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-pe-test-'));
+  directories.push(directory);
+  return directory;
+};
+
 const writePe = (machine) => {
-  const filePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-pe-test-')), 'ohpichamber.exe');
+  const filePath = path.join(mkdirectory(), 'ohpichamber.exe');
   const header = Buffer.alloc(0x86);
   header.write('MZ', 0, 'latin1');
   header.writeUInt32LE(0x80, 0x3c);
@@ -27,7 +38,7 @@ test('rejects an unsupported PE machine', () => {
 });
 
 test('rejects a file that is not a Windows executable', () => {
-  const filePath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-pe-test-')), 'ohpichamber');
+  const filePath = path.join(mkdirectory(), 'ohpichamber');
   fs.writeFileSync(filePath, Buffer.from([0x7f, 0x45, 0x4c, 0x46]));
   assert.throws(() => readPeArchitecture(filePath), /Expected a Windows executable/);
 });

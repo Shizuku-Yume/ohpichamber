@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMutationExecutor, digestMutationInput } from './mutation-executor.js';
 
@@ -2485,4 +2485,8 @@ describe('legacy GitHub mutations', () => {
     }).expect(410);
     expect(fetch).not.toHaveBeenCalled();
   });
+});
+
+afterAll(async () => {
+  await fs.rm(path.join(os.tmpdir(), 'ohpichamber-github-route-tests'), { recursive: true, force: true });
 });

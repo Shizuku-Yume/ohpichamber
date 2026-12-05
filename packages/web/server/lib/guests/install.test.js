@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +19,12 @@ import {
 import { guestCopiesDir, readExtensionStore } from './persist.js';
 import { guestDataDir, runGuestStorage } from './storage.js';
 
+const directories = [];
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
+});
+
+
 const writeGuest = async (root, id) => {
   await fs.mkdir(path.join(root, 'panel'), { recursive: true });
   await fs.writeFile(path.join(root, 'panel', 'index.html'), '<html></html>');
@@ -37,6 +43,7 @@ const writeGuest = async (root, id) => {
 describe('installGuestFromPath', () => {
   test('installs a folder extension and refuses a second copy', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-ext-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const guestRoot = path.join(dir, 'clone');
     await writeGuest(guestRoot, 'clone-hello');
@@ -121,12 +128,11 @@ describe('installGuestFromPath', () => {
 
     const missing = await uninstallGuest('hello', persistPath);
     expect(missing).toEqual({ ok: false, code: 'not-found' });
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('refuses a panel that has TypeScript but no built script', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-ext-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const guestRoot = path.join(dir, 'source-only');
     await fs.mkdir(path.join(guestRoot, 'panel'), { recursive: true });
@@ -144,11 +150,11 @@ describe('installGuestFromPath', () => {
     }));
     const missing = await installGuestFromPath(guestRoot, persistPath);
     expect(missing).toEqual({ ok: false, code: 'missing-build' });
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('refuses engines.ohpichamber newer than the host', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-ext-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const guestRoot = path.join(dir, 'future');
     await fs.mkdir(path.join(guestRoot, 'panel'), { recursive: true });
@@ -170,12 +176,11 @@ describe('installGuestFromPath', () => {
 
     const allowed = await installGuestFromPath(guestRoot, persistPath, { ohpichamberVersion: '9.9.9' });
     expect(allowed.ok).toBe(true);
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('keeps two instance catalogs apart', async () => {
     const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-ext-'));
+    directories.push(parent);
     const persistA = path.join(parent, 'a', 'extensions.json');
     const persistB = path.join(parent, 'b', 'extensions.json');
     const guestRoot = path.join(parent, 'clone');
@@ -185,12 +190,11 @@ describe('installGuestFromPath', () => {
     expect(installed.ok).toBe(true);
     expect(await listInstalledGuests({ persistPath: persistB })).toEqual([]);
     expect((await listInstalledGuests({ persistPath: persistA })).some((guest) => guest.id === 'clone-hello')).toBe(true);
-
-    await fs.rm(parent, { recursive: true, force: true });
   });
 
   test('installs a zip and deletes the copy on uninstall', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-ext-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const zipPath = path.join(dir, 'panel.zip');
     await fs.writeFile(zipPath, buildStoreZip([
@@ -221,14 +225,13 @@ describe('installGuestFromPath', () => {
     expect(removed).toEqual({ ok: true });
     expect(await fs.stat(copy).then(() => true).catch(() => false)).toBe(false);
     expect(await fs.stat(zipPath).then((stat) => stat.isFile())).toBe(true);
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });
 
 describe('installGuestFromUrl', () => {
   test('refuses a non-https url', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-ext-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     expect(await installGuestFromUrl('http://example.com/panel.git', persistPath)).toEqual({
       ok: false,
@@ -248,13 +251,13 @@ describe('installGuestFromUrl', () => {
       ok: false,
       code: 'invalid-url',
     });
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });
 
 describe('installGuestFromGitSource', () => {
   test('clones a local repo and deletes the copy on uninstall', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-ext-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'extensions.json');
     const repo = path.join(dir, 'repo');
     await writeGuest(repo, 'git-hello');
@@ -287,8 +290,6 @@ describe('installGuestFromGitSource', () => {
     expect(removed).toEqual({ ok: true });
     expect(await fs.stat(copy).then(() => true).catch(() => false)).toBe(false);
     expect(await fs.stat(path.join(repo, 'package.json')).then((stat) => stat.isFile())).toBe(true);
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });
 

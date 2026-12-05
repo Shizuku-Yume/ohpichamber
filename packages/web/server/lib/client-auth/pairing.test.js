@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,8 +6,14 @@ import crypto from 'node:crypto';
 
 import { createClientPairingRuntime } from './pairing.js';
 
+const directories = [];
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
+});
+
 const makeRuntime = async (options = {}) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-pairing-test-'));
+  directories.push(dir);
   const createdClients = [];
   const remoteClientAuthRuntime = options.remoteClientAuthRuntime || {
     createClient: vi.fn(async (input) => {

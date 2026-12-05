@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -17,6 +17,12 @@ import {
   getCachedGuestUpdate,
   updateGuest,
 } from './updates.js';
+
+const directories = [];
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((directory) => fs.rm(directory, { recursive: true, force: true })));
+});
+
 
 const git = (cwd, args) => {
   const result = spawnSync('git', args, {
@@ -138,6 +144,7 @@ describe('parseGitInstallUrl', () => {
 describe('checkGuestUpdate', () => {
   test('reports a newer remote version and stays quiet on the same one', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-upd-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'data', 'extensions.json');
     const { work, bare } = await setupRemote(dir, 'upd-hello');
     await installFrom(bare, persistPath);
@@ -159,12 +166,11 @@ describe('checkGuestUpdate', () => {
     await pushVersion(work, 'upd-hello', '2.0.0-beta.1');
     const pre = await checkGuestUpdate({ guest, origin: guest.gitOrigin });
     expect(pre).toEqual({ available: true, version: '2.0.0-beta.1', requested: [] });
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('follows a pinned tag and never throws on a broken remote', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-upd-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'data', 'extensions.json');
     const { work, bare } = await setupRemote(dir, 'upd-tag');
     git(work, ['tag', 'stable']);
@@ -185,8 +191,6 @@ describe('checkGuestUpdate', () => {
     expect(await checkGuestUpdate({ guest, origin: guest.gitOrigin })).toEqual({ available: false, error: 'fetch-failed' });
     expect(await checkGuestUpdate({ guest, origin: undefined })).toEqual({ available: false, error: 'not-git' });
     expect(await checkGuestUpdate({ guest, origin: { url: bare }, gitBinary: '/nonexistent/git' })).toEqual({ available: false, error: 'fetch-failed' });
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });
 
@@ -212,6 +216,7 @@ const writeLock = async (guest, ageMs) => {
 describe.skipIf(process.platform === 'win32')('checkGuestUpdate overlap and stale locks', () => {
   test('overlapping checks of one install share a single fetch', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-upd-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'data', 'extensions.json');
     const { work, bare } = await setupRemote(dir, 'upd-overlap');
     await installFrom(bare, persistPath);
@@ -232,12 +237,11 @@ describe.skipIf(process.platform === 'win32')('checkGuestUpdate overlap and stal
     // Once settled, the next check fetches again.
     await checkGuestUpdate({ guest, origin: guest.gitOrigin, gitBinary });
     expect((await fs.readFile(calls, 'utf8')).trim().split('\n')).toHaveLength(2);
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('clears a stale shallow.lock and leaves a fresh one alone', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-upd-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'data', 'extensions.json');
     const { work, bare } = await setupRemote(dir, 'upd-lock');
     await installFrom(bare, persistPath);
@@ -251,14 +255,13 @@ describe.skipIf(process.platform === 'win32')('checkGuestUpdate overlap and stal
     await writeLock(guest, 120_000);
     expect(await checkGuestUpdate({ guest, origin: guest.gitOrigin })).toEqual({ available: true, version: '1.1.0', requested: [] });
     await expect(fs.stat(shallowLock(guest))).rejects.toThrow();
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });
 
 describe('checkAllGuestUpdates', () => {
   test('does not cache a failed fetch, so the next check retries', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-upd-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'data', 'extensions.json');
     const { work, bare } = await setupRemote(dir, 'upd-retry');
     await installFrom(bare, persistPath);
@@ -276,12 +279,11 @@ describe('checkAllGuestUpdates', () => {
     // A failed forced check keeps the answer already cached.
     await writeLock(guest, 0);
     expect(await checkAllGuestUpdates({ persistPath, force: true, now: start + 2 })).toEqual({ 'upd-retry': { version: '1.1.0' } });
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('caches per guest for an hour unless forced and feeds the catalog row', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-upd-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'data', 'extensions.json');
     const { work, bare } = await setupRemote(dir, 'upd-cache');
     await installFrom(bare, persistPath);
@@ -301,14 +303,13 @@ describe('checkAllGuestUpdates', () => {
 
     clearGuestUpdateCache(persistPath, 'upd-cache');
     expect(getCachedGuestUpdate(persistPath, 'upd-cache')).toBeNull();
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });
 
 describe('updateGuest', () => {
   test('swaps in the new clone and keeps grants, then reports a new version', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-upd-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'data', 'extensions.json');
     const { work, bare } = await setupRemote(dir, 'upd-swap');
     await installFrom(bare, persistPath);
@@ -342,12 +343,11 @@ describe('updateGuest', () => {
     expect(leftovers).toEqual([]);
     expect((await readExtensionStore(persistPath)).paths).toEqual([before.packageRoot]);
     expect((await readExtensionStore(persistPath)).storageIds['upd-swap']).toBe(store.storageIds['upd-swap']);
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 
   test('a failure before the swap leaves the install untouched', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-upd-'));
+    directories.push(dir);
     const persistPath = path.join(dir, 'data', 'extensions.json');
     const { work, bare } = await setupRemote(dir, 'upd-keep');
     await installFrom(bare, persistPath);
@@ -419,7 +419,5 @@ describe('updateGuest', () => {
     expect(still.packageRoot).toBe(guest.packageRoot);
     expect(await fs.readFile(path.join(guest.packageRoot, 'panel', 'index.html'), 'utf8')).toBe('<html></html>');
     expect((await listInstalledGuests({ persistPath })).map((entry) => entry.id)).toEqual(['upd-keep']);
-
-    await fs.rm(dir, { recursive: true, force: true });
   });
 });

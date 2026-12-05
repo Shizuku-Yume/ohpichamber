@@ -105,9 +105,11 @@ These are independent of the `service.ts` split (network transfer, credentials, 
 - `hydration-source.ts`: `resolveHydrationSource` — falls back to the configured remote URL when transport validation fails but inspection proves no transfer is required.
 - `hydration-results.ts`: Hydration outcome mapping — `hydrationError`/`hydrationFailure` (cancelled/timeout, authorization-required, invalid/too-large, stale binding, transport failure), scoped submodule endpoint resolution (`parseHydrationSubmodules`/`resolveHydrationSubmodule`), and `inspectForHydrationPlan`.
 - `refresh-remote-ref.ts`: `createRemoteRefRefresher` factory behind `refreshRemoteRef` — throttled, deduplicated single-branch fetch (2 min success / 1 min failure cooldown per common git dir + remote + branch, 15 s timeout, 256-entry cooldown cap).
-- `trusted-directories.ts`: `createTrustedDirectoriesConfig` — collects `safe.directory` values into a managed `GIT_CONFIG_GLOBAL` file for network-operation child processes (5 s read deadline, mode-`0600` atomic write, exit-time cleanup), plus the shared `terminateProcessTree` child-cancellation helper.
+- `trusted-directories.ts`: `createTrustedDirectoriesConfig` — collects `safe.directory` values into a managed `GIT_CONFIG_GLOBAL` file for network-operation child processes (5 s read deadline, mode-`0600` atomic write, exit-time cleanup).
 - `repository-roots-routes.ts`: Registration for `GET /api/git/primary-root` and `GET /api/git/toplevel`.
 - `status-batch.ts`: `registerGitStatusBatchRoute` — the streaming `POST /api/git/status/batch` NDJSON implementation (max concurrency 4, per-row `HostGitStatusBatchEntrySchema` validation) and the `StatusBatchDirectoryResult` non-repository shape.
+
+Test-support files (`*.test.js`, `*.fixture.ts`, `*.test-support.ts`) are deliberately unlisted: the map covers product modules only.
 
 ## Invariants
 

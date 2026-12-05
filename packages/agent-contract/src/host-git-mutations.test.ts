@@ -85,6 +85,12 @@ describe('host git mutation response schemas', () => {
       expect(HostGitSequencerResultSchema.parse({ success: false, conflict: true, conflictFiles: ['a.ts'] })).toBeTruthy();
       expect(HostGitSequencerResultSchema.parse({ success: false, conflict: true, conflictFiles: [] })).toBeTruthy();
     });
+    test('accepts parentRecordUnreadable only as the literal true', () => {
+      expect(HostGitSequencerResultSchema.parse({ success: true, conflict: false, parentRecordUnreadable: true }))
+        .toEqual({ success: true, conflict: false, parentRecordUnreadable: true });
+      expect(HostGitSequencerResultSchema.safeParse({ success: true, conflict: false, parentRecordUnreadable: false }).success).toBe(false);
+      expect(HostGitSequencerResultSchema.safeParse({ success: true, conflict: false, parentRecordUnreadable: 'yes' }).success).toBe(false);
+    });
     test('rejects missing conflict, conflictFiles without conflict, and wrong types', () => {
       expect(HostGitSequencerResultSchema.safeParse({ success: true }).success).toBe(false);
       expect(HostGitSequencerResultSchema.safeParse({ success: true, conflict: false, conflictFiles: ['a.ts'] }).success).toBe(false);

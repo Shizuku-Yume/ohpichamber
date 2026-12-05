@@ -1430,6 +1430,7 @@ export const dict: Record<I18nKey, string> = {
   "gitView.toast.rebaseAborted": "リベースを中止しました",
   "gitView.toast.rebaseConflictsDetected": "リベースの競合が検出されました",
   "gitView.toast.rebaseStepCompleted": "リベースのステップが完了しました",
+  "gitView.toast.rebaseParentRecordUnreadable": "リベースは続行されましたが、親ブランチのレコードを読み取れませんでした。ブランチの管理情報が不完全な可能性があります。",
   "gitView.toast.rebasedOntoBranch": "{currentBranch}を{branch}にリベースしました",
   "gitView.toast.refreshRepositoryFailed": "リポジトリの更新に失敗しました",
   "gitView.toast.remoteNameRequired": "リモート名が必要です",

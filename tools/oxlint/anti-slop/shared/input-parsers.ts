@@ -1,6 +1,6 @@
 import type { ESTree } from "@oxlint/plugins";
 
-export type RuntimeFunction = ESTree.ArrowFunctionExpression | ESTree.FunctionDeclaration | ESTree.FunctionExpression;
+export type RuntimeFunction = ESTree.ArrowFunctionExpression | ESTree.Function;
 
 export function isRuntimeFunction(node: ESTree.Node): node is RuntimeFunction {
   return node.type === "ArrowFunctionExpression" || node.type === "FunctionDeclaration" || node.type === "FunctionExpression";

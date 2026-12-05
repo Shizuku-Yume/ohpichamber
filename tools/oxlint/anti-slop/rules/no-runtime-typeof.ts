@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 import { isExportedInputParser, isRuntimeFunction } from "../shared/input-parsers.ts";
+import { readBoundaryOptions } from "../shared/rule-options.ts";
 
 function isInsideBoundary(node: ESTree.Node, filename: string, allowInTypeGuards: boolean, patterns: readonly string[]): boolean {
 	let current: ESTree.Node | null = node.parent;
@@ -40,16 +41,13 @@ export const noRuntimeTypeofRule = defineRule({
 		defaultOptions: [{ allowInTypeGuards: false, allowInParsers: [] }],
 	},
 	createOnce(context) {
+		let allowInTypeGuards = false;
+		let patterns: readonly string[] = [];
 		return {
+			before() {
+				({ allowInTypeGuards, allowInParsers: patterns } = readBoundaryOptions(context.options?.[0]));
+			},
 			UnaryExpression(node) {
-				const option = context.options?.[0];
-				const allowInTypeGuards =
-					typeof option === "object" &&
-					option !== null &&
-					!Array.isArray(option) &&
-					option.allowInTypeGuards === true;
-				const patterns = typeof option === "object" && option !== null && "allowInParsers" in option
-					&& Array.isArray(option.allowInParsers) ? option.allowInParsers : [];
 				if (
 					node.operator === "typeof" &&
 					!isInsideBoundary(node, context.filename, allowInTypeGuards, patterns)

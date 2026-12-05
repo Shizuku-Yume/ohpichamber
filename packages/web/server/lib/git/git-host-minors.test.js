@@ -311,6 +311,87 @@ describe('applyUpstreamConfiguration', () => {
     const status = await getWorktreeBootstrapStatus(created.path);
     expect(status).toMatchObject({ status: 'failed', errorCode: 'UPSTREAM_CONFIGURATION_FAILED' });
   }, 30_000);
+
+  it('fails the bootstrap with UPSTREAM_CONFIGURATION_FAILED when the upstream remote ref is missing', async () => {
+    const { repo } = createRepositoryWithRemote();
+    // No remote publishes `missing`, so `refs/remotes/origin/missing` never
+    // exists locally: the upstream write must fail loudly rather than leave
+    // a ready checkout with silent missing tracking.
+    const created = await createWorktree(repo, {
+      mode: 'new',
+      branchName: 'feature/upstream-missing',
+      worktreeName: 'upstream-missing',
+      setUpstream: true,
+      upstreamRemote: 'origin',
+      upstreamBranch: 'missing',
+    }, { hydrateCheckout: noOpHydration });
+
+    await expect.poll(
+      async () => (await getWorktreeBootstrapStatus(created.path)).status,
+      { timeout: 20_000 },
+    ).not.toBe('pending');
+    const status = await getWorktreeBootstrapStatus(created.path);
+    expect(status).toMatchObject({ status: 'failed', errorCode: 'UPSTREAM_CONFIGURATION_FAILED' });
+    expect(branchConfig(repo, 'feature/upstream-missing', 'remote')).toBe('');
+  }, 30_000);
+
+  it('fails the bootstrap when the upstream ref disappears inside the mutation queue', async () => {
+    const { repo } = createRepositoryWithRemote();
+    // The first show-ref probe still sees the remote-tracking ref. Inside
+    // the queue, the wrapper deletes it before the re-check, so the
+    // disappearance is only discovered at the check-then-act point.
+    const bin = createTempDir('ohpichamber-git-minors-bin-');
+    const probed = path.join(bin, 'probed');
+    const wrapper = path.join(bin, 'vanishing-ref-git');
+    fs.writeFileSync(wrapper, [
+      '#!/bin/sh',
+      'case " $* " in',
+      '  *" show-ref "*)',
+      '    case " $* " in',
+      '      *" refs/remotes/origin/main"*)',
+      `        if [ -f "${probed}" ]; then`,
+      '          case " $* " in',
+      '            *" --verify "*)',
+      `              "${vanillaGit}" -C "${repo}" update-ref -d refs/remotes/origin/main`,
+      '              ;;',
+      '          esac',
+      '        else',
+      `          touch "${probed}"`,
+      '        fi',
+      '        ;;',
+      '    esac',
+      '    ;;',
+      'esac',
+      `exec "${vanillaGit}" "$@"`,
+      '',
+    ].join('\n'), { mode: 0o755 });
+    vi.stubEnv('GIT_BINARY', wrapper);
+
+    const worktreeDir = path.join(root, 'upstream-vanishes-wt');
+    execFileSync(vanillaGit, ['-C', repo, 'worktree', 'add', '-q', '-b', 'feature/upstream-vanishes', worktreeDir], { encoding: 'utf8' });
+
+    await startWorktreeBootstrap({
+      directory: worktreeDir,
+      primaryWorktree: repo,
+      localBranch: 'feature/upstream-vanishes',
+      setUpstream: true,
+      upstreamRemote: 'origin',
+      upstreamBranch: 'main',
+      ensureRemoteName: '',
+      ensureRemoteUrl: '',
+      startCommand: undefined,
+      contributorFork: false,
+      checkoutRemoteName: '',
+      populated: true,
+    });
+
+    await expect.poll(
+      async () => (await getWorktreeBootstrapStatus(worktreeDir)).status,
+      { timeout: 20_000 },
+    ).not.toBe('pending');
+    const status = await getWorktreeBootstrapStatus(worktreeDir);
+    expect(status).toMatchObject({ status: 'failed', errorCode: 'UPSTREAM_CONFIGURATION_FAILED' });
+  }, 30_000);
 });
 
 describe('worktree create command', () => {
@@ -362,5 +443,87 @@ describe('worktree create command', () => {
     ).not.toBe('pending');
     expect(await getWorktreeBootstrapStatus(created.value.path)).toMatchObject({ status: 'ready' });
     expect(git(repo, ['worktree', 'list', '--porcelain'])).toContain('feature/command-created');
+  }, 30_000);
+});
+
+describe('initializeRepository mutation queueing', () => {
+  it('runs git init through the repository mutation queue keyed on the target directory', async () => {
+    const { initializeRepository } = await import('./repository-probe.js');
+    // The queue runner derives its key from one `rev-parse --git-common-dir`
+    // probe before running the task, so a queued init is always preceded by
+    // that probe; unqueued, init would run with no probe at all.
+    const bin = createTempDir('ohpichamber-git-minors-bin-');
+    const probes = path.join(bin, 'probes');
+    const wrapper = path.join(bin, 'init-sentinel-git');
+    fs.writeFileSync(wrapper, [
+      '#!/bin/sh',
+      'case " $* " in',
+      '  *" rev-parse "*" --git-common-dir"*|*"--git-common-dir "*)',
+      `    echo rev-parse >> "${probes}"`,
+      '    ;;',
+      '  *" init"*)',
+      `    echo init >> "${probes}"`,
+      '    ;;',
+      'esac',
+      `exec "${vanillaGit}" "$@"`,
+      '',
+    ].join('\n'), { mode: 0o755 });
+    vi.stubEnv('GIT_BINARY', wrapper);
+
+    const target = path.join(createTempDir(), 'init-target');
+    fs.mkdirSync(target);
+    await initializeRepository(target);
+
+    expect(fs.existsSync(path.join(target, '.git'))).toBe(true);
+    const recorded = fs.existsSync(probes) ? fs.readFileSync(probes, 'utf8').trim().split('\n') : [];
+    expect(recorded).toContain('rev-parse');
+    expect(recorded).toContain('init');
+    expect(recorded.indexOf('rev-parse')).toBeLessThan(recorded.indexOf('init'));
+  }, 30_000);
+
+  it('holds the queue for a directory that already is a repository so init serializes behind in-flight mutations', async () => {
+    const { initializeRepository } = await import('./repository-probe.js');
+    const { repo } = createRepositoryWithRemote();
+
+    let releaseBarrier = () => { };
+    let markBarrierEntered = () => { };
+    const barrierEntered = new Promise((resolve) => { markBarrierEntered = resolve; });
+    const barrier = new Promise((resolve) => { releaseBarrier = resolve; });
+    const barrierHeld = withGitRepositoryMutationQueue(repo, () => {
+      markBarrierEntered();
+      return barrier;
+    });
+    await barrierEntered;
+
+    const bin = createTempDir('ohpichamber-git-minors-bin-');
+    const wrapper = path.join(bin, 'init-count-git');
+    fs.writeFileSync(wrapper, [
+      '#!/bin/sh',
+      'case " $* " in',
+      '  *" init"*)',
+      `    echo init >> "${bin}/inits"`,
+      '    ;;',
+      'esac',
+      `exec "${vanillaGit}" "$@"`,
+      '',
+    ].join('\n'), { mode: 0o755 });
+    vi.stubEnv('GIT_BINARY', wrapper);
+
+    // Re-initializing an existing repository is a valid serialized mutation:
+    // it rewrites `.git` content and therefore must queue behind mutations
+    // already in flight for the same repository.
+    const initPromise = initializeRepository(repo).then(
+      (value) => ({ status: 'fulfilled', value }),
+      (error) => ({ status: 'rejected', error }),
+    );
+
+    const overlappedWhileHeld = await waitForCondition(() => fs.existsSync(`${bin}/inits`), 400);
+    expect(overlappedWhileHeld).toBe(false);
+
+    releaseBarrier();
+    await barrierHeld.catch(() => { });
+    const outcome = await initPromise;
+    expect(outcome.status).toBe('fulfilled');
+    expect(fs.existsSync(`${bin}/inits`)).toBe(true);
   }, 30_000);
 });

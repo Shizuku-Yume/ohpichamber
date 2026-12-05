@@ -221,12 +221,18 @@ const applyUpstreamConfiguration = async (args: UpstreamConfiguration) => {
     return;
   }
 
+  const upstreamMissing = () => {
+    throw Object.assign(
+      new Error(`Worktree upstream configuration failed: refs/remotes/${upstream.remote}/${upstream.branch} is missing`),
+      { code: 'UPSTREAM_CONFIGURATION_FAILED' },
+    );
+  };
   const upstreamRef = await runGitCommand(
     primaryWorktree,
     ['show-ref', '--verify', '--quiet', `refs/remotes/${upstream.remote}/${upstream.branch}`]
   );
   if (!upstreamRef.success) {
-    return;
+    upstreamMissing();
   }
 
   await withGitRepositoryMutationQueue(primaryWorktree, async () => {
@@ -235,7 +241,7 @@ const applyUpstreamConfiguration = async (args: UpstreamConfiguration) => {
       ['show-ref', '--verify', '--quiet', `refs/remotes/${upstream.remote}/${upstream.branch}`]
     );
     if (!stillThere.success) {
-      return;
+      upstreamMissing();
     }
     await runGitCommandOrThrow(
       worktreeDirectory,

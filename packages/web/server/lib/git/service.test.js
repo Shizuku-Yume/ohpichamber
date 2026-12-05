@@ -2901,7 +2901,7 @@ describe('createWorktree', () => {
   }
  });
 
- it('does not auto-track the remote start ref when creating a new branch from it', async () => {
+ it('fails the bootstrap when the requested upstream ref does not exist for a new branch', async () => {
   if (!canRunGit()) return;
 
   const previousXdgDataHome = process.env.OHPICHAMBER_DATA_DIR;
@@ -2924,9 +2924,11 @@ describe('createWorktree', () => {
    expect(created.branch).toBe('ohpichamber/feature');
 
    await expect.poll(
-    () => getWorktreeBootstrapStatus(created.path).then((status) => status.status === 'ready' || status.status === 'failed'),
+    () => getWorktreeBootstrapStatus(created.path).then((status) => status.status),
     { timeout: 20_000 }
-   ).toBe(true);
+   ).toBe('failed');
+
+   expect((await getWorktreeBootstrapStatus(created.path)).errorCode).toBe('UPSTREAM_CONFIGURATION_FAILED');
 
    expect(readBranchConfig(created.path, 'ohpichamber/feature', 'remote')).toBe('');
    expect(readBranchConfig(created.path, 'ohpichamber/feature', 'merge')).toBe('');
@@ -3722,7 +3724,7 @@ exec "$REAL_GIT" "$@"
   });
  }, 30_000);
 
- it('does not write upstream tracking when the upstream ref cannot be fetched', async () => {
+ it('fails the bootstrap instead of reporting ready when the upstream ref cannot be fetched', async () => {
   if (!canRunGit()) return;
 
   await withDataHome(async () => {
@@ -3743,9 +3745,11 @@ exec "$REAL_GIT" "$@"
    });
 
    await expect.poll(
-    () => getWorktreeBootstrapStatus(created.path).then((status) => status.status === 'ready' || status.status === 'failed'),
+    () => getWorktreeBootstrapStatus(created.path).then((status) => status.status),
     { timeout: 20_000 }
-   ).toBe(true);
+   ).toBe('failed');
+
+   expect((await getWorktreeBootstrapStatus(created.path)).errorCode).toBe('UPSTREAM_CONFIGURATION_FAILED');
 
    expect(getBranchTrackingRemote(created.path, 'feature/tracking-wt')).toBe('');
   });

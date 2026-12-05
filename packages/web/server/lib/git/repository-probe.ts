@@ -6,7 +6,7 @@ import { isString } from '../shared/guards.js';
 import { assertLinkedRepositoryReachable, assertPathReachable, assertRepositoryReachable, directoryExists } from './reachable-disk.js';
 import { buildGitEnv, errorField, runGitCommand } from './git-exec.js';
 import { normalizeDirectoryPath } from './mutation-queue.js';
-import { toRepositoryRoot } from './repository-context.js';
+import { toRepositoryRoot, withGitRepositoryMutationQueue } from './repository-context.js';
 import { unsupportedRepositoryRootReason } from './repository-root.js';
 
 import type { GitCommandOptions, GitCommandResult } from './service-contracts.js';
@@ -52,7 +52,7 @@ export async function initializeRepository(directory: string) {
     throw Object.assign(new Error('Git is not initialized at the root of a disk.'), { statusCode: 400 });
   }
   await fsp.stat(directoryPath);
-  const result = await runGitCommand(directoryPath, ['init']);
+  const result = await withGitRepositoryMutationQueue(directoryPath, () => runGitCommand(directoryPath, ['init']));
   if (!result.success) {
     throw Object.assign(new Error(result.message || 'Failed to initialize Git'), { statusCode: 500 });
   }

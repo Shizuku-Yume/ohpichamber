@@ -31,6 +31,7 @@ interface RefreshRemoteRefDeps {
     args: string[],
     options?: { timeoutMs?: number },
   ) => Promise<{ success: boolean }>;
+  withMutationQueue: <Result>(directory: string, task: () => Promise<Result>) => Promise<Result>;
 }
 
 const readCommitOid = async (git: SimpleGit, ref: string) => git
@@ -38,7 +39,7 @@ const readCommitOid = async (git: SimpleGit, ref: string) => git
   .then((value) => String(value || '').trim())
   .catch(() => '');
 
-export function createRemoteRefRefresher({ createRepositoryGitContext, runGitCommand }: RefreshRemoteRefDeps) {
+export function createRemoteRefRefresher({ createRepositoryGitContext, runGitCommand, withMutationQueue }: RefreshRemoteRefDeps) {
   const inFlight = new Map<string, Promise<RefreshRemoteRefResult>>();
   const cooldown = new Map<string, { lastAttemptAt: number; ttlMs: number; oid: string }>();
 
@@ -66,7 +67,7 @@ export function createRemoteRefRefresher({ createRepositoryGitContext, runGitCom
     }
 
     const { git, repoRoot } = await createRepositoryGitContext(directory);
-    const remotes = await git.getRemotes().catch(() => []);
+    const remotes = await git.getRemotes();
     if (!remotes.some((entry) => entry?.name === remoteRef.remote)) {
       return { updated: false, oid: '' };
     }
@@ -96,25 +97,27 @@ export function createRemoteRefRefresher({ createRepositoryGitContext, runGitCom
       let succeeded = false;
       try {
         if (fetchBranch) {
-          succeeded = await fetchBranch(directory, remoteRef);
+          succeeded = await withMutationQueue(repoRoot, () => fetchBranch(directory, remoteRef));
         } else {
           const refspec = `+refs/heads/${remoteRef.branch}:${remoteRef.fullRef}`;
-          const result = await runGitCommand(
-            repoRoot,
-            [
-              'fetch',
-              '--no-tags',
-              '--no-prune',
-              '--no-prune-tags',
-              '--no-recurse-submodules',
-              '--no-write-fetch-head',
-              '--',
-              remoteRef.remote,
-              refspec,
-            ],
-            { timeoutMs: REMOTE_REF_REFRESH_TIMEOUT_MS },
-          );
-          succeeded = result.success;
+          succeeded = await withMutationQueue(repoRoot, async () => {
+            const result = await runGitCommand(
+              repoRoot,
+              [
+                'fetch',
+                '--no-tags',
+                '--no-prune',
+                '--no-prune-tags',
+                '--no-recurse-submodules',
+                '--no-write-fetch-head',
+                '--',
+                remoteRef.remote,
+                refspec,
+              ],
+              { timeoutMs: REMOTE_REF_REFRESH_TIMEOUT_MS },
+            );
+            return result.success;
+          });
         }
       } catch {
         succeeded = false;

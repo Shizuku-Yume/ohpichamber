@@ -20,7 +20,7 @@ const refResolvesToCommit = async (git: SimpleGit, ref: string) => git
   .then((value) => Boolean(String(value || '').trim()))
   .catch(() => false);
 
-export const refreshRemoteRef = createRemoteRefRefresher({ createRepositoryGitContext, runGitCommand });
+export const refreshRemoteRef = createRemoteRefRefresher({ createRepositoryGitContext, runGitCommand, withMutationQueue: withGitRepositoryMutationQueue });
 
 export const fetchRemoteBranchRef = async (primaryWorktree: string, remoteName: string, branchName: string) => {
   const remote = String(remoteName || '').trim();

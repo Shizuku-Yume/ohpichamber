@@ -1351,6 +1351,7 @@ export const dict: Record<I18nKey, string> = {
   "gitView.toast.rebaseAborted": "أُلغيت إعادة التأسيس",
   "gitView.toast.rebaseConflictsDetected": "اكتُشفت تعارضات في إعادة التأسيس",
   "gitView.toast.rebaseStepCompleted": "اكتملت خطوة إعادة التأسيس",
+  "gitView.toast.rebaseParentRecordUnreadable": "استمرت إعادة التأسيس، لكن تعذّرت قراءة سجل الفرع الأصل — قد تكون بيانات تتبّع الفروع غير مكتملة.",
   "gitView.toast.rebasedOntoBranch": "أُعيد تأسيس {currentBranch} على {branch}",
   "gitView.toast.refreshRepositoryFailed": "تعذّر تحديث المستودع",
   "gitView.toast.remoteNameRequired": "اسم المستودع البعيد مطلوب",

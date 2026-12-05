@@ -1419,6 +1419,7 @@ export const dict: Record<I18nKey, string> = {
   "gitView.toast.rebaseAborted": "Перебазування перервано",
   "gitView.toast.rebaseConflictsDetected": "Виявлено конфлікти перебазування",
   "gitView.toast.rebaseStepCompleted": "Етап перебазування завершено",
+  "gitView.toast.rebaseParentRecordUnreadable": "Перебазування продовжено, але не вдалося прочитати запис батьківської гілки — дані відстеження гілок можуть бути неповними.",
   "gitView.toast.rebasedOntoBranch": "Перебазовано {currentBranch} на {branch}",
   "gitView.toast.refreshRepositoryFailed": "Не вдалося оновити сховище",
   "gitView.toast.remoteNameRequired": "Потрібна назва remote",

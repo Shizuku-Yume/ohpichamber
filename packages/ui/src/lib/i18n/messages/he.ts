@@ -1350,6 +1350,7 @@ const part1 = {
   "gitView.toast.rebaseAborted": "ה-rebase בוטל",
   "gitView.toast.rebaseConflictsDetected": "זוהו התנגשויות ב-rebase",
   "gitView.toast.rebaseStepCompleted": "שלב ה-rebase הושלם",
+  "gitView.toast.rebaseParentRecordUnreadable": "ה-rebase המשיך, אך לא ניתן היה לקרוא את רשומת ענף האב — ייתכן שרשומות מעקב הענפים אינן שלמות.",
   "gitView.toast.rebasedOntoBranch": "בוצע rebase ל-{currentBranch} על {branch}",
   "gitView.toast.refreshRepositoryFailed": "רענון המאגר נכשל",
   "gitView.toast.remoteNameRequired": "חובה להזין שם למאגר המרוחק",

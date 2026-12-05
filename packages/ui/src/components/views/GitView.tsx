@@ -2047,7 +2047,11 @@ const GitViewBody: React.FC<GitViewProps> = ({
      toast.error(t('gitView.toast.rebaseConflictsDetected'));
     } else {
      clearConflictState();
-     toast.success(t('gitView.toast.rebaseStepCompleted'));
+     if (result.parentRecordUnreadable) {
+      toast.warning(t('gitView.toast.rebaseParentRecordUnreadable'));
+     } else {
+      toast.success(t('gitView.toast.rebaseStepCompleted'));
+     }
      await refreshStatusAndBranches();
      await refreshLog();
     }

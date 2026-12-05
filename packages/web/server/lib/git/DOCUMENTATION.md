@@ -109,6 +109,8 @@ These are independent of the `service.ts` split (network transfer, credentials, 
 - `repository-roots-routes.ts`: Registration for `GET /api/git/primary-root` and `GET /api/git/toplevel`.
 - `status-batch.ts`: `registerGitStatusBatchRoute` — the streaming `POST /api/git/status/batch` NDJSON implementation (max concurrency 4, per-row `HostGitStatusBatchEntrySchema` validation) and the `StatusBatchDirectoryResult` non-repository shape.
 
+Test-support files (`*.test.js`, `*.fixture.ts`, `*.test-support.ts`) are deliberately unlisted: the map covers product modules only.
+
 ## Invariants
 
 - Source TypeScript keeps `.js` import specifiers. The three process-launched Git helper bootstraps (`ssh-wrapper.js`, `credential-helper.js`, `repository-credential-helper.js`) remain plain JavaScript files with only Node builtin static imports; they register the source resolver before loading their sibling `*-runtime.js` modules, and Electron unpacks both halves into `app.asar.unpacked`.

@@ -661,8 +661,7 @@ export class SessionMessageLoader {
       if (page.nextCursor !== null && (page.nextCursor === cursor || page.messages.length === 0)) throw new Error("Session history pagination made no progress")
       const current = store.getState()
       const deletedRevision = current.sessionDeletedRevision?.[target.sessionId]
-      if (isSessionDeletionTombstoned(target.sessionId) || (deletedRevision !== undefined && (deletedRevision > requestedRevision
-        || (deletedRevision >= requestedRevision && !isArchivedSession(target.sessionId))))) {
+      if (isSessionDeletionTombstoned(target.sessionId) || (deletedRevision !== undefined && (deletedRevision > requestedRevision || (deletedRevision >= requestedRevision && !isArchivedSession(target.sessionId))))) {
         this.patchEntry(entry, { status: "idle", loadingKind: null, resolved: false })
         return
       }

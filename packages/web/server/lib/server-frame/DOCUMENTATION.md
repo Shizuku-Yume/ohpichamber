@@ -120,6 +120,10 @@ mapping layer.
 - `startup-pipeline-runtime.ts` binds the listener and publishes `activePort` (`tunnelRuntimeContext.setActivePort`) before calling `onListenerReady` and `startAgentService()`.
 - `shutdown-runtime.ts` shares one `shutdownPromise` across signals, `POST /api/system/shutdown`, and embedded `stop()`. Guest admission closes synchronously first, followed by best-effort cleanup: `stopExecCommands` (active `/api/fs/exec` process groups), relay reconciliation timer, guest surface runtime, realtime proxy, relay service, dictation runtime, [chat-directory cleanup](../chat-directories/DOCUMENTATION.md), session services/runtimes, global event hub, all guest services, terminal runtime, and message-stream WS runtime. It then closes the HTTP server and tracked sockets (`trackServerConnections`), closes `hostAgentRuntime` and `hostSessionState`, disposes `uiAuthController`, and stops any active tunnel.
 
+## Non-problem endpoint exclusions
+
+`GET /connect` is a browser-facing redirect endpoint: the paired browser follows the link and lands on `/`, so its answers are plain text plus the redirect, never `application/problem+json` — `302` on success, `401`/`429`/`500` as one-line `text/plain` sentences a human reads in the browser tab. No JSON client consumes them.
+
 ## Error contract
 
 Error responses from `core-routes.ts` and `free-port-route.ts` use the shared `application/problem+json` Host problem shape (`../shared/http-problem.ts`): `{ type, title, status, detail, code, retryable, details? }` with fixed sentences in `detail` and machine markers in `details`. Notable mappings:

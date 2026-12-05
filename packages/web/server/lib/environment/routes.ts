@@ -3,6 +3,7 @@ import type { EnvironmentStore } from './store.js';
 import type { EnvironmentRuntime } from './runtime.js';
 import type { Response } from '../shared/http-contracts.js';
 import { problem } from '../shared/http-problem.js';
+import { redactGitText } from '../git/redaction.js';
 
 type ProjectView = ReturnType<EnvironmentStore['describeProject']> & { status: ReturnType<EnvironmentRuntime['projectStatus']> };
 type EnvironmentResponseBody = ReturnType<EnvironmentStore['describeUser']> | ProjectView;
@@ -23,7 +24,8 @@ export const registerEnvironmentRoutes = (app: EnvironmentRouteApp, { store, run
 }) => {
   const respondWithError = (res: EnvironmentResponse, cause: unknown, fallback: string) => {
     if (cause instanceof EnvironmentPatchError) return problem(res, 400, 'INVALID_REQUEST', cause.message);
-    return problem(res, 500, 'OPERATION_FAILED', cause instanceof Error ? cause.message : fallback, { title: 'Host operation failed' });
+    console.error(fallback, redactGitText(cause));
+    return problem(res, 500, 'OPERATION_FAILED', fallback, { title: 'Host operation failed' });
   };
 
   const projectView = (projectId: string) => ({

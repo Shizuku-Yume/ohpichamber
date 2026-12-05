@@ -287,7 +287,34 @@ describe('tts routes', () => {
       expect(upstream.seen[0].authorization).toBe('Bearer not-required');
       expect(upstream.seen[0].authorization).not.toContain('sk-unused');
     });
+
+    it('answers a transcription failure with a fixed 500 detail and logs the raw error redacted', async () => {
+      const secretMessage = 'upstream key sk-live-secret rejected at /home/private/stt-endpoint';
+      const upstream = await startUpstream((_request, response) => {
+        response.writeHead(500, { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify({ error: { message: secretMessage } }));
+      });
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
+      try {
+        const response = await request(createApp(null, selectedServer(upstream.baseURL, 'sk-stt')))
+          .post('/api/stt/transcribe')
+          .set('Authorization', 'Bearer sk-stt')
+          .set('Content-Type', 'audio/wav')
+          .set('X-Base-URL', upstream.baseURL)
+          .send(Buffer.from('audio'));
+
+        expect(response.status).toBe(500);
+        expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+        expect(response.body.code).toBe('OPERATION_FAILED');
+        expect(response.body.detail).toBe('Transcription failed');
+        expect(JSON.stringify(response.body)).not.toContain('sk-live-secret');
+        expect(JSON.stringify(response.body)).not.toContain('/home/private');
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
   });
+
 
 });
 

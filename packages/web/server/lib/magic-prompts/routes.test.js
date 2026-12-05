@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import os from 'os';
@@ -9,7 +9,9 @@ import { execFileSync } from 'child_process';
 import { resolvePrimaryWorktreeRoot, resolveWorktreeTopLevel } from '../git/repository-reads.js';
 import { registerCommonRequestMiddleware } from '../server-frame/core-routes.js';
 import { createProjectConfigRuntime } from '../projects/project-config.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 import { registerMagicPromptRoutes } from './routes.js';
+import { createMagicPromptService } from './service.js';
 
 const createFixture = async () => {
   const tempRoot = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'oc-magic-prompt-routes-'));
@@ -199,6 +201,101 @@ describe('magic prompt routes', () => {
     await withFixture(async ({ app, globalPath }) => {
       await request(app).put(`/api/magic-prompts/plan.todo.visible${query}`).send({ text: 'X', ...extraBody }).expect(status);
       await expect(fsPromises.readFile(globalPath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+  });
+});
+
+describe('magic prompt service raw failures', () => {
+  // Raw Error is the opposite wing of the instanceof checks in errorResponse: the transpiled
+  // service applies them, so a failure that matches none must be hidden behind the fixed sentence.
+  const serviceFixture = (overrides) => {
+    const app = express();
+    app.use(express.json());
+    const runtime = {
+      readPromptState: async () => ({ version: 1, overrides: {} }),
+      setOverride: async () => ({ version: 1, overrides: {} }),
+      resetOverride: async () => ({ version: 1, overrides: {} }),
+      resetAllOverrides: async () => ({ version: 1, overrides: {} }),
+      ...overrides,
+    };
+    const service = createMagicPromptService({
+      path,
+      runtime,
+      projectRuntime: {
+        readProjectState: async () => ({ status: 'missing', overrides: {} }),
+        setOverride: async () => { },
+        resetOverride: async () => { },
+        resetAllOverrides: async () => { },
+      },
+      listProjects: () => [],
+      ownerOfDirectory: async () => null,
+    });
+    app.put('/api/magic-prompts/:id', async (req, res) => {
+      const result = await service.handle({
+        method: 'PUT', id: req.params.id, projectId: [], scope: [], sessionDirectory: [],
+        text: typeof req.body?.text === 'string' ? req.body.text : null, bodyNamesSelector: false,
+      });
+      if (result.failure !== undefined) return problem(res, result.failure.status, problemCodeForStatus(result.failure.status), result.failure.detail);
+      return res.status(result.status).json(result.body);
+    });
+    app.get('/api/magic-prompts', async (_req, res) => {
+      const result = await service.handle({
+        method: 'GET', id: null, projectId: [], scope: [], sessionDirectory: [], text: null, bodyNamesSelector: false,
+      });
+      if (result.failure !== undefined) return problem(res, result.failure.status, problemCodeForStatus(result.failure.status), result.failure.detail);
+      return res.status(result.status).json(result.body);
+    });
+    return app;
+  };
+
+  it('answers a raw PUT storage failure with the fixed sentence and logs the cause once', async () => {
+    const app = serviceFixture({
+      setOverride: async () => { throw new Error('write /home/alice/.config/ohpichamber/prompts.json failed: EACCES'); },
+    });
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const response = await request(app).put('/api/magic-prompts/plan.todo.visible').send({ text: 'X' }).expect(500);
+      expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(response.body.code).toBe('OPERATION_FAILED');
+      expect(response.body.detail).toBe('Failed to save magic prompt');
+      expect(JSON.stringify(response.body)).not.toContain('/home/alice');
+      expect(JSON.stringify(response.body)).not.toContain('EACCES');
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      expect(consoleError.mock.calls[0][0]).toBe('Failed to save magic prompt');
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it('answers a raw GET storage failure with the fixed sentence and logs the cause once', async () => {
+    const app = serviceFixture({
+      readPromptState: async () => { throw new Error('unreadable /home/alice/secret-prompts.json'); },
+    });
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const response = await request(app).get('/api/magic-prompts').expect(500);
+      expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(response.body.code).toBe('OPERATION_FAILED');
+      expect(response.body.detail).toBe('Failed to read magic prompts');
+      expect(JSON.stringify(response.body)).not.toContain('/home/alice');
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      expect(consoleError.mock.calls[0][0]).toBe('Failed to read magic prompts');
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it('still surfaces a validation failure message at 400 without logging', async () => {
+    await withFixture(async ({ app }) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => { });
+      try {
+        const response = await request(app).put('/api/magic-prompts/plan.todo.visible').send({ text: '   ' }).expect(400);
+        expect(response.body.detail).toBe('Visible prompt text cannot be empty');
+        expect(response.body.details).toEqual({ reason: 'invalid_prompt' });
+        expect(consoleError).not.toHaveBeenCalled();
+      } finally {
+        consoleError.mockRestore();
+      }
     });
   });
 });

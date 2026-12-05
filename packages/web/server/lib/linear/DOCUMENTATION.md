@@ -82,5 +82,5 @@ Starting a session or worktree from an issue uses the Linear team's mapped proje
 ## Notes on preserved runtime behavior
 
 - `readStoredLinearMapping` and `mergeLinearMappingView` keep direct own/object lookup behavior without normalizing `constructor`-like workspace or team ids.
-- `registerLinearRoutes` surfaces caught non-user errors via `error.message` as the problem `detail` without fallback masking.
+- `registerLinearRoutes` answers every caught 5xx with a fixed category sentence as the problem `detail` and logs the raw error once server-side through `redactGitText` (`../git/redaction.ts`); upstream messages only reach the client on user-fixable `400`s (`LINEAR_USER_ERROR`, unconfigured sign-in, invalid mapping input). Request bodies are parsed with zod at the route boundary (`parseBody` in `../shared/http-problem.ts`): a non-object body or a missing/wrongly-typed required field is a `400 INVALID_REQUEST` before any library call. `POST /api/linear/auth/start` keeps the legacy lenient `origin` coercion — any value other than `'desktop'` is treated as a web flow rather than rejected.
 - `status-runtime.ts` passes session ids directly to `postLinearSessionStatus` for validation and keeps alias order and abort handling intact.

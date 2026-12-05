@@ -1,9 +1,10 @@
 import React from 'react';
 import { useIdleDesktopUpdate } from '@/hooks/useIdleDesktopUpdate';
 import type { Session, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
-import { canUseElectronDesktopIPC, invokeDesktop, isDesktopLocalOriginActive } from '@/lib/desktop';
+import { canUseElectronDesktopIPC, getDesktopBridge, getDesktopPlatform, invokeDesktop, isDesktopLocalOriginActive, isElectronTrayEnabled } from '@/lib/desktop';
 import { getRuntimeApiBaseUrl } from '@/lib/runtime-switch';
 import { desktopHostsGet, getDesktopHostApiUrl, locationMatchesHost, redactSensitiveUrl } from '@/lib/desktopHosts';
+import { getLocalDesktopOrigin } from '@/lib/desktopCurrentHost';
 import { getSyncChildStores } from '@/sync/sync-refs';
 import type { ChildStoreManager } from '@/sync/child-store';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
@@ -77,21 +78,13 @@ type TraySnapshot = {
 type TrayAction =
   | { type: 'respond-permission'; sessionId: string; id: string; response: 'once' | 'always' | 'reject' };
 
-type DesktopBridgeGlobal = {
-  listen?: (
-    event: string,
-    handler: (evt: { payload?: unknown }) => void
-  ) => Promise<() => void>;
-};
-
 const isTrayPlatform = (): boolean => {
   if (typeof window === 'undefined') return false;
-  const platform = (window as unknown as { __OHPICHAMBER_PLATFORM__?: string }).__OHPICHAMBER_PLATFORM__;
+  const platform = getDesktopPlatform();
   return platform === 'darwin' || platform === 'win32' || platform === 'linux';
 };
 
-const isTrayEnabled = (): boolean =>
-  typeof window !== 'undefined' && window.__OHPICHAMBER_ELECTRON__?.trayEnabled !== false;
+const isTrayEnabled = (): boolean => isElectronTrayEnabled();
 
 const permissionLabel = (request: BlockingPermissionRequest): string =>
   request.commandSummary.trim() || request.toolName.trim() || request.actionType;
@@ -181,8 +174,7 @@ const buildUsage = (): TrayUsage => {
 const resolveInstanceName = async (): Promise<{ kind: 'local' | 'fallback' } | { kind: 'named'; name: string } | null> => {
   try {
     if (isDesktopLocalOriginActive()) return { kind: 'local' };
-    const localOrigin = (window as unknown as { __OHPICHAMBER_LOCAL_ORIGIN__?: string }).__OHPICHAMBER_LOCAL_ORIGIN__
-      || window.location.origin;
+    const localOrigin = getLocalDesktopOrigin() || window.location.origin;
     const runtimeApiBaseUrl = getRuntimeApiBaseUrl();
     if (runtimeApiBaseUrl && locationMatchesHost(runtimeApiBaseUrl, localOrigin)) return { kind: 'local' };
     const cfg = await desktopHostsGet();
@@ -501,7 +493,7 @@ export const useTraySync = (): void => {
 
   React.useEffect(() => {
     if (!isTrayPlatform() || !isTrayEnabled() || !canUseElectronDesktopIPC()) return;
-    const bridge = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
+    const bridge = getDesktopBridge();
     const listen = bridge?.listen;
     if (typeof listen !== 'function') return;
 

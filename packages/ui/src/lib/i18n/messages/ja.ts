@@ -34,7 +34,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -243,7 +242,6 @@ export const dict: Record<I18nKey, string> = {
   ...sharePagesI18n.ja,
   ...receivedPagesI18n.ja,
   ...usageToolI18n.ja,
-  ...externalOpenCodePluginI18n.ja,
   ...ohpichamberToolsLayoutI18n.ja,
   ...ohpichamberToolOutputI18n.ja,
   ...agentStatusI18n.ja,
@@ -6584,7 +6582,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.extensions.request.noResponse": "HTTP 応答を受信できませんでした。このインスタンスへの接続を確認してください。",
   "settings.extensions.request.invalidResponse": "予期しないサーバー応答です (HTTP {status})。",
   "settings.page.extensions.title": "ゲスト拡張機能",
-  "settings.page.extensions.description": "フォルダ、ZIP、git URL から入れる拡張機能です。パネル、アタッチメニュー、連携、ローカルサービス。OpenCode のプラグインとは別物です。",
+  "settings.page.extensions.description": "フォルダ、ZIP、git URL から入れる拡張機能です。パネル、アタッチメニュー、連携、ローカルサービス。",
   "settings.extensions.section.installed": "インストール済み",
   "settings.extensions.empty": "拡張機能は読み込まれていません。",
   "settings.extensions.unsupported": "ゲスト拡張は OhPiChamber のウェブとデスクトップで動きます。モバイルではまだ読み込みません。",
@@ -7753,7 +7751,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.action.installNamed": "{name} をインストール",
   "integrationsCatalog.detail.info": "情報",
   "integrationsCatalog.group.mcp": "MCPサーバー",
-  "integrationsCatalog.group.plugin": "OpenCodeプラグイン",
   "integrationsCatalog.group.skills": "スキル",
   "integrationsCatalog.detail.dataNote": "接続後、エージェントはあなたのアカウントでこのサービスを呼び出せます。要求した内容と返ってきた内容はセッションの一部になります。統合はいつでもここまたは設定から削除できます。",
   "integrationsCatalog.detail.skillNote": "スキルカタログのページからインストールされ、更新もそこで管理されます。",
@@ -7790,7 +7787,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.status.token": "トークン",
   "integrationsCatalog.status.noAuth": "サインイン不要",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "OpenCodeプラグイン",
   "integrationsCatalog.status.skill": "スキル",
   "integrationsCatalog.action.install": "インストール",
   "integrationsCatalog.action.installing": "インストール中…",
@@ -7821,13 +7817,7 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.success": "{name}を削除しました",
   "integrationsCatalog.uninstall.failed": "{name}を削除できませんでした",
   "integrationsCatalog.uninstall.mcpDetail": "MCPサーバーを削除できませんでした",
-  "integrationsCatalog.uninstall.pluginDetail": "プラグイン{spec}を削除できませんでした",
   "integrationsCatalog.uninstall.skillDetail": "スキル{name}を削除できませんでした",
-  "integrationsCatalog.plugin.confirm.title": "プラグイン{name}をインストールしますか？",
-  "integrationsCatalog.plugin.confirm.description": "OpenCodeプラグインは、セッションと同じ能力でOpenCode内で動くコードです。npmから{spec}としてインストールされ、すべてのプロジェクトに適用されます。",
-  "integrationsCatalog.plugin.confirm.license": "ライセンス：{license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "ライセンスの記載なし",
-  "integrationsCatalog.plugin.confirm.cancel": "キャンセル",
   "integrationsCatalog.input.region": "リージョン",
   "integrationsCatalog.input.site": "サイト",
   "integrationsCatalog.input.org": "組織",

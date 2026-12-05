@@ -1,17 +1,10 @@
 import { z } from 'zod';
 
-import { hasDesktopInvoke, invokeDesktop, isDesktopShell } from '@/lib/desktop';
+import { getDesktopBridge, hasDesktopInvoke, invokeDesktop, isDesktopShell } from '@/lib/desktop';
 import { getRuntimeKey, isSshForwardedRuntime } from '@/lib/runtime-switch';
 import { isNonNullObject } from '@/lib/guards';
 
 type DesktopInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
-
-type DesktopBridgeGlobal = {
-  listen?: (
-    event: string,
-    handler: (evt: { payload?: unknown }) => void,
-  ) => Promise<() => void>;
-};
 
 type DesktopSshRemoteMode = 'managed' | 'external';
 type DesktopSshInstallMethod = 'auto' | 'npm' | 'bun';
@@ -457,7 +450,7 @@ export const listenDesktopSshStatus = async (
     return async () => {};
   }
 
-  const desktop = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
+  const desktop = getDesktopBridge();
   const listen = desktop?.listen;
   if (typeof listen !== 'function') {
     return async () => {};

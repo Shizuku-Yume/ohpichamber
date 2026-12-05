@@ -14,9 +14,11 @@ Object.assign(globalThis, {
   requestAnimationFrame: browser.requestAnimationFrame.bind(browser), cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
 });
 
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
+
 const read = mock(async (_input: { sessionId: string; callId: string }, _directory: string | undefined, _signal?: AbortSignal): Promise<SecretRunFields | null> => ({ fields: ['TOKEN', 'PASSWORD'], reused: ['CACHED'] }));
-const answer = mock(async (_input: unknown, _directory: unknown) => {});
-const notifyError = mock((_message: string) => {});
+const answer = mock(async (_input: unknown, _directory: unknown) => { });
+const notifyError = mock((_message: string) => { });
 let runtimeChanged: (() => void) | undefined;
 mock.module('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 mock.module('@/sync/sync-context', () => ({ useSessionDirectory: () => '/project' }));
@@ -24,8 +26,7 @@ mock.module('@/lib/secretRequestAnswer', () => ({ answerSecretRequest: answer, r
 const actualRuntimeSwitch = await import('@/lib/runtime-switch');
 mock.module('@/lib/runtime-switch', () => ({ ...actualRuntimeSwitch, subscribeRuntimeEndpointWillChange: (callback: () => void) => { runtimeChanged = callback; return () => { runtimeChanged = undefined; }; } }));
 mock.module('@/components/ui', () => ({ toast: { error: notifyError } }));
-mock.module('@/components/chat/lib/scroll/timelineScrollIntent', () => ({ dispatchPageWaiting: () => {} }));
-mock.module('@/stores/useUIStore', () => ({ useUIStore: () => false }));
+mock.module('@/components/chat/lib/scroll/timelineScrollIntent', () => ({ dispatchPageWaiting: () => { } }));
 mock.module('./ToolPart', () => ({ default: () => <div data-tool-row /> }));
 
 const { createRoot } = await import('react-dom/client');
@@ -47,10 +48,11 @@ const run: RequestedSecretRun = {
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  resetUIStore();
   read.mockReset();
   read.mockImplementation(async () => ({ fields: ['TOKEN', 'PASSWORD'], reused: ['CACHED'] }));
   answer.mockReset();
-  answer.mockImplementation(async () => {});
+  answer.mockImplementation(async () => { });
   notifyError.mockClear();
   container = document.createElement('div');
   document.body.append(container);
@@ -96,8 +98,13 @@ test('reveals each field independently and submits only requested values and rem
   expect(container.querySelector('input')).toBeNull();
   expect(container.textContent).not.toContain('token-test-value');
   expect(container.querySelector('[data-tool-row]')).not.toBeNull();
-  expect(window.localStorage.length).toBe(0);
-  expect(window.sessionStorage.length).toBe(0);
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    for (let index = 0; index < storage.length; index += 1) {
+      const stored = storage.getItem(storage.key(index)!) ?? '';
+      expect(stored).not.toContain('token-test-value');
+      expect(stored).not.toContain('password-test-value');
+    }
+  }
 });
 
 test('declines without sending any typed values', async () => {
@@ -149,7 +156,7 @@ test('runtime switching clears typed values and disables the old call', async ()
 });
 
 test('unmount aborts an in-flight field lookup', async () => {
-  read.mockImplementation(() => new Promise(() => {}));
+  read.mockImplementation(() => new Promise(() => { }));
   await mount();
   const signal = read.mock.calls[0]![2] as AbortSignal;
   await act(async () => root.render(null));

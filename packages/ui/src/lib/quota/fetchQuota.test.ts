@@ -1,11 +1,15 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import type { ProviderResult } from '@/types';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 let responsePayload: ProviderResult;
-mock.module('@/lib/runtime-fetch', () => ({ runtimeFetch: async () => Response.json(responsePayload) }));
+installFakeRuntimeFetch(async () => Response.json(responsePayload));
 const { fetchQuota } = await import('./fetchQuota');
 
-afterEach(() => mock.restore());
+afterEach(() => {
+  resetFakeRuntimeFetch();
+  installFakeRuntimeFetch(async () => Response.json(responsePayload));
+});
 
 test('quota transport preserves structured values for windows and models', async () => {
   const window = {

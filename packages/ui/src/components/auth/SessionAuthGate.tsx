@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui';
 import { invokeDesktop, isDesktopShell } from '@/lib/desktop';
+import { getLocalDesktopOrigin } from '@/lib/desktopCurrentHost';
 import { syncDesktopSettings, initializeAppearancePreferences } from '@/lib/persistence';
 import { applyPersistedDirectoryPreferences } from '@/lib/directoryPersistence';
 import { ensureHomeDirectoryResolved, useDirectoryStore } from '@/stores/useDirectoryStore';
@@ -38,11 +39,7 @@ const TRUST_DEVICE_STORAGE_KEY = 'ohpichamber.uiAuth.trustDevice';
 const LOCAL_DESKTOP_CLIENT_KIND = 'desktop-local';
 const LOCAL_DESKTOP_CLIENT_DEDUPE_KEY = 'desktop-local';
 
-const readLocalOrigin = (): string => {
-  if (typeof window === 'undefined') return '';
-  const injected = (window as typeof window & { __OHPICHAMBER_LOCAL_ORIGIN__?: string }).__OHPICHAMBER_LOCAL_ORIGIN__;
-  return typeof injected === 'string' ? injected.trim() : '';
-};
+const readLocalOrigin = (): string => getLocalDesktopOrigin();
 
 const sameOrigin = (left: string, right: string): boolean => {
   const normalizedLeft = normalizeHostUrl(left);

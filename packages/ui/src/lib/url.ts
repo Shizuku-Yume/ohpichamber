@@ -1,6 +1,4 @@
-type DesktopBridgeGlobal = {
-  openExternal?: (url: string) => Promise<unknown>;
-};
+import { getDesktopBridge } from '@/lib/desktop';
 
 const parseUrlSafely = (value: string): URL | null => {
   try {
@@ -150,7 +148,7 @@ const openValidatedExternalUrl = async (url: string, browserFallback = true): Pr
 
   const normalizedTarget = parsed.toString();
 
-  const desktop = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
+  const desktop = getDesktopBridge();
   if (desktop?.openExternal) {
     try {
       await desktop.openExternal(normalizedTarget);

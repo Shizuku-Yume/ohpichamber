@@ -15,13 +15,12 @@ export type UpdateGuestErrorCode =
   | 'clone-auth-failed'
   | 'invalid-manifest'
   | 'missing-build'
-  | 'invalid-opencode-plugin'
   | 'host-too-old'
   | 'swap-failed'
   | 'not-found'
   | 'failed';
 
-const updateErrorCodeSchema = z.enum(['not-git', 'clone-failed', 'clone-auth-failed', 'invalid-manifest', 'missing-build', 'invalid-opencode-plugin', 'host-too-old', 'swap-failed', 'not-found']);
+const updateErrorCodeSchema = z.enum(['not-git', 'clone-failed', 'clone-auth-failed', 'invalid-manifest', 'missing-build', 'host-too-old', 'swap-failed', 'not-found']);
 
 type CheckGuestUpdatesResult =
   | { ok: true; updates: Record<string, GuestUpdate> }

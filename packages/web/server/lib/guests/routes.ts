@@ -146,8 +146,6 @@ const guestInstallProblemDetail = (code: string): string => {
       return 'The extension id is reserved.';
     case 'bundled':
       return 'The extension is bundled with the host.';
-    case 'invalid-opencode-plugin':
-      return 'The package is an OpenCode plugin, not an OhPiChamber extension.';
     case 'not-git':
       return 'The extension is not a Git install.';
     case 'swap-failed':

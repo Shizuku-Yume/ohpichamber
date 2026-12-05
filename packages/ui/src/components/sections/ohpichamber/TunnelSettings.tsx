@@ -10,7 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Icon } from "@/components/icon/Icon";
-import { requestFileAccess, type DesktopSettings } from '@/lib/desktop';
+import { getDesktopPlatform, requestFileAccess, type DesktopSettings } from '@/lib/desktop';
 import { loadDesktopSettings, updateDesktopSettings } from '@/lib/persistence';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -214,11 +214,9 @@ const getProviderDependencyName = (provider: string): string => {
 };
 
 const getClientInstallPlatform = (): string => {
-  if (typeof window !== 'undefined' && typeof window.__OHPICHAMBER_PLATFORM__ === 'string') {
-    const platform = window.__OHPICHAMBER_PLATFORM__;
-    if (platform === 'win32' || platform === 'darwin' || platform === 'linux') {
-      return platform;
-    }
+  const injectedPlatform = getDesktopPlatform();
+  if (injectedPlatform === 'win32' || injectedPlatform === 'darwin' || injectedPlatform === 'linux') {
+    return injectedPlatform;
   }
 
   const browserPlatform = typeof navigator !== 'undefined'

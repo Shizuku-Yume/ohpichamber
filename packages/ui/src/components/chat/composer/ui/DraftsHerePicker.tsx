@@ -14,15 +14,7 @@ import {
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { MobileSheetRow } from '@/components/ui/MobileSheetList';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { useI18n as useBaseI18n } from '@/lib/i18n';
-const useI18n = () => {
- const { t: baseT, ...rest } = useBaseI18n();
- const t = React.useCallback((key: string, optsOrFallback?: unknown, fallback?: string): string => {
-  const translated = (baseT as unknown as (k: string, o?: unknown, f?: string) => string)(key, optsOrFallback, fallback);
-  return translated || (typeof optsOrFallback === 'string' ? optsOrFallback : key);
- }, [baseT]);
- return { ...rest, t };
-};
+import { useI18n } from '@/lib/i18n';
 import { normalizePath } from '@/lib/pathNormalization';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useSessionDraftsStore, type SessionDraft } from '@/stores/useSessionDraftsStore';
@@ -58,27 +50,27 @@ const DraftTime: React.FC<{ draft: SessionDraft }> = ({ draft }) => (
 );
 
 const DraftMenuItem: React.FC<{ draft: SessionDraft }> = ({ draft }) => {
-    const { t } = useI18n();
-    const { label, open, discard } = useSessionDraftRow(draft, noop);
-    return (
-        <DropdownMenuItem onClick={open} className="group/draft gap-2">
-            <span dir="auto" className="oc-ui-start-align min-w-0 flex-1 truncate italic">{label}</span>
-            <span className="grid shrink-0 place-items-end [&>*]:[grid-area:1/1]">
-                <span className="group-data-[highlighted]/draft:invisible"><DraftTime draft={draft} /></span>
-                <button
-                    type="button"
-                    aria-label={t('sessions.sidebar.draft.discard')}
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        discard();
-                    }}
-                    className="pointer-events-none inline-flex size-4 items-center justify-center self-center rounded-md text-muted-foreground opacity-0 hover:text-foreground group-data-[highlighted]/draft:pointer-events-auto group-data-[highlighted]/draft:opacity-100"
-                >
-                    <Icon name="close" className="size-3" />
-                </button>
-            </span>
-        </DropdownMenuItem>
-    );
+ const { t } = useI18n();
+ const { label, open, discard } = useSessionDraftRow(draft, noop);
+ return (
+  <DropdownMenuItem onClick={open} className="group/draft gap-2">
+   <span dir="auto" className="oc-ui-start-align min-w-0 flex-1 truncate italic">{label}</span>
+   <span className="grid shrink-0 place-items-end [&>*]:[grid-area:1/1]">
+    <span className="group-data-[highlighted]/draft:invisible"><DraftTime draft={draft} /></span>
+    <button
+     type="button"
+     aria-label={t('sessions.sidebar.draft.discard')}
+     onClick={(event) => {
+      event.stopPropagation();
+      discard();
+     }}
+     className="pointer-events-none inline-flex size-4 items-center justify-center self-center rounded-md text-muted-foreground opacity-0 hover:text-foreground group-data-[highlighted]/draft:pointer-events-auto group-data-[highlighted]/draft:opacity-100"
+    >
+     <Icon name="close" className="size-3" />
+    </button>
+   </span>
+  </DropdownMenuItem>
+ );
 };
 
 const DraftsHerePickerView: React.FC = () => {
@@ -133,22 +125,22 @@ const MobileDraftsHerePickerView: React.FC = () => {
  const close = React.useCallback(() => setOpen(false), []);
  if (drafts.length === 0) return null;
 
-    return (
-        <>
-            <button
-                type="button"
-                className="ms-auto inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 typography-micro font-medium text-foreground/80 hover:bg-[var(--interactive-hover)]"
-                onClick={() => setOpen(true)}
-                aria-label={countLabel}
-            >
-                <Icon name="edit" className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
-                <Icon name="arrow-down-s" className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
-            </button>
-            <MobileOverlayPanel open={open} title={t('chat.draftTarget.drafts.heading')} onClose={close}>
-                {drafts.map((draft) => <DraftSheetRow key={draft.id} draft={draft} onClose={close} />)}
-            </MobileOverlayPanel>
-        </>
-    );
+ return (
+  <>
+   <button
+    type="button"
+    className="ms-auto inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 typography-micro font-medium text-foreground/80 hover:bg-[var(--interactive-hover)]"
+    onClick={() => setOpen(true)}
+    aria-label={countLabel}
+   >
+    <Icon name="edit" className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+    <Icon name="arrow-down-s" className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+   </button>
+   <MobileOverlayPanel open={open} title={t('chat.draftTarget.drafts.heading')} onClose={close}>
+    {drafts.map((draft) => <DraftSheetRow key={draft.id} draft={draft} onClose={close} />)}
+   </MobileOverlayPanel>
+  </>
+ );
 };
 
 export const MobileDraftsHerePicker = React.memo(MobileDraftsHerePickerView);

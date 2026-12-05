@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { toast } from '@/components/ui';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { invokeDesktopCommand } from '@/lib/desktopNative';
+import { hasElectronRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import { cn, isMacOS } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/url';
@@ -79,9 +80,7 @@ export type BrowserPaneProps = {
   panelOpen?: boolean;
 };
 
-const isChromiumHost = (): boolean => (
-  typeof window !== 'undefined' && Boolean(window.__OHPICHAMBER_ELECTRON__)
-);
+const isChromiumHost = (): boolean => hasElectronRuntime();
 
 // external: https://www.electronjs.org/docs/latest/api/web-contents#contentssetzoomlevellevel Chromium maps zoom level to factor as 1.2 ^ level.
 const ZOOM_STEP = 0.5;

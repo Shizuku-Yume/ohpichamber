@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 let runtimeKey = 'remote';
 const requests: Array<{ path: string; options?: { query?: Record<string, string>; headers?: Record<string, string>; signal?: AbortSignal } }> = [];
@@ -6,18 +7,32 @@ const responses: Response[] = [];
 mock.module('@/lib/runtime-switch', () => ({ getRuntimeKey: () => runtimeKey }));
 mock.module('@/lib/desktop', () => ({ getDesktopHomeDirectory: async () => '/local/home' }));
 mock.module('@/contexts/runtimeAPIRegistry', () => ({ getRegisteredRuntimeAPIs: () => null }));
-mock.module('@/lib/runtime-fetch', () => ({
-  runtimeFetch: async (path: string, options?: typeof requests[number]['options']) => {
-    requests.push({ path, options });
-    const response = responses.shift();
-    if (!response) throw new Error('No response configured');
-    return response;
-  },
-}));
+const fakeRuntimeFetchHandler = async (url: string, init?: RequestInit): Promise<Response> => {
+  const parsed = new URL(url, 'http://ohpichamber.local');
+  const query: Record<string, string> = {};
+  parsed.searchParams.forEach((value, key) => {
+    query[key] = value;
+  });
+  const headers: Record<string, string> = {};
+  new Headers(init?.headers).forEach((value, key) => {
+    headers[key] = value;
+  });
+  const options: { query?: Record<string, string>; headers?: Record<string, string>; signal?: AbortSignal } = {};
+  if (Object.keys(query).length > 0) options.query = query;
+  if (Object.keys(headers).length > 0) options.headers = headers;
+  if (init?.signal) options.signal = init.signal;
+  requests.push({ path: parsed.pathname, options });
+  const response = responses.shift();
+  if (!response) throw new Error('No response configured');
+  return response;
+};
+installFakeRuntimeFetch(fakeRuntimeFetchHandler);
 // Load after transport/runtime mocks: this intentionally tests the module boundary without an SDK.
 const { hostFilesystem } = await import('./host-filesystem');
 
 beforeEach(() => {
+  resetFakeRuntimeFetch();
+  installFakeRuntimeFetch(fakeRuntimeFetchHandler);
   runtimeKey = 'remote';
   requests.length = 0;
   responses.length = 0;

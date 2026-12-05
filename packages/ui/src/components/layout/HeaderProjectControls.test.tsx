@@ -23,26 +23,6 @@ const mockedDeviceInfo = { isMobile: false, isTablet: false, hasTouchOnlyPointer
 let effectiveDirectory = '/repo';
 const projectSetupReads: Array<{ id: string; path: string }> = [];
 
-const uiState = {
-  terminalShell: 'zsh',
-  terminalLoginShells: ['zsh'],
-  terminalOpenOnProjectAction: true,
-  setSettingsPage: () => undefined,
-  setSettingsDialogOpen: () => undefined,
-  setSettingsProjectsSelectedId: () => undefined,
-  openContextPreview: (directory: string, url: string) => {
-    openContextPreviewCalls.push({ directory, url });
-  },
-  openContextPanelTab: (directory: string, options: { mode: string; targetDirectory?: string | null }) => {
-    openContextPanelTabCalls.push({ directory, mode: options.mode, targetDirectory: options.targetDirectory });
-  },
-  openContextSurface: () => undefined,
-};
-
-const useUiStoreMock = Object.assign(
-  <T,>(selector: (state: typeof uiState) => T): T => selector(uiState),
-  { getState: () => uiState },
-);
 
 type SubscriptionRecord = {
   sessionId: string;
@@ -147,9 +127,30 @@ mock.module('@/components/icon/Icon', () => ({ Icon: ({ name, className }: { nam
 mock.module('@/hooks/useRuntimeAPIs', () => ({ useRuntimeAPIs: () => ({ terminal, runtime: { platform: 'web' } }) }));
 mock.module('@/lib/device', () => ({ useDeviceInfo: () => mockedDeviceInfo }));
 // Modules under test import other desktop helpers too; keep the real ones.
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
+
+const resetUIStoreWithSpies = (): void => {
+  resetUIStore();
+  useUIStore.setState({
+    terminalShell: 'zsh',
+    terminalLoginShells: ['zsh'],
+    terminalOpenOnProjectAction: true,
+    setSettingsPage: () => undefined,
+    setSettingsDialogOpen: () => undefined,
+    setSettingsProjectsSelectedId: () => undefined,
+    openContextPreview: (directory: string, url: string) => {
+      openContextPreviewCalls.push({ directory, url });
+    },
+    openContextPanelTab: (directory: string, tab: { mode: string; targetDirectory?: string | null }) => {
+      openContextPanelTabCalls.push({ directory, mode: tab.mode, targetDirectory: tab.targetDirectory });
+    },
+    openContextSurface: () => undefined,
+  });
+};
+
 const desktop = await import('@/lib/desktop');
 mock.module('@/lib/desktop', () => ({ ...desktop, isDesktopShell: () => false }));
-mock.module('@/stores/useUIStore', () => ({ useUIStore: useUiStoreMock }));
 mock.module('@/contexts/useThemeSystem', () => ({ useThemeSystem: () => ({ currentTheme: { metadata: { variant: 'dark' }, colors: { surface: { background: '#000' }, syntax: { base: { foreground: '#fff' } } } } }) }));
 const projectSetupResponse = () => ({
   trust: mockedActionsState.actions.some((action) => action.source === 'shared')
@@ -240,6 +241,7 @@ describe('HeaderProjectAction lifecycle', () => {
     document.body.appendChild(host);
     root = createRoot(host);
     useTerminalStore.getState().clearAll();
+    resetUIStoreWithSpies();
     createCalls.length = 0;
     sendCalls.length = 0;
     forceKillCalls.length = 0;
@@ -250,14 +252,12 @@ describe('HeaderProjectAction lifecycle', () => {
     toastCalls.success.length = 0;
     openContextPreviewCalls.length = 0;
     openContextPanelTabCalls.length = 0;
-    uiState.terminalOpenOnProjectAction = true;
     openExternalCalls.length = 0;
     detectedDevServer.command = null;
     detectedDevServer.previewUrlHint = null;
     detectedDevServer.actionId = undefined;
     mockedDeviceInfo.isMobile = true;
     effectiveDirectory = '/repo';
-    uiState.terminalOpenOnProjectAction = true;
     projectSetupReads.length = 0;
     sessionCounter = 0;
     mockedActionsState.actions = [{ id: 'build', name: 'Build', command: 'echo hello', icon: 'build' }];
@@ -539,7 +539,7 @@ describe('HeaderProjectAction lifecycle', () => {
   });
 
   test('with the terminal setting off, an action runs without switching the panel', async () => {
-    uiState.terminalOpenOnProjectAction = false;
+    useUIStore.setState({ terminalOpenOnProjectAction: false });
     effectiveDirectory = '/repo-worktree';
     await renderButton({ projectPath: '/repo', directory: '/repo-worktree' });
 
@@ -600,7 +600,7 @@ describe('HeaderProjectAction lifecycle', () => {
   });
 
   test('project action starts without revealing its terminal when the setting is off', async () => {
-    uiState.terminalOpenOnProjectAction = false;
+    useUIStore.setState({ terminalOpenOnProjectAction: false });
     await renderButton();
 
     const primaryButton = runButton();

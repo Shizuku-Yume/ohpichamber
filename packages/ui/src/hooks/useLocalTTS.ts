@@ -85,7 +85,7 @@ let sharedAudioContext: AudioContext | null = null;
 
 function getAudioContext(): AudioContext {
     if (!sharedAudioContext) {
-        sharedAudioContext = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+        sharedAudioContext = new (window.AudioContext || window.webkitAudioContext)();
     }
     return sharedAudioContext;
 }

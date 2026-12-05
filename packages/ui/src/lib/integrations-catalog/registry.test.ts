@@ -5,7 +5,6 @@ import {
   CATALOG_ENTRIES,
   catalogEntryHasAllInputs,
   catalogMcpComponent,
-  catalogPluginPackageName,
   getCatalogEntry,
   interpolateCatalogTokens,
 } from './registry';
@@ -65,16 +64,6 @@ describe('integrations catalog registry', () => {
       }
     }
     expect(CATALOG_CATEGORY_ORDER[0]).toBe('product');
-  });
-
-  test('plugin components pin a major version and resolve to their package name', () => {
-    for (const entry of CATALOG_ENTRIES) {
-      for (const component of entry.components) {
-        if (component.kind !== 'plugin') continue;
-        expect(/^@?[a-z0-9-][a-z0-9./-]*@\^\d+$/.test(component.spec)).toBe(true);
-        expect(catalogPluginPackageName(component.spec)).toBe(component.spec.split('@^')[0]);
-      }
-    }
   });
 
   test('skill components point into a git source with a subpath', () => {

@@ -149,7 +149,13 @@ Schemas are `.loose()`, keeping unrecognized fields out of the verdict.
 
 - `error-fields.ts`: `errorFieldsOf(cause)` reads `code` and `message` off a
   thrown cause. Unparseable input yields a fresh empty object, so callers never
-  share a mutable singleton.
+  share a mutable singleton. `errorTextOf(cause)` coerces any caught value to
+  loggable text — an `Error` contributes its `stderr`/`stdout`/`message` parts,
+  anything else goes through `String()` — where every property read and the
+  coercion itself sit inside `try/catch`, because zod propagates throwing
+  getters and null-prototype or hostile-`toString` values must never throw out
+  of a route's error handler. `errorCodeOf(cause)` answers the parsed string
+  `code` or `null` under the same never-throw contract.
 - `session-linked-issues.ts`: `parseSessionLinkedIssueList(metadata)` reaches
   `metadata.ohpichamber.linked_issues` (wrong-typed or absent container →
   empty list, non-object metadata → `null`), and

@@ -7,6 +7,7 @@ import { listCustomServerVoices } from './voices.js';
 import { describeVoiceKeys, readVoiceKey, updateVoiceKeys, voiceKeysPatchSchema } from './voice-keys.js';
 import { isRecord } from '../shared/guards.js';
 import { problem } from '../shared/http-problem.js';
+import { redactGitText } from '../git/redaction.js';
 import type { Application, Request } from '../shared/http-contracts.js';
 import type { SayTtsCapability } from './capability-runtime.js';
 import type { TTSSelectionOptions, TTSService } from './service.js';
@@ -244,8 +245,8 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
       res.setHeader('Content-Length', audioBuffer.length);
       res.send(audioBuffer);
     } catch (error) {
-      console.error('[TTS-Say] Error:', error);
-      return problem(res, 500, 'OPERATION_FAILED', error instanceof Error ? error.message : 'Say command failed', { title: 'Host operation failed' });
+      console.error('[TTS-Say] Error:', redactGitText(error));
+      return problem(res, 500, 'OPERATION_FAILED', 'Say command failed', { title: 'Host operation failed' });
     }
   });
 
@@ -293,9 +294,9 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
         console.log('[STT] Transcript:', transcript?.slice(0, 120));
         res.json({ transcript: transcript ?? '' });
       } catch (error) {
-        console.error('[STT] Error:', error);
+        console.error('[STT] Error:', redactGitText(error));
         if (!res.headersSent) {
-          problem(res, 500, 'OPERATION_FAILED', error instanceof Error ? error.message : 'Transcription failed', { title: 'Host operation failed' });
+          problem(res, 500, 'OPERATION_FAILED', 'Transcription failed', { title: 'Host operation failed' });
         }
       }
     },

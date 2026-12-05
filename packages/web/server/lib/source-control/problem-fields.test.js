@@ -11,9 +11,9 @@ const mutationErrorOptions = {
   sendSourceControlFailure: (res) => res.status(409).json({ unexpected: true }),
 };
 
-const providerWithPresentError = (body) => ({
+const providerWithPresentError = (body, status = 502) => ({
   mutations: {
-    presentError: () => ({ status: 502, body }),
+    presentError: () => ({ status, body }),
   },
 });
 
@@ -62,13 +62,26 @@ describe('source-control problem details', () => {
     expect(response.body.detail).toBe('Source control request failed');
   });
 
-  it('prefers the provider error text when present', async () => {
+  it('drops the provider error text at 5xx while keeping its machine reason', async () => {
     const app = express();
     app.get('/probe', async (_req, res) => {
       await sendProviderMutationError(res, providerWithPresentError({ error: 'Upstream refused the push', code: 'PROVIDER_REFUSED' }), new Error('boom'), mutationErrorOptions);
     });
     const response = await request(app).get('/probe');
     expect(response.status).toBe(502);
+    expect(response.body.detail).toBe('Source control request failed');
+    expect(response.body.details?.reason).toBe('PROVIDER_REFUSED');
+    expect(JSON.stringify(response.body)).not.toContain('Upstream refused the push');
+  });
+
+  it('prefers the provider error text when the presented status is below 500', async () => {
+    const app = express();
+    app.get('/probe', async (_req, res) => {
+      await sendProviderMutationError(res, providerWithPresentError({ error: 'Upstream refused the push', code: 'PROVIDER_REFUSED' }, 422), new Error('boom'), mutationErrorOptions);
+    });
+    const response = await request(app).get('/probe');
+    expect(response.status).toBe(422);
     expect(response.body.detail).toBe('Upstream refused the push');
+    expect(response.body.details?.reason).toBe('PROVIDER_REFUSED');
   });
 });

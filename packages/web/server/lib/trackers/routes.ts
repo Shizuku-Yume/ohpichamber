@@ -1,7 +1,8 @@
 import express from 'express';
 
 import { renderOauthCallbackPage, requestOrigin } from '../guests/integration-auth-routes.js';
-import { hasErrorMessage, isPlainObject, isString } from '../shared/guards.js';
+import { isPlainObject, isString } from '../shared/guards.js';
+import { redactGitText } from '../git/redaction.js';
 import { TrackerRouteError } from './route-error.js';
 import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 
@@ -84,6 +85,7 @@ export function registerTrackerRoutes(app: Application, { registry }: { registry
         return res.json(await run({ req, descriptor, tracker }));
       } catch (error) {
         if (error instanceof TrackerRouteError) {
+          if (error.status >= 500) console.error(`Failed to ${action} (tracker ${req.params.provider}):`, redactGitText(error));
           return problem(res, error.status, problemCodeForStatus(error.status), error.message || `Failed to ${action}`, {
             title: error.status >= 500 ? 'Host operation failed' : 'Host request failed',
             details: { reason: error.code },
@@ -92,8 +94,8 @@ export function registerTrackerRoutes(app: Application, { registry }: { registry
         if (isUserError(error)) {
           return problem(res, 400, 'INVALID_REQUEST', isString(error.message) && error.message ? error.message : 'The tracker refused the request', { details: { reason: 'INVALID' } });
         }
-        console.error(`Failed to ${action} (tracker ${req.params.provider}):`, error);
-        return problem(res, 500, 'OPERATION_FAILED', (hasErrorMessage(error) && isString(error.message) && error.message) || `Failed to ${action}`, { title: 'Host operation failed' });
+        console.error(`Failed to ${action} (tracker ${req.params.provider}):`, redactGitText(error));
+        return problem(res, 500, 'OPERATION_FAILED', `Failed to ${action}`, { title: 'Host operation failed' });
       }
     };
   }
@@ -156,7 +158,7 @@ export function registerTrackerRoutes(app: Application, { registry }: { registry
       if (error instanceof TrackerRouteError || isUserError(error)) {
         return finish(400, 'Could not connect', error.message);
       }
-      console.error(`Failed to finish the sign-in (tracker ${req.params.provider}):`, error);
+      console.error(`Failed to finish the sign-in (tracker ${req.params.provider}):`, redactGitText(error));
       return finish(500, 'Could not connect', 'The authorization callback failed.');
     }
   });

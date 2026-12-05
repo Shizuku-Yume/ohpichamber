@@ -1,4 +1,4 @@
-import { isString } from '../shared/guards.js';
+import { errorTextOf } from '../shared/error-fields.js';
 
 const DEFAULT_MAX_CHARS = 8_192;
 const REDACTED = '[redacted]';
@@ -15,15 +15,6 @@ interface RedactionOptions {
   secrets?: (string | undefined)[];
   maxChars?: number;
 }
-
-const isOutputError = (value: unknown): value is Error & GitOutput => value instanceof Error;
-
-const stringValue = <Value>(value: Value) => {
-  if (isOutputError(value)) {
-    return [value.message, value.stderr, value.stdout].filter((part) => isString(part) && part).join('\n');
-  }
-  return String(value ?? '');
-};
 
 const redactUrl = (value: string) => {
   let suffix = '';
@@ -66,7 +57,7 @@ const secretVariants = (secret: string | undefined) => {
 
 export function redactGitText<Value>(value: Value, { secrets = [], maxChars = DEFAULT_MAX_CHARS }: RedactionOptions = {}) {
   const limit = Number.isInteger(maxChars) && maxChars > 0 ? maxChars : DEFAULT_MAX_CHARS;
-  let text = stringValue(value)
+  let text = errorTextOf(value)
     .replace(URL_PATTERN, redactUrl)
     .replace(/\b(authorization\s*:\s*bearer)\s+[^\s,;]+/gi, `$1 ${REDACTED}`)
     .replace(/^(\s*(?:password|oauth_token|access_token|private_token|token)\s*=).*$/gim, `$1${REDACTED}`)

@@ -363,4 +363,33 @@ describe('realtime proxy', () => {
       uiAuthController.dispose?.();
     }
   });
+
+  it('closes the client cleanly when the upstream socket drops without a close frame', async () => {
+    const upstreamServer = http.createServer();
+    const upstreamWs = new WebSocketServer({ server: upstreamServer });
+    upstreamWs.on('connection', (socket) => {
+      // Abrupt TCP drop: the upstream close event carries the reserved code 1006,
+      // which is invalid to send in a close frame of our own.
+      socket.terminate();
+    });
+    const upstreamOrigin = await listen(upstreamServer);
+    const { origin, runtime } = await startProxyServer({ apiBaseUrl: upstreamOrigin });
+
+    try {
+      const target = `${upstreamOrigin.replace(/^http:/, 'ws:')}/api/global/event/ws`;
+      const client = new WebSocket(buildRealtimeProxyWsUrl(origin, target), {
+        headers: { Origin: 'ohpichamber-ui://app' },
+      });
+      const outcome = await new Promise((resolve) => {
+        client.once('close', (code) => resolve({ closed: code }));
+        client.once('error', () => resolve({ errored: true }));
+      });
+
+      expect(outcome.errored).toBeUndefined();
+      expect(outcome.closed).toBe(1000);
+      upstreamWs.close();
+    } finally {
+      runtime.stop();
+    }
+  });
 });

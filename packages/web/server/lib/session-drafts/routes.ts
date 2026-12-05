@@ -1,7 +1,8 @@
 import express from 'express';
 import { z } from 'zod';
-import type { Application } from '../shared/http-contracts.js';
-import { problem } from '../shared/http-problem.js';
+import type { Application, Response } from '../shared/http-contracts.js';
+import { parseBody, problem } from '../shared/http-problem.js';
+import { redactGitText } from '../git/redaction.js';
 
 export interface SessionDraftDependencies {
   fsPromises: Pick<typeof import('node:fs/promises'), 'readFile' | 'mkdir' | 'writeFile' | 'rename' | 'unlink' | 'readdir' | 'rmdir'>;
@@ -97,6 +98,11 @@ const isMissingFileError = (error: unknown): error is { code: 'ENOENT' } => (
   && error.code === 'ENOENT'
 );
 
+const failDraftsOperation = (res: Response, fallback: string, cause: unknown) => {
+  console.error(`${fallback}:`, redactGitText(cause));
+  return problem(res, 500, 'OPERATION_FAILED', fallback, { title: 'Host operation failed' });
+};
+
 export const registerSessionDraftRoutes = (app: Application, dependencies: SessionDraftDependencies) => {
   const {
     fsPromises,
@@ -169,14 +175,15 @@ export const registerSessionDraftRoutes = (app: Application, dependencies: Sessi
       const store = await readStore();
       res.json({ drafts: store.drafts.map(toPublicDraft) });
     } catch (error) {
-      problem(res, 500, 'OPERATION_FAILED', error instanceof Error ? error.message : 'Failed to read session drafts', { title: 'Host operation failed' });
+      return failDraftsOperation(res, 'Failed to read session drafts', error);
     }
   });
 
   app.put('/api/session-drafts/:id', express.json({ limit: MAX_BODY }), async (req, res) => {
     const draftId = id.safeParse(req.params.id);
-    const body = putBodySchema.safeParse(req.body);
-    if (!draftId.success || !body.success) return problem(res, 400, 'INVALID_REQUEST', 'Invalid session draft');
+    if (!draftId.success) return problem(res, 400, 'INVALID_REQUEST', 'Invalid session draft');
+    const body = parseBody(putBodySchema, req, res);
+    if (!body) return;
     return serialize(async () => {
       try {
         const store = await readStore();
@@ -186,7 +193,7 @@ export const registerSessionDraftRoutes = (app: Application, dependencies: Sessi
         }
         const prepared: Array<{ attachment: StoredAttachment; data?: Buffer }> = [];
         let bytes = 0;
-        for (const incoming of body.data.attachments ?? []) {
+        for (const incoming of body.attachments ?? []) {
           const kept = existing?.attachments.find((attachment) => attachment.id === incoming.id);
           if (incoming.dataUrl) {
             const data = decodeDataUrl(incoming.dataUrl);
@@ -218,12 +225,12 @@ export const registerSessionDraftRoutes = (app: Application, dependencies: Sessi
         const at = now();
         const draft = {
           id: draftId.data,
-          directory: body.data.directory,
-          projectId: body.data.projectId ?? null,
-          targetFolderId: body.data.targetFolderId,
-          lead: body.data.lead,
-          text: body.data.text,
-          mentions: body.data.mentions ?? [],
+          directory: body.directory,
+          projectId: body.projectId ?? null,
+          targetFolderId: body.targetFolderId,
+          lead: body.lead,
+          text: body.text,
+          mentions: body.mentions ?? [],
           attachments,
           createdAt: existing?.createdAt ?? at,
           updatedAt: at,
@@ -233,7 +240,7 @@ export const registerSessionDraftRoutes = (app: Application, dependencies: Sessi
         announce();
         return res.json({ draft: toPublicDraft(draft) });
       } catch (error) {
-        return problem(res, 500, 'OPERATION_FAILED', error instanceof Error ? error.message : 'Failed to save the session draft', { title: 'Host operation failed' });
+        return failDraftsOperation(res, 'Failed to save the session draft', error);
       }
     });
   });
@@ -252,7 +259,7 @@ export const registerSessionDraftRoutes = (app: Application, dependencies: Sessi
         await removeAttachmentFiles(draftId.data);
         return res.json({ deleted: drafts.length !== store.drafts.length });
       } catch (error) {
-        return problem(res, 500, 'OPERATION_FAILED', error instanceof Error ? error.message : 'Failed to discard the session draft', { title: 'Host operation failed' });
+        return failDraftsOperation(res, 'Failed to discard the session draft', error);
       }
     });
   });
@@ -271,10 +278,10 @@ export const registerSessionDraftRoutes = (app: Application, dependencies: Sessi
       res.setHeader('Cache-Control', 'private, no-store');
       return res.send(data);
     } catch (error) {
-      const detail = error instanceof Error ? error.message : 'Failed to read the attachment';
-      return isMissingFileError(error)
-        ? problem(res, 404, 'NOT_FOUND', detail)
-        : problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
+      if (isMissingFileError(error)) {
+        return problem(res, 404, 'NOT_FOUND', 'Attachment not found');
+      }
+      return failDraftsOperation(res, 'Failed to read the attachment', error);
     }
   });
 };

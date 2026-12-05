@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { HostGitStatusBatchEntrySchema } from '@ohpichamber/agent-contract';
+import { errorCodeOf } from '../shared/error-fields.js';
 import type { Application } from '../shared/http-contracts.js';
 import { parseBody } from '../shared/http-problem.js';
+import { redactGitText } from './redaction.js';
 import type { getStatus } from './status.js';
 
 export type NonRepositoryStatus = { current: ''; tracking: null; unborn: false; ahead: 0; behind: 0; aheadBase: null; files: []; isClean: true };
@@ -42,8 +44,8 @@ export function registerGitStatusBatchRoute(
         try {
           entry = { directory, ...await readDirectory(directory, parsed.mode) };
         } catch (error) {
-          if (!hasErrorFields(error)) throw new TypeError(`Cannot read properties of ${String(error)} (reading 'message')`);
-          entry = { directory, error: error.message || 'Git status failed', code: error.code ?? null };
+          console.error('Failed to read git status batch entry:', redactGitText(error, { secrets: [directory] }));
+          entry = { directory, error: 'The git status could not be read.', code: errorCodeOf(error) };
         }
         const validated = HostGitStatusBatchEntrySchema.safeParse(entry);
         if (!validated.success) {
@@ -73,5 +75,3 @@ export function registerGitStatusBatchRoute(
   });
 }
 
-const hasErrorFields = (value: unknown): value is { message?: unknown; code?: unknown } =>
-  value !== null && value !== undefined;

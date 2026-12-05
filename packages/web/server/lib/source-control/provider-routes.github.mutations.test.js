@@ -162,7 +162,8 @@ describe('canonical GitHub mutations', () => {
 
     expect(response.status).toBe(validationError.status);
     expect(response.body.details?.reason).toBe(validationError.code);
-    expect(response.body.detail).toBe(validationError.message);
+    expect(response.body.detail).toBe(validationError.status >= 500 ? 'Source control request failed' : validationError.message);
+    if (validationError.status >= 500) expect(JSON.stringify(response.body)).not.toContain(validationError.message);
     if (validationError.current) expect(response.body.details?.current).toEqual(validationError.current);
     expect(resolveRepo).not.toHaveBeenCalled();
     expect(resolveNetwork).not.toHaveBeenCalled();

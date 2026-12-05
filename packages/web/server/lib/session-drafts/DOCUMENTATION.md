@@ -47,6 +47,13 @@ Failures answer the Host problem shape (`application/problem+json`: `type`,
 message the client shows: 400 `INVALID_REQUEST` for malformed drafts, ids and
 attachment data URLs, 404 `NOT_FOUND` for a missing attachment, 409 `CONFLICT`
 at the 200-draft cap, 413 `PAYLOAD_TOO_LARGE` past the byte limit, and 500
-`OPERATION_FAILED` for storage failures.
+`OPERATION_FAILED` for storage failures. A 500 `detail` is always the fixed
+category sentence (`'Failed to read session drafts'`, `'Failed to save the
+session draft'`, `'Failed to discard the session draft'`, `'Failed to read the
+attachment'`), never the caught error text: filesystem error messages carry
+private absolute paths. The raw error is logged once server-side through
+`redactGitText` (`../git/redaction.ts`). The draft body is parsed with zod at
+the route boundary (`parseBody` in `../shared/http-problem.ts`), so a malformed
+body answers `400` with the precise invalid-input detail and `details.path`.
 
 Writes are serialized (`routes.ts`), and each mutation that changes the store triggers `onChanged` to emit `ohpichamber:session-drafts-changed` to connected clients (`packages/ui/src/stores/useSessionDraftsStore.ts`, `packages/ui/src/components/session/sidebar/DOCUMENTATION.md`). If the change callback throws, the completed write remains saved and clients read it on their next load.

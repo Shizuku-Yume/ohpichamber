@@ -1,17 +1,19 @@
 
 import { WebSocketServer } from 'ws';
+import { z } from 'zod';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
-import type { Application, ExpressFactory } from '../shared/http-contracts.js';
+import type { Application, ExpressFactory, Response } from '../shared/http-contracts.js';
 import type { WebSocket, WebSocketServer as DictationWebSocketServer } from '../shared/websocket-contracts.js';
 import type { RequestOriginChecker } from '../security/request-security.js';
 import type { createUiAuth } from '../ui-auth/ui-auth.js';
 
 import { DictationStreamManager } from './stream-manager.js';
-import { createDictationService } from './service.js';
+import { createDictationService, type SynthesizeSpeechResult } from './service.js';
 import { createTranscriptCorrector } from './transcript-correction.js';
 import { isOpaqueOriginRequest, isPasswordlessSocketOriginAllowed } from '../security/request-security.js';
-import { problem } from '../shared/http-problem.js';
+import { parseBody, problem } from '../shared/http-problem.js';
+import { redactGitText } from '../git/redaction.js';
 import { isString, isNonNullObject } from '../shared/guards.js';
 
 const DICTATION_WS_PATH = '/api/dictation/ws';
@@ -43,29 +45,22 @@ function isNumber(value: unknown): value is number {
 }
 
 
-function hasMessage(value: unknown): value is { message?: unknown } {
-  return value !== null && value !== undefined;
-}
+const speakBodySchema = z.object({
+  text: z.string(),
+  model: z.string().optional(),
+  speakerId: z.number().int().optional(),
+  speed: z.number().optional(),
+  language: z.literal('auto').optional(),
+  languageSample: z.string().optional(),
+});
 
-function hasSpeechFields(value: unknown): value is {
-  text?: unknown;
-  model?: unknown;
-  speakerId?: unknown;
-  speed?: unknown;
-  language?: unknown;
-  languageSample?: unknown;
-} {
-  return value !== null && value !== undefined;
-}
-
-function isInteger(value: unknown): value is number {
-  return Number.isInteger(value);
-}
-
-type SpeechResult = Awaited<ReturnType<ReturnType<typeof createDictationService>['synthesizeSpeech']>>;
-
-function hasSpeechError(result: SpeechResult): result is Extract<SpeechResult, { error: string }> {
+function hasSpeechError(result: SynthesizeSpeechResult): result is Extract<SynthesizeSpeechResult, { error: string }> {
   return Boolean(result.error);
+}
+
+function failDictationOperation(res: Response, fallback: string, cause: unknown) {
+  console.error(`${fallback}:`, redactGitText(cause));
+  problem(res, 500, 'OPERATION_FAILED', fallback, { title: 'Host operation failed' });
 }
 
 function trackedClients(server: DictationWebSocketServer) {
@@ -106,19 +101,20 @@ export function createDictationRuntime({
 
   app.post('/api/dictation/tts/speak', express.json({ limit: '1mb' }), async (req, res) => {
     try {
-      const body = hasSpeechFields(req.body) ? req.body : {};
-      const text = isString(body.text) ? body.text.trim() : '';
+      const parsed = parseBody(speakBodySchema, req, res);
+      if (!parsed) return;
+      const text = parsed.text.trim();
       if (!text) {
         problem(res, 400, 'INVALID_REQUEST', 'Text is required');
         return;
       }
       const result = await service.synthesizeSpeech({
         text,
-        model: isString(body.model) ? body.model : undefined,
-        speakerId: isInteger(body.speakerId) ? body.speakerId : undefined,
-        speed: isNumber(body.speed) ? body.speed : undefined,
-        language: body.language === 'auto' ? 'auto' : undefined,
-        languageSample: isString(body.languageSample) ? body.languageSample.slice(0, 4000) : undefined,
+        model: parsed.model,
+        speakerId: parsed.speakerId,
+        speed: parsed.speed,
+        language: parsed.language,
+        languageSample: parsed.languageSample?.slice(0, 4000),
       });
       if (hasSpeechError(result)) {
         problem(res, 503, 'SERVICE_UNAVAILABLE', result.error, {
@@ -131,7 +127,7 @@ export function createDictationRuntime({
       if (result.language) res.setHeader('X-Speech-Language', result.language);
       res.send(result.audio);
     } catch (error) {
-      problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Failed to synthesize speech'), { title: 'Host operation failed' });
+      failDictationOperation(res, 'Failed to synthesize speech', error);
     }
   });
 
@@ -142,7 +138,7 @@ export function createDictationRuntime({
       const status = await service.getStatus({ provider, localModel });
       res.json(status);
     } catch (error) {
-      problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Failed to read dictation status'), { title: 'Host operation failed' });
+      failDictationOperation(res, 'Failed to read dictation status', error);
     }
   });
 
@@ -155,7 +151,7 @@ export function createDictationRuntime({
       }
       res.json(result);
     } catch (error) {
-      problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Failed to start model download'), { title: 'Host operation failed' });
+      failDictationOperation(res, 'Failed to start model download', error);
     }
   });
 
@@ -168,7 +164,7 @@ export function createDictationRuntime({
       }
       res.json(result);
     } catch (error) {
-      problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Failed to delete model'), { title: 'Host operation failed' });
+      failDictationOperation(res, 'Failed to delete model', error);
     }
   });
 

@@ -3,6 +3,7 @@ import type fs from 'node:fs/promises';
 import type pathModule from 'node:path';
 
 import { isString } from '../shared/guards.js';
+import { redactGitText } from '../git/redaction.js';
 
 const DIRECTORY_NAME = 'workflow-runs';
 const FILE_VERSION = 1;
@@ -163,12 +164,10 @@ export const createWorkflowRunStore = ({ fsPromises, path, dataDir, now = Date.n
       await writeRun(snapshot);
       runs.set(snapshot.id, held(run));
       await prune(snapshot.id).catch((error) => {
-        console.warn('[workflows] failed to prune runs:', error?.message ?? error);
+        console.warn('[workflows] failed to prune runs:', redactGitText(error));
       });
     });
-    writeChain = writing.catch((error) => {
-      console.warn(`[workflows] failed to save run ${snapshot.id}:`, error?.message ?? error);
-    });
+    writeChain = writing.catch(() => undefined);
     return writing;
   };
 
@@ -205,9 +204,7 @@ export const createWorkflowRunStore = ({ fsPromises, path, dataDir, now = Date.n
     if (!run) return false;
     runs.delete(id);
     const removal = writeChain.then(() => fsPromises.rm(fileFor(id), { force: true }));
-    writeChain = removal.catch((error) => {
-      console.warn(`[workflows] failed to delete run ${id}:`, error?.message ?? error);
-    });
+    writeChain = removal.catch(() => undefined);
     try {
       await removal;
     } catch (error) {

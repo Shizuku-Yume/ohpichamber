@@ -26,7 +26,7 @@ interface SkillDraft {
   pendingFiles?: PendingFile[];
 }
 interface SkillDetail { content: string; supportingFiles: SupportingFile[] }
-export interface SkillsStore {
+interface SkillsStore {
   selectedSkillName: string | null;
   selectedAuthoredSkill: AuthoredSkillReference | null;
   setSelectedAuthoredSkill: (skill: AuthoredSkillReference | null) => void;

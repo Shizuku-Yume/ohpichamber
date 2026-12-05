@@ -18,6 +18,9 @@
 // uncommitted edits and commits not yet in main alike.
 //
 // Usage: bun run check:changed [-- --base <ref>] [-- --ratchet-only]
+// `--base` must be a merge-base: the comparison covers everything the branch
+// changed since that commit, so a plain branch or tag ref flags the base's own
+// later commits as reversed changes in files the change never touched.
 // `--ratchet-only` skips workspace type-check, lint and dead code. Server
 // TypeScript lint and declaration pairs still fail outright in that mode.
 

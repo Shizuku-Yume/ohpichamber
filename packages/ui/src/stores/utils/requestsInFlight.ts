@@ -3,7 +3,7 @@ const SAMPLE_INTERVAL_MS = 1000;
 const WINDOW_MS = 5 * 60 * 1000;
 const MAX_SAMPLES = Math.ceil(WINDOW_MS / SAMPLE_INTERVAL_MS);
 
-export type RequestsInFlightState = {
+type RequestsInFlightState = {
     enabled: boolean;
     startedAt: number;
     inFlight: number;

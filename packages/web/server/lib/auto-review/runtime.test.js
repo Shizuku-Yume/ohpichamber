@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import { createHostSessionState } from '../host/session-state.js';
 import { runtimeSession, turn, message, snapshot as snapshotFixture, history as historyFixture } from '../event-stream/canonical-test-fixtures.js';
 
@@ -435,7 +435,7 @@ describe('createAutoReviewRuntime', () => {
     expect(() => runtime.stop()).not.toThrow();
   });
 
-  it('composes the real createOhPiChamberSessionService and passes canonical admission and history parsing', async () => {
+  it('composes the real createCanonicalSessionService and passes canonical admission and history parsing', async () => {
     const dataDir = await makeDataDir();
     const stateDataDir = path.join(dataDir, 'state');
     await fs.mkdir(stateDataDir, { recursive: true });
@@ -541,7 +541,7 @@ describe('createAutoReviewRuntime', () => {
       unarchive: async () => ({ restored: [], failedIds: [] }),
     };
 
-    const realSessionService = createOhPiChamberSessionService({
+    const realSessionService = createCanonicalSessionService({
       agentScopeStore: hostState.agentScopeStore,
       directCommandAdmissionStore: hostState.directCommandAdmissionStore,
       archiveStore,

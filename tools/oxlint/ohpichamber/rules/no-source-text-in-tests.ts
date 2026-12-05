@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { ESTree, Scope, SourceCode, Variable } from "@oxlint/plugins";
 
+import { isStringLiteral } from "../shared/literal.ts";
 import { isTestFile } from "../shared/scope.ts";
 
 const READERS = new Set(["readFileSync", "readFile"]);
@@ -59,7 +60,7 @@ function staticPath(
 ): string | null {
   switch (node.type) {
     case "Literal":
-      return typeof node.value === "string" ? node.value : null;
+      return isStringLiteral(node) ? node.value : null;
     case "TemplateLiteral":
       return node.expressions.length === 0 ? node.quasis[0].value.cooked : null;
     case "Identifier": {

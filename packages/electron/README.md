@@ -144,7 +144,7 @@ From the repository root inside that disposable container:
 xvfb-run -a packages/electron/node_modules/.bin/electron --no-sandbox packages/electron/scripts/smoke-context-menu.mjs
 ```
 
-The local diagnostics IPC combines the desktop log with the SSH manager's in-memory history. `main.mjs` classifies SSH messages in the native process before returning them; host names, stderr and other raw SSH output never cross to the renderer. Remote SSH files are not read.
+The local diagnostics IPC (`desktop_collect_local_diagnostics`) combines the desktop log, the embedded server's web log and the SSH manager's in-memory history. `main.mjs` classifies SSH messages in the native process before returning them; host names, stderr and other raw SSH output never cross to the renderer. Remote SSH files are not read.
 
 A window whose renderer crashes is reloaded (`renderer-recovery.mjs`). A crash
 counts as one in a row when it comes within two minutes of the previous one.
@@ -466,6 +466,8 @@ Find in files (the contents mode of the sidebar's file search) runs ripgrep. `pr
 - Browser keys and mouse buttons for a page in the browser panel (`browser-panel-navigation.mjs`): Cmd+R (Ctrl+R off macOS) reloads the page, with Shift past the cache, and a mouse's side buttons go back and forward in that page's history. A focused page takes the keyboard before the app's shortcuts and menu, so main reads these on the page's own `before-input-event` and `before-mouse-event`. The toolbar's Cmd+R is handled in the renderer (`BrowserPane.tsx`). Off macOS the View menu's Reload still reloads the whole window when the focus is outside the page.
 - The browser panel runs in a separate `persist:ohpichamber-browser` session (`browser-panel-security.mjs`, `browser-panel-cookies.mjs`, `browser-panel-navigation.mjs`). Storage clears only via the scoped clear-data command; device, location, and device-picker permissions are denied; clipboard reads require a focused literal `localhost` page; self-signed loopback HTTPS is allowed while external cert errors stay blocked; session cookies receive an expiry before quit; pages see a plain Chrome user agent except Google sign-in hosts (`accounts.google.com`, `accounts.youtube.com`) which retain `Electron/`; and `window.open` popups keep `window.opener` in a sandboxed child window (while `target=_blank` links open panel tabs). See [DOCUMENTATION.md](./DOCUMENTATION.md#browser-panel) for the full invariants.
 
+- The browser panel's page driver (`browser-panel-driver.mjs`) is wired end to end: the agent's browser actions and the Annotate overlay reach it through the `desktop_browser_drive` IPC command, registered with a schema in `ipc-commands-shell.mjs` like every other command. The driver holds each panel page's DevTools session, runs page scripts in isolated worlds of every frame, sends real input events, answers the page's JavaScript dialogs under the agent's policy, and carries the annotation channel. `desktop_browser_stage_upload` writes the bytes of an agent file upload into one random folder per upload under the system temp directory (pruned after a day, capped at 25 MB); the driver's `setFiles` accepts only paths inside that root. Both commands are local-page-only. The desktop diagnostics export (`desktop_collect_local_diagnostics`) completes the trio; see the note above. These three commands existed at the v2.8.1 fork point, were dropped accidentally in the post-fork merge resolutions, and were re-wired rather than deleted because the browser panel, annotation, and diagnostics export are all live, user-reachable features.
+
 ## IPC Pattern
 
 `desktop_get_current_window_state` includes the native `visible` boolean, true
@@ -524,7 +526,8 @@ Development builds use a separate user data directory named `OhPiChamber Dev`, s
 (`entry.mjs`, `early-startup.mjs`, `main.mjs`, `preload.mjs`,
 `browser-panel-preload.cjs`) plus `tsc` (`scripts/check-types.mjs`) with
 `checkJs: true`, `strict` and `noImplicitAny: false` over every production
-`*.mjs`/`*.cjs` in this package (tests excluded). Because the compiler resolves
+`*.mjs`/`*.cjs` in this package plus the `test-support` helper modules
+(only the `*.test.mjs` files themselves are excluded). Because the compiler resolves
 `ohpichamber/*` imports into the web server's TypeScript sources, `tsc` also
 type-checks those transitively imported files as part of the program. They
 belong to the web package and are covered by its own strict `type-check:server`,

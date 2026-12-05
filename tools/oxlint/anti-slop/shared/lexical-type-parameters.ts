@@ -11,23 +11,29 @@ function isNode(value: unknown): value is ESTree.Node {
 	);
 }
 
+function childNodes(value: unknown, visit: (node: ESTree.Node) => void): void {
+	if (isNode(value)) {
+		visit(value);
+		return;
+	}
+	if (!Array.isArray(value)) return;
+	for (const child of value) {
+		if (isNode(child)) visit(child);
+	}
+}
+
 function collectInferTypeParameterNames(
 	node: ESTree.Node,
 	visitorKeys: VisitorKeys,
 	names: Set<string>,
 ): void {
 	if (node.type === "TSInferType") names.add(node.typeParameter.name.name);
-	const record = node as unknown as Readonly<Record<string, unknown>>;
 	for (const key of visitorKeys[node.type] ?? []) {
-		const value = record[key];
-		if (isNode(value)) {
-			collectInferTypeParameterNames(value, visitorKeys, names);
-			continue;
-		}
-		if (!Array.isArray(value)) continue;
-		for (const child of value) {
-			if (isNode(child)) collectInferTypeParameterNames(child, visitorKeys, names);
-		}
+		// SAFETY: visitorKeys keys are child-field names of this node type by
+		// contract; the unknown field value is parsed by childNodes/isNode below.
+		childNodes((node as unknown as Readonly<Record<string, unknown>>)[key], (child) => {
+			collectInferTypeParameterNames(child, visitorKeys, names);
+		});
 	}
 }
 

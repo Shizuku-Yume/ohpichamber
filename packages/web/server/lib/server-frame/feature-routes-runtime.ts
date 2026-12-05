@@ -47,7 +47,7 @@ import type { Application } from '../shared/http-contracts.js';
 import { isString } from '../shared/object-guards.js';
 import type * as quotaIndex from '../quota/index.js';
 import type * as smallModelIndex from '../small-model/index.js';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import type { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { createExtensionNotificationChannels } from '../notifications/extension-channels.js';
 import type { QuotaRoutesDependencies } from '../quota/routes.js';
 import type { InstalledGuest } from '../guests/catalog.js';
@@ -167,7 +167,7 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   sessionKnowledgeRuntime: Parameters<typeof registerSessionKnowledgeRoutes>[1]['sessionKnowledgeRuntime'];
   scheduledTasksRuntime: Parameters<typeof registerScheduledTaskRoutes>[1]['scheduledTasksRuntime'];
   scheduledTaskService: ReturnType<typeof createScheduledTaskService>;
-  ohPiChamberSessionService: ReturnType<typeof createOhPiChamberSessionService>;
+  ohPiChamberSessionService: ReturnType<typeof createCanonicalSessionService>;
   ohPiChamberControlService: Parameters<typeof registerOhPiChamberControlRoutes>[1]['controlService'];
   getOhPiChamberEventClients: Parameters<typeof registerScheduledTaskRoutes>[1]['getOhPiChamberEventClients'];
   writeSseEvent: Parameters<typeof registerScheduledTaskRoutes>[1]['writeSseEvent'];

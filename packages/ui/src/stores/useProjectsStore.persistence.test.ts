@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import type { DesktopSettings } from '@/lib/desktop';
 import { createProjectIdFromPath } from '@/lib/projectId';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 /**
  * A project the server cannot see yet answers 404 for its workspace and its
@@ -50,15 +51,15 @@ const refreshCalls: string[][] = [];
 let refreshed = Promise.withResolvers<void>();
 let iconResponse: () => Response = () => new Response('{}', { status: 200 });
 
-mock.module('@/lib/runtime-fetch', () => ({
-  runtimeFetch: async (path: string) => {
-    if (path.includes('/icon/discover')) {
-      iconCalls.push(path);
-      return iconResponse();
-    }
-    return new Response('{}', { status: 200 });
-  },
-}));
+const iconTransport = async (path: string): Promise<Response> => {
+  if (path.includes('/icon/discover')) {
+    iconCalls.push(path);
+    return iconResponse();
+  }
+  return new Response('{}', { status: 200 });
+};
+
+installFakeRuntimeFetch(iconTransport);
 
 mock.module('@/sync/session-ui-store', () => ({
   useSessionUIStore: {
@@ -102,6 +103,8 @@ mock.module('@/stores/useGlobalSessionsStore', () => ({
 const { useProjectsStore } = await import('./useProjectsStore');
 
 const reset = () => {
+  resetFakeRuntimeFetch();
+  installFakeRuntimeFetch(iconTransport);
   persistMode = 'ok';
   persistCalls = 0;
   failWrite = 0;

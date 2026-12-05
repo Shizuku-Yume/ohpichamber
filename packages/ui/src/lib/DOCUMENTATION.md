@@ -68,6 +68,7 @@ Imports retry once by default. Browser failures reload once per error signature 
 - Goal objectives use session-keyed files (distilling oversized audit objectives to criteria or head/tail excerpts); edits preserve accounting, explicit resume grants a new continuation allowance, and pause/removal stops the current turn.
 - Review handoff waits for an idle parent and all live descendants, then reads a completed assistant record after the prompt. Review sessions inherit source permission mode (including `ask`) and project standing knowledge, keep response-style entries unchanged, match model-specific variants by model, and apply new selections before server takeover.
 
+
 ### Runtime transport and credentials
 
 - Active-server routes use `runtimeFetch`; candidate probes, bundled assets, external origins, and data/blob reads use `fetchBypassingRuntimeBridge` (so probes never use active-runtime URLs or credentials).
@@ -86,6 +87,7 @@ Imports retry once by default. Browser failures reload once per error signature 
 - Host status publishes immutable snapshots outliving the switcher, superseding stale probes via per-host generations and explicit switch results, and dropping statuses only on authoritative configured-host updates.
 - Local desktop identity comes from the shell's reported server (relays match by runtime key; unconfigured addresses redact credentials). Desktop capabilities require trusted local page identity even on a remote API; Mini Chat/notification links preserve owning instances, queued shell actions consume once with isolated failures, and pairing sets the default only when unset.
 - Desktop boot (`desktopBoot.ts`) awaits native boot outcome while the UI shell renders before agent init; recovery before the local HTTP origin exists requires native restart. Update failures surface actionable causes and verify target version after reauth. Theme/splash colors are device-only shell state.
+- Test seam: `setRuntimeFetchTransport` replaces the network implementation of the non-relay path and `resetRuntimeFetchTransportForTests` restores production behavior while clearing the GET-read coalescing map; `test-runtime-fetch.ts` (`installFakeRuntimeFetch`/`resetFakeRuntimeFetch`) is the per-test helper tests use instead of module mocks. The seam is read at call time, so importing modules under test needs no particular order; relay-tunnel requests keep their own transport and `fetchBypassingRuntimeBridge` always stays outside it.
 
 ### Persistence and project APIs
 

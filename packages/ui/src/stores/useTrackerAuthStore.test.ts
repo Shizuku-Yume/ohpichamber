@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test"
+import { beforeEach, describe, expect, test } from "bun:test"
 import type { TrackerAPI, TrackerAuthStatus } from "@/lib/api/types"
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from "@/lib/test-runtime-fetch"
 
-mock.module("@/lib/runtime-fetch", () => ({ runtimeFetch: async () => new Response("{}") }))
+installFakeRuntimeFetch(async () => new Response("{}"))
 
 const { useTrackerAuthStore } = await import("./useTrackerAuthStore")
 
@@ -39,6 +40,8 @@ const entry = (provider: string) => useTrackerAuthStore.getState().entries[provi
 
 describe("tracker auth is scoped to the connected instance", () => {
   beforeEach(() => {
+    resetFakeRuntimeFetch()
+    installFakeRuntimeFetch(async () => new Response("{}"))
     useTrackerAuthStore.getState().resetForRuntimeSwitch()
   })
 

@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { Window } from 'happy-dom';
 
@@ -12,13 +12,12 @@ Object.assign(globalThis, {
   cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom),
 });
 
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: <T,>(select: (state: { setSettingsDialogOpen: () => void; setSettingsPage: () => void }) => T) => select({ setSettingsDialogOpen() {}, setSettingsPage() {} }),
-}));
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
 mock.module('@/stores/useConfigStore', () => ({
   useConfigStore: <T,>(select: (state: { isConnected: boolean }) => T) => select({ isConnected: true }),
 }));
-mock.module('@/components/ui', () => ({ toast: { success() {}, error() {} } }));
+mock.module('@/components/ui', () => ({ toast: { success() { }, error() { } } }));
 
 const ids = ['error', 'idle', 'ready', 'degraded', 'master_connecting'];
 const connected: string[] = [];
@@ -70,13 +69,21 @@ const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
 const { DesktopHostSwitcherDialog } = await import('./DesktopHostSwitcher');
 
+
+beforeEach(() => {
+  resetUIStore();
+  useUIStore.setState({
+    setSettingsDialogOpen() { },
+    setSettingsPage() { },
+  });
+});
 afterAll(async () => { await dom.happyDOM.close(); });
 
 test('offers connect for error and idle SSH instances only and retries in place', async () => {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
-  const onHostSwitched = mock(() => {});
+  const onHostSwitched = mock(() => { });
   try {
     await act(async () => { root.render(<I18nProvider><DesktopHostSwitcherDialog open embedded onOpenChange={() => undefined} onHostSwitched={onHostSwitched} /></I18nProvider>); });
     const row = (id: string) => {

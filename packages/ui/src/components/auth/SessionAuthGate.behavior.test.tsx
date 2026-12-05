@@ -1,531 +1,376 @@
-import { afterEach, describe, expect, mock, test } from 'bun:test';
-import type { AuthSessionState } from '@/lib/runtime-auth-expiry';
+import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
 
-type ComponentFn<P extends Record<string, unknown> = Record<string, unknown>> = (props: P) => unknown;
+const dom = new Window({ url: 'http://localhost/' });
 
-type HookRecord = {
-  values: unknown[];
-  deps: Array<unknown[] | undefined>;
+for (const [name, value] of Object.entries({
+  window: dom,
+  document: dom.document,
+  navigator: dom.navigator,
+  localStorage: dom.localStorage,
+  Node: dom.Node,
+  Element: dom.Element,
+  HTMLElement: dom.HTMLElement,
+  HTMLInputElement: dom.HTMLInputElement,
+  Event: dom.Event,
+  MouseEvent: dom.MouseEvent,
+  CustomEvent: dom.CustomEvent,
+  KeyboardEvent: dom.KeyboardEvent,
+  InputEvent: dom.InputEvent,
+  IS_REACT_ACT_ENVIRONMENT: true,
+})) {
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+}
+
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
+
+let rejectSessionChecks = false;
+let sessionAuthenticated = false;
+let holdHomeRequests = false;
+const pendingHomeReleases: Array<() => void> = [];
+const defaultHomeAnswer = { home: '/home/test', chatsRoot: '/home/test/chats' };
+let homeAnswer = defaultHomeAnswer;
+const releaseHeldHomeRequests = () => {
+  holdHomeRequests = false;
+  const releases = pendingHomeReleases.splice(0);
+  for (const release of releases) release();
 };
 
-type HookEffect = () => void | (() => void);
-type HookCallback = (...args: unknown[]) => unknown;
-type JSXProps = Record<string, unknown> & { children?: unknown };
-type JSXElementType<P extends Record<string, unknown> = Record<string, unknown>> = ComponentFn<P> | string | symbol;
+type JsonObject = Record<string, string | number | boolean | null>;
 
-const hookRecords = new Map<unknown, HookRecord>();
-let currentRecord: HookRecord | null = null;
-let hookIndex = 0;
-let pendingEffects: Array<() => void> = [];
-const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
-
-afterEach(() => {
-  if (originalWindow) {
-    Object.defineProperty(globalThis, 'window', originalWindow);
-  } else {
-    Reflect.deleteProperty(globalThis, 'window');
-  }
+const jsonResponse = (payload: JsonObject, status = 200) => new Response(JSON.stringify(payload), {
+  status,
+  headers: { 'content-type': 'application/json' },
 });
 
-const resetHarness = () => {
-  hookRecords.clear();
-  currentRecord = null;
-  hookIndex = 0;
-  pendingEffects = [];
-  runtimeApiBaseUrl = '';
-  runtimeKey = 'local';
-  runtimeEndpointChangedListener = null;
-  desktopInvoke = async () => null;
-  desktopHostsGetCalls = 0;
-  desktopHostsSetCalls = 0;
-  runtimeSwitchCalls = 0;
-  sessionStatusOk = false;
-  homeReady = true;
-  ensureHomeCalls = 0;
-  homeResolutionHangs = false;
-  finishHomeResolution = () => undefined;
-  authSessionState = 'ok';
-  markAuthenticatedCalls = 0;
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    value: {
-      isSecureContext: false,
-      localStorage: {
-        getItem: () => null,
-        setItem: () => undefined,
-      },
-      setTimeout: (callback: () => void) => {
-        queueMicrotask(callback);
-        return 0;
-      },
-      clearTimeout: () => undefined,
+const transportHandler = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+  const url = input instanceof Request ? input.url : input.toString();
+  const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+  const path = url.startsWith('http') ? new URL(url).pathname : url.split('?')[0];
+
+  if (path === '/auth/session' && method === 'GET') {
+    if (rejectSessionChecks) throw new Error('offline');
+    return sessionAuthenticated
+      ? jsonResponse({ authenticated: true })
+      : jsonResponse({ authenticated: false }, 401);
+  }
+
+  if (path === '/auth/session' && method === 'POST') {
+    return jsonResponse({ error: 'unauthorized' }, 401);
+  }
+
+  if (path === '/auth/passkey/status') {
+    return jsonResponse({ enabled: false, hasPasskeys: false, passkeyCount: 0, rpID: null });
+  }
+
+  if (path === '/api/fs/home') {
+    if (holdHomeRequests) {
+      const { promise, resolve } = Promise.withResolvers<Response>();
+      pendingHomeReleases.push(() => resolve(jsonResponse(homeAnswer)));
+      return promise;
+    }
+    return jsonResponse(homeAnswer);
+  }
+
+  return jsonResponse({});
+};
+
+installFakeRuntimeFetch(transportHandler);
+
+// The DOM globals above must exist before react-dom evaluates its event
+// system, and the fake transport before the modules under test first fetch;
+// a static import cannot order either.
+import type { Root } from 'react-dom/client';
+const { act } = await import('react');
+const { createRoot } = await import('react-dom/client');
+const { useDirectoryStore, ensureHomeDirectoryResolved } = await import('@/stores/useDirectoryStore');
+const { useAuthSessionStore } = await import('@/lib/runtime-auth-expiry');
+const { switchRuntimeEndpoint, getRuntimeKey } = await import('@/lib/runtime-switch');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
+const { I18nProvider } = await import('@/lib/i18n');
+const { SessionAuthGate } = await import('./SessionAuthGate');
+
+const HOME_RESOLUTION_WAIT_MS = 10_000;
+
+type FakeTimer = { callback: () => void; delay: number };
+let timers: Map<number, FakeTimer>;
+let nextTimerId = 1;
+
+const installFakeTimers = () => {
+  nextTimerId = 1;
+  timers = new Map();
+  Object.assign(dom, {
+    setTimeout: (callback: () => void, delay = 0) => {
+      const id = nextTimerId++;
+      timers.set(id, { callback, delay });
+      return id;
     },
+    clearTimeout: (id?: number) => { if (id !== undefined) timers.delete(id); },
+    setInterval: () => {
+      const id = nextTimerId++;
+      return id;
+    },
+    clearInterval: () => undefined,
   });
 };
 
-/** Timers the gate starts never fire, as when the test outruns them. */
-const holdTimers = () => {
-  Object.assign(window, { setTimeout: () => 0 });
+installFakeTimers();
+
+const fireTimer = (predicate: (timer: FakeTimer) => boolean): boolean => {
+  const entry = [...timers.entries()].find(([, timer]) => predicate(timer));
+  if (!entry) return false;
+  const [id, timer] = entry;
+  timers.delete(id);
+  timer.callback();
+  return true;
 };
 
-const shallowEqualDeps = (left?: unknown[], right?: unknown[]): boolean => {
-  if (!left || !right) return false;
-  if (left.length !== right.length) return false;
-  return left.every((value, index) => Object.is(value, right[index]));
-};
-
-const getRecord = (component: unknown): HookRecord => {
-  const existing = hookRecords.get(component);
-  if (existing) return existing;
-  const record: HookRecord = { values: [], deps: [] };
-  hookRecords.set(component, record);
-  return record;
-};
-
-const getHookRecord = (): HookRecord => {
-  if (!currentRecord) {
-    throw new Error('Hooks can only run during a render pass');
-  }
-  return currentRecord;
-};
-
-const renderComponent = <P extends Record<string, unknown>>(component: ComponentFn<P>, props: P): unknown => {
-  const previousRecord = currentRecord;
-  const previousHookIndex = hookIndex;
-  currentRecord = getRecord(component);
-  hookIndex = 0;
-
-  try {
-    return component(props);
-  } finally {
-    currentRecord = previousRecord;
-    hookIndex = previousHookIndex;
+const fireHomeResolutionDeadline = () => {
+  if (!fireTimer((timer) => timer.delay === HOME_RESOLUTION_WAIT_MS)) {
+    throw new Error('the home-resolution wait is not scheduled');
   }
 };
 
-function useCallback<T extends HookCallback>(callback: T, deps?: unknown[]): T {
-  const record = getHookRecord();
-  const index = hookIndex++;
-  const previousDeps = record.deps[index];
-  if (!shallowEqualDeps(previousDeps, deps)) {
-    record.values[index] = callback;
-    record.deps[index] = deps;
-  }
-  return record.values[index] as T;
-}
+const fireTransientRetry = () => fireTimer((timer) => timer.delay > 0 && timer.delay < HOME_RESOLUTION_WAIT_MS);
 
-function useEffect(effect: HookEffect, deps?: unknown[]): void {
-  const record = getHookRecord();
-  const index = hookIndex++;
-  const previousDeps = record.deps[index];
-  if (!shallowEqualDeps(previousDeps, deps)) {
-    record.deps[index] = deps;
-    pendingEffects.push(() => {
-      effect();
-    });
-  }
-}
+let root: Root | null = null;
+let host: HTMLElement;
 
-function useMemo<T>(factory: () => T, deps?: unknown[]): T {
-  const record = getHookRecord();
-  const index = hookIndex++;
-  const previousDeps = record.deps[index];
-  if (!shallowEqualDeps(previousDeps, deps)) {
-    record.values[index] = factory();
-    record.deps[index] = deps;
-  }
-  return record.values[index] as T;
-}
-
-function useRef<T>(initialValue: T): { current: T } {
-  const record = getHookRecord();
-  const index = hookIndex++;
-  if (record.values[index] === undefined) {
-    record.values[index] = { current: initialValue };
-  }
-  return record.values[index] as { current: T };
-}
-
-function useState<T>(initialValue: T | (() => T)): readonly [T, (next: T | ((prev: T) => T)) => void] {
-  const record = getHookRecord();
-  const index = hookIndex++;
-  if (record.values[index] === undefined) {
-    record.values[index] = typeof initialValue === 'function'
-      ? (initialValue as () => T)()
-      : initialValue;
-  }
-
-  const setState = (next: T | ((prev: T) => T)) => {
-    record.values[index] = typeof next === 'function'
-      ? (next as (prev: T) => T)(record.values[index] as T)
-      : next;
-  };
-
-  return [record.values[index] as T, setState] as const;
-}
-
-function jsx<P extends Record<string, unknown>>(type: JSXElementType<P>, props: JSXProps & P): unknown {
-  if (type === reactJsxRuntime.Fragment) {
-    return props.children ?? null;
-  }
-
-  if (typeof type === 'function') {
-    return renderComponent(type, props as P);
-  }
-
-  return { type, props };
-}
-
-const ReactMock = {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-};
-
-const reactJsxRuntime = {
-  Fragment: Symbol('Fragment'),
-  jsx,
-  jsxs: jsx,
-  jsxDEV: jsx,
-};
-
-let desktopShell = false;
-let runtimeFetchRejects = true;
-let sessionStatusOk = false;
-let homeReady = true;
-let ensureHomeCalls = 0;
-let homeResolutionHangs = false;
-let finishHomeResolution: () => void = () => undefined;
-let runtimeApiBaseUrl = '';
-let runtimeKey = 'local';
-let runtimeEndpointChangedListener: (() => void) | null = null;
-let desktopInvoke: () => Promise<unknown> = async () => null;
-let desktopHostsGetCalls = 0;
-let desktopHostsSetCalls = 0;
-let runtimeSwitchCalls = 0;
-
-mock.module('react/jsx-runtime', () => reactJsxRuntime);
-mock.module('react/jsx-dev-runtime', () => reactJsxRuntime);
-
-mock.module('react', () => ({
-  __esModule: true,
-  default: ReactMock,
-  ...ReactMock,
-}));
-
-mock.module('@simplewebauthn/browser', () => ({
-  browserSupportsWebAuthn: mock(() => false),
-}));
-
-mock.module('@/components/ui/button', () => ({
-  Button: ({ children }: { children?: unknown }) => children ?? null,
-}));
-
-mock.module('@/components/ui/checkbox', () => ({
-  Checkbox: () => null,
-}));
-
-mock.module('@/components/ui/input', () => ({
-  Input: (props: JSXProps) => ({ type: 'input', props }),
-}));
-
-mock.module('@/components/ui', () => ({
-  toast: {
-    success: mock(() => undefined),
-    error: mock(() => undefined),
-    message: mock(() => undefined),
-  },
-}));
-
-mock.module('@/components/ui/OhPiChamberLogo', () => ({
-  OhPiChamberLogo: () => 'logo',
-}));
-
-mock.module('@/components/icon/Icon', () => ({
-  Icon: () => null,
-}));
-
-mock.module('@/components/desktop/DesktopHostSwitcher', () => ({
-  DesktopHostSwitcherInline: () => 'host-switcher',
-}));
-
-mock.module('@/lib/i18n', () => ({
-  useI18n: () => ({ t: (key: string) => key }),
-}));
-
-mock.module('@/lib/desktop', () => ({
-  invokeDesktop: () => desktopInvoke(),
-  isDesktopShell: mock(() => desktopShell),
-}));
-
-mock.module('@/lib/persistence', () => ({
-  initializeAppearancePreferences: mock(() => Promise.resolve()),
-  syncDesktopSettings: mock(() => Promise.resolve()),
-}));
-
-mock.module('@/lib/directoryPersistence', () => ({
-  applyPersistedDirectoryPreferences: mock(() => Promise.resolve()),
-}));
-
-mock.module('@/lib/runtime-fetch', () => ({
-  runtimeFetch: mock(async () => {
-    if (runtimeFetchRejects) {
-      throw new Error('offline');
-    }
-
-    return new Response(JSON.stringify({ authenticated: sessionStatusOk }), {
-      status: sessionStatusOk ? 200 : 401,
-      headers: { 'content-type': 'application/json' },
-    });
-  }),
-}));
-
-mock.module('@/stores/useDirectoryStore', () => ({
-  ensureHomeDirectoryResolved: () => {
-    ensureHomeCalls += 1;
-    if (homeReady && !homeResolutionHangs) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      finishHomeResolution = () => {
-        homeReady = true;
-        resolve();
-      };
-    });
-  },
-  useDirectoryStore: { getState: () => ({ isHomeReady: homeReady }) },
-}));
-
-mock.module('@/lib/runtime-auth', () => ({
-  getRuntimeExtraHeadersSync: mock(() => ({})),
-}));
-
-mock.module('@/lib/runtime-switch', () => ({
-  getRuntimeApiBaseUrl: () => runtimeApiBaseUrl,
-  getRuntimeKey: () => runtimeKey,
-  subscribeRuntimeEndpointChanged: (listener: () => void) => {
-    runtimeEndpointChangedListener = listener;
-    return () => {
-      if (runtimeEndpointChangedListener === listener) runtimeEndpointChangedListener = null;
-    };
-  },
-  switchRuntimeEndpoint: () => { runtimeSwitchCalls += 1; },
-}));
-
-mock.module('@/lib/desktopHosts', () => ({
-  desktopHostsGet: () => {
-    desktopHostsGetCalls += 1;
-    return Promise.resolve(null);
-  },
-  desktopHostsSet: () => {
-    desktopHostsSetCalls += 1;
-    return Promise.resolve();
-  },
-  getDesktopHostApiUrl: mock(() => ''),
-  normalizeHostUrl: mock(() => ''),
-  locationMatchesHost: mock(() => false),
-  redactSensitiveUrl: mock((value: string) => value),
-}));
-
-mock.module('@/lib/passkeys', () => ({
-  authenticateWithPasskey: mock(() => Promise.resolve(null)),
-  cancelPasskeyCeremony: mock(() => undefined),
-  defaultPasskeyStatus: { enabled: false, hasPasskeys: false, passkeyCount: 0, rpID: null },
-  fetchPasskeyStatus: mock(() => Promise.resolve({ enabled: false, hasPasskeys: false, passkeyCount: 0, rpID: null })),
-  isPasskeyCeremonyAbort: mock(() => false),
-  registerCurrentDevicePasskey: mock(() => Promise.resolve(null)),
-}));
-
-let authSessionState: AuthSessionState = 'ok';
-let markAuthenticatedCalls = 0;
-const authSessionStore = {
-  get state() {
-    return authSessionState;
-  },
-  markAuthenticated: () => {
-    markAuthenticatedCalls += 1;
-    authSessionState = 'ok';
-  },
-};
-
-mock.module('@/lib/runtime-auth-expiry', () => ({
-  installAuthSessionFocusWatch: mock(() => undefined),
-  useAuthSessionStore: Object.assign(
-    (selector: (store: typeof authSessionStore) => unknown) => selector(authSessionStore),
-    { getState: () => authSessionStore },
-  ),
-}));
-
-const { SessionAuthGate } = await import('./SessionAuthGate');
-
-const flushEffects = async () => {
-  while (pendingEffects.length > 0) {
-    const effects = pendingEffects;
-    pendingEffects = [];
-    for (const effect of effects) {
-      effect();
-    }
-    await Promise.resolve();
-  }
-  await Promise.resolve();
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await Promise.resolve();
-};
+const flush = () => act(async () => {
+  for (let i = 0; i < 10; i += 1) await Promise.resolve();
+});
 
 const renderGate = async () => {
-  const firstPass = renderComponent(SessionAuthGate, { children: 'child' });
-  await flushEffects();
-  const secondPass = renderComponent(SessionAuthGate, { children: 'child' });
-  await flushEffects();
-  return secondPass ?? firstPass;
+  await act(async () => {
+    root?.render(<I18nProvider><SessionAuthGate><span>child</span></SessionAuthGate></I18nProvider>);
+  });
+  await flush();
 };
 
-const collectText = (node: unknown): string => {
-  if (node === null || node === undefined || typeof node === 'boolean') return '';
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map((child) => collectText(child)).join(' ');
-  if (typeof node === 'object') {
-    const element = node as { props?: { children?: unknown } };
-    return collectText(element.props?.children);
-  }
-  return '';
+const gateText = () => host.textContent ?? '';
+
+type DesktopInvoke = (cmd: string, args?: Record<string, string | number | boolean>) => Promise<{ token: string } | null>;
+const installDesktopBridge = (invoke: DesktopInvoke) => {
+  Object.defineProperty(dom, '__OHPICHAMBER_ELECTRON__', {
+    configurable: true,
+    value: { runtime: 'electron' },
+  });
+  Object.defineProperty(dom, '__OHPICHAMBER_DESKTOP__', {
+    configurable: true,
+    value: { invoke },
+  });
 };
 
-const findElement = (node: unknown, type: string): { type: string; props: JSXProps } | null => {
-  if (!node || typeof node !== 'object') return null;
-  const element = node as { type?: unknown; props?: JSXProps };
-  if (element.type === type && element.props) return { type, props: element.props };
-  const children = element.props?.children;
-  if (Array.isArray(children)) {
-    for (const child of children) {
-      const match = findElement(child, type);
-      if (match) return match;
-    }
-    return null;
+const clearDesktopBridge = () => {
+  Reflect.deleteProperty(dom, '__OHPICHAMBER_ELECTRON__');
+  Reflect.deleteProperty(dom, '__OHPICHAMBER_DESKTOP__');
+};
+
+const resetEndpointToLocal = () => {
+  // Only a real switch may fire the endpoint-changed listeners: they re-queue
+  // a home resolution that no drain can await deterministically.
+  if (getRuntimeKey() === 'local') return;
+  switchRuntimeEndpoint({ apiBaseUrl: 'http://localhost', runtimeKey: 'local', clientToken: null, requestHeaders: null });
+};
+
+const resetDirectoryStoreToUnknownHome = () => {
+  useDirectoryStore.setState({
+    currentDirectory: '',
+    directoryHistory: [],
+    historyIndex: -1,
+    homeDirectory: '/',
+    hasPersistedDirectory: false,
+    isHomeReady: false,
+    isSwitchingDirectory: false,
+  });
+};
+
+const unmount = async () => {
+  if (!root) return;
+  const current = root;
+  root = null;
+  await act(async () => current.unmount());
+  host.remove();
+};
+
+beforeEach(async () => {
+  await unmount();
+  rejectSessionChecks = false;
+  sessionAuthenticated = false;
+  releaseHeldHomeRequests();
+  pendingHomeReleases.splice(0);
+  homeAnswer = defaultHomeAnswer;
+  useAuthSessionStore.setState({ state: 'ok' });
+  resetUIStore();
+  clearDesktopBridge();
+
+  resetFakeRuntimeFetch();
+  installFakeRuntimeFetch(transportHandler);
+  installFakeTimers();
+
+  dom.localStorage.clear();
+  // persistResolvedHome mirrors the resolved home onto the window global,
+  // where getDesktopHomeDirectory then answers it without any network fetch;
+  // tests that hold the home fetch must not see that cache.
+  Reflect.deleteProperty(dom, '__OHPICHAMBER_HOME__');
+  resetEndpointToLocal();
+  // A host-switching test leaves a re-queued home resolution behind; let it
+  // finish before the store goes back to unknown.
+  await act(async () => {
+    await ensureHomeDirectoryResolved().catch(() => undefined);
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+  });
+  resetDirectoryStoreToUnknownHome();
+
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+
+afterAll(async () => {
+  await unmount();
+  resetFakeRuntimeFetch();
+  await dom.happyDOM.close().catch(() => undefined);
+});
+
+const settleIntoErrorScreen = async () => {
+  await flush();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (!fireTransientRetry()) break;
+    await flush();
   }
-  return findElement(children, type);
+  await flush();
 };
 
 describe('SessionAuthGate status-check failure behavior', () => {
   test('keeps non-desktop status-check rejection on the error screen', async () => {
-    resetHarness();
-    desktopShell = false;
-    runtimeFetchRejects = true;
+    rejectSessionChecks = true;
 
-    const tree = await renderGate();
-    const text = collectText(tree);
+    await renderGate();
+    await settleIntoErrorScreen();
 
-    expect(text).toContain('sessionAuth.error.networkTitle');
-    expect(text).not.toContain('sessionAuth.locked.unlockTitle');
+    expect(gateText()).toContain('Unable to reach server');
+    expect(gateText()).not.toContain('Unlock OhPiChamber');
   });
 
   test('keeps desktop-shell status-check rejection on the error screen, never a guessed password prompt', async () => {
-    resetHarness();
-    desktopShell = true;
-    runtimeFetchRejects = true;
+    installDesktopBridge(async () => null);
+    rejectSessionChecks = true;
 
-    const tree = await renderGate();
-    const text = collectText(tree);
+    await renderGate();
+    await settleIntoErrorScreen();
 
-    expect(text).toContain('sessionAuth.error.networkTitle');
-    expect(text).not.toContain('sessionAuth.locked.unlockTitle');
-    // A network failure says nothing about the server, so the desktop error
-    // screen keeps its real escape hatches: retry and the host switcher.
-    expect(text).toContain('host-switcher');
+    expect(gateText()).toContain('Unable to reach server');
+    expect(gateText()).not.toContain('Unlock OhPiChamber');
+    expect(gateText()).toContain('Switch instance');
   });
 
   test('a login that finds the session alive releases the expired state', async () => {
-    // The user logged in from another tab, then pressed "Log in" on this tab's banner.
-    resetHarness();
-    desktopShell = false;
-    runtimeFetchRejects = false;
-    sessionStatusOk = true;
+    sessionAuthenticated = true;
 
-    expect(collectText(await renderGate())).toContain('child');
-    expect(markAuthenticatedCalls).toBe(0);
+    await renderGate();
+    expect(gateText()).toContain('child');
+    expect(useAuthSessionStore.getState().state).toBe('ok');
 
-    authSessionState = 'reauthenticating';
-    expect(collectText(await renderGate())).toContain('child');
+    await act(async () => {
+      useAuthSessionStore.getState().markReauthenticating();
+    });
+    await flush();
 
-    expect(markAuthenticatedCalls).toBe(1);
-    expect(authSessionState).toBe('ok');
+    expect(gateText()).toContain('child');
+    expect(useAuthSessionStore.getState().state).toBe('ok');
   });
 
   test('keeps the app unmounted until the home directory is known after login', async () => {
-    // First visit to a password-protected server: the page-load attempt could
-    // not read the home directory, so it is still unknown at login.
-    resetHarness();
-    desktopShell = false;
-    runtimeFetchRejects = false;
-    sessionStatusOk = true;
-    homeReady = false;
-    holdTimers();
+    sessionAuthenticated = true;
+    holdHomeRequests = true;
 
-    expect(collectText(await renderGate())).not.toContain('child');
-    expect(ensureHomeCalls).toBe(1);
+    await renderGate();
+    expect(gateText()).not.toContain('child');
+    expect(useDirectoryStore.getState().isHomeReady).toBe(false);
 
-    finishHomeResolution();
-    await flushEffects();
-    expect(collectText(await renderGate())).toContain('child');
-    expect(ensureHomeCalls).toBe(1);
+    await act(async () => {
+      releaseHeldHomeRequests();
+    });
+    await flush();
+
+    expect(useDirectoryStore.getState().isHomeReady).toBe(true);
+    expect(gateText()).toContain('child');
   });
 
   test('a home resolution that never settles holds the app back only until the wait runs out', async () => {
-    resetHarness();
-    desktopShell = false;
-    runtimeFetchRejects = false;
-    sessionStatusOk = true;
-    homeReady = false;
-    homeResolutionHangs = true;
+    sessionAuthenticated = true;
+    holdHomeRequests = true;
 
     await renderGate();
-    // The harness fires timers at once, so the wait has already run out.
-    await flushEffects();
-    expect(collectText(renderComponent(SessionAuthGate, { children: 'child' }))).toContain('child');
-    expect(ensureHomeCalls).toBe(1);
+    expect(gateText()).not.toContain('child');
+
+    fireHomeResolutionDeadline();
+    await flush();
+
+    expect(gateText()).toContain('child');
   });
 
   test('shows the app at once when the home directory is already known', async () => {
-    resetHarness();
-    desktopShell = false;
-    runtimeFetchRejects = false;
-    sessionStatusOk = true;
-    // Even a resolution that never settles must not hold back a known home.
-    homeResolutionHangs = true;
+    sessionAuthenticated = true;
+    holdHomeRequests = true;
+    useDirectoryStore.setState({ isHomeReady: true, homeDirectory: '/home/test', currentDirectory: '/home/test' });
 
-    expect(collectText(await renderGate())).toContain('child');
+    await renderGate();
+
+    expect(gateText()).toContain('child');
   });
 
   test('discards a password completion after switching to another host', async () => {
-    resetHarness();
-    desktopShell = true;
-    runtimeFetchRejects = false;
-    runtimeApiBaseUrl = 'https://host-a.example';
-    runtimeKey = 'host:a';
-    let resolveLogin: (value: unknown) => void = () => {
+    let resolveLogin: (value: { token: string }) => void = () => {
       throw new Error('Password login did not start');
     };
-    desktopInvoke = () => new Promise((resolve) => { resolveLogin = resolve; });
+    const invokeLog: string[] = [];
+    installDesktopBridge((cmd) => {
+      invokeLog.push(cmd);
+      if (cmd === 'desktop_remote_password_login') {
+        const { promise, resolve } = Promise.withResolvers<{ token: string }>();
+        resolveLogin = resolve;
+        return promise;
+      }
+      return Promise.resolve(null);
+    });
+    switchRuntimeEndpoint({ apiBaseUrl: 'https://host-a.example', runtimeKey: 'host:a' });
+    sessionAuthenticated = false;
 
-    const lockedTree = await renderGate();
-    const input = findElement(lockedTree, 'input');
-    if (!input) throw new Error('The locked gate has no password input');
-    (input.props.onChange as (event: { target: { value: string } }) => void)({ target: { value: 'password-a' } });
+    await renderGate();
+    expect(gateText()).toContain('Unlock OhPiChamber');
 
-    const passwordTree = await renderGate();
-    const form = findElement(passwordTree, 'form');
+    const passwordInput = host.querySelector<HTMLInputElement>('input[type="password"]');
+    if (!passwordInput) throw new Error('The locked gate has no password input');
+
+    const valueSetter = Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype, 'value')?.set;
+    if (!valueSetter) throw new Error('Missing input value setter');
+    await act(async () => {
+      valueSetter.call(passwordInput, 'password-a');
+      passwordInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await flush();
+
+    const form = host.querySelector('form');
     if (!form) throw new Error('The gate has no password form');
-    const pending = (form.props.onSubmit as (event: { preventDefault: () => void }) => Promise<void>)({ preventDefault: () => undefined });
-    await Promise.resolve();
 
-    runtimeApiBaseUrl = 'https://host-b.example';
-    runtimeKey = 'host:b';
-    runtimeEndpointChangedListener?.();
-    resolveLogin({ token: 'token-a' });
-    await pending;
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await flush();
+    expect(invokeLog).toContain('desktop_remote_password_login');
 
-    expect(desktopHostsGetCalls).toBe(0);
-    expect(desktopHostsSetCalls).toBe(0);
-    expect(runtimeSwitchCalls).toBe(0);
+    await act(async () => {
+      switchRuntimeEndpoint({ apiBaseUrl: 'https://host-b.example', runtimeKey: 'host:b' });
+    });
+    await act(async () => {
+      resolveLogin({ token: 'token-a' });
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+
+    expect(invokeLog).not.toContain('desktop_hosts_get');
+    expect(invokeLog).not.toContain('desktop_hosts_set');
+    expect(gateText()).not.toContain('child');
   });
 });

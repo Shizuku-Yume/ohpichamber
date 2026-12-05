@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test"
 import type { ProviderResult } from "@/types"
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from "@/lib/test-runtime-fetch"
 
 let runtimeKey = "url:https://instance-a"
 let isInitialized = true
@@ -31,24 +32,27 @@ const json = (body: StubPayload) => new Response(
 const runtimeSwitch = await import("@/lib/runtime-switch")
 mock.module("@/lib/runtime-switch", () => ({ ...runtimeSwitch, getRuntimeKey: () => runtimeKey }))
 
-const runtimeFetchModule = await import("@/lib/runtime-fetch")
-mock.module("@/lib/runtime-fetch", () => ({
-  ...runtimeFetchModule,
-  runtimeFetch: async (path: string) => {
-    fetched.push(path)
-    if (quotaRequestsFail) throw new Error("network down")
-    if (path.startsWith("/api/config/settings")) return json({ usageDropdownProviders: savedDropdown })
-    // The extensions' usage providers, read beside the settings; none installed here.
-    if (path === "/api/quota/extensions") return json({ extensions: [] })
-    if (path === "/api/quota/providers" && listGate) await listGate
-    if (path === "/api/quota/providers") return configuredProviders ? Response.json({ providers: configuredProviders }) : new Response("{}", { status: 500 })
-    if (quotaGate) await quotaGate()
-    // A reachable instance reporting a provider failure, which is different
-    // from the transport failure `quotaRequestsFail` models.
-    if (quotaFails) return json({ providerId: "claude", providerName: "Claude", ok: false, configured: true, error: "authentication failed", usage: null, fetchedAt: 2 })
-    return json({ providerId: "claude", providerName: "Claude", ok: true, configured: true, usage: null, fetchedAt: 1 })
-  },
-}))
+// The seam handler keys on the URL pathname: query parameters (workspaceId)
+// ride in the URL now, so path assertions stay on the plain route.
+let claudeGateForSwitch: Promise<void> | null = null
+const quotaTransport = async (path: string): Promise<Response> => {
+  const pathname = path.split("?")[0]
+  fetched.push(pathname)
+  if (quotaRequestsFail) throw new Error("network down")
+  if (pathname.startsWith("/api/config/settings")) return json({ usageDropdownProviders: savedDropdown })
+  // The extensions' usage providers, read beside the settings; none installed here.
+  if (pathname === "/api/quota/extensions") return json({ extensions: [] })
+  if (pathname === "/api/quota/providers" && listGate) await listGate
+  if (pathname === "/api/quota/providers") return configuredProviders ? Response.json({ providers: configuredProviders }) : new Response("{}", { status: 500 })
+  if (pathname === "/api/quota/claude" && claudeGateForSwitch) await claudeGateForSwitch
+  if (quotaGate) await quotaGate()
+  // A reachable instance reporting a provider failure, which is different
+  // from the transport failure `quotaRequestsFail` models.
+  if (quotaFails) return json({ providerId: "claude", providerName: "Claude", ok: false, configured: true, error: "authentication failed", usage: null, fetchedAt: 2 })
+  return json({ providerId: "claude", providerName: "Claude", ok: true, configured: true, usage: null, fetchedAt: 1 })
+}
+
+installFakeRuntimeFetch(quotaTransport)
 
 const configStoreModule = await import("@/stores/useConfigStore")
 mock.module("@/stores/useConfigStore", () => ({
@@ -65,6 +69,8 @@ const { invalidateSettingsCache } = await import("@/lib/persistence")
 
 describe("Usage quotas are loaded once per ready instance", () => {
   beforeEach(() => {
+    resetFakeRuntimeFetch()
+    installFakeRuntimeFetch(quotaTransport)
     runtimeKey = "url:https://instance-a"
     isInitialized = true
     fetched.length = 0
@@ -210,6 +216,8 @@ describe("Quotas are requested only for providers with a credential", () => {
   const requested = () => fetched.filter((path) => path.startsWith("/api/quota/") && path !== "/api/quota/providers" && path !== "/api/quota/extensions")
 
   beforeEach(() => {
+    resetFakeRuntimeFetch()
+    installFakeRuntimeFetch(quotaTransport)
     fetched.length = 0
     quotaRequestsFail = false
     quotaFails = false
@@ -302,6 +310,8 @@ describe("Quotas are requested only for providers with a credential", () => {
 
 describe("A provider-account switch re-reads the trackers", () => {
   beforeEach(() => {
+    resetFakeRuntimeFetch()
+    installFakeRuntimeFetch(quotaTransport)
     runtimeKey = "url:https://instance-a"
     isInitialized = true
     fetched.length = 0
@@ -352,25 +362,23 @@ describe("A provider-account switch re-reads the trackers", () => {
     // not hand back that request's promise.
     let release = (): void => { }
     const gate = new Promise<void>((resolve) => { release = resolve })
-    const realFetch = runtimeFetchModule.runtimeFetch
-    mock.module("@/lib/runtime-fetch", () => ({
-      ...runtimeFetchModule,
-      runtimeFetch: async (path: string) => {
-        fetched.push(path)
-        if (path === "/api/quota/claude") await gate
-        return realFetch(path)
-      },
-    }))
+    claudeGateForSwitch = gate
+    try {
+      const superseded = useQuotaStore.getState().fetchProviderQuota("claude")
+      // The real transport chain awaits auth-header merging before the gated
+      // request reaches it; the switch must find that request in flight.
+      for (let step = 0; step < 30; step += 1) await Promise.resolve()
+      const afterSwitch = useQuotaStore.getState().fetchProviderQuota("claude", true)
 
-    const superseded = useQuotaStore.getState().fetchProviderQuota("claude")
-    const afterSwitch = useQuotaStore.getState().fetchProviderQuota("claude", true)
-
-    release()
-    expect(await superseded).toBe(false)
-    expect(await afterSwitch).toBe(true)
-    expect(useQuotaStore.getState().refreshErrors.claude).toBeUndefined()
-    // Two requests: the switch asked again rather than waiting for the first.
-    expect(fetched.filter((path) => path === "/api/quota/claude")).toHaveLength(2)
+      release()
+      expect(await superseded).toBe(false)
+      expect(await afterSwitch).toBe(true)
+      expect(useQuotaStore.getState().refreshErrors.claude).toBeUndefined()
+      // Two requests: the switch asked again rather than waiting for the first.
+      expect(fetched.filter((path) => path === "/api/quota/claude")).toHaveLength(2)
+    } finally {
+      claudeGateForSwitch = null
+    }
   })
 
   test("the provider stays fetching while the request that superseded another is still out", async () => {

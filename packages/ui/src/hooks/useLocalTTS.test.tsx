@@ -1,7 +1,9 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 import { useLocalTTS, type UseLocalTTSReturn } from './useLocalTTS';
 
@@ -12,9 +14,7 @@ let requests: number;
 let starts: number;
 let signal: AbortSignal | null | undefined;
 
-mock.module('@/lib/runtime-fetch', () => ({
-    runtimeFetch: (_url: string, init?: RequestInit) => fetchChunk(init),
-}));
+installFakeRuntimeFetch((_url, init) => fetchChunk(init));
 
 class FakeAudioContext {
     state = 'running';
@@ -61,6 +61,8 @@ beforeEach(async () => {
             signal?.addEventListener('abort', () => reject(new DOMException('Cancelled', 'AbortError')), { once: true });
         });
     };
+    resetFakeRuntimeFetch();
+    installFakeRuntimeFetch((_url, init) => fetchChunk(init));
     root = createRoot(document.createElement('div'));
     await act(async () => root.render(<Probe />));
 });
@@ -97,6 +99,12 @@ describe('useLocalTTS cancellation', () => {
             await act(async () => {
                 await tts.speak(text, {
                     beforePlayback: async () => {
+                        // The transport resolves headers asynchronously before the
+                        // prefetch reaches the fake, so yield until the second
+                        // chunk's request is actually in flight before stopping.
+                        for (let round = 0; round < 50 && requests < 2; round += 1) {
+                            await Promise.resolve();
+                        }
                         expect(requests).toBe(2);
                         tts.stop();
                         if (throws) throw new DOMException('Backgrounded', 'AbortError');

@@ -96,7 +96,8 @@ mock.module('@/stores/useConfigStore', () => ({
     },
   }),
 }));
-mock.module('@/stores/useUIStore', () => ({ useUIStore: selectFrom({ setSessionSwitcherOpen: () => undefined }) }));
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
 mock.module('@/sync/input-store', () => ({ useInputStore: selectFrom({ setPendingInputText: () => undefined }) }));
 mock.module('@/sync/session-ui-store', () => ({ useSessionUIStore: selectFrom(sessionState) }));
 mock.module('@/sync/selection-store', () => ({
@@ -151,6 +152,8 @@ beforeEach(() => {
   sends.length = 0;
   savedSelections.length = 0;
   createdSessions.length = 0;
+  resetUIStore();
+  useUIStore.setState({ setSessionSwitcherOpen: () => undefined });
 });
 
 afterAll(() => {

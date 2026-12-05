@@ -23,7 +23,6 @@ let confirmReference: ReferenceConfirm | null = null;
 
 const projectStoreState = { getActiveProject: () => project };
 const githubAuthState = { status: { connected: true }, hasChecked: true };
-const uiState = { isMobile: false };
 const gitState = {
   fetchBranches: async () => undefined,
   directories: new Map([[project.path, { isGitRepo: true }]]),
@@ -34,7 +33,6 @@ let lastCreateNames: { branchName?: string; worktreeName?: string } | undefined;
 
 const selectProjectState = <T,>(selector: (state: typeof projectStoreState) => T): T => selector(projectStoreState);
 const selectSourceControlAuthEntry = () => githubAuthState;
-const selectUIState = <T,>(selector: (state: typeof uiState) => T): T => selector(uiState);
 const selectGitState = <T,>(selector: (state: typeof gitState) => T): T => selector(gitState);
 
 const passthrough = ({ children }: React.PropsWithChildren) => <div>{children}</div>;
@@ -113,7 +111,7 @@ mock.module('@/lib/utils', () => ({ cn: (...values: Array<string | false | null 
 
 const actualProjectsStore = await import('@/stores/useProjectsStore');
 const actualSourceControlAuthStore = await import('@/stores/useSourceControlAuthStore');
-const actualUIStore = await import('@/stores/useUIStore');
+const { useUIStore } = await import('@/stores/useUIStore');
 const actualGitStore = await import('@/stores/useGitStore');
 
 mock.module('@/stores/useProjectsStore', () => ({
@@ -123,10 +121,6 @@ mock.module('@/stores/useProjectsStore', () => ({
 mock.module('@/stores/useSourceControlAuthStore', () => ({
   ...actualSourceControlAuthStore,
   useSourceControlAuthEntry: selectSourceControlAuthEntry,
-}));
-mock.module('@/stores/useUIStore', () => ({
-  ...actualUIStore,
-  useUIStore: selectUIState,
 }));
 mock.module('@/sync/session-ui-store', () => ({
   ...actualSessionUIStore,
@@ -262,7 +256,7 @@ describe('NewWorktreeDialog behavior', () => {
     test(`${isMobile ? 'mobile' : 'desktop'} Enter in branch search does not create a worktree`, async () => {
       const dom = installDom();
       const root = createRoot(dom.container);
-      uiState.isMobile = isMobile;
+      useUIStore.setState({ isMobile });
       worktreeCreations = 0;
       try {
         await act(async () => root.render(<I18nProvider><NewWorktreeDialog open onOpenChange={() => undefined} /></I18nProvider>));
@@ -277,7 +271,7 @@ describe('NewWorktreeDialog behavior', () => {
         expect(worktreeCreations).toBe(0);
       } finally {
         await act(async () => root.unmount());
-        uiState.isMobile = false;
+        useUIStore.setState({ isMobile: false });
         confirmReference = null;
         dom.restore();
       }
@@ -286,7 +280,7 @@ describe('NewWorktreeDialog behavior', () => {
       test(`${isMobile ? 'mobile' : 'desktop'} Enter in ${placeholder} creates once without reaching global shortcuts`, async () => {
         const dom = installDom();
         const root = createRoot(dom.container);
-        uiState.isMobile = isMobile;
+        useUIStore.setState({ isMobile });
         worktreeCreations = 0;
         let globalEnters = 0;
         const globalShortcut = (event: KeyboardEvent) => { if (event.key === 'Enter') globalEnters += 1; };
@@ -323,7 +317,7 @@ describe('NewWorktreeDialog behavior', () => {
         } finally {
           window.removeEventListener('keydown', globalShortcut);
           await act(async () => root.unmount());
-          uiState.isMobile = false;
+          useUIStore.setState({ isMobile: false });
           confirmReference = null;
           dom.restore();
         }

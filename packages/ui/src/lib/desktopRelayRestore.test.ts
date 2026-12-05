@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 const RELAY = {
   relayUrl: 'wss://relay.example/rooms',
@@ -43,7 +44,6 @@ Object.assign(globalThis, { window: windowShim });
 // only the IPC boundaries (get/set/probe) are replaced.
 const actualDesktop = await import('@/lib/desktop');
 const actualDesktopHosts = await import('@/lib/desktopHosts');
-const actualRuntimeFetch = await import('@/lib/runtime-fetch');
 const actualRuntimeSwitch = await import('@/lib/runtime-switch');
 
 mock.module('@/lib/desktop', () => ({
@@ -83,14 +83,8 @@ mock.module('@/lib/desktopHosts', () => ({
   },
   getDesktopHostApiUrl: () => null,
 }));
-
-mock.module('@/lib/runtime-fetch', () => ({
-  ...actualRuntimeFetch,
-  runtimeFetch: async () => ({
-    ok: true,
-    json: async () => ({ serverId: 'srv_123', candidates: [{ type: 'lan', url: LAN_URL }] }),
-  }),
-}));
+const fakeRuntimeFetchHandler = async () => Response.json({ serverId: 'srv_123', candidates: [{ type: 'lan', url: LAN_URL }] });
+installFakeRuntimeFetch(fakeRuntimeFetchHandler);
 
 mock.module('@/lib/runtime-switch', () => ({
   ...actualRuntimeSwitch,
@@ -113,6 +107,8 @@ const runScheduledRefresh = async () => {
 describe('desktop host candidate refresh', () => {
   beforeEach(() => {
     storedHosts = [];
+    resetFakeRuntimeFetch();
+    installFakeRuntimeFetch(fakeRuntimeFetchHandler);
     storedDropsLearnedApiUrl = false;
     storageWriteFails = false;
     setCalls = 0;

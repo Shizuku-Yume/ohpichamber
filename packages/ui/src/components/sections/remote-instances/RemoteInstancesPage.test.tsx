@@ -21,11 +21,6 @@ const sshState = {
   load: async () => { }, loadImports: async () => { }, refreshStatuses: async () => { },
 };
 mock.module('@/stores/useDesktopSshStore', () => ({ useDesktopSshStore: (select: (state: unknown) => unknown) => select(sshState) }));
-const uiState = { settingsRemoteInstancesSelectedId: null };
-// useConfigStore subscribes to the UI store when it loads, through the Settings search index.
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: Object.assign((select: (state: unknown) => unknown) => select(uiState), { getState: () => uiState, subscribe: () => () => {} }),
-}));
 let mockClientAuth: {
   listClients: () => Promise<Array<{ id: string; label: string; clientKind: string; lastUsedAt?: string; revokedAt?: string | null }>>;
   listPendingPairings: () => Promise<never[]>;
@@ -61,8 +56,10 @@ mock.module('@/lib/desktopHosts', () => ({
 const { I18nProvider } = await import('@/lib/i18n');
 const { RemoteInstancesPage } = await import('./RemoteInstancesPage');
 const { createRoot } = await import('react-dom/client');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
 let root: Root;
 beforeEach(() => {
+  resetUIStore();
   host = { ...baseHost };
   saved = [];
   directStatus = 'wrong-service';

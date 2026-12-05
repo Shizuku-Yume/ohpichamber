@@ -54,11 +54,13 @@ const useSessionUIStore = Object.assign(
   <T,>(selector: (state: typeof sessionState) => T): T => selector(sessionState),
   { getState: () => sessionState },
 );
-const uiState = { closeMainSurfaces: () => closedSurfaces.push(1) };
-const useUIStore = Object.assign(
-  <T,>(selector: (state: typeof uiState) => T): T => selector(uiState),
-  { getState: () => uiState },
-);
+const { useUIStore: realUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
+
+const resetUIStoreWithSpies = (): void => {
+  resetUIStore();
+  realUIStore.setState({ closeMainSurfaces: () => closedSurfaces.push(1) });
+};
 
 mock.module('@/components/ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children),
@@ -86,8 +88,6 @@ mock.module('@/lib/i18n', () => ({
 }));
 mock.module('@/stores/usePullRequestSelectionStore', () => ({ usePullRequestSelectionStore: () => null }));
 mock.module('@/stores/useWalkthroughStore', () => ({ useWalkthroughStore: () => null }));
-const actualUIStore = await import('@/stores/useUIStore');
-mock.module('@/stores/useUIStore', () => ({ ...actualUIStore, useUIStore }));
 mock.module('@/sync/session-ui-store', () => ({ useSessionUIStore }));
 mock.module('@/sync/sync-context', () => ({
   useSession: () => ({ title: 'Current session', metadata: { title: 'Current session' } }),
@@ -112,6 +112,7 @@ describe('SourceBoardActions launch behavior', () => {
     pushedReferences.length = 0;
     resolveCalls.length = 0;
     closedSurfaces.length = 0;
+    resetUIStoreWithSpies();
     host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);

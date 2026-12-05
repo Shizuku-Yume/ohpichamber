@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
+
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 import { createProjectIdFromPath } from './projectId';
 
@@ -61,24 +63,24 @@ const viewOf = (): Record<string, unknown> => {
 let requests: Array<{ url: string; method: string; body: unknown }> = [];
 let failWith: number | null = null;
 
-mock.module('@/lib/runtime-fetch', () => ({
-  runtimeFetch: mock(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? 'GET';
-    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
-    requests.push({ url, method, body });
-    if (failWith !== null) {
-      return new Response(JSON.stringify({ error: 'nope' }), { status: failWith });
-    }
-    if (method === 'PUT' && url.endsWith('/shared')) {
-      sharedOverride = { ...(sharedOverride ?? {}), status: 'ok', ...(body as Record<string, unknown>) };
-    } else if (method === 'PUT') {
-      const patch = { ...(body as Record<string, unknown>) };
-      delete patch.projectPath;
-      stored = { ...stored, ...patch };
-    }
-    return new Response(JSON.stringify(viewOf()), { headers: { 'Content-Type': 'application/json' } });
-  }),
-}));
+const handleRequest = async (url: string, init?: RequestInit): Promise<Response> => {
+  const method = init?.method ?? 'GET';
+  const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
+  requests.push({ url, method, body });
+  if (failWith !== null) {
+    return new Response(JSON.stringify({ error: 'nope' }), { status: failWith });
+  }
+  if (method === 'PUT' && url.endsWith('/shared')) {
+    sharedOverride = { ...(sharedOverride ?? {}), status: 'ok', ...(body as Record<string, unknown>) };
+  } else if (method === 'PUT') {
+    const patch = { ...(body as Record<string, unknown>) };
+    delete patch.projectPath;
+    stored = { ...stored, ...patch };
+  }
+  return new Response(JSON.stringify(viewOf()), { headers: { 'Content-Type': 'application/json' } });
+};
+
+installFakeRuntimeFetch(handleRequest);
 
 const {
   getProjectActionsState,
@@ -94,6 +96,8 @@ const {
 
 describe('project config client', () => {
   beforeEach(() => {
+    resetFakeRuntimeFetch();
+    installFakeRuntimeFetch(handleRequest);
     stored = { ...emptyPersonal };
     sharedOverride = null;
     viewOverride = null;

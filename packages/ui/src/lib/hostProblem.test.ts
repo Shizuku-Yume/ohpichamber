@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
   HostRequestError,
-  hostErrorMessage,
   hostProblemMessage,
   readHostProblem,
   throwHostError,
@@ -96,22 +95,5 @@ describe('throwHostError', () => {
     expect(failure.message).toBe(generic);
     expect(failure.status).toBe(502);
     expect(failure.code).toBe('OPERATION_FAILED');
-  });
-});
-
-describe('hostErrorMessage', () => {
-  test('prefers the problem detail of a HostRequestError', async () => {
-    const failure = await throwHostError(validProblem()).catch((cause) => cause);
-    expect(hostErrorMessage(failure)).toBe('directory must be a string');
-  });
-
-  test('keeps the message of an ordinary Error', () => {
-    expect(hostErrorMessage(new Error('network down'))).toBe('network down');
-  });
-
-  test('falls back to the generic message for a non-error or empty message', () => {
-    expect(hostErrorMessage('a string')).toBe(generic);
-    expect(hostErrorMessage(new Error('   '))).toBe(generic);
-    expect(hostErrorMessage(undefined)).toBe(generic);
   });
 });

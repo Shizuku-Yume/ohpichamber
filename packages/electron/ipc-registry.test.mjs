@@ -14,7 +14,7 @@ const buildRegistry = (handlerImpl = () => null) => {
 
 describe('createIpcRegistry', () => {
   test('covers every desktop command with a schema and a handler', () => {
-    expect(specCommands.length).toBe(96);
+    expect(specCommands.length).toBe(99);
     for (const command of specCommands) {
       expect(command.startsWith('desktop_')).toBe(true);
       expect(specs[command].schema).toBeInstanceOf(z.ZodType);
@@ -40,11 +40,15 @@ describe('createIpcRegistry', () => {
     }
   });
 
-  test('unknown commands throw the original error', async () => {
+  test('unknown commands throw the message BrowserPane matches for version skew', async () => {
+    // Version-skew contract: a newer UI invoking a command an older desktop
+    // build does not have gets this exact message, which BrowserPane's
+    // driveStep turns into the "update the desktop app" notice. The commands
+    // the UI pins for this (desktop_browser_drive, desktop_browser_stage_upload,
+    // desktop_collect_local_diagnostics) are wired in the registry now, so the
+    // shape is pinned through a command that never existed.
     const registry = buildRegistry();
-    await expect(registry.dispatch('desktop_browser_drive', null, {})).rejects.toThrow('Unknown desktop command: desktop_browser_drive');
-    await expect(registry.dispatch('desktop_browser_stage_upload', null, {})).rejects.toThrow('Unknown desktop command: desktop_browser_stage_upload');
-    await expect(registry.dispatch('desktop_collect_local_diagnostics', null, {})).rejects.toThrow('Unknown desktop command: desktop_collect_local_diagnostics');
+    await expect(registry.dispatch('desktop_never_existed', null, {})).rejects.toThrow('Unknown desktop command: desktop_never_existed');
   });
 
   test('parses args once and hands the parsed output to the handler', async () => {

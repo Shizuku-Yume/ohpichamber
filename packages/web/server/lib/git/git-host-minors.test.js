@@ -156,9 +156,13 @@ describe('fetchRemoteBranchRef mutation queueing', () => {
 
       // The fetch launched while the queued commit observably sat inside its
       // critical section. A serialized fetch cannot run its own git work
-      // until the commit leaves the mutation queue; an unqueued fetch
-      // settles while the commit is still held open.
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      // until the commit leaves the mutation queue, so it cannot have
+      // settled while the commit is still held — the state is captured
+      // before any release, making it categorical rather than a timing
+      // margin. The bounded poll only gives an unqueued fetch a window in
+      // which its overlap would surface; it never gates the passing path.
+      const settledWhileCommitHeld = await waitForCondition(() => fetchSettled, 400);
+      expect(settledWhileCommitHeld).toBe(false);
       expect(fetchSettled).toBe(false);
 
       commitGates.release();
@@ -232,12 +236,19 @@ describe('applyUpstreamConfiguration', () => {
 
     // Hold the repository mutation queue behind a pure promise barrier —
     // no git process, so nothing in git itself can serialize the write.
-    // Queued, the upstream write cannot start until the barrier releases;
-    // unqueued it would start within a few hundred milliseconds.
+    // `barrierEntered` is positive proof the barrier task runs inside the
+    // queue hold, so nothing below depends on how long queue acquisition
+    // takes. Queued, the upstream write cannot start until the barrier
+    // releases; unqueued it would start within a few hundred milliseconds.
     let releaseBarrier = () => { };
+    let markBarrierEntered = () => { };
+    const barrierEntered = new Promise((resolve) => { markBarrierEntered = resolve; });
     const barrier = new Promise((resolve) => { releaseBarrier = resolve; });
-    const barrierHeld = withGitRepositoryMutationQueue(repo, () => barrier);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    const barrierHeld = withGitRepositoryMutationQueue(repo, () => {
+      markBarrierEntered();
+      return barrier;
+    });
+    await barrierEntered;
 
     await startWorktreeBootstrap({
       directory: worktreeDir,

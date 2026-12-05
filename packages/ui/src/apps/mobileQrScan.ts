@@ -36,15 +36,13 @@ type BarcodeScannerPlugin = {
 
 const getScannerPlugin = (): BarcodeScannerPlugin | null => {
   if (typeof window === 'undefined') return null;
-  const capacitor = (window as typeof window & {
-    Capacitor?: { Plugins?: Record<string, unknown> };
-  }).Capacitor;
+  const capacitor = window.Capacitor;
   const plugin = capacitor?.Plugins?.BarcodeScanner as BarcodeScannerPlugin | undefined;
   return plugin && (typeof plugin.scan === 'function' || typeof plugin.startScan === 'function') ? plugin : null;
 };
 
 const isAndroid = (): boolean => {
-  const capacitor = (window as typeof window & { Capacitor?: { getPlatform?: () => string } }).Capacitor;
+  const capacitor = window.Capacitor;
   return capacitor?.getPlatform?.() === 'android';
 };
 

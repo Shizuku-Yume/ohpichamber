@@ -7,7 +7,6 @@ import { getRuntimeApiBaseUrl, getRuntimeKey } from '@/lib/runtime-switch';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 
 export { getDesktopBridge } from '@/lib/desktopBridge';
-export type { DesktopBridge, DesktopClipboardBridge } from '@/lib/desktopBridge';
 export {
  DEFAULT_DESKTOP_WINDOW_CONTROLS_POSITION,
  getDesktopWindowControlsOrder,

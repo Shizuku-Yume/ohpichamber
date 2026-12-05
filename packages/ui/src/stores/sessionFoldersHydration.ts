@@ -27,7 +27,7 @@ export const readFolderServerResult = async (request: Promise<Response>): Promis
   return parsed.success ? { kind: 'snapshot', snapshot: parsed.data } : { kind: 'failed' };
 };
 
-export interface FolderHydrationDeps {
+interface FolderHydrationDeps {
   isServerSyncAvailable: () => boolean;
   isHydrated: () => boolean;
   getRuntimeKey: () => string;

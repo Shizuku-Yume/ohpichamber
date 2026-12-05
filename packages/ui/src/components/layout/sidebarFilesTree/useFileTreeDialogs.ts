@@ -72,7 +72,7 @@ export const useFileTreeDialogs = ({
           }
           closeDialog();
         })
-        .catch(() => toast.error(t('sidebarFilesTree.toast.operationFailed')))
+        .catch((error) => toast.error(problemMessage(error, t('sidebarFilesTree.toast.operationFailed'))))
         .finally(done);
       return;
     }
@@ -96,7 +96,7 @@ export const useFileTreeDialogs = ({
           }
           closeDialog();
         })
-        .catch(() => toast.error(t('sidebarFilesTree.toast.operationFailed')))
+        .catch((error) => toast.error(problemMessage(error, t('sidebarFilesTree.toast.operationFailed'))))
         .finally(done);
       return;
     }
@@ -160,7 +160,7 @@ export const useFileTreeDialogs = ({
           }
           closeDialog();
         })
-        .catch(() => toast.error(t('sidebarFilesTree.toast.operationFailed')))
+        .catch((error) => toast.error(problemMessage(error, t('sidebarFilesTree.toast.operationFailed'))))
         .finally(done);
       return;
     }

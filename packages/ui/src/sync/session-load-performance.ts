@@ -56,8 +56,12 @@ export type SessionLoadPerformanceEvent = {
   at: number
 }
 
-export type SessionLoadPerformanceState = {
-  events: SessionLoadPerformanceEvent[]
+declare global {
+  interface Window {
+    __ohpichamberSessionLoadPerformance?: {
+      events: SessionLoadPerformanceEvent[]
+    }
+  }
 }
 
 const isSessionLoadPerformanceEnabled = (): boolean => {

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from '../host/session-state.js';
 import { createHostAgentScopeRuntime } from '../host/agent-scope-runtime.js';
 import { DatabaseSync } from 'node:sqlite';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
+import { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import { archiveWorktree } from './worktree-archive.js';
 import { registerGitRoutes } from './routes.js';
 
@@ -84,7 +84,7 @@ describe('Host-owned worktree archive capture', () => {
     };
     await register(project);
     let runtime;
-    const createService = () => createOhPiChamberSessionService({
+    const createService = () => createCanonicalSessionService({
       service: { getState: () => ({ phase: 'ready' }), request: async (url) => {
         const workspaceId = new URL(url, 'http://host').searchParams.get('workspaceId');
         const sessions = await Promise.all(['restore', 'control'].map((id) => owner.agentScopeStore.getSession(id)));
@@ -207,7 +207,7 @@ describe('Host-owned worktree archive capture', () => {
       .rejects.toThrow('deletion is in progress');
     store.releaseSessionDelete(deleting);
     const scopes = new Map([[pathKey(project), projectScope], [pathKey(checkout), checkoutScope], [pathKey(nested), nestedScope]]);
-    const service = createOhPiChamberSessionService({
+    const service = createCanonicalSessionService({
       service: { getState: () => ({ phase: 'ready' }), request: async (url) => {
         const id = /^\/api\/agent\/v1\/sessions\/(restore-[^/]+)$/.exec(new URL(url, 'http://host').pathname)?.[1];
         if (!id) throw new Error('Unexpected native runtime request');

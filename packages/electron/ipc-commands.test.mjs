@@ -172,6 +172,35 @@ const table = {
   desktop_relay_dev_tunnel_close_all: {
     accepts: [{}],
   },
+  desktop_browser_drive: {
+    accepts: [
+      { webContentsId: 3, op: 'click', x: 10, y: 20, frameId: 'frame-1' },
+      { webContentsId: 3, op: 'annotate', expression: 'void 0', sessionId: 1 },
+      { webContentsId: 3, op: 'setFiles', frameId: 'frame-1', expression: 'void 0', files: ['/tmp/staged/file.txt'] },
+    ],
+    rejects: [
+      { webContentsId: '3', op: 'click' },
+      { webContentsId: 3 },
+      { webContentsId: 3, op: '' },
+      { op: 'click' },
+    ],
+  },
+  desktop_browser_stage_upload: {
+    accepts: [
+      { files: [{ name: 'a.txt', base64: 'aGk=' }] },
+      { files: [{ name: 'a.txt', base64: 'aGk=' }, { name: 'b.bin', base64: '' }] },
+    ],
+    rejects: [
+      {},
+      { files: [] },
+      { files: [{ name: 'a.txt' }] },
+      { files: [{ base64: 'aGk=' }] },
+      { files: 'not-an-array' },
+    ],
+  },
+  desktop_collect_local_diagnostics: {
+    accepts: [{}],
+  },
   desktop_browser_set_color_scheme: {
     accepts: [
       { webContentsId: 3, scheme: 'dark' },

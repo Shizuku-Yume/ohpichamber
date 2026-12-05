@@ -1,3 +1,5 @@
+import type { HostGitCommitResult } from '@ohpichamber/agent-contract';
+
 import { expandDirectoryEntries } from './directory-entry.js';
 import { parseGitErrorText } from '../shared/git-error-text.js';
 import { addChangeIdToHead, readCommitChangeId } from '../source-control/change-id.js';
@@ -5,7 +7,7 @@ import { isString } from '../shared/guards.js';
 import { errorField, gitMutationTimeoutMs } from './git-exec.js';
 import { createRepositoryGitContext, resolveGitFileContext, withGitRepositoryMutationQueue } from './repository-context.js';
 
-import type { SimpleGit, CommitResult as SimpleGitCommitResult } from 'simple-git';
+import type { SimpleGit } from 'simple-git';
 
 import type { CommitDiffOptions, CommitFile, DiffStats } from './service-contracts.js';
 
@@ -80,15 +82,6 @@ export interface CommitOptions {
   changeId?: boolean | undefined;
   notes?: boolean | undefined;
   notesMessage?: unknown;
-}
-
-interface GitCommitResult {
-  success: true;
-  commit: string;
-  branch: string;
-  summary: SimpleGitCommitResult['summary'];
-  changeId?: string;
-  notes?: true;
 }
 
 export async function commit(directory: string, message: string, options: CommitOptions = {}) {
@@ -222,7 +215,7 @@ export async function commit(directory: string, message: string, options: Commit
         throw error;
       }
 
-      const commitResult: GitCommitResult = {
+      const commitResult: HostGitCommitResult = {
         success: true,
         commit: extras.sha ?? result.commit,
         branch: result.branch,

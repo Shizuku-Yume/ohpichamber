@@ -11,7 +11,7 @@ type PlanFixture = {
   writes: string[];
 };
 
-const withPlanView = async (run: (fixture: PlanFixture) => Promise<void>, options: { raw?: string; viewMode?: 'edit' | 'preview' } = {}) => {
+const withPlanView = async (run: (fixture: PlanFixture) => Promise<void>, options: { raw?: string; viewMode?: 'edit' | 'preview'; fileTarget?: { path: string }; writeRefusal?: unknown } = {}) => {
   const dom = new Window({ url: 'http://runtime.test' });
   const originals = new Map<string, PropertyDescriptor | undefined>();
   for (const [name, value] of Object.entries({
@@ -37,6 +37,14 @@ const withPlanView = async (run: (fixture: PlanFixture) => Promise<void>, option
     if (url.pathname === '/api/fs/home') return Response.json({ home: '/fixture' });
     if (url.pathname === '/api/config/settings') return Response.json({});
     if (url.pathname.endsWith('/event')) return new Response(new ReadableStream(), { headers: { 'Content-Type': 'text/event-stream' } });
+    if (url.pathname === '/api/fs/read') return new Response(stored.raw, { status: 200 });
+    if (url.pathname === '/api/fs/write') {
+      if (options.writeRefusal) return Response.json(options.writeRefusal, { status: 403 });
+      const { content } = z.object({ content: z.string() }).parse(JSON.parse(String(init?.body)));
+      writes.push(content);
+      stored.raw = content;
+      return Response.json({ success: true, path: options.fileTarget?.path });
+    }
     if (url.pathname.endsWith('/plans/A')) {
       if (init?.method === 'PUT') {
         const { raw } = z.object({ raw: z.string() }).parse(JSON.parse(String(init.body)));
@@ -62,13 +70,16 @@ const withPlanView = async (run: (fixture: PlanFixture) => Promise<void>, option
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  const apis = createWebAPIs();
+  const webApis = createWebAPIs();
+  const apis = options.fileTarget
+    ? { ...webApis, files: { ...webApis.files, readFile: undefined, writeFile: undefined } }
+    : webApis;
   const wait = (ms: number) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); });
   try {
     useProjectContextStore.getState().reset();
     await act(async () => root.render(<I18nProvider><ThemeSystemProvider><RuntimeAPIContext.Provider value={apis}>
       <SyncProvider client={canonicalClient} directory="/plan-fixture">
-        <PlanView savedProjectPlan={{ projectRef, planId: 'A' }} />
+        {options.fileTarget ? <PlanView targetPath={options.fileTarget.path} /> : <PlanView savedProjectPlan={{ projectRef, planId: 'A' }} />}
       </SyncProvider>
     </RuntimeAPIContext.Provider></ThemeSystemProvider></I18nProvider>));
     await wait(30);
@@ -168,4 +179,30 @@ test('only the Implement send dialog offers Run as goal', async () => {
     await closeDialog();
     expect((await openSendDialog('Implement')).textContent).toContain('Run as goal');
   });
+});
+
+test('a refused file plan save surfaces the host problem detail', async () => {
+  const refusal = {
+    type: 'urn:ohpichamber:problem:FORBIDDEN',
+    title: 'Host request failed',
+    status: 403,
+    detail: 'The plan file lives outside the workspace grant',
+    code: 'FORBIDDEN',
+    retryable: false,
+  };
+  await withPlanView(async ({ host, wait }) => {
+    const editor = () => {
+      const element = host.querySelector('.cm-editor');
+      if (!(element instanceof HTMLElement)) throw new Error(`Editor missing: ${host.textContent}`);
+      const view = EditorView.findFromDOM(element);
+      if (!view) throw new Error('Editor view missing');
+      return view;
+    };
+    await act(async () => editor().dispatch({ changes: { from: editor().state.doc.length, insert: '\nMine' } }));
+    const errorElement = () => [...host.querySelectorAll<HTMLElement>('[title]')].find((element) => element.title.includes('outside the workspace grant'));
+    // The save debounce is a real 350ms timer; poll the title the refusal
+    // detail lands in instead of guessing one fixed delay.
+    for (let attempt = 0; attempt < 40 && !errorElement(); attempt += 1) await wait(50);
+    expect(errorElement()?.title).toBe('The plan file lives outside the workspace grant');
+  }, { viewMode: 'edit', fileTarget: { path: '/fixture/plans/A.md' }, writeRefusal: refusal });
 });

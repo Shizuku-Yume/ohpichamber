@@ -252,8 +252,7 @@ const TerminalViewport = React.forwardRef<TerminalController, Props>(({
       const active = document.activeElement;
       if (active instanceof HTMLElement && container.contains(active)) {
         active.blur();
-        // SAFETY: the Capacitor bridge installs window.Capacitor with getPlatform() on native shells only.
-        const capacitor = (window as typeof window & { Capacitor?: { getPlatform?: () => string } }).Capacitor;
+        const capacitor = window.Capacitor;
         if (capacitor?.getPlatform?.() === 'android') {
           void import('@capacitor/keyboard')
             .then(({ Keyboard }) => Keyboard.hide())
@@ -333,8 +332,7 @@ const TerminalViewport = React.forwardRef<TerminalController, Props>(({
     const lineHeight = Math.max(12, Math.round(fontSize * 1.35));
     // external: https://developer.android.com/develop/ui/views/touch-and-input/keyboard-input/visibility Programmatic focus on a captured touch tap needs an explicit Android soft-keyboard request.
     const showAndroidSoftKeyboard = () => {
-      // SAFETY: the Capacitor bridge installs window.Capacitor with getPlatform() on native shells only.
-      const capacitor = (window as typeof window & { Capacitor?: { getPlatform?: () => string } }).Capacitor;
+      const capacitor = window.Capacitor;
       if (capacitor?.getPlatform?.() !== 'android') return;
       void import('@capacitor/keyboard')
         .then(({ Keyboard }) => Keyboard.show())

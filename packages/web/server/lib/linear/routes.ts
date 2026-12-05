@@ -1,24 +1,44 @@
 import express from 'express';
+import { z } from 'zod';
 import { disconnectCurrentLinearWorkspace, readLinearAuthStatus, storeLinearAuthorization } from './auth-status.js';
 import { LINEAR_SIGN_IN_SETTING, LINEAR_SIGN_IN_SETTINGS_KEY } from './auth.js';
 import { readTrimmedString } from './parse.js';
 import { isString } from '../shared/guards.js';
-import { problem } from '../shared/http-problem.js';
+import { parseBody, problem } from '../shared/http-problem.js';
+import { redactGitText } from '../git/redaction.js';
 import type { Application, Request, Response } from '../shared/http-contracts.js';
 import type { linearLibraries } from './index.js';
 
 type CallbackPage = { title: string; message: string; desktopReturn?: boolean };
-type RouteBody = {
-  origin?: unknown;
-  id?: unknown;
-  stateId?: unknown;
-  kind?: unknown;
-  sessionId?: unknown;
-  issueIdentifier?: unknown;
-  sessionOrigin?: unknown;
-  sessionComments?: unknown;
-  organizationId?: unknown;
-};
+
+const authStartBodySchema = z.object({
+  origin: z.literal('desktop').optional().catch(undefined),
+});
+
+const issueUpdateBodySchema = z.object({
+  id: z.string(),
+  stateId: z.string(),
+});
+
+const sessionStatusBodySchema = z.object({
+  kind: z.enum(['started', 'completed', 'failure']),
+  sessionId: z.string().min(1),
+  issueIdentifier: z.unknown().optional(),
+  sessionOrigin: z.unknown().optional(),
+});
+
+const preferencesBodySchema = z.object({
+  sessionComments: z.boolean(),
+});
+
+const activateBodySchema = z.object({
+  organizationId: z.unknown(),
+});
+
+const mappingBodySchema = z.object({
+  defaultProjectPath: z.unknown().optional(),
+  teamProjectPaths: z.unknown().optional(),
+}).loose();
 
 const PENDING_JSON_LIMIT = '16kb';
 const parseJsonBody = express.json({ limit: PENDING_JSON_LIMIT });
@@ -41,20 +61,9 @@ function hasCallbackErrorCode(error: unknown): error is Error & { code?: unknown
   return error instanceof Error;
 }
 
-function routeErrorMessage(cause: unknown) {
-  if (!canReadRouteError(cause)) {
-    throw new TypeError(process.versions.bun
-      ? `${cause} is not an object (evaluating 'error.message')`
-      : `Cannot read properties of ${cause} (reading 'message')`);
-  }
-  return cause.message;
-}
-
 function failLinearOperation<Cause>(res: Response, label: string, fallback: string, error: Cause) {
-  console.error(`${label}:`, error);
-  const message = routeErrorMessage(error);
-  const detail = (isString(message) && message) || fallback;
-  return problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
+  console.error(`${label}:`, redactGitText(error));
+  return problem(res, 500, 'OPERATION_FAILED', fallback, { title: 'Host operation failed' });
 }
 
 function escapeHtml(value: string) {
@@ -159,23 +168,23 @@ export function registerLinearRoutes(app: Application) {
     }
   });
 
-  app.post<RouteBody>('/api/linear/auth/start', parseJsonBody, async (req, res) => {
+  app.post('/api/linear/auth/start', parseJsonBody, async (req, res) => {
     try {
       const { startAuthorization } = await getLinearLibraries();
-      const origin = req.body?.origin === 'desktop' ? 'desktop' : 'web';
-      const payload = await startAuthorization({ origin });
+      const body = parseBody(authStartBodySchema, req, res);
+      if (!body) return;
+      const payload = await startAuthorization({ origin: body.origin ?? 'web' });
       return res.json(payload);
     } catch (error) {
       const userFixable = canReadRouteError(error)
         && (error.code === 'LINEAR_CLIENT_ID_MISSING' || error.code === 'LINEAR_BROKER_NOT_CONFIGURED');
-      if (!userFixable) console.error('Failed to start Linear authorization:', error);
-      const rawMessage = routeErrorMessage(error);
-      const message = (isString(rawMessage) && rawMessage) || 'Failed to start Linear authorization';
+      if (!userFixable) console.error('Failed to start Linear authorization:', redactGitText(error));
       if (userFixable && canReadRouteError(error)) {
+        const message = isString(error.message) && error.message ? error.message : 'Linear sign-in is not configured';
         const reason = isString(error.code) ? error.code : 'LINEAR_AUTH_NOT_CONFIGURED';
         return problem(res, 400, 'INVALID_REQUEST', message, { details: { reason } });
       }
-      return problem(res, 500, 'OPERATION_FAILED', message, { title: 'Host operation failed' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to start Linear authorization', { title: 'Host operation failed' });
     }
   });
 
@@ -227,12 +236,14 @@ export function registerLinearRoutes(app: Application) {
     }
   });
 
-  app.post<RouteBody>('/api/linear/issues/update', parseJsonBody, async (req, res) => {
+  app.post('/api/linear/issues/update', parseJsonBody, async (req, res) => {
     try {
       const { updateLinearIssue } = await getLinearLibraries();
+      const body = parseBody(issueUpdateBodySchema, req, res);
+      if (!body) return;
       const result = await updateLinearIssue({
-        id: req.body?.id,
-        stateId: req.body?.stateId,
+        id: body.id,
+        stateId: body.stateId,
       });
       return res.json(result);
     } catch (error) {
@@ -260,7 +271,8 @@ export function registerLinearRoutes(app: Application) {
         stored = readStoredLinearMapping();
       } catch (error) {
         if (error instanceof LinearMappingError && error.code === 'MALFORMED') {
-          return problem(res, 500, 'OPERATION_FAILED', error.message, { title: 'Host operation failed', details: { reason: 'LINEAR_MAPPING_MALFORMED' } });
+          console.error('Failed to load Linear mapping:', redactGitText(error));
+          return problem(res, 500, 'OPERATION_FAILED', 'The stored Linear mapping could not be read', { title: 'Host operation failed', details: { reason: 'LINEAR_MAPPING_MALFORMED' } });
         }
         throw error;
       }
@@ -282,13 +294,15 @@ export function registerLinearRoutes(app: Application) {
         mergeLinearMappingView,
         LinearMappingError,
       } = await getLinearLibraries();
+      const body = parseBody(mappingBodySchema, req, res);
+      if (!body) return;
       const accessToken = await getValidLinearAccessToken();
       if (!accessToken) {
         return res.json({ connected: false });
       }
       let stored;
       try {
-        stored = setStoredLinearMapping(req.body);
+        stored = setStoredLinearMapping(body);
       } catch (error) {
         if (error instanceof LinearMappingError && error.code === 'INVALID') {
           return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: 'LINEAR_MAPPING_INVALID' } });
@@ -311,15 +325,17 @@ export function registerLinearRoutes(app: Application) {
     }
   });
 
-  app.post<RouteBody>('/api/linear/session-status', parseJsonBody, async (req, res) => {
+  app.post('/api/linear/session-status', parseJsonBody, async (req, res) => {
     try {
       const { postLinearSessionStatus, LinearSessionStatusError } = await getLinearLibraries();
       try {
+        const body = parseBody(sessionStatusBodySchema, req, res);
+        if (!body) return;
         const result = await postLinearSessionStatus({
-          kind: req.body?.kind,
-          sessionId: req.body?.sessionId,
-          issueIdentifier: req.body?.issueIdentifier,
-          sessionOrigin: req.body?.sessionOrigin,
+          kind: body.kind,
+          sessionId: body.sessionId,
+          issueIdentifier: body.issueIdentifier,
+          sessionOrigin: body.sessionOrigin,
         });
         return res.json(result);
       } catch (error) {
@@ -327,7 +343,8 @@ export function registerLinearRoutes(app: Application) {
           return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: 'LINEAR_SESSION_STATUS_INVALID' } });
         }
         if (error instanceof LinearSessionStatusError && error.code === 'MALFORMED') {
-          return problem(res, 500, 'OPERATION_FAILED', error.message, { title: 'Host operation failed', details: { reason: 'LINEAR_SESSION_STATUS_MALFORMED' } });
+          console.error('Failed to post Linear session status:', redactGitText(error));
+          return problem(res, 500, 'OPERATION_FAILED', 'The Linear session status could not be posted', { title: 'Host operation failed', details: { reason: 'LINEAR_SESSION_STATUS_MALFORMED' } });
         }
         throw error;
       }
@@ -345,20 +362,18 @@ export function registerLinearRoutes(app: Application) {
     }
   });
 
-  app.put<RouteBody>('/api/linear/preferences', parseJsonBody, async (req, res) => {
+  app.put('/api/linear/preferences', parseJsonBody, async (req, res) => {
     try {
-      const sessionComments = req.body?.sessionComments;
-      if (sessionComments !== true && sessionComments !== false) {
-        return problem(res, 400, 'INVALID_REQUEST', 'sessionComments must be a boolean');
-      }
+      const body = parseBody(preferencesBodySchema, req, res);
+      if (!body) return;
       const { setLinearSessionCommentsEnabled } = await getLinearLibraries();
-      return res.json({ sessionComments: setLinearSessionCommentsEnabled(sessionComments) });
+      return res.json({ sessionComments: setLinearSessionCommentsEnabled(body.sessionComments) });
     } catch (error) {
       return failLinearOperation(res, 'Failed to save Linear preferences', 'Failed to save Linear preferences', error);
     }
   });
 
-  app.post<RouteBody>('/api/linear/auth/activate', parseJsonBody, async (req, res) => {
+  app.post('/api/linear/auth/activate', parseJsonBody, async (req, res) => {
     try {
       const {
         activateLinearAuth,
@@ -366,7 +381,9 @@ export function registerLinearRoutes(app: Application) {
         getLinearAuthWorkspaces,
         toLinearPublicStatus,
       } = await getLinearLibraries();
-      const organizationId = readTrimmedString(req.body?.organizationId);
+      const body = parseBody(activateBodySchema, req, res);
+      if (!body) return;
+      const organizationId = readTrimmedString(body.organizationId);
       if (!organizationId) {
         return problem(res, 400, 'INVALID_REQUEST', 'organizationId is required');
       }

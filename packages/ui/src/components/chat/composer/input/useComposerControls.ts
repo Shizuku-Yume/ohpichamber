@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui';
 import { usePermissionStore } from '@/stores/permissionStore';
 import { cyclePermissionMode } from '../../permissionAutoAccept';
+import { problemMessage } from '@/lib/problemMessage';
 import { useKeybind } from '@/hooks/useKeybind';
 import { useAgentStartupStore } from '@/sync/agent-startup-wait';
 import { getRuntimeSwitchRevision } from '@/lib/runtime-switch';
@@ -127,7 +128,7 @@ export function useComposerControls({
             setDraftPermissionMode,
             setSessionMode,
             onOpenSessionFirst: () => toast.error(t('chat.chatInput.toast.openSessionFirst')),
-            onToggleFailed: () => toast.error(t('chat.chatInput.toast.togglePermissionAutoAcceptFailed')),
+            onToggleFailed: (error) => toast.error(problemMessage(error, t('chat.chatInput.toast.togglePermissionAutoAcceptFailed'))),
         });
     }, [
         newSessionDraftOpen,

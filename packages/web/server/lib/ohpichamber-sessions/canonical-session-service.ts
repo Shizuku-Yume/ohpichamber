@@ -13,7 +13,7 @@ const ErrorBodySchema = z.object({
   code: ProblemCodeSchema.optional(),
 });
 
-const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDependencies) => {
+export const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDependencies) => {
   const {
     service,
     resolveWorkspaceScope,
@@ -209,6 +209,3 @@ const createCanonicalSessionService = (dependencies: OhPiChamberSessionServiceDe
 
 export type OhPiChamberSessionService = ReturnType<typeof createCanonicalSessionService>;
 
-export const createOhPiChamberSessionService = (
-  dependencies: OhPiChamberSessionServiceDependencies,
-): OhPiChamberSessionService => createCanonicalSessionService(dependencies);

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { readHostError } from './hostProblem';
 import { runtimeFetch } from './runtime-fetch';
 
 export async function answerSecretRequest(
@@ -13,7 +14,8 @@ export async function answerSecretRequest(
         directory,
     });
     if (response.ok) return;
-    throw new Error(`The secrets were not sent (${response.status})`);
+    const hostError = await readHostError(response);
+    throw new Error(`The secrets were not sent: ${hostError.message}`);
 }
 
 const secretRunFieldsSchema = z.object({ fields: z.array(z.string().min(1)), reused: z.array(z.string().min(1)) });
@@ -26,7 +28,10 @@ export async function readSecretRunFields(
 ): Promise<SecretRunFields | null> {
     const response = await runtimeFetch('/api/ohpichamber/secret/fields', { query: input, directory, signal, cache: 'no-store' });
     if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`The secret fields could not be read (${response.status})`);
+    if (!response.ok) {
+        const hostError = await readHostError(response);
+        throw new Error(`The secret fields could not be read: ${hostError.message}`);
+    }
     const parsed = secretRunFieldsSchema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw new Error('The secret fields response was invalid');
     return parsed.data;

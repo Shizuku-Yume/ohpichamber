@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { lightenWorkflowRun, summarizeRun } from './runtime.js';
 import { createWorkflowRunStore } from './store.js';
@@ -17,10 +17,17 @@ const run = (id = 'wf_abcdefgh') => ({
   createdAt: 1, currentPhase: null, agents: [], logs: [],
 });
 
-const setup = async (rename = fs.rename) => {
+const finishedRun = (id, createdAt) => ({
+  ...run(id),
+  state: 'completed',
+  createdAt,
+  endedAt: createdAt + 1,
+});
+
+const setup = async (rename = fs.rename, overrides = {}) => {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'workflow-store-'));
   directories.push(dataDir);
-  const store = createWorkflowRunStore({ fsPromises: { ...fs, rename }, path, dataDir });
+  const store = createWorkflowRunStore({ fsPromises: { ...fs, rename, ...overrides }, path, dataDir });
   const reload = () => createWorkflowRunStore({ fsPromises: fs, path, dataDir });
   return { store, reload, file: (id) => path.join(dataDir, 'workflow-runs', `${id}.json`) };
 };
@@ -102,6 +109,81 @@ describe('workflow run store durability', () => {
     fail = false;
     await store.save(original);
     expect((await reload().get(original.id)).args.value).toBe('unsaved working state');
+  });
+
+  it('a failed save is not logged inside the store and still rejects for the caller', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const failure = new Error('disk full');
+      const { store } = await setup(undefined, {
+        writeFile: async (...args) => {
+          if (String(args[0]).endsWith('.tmp')) throw failure;
+          return fs.writeFile(...args);
+        },
+      });
+      const saving = store.save(run('wf_aaaaaaaa'));
+      const rejection = expect(saving).rejects.toBe(failure);
+      await expect(store.flush()).resolves.toBeUndefined();
+      await rejection;
+      const logged = [...warn.mock.calls, ...error.mock.calls].flat();
+      expect(logged.filter((entry) => String(entry).includes('[workflows] failed to save run'))).toEqual([]);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('a failed remove is not logged inside the store and still rejects for the caller', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const failure = new Error('rm failed');
+      const { store } = await setup(undefined, {
+        rm: async () => {
+          throw failure;
+        },
+      });
+      await store.save(run('wf_aaaaaaaa'));
+      const removing = store.remove('wf_aaaaaaaa');
+      const rejection = expect(removing).rejects.toBe(failure);
+      await expect(store.flush()).resolves.toBeUndefined();
+      await rejection;
+      const logged = [...warn.mock.calls, ...error.mock.calls].flat();
+      expect(logged.filter((entry) => String(entry).includes('[workflows] failed to delete run'))).toEqual([]);
+      expect(await store.get('wf_aaaaaaaa')).not.toBeNull();
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('redacts credentials in the warn emitted for a prune failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
+    try {
+      const failure = new Error('prune failed for https://user:secret@example.invalid/x');
+      const { store } = await setup(undefined, {
+        rm: (...args) => {
+          // prune swallows asynchronous rm rejections per-file, so the warn is only
+          // reachable when rm throws synchronously before its promise exists.
+          if (String(args[0]).endsWith('.json')) throw failure;
+          return fs.rm(...args);
+        },
+      });
+      for (let index = 1; index <= 100; index += 1) {
+        await store.save(finishedRun(`wf_old${String(index).padStart(6, '0')}`, index + 1));
+      }
+      const saving = store.save(finishedRun('wf_trigger1', 500));
+      await expect(store.flush()).resolves.toBeUndefined();
+      await saving;
+      const pruneWarnings = warn.mock.calls.filter((call) => String(call[0]).includes('failed to prune runs'));
+      expect(pruneWarnings).toHaveLength(1);
+      const output = pruneWarnings[0].map((entry) => String(entry)).join(' ');
+      expect(output).not.toContain('secret');
+      expect(output).toContain('https://example.invalid/x');
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

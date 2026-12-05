@@ -13,32 +13,16 @@ export interface CommandOptions {
 
 export type CapturedCommandResult = CommandResult & { capturedBytes: number };
 
-export interface KillCommandTreeOptions {
-  platform?: NodeJS.Platform;
-  kill?: (pid: number, signal: NodeJS.Signals | number) => void;
-  systemRoot?: string | undefined;
-}
-
 const activeCommands = new Map<ChildProcess, typeof nodeSpawn>();
 let admissionClosed = false;
 
-export const killCommandTree = (child: ChildProcess, spawn: typeof nodeSpawn, {
-  platform = process.platform,
-  kill = (pid, signal) => process.kill(pid, signal),
-  systemRoot = process.env.SystemRoot,
-}: KillCommandTreeOptions = {}): Promise<void> =>
-  killProcessTree(child, {
-    platform,
-    kill,
-    spawnProcess: spawn,
-    systemRoot,
-    forceTaskkill: true,
-    fallbackOnTaskkillExit: true,
-  }).then(() => { });
-
 export const stopActiveCommands = async () => {
   admissionClosed = true;
-  const kills = [...activeCommands].map(([child, spawn]) => killCommandTree(child, spawn));
+  const kills = [...activeCommands].map(([child, spawnProcess]) => killProcessTree(child, {
+    spawnProcess,
+    forceTaskkill: true,
+    fallbackOnTaskkillExit: true,
+  }));
   activeCommands.clear();
   await Promise.all(kills);
 };
@@ -75,7 +59,11 @@ export const runCommandInDirectory = ({ shell, shellFlag, command, resolvedCwd, 
     };
     const timeout = setTimeout(() => {
       activeCommands.delete(child);
-      void killCommandTree(child, spawn);
+      void killProcessTree(child, {
+        spawnProcess: spawn,
+        forceTaskkill: true,
+        fallbackOnTaskkillExit: true,
+      });
       child.stdout?.destroy();
       child.stderr?.destroy();
       finish({

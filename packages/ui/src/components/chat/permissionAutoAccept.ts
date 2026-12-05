@@ -7,7 +7,7 @@ type PermissionModeCycleArgs = {
     setDraftPermissionMode: (mode: PermissionMode) => void;
     setSessionMode: (sessionId: string, mode: PermissionMode) => Promise<void>;
     onOpenSessionFirst: () => void;
-    onToggleFailed: () => void;
+    onToggleFailed: (error: unknown) => void;
 };
 
 export const cyclePermissionMode = (args: PermissionModeCycleArgs): void => {

@@ -1,9 +1,16 @@
-import { describe, expect, mock, spyOn, test } from 'bun:test';
+import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import type { TerminalSessionPurpose, TerminalStreamEvent } from './api/types';
 import type { RelayTunnelWebSocket } from './relay/tunnel-client';
 
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
+
 let nextFetchResponse = (): Response => new Response(null, { status: 500 });
-mock.module('./runtime-fetch', () => ({ runtimeFetch: async () => nextFetchResponse() }));
+installFakeRuntimeFetch(async () => nextFetchResponse());
+
+afterEach(() => {
+  resetFakeRuntimeFetch();
+  installFakeRuntimeFetch(async () => nextFetchResponse());
+});
 const socketPaths: string[] = [];
 const openedSocketUrls: string[] = [];
 let tunnelSessionConfirmed = false;
@@ -16,6 +23,8 @@ const mockRuntimeUrlResolver = {
   },
   sameOriginCookieWebSocket: (path: string) => `wss://host.example${path}`,
   auth: (path: string) => `https://host.example${path}`,
+  api: (path: string) => `https://host.example${path}`,
+  health: () => 'https://host.example/health',
 };
 const runtimeUrl = await import('./runtime-url');
 const runtimeAuth = await import('./runtime-auth');

@@ -60,7 +60,7 @@ const createApp = (overrides = {}) => {
   };
   if (overrides.canonical) {
     const router = express.Router();
-    overrides.routes.registerCanonicalSessionRoutes(router, overrides.routes.createOhPiChamberSessionService(dependencies));
+    overrides.routes.registerCanonicalSessionRoutes(router, overrides.routes.createCanonicalSessionService(dependencies));
     app.use('/api/agent/v1/sessions', router);
   } else {
     registerOhPiChamberSessionRoutes(app, dependencies);
@@ -133,8 +133,8 @@ describe('canonical session route contracts', () => {
         throw new Error(`Unexpected service request ${pathname}`);
       }
     };
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: routeFixture.agentScopeStore,
       service,
       resolveWorkspaceScope: async () => validScope('workspace'),
@@ -189,8 +189,8 @@ describe('canonical session route contracts', () => {
         throw new Error(`Unexpected service request ${pathname}`);
       }
     };
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: routeFixture.agentScopeStore,
       service,
       resolveWorkspaceScope: async () => validScope('workspace'),
@@ -241,8 +241,8 @@ describe('canonical session route contracts', () => {
         throw new Error(`Unexpected service request ${pathname}`);
       }
     };
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: routeFixture.agentScopeStore,
       service,
       resolveWorkspaceScope: async () => validScope('workspace'),
@@ -304,8 +304,8 @@ describe('canonical session route contracts', () => {
           throw new Error(`Unexpected service request ${pathname}`);
         }
       };
-      const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-      const sessionService = createOhPiChamberSessionService({
+      const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+      const sessionService = createCanonicalSessionService({
         agentScopeStore: routeFixture.agentScopeStore,
         service,
         resolveWorkspaceScope: async () => validScope('workspace'),
@@ -360,8 +360,8 @@ describe('canonical session route contracts', () => {
         throw new Error(`Unexpected service request ${pathname}`);
       }
     };
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: routeFixture.agentScopeStore,
       service,
       resolveWorkspaceScope: async () => validScope('workspace'),
@@ -419,8 +419,8 @@ describe('canonical session route contracts', () => {
       }
     };
     const base = validScope('ses_admitted');
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: routeFixture.agentScopeStore,
       service,
       resolveWorkspaceScope: async () => validScope('workspace'),
@@ -479,8 +479,8 @@ describe('canonical session route contracts', () => {
         throw new Error(`Unexpected service request ${pathname}`);
       }
     };
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: routeFixture.agentScopeStore,
       service,
       resolveWorkspaceScope: async () => validScope('workspace'),
@@ -547,8 +547,8 @@ describe('canonical session route contracts', () => {
         throw new Error(`Unexpected service request ${pathname}`);
       }
     };
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: routeFixture.agentScopeStore,
       service,
       resolveWorkspaceScope: async () => validScope('workspace'),
@@ -581,8 +581,8 @@ describe('canonical session route contracts', () => {
         return Response.json({});
       }
     };
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       service,
       // agentScopeStore intentionally omitted to verify invariant enforcement
       resolveWorkspaceScope: async () => validScope('workspace'),
@@ -931,8 +931,8 @@ describe('canonical session route contracts', () => {
           throw new Error(`Unexpected service request ${pathname}`);
         }
       };
-      const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-      const sessionService = createOhPiChamberSessionService({
+      const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+      const sessionService = createCanonicalSessionService({
         agentScopeStore: routeFixture.agentScopeStore,
         service,
         resolveWorkspaceScope: async () => validScope('workspace'),
@@ -1010,8 +1010,8 @@ describe('canonical session route contracts', () => {
           throw new Error(`Unexpected service request ${pathname}`);
         }
       };
-      const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-      const sessionService = createOhPiChamberSessionService({
+      const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+      const sessionService = createCanonicalSessionService({
         agentScopeStore: routeFixture.agentScopeStore,
         service,
         resolveWorkspaceScope: async () => validScope('ws_1'),
@@ -1189,7 +1189,7 @@ describe('canonical session route contracts', () => {
     const calls = [];
     try {
       await state.initialize();
-      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
+      const { createCanonicalSessionService } = await import('./canonical-session-service.js');
       const correlationId = 'c9a3e264-9721-4f9e-a81d-8f2e604f3219';
       const accepted = {
         status: 'accepted',
@@ -1198,7 +1198,7 @@ describe('canonical session route contracts', () => {
           acceptedAt: 10, expiresAt: 10 + 24 * 60 * 60 * 1000,
         },
       };
-      const service = createOhPiChamberSessionService({
+      const service = createCanonicalSessionService({
         service: {
           getState: () => ({ phase: 'ready' }),
           request: async (pathname) => {
@@ -1253,8 +1253,8 @@ describe('canonical session route contracts', () => {
         getState: () => ({ phase: 'ready' }),
         request: async () => Response.json(payload),
       };
-      const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-      const sessionService = createOhPiChamberSessionService({
+      const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+      const sessionService = createCanonicalSessionService({
         agentScopeStore: routeFixture.agentScopeStore,
         service,
         resolveWorkspaceScope: async () => validScope('workspace'),
@@ -1311,8 +1311,8 @@ describe('canonical session route contracts', () => {
           throw new Error(`Unexpected service request ${pathname}`);
         }
       };
-      const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-      const sessionService = createOhPiChamberSessionService({
+      const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+      const sessionService = createCanonicalSessionService({
         agentScopeStore: routeFixture.agentScopeStore,
         service,
         resolveWorkspaceScope: async () => validScope('workspace'),
@@ -1349,10 +1349,10 @@ describe('canonical session route contracts', () => {
 
 describe('canonical session list persistence', () => {
   const createService = async (state, sessions) => {
-    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
+    const { createCanonicalSessionService } = await import('./canonical-session-service.js');
     const directory = path.dirname(state.databasePath);
     const workspace = await state.agentScopeStore.ensureWorkspace({ hostProjectId: 'project', projectId: 'project', workspaceId: 'workspace', projectDirectory: directory, workspaceDirectory: directory, agentDirectory: directory, name: 'Project' });
-    return createOhPiChamberSessionService({
+    return createCanonicalSessionService({
       service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({ items: sessions, errors: [] }) },
       agentScopeStore: state.agentScopeStore,
       resolveWorkspaceScope: async () => workspace,
@@ -1375,8 +1375,8 @@ describe('canonical session list persistence', () => {
     const calls = [];
     try {
       await state.initialize();
-      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
-      const service = createOhPiChamberSessionService({
+      const { createCanonicalSessionService } = await import('./canonical-session-service.js');
+      const service = createCanonicalSessionService({
         service: {
           getState: () => ({ phase: 'ready' }),
           request: async (pathname, init) => {
@@ -1411,8 +1411,8 @@ describe('canonical session list persistence', () => {
     const calls = [];
     try {
       await state.initialize();
-      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
-      const service = createOhPiChamberSessionService({
+      const { createCanonicalSessionService } = await import('./canonical-session-service.js');
+      const service = createCanonicalSessionService({
         service: {
           getState: () => ({ phase: 'ready' }),
           request: async (pathname) => {
@@ -1507,8 +1507,8 @@ describe('canonical session list persistence', () => {
       await state.agentScopeStore.setWorktreeArchivePhase({ hostProjectId: 'project', archiveId: 'arc_1' }, 'claim_1', 2, 'removal_pending');
       await state.agentScopeStore.finishWorktreeArchive({ hostProjectId: 'project', archiveId: 'arc_1' }, 'claim_1');
 
-      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
-      const service = createOhPiChamberSessionService({
+      const { createCanonicalSessionService } = await import('./canonical-session-service.js');
+      const service = createCanonicalSessionService({
         service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({ items: [], errors: [] }) },
         agentScopeStore: state.agentScopeStore,
         resolveWorkspaceDirectory: async (dir) => (dir === directory ? { hostProjectId: 'project', projectId: 'project' } : null),
@@ -1557,8 +1557,8 @@ describe('worktree archive/delete session-event publication', () => {
     });
     const archivedEvents = [];
     const deletedEvents = [];
-    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
-    const service = createOhPiChamberSessionService({
+    const { createCanonicalSessionService } = await import('./canonical-session-service.js');
+    const service = createCanonicalSessionService({
       service: {
         getState: () => ({ phase: 'ready' }),
         request: async (pathname, init = {}) => {
@@ -1719,9 +1719,9 @@ describe('POST /api/agent/v1/sessions/:sessionId/move-to-worktree', () => {
   const scope = () => ({ ...validScope('ses_1'), cwd: testWorkspaceDirectory, agentDirectory: testAgentDirectory });
   const buildApp = async (overrides = {}) => {
     const express = (await import('express')).default;
-    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
+    const { createCanonicalSessionService } = await import('./canonical-session-service.js');
     const { registerCanonicalSessionRoutes } = await import('./routes.js');
-    const service = createOhPiChamberSessionService({
+    const service = createCanonicalSessionService({
       service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({}) },
       resolveWorkspaceScope: async () => null,
       resolveSessionScope: async () => scope(),
@@ -1793,10 +1793,10 @@ describe('POST /api/agent/v1/sessions/:sessionId/move-to-worktree', () => {
 describe('session.moveToWorktree', () => {
   const scope = (sessionId, overrides = {}) => ({ ...validScope(sessionId), ...overrides });
   const createMoveService = async (overrides = {}) => {
-    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
+    const { createCanonicalSessionService } = await import('./canonical-session-service.js');
     const calls = [];
     const scopes = new Map();
-    const service = createOhPiChamberSessionService({
+    const service = createCanonicalSessionService({
       service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({}) },
       resolveWorkspaceScope: async () => null,
       resolveSessionScope: async id => validScope(id),
@@ -1973,8 +1973,8 @@ describe('speculative session preparation', () => {
   const setupApp = (serviceRequest, workspace) => {
     const app = express();
     const router = express.Router();
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: prepState.agentScopeStore,
       service: { getState: () => ({ phase: 'ready' }), request: serviceRequest },
       resolveWorkspaceScope: async (id) => (id === workspace.workspaceId ? workspace : null),
@@ -2323,8 +2323,8 @@ describe('speculative session preparation', () => {
     let scopeResolves = 0;
     const app = express();
     const router = express.Router();
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
-    const sessionService = createOhPiChamberSessionService({
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: prepState.agentScopeStore,
       service: {
         request: async (pathname, init) => {
@@ -2405,12 +2405,12 @@ describe('canonical prompt routes while the Agent Service is not ready', () => {
   });
 
   const notReadyApp = (phase) => {
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
     const service = {
       getState: () => ({ phase }),
       request: async () => { throw new Error('Nothing may be forwarded while the service is not ready'); },
     };
-    const sessionService = createOhPiChamberSessionService({
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: notReadyState.agentScopeStore,
       service,
       resolveWorkspaceScope: async () => validScope('workspace'),
@@ -2451,7 +2451,7 @@ describe('canonical prompt routes while the Agent Service is not ready', () => {
   it('admits the same prompt routes once the Agent Service is ready', async () => {
     // Readiness is read at request time, so the same mounted service recovers
     // without rewiring: the refusal above is proof of nondelivery, not state.
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = routes;
+    const { createCanonicalSessionService, registerCanonicalSessionRoutes } = routes;
     let phase = 'starting';
     const live = new Set();
     const service = {
@@ -2472,7 +2472,7 @@ describe('canonical prompt routes while the Agent Service is not ready', () => {
         throw new Error(`Unexpected service request ${pathname}`);
       },
     };
-    const sessionService = createOhPiChamberSessionService({
+    const sessionService = createCanonicalSessionService({
       agentScopeStore: notReadyState.agentScopeStore,
       service,
       resolveWorkspaceScope: async () => validScope('workspace'),

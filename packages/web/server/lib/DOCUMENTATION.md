@@ -54,7 +54,12 @@ belong to `../DOCUMENTATION.md`.
   skipped for client-initiated disconnects whose abort is the expected end of
   an SSE stream.
   WebSocket upgrade refusals stay HTTP text rejects because the upgrade
-  handshake is not a JSON API response.
+  handshake is not a JSON API response. The upstream close code and reason are
+  forwarded only when the code is sendable under RFC 6455 (1000–1014 except
+  1004/1005/1006, or 3000–4999) and the reason fits a close frame; anything
+  else — notably the reserved 1006 of an abnormal upstream drop — is answered
+  with `1000` and no reason, because forwarding a reserved code would throw in
+  the `ws` sender.
 
 ## Decisions
 

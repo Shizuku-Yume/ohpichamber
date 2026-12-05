@@ -1,6 +1,6 @@
 import { resetRuntimeFetchTransportForTests, setRuntimeFetchTransport } from '@/lib/runtime-fetch';
 
-export type RuntimeFetchHandler = (input: string, init?: RequestInit) => Promise<Response>;
+type RuntimeFetchHandler = (input: string, init?: RequestInit) => Promise<Response>;
 
 export const installFakeRuntimeFetch = (handler: RuntimeFetchHandler): void => {
   setRuntimeFetchTransport((input, init) => {

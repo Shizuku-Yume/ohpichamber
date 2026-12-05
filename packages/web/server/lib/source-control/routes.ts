@@ -7,8 +7,8 @@ import { createGitIdentityProvisioning } from '../git/identity-provisioning.js';
 import { createProfile, getProfiles, updateProfile } from '../git/identity-storage.js';
 import { resolveRepositoryIdentity } from './repository-identity.js';
 import { redactSensitiveText } from './url-redaction.js';
-import { problem, problemCodeForStatus } from '../shared/http-problem.js';
-import { operationError, errorDetail, reasonDetails, failureExtras, problemTitle, type OperationError } from './problem-fields.js';
+import { problem } from '../shared/http-problem.js';
+import { operationError, errorDetail, reasonDetails, failureExtras, logFailureCause, sendLockProblem, type OperationError } from './problem-fields.js';
 import { isPlainObject, isString } from '../shared/guards.js';
 import { createOAuthFlowRegistry } from './oauth-flow-registry.js';
 import { createMutationStore } from './mutation-storage.js';
@@ -78,14 +78,11 @@ const resolveDirectoryQuery = (value: QueryValue | undefined): QueryValue | unde
 const sendBindingError = (res: Response, cause: unknown) => {
   const error = errorFields(cause);
   if (isLockCode(error.code)) {
-    const status = error.status ?? 500;
-    return problem(res, status, problemCodeForStatus(status), errorDetail(error.message, ''), {
-      title: problemTitle(status),
-      details: reasonDetails(error.code),
-    });
+    return sendLockProblem(res, error);
   }
   if (error?.code === 'RUNTIME_UNSUPPORTED') {
-    return problem(res, 501, 'NOT_IMPLEMENTED', errorDetail(error.message, 'Source control operation is unavailable'), {
+    if (error.message) logFailureCause(cause);
+    return problem(res, 501, 'NOT_IMPLEMENTED', errorDetail(error.message, 'Source control operation is unavailable', 501), {
       title: 'Host operation failed',
       details: reasonDetails(error.code),
     });
@@ -111,7 +108,7 @@ const sendBindingError = (res: Response, cause: unknown) => {
       details: reasonDetails(error.code, failureExtras({ cause: error.reason })),
     });
   }
-  console.error('Source control binding request failed:', redactSensitiveText(error?.message));
+  logFailureCause(cause);
   return problem(res, 500, 'OPERATION_FAILED', 'Source control binding request failed', { title: 'Host operation failed' });
 };
 
@@ -313,11 +310,7 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
         });
       }
       if (isLockCode(error.code)) {
-        const status = error.status ?? 500;
-        return problem(res, status, problemCodeForStatus(status), errorDetail(error.message, ''), {
-          title: problemTitle(status),
-          details: reasonDetails(error.code),
-        });
+        return sendLockProblem(res, error);
       }
       console.warn('Failed to save source control instance aliases:', redactSensitiveText(error?.message));
       return problem(res, 500, 'OPERATION_FAILED', 'Failed to save instance aliases', {

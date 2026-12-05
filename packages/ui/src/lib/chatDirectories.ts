@@ -1,4 +1,5 @@
 import { hostFilesystem } from '@/lib/host-filesystem';
+import { throwHostError } from '@/lib/hostProblem';
 import { normalizePath } from '@/lib/pathNormalization';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { captureRuntimeCleanup } from '@/lib/runtime-cleanup';
@@ -132,7 +133,7 @@ async function deleteChatDirectoryWithTransport(directory: string, roots: ChatRo
     body: JSON.stringify({ path: directory }),
   });
   if (!response.ok && response.status !== 404) {
-    throw new Error(`Failed to delete chat directory (${response.status})`);
+    await throwHostError(response);
   }
 }
 

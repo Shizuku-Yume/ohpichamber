@@ -1,6 +1,6 @@
 import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 import {
-  errorDetail, failureExtras, hasCodePrefix, operationError, presentedErrorBody, problemTitle, reasonDetails,
+  errorDetail, failureExtras, hasCodePrefix, logFailureCause, operationError, presentedErrorBody, problemTitle, reasonDetails,
   sendFailureProblem,
 } from './problem-fields.js';
 import { mutationReceipt } from './mutation-executor.js';
@@ -163,7 +163,8 @@ export const sendProviderMutationError = async (
     const { status, body } = impl.mutations.presentError(cause);
     const fields = presentedErrorBody(body) ?? {};
     const httpStatus = isInteger(status) && status >= 400 && status <= 599 ? status : 500;
-    return problem(res, httpStatus, problemCodeForStatus(httpStatus), errorDetail(fields.error), {
+    if (httpStatus >= 500 && fields.error) logFailureCause(cause);
+    return problem(res, httpStatus, problemCodeForStatus(httpStatus), errorDetail(fields.error, '', httpStatus), {
       title: problemTitle(httpStatus),
       details: reasonDetails(fields.code, failureExtras({ current: fields.current })),
     });

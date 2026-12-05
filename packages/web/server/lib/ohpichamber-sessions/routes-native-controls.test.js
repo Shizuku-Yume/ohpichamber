@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from '../host/session-state.js';
 import { snapshot } from '../event-stream/canonical-test-fixtures.js';
-import { createOhPiChamberSessionService } from './canonical-session-service.js';
+import { createCanonicalSessionService } from './canonical-session-service.js';
 
 const fixtures = [];
 afterEach(async () => {
@@ -99,7 +99,7 @@ const fixture = async () => {
     throw new Error(`Unexpected private request ${pathname}`);
   };
   const registrations = [];
-  const makeService = (state = owner) => createOhPiChamberSessionService({
+  const makeService = (state = owner) => createCanonicalSessionService({
     service: { request, getState: () => ({ phase: 'ready' }) }, agentScopeStore: state.agentScopeStore, resolveHostRelocationScope: (id) => state.agentScopeStore.getSession(id),
     resolveSessionScope: (id) => state.agentScopeStore.getSession(id), resolveHostSessionScope: (id) => state.agentScopeStore.getSession(id),
     resolveWorkspaceScope: async (id) => { const scope = await state.agentScopeStore.getWorkspace(id); return scope && { ...scope, displayPath: '.' }; }, registerSessionScope: async (session) => { registrations.push(session.sessionId); return true; },

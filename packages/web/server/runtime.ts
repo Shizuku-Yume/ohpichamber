@@ -152,7 +152,7 @@ import { createDevServerScanner } from './lib/dev-servers/routes.js';
 import { createDevTunnelRuntime } from './lib/dev-tunnel/runtime.js';
 import { registerBrowserControlRoutes } from './lib/browser-control/routes.js';
 import { createUploadStore, registerUploadRoute } from './lib/browser-control/uploads.js';
-import { createOhPiChamberSessionService } from './lib/ohpichamber-sessions/canonical-session-service.js';
+import { createCanonicalSessionService } from './lib/ohpichamber-sessions/canonical-session-service.js';
 import { registerCanonicalSessionRoutes } from './lib/ohpichamber-sessions/routes.js';
 import { createHostSessionState } from './lib/host/session-state.js';
 import { createHostAgentScopeRuntime } from './lib/host/agent-scope-runtime.js';
@@ -783,7 +783,7 @@ const getSessionLifecycleObservation = () => {
  return sessionLifecycleObservation;
 };
 const sessionWorktreeMoveBridge = createUnregisteredSessionWorktreeMoveBridge();
-const ohPiChamberSessionService = createOhPiChamberSessionService({
+const ohPiChamberSessionService = createCanonicalSessionService({
  service: hostAgentRuntime.service,
  worktreeMove: {
   get createWorktree() { return sessionWorktreeMoveBridge.createWorktree ?? undefined; },

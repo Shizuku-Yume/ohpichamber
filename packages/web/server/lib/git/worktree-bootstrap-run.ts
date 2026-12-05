@@ -6,7 +6,7 @@ import { ensureRemoteWithUrl } from './remote-provisioning-instance.js';
 import { errorField, runGitCommand, runGitCommandOrThrow } from './git-exec.js';
 import { formatWorktreePopulateError, isFilenameTooLongError, populateWorktreeWithLockRecovery } from './worktree-populate.js';
 import { isBootstrapPersistenceFailure, releaseRolledBackAttemptFailure, setWorktreeBootstrapState, trackWorktreeBootstrapTask, WORKTREE_BOOTSTRAP_FAILED, WORKTREE_BOOTSTRAP_PENDING, WORKTREE_BOOTSTRAP_PHASE_DIRECTORY_CREATED, WORKTREE_BOOTSTRAP_PHASE_GIT_READY, WORKTREE_BOOTSTRAP_PHASE_SETUP_READY, WORKTREE_BOOTSTRAP_READY, worktreeBootstrapState, worktreeSetupCancellations } from './worktree-bootstrap-state.js';
-import { isInsideOrSameDirectory } from './repository-context.js';
+import { isInsideOrSameDirectory, withGitRepositoryMutationQueue } from './repository-context.js';
 import { normalizeUpstreamTarget } from './branch-support.js';
 import { runWorktreeStartScripts } from './worktree-start-command.js';
 import { toCanonicalRepositoryDirectoryKey, toRepositoryDirectoryKey } from './mutation-queue.js';
@@ -110,6 +110,7 @@ const queueWorktreeBootstrap = (args: WorktreeBootstrapTask) => {
           ensureRemoteUrl,
         }).catch((error) => {
           console.warn('Worktree upstream configuration failed:', error instanceof Error ? error.message : String(error));
+          throw Object.assign(new Error('Worktree upstream configuration failed'), { code: 'UPSTREAM_CONFIGURATION_FAILED' });
         });
       }
       if (resumed) await disposeWorktreeInstanceBestEffort(disposeInstance, directory);
@@ -228,9 +229,18 @@ const applyUpstreamConfiguration = async (args: UpstreamConfiguration) => {
     return;
   }
 
-  await runGitCommandOrThrow(
-    worktreeDirectory,
-    ['branch', `--set-upstream-to=${upstream.full}`, localBranch],
-    `Failed to set upstream to ${upstream.full}`
-  );
+  await withGitRepositoryMutationQueue(primaryWorktree, async () => {
+    const stillThere = await runGitCommand(
+      primaryWorktree,
+      ['show-ref', '--verify', '--quiet', `refs/remotes/${upstream.remote}/${upstream.branch}`]
+    );
+    if (!stillThere.success) {
+      return;
+    }
+    await runGitCommandOrThrow(
+      worktreeDirectory,
+      ['branch', `--set-upstream-to=${upstream.full}`, localBranch],
+      `Failed to set upstream to ${upstream.full}`
+    );
+  });
 };

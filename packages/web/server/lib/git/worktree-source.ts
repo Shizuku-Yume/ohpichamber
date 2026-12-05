@@ -10,7 +10,7 @@ import { findBranchInUse, normalizeStartRef, resolveBranchForExistingMode } from
 import { createWorktreeResume } from './worktree-resume.js';
 import { normalizeGitOutputPath } from './output-path.js';
 import { startWorktreeBootstrap } from './worktree-bootstrap-run.js';
-import { checkPathExists } from './worktree-project.js';
+import { checkPathExists } from './path-exists.js';
 import type { BootstrapStore, WorktreeCreateInput, WorktreeProjectContext } from './service-contracts.js';
 
 export const resolveRemoteBranchRef = async (primaryWorktree: string, value: string) => {

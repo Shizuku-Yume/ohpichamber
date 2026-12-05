@@ -7,7 +7,7 @@ import { parseRemoteBranchRef } from './existing-branch-refs.js';
 import { createGit, errorField, getGitBinary, gitCommandDefaultTimeoutMs, runGitCommand, runGitCommandOrThrow } from './git-exec.js';
 import { execFileAsync } from './reachable-disk.js';
 import { createRemoteRefRefresher } from './refresh-remote-ref.js';
-import { createRepositoryGitContext, isInsideOrSameDirectory, resolveGitFileContext, toGitPath } from './repository-context.js';
+import { createRepositoryGitContext, isInsideOrSameDirectory, resolveGitFileContext, toGitPath, withGitRepositoryMutationQueue } from './repository-context.js';
 import { isString } from '../shared/guards.js';
 
 import type { RangeOptions, RepositoryGitContext } from './service-contracts.js';
@@ -30,11 +30,13 @@ export const fetchRemoteBranchRef = async (primaryWorktree: string, remoteName: 
   }
 
   const refspec = `+refs/heads/${branch}:refs/remotes/${remote}/${branch}`;
-  await runGitCommandOrThrow(
-    primaryWorktree,
-    ['fetch', '--', remote, refspec],
-    `Failed to fetch ${remote}/${branch}`
-  );
+  await withGitRepositoryMutationQueue(primaryWorktree, async () => {
+    await runGitCommandOrThrow(
+      primaryWorktree,
+      ['fetch', '--', remote, refspec],
+      `Failed to fetch ${remote}/${branch}`
+    );
+  });
 };
 
 async function assertRangeRefsResolve(git: SimpleGit, repoRoot: string, refs: string[]) {

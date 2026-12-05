@@ -9,7 +9,7 @@ import { createIntegratePublisher } from './integrate-publish.js';
 import { listWorktreeEntries, worktreeRegistry } from './worktree-registry-server.js';
 import { gitMutationTimeoutMs, runGitCommand, runGitCommandOrThrow } from './git-exec.js';
 import { publishWorktreeTopologyChange } from './worktree-topology.js';
-import { getOhPiChamberDataPath } from './worktree-project.js';
+import { getOhPiChamberDataPath } from './data-path.js';
 import { isString } from '../shared/guards.js';
 
 import type { IntegratePlanInput } from './service-contracts.js';

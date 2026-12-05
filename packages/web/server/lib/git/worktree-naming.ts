@@ -2,7 +2,7 @@ import { getRemoteDefaultBranches } from './branches.js';
 import { cleanBranchName, parseRemoteBranchRef } from './existing-branch-refs.js';
 import { runGitCommand } from './git-exec.js';
 import { createRepositoryGitContext } from './repository-context.js';
-import { checkPathExists } from './worktree-project.js';
+import { checkPathExists } from './path-exists.js';
 import { listWorktreeEntries } from './worktree-registry-server.js';
 import path from 'path';
 

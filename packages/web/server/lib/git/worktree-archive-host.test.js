@@ -85,19 +85,15 @@ describe('Host-owned worktree archive capture', () => {
     await register(project);
     let runtime;
     const createService = () => createOhPiChamberSessionService({
-      service: {
-        getState: () => ({ phase: 'ready' }), request: async (url) => {
-          const workspaceId = new URL(url, 'http://host').searchParams.get('workspaceId');
-          const sessions = await Promise.all(['restore', 'control'].map((id) => owner.agentScopeStore.getSession(id)));
-          return Response.json({
-            items: sessions.filter((session) => session?.workspaceId === workspaceId).map((session) => ({
-              sessionId: session.sessionId, rootSessionId: session.rootSessionId, projectId: session.projectId,
-              workspaceId, displayPath: path.basename(session.cwd), createdAt: 1700000000000, updatedAt: 1700000000000,
-              epoch: 'epoch', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
-            })), errors: []
-          });
-        }
-      },
+      service: { getState: () => ({ phase: 'ready' }), request: async (url) => {
+        const workspaceId = new URL(url, 'http://host').searchParams.get('workspaceId');
+        const sessions = await Promise.all(['restore', 'control'].map((id) => owner.agentScopeStore.getSession(id)));
+        return Response.json({ items: sessions.filter((session) => session?.workspaceId === workspaceId).map((session) => ({
+          sessionId: session.sessionId, rootSessionId: session.rootSessionId, projectId: session.projectId,
+          workspaceId, displayPath: path.basename(session.cwd), createdAt: 1700000000000, updatedAt: 1700000000000,
+          epoch: 'epoch', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
+        })), errors: [] });
+      } },
       agentScopeStore: owner.agentScopeStore, archiveStore: owner.archiveStore,
       sessionMetadataStore: owner.sessionMetadataStore,
       resolveWorkspaceDirectory: async (cwd) => scopes.get(pathKey(cwd)),
@@ -110,7 +106,7 @@ describe('Host-owned worktree archive capture', () => {
       resolveHostSessionScope: (id) => owner.agentScopeStore.getSession(id),
       registerSessionScope: async () => true,
       resolveAttachments: async () => [], capturePrompt: async (_scope, prompt) => prompt,
-      beforeDispatch: async () => { }, onPromptAccepted: async () => { },
+      beforeDispatch: async () => {}, onPromptAccepted: async () => {},
       directCommandAdmissionStore: owner.directCommandAdmissionStore,
     });
     const service = createService();
@@ -120,7 +116,7 @@ describe('Host-owned worktree archive capture', () => {
       const scope = await register(cwd);
       await owner.agentScopeStore.bindSession({ sessionId: id, rootSessionId: id, workspaceId: scope.workspaceId });
       await archiveWorktree(project, { directory: cwd, id }, {
-        worktreeWorkers: { acquire: async () => { }, release: async () => { } }, archiveSessions: service,
+        worktreeWorkers: { acquire: async () => {}, release: async () => {} }, archiveSessions: service,
       });
     }
     const key = { hostProjectId: 'project', archiveId: 'restore' };
@@ -138,12 +134,10 @@ describe('Host-owned worktree archive capture', () => {
       let reachedPreflight = false;
       const app = express();
       app.use(express.json());
-      registerGitRoutes(app, {
-        worktreeArchiveSessionService: {
-          ...service,
-          pinWorktreeArchiveRestore: async () => { reachedPreflight = true; throw new Error('injected pre-pin failure'); },
-        }
-      });
+      registerGitRoutes(app, { worktreeArchiveSessionService: {
+        ...service,
+        pinWorktreeArchiveRestore: async () => { reachedPreflight = true; throw new Error('injected pre-pin failure'); },
+      } });
       const response = await request(app).post('/api/git/worktrees/archives/restore').query({ directory: target }).send({ id: 'restore' });
       expect(response.status).toBe(500);
       expect(reachedPreflight, JSON.stringify(response.body)).toBe(true);
@@ -214,18 +208,16 @@ describe('Host-owned worktree archive capture', () => {
     store.releaseSessionDelete(deleting);
     const scopes = new Map([[pathKey(project), projectScope], [pathKey(checkout), checkoutScope], [pathKey(nested), nestedScope]]);
     const service = createOhPiChamberSessionService({
-      service: {
-        getState: () => ({ phase: 'ready' }), request: async (url) => {
-          const id = /^\/api\/agent\/v1\/sessions\/(restore-[^/]+)$/.exec(new URL(url, 'http://host').pathname)?.[1];
-          if (!id) throw new Error('Unexpected native runtime request');
-          const scope = await store.getSession(id);
-          return Response.json({
-            sessionId: id, rootSessionId: id, projectId: scope.projectId, workspaceId: scope.workspaceId,
-            displayPath: path.basename(scope.cwd), createdAt: 1, updatedAt: 1, epoch: 'epoch', headSequence: '0',
-            runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
-          });
-        }
-      },
+      service: { getState: () => ({ phase: 'ready' }), request: async (url) => {
+        const id = /^\/api\/agent\/v1\/sessions\/(restore-[^/]+)$/.exec(new URL(url, 'http://host').pathname)?.[1];
+        if (!id) throw new Error('Unexpected native runtime request');
+        const scope = await store.getSession(id);
+        return Response.json({
+          sessionId: id, rootSessionId: id, projectId: scope.projectId, workspaceId: scope.workspaceId,
+          displayPath: path.basename(scope.cwd), createdAt: 1, updatedAt: 1, epoch: 'epoch', headSequence: '0',
+          runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
+        });
+      } },
       agentScopeStore: store,
       resolveWorkspaceDirectory: async (directory) => scopes.get(pathKey(directory)) ?? null,
       resolveWorkspaceScope: (id) => store.getWorkspace(id),

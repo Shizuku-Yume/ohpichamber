@@ -1,4 +1,4 @@
-import { simpleGit } from 'simple-git';
+import { simpleGit, type SimpleGit } from 'simple-git';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -281,7 +281,7 @@ export const simpleGitEnvOptions = (env: NodeJS.ProcessEnv) => {
   return { allowEnvironment: Object.keys(env), unsafe };
 };
 
-export const createGit = async (directory: string, { stallTimeoutMs, optionalLocks = true, extraEnv }: GitOptions = {}) => {
+export const createGit = async (directory: string, { stallTimeoutMs, optionalLocks = true, extraEnv }: GitOptions = {}): Promise<SimpleGit> => {
   await directoryReachability.assertReachable(directory);
   const env = { ...(await buildGitEnv(directory)), ...extraEnv };
   if (!optionalLocks) {

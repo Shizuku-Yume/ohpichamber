@@ -16,5 +16,5 @@
       "@/*": ["./packages/ui/src/*"]
     }
   },
-  "include": ["scripts/**/*.ts"]
+  "include": ["scripts/**/*.ts", "tools/**/*.ts"]
 }

@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 import { isExportedInputParser, isRuntimeFunction } from "../shared/input-parsers.ts";
+import { readBoundaryOptions } from "../shared/rule-options.ts";
 
 type Parameter = ESTree.ParamPattern;
 type ParameterOwner =
@@ -63,13 +64,12 @@ export const noUnknownParametersRule = defineRule({
     defaultOptions: [{ allowInTypeGuards: false, allowInParsers: [] }],
   },
   createOnce(context) {
+    let allowInTypeGuards = false;
+    let allowInParsers: readonly string[] = [];
     const checkParameters = (node: ParameterOwner) => {
-      const option = context.options?.[0];
-      if (typeof option === "object" && option !== null && "allowInTypeGuards" in option
-        && option.allowInTypeGuards === true && node.returnType?.typeAnnotation.type === "TSTypePredicate") return;
-      if (typeof option === "object" && option !== null && "allowInParsers" in option
-        && Array.isArray(option.allowInParsers) && isRuntimeFunction(node)
-        && isExportedInputParser(node, context.filename, option.allowInParsers)) return;
+      if (allowInTypeGuards && node.returnType?.typeAnnotation.type === "TSTypePredicate") return;
+      if (allowInParsers.length > 0 && isRuntimeFunction(node)
+        && isExportedInputParser(node, context.filename, allowInParsers)) return;
       for (const parameter of node.params) {
         const annotation = parameterAnnotation(parameter);
         if (annotation?.typeAnnotation.type !== "TSUnknownKeyword") continue;
@@ -84,6 +84,9 @@ export const noUnknownParametersRule = defineRule({
     };
 
     return {
+      before() {
+        ({ allowInTypeGuards, allowInParsers } = readBoundaryOptions(context.options?.[0]));
+      },
       ArrowFunctionExpression: checkParameters,
       FunctionDeclaration: checkParameters,
       FunctionExpression: checkParameters,

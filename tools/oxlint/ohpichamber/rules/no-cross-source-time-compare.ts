@@ -43,7 +43,8 @@ const isLocalClock = (node: ESTree.Node): boolean => (
 
 const children = (node: ESTree.Node): readonly ESTree.Node[] => {
   if (node.type === "BinaryExpression") return [node.left, node.right];
-  if (node.type === "UnaryExpression" || node.type === "ParenthesizedExpression") return [node.expression ?? node.argument];
+  if (node.type === "UnaryExpression") return [node.argument];
+  if (node.type === "ParenthesizedExpression") return [node.expression];
   if (node.type === "CallExpression") return node.arguments.flatMap((argument) => (argument.type === "SpreadElement" ? [] : [argument]));
   return [];
 };

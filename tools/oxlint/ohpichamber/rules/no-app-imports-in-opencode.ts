@@ -4,7 +4,7 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
-import { stringLiteralValue } from "../shared/literal.ts";
+import { isStringLiteral } from "../shared/literal.ts";
 import { isTestFile, toPosix } from "../shared/scope.ts";
 
 const OPENCODE_FOLDER = "/packages/web/server/lib/opencode/";
@@ -51,8 +51,8 @@ export const noAppImportsInOpencodeRule = defineRule({
   },
   createOnce(context) {
     const check = (source: ESTree.Node | null | undefined) => {
-      const specifier = stringLiteralValue(source);
-      if (specifier === undefined) return;
+      if (!isStringLiteral(source)) return;
+      const specifier = source.value;
       if (!toPosix(context.filename).includes(OPENCODE_FOLDER) || isTestFile(context.filename)) return;
       const target = resolveTarget(context.filename, specifier);
       if (!target || !APP_FOLDER.test(`${target}/`)) return;

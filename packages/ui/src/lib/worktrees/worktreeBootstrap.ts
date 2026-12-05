@@ -1,4 +1,4 @@
-import * as gitHttp from '@/lib/gitApiHttp';
+import * as gitHttp from '@/lib/api/git-worktrees';
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
 import type { GitWorktreeBootstrapStatus } from '@/lib/api/types';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';

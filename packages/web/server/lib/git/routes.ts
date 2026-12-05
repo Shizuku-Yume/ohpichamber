@@ -13,6 +13,7 @@ import {
   registerGitNetworkOperationRoutes,
 } from './network-operation-routes.js';
 import { registerGitRangeRoutes } from './range-routes.js';
+import { registerGitRepositoryRootsRoutes } from './repository-roots-routes.js';
 import { isPlainObject, isString, isNonNullObject } from '../shared/guards.js';
 import { parseBody, parseQuery, problem } from '../shared/http-problem.js';
 import { createGitRedactor, redactGitText } from './redaction.js';
@@ -760,30 +761,7 @@ export function registerGitRoutes(app: Application, {
     }
   });
 
-  app.get('/api/git/primary-root', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    try {
-      const result = await lib.resolvePrimaryWorktreeRoot(query.directory);
-      res.json(result);
-    } catch (error) {
-      failOperation(res, 'Failed to resolve git primary root', 'The primary worktree root could not be resolved.', error, query.directory);
-    }
-  });
-
-  app.get('/api/git/toplevel', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    try {
-      const result = await lib.resolveWorktreeTopLevel(query.directory);
-      if (!result.isRepository) {
-        return problem(res, 404, 'NOT_FOUND', 'The directory is not inside a git repository.', { details: { reason: 'not-a-git-repository' } });
-      }
-      res.json({ root: result.root, prefix: result.prefix });
-    } catch (error) {
-      failOperation(res, 'Failed to resolve git worktree toplevel', 'The worktree toplevel could not be resolved.', error, query.directory);
-    }
-  });
+  registerGitRepositoryRootsRoutes(app, { lib, failOperation });
 
   app.post('/api/git/commit-summaries', async (req, res) => {
     const query = parseQuery(directoryQuerySchema, req, res);

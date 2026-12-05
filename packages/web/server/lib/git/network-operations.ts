@@ -4,7 +4,6 @@ import { isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { killProcessTree } from '../shared/kill-process-tree.js';
 import { constants as fsConstants } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
@@ -23,6 +22,7 @@ import { birthtimeHoldsStill } from './directory-birthtime.js';
 import { withGitRepositoryMutationQueue } from './repository-context.js';
 import { probePullRebaseConflict } from './network-rebase-probe.js';
 import { logNullConfigGitFailure } from './null-config-git-log.js';
+import { terminateProcessTree } from './trusted-directories.js';
 import type { ChildProcess } from 'node:child_process';
 import type { Stats } from 'node:fs';
 import type { BinaryLike } from 'node:crypto';
@@ -38,7 +38,7 @@ import type {
   LeasedTransportContext, LocalGitOptions, LstatSnapshot, NetworkOperationsOptions,
   PhaseControls, PhaseOptions, PostCheckoutHookAction,
   PublicFailure, RunOptions, RunResult, SourceRequest, SyncPlan, TransportContext,
-  TransportPlan, TrustedDirectoriesOptions,
+  TransportPlan,
 } from './network-execution-contracts.js';
 
 const occupied = <Value>(value: Value | undefined): Value => {
@@ -140,6 +140,7 @@ const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 const CLEANUP_TIMEOUT_MS = 5_000;
 const DEFAULT_OUTPUT_BYTES = 64 * 1024;
 const SSH_WRAPPER_PATH = fileURLToPath(new URL('./ssh-wrapper.js', import.meta.url));
+const shellQuote = (value: string) => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
 export const managedSshCommand = (privateKeyPath: string) =>
   `OHPICHAMBER_GIT_SSH_KEY=${shellQuote(privateKeyPath)} ${helperShellCommand(SSH_WRAPPER_PATH)}`;
@@ -241,7 +242,6 @@ const sameLstat = (stats: Stats, snapshot: LstatSnapshot) => stats
   && stats.size === snapshot.size
   && stats.mtimeMs === snapshot.mtimeMs
   && stats.ctimeMs === snapshot.ctimeMs;
-const shellQuote = (value: string) => `'${String(value).replace(/'/g, `'\\''`)}'`;
 const contentDigest = (value: BinaryLike) => crypto.createHash('sha256').update(value).digest('base64url');
 const publicTransportForContributor = () => ({
   mode: 'managed', verification: { status: 'verified', method: 'credential' },
@@ -264,63 +264,6 @@ const managedEnvironment = (source: NodeJS.ProcessEnv, platform: NodeJS.Platform
   return result;
 };
 
-const TRUSTED_DIRECTORIES_READ_TIMEOUT_MS = 5_000;
-const gitConfigValue = (value: string) => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-
-export const createTrustedDirectoriesConfig = ({
-  gitBinary = 'git',
-  inheritedEnv = process.env,
-  spawnImpl = spawn,
-  fsImpl = fs,
-  pathImpl = path,
-  tmpdir = os.tmpdir,
-}: TrustedDirectoriesOptions = {}) => {
-  let directory: string | null = null;
-  const readValues = () => new Promise<string[]>((resolve) => {
-    let child: ReturnType<typeof spawn> & { stdout: NonNullable<ChildProcess['stdout']> };
-    try {
-      child = spawnImpl(gitBinary, ['config', '--null', '--includes', '--get-all', 'safe.directory'], {
-        cwd: tmpdir(), env: { ...inheritedEnv }, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
-      });
-    } catch {
-      resolve([]);
-      return;
-    }
-    const chunks: Buffer[] = [];
-    const timer = setTimeout(() => child.kill(), TRUSTED_DIRECTORIES_READ_TIMEOUT_MS);
-    timer.unref?.();
-    child.stdout.on('data', (chunk) => chunks.push(chunk));
-    child.once('error', () => {
-      clearTimeout(timer);
-      resolve([]);
-    });
-    child.once('close', (code) => {
-      clearTimeout(timer);
-      resolve(code === 0 ? Buffer.concat(chunks).toString('utf8').split('\0').slice(0, -1) : []);
-    });
-  });
-  const write = async (content: string) => {
-    directory ??= await fsImpl.mkdtemp(pathImpl.join(tmpdir(), 'ohpichamber-git-trust-'));
-    const target = pathImpl.join(directory, 'config');
-    const temporary = `${target}.${crypto.randomUUID()}.tmp`;
-    await fsImpl.writeFile(temporary, content, { encoding: 'utf8', mode: 0o600 });
-    await fsImpl.rename(temporary, target);
-    return target;
-  };
-  return async () => {
-    const values = (await readValues()).filter((value) => !/[\r\n]/.test(value));
-    if (values.length === 0) return null;
-    const content = `[safe]\n${values.map((value) => `\tdirectory = ${gitConfigValue(value)}\n`).join('')}`;
-    try {
-      return await write(content);
-    } catch (cause) {
-      const error = errorFields(cause);
-      if (error?.code !== 'ENOENT') throw cause;
-      directory = null;
-      return write(content);
-    }
-  };
-};
 
 const HTTP_CONFIG_RESETS = new Map([
   ['proxy', ''],
@@ -355,18 +298,6 @@ const configResetValue = (key: string) => {
   return undefined;
 };
 
-const terminateProcessTree = (child: ChildProcess, { platform, spawnImpl, escalationMs }: {
-  platform: NodeJS.Platform; spawnImpl: typeof spawn; escalationMs: number;
-}) => {
-  void killProcessTree(child, {
-    platform,
-    spawnProcess: spawnImpl,
-    escalationMs,
-    skipIfExited: true,
-    unref: true,
-    bareTaskkill: true,
-  });
-};
 
 const appendBounded = (chunks: Buffer[], chunk: Buffer, state: { bytes: number }, limit: number) => {
   if (state.bytes >= limit) return;

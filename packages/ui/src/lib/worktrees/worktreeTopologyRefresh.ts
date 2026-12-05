@@ -8,7 +8,7 @@ import {
   type ProjectRef,
 } from '@/lib/worktrees/worktreeManager';
 import { normalizePath } from '@/lib/pathNormalization';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import type { WorktreeMetadata } from '@/types/worktree';
 
 export const resolveProjectsForWorktreeChange = (directories: readonly string[]): ProjectRef[] => {
@@ -28,7 +28,7 @@ export const resolveProjectForCreatedSession = (
   if (!normalizedDirectory) return null;
   const root = projects.find((project) => normalizePath(project.path) === normalizedDirectory);
   if (root) return { id: root.id, path: root.path };
-  for (const worktrees of useSessionUIStore.getState().availableWorktreesByProject.values()) {
+  for (const worktrees of useSessionWorktreeStore.getState().availableWorktreesByProject.values()) {
     for (const worktree of worktrees) {
       const worktreePath = normalizePath(worktree.path);
       if (worktreePath && (normalizedDirectory === worktreePath || normalizedDirectory.startsWith(`${worktreePath}/`))) {
@@ -56,7 +56,7 @@ export const refreshWorktreeTopologyForChange = async (
   }));
   if (isCancelled()) return;
 
-  const published = useSessionUIStore.getState().availableWorktreesByProject;
+  const published = useSessionWorktreeStore.getState().availableWorktreesByProject;
   let worktreesByProject: Map<string, WorktreeMetadata[]> | null = null;
   for (const listing of listings) {
     if (!listing) continue;
@@ -73,7 +73,7 @@ export const refreshWorktreeTopologyForChange = async (
     published,
   );
   if (worktreeMapsEqual(partitioned, published)) return;
-  useSessionUIStore.setState({
+  useSessionWorktreeStore.setState({
     availableWorktrees: [...partitioned.values()].flat(),
     availableWorktreesByProject: partitioned,
   });

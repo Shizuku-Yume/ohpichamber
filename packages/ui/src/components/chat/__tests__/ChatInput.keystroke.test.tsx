@@ -174,6 +174,8 @@ const { useDirectoryStore } = await import('@/stores/useDirectoryStore');
 const runtimeAPIs = { runtime: { platform: 'web', isDesktop: false }, sourceControl: {} } as RuntimeAPIs;
 
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
+const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
+const draftSubmit = await import('@/sync/draft-submit');
 
 const KEYSTROKES = 20;
 
@@ -218,10 +220,10 @@ const measureTyping = async (scenario: 'session' | 'draft'): Promise<TypingCost>
   useSessionUIStore.setState(scenario === 'session'
     ? { currentSessionId: 'ses_typing', currentSessionDirectory: '/workspace' }
     : {
-        currentSessionId: null,
-        currentSessionDirectory: null,
-        newSessionDraft: { ...useSessionUIStore.getState().newSessionDraft, open: true, target: 'project', directoryOverride: '/workspace' },
-      });
+      currentSessionId: null,
+      currentSessionDirectory: null,
+      newSessionDraft: { ...useSessionUIStore.getState().newSessionDraft, open: true, target: 'project', directoryOverride: '/workspace' },
+    });
   let commits = 0;
   let renderMs = 0;
   const { container, root } = await mountComposer((_id, _phase, actual) => { commits += 1; renderMs += actual; });
@@ -334,9 +336,9 @@ test('mounting the composer before Git discovery does not reset the draft from a
   useSessionUIStore.setState({
     currentSessionId: null,
     currentSessionDirectory: null,
-    availableWorktreesByProject: new Map(),
     newSessionDraft: { draftId: 1, open: true, target: 'project', selectedProjectId: project.id, directoryOverride: worktree, parentID: null },
   });
+  useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -384,7 +386,7 @@ test('worker catalog builtins appear without disk templates and context output i
   const root = createRoot(container);
   const wrap = (content: ReactNode) => <RuntimeAPIContext.Provider value={runtimeAPIs}><ThemeSystemProvider><I18nProvider><SyncProvider directory="/workspace">{content}</SyncProvider></I18nProvider></ThemeSystemProvider></RuntimeAPIContext.Provider>;
   try {
-    await act(async () => root.render(wrap(<CommandAutocomplete searchQuery="" onCommandSelect={() => {}} onClose={() => {}} />)));
+    await act(async () => root.render(wrap(<CommandAutocomplete searchQuery="" onCommandSelect={() => { }} onClose={() => { }} />)));
     // The row's name span is its `font-medium` child, inside the scroll list.
     const names = [...container.querySelectorAll('[data-slot="scrollable-overlay"] .font-medium, .overlay-scrollbar-target .font-medium')]
       .map(item => item.textContent?.replace(/^\//, ''));
@@ -445,9 +447,10 @@ const typeKeys = (view: InstanceType<typeof EditorView>, text: string) => {
 
 test('Enter pressed right after the last key sends the whole text', async () => {
   const sent: string[] = [];
-  const sendMessage = useSessionUIStore.getState().sendMessage;
   const config = useConfigStore.getState();
-  useSessionUIStore.setState({ sendMessage: async (content: string) => { sent.push(content); } });
+  // The composer's send ref rebinds through the draft-submit namespace, so
+  // spying on the export intercepts the production call.
+  const sendSpy = spyOn(draftSubmit, 'submitSessionMessage').mockImplementation(async (content: string) => { sent.push(content); });
   useConfigStore.setState({ currentProviderId: 'fixture', currentModelId: 'fixture-model' });
   const container = document.createElement('div');
   document.body.appendChild(container);
@@ -469,7 +472,7 @@ test('Enter pressed right after the last key sends the whole text', async () => 
   } finally {
     await act(async () => root.unmount());
     container.remove();
-    useSessionUIStore.setState({ sendMessage });
+    sendSpy.mockRestore();
     useConfigStore.setState({ currentProviderId: config.currentProviderId, currentModelId: config.currentModelId });
   }
 });

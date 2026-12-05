@@ -7,7 +7,7 @@ import { useDirectorySync, useSession, useSyncRuntime } from '@/sync/sync-contex
 import type { Part } from '@ohpichamber/agent-contract';
 import { readMessageFocusInFlight, requestMessageFocus, subscribeMessageFocusStatus } from '@/lib/router/messageFocus';
 import { getContextObligatoryMessages } from '@/lib/contextObligatoryMessages';
-import { setContextObligatoryMessage } from '@/sync/session-actions';
+import { setContextObligatoryMessage } from '@/sync/session-metadata-actions';
 import { WorkStatusRow, WorkStatusSection } from './WorkStatusPrimitives';
 import { useReportWorkStatusPresence } from './presenceContext';
 import type { State } from '@/sync/types';

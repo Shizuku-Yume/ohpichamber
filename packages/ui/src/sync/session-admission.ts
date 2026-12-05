@@ -2,19 +2,21 @@ import { normalizePath } from '@/lib/pathNormalization';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { getAdmissionNavigationRevision, useSessionUIStore } from './session-ui-store';
+import { useSessionUIStore } from './session-ui-store';
+import { getAdmissionNavigationRevision } from './session-selection';
+import { useSessionWorktreeStore } from './session-worktree-store';
 import { subscribeGlobalSessionMoves } from './session-moves';
 import { isSessionDirectoryAdmitted, resolveAdmittedLineageDirectory } from './session-admission-rule';
 import { ensureChatsRootDirectory } from '@/lib/chatDirectories';
 
 const isSessionAdmitted = (directory: string | null | undefined): boolean => isSessionDirectoryAdmitted(
-  directory, useProjectsStore.getState().projects, useSessionUIStore.getState().availableWorktreesByProject,
+  directory, useProjectsStore.getState().projects, useSessionWorktreeStore.getState().availableWorktreesByProject,
 );
 
 const nestedSessionProject = (sessionId: string, directory: string | null | undefined) => {
   const normalized = normalizePath(directory);
   if (!normalized) return null;
-  const owner = useSessionUIStore.getState().nestedSessionOwners.get(sessionId);
+  const owner = useSessionWorktreeStore.getState().nestedSessionOwners.get(sessionId);
   if (!owner || owner.directory !== normalized) return null;
   const session = useGlobalSessionsStore.getState().entityById.get(sessionId);
   if (!session || session.parentSessionId || session.archivedAt !== undefined) return null;
@@ -39,7 +41,7 @@ const waitUntilAdmitted = (directory: string): Promise<void> => new Promise((res
   const check = () => { if (isSessionAdmitted(directory)) finish(); };
   const timer = setTimeout(finish, ADMISSION_WAIT_MS);
   const stopProjects = useProjectsStore.subscribe((state, previous) => { if (state.projects !== previous.projects) check(); });
-  const stopTopology = useSessionUIStore.subscribe((state, previous) => {
+  const stopTopology = useSessionWorktreeStore.subscribe((state, previous) => {
     if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) check();
   });
 });
@@ -172,12 +174,15 @@ export const subscribeSessionAdmission = (): (() => void) => {
   });
   const stopProjects = useProjectsStore.subscribe((state, previous) => { if (state.projects !== previous.projects) gateSelection(); });
   const stopUI = useSessionUIStore.subscribe((state, previous) => {
-    if (state.currentSessionId !== previous.currentSessionId || state.currentSessionDirectory !== previous.currentSessionDirectory || state.availableWorktreesByProject !== previous.availableWorktreesByProject || state.nestedSessionOwners !== previous.nestedSessionOwners) gateSelection();
+    if (state.currentSessionId !== previous.currentSessionId || state.currentSessionDirectory !== previous.currentSessionDirectory) gateSelection();
+  });
+  const stopWorktree = useSessionWorktreeStore.subscribe((state, previous) => {
+    if (state.availableWorktreesByProject !== previous.availableWorktreesByProject || state.nestedSessionOwners !== previous.nestedSessionOwners) gateSelection();
   });
   gateSelection();
   return () => {
     disposed = true;
     for (const directory of attempted.keys()) forgetAttempt(directory);
-    stopMoves(); stopSessions(); stopProjects(); stopUI();
+    stopMoves(); stopSessions(); stopProjects(); stopUI(); stopWorktree();
   };
 };

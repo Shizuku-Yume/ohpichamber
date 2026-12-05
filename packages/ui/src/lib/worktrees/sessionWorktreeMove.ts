@@ -13,8 +13,9 @@ import { checkoutHoldsDirectory, findWorktreeHoldingDirectory } from '@/lib/work
 import { resolveWorktreeStartDirectory } from '@/lib/worktrees/worktreeStartDirectory';
 import { refreshGlobalSessionsForDirectories } from '@/stores/useGlobalSessionsStore';
 import { isAmbiguousSendFailure } from '@/sync/send-failure-classification';
-import { getSessionLiveActivity, moveSessionToDirectory } from '@/sync/session-actions';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { getSessionLiveActivity } from '@/sync/session-action-deps';
+import { moveSessionToDirectory } from '@/sync/session-lifecycle';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { create } from 'zustand';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
@@ -99,7 +100,7 @@ const resolveSourceBranch = async (directory: string, projectDirectory: string):
 
   const normalizedDirectory = normalizePath(directory);
   const normalizedProjectDirectory = normalizePath(projectDirectory) ?? projectDirectory;
-  const worktrees = useSessionUIStore.getState().availableWorktreesByProject;
+  const worktrees = useSessionWorktreeStore.getState().availableWorktreesByProject;
   const metadata = findWorktreeHoldingDirectory(
     worktrees.get(normalizedProjectDirectory) ?? worktrees.get(projectDirectory) ?? [],
     normalizedDirectory ?? directory,
@@ -164,7 +165,7 @@ const moveSessionTreeTransaction = async (
     if (!isCurrent()) throw new WorktreeKeepStoppedError('switched');
     const metadata = destination.metadata ? getLatestWorktreeMetadata(destination.metadata) : null;
     for (const session of sessions) {
-      useSessionUIStore.getState().setWorktreeMetadata(session.sessionId, metadata, destination.directory);
+      useSessionWorktreeStore.getState().setWorktreeMetadata(session.sessionId, metadata, destination.directory);
     }
     await refreshMovedDirectories(input.sourceDirectory, destination.directory);
     return destination.directory;
@@ -244,17 +245,17 @@ const moveSessionTreeToNewWorktree = async (input: {
       worktreeStatus: 'ready',
       worktreeSource: 'created-for-session',
     };
-    useSessionUIStore.getState().setWorktreeMetadata(input.root.sessionId, metadata, destinationDirectory);
+    useSessionWorktreeStore.getState().setWorktreeMetadata(input.root.sessionId, metadata, destinationDirectory);
     for (const moved of result.sessions ?? []) {
       if (moved.sessionId === input.root.sessionId) continue;
-      useSessionUIStore.getState().setWorktreeMetadata(moved.sessionId, metadata, destinationDirectory);
+      useSessionWorktreeStore.getState().setWorktreeMetadata(moved.sessionId, metadata, destinationDirectory);
     }
     await listProjectWorktrees(project, { force: true }).catch(() => null);
     await refreshMovedDirectories(input.sourceDirectory, destinationDirectory);
     return result;
   };
   if (useSessionMoveState.getState().pendingSessionIds.has(input.root.sessionId)) throw new Error('Session move already in progress');
-  const previousMetadata = useSessionUIStore.getState().getWorktreeMetadata(input.root.sessionId);
+  const previousMetadata = useSessionWorktreeStore.getState().getWorktreeMetadata(input.root.sessionId);
   setSessionMovePending(input.root.sessionId, true);
   try {
     return await run();
@@ -268,7 +269,7 @@ const moveSessionTreeToNewWorktree = async (input: {
       await refreshMovedDirectories(input.sourceDirectory, undefined);
       throw new SessionMoveOutcomeUnknownError(failure);
     }
-    useSessionUIStore.getState().setWorktreeMetadata(input.root.sessionId, previousMetadata ?? null, input.sourceDirectory);
+    useSessionWorktreeStore.getState().setWorktreeMetadata(input.root.sessionId, previousMetadata ?? null, input.sourceDirectory);
     throw failure;
   } finally {
     setSessionMovePending(input.root.sessionId, false);

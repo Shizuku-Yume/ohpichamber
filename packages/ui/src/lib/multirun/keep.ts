@@ -8,7 +8,8 @@ import { listProjectWorktrees, removeProjectWorktree, type ProjectRef } from '@/
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { archiveSessions } from '@/sync/session-archive';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { getMultiRunIdentity } from './identity';
 import { type RunMemberLocation } from './memberLocation';
 import type { MultiRunSummary } from './runs';
@@ -39,7 +40,7 @@ export async function resolveRunMemberLocation(session: Session, run: MultiRunSu
   const assertCurrent = () => { if (getRuntimeKey() !== runtimeKey) throw new Error('Runtime changed'); };
   const directory = normalizePath(resolveWorkspaceDirectory(session.workspaceId));
   if (!directory) return null;
-  const known = useSessionUIStore.getState().getWorktreeMetadata(session.sessionId);
+  const known = useSessionWorktreeStore.getState().getWorktreeMetadata(session.sessionId);
   const knownProject = normalizePath(known?.projectDirectory);
   if (known && knownProject && normalizePath(known.path) === directory) {
     return { project: projectRefFor(knownProject), worktree: knownProject === directory ? null : known };
@@ -115,7 +116,7 @@ export async function keepRunMember(
       assertCurrent();
     }
 
-    const archived = await useSessionUIStore.getState().archiveSessions([sessionId], { expectedRuntimeKey: runtimeKey });
+    const archived = await archiveSessions([sessionId], { expectedRuntimeKey: runtimeKey });
     assertCurrent();
     if (!archived.archivedIds.includes(sessionId)) {
       result.failures.push({ sessionId, reason: 'archive-failed' });

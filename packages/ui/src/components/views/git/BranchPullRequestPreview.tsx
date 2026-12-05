@@ -26,6 +26,7 @@ import { useShowTrackerItem } from '@/components/sourceBoard/openTrackerItem';
 import { normalizeProjectPath, resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 function useListedPull(context: SourceControlReadContext, number: number, revision: number): RepositoryChangeRequestReference | null {
     const { sourceControl } = useRuntimeAPIs();
@@ -111,7 +112,7 @@ export const BranchPullRequestPreview: React.FC<{
     const stack = shownDetail.status === 'ready' ? shownDetail.value.pull?.stack ?? null : statusStack ?? null;
     const showTrackerItem = useShowTrackerItem();
     const projects = useProjectsStore((state) => state.projects);
-    const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+    const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
     const ownProject = resolveProjectForSessionDirectory(projects, worktreesByProject, directory);
     const [onTopOpen, setOnTopOpen] = React.useState(false);
 

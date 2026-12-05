@@ -63,6 +63,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useChatWidthAttribute } from '@/hooks/useChatWidthAttribute';
 import { closeTopmostBackLayer } from '@/lib/mobileBackLayers';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { SyncProvider } from '@/sync/sync-context';
 
 import { SyncAppEffects } from './AppEffects';
@@ -353,7 +354,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
   const registerWorkspaceBackHandler = React.useCallback((handler: (() => boolean) | null) => {
     workspaceBackRef.current = handler;
   }, []);
-
 
   const handleNativeBack = React.useCallback(() => {
     if (closeTopmostBackLayer()) {
@@ -1104,7 +1104,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
     let cancelled = false;
 
     const run = async () => {
-      const worktreesByProject = new Map(useSessionUIStore.getState().availableWorktreesByProject);
+      const worktreesByProject = new Map(useSessionWorktreeStore.getState().availableWorktreesByProject);
 
       await Promise.all(
         projects.map(async (project) => {
@@ -1131,9 +1131,9 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
       const partitionedWorktreesByProject = partitionWorktreesByRegisteredProject(projects, worktreesByProject);
 
       // Skip update if nothing changed — see worktreeMapsEqual JSDoc.
-      const currentByProject = useSessionUIStore.getState().availableWorktreesByProject;
+      const currentByProject = useSessionWorktreeStore.getState().availableWorktreesByProject;
       if (!worktreeMapsEqual(partitionedWorktreesByProject, currentByProject)) {
-        useSessionUIStore.setState({
+        useSessionWorktreeStore.setState({
           availableWorktrees: [...partitionedWorktreesByProject.values()].flat(),
           availableWorktreesByProject: partitionedWorktreesByProject,
         });

@@ -10,7 +10,7 @@ import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { ChildStoreManager } from '@/sync/child-store';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSourceBoardStore } from '@/stores/useSourceBoardStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { githubLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
 import type { SessionGroupSectionProps } from './SessionGroupSection';
@@ -157,9 +157,9 @@ describe('SessionGroupSection chip routing', () => {
     const boardFocus: { projectId: string; kind: RepositoryReferenceKind; query: string }[] = [];
     const originalProjects = useProjectsStore.getState().projects;
     const originalBoard = useSourceBoardStore.getState();
-    const originalWorktrees = useSessionUIStore.getState().availableWorktreesByProject;
+    const originalWorktrees = useSessionWorktreeStore.getState().availableWorktreesByProject;
     useProjectsStore.setState({ projects: [PROJECT] });
-    useSessionUIStore.setState({ availableWorktreesByProject: new Map() });
+    useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
     useSourceBoardStore.setState({
       focusRepositoryItem: (projectId, kind, query) => { boardFocus.push({ projectId, kind, query }); },
     });
@@ -187,7 +187,7 @@ describe('SessionGroupSection chip routing', () => {
       await act(async () => root.unmount());
       host.remove();
       useProjectsStore.setState({ projects: originalProjects });
-      useSessionUIStore.setState({ availableWorktreesByProject: originalWorktrees });
+      useSessionWorktreeStore.setState({ availableWorktreesByProject: originalWorktrees });
       useSourceBoardStore.setState({ focusRepositoryItem: originalBoard.focusRepositoryItem });
     }
   });

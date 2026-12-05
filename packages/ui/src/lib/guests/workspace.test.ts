@@ -5,11 +5,11 @@ import type { Session } from '@ohpichamber/agent-contract';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { ChildStoreManager } from '@/sync/child-store';
-import { applyCanonicalMetadataEvent } from '@/sync/session-actions';
+import { applyCanonicalMetadataEvent } from '@/sync/session-action-deps';
 import { createSyncActionDeps, installSyncActionDepsForTests } from '@/sync/sync-runtime-registry';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { applyGlobalSessionStatusEvent, replaceGlobalSessionStatusById } from '@/sync/global-session-status';
@@ -38,7 +38,7 @@ beforeEach(() => {
       { id: 'path_/other', path: '/other', label: 'Other', addedAt: 1 },
     ]
   });
-  useSessionUIStore.setState({ availableWorktreesByProject: new Map([['/b', [{ path: '/b-tree', projectDirectory: '/b', branch: 'fix', name: 'fix', label: 'fix', worktreeStatus: 'ready' }]]]), worktreeDiscoveryByProject: new Map([['/a', 'ready'], ['/b', 'ready'], ['/other', 'ready']]) });
+  useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map([['/b', [{ path: '/b-tree', projectDirectory: '/b', branch: 'fix', name: 'fix', label: 'fix', worktreeStatus: 'ready' }]]]), worktreeDiscoveryByProject: new Map([['/a', 'ready'], ['/b', 'ready'], ['/other', 'ready']]) });
   const aSession = session('a-session', '.', 'pro_a', 'ws-a');
   bSession = session('b-session', 'fix', 'pro_b', 'ws-b-tree');
   const unrelatedSession = session('unrelated-session', '.', 'pro_other', 'ws-other');
@@ -243,7 +243,7 @@ describe('extension workspace projection', () => {
     for (let i = 0; i < 100; i++) child.setState({ sessionStatusReady: child.getState().sessionStatusReady });
     await Promise.resolve();
     expect(snapshots.length).toBe(baseline);
-    useSessionUIStore.setState({ worktreeDiscoveryByProject: new Map([['/b', 'error']]) });
+    useSessionWorktreeStore.setState({ worktreeDiscoveryByProject: new Map([['/b', 'error']]) });
     expect(readB()).toMatchObject({ state: 'error', sessions: [{ id: 'b-session' }] });
     await Promise.resolve();
     expect(snapshots.length).toBe(baseline + 1);

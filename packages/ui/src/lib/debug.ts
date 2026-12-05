@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { hasElectronRuntime } from '@/lib/desktop';
 import type { Message } from '@ohpichamber/agent-contract';
-import { useSessionUIStore, getRememberedSessionDirectory } from '@/sync/session-ui-store';
+import { useSessionUIStore } from '@/sync/session-ui-store';
+import { getRememberedSessionDirectory } from '@/sync/session-selection';
+import { hasElectronRuntime } from '@/lib/desktop';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { canonicalClient } from '@/api/canonicalClient';
@@ -52,7 +53,6 @@ type DebugHostHealthReport =
     agentService: z.infer<typeof DebugHostHealthSchema>['agentService'] | null;
   }
   | { error: string };
-
 
 type SessionDirectoryReport = {
   sessionId: string;
@@ -286,8 +286,8 @@ export const debugUtils = {
         directoryCounts: sessionDirectoryCounts,
       },
       worktrees: {
-        available: sessionState.availableWorktrees.length,
-        metadataEntries: sessionState.worktreeMetadata.size,
+        available: useSessionWorktreeStore.getState().availableWorktrees.length,
+        metadataEntries: useSessionWorktreeStore.getState().worktreeMetadata.size,
       },
       git: gitCheck,
       localStorage: localStorageSnapshot,
@@ -354,7 +354,7 @@ export const debugUtils = {
     const attachment = getAttachedSessionDirectory(
       useSessionWorktreeStore.getState().getAttachment(targetSessionId),
     );
-    const worktreeMetadata = sessionState.worktreeMetadata.get(targetSessionId)?.path ?? null;
+    const worktreeMetadata = useSessionWorktreeStore.getState().worktreeMetadata.get(targetSessionId)?.path ?? null;
     const owningStoreDirectory = getSyncSessionDirectory(targetSessionId);
     const sessionRecord = getAllSyncSessions().find((session) => session.sessionId === targetSessionId);
     const selected = targetSessionId === sessionState.currentSessionId

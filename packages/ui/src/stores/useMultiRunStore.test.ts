@@ -7,7 +7,7 @@ import * as worktreeCreate from '@/lib/worktrees/worktreeCreate';
 import * as worktreeBootstrap from '@/lib/worktrees/worktreeBootstrap';
 import * as worktreeStatus from '@/lib/worktrees/worktreeStatus';
 import * as config from '@/lib/ohpichamberConfig';
-import * as sessionActions from '@/sync/session-actions';
+import * as sessionActions from '@/sync/session-send-actions';
 import { useProjectsStore } from './useProjectsStore';
 import { useGlobalSessionsStore } from './useGlobalSessionsStore';
 import { getMultiRunMembership } from '@/lib/multirun/identity';

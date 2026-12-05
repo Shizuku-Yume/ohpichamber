@@ -14,6 +14,7 @@ import { recordIntegrateCheckout } from '@/lib/worktrees/worktreeManager';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useInputStore } from '@/sync/input-store';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 export const IntegrateConflictCard: React.FC<{
   conflict: IntegrateConflict;
@@ -30,7 +31,7 @@ export const IntegrateConflictCard: React.FC<{
   const [acting, setActing] = React.useState(false);
 
   const projects = useProjectsStore((s) => s.projects);
-  const worktreesByProject = useSessionUIStore((s) => s.availableWorktreesByProject);
+  const worktreesByProject = useSessionWorktreeStore((s) => s.availableWorktreesByProject);
   const projectOfRepository = React.useMemo(
     () => projects.find((project) => normalizePath(project.path) === normalizePath(conflict.state.repoRoot))
       ?? resolveProjectForSessionDirectory(projects, worktreesByProject, directory)

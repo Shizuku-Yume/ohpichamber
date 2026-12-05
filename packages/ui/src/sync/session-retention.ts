@@ -8,7 +8,8 @@ import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/
 import { useUIStore, type SessionRetentionAction } from '@/stores/useUIStore';
 import { useSessionUIStore } from './session-ui-store';
 import { useGlobalSessionStatusStore } from './global-session-status';
-import { archiveSession, deleteSession } from './session-actions';
+import { archiveSession } from './session-archive';
+import { deleteSession } from './session-lifecycle';
 
 const DAY_MS = 86_400_000;
 export const RETENTION_KEEP_RECENT = 5;

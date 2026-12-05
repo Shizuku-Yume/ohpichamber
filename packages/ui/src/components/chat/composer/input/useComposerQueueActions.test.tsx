@@ -9,8 +9,8 @@ import { useDraftAttachedFiles, useInputStore } from '@/sync/input-store';
 import * as workspaceAttachments from '@/lib/workspace-attachments';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useSessionGoalArmStore } from '@/stores/useSessionGoalArmStore';
-import type { SessionUIState } from '@/sync/session-ui-store';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import * as draftSubmit from '@/sync/draft-submit';
+import type { SubmitSessionMessage } from '@/sync/draft-submit';
 import { canonicalClient } from '@/api/canonicalClient';
 import { toast } from '@/components/ui';
 import { createChatDraftIdentity, readChatDraft } from '@/lib/chatDraftPersistence';
@@ -55,7 +55,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
     let takeResult: TakeQueuedItemResult;
     let takeCalls: Array<{ messageId: string }>;
     let lastTake: Promise<TakeQueuedItemResult> | null;
-    type SendMessageParams = Parameters<SessionUIState['sendMessage']>;
+    type SendMessageParams = Parameters<SubmitSessionMessage>;
     let sentMessages: SendMessageParams[];
     const optionsOf = (args: SendMessageParams) => {
         const options = args[9];
@@ -215,11 +215,8 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             if (!bytes) throw new Error('upload gone');
             return new Blob([new Uint8Array(bytes)]);
         });
-        useSessionUIStore.setState({
-            // SAFETY: the fixture captures every call's arguments; the action's real return type is Promise<void>, satisfied by the async body.
-            sendMessage: (async (...args: SendMessageParams) => {
-                sentMessages.push(args);
-            }) as SessionUIState['sendMessage'],
+        spy(draftSubmit, 'submitSessionMessage', async (...args: SendMessageParams) => {
+            sentMessages.push(args);
         });
     });
 
@@ -521,10 +518,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
     });
 
     test('a failed send-now restores the draft into the composer instead of losing it', async () => {
-        useSessionUIStore.setState({
-            // SAFETY: the fixture replaces the action with one that always rejects; the signature matches because it takes the same parameters (none read).
-            sendMessage: (async () => { throw new Error('send exploded'); }) as SessionUIState['sendMessage'],
-        });
+        spy(draftSubmit, 'submitSessionMessage', async () => { throw new Error('send exploded'); });
         await mount();
         await act(async () => {
             actions!.handleQueuedMessageSend('q1');

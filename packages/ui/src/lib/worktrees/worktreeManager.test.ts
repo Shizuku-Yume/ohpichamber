@@ -143,11 +143,21 @@ mock.module('@/lib/worktrees/worktreeBootstrap', () => ({
   },
 }));
 
+type WorktreeStoreTestState = typeof sessionState & typeof attachmentState;
+const mergedWorktreeState = (): WorktreeStoreTestState => ({ ...sessionState, ...attachmentState });
+
 mock.module('@/sync/session-worktree-store', () => ({
   useSessionWorktreeStore: {
-    setState: (patch: Partial<typeof attachmentState> | ((state: typeof attachmentState) => Partial<typeof attachmentState>)) => {
-      const next = typeof patch === 'function' ? patch(attachmentState) : patch;
-      Object.assign(attachmentState, next);
+    getState: mergedWorktreeState,
+    setState: (patch: Partial<WorktreeStoreTestState> | ((state: WorktreeStoreTestState) => Partial<WorktreeStoreTestState>)) => {
+      const next = typeof patch === 'function' ? patch(mergedWorktreeState()) : patch;
+      for (const key of Object.keys(next)) {
+        if (key === 'attachments') {
+          attachmentState.attachments = next.attachments ?? attachmentState.attachments;
+        } else {
+          Object.assign(sessionState, { [key]: next[key as keyof typeof sessionState] });
+        }
+      }
     },
   },
 }));
@@ -398,7 +408,7 @@ describe('worktreeManager list invalidation', () => {
   test('a root lookup spanning A-B-A never starts its old worktree list', async () => {
     const project = { id: 'root-switch', path: '/root-switch' };
     switchRuntimeEndpoint({ apiBaseUrl: 'http://root-a.test', runtimeKey: 'root-a' });
-    let release = (_root: string) => {};
+    let release = (_root: string) => { };
     rootImplementation = () => {
       rootImplementation = undefined;
       return new Promise<string>(resolve => { release = resolve; });

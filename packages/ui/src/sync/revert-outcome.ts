@@ -1,7 +1,7 @@
 import { toast } from "sonner"
 import { formatMessage, useI18nStore } from "@/lib/i18n/store"
 import { getRuntimeKey, getRuntimeSwitchRevision } from "@/lib/runtime-switch"
-import { refetchSessionMessages, revertToMessage } from "./session-actions"
+import { refetchSessionMessages, revertToMessage } from "./session-lifecycle"
 
 export async function revertAndReportFiles(sessionId: string, messageId: string): Promise<{ filesUnchanged: boolean }> {
   const runtimeKey = getRuntimeKey()

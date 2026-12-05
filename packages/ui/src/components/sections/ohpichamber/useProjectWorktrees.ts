@@ -1,5 +1,6 @@
 import React from 'react';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
+
 import type { ProjectRef } from '@/lib/worktrees/worktreeManager';
 import type { WorktreeMetadata } from '@/types/worktree';
 
@@ -11,7 +12,7 @@ export function useProjectWorktrees(
 ) {
   const [availableWorktrees, setAvailableWorktrees] = React.useState<WorktreeMetadata[]>([]);
   const [isLoadingWorktrees, setIsLoadingWorktrees] = React.useState(false);
-  const storeWorktrees = useSessionUIStore((state) => state.availableWorktrees);
+  const storeWorktrees = useSessionWorktreeStore((state) => state.availableWorktrees);
 
   const refreshWorktrees = React.useCallback(async () => {
     if (!projectRef || isGitRepo === false) return;

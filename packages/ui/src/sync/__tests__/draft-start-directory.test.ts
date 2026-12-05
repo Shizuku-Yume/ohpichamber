@@ -21,7 +21,8 @@ import { createSyncActionDeps, installSyncActionDepsForTests } from "../sync-run
 import { setImperativeSessionMessageLoader } from "../session-message-loader"
 import { subscribeSessionAdmission } from "../session-admission"
 import { nativeSnapshot } from "../session-message-loader-test-fixtures"
-import { materializeOpenDraftSession, useSessionUIStore } from "../session-ui-store"
+import { useSessionUIStore } from "../session-ui-store"
+import { materializeOpenDraftSession } from "../draft-materialize"
 import { useSelectionStore } from "../selection-store"
 import { useSessionWorktreeStore } from "../session-worktree-store"
 
@@ -85,7 +86,10 @@ beforeEach(async () => {
   useSessionUIStore.setState({
     currentSessionId: null, currentSessionDirectory: null, materializedDraftSessionId: null,
     newSessionDraft: { draftId: 0, open: false, directoryOverride: null, parentID: null, target: "chat" },
-    availableWorktreesByProject: new Map(), availableWorktrees: [], worktreeMetadata: new Map(), error: null,
+    error: null,
+  })
+  useSessionWorktreeStore.setState({
+    availableWorktreesByProject: new Map(), availableWorktrees: [], worktreeMetadata: new Map(),
   })
   manager = new ChildStoreManager()
   const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => useDirectoryStore.getState().currentDirectory })

@@ -8,9 +8,10 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { isSessionPinned } from '@/lib/sessionPins';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
-import { setSessionWorkState } from '@/sync/session-actions';
+import { setSessionWorkState } from '@/sync/session-metadata-actions';
 import { toggleSessionPin } from '@/sync/session-pins';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
@@ -104,7 +105,7 @@ export const toggleWorkCurrentSession = (t: Translate): PaletteCommand => () => 
   if (!directory || isChatDirectoryPath(directory)) return false;
   if (!useSessionDisplayStore.getState().pinnedInWork) {
     if (isSessionPinned(readPinnedSessionIds(), directory, sessionId)) return false;
-    if (useSessionUIStore.getState().worktreeMetadata.get(sessionId)?.pinnedAt !== undefined) return false;
+    if (useSessionWorktreeStore.getState().worktreeMetadata.get(sessionId)?.pinnedAt !== undefined) return false;
   }
   const next = isSessionInWork(session) ? 'done' : 'open';
   void setSessionWorkState(sessionId, directory, next)

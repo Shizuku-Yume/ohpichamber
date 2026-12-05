@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useShallow } from 'zustand/react/shallow';
 import { parseModelString, type Session, type Subagent } from '@ohpichamber/agent-contract';
 
@@ -17,7 +18,7 @@ import { useSubagentsStore } from '@/stores/useSubagentsStore';
 import { isSessionDirectoryAdmitted } from '@/sync/session-admission-rule';
 import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import { useAllLiveSessions, useAllSessionStatuses, useDirectorySync } from '@/sync/sync-context';
 import type { State } from '@/sync/types';
 import { reportFirstLine } from './subagentActivity';
@@ -133,7 +134,7 @@ export type DeriveSubagentRowsInput = {
   reports: ReadonlyMap<string, SubagentReport>;
   providers: ReturnType<typeof useConfigStore.getState>['providers'];
   projects: ReturnType<typeof useProjectsStore.getState>['projects'];
-  worktrees: ReturnType<typeof useSessionUIStore.getState>['availableWorktreesByProject'];
+  worktrees: ReturnType<typeof useSessionWorktreeStore.getState>['availableWorktreesByProject'];
   directory: string | null;
   /** The parent session these rows belong to; root-keyed child requests resolve to their row from here. */
   sessionId: string | null;
@@ -435,7 +436,7 @@ export const useSubagentsSurfaceShown = (
 export const useSubagentRows = (sessionId: string | null, directory: string | null): SubagentRow[] => {
   const providers = useConfigStore((state) => state.providers);
   const projects = useProjectsStore((state) => state.projects);
-  const worktrees = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktrees = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const statuses = useAllSessionStatuses();
   const workflowRuns = useSessionWorkflowRuns(sessionId);
   const workflowAgentIds = React.useMemo(

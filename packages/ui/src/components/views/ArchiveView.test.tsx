@@ -44,6 +44,8 @@ const initialDirectory = useDirectoryStore.getState();
 const { ArchiveSessionsView, ArchiveView } = await import('./ArchiveView');
 const navigation = await import('@/lib/router/openSessionFromRoute');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
+const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
+const sessionArchive = await import('@/sync/session-archive');
 const initialSessionUI = useSessionUIStore.getState();
 const testRestorers: Array<() => void> = [];
 const initialUI = useUIStore.getState();
@@ -331,7 +333,7 @@ test('live archive content search debounces without Enter and renders the next c
 test('excerpt and expanded message activation focus their message and leave without restoring', async () => {
   const advance = searchClock();
   const open = spyOn(navigation, 'openSessionLink').mockResolvedValue(undefined);
-  const restore = spyOn(useSessionUIStore.getState(), 'unarchiveSession').mockResolvedValue(true);
+  const restore = spyOn(sessionArchive, 'unarchiveSession').mockResolvedValue(true);
   testRestorers.push(() => { open.mockRestore(); restore.mockRestore(); });
   let left = 0;
   messageSearchResponse = () => contentPage(['ses_content']);
@@ -422,7 +424,7 @@ test('phone search keeps its controls in the field and says a failed message sea
 
 test('phone search restores through its localized named action, and active sessions are never found', async () => {
   const advance = searchClock();
-  const restore = spyOn(useSessionUIStore.getState(), 'unarchiveSession').mockResolvedValue(true);
+  const restore = spyOn(sessionArchive, 'unarchiveSession').mockResolvedValue(true);
   testRestorers.push(() => restore.mockRestore());
   await renderSearch('mobile');
   await act(async () => useGlobalSessionsStore.setState({ activeSessions: [session('ses_active_result', 'Ordinary active', 0)] }));
@@ -458,7 +460,7 @@ test('archive search renders project context, fallback folders, and ordered extr
   registerWorkspaceDirectory('orphan-workspace', orphanDirectory);
   await renderSearch();
   await act(async () => {
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       availableWorktreesByProject: new Map([
         ['/workspace', [
           { path: '/worktrees/feature', projectDirectory: '/workspace', branch: 'feature/archive', label: 'feature' },
@@ -524,7 +526,7 @@ test('the Search in menu narrows a search to titles, and a cleared search starts
   messageSearchResponse = () => contentPage(['ses_content']);
   await renderSearch();
   await act(async () => {
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       availableWorktreesByProject: new Map([
         ['/workspace', [{ path: '/worktrees/task', projectDirectory: '/workspace', branch: 'quasar', label: 'task' }]],
       ])

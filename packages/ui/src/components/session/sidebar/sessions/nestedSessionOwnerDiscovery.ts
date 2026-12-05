@@ -12,7 +12,7 @@ import {
 import { buildKnownSessionDirectories } from '../list/sessionListDirectories';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 const EMPTY_OWNERS: ReadonlyMap<string, NestedSessionAssociation> = new Map();
 
@@ -68,15 +68,15 @@ export const startNestedSessionOwnerDiscovery = () => {
 
   const knownDirectories = () => buildKnownSessionDirectories(
     projectsNow(),
-    useSessionUIStore.getState().availableWorktreesByProject,
+    useSessionWorktreeStore.getState().availableWorktreesByProject,
   );
 
   const publish = (discovery: NestedSessionAssociationDiscovery, candidates: readonly NestedSessionCandidate[]) => {
     if (!active || !isCurrent()) return;
     const owners = discovery.associations(candidates, projectsNow());
-    const current = useSessionUIStore.getState().nestedSessionOwners;
+    const current = useSessionWorktreeStore.getState().nestedSessionOwners;
     if (sameAssociations(current, owners)) return;
-    useSessionUIStore.setState({ nestedSessionOwners: owners.size ? new Map(owners) : EMPTY_OWNERS });
+    useSessionWorktreeStore.setState({ nestedSessionOwners: owners.size ? new Map(owners) : EMPTY_OWNERS });
   };
 
   let candidatesCache: NestedSessionCandidate[] = [];
@@ -114,7 +114,7 @@ export const startNestedSessionOwnerDiscovery = () => {
   const stopSessions = useGlobalSessionsStore.subscribe((state, previous) => {
     if (state.structure !== previous.structure || state.entityById !== previous.entityById) void reconcile();
   });
-  const stopTopology = useSessionUIStore.subscribe((state, previous) => {
+  const stopTopology = useSessionWorktreeStore.subscribe((state, previous) => {
     if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) void reconcile();
   });
   const stopEvents = subscribeOhpichamberEvents((event) => {
@@ -134,7 +134,7 @@ export const startNestedSessionOwnerDiscovery = () => {
     if (previousRuntimeKey === runtimeKey) return;
     isCurrent = () => false;
     discovery.dispose();
-    useSessionUIStore.setState({ nestedSessionOwners: EMPTY_OWNERS });
+    useSessionWorktreeStore.setState({ nestedSessionOwners: EMPTY_OWNERS });
   });
   const stopRuntimeChanged = subscribeRuntimeEndpointChanged(({ previousRuntimeKey, runtimeKey }) => {
     if (previousRuntimeKey === runtimeKey) { void reconcile(); return; }
@@ -153,7 +153,7 @@ export const startNestedSessionOwnerDiscovery = () => {
       stopEvents();
       stopRuntimeWillChange();
       stopRuntimeChanged();
-      useSessionUIStore.setState({ nestedSessionOwners: EMPTY_OWNERS });
+      useSessionWorktreeStore.setState({ nestedSessionOwners: EMPTY_OWNERS });
     },
   };
 };

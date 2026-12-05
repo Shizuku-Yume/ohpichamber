@@ -24,8 +24,9 @@ import { describeWorktreeKeepError, moveWorktreeSessionsThenRemove } from '@/lib
 import { clearWorktreeRemoval, markWorktreeRemoving } from '@/lib/worktrees/worktreeRemovalState';
 import { readSessionsInWorktree, subscribeSessionsInWorktree, withSessionsNowInWorktree } from '@/lib/worktrees/worktreeUse';
 import { useSyncRuntime } from '@/sync/sync-context';
-import { useSessionUIStore } from '@/sync/session-ui-store';
-import * as sessionActions from '@/sync/session-actions';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
+import { deleteSession, deleteSessions } from '@/sync/session-lifecycle';
+import { archiveSession, archiveSessions, unarchiveSessions } from '@/sync/session-archive';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -70,12 +71,7 @@ export const SessionDialogs: React.FC = () => {
     const [hasCompletedDirtyCheck, setHasCompletedDirtyCheck] = React.useState(false);
     const [dirtyWorktreePaths, setDirtyWorktreePaths] = React.useState<Set<string>>(new Set());
 
-    const getWorktreeMetadata = useSessionUIStore((s) => s.getWorktreeMetadata);
-    const deleteSession = sessionActions.deleteSession;
-    const archiveSession = sessionActions.archiveSession;
-    const deleteSessions = useSessionUIStore((s) => s.deleteSessions);
-    const archiveSessions = useSessionUIStore((s) => s.archiveSessions);
-    const unarchiveSessions = useSessionUIStore((s) => s.unarchiveSessions);
+    const getWorktreeMetadata = useSessionWorktreeStore((s) => s.getWorktreeMetadata);
     const showDeletionDialog = useUIStore((state) => state.showDeletionDialog);
     const setShowDeletionDialog = useUIStore((state) => state.setShowDeletionDialog);
     const currentDirectory = useDirectoryStore((s) => s.currentDirectory);
@@ -218,7 +214,7 @@ export const SessionDialogs: React.FC = () => {
                 description: renderToastDescription(t('sessions.sidebar.dialogs.deleteResult.tryAgain')),
             });
         }
-    }, [deleteSession, deleteSessions, t]);
+    }, [t]);
 
     React.useEffect(() => {
         return sessionEvents.onDirectoryRequest(() => {
@@ -450,7 +446,7 @@ export const SessionDialogs: React.FC = () => {
             }
         };
         return run(false, sessionIds);
-    }, [archiveSession, archiveSessions, canRemoveRemoteBranches, childStores, deleteDialogShouldRemoveRemote, getProjectRefForWorktree, removeSelectedWorktree, t, unarchiveSessions]);
+    }, [canRemoveRemoteBranches, childStores, deleteDialogShouldRemoveRemote, getProjectRefForWorktree, removeSelectedWorktree, t]);
 
     const quickDeletePathsRef = React.useRef<Set<string>>(new Set());
 
@@ -575,8 +571,6 @@ export const SessionDialogs: React.FC = () => {
         deleteDialog,
         deleteDialogSummaries,
         deleteDialogShouldDeleteLocalBranch,
-        deleteSession,
-        deleteSessions,
         closeDeleteDialog,
         isWorktreeDelete,
         keepSessions,

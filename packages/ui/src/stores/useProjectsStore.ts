@@ -10,7 +10,7 @@ import { getDeferredSafeStorage } from './utils/safeStorage';
 import { useDirectoryStore } from './useDirectoryStore';
 import { streamDebugEnabled } from '@/stores/utils/streamDebug';
 import { PROJECT_COLORS } from '@/lib/projectMeta';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { getArchivedScopeKey } from '@/lib/sessionFolders/folderScopes';
 import { useSessionFoldersStore } from './useSessionFoldersStore';
 import { runtimeFetch } from '@/lib/runtime-fetch';
@@ -577,11 +577,11 @@ export const useProjectsStore = create<ProjectsStore>()(
         const normalizedPath = project.path.replace(/\\/g, '/').replace(/\/+$/, '') || '/';
         const folderRoot = normalizePath(project.path);
         if (folderRoot) {
-          const worktreeScopes = (useSessionUIStore.getState().availableWorktreesByProject.get(normalizedPath) ?? [])
+          const worktreeScopes = (useSessionWorktreeStore.getState().availableWorktreesByProject.get(normalizedPath) ?? [])
             .flatMap((worktree) => normalizePath(worktree.path) ?? []);
           useSessionFoldersStore.getState().forgetScopes([folderRoot, getArchivedScopeKey(folderRoot), ...worktreeScopes]);
         }
-        useSessionUIStore.setState((s) => {
+        useSessionWorktreeStore.setState((s) => {
           const next = new Map(s.availableWorktreesByProject);
           next.delete(normalizedPath);
           return { availableWorktreesByProject: next };

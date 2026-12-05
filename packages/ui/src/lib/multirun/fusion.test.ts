@@ -8,7 +8,7 @@ import { fusionModeFor, NoFusionOutputsError, shouldInlineDiffs, startRunFusion 
 import * as laneData from './laneData';
 import * as creation from './createSession';
 import * as observation from './observation';
-import * as actions from '@/sync/session-actions';
+import * as actions from '@/sync/session-send-actions';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 

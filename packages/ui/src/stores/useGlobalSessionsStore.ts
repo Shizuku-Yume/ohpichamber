@@ -168,22 +168,22 @@ const bindKnownWorkspaceDirectories = async (generation: number): Promise<{
   /** The store action itself, called once the discovery snapshot has committed. */
   adoptGuessedSession: () => void;
 }> => {
-  const [{ useProjectsStore }, { useSessionUIStore }, { useDirectoryStore }] = await Promise.all([
-    import('@/stores/useProjectsStore'), import('@/sync/session-ui-store'), import('@/stores/useDirectoryStore'),
+  const [{ useProjectsStore }, { useSessionUIStore }, { useSessionWorktreeStore }, { useDirectoryStore }] = await Promise.all([
+    import('@/stores/useProjectsStore'), import('@/sync/session-ui-store'), import('@/sync/session-worktree-store'), import('@/stores/useDirectoryStore'),
   ]);
   const projectRootsById = new Map<string, string>();
   const adoptGuessedSession = useSessionUIStore.getState().adoptAuthoritativeSessionDirectory;
   if (generation !== loadGeneration) return { projectRootsById, adoptGuessedSession };
   const directoryState = useDirectoryStore.getState();
-  const sessionState = useSessionUIStore.getState();
+  const worktreeState = useSessionWorktreeStore.getState();
   const chatsRoot = getChatsRoot();
   const projectPaths = normalizeDirectorySet(useProjectsStore.getState().projects.map((project) => project.path));
   const candidates = normalizeDirectorySet([
     directoryState.currentDirectory,
     ...directoryState.directoryHistory,
     ...projectPaths,
-    ...[...sessionState.availableWorktreesByProject.values()].flatMap((worktrees) => worktrees.map((worktree) => worktree.path)),
-    ...[...sessionState.worktreeMetadata.values()].map((worktree) => worktree.path),
+    ...[...worktreeState.availableWorktreesByProject.values()].flatMap((worktrees) => worktrees.map((worktree) => worktree.path)),
+    ...[...worktreeState.worktreeMetadata.values()].map((worktree) => worktree.path),
     ...(chatsRoot ? [chatsRoot] : []),
   ]);
   // A failed workspace list only means no derived directories this pass; the

@@ -7,7 +7,9 @@ import { describeSessionActionError } from './sessionActionError';
 import type { I18nKey, I18nParams } from '@/lib/i18n';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { readGlobalSessionLineage } from '@/stores/sessionLineage';
-import { useSessionUIStore, type SessionUIState } from '@/sync/session-ui-store';
+import { useSessionUIStore } from '@/sync/session-ui-store';
+import { archiveSession, archiveSessions, unarchiveSessions } from '@/sync/session-archive';
+import { deleteSession, deleteSessions } from '@/sync/session-lifecycle';
 import { buildActiveSessionNode } from '../list/sessionCollection';
 import type { SessionNode } from '../types';
 
@@ -15,10 +17,19 @@ type Translate = (key: I18nKey, params?: I18nParams) => string;
 
 export type SessionSubtreeAction = 'archive' | 'delete';
 
-export type SessionSubtreeStore = Pick<
- SessionUIState,
- 'archiveSession' | 'archiveSessions' | 'deleteSession' | 'deleteSessions'
->;
+export type SessionSubtreeStore = {
+ archiveSession: typeof archiveSession;
+ archiveSessions: typeof archiveSessions;
+ deleteSession: typeof deleteSession;
+ deleteSessions: typeof deleteSessions;
+};
+
+export const sessionSubtreeActions: SessionSubtreeStore = {
+ archiveSession,
+ archiveSessions,
+ deleteSession,
+ deleteSessions,
+};
 
 type SessionSubtreeOutcome = {
  succeededIds: string[];
@@ -81,9 +92,9 @@ export const undoArchive = async (
  reopenId: string | null,
  runtimeKey: string,
  t: Translate,
+ restore: typeof unarchiveSessions = unarchiveSessions,
 ): Promise<void> => {
- const { restoredIds, failedIds } = await useSessionUIStore.getState()
-  .unarchiveSessions([...archivedIds], { expectedRuntimeKey: runtimeKey, undo: true });
+ const { restoredIds, failedIds } = await restore([...archivedIds], { expectedRuntimeKey: runtimeKey, undo: true });
  if (failedIds.length > 0) {
   toast.error(t('sessions.sidebar.session.restore.error'), failureDescription(failedIds, t));
  }

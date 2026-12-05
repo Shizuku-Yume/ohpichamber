@@ -16,7 +16,7 @@ import { useSubagentsStore } from "@/stores/useSubagentsStore"
 import { useProjectsStore } from "@/stores/useProjectsStore"
 import { deferred, nativeClient as createCanonicalClient, nativeMessage, nativeSnapshot } from './session-message-loader-test-fixtures'
 import { fileTreeChanges, subscribeFileTreeChanges } from "@/lib/fileTreeChanges"
-import { sendMessage } from "./session-actions"
+import { sendMessage } from "./session-send-actions"
 import { useConfigStore } from "@/stores/useConfigStore"
 
 const workspace = (directory: string): Workspace => ({ workspaceId: `workspace-${directory.slice(1).replaceAll('/', '-')}`, projectId: 'project-1', name: 'Workspace', displayPath: '.' })
@@ -31,7 +31,7 @@ const createNativeClient = (): CanonicalClient => {
   client.getProviders = async (workspaceId: string) => ({ workspaceId, revision: '0', providers: [] })
   client.getAgents = async (workspaceId: string) => ({ workspaceId, revision: '0', agents: [] })
   client.getShellSnapshot = async (scope) => { if (scope.kind !== 'workspace') throw new Error('Selection fixture only uses workspace shell scope'); return shellSnapshot(scope.workspaceId) }
-  client.subscribeSessionEvents = () => () => {}
+  client.subscribeSessionEvents = () => () => { }
   return client
 }
 const session = (sessionId: string, workspaceId: string): Session => ({
@@ -461,7 +461,7 @@ describe("SyncProvider native scope and selection boundaries", () => {
     const snapshots: string[] = []
     const streams: string[] = []
     client.getSnapshot = async (id) => { snapshots.push(id); return { ...snapshot, session: fork } }
-    client.subscribeSessionEvents = (id) => { streams.push(id); return () => {} }
+    client.subscribeSessionEvents = (id) => { streams.push(id); return () => { } }
     let runtime: ReturnType<typeof useSyncRuntime> | undefined
     const Probe = () => { runtime = useSyncRuntime(); return null }
     try {
@@ -557,10 +557,10 @@ describe("SyncProvider native scope and selection boundaries", () => {
       const snapshot = nativeSnapshot(id, [])
       return { ...snapshot, session: { ...snapshot.session, workspaceId: resolved.workspaceId, runtimeStatus: "awaiting_approval" } }
     }
-    client.subscribeSessionEvents = (id, cursor) => { opened.push({ sessionId: id, cursor }); return () => {} }
+    client.subscribeSessionEvents = (id, cursor) => { opened.push({ sessionId: id, cursor }); return () => { } }
     let grant: (() => Promise<void>) | undefined
     let released = false
-    const locks = { request: (_name: string, callback: () => Promise<void>) => { grant = callback; return new Promise<void>(() => {}) } }
+    const locks = { request: (_name: string, callback: () => Promise<void>) => { grant = callback; return new Promise<void>(() => { }) } }
     Object.defineProperty(navigator, "locks", { value: locks, configurable: true })
     let runtime: ReturnType<typeof useSyncRuntime> | undefined
     const Probe = () => { runtime = useSyncRuntime(); return null }
@@ -591,7 +591,7 @@ describe("SyncProvider native scope and selection boundaries", () => {
     const child = { ...session("child-worker", resolved.workspaceId), parentSessionId: parent.sessionId, rootSessionId: parent.sessionId }
     const client = createNativeClient()
     const streams: string[] = []
-    client.subscribeSessionEvents = (sessionId) => { streams.push(sessionId); return () => {} }
+    client.subscribeSessionEvents = (sessionId) => { streams.push(sessionId); return () => { } }
     let snapshots = 0
     client.getSnapshot = async () => { snapshots += 1; throw new Error("Root-only route") }
     client.getSessionMetadata = async () => { snapshots += 1; throw new Error("Root-only route") }

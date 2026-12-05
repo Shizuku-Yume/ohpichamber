@@ -94,8 +94,15 @@ mock.module('@/lib/pathNormalization', () => ({
   normalizeTerminalDirectory: (value: string) => value,
 }));
 
+
+mock.module('@/sync/draft-materialize', () => ({
+  createSessionWithDraftLifecycle: async () => null,
+}));
+
 mock.module('@/lib/projectResolution', () => ({
+  normalizeProjectPath: (value: string | null | undefined) => value ?? '',
   resolveProjectForDirectory: () => null,
+  resolveProjectForSessionDirectory: () => null,
 }));
 
 mock.module('@/lib/worktrees/worktreeBootstrap', () => ({

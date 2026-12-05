@@ -17,6 +17,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useContextStore } from '@/stores/contextStore';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { SyncProvider } from '@/sync/sync-context';
 import { getSyncChildStores } from '@/sync/sync-refs';
 
@@ -168,7 +169,7 @@ describe('ModelControls native selection and effort restore', () => {
     useProjectsStore.setState({ projects: [], activeProjectId: null });
     useDirectoryStore.setState({ currentDirectory: DIRECTORY });
     useSessionUIStore.setState({ currentSessionId: SESSION_ID, currentSessionDirectory: DIRECTORY });
-    useSessionUIStore.setState({ worktreeMetadata: new Map([['btw-pending:ses_restore', { path: DIRECTORY, projectDirectory: DIRECTORY, branch: 'main', label: 'Project' }]]) });
+    useSessionWorktreeStore.setState({ worktreeMetadata: new Map([['btw-pending:ses_restore', { path: DIRECTORY, projectDirectory: DIRECTORY, branch: 'main', label: 'Project' }]]) });
     useSelectionStore.setState({
       sessionModelSelections: new Map([[SESSION_ID, { providerId: PROVIDER_ID, modelId: MODEL_ID }]]),
       sessionAgentSelections: new Map([[SESSION_ID, AGENT_ID]]), sessionFollowedAgents: new Map(),

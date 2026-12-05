@@ -1,4 +1,3 @@
-
 import * as React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
@@ -57,6 +56,7 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSourceBoardChoice, useSourceBoardStore, type SourceBoardTab } from '@/stores/useSourceBoardStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 import { SourceBoardActions, SourceBoardPullLinks, SourceBoardStateMenuItems, type SourceBoardProject } from './SourceBoardActions';
 import { SourceBoardTrackerStatus } from './SourceBoardTrackerStatus';
@@ -473,7 +473,7 @@ const SourceBoardBody: React.FC<{
         setPinnedTrackerId(null);
     }, [pinnedTrackerId, pinnedTrackerStatus, setQuery]);
     const currentDirectory = useEffectiveDirectory();
-    const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+    const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
     const [worktreeRequest, setWorktreeRequest] = React.useState<
         | { project: SourceBoardProject; selection: ReferencePickerSelection; onTopOf?: undefined }
         | { project: SourceBoardProject; selection?: undefined; onTopOf: string }

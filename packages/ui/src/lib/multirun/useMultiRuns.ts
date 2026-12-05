@@ -1,5 +1,6 @@
 import { memoizeSessionListProjection } from '@/stores/sessionListProjection';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
+import type { WorktreeMetadata } from '@/types/worktree';
 import { readMultiRunIdentity } from './runs';
 import React from 'react';
 import type { Session } from '@ohpichamber/agent-contract';
@@ -13,9 +14,9 @@ export type MultiRunSessions = {
 };
 
 const resolveLegacyScope = (session: Session): string => (
-  useSessionUIStore.getState().worktreeMetadata.get(session.sessionId)?.projectDirectory
-    ?? resolveGlobalSessionDirectory(session)
-    ?? session.workspaceId
+  useSessionWorktreeStore.getState().worktreeMetadata.get(session.sessionId)?.projectDirectory
+  ?? resolveGlobalSessionDirectory(session)
+  ?? session.workspaceId
 );
 
 export function useMultiRunSessions(): MultiRunSessions {
@@ -36,7 +37,7 @@ export function useMultiRunTitle(runKey: string | null): string | null {
     const title = memoizeSessionListProjection((
       sessions: Session[],
       key: string,
-      _worktrees: ReturnType<typeof useSessionUIStore.getState>['worktreeMetadata'],
+      _worktrees: Map<string, WorktreeMetadata>,
     ) => {
       let found: string | null = null;
       let members = 0;
@@ -50,7 +51,7 @@ export function useMultiRunTitle(runKey: string | null): string | null {
       return members >= 2 ? found : null;
     });
     return (state: ReturnType<typeof useGlobalSessionsStore.getState>): string | null => (
-      runKey ? title(state.activeSessions, runKey, useSessionUIStore.getState().worktreeMetadata) : null
+      runKey ? title(state.activeSessions, runKey, useSessionWorktreeStore.getState().worktreeMetadata) : null
     );
   }, [runKey]);
   return useGlobalSessionsStore(selectTitle);
@@ -61,7 +62,7 @@ export function useMultiRunMemberIds(sessionId: string | null): readonly string[
     const project = memoizeSessionListProjection((
       sessions: Session[],
       targetId: string,
-      _worktrees: ReturnType<typeof useSessionUIStore.getState>['worktreeMetadata'],
+      _worktrees: Map<string, WorktreeMetadata>,
     ) => {
       const own = sessions.find((session) => session.sessionId === targetId);
       const key = own && isActiveRoot(own) ? readMultiRunIdentity(own, resolveLegacyScope(own))?.key : undefined;
@@ -72,7 +73,7 @@ export function useMultiRunMemberIds(sessionId: string | null): readonly string[
       return ids.length >= 2 ? ids.join('\n') : '';
     });
     return (state: ReturnType<typeof useGlobalSessionsStore.getState>) => sessionId
-      ? project(state.activeSessions, sessionId, useSessionUIStore.getState().worktreeMetadata)
+      ? project(state.activeSessions, sessionId, useSessionWorktreeStore.getState().worktreeMetadata)
       : '';
   }, [sessionId]);
   const joined = useGlobalSessionsStore(selectJoined);

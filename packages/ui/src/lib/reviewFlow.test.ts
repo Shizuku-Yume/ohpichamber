@@ -9,7 +9,9 @@ import {
 } from './reviewFlow';
 import type { Session, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
-import * as actions from '@/sync/session-actions';
+import * as sendActionsNs from '@/sync/session-send-actions';
+import * as metadataActionsNs from '@/sync/session-metadata-actions';
+import * as actionDepsNs from '@/sync/session-action-deps';
 import { ChildStoreManager } from '@/sync/child-store';
 import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from '@/sync/sync-runtime-registry';
 import { useSelectionStore } from '@/sync/selection-store';
@@ -66,8 +68,8 @@ describe('review native prompt delivery', () => {
     selection.saveSessionAgentSelection('original', 'agent');
     selection.saveAgentModelForSession('original', 'agent', 'captured', 'model');
     selection.saveAgentModelVariantForSession('original', 'agent', 'captured', 'model', 'high');
-    const send = spyOn(actions, 'sendMessage').mockResolvedValue(null);
-    const optimistic = spyOn(actions, 'optimisticSend').mockImplementation(async (input) => {
+    const send = spyOn(sendActionsNs, 'sendMessage').mockResolvedValue(null);
+    const optimistic = spyOn(sendActionsNs, 'optimisticSend').mockImplementation(async (input) => {
       input.beforeOptimisticInsert?.();
       input.onMessageID?.('message');
       await input.send('message', input.context ?? []);
@@ -114,7 +116,7 @@ test.each(['feedback', 'response'] as const)('manual %s does not send after A-B-
   const snapshot = (session: Session): SessionSnapshot => ({ session, cursor: 'epoch:0', activeRun: null, branch: { branchId: 'branch', branchVersion: '1', leafMessageId: null }, window: { firstTurnId: null, lastTurnId: null, firstMessageId: null, lastMessageId: null, hasEarlier: false }, turns: [], messages: [], approvals: [], questions: [], requestRecovery: { pendingSet: 'replace', priorEpochs: 'expired' } });
   const get = spyOn(canonicalClient, 'getSession').mockImplementation(async (id) => snapshot(id === 'original' ? base : review));
   const list = spyOn(canonicalClient, 'listSessions').mockResolvedValue({ items: [base, review], errors: {} });
-  const send = spyOn(actions, 'optimisticSend').mockResolvedValue(undefined);
+  const send = spyOn(sendActionsNs, 'optimisticSend').mockResolvedValue(undefined);
   let release!: () => void;
   let started!: () => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -146,14 +148,14 @@ test('manual review creation does not link or send after an A-B-A runtime switch
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const reached = new Promise<void>((resolve) => { started = resolve; });
   const spies = [
-    spyOn(actions, 'waitForConnectionOrThrow').mockResolvedValue(undefined),
+    spyOn(actionDepsNs, 'waitForConnectionOrThrow').mockResolvedValue(undefined),
     spyOn(canonicalClient, 'getSession').mockResolvedValue(snapshot),
     spyOn(canonicalClient, 'listSessions').mockResolvedValue({ items: [original], errors: {} }),
     spyOn(canonicalClient, 'createSession').mockImplementation(async () => { started(); await gate; return { session: { ...original, sessionId: 'review', rootSessionId: 'review' } }; }),
     spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ version: 1, overrides: {} })),
   ];
-  const patch = spyOn(actions, 'patchSessionMetadata').mockResolvedValue(original);
-  const send = spyOn(actions, 'optimisticSend').mockResolvedValue(undefined);
+  const patch = spyOn(metadataActionsNs, 'patchSessionMetadata').mockResolvedValue(original);
+  const send = spyOn(sendActionsNs, 'optimisticSend').mockResolvedValue(undefined);
   try {
     const pending = startReviewFlow({ originalSessionID: 'original', directory: '/repo', providerId: 'provider', modelId: 'model', generateHandoff: false });
     await reached;
@@ -223,7 +225,7 @@ describe('review native prompt optimistic boundary', () => {
       calls.push('remove');
     };
     optimisticDeps.optimisticConfirm = null;
-    spies.push(spyOn(actions, 'sendMessage').mockImplementation(async () => {
+    spies.push(spyOn(sendActionsNs, 'sendMessage').mockImplementation(async () => {
       expect(pendingId).not.toBeNull();
       calls.push('send');
       throw new Error('rejected');

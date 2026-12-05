@@ -2,7 +2,8 @@ import React from 'react';
 import type { QuestionRequest } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
-import * as sessionActions from '@/sync/session-actions';
+import { cancelForm, replyToForm, updateForm } from '@/sync/session-request-replies';
+import { refetchSessionMessages } from '@/sync/session-lifecycle';
 import { deliverQuestionAnswer, type QuestionAnswerPayload } from './questionRequest';
 import { problemMessage } from '@/lib/problemMessage';
 import { captureRuntimeInstance } from '@/lib/runtime-switch';
@@ -30,7 +31,7 @@ export function useQuestionResponse(form: QuestionRequest) {
     }, [form.questionId, form.sessionId]);
 
     const recoverPending = React.useCallback(() => {
-        void sessionActions.refetchSessionMessages(form.sessionId).catch(() => {
+        void refetchSessionMessages(form.sessionId).catch(() => {
             // The request stays visible; the next sync event retries recovery.
         });
     }, [form.sessionId]);
@@ -38,7 +39,7 @@ export function useQuestionResponse(form: QuestionRequest) {
     const update = React.useCallback((payload: QuestionAnswerPayload) => {
         if (respondingRef.current || hasResponded) return;
         const isCurrentRuntime = captureRuntimeInstance();
-        updatesRef.current = updatesRef.current.catch(() => {}).then(() => isCurrentRuntime() ? sessionActions.updateForm(form.sessionId, form.questionId, payload) : undefined);
+        updatesRef.current = updatesRef.current.catch(() => {}).then(() => isCurrentRuntime() ? updateForm(form.sessionId, form.questionId, payload) : undefined);
         void updatesRef.current.catch(() => { if (isCurrentRuntime()) recoverPending(); });
     }, [form.questionId, form.sessionId, hasResponded, recoverPending]);
 
@@ -53,7 +54,7 @@ export function useQuestionResponse(form: QuestionRequest) {
             await updatesRef.current.catch(() => {});
             if (!isCurrentRuntime()) return false;
             const accepted = await deliverQuestionAnswer({
-                reply: (next) => sessionActions.replyToForm(form.sessionId, form.questionId, next),
+                reply: (next) => replyToForm(form.sessionId, form.questionId, next),
                 recover: () => { if (isCurrentRuntime()) recoverPending(); },
                 failed: (error) => { if (isCurrentRuntime()) toast.error(problemMessage(error, t('chat.questionCard.submitFailed')), { description: t('chat.formCard.tryAgain') }); },
             }, payload);
@@ -73,7 +74,7 @@ export function useQuestionResponse(form: QuestionRequest) {
         try {
             await updatesRef.current.catch(() => {});
             if (!isCurrentRuntime()) return false;
-            await sessionActions.cancelForm(form.sessionId, form.questionId);
+            await cancelForm(form.sessionId, form.questionId);
             if (!isCurrentRuntime()) return false;
             setHasResponded(true);
             return true;

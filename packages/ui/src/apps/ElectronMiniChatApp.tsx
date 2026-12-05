@@ -18,6 +18,7 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useGitStore } from '@/stores/useGitStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { seedGlobalSessionStatusFromHost } from '@/sync/host-session-status-seed';
 import { refreshRecentGlobalSessions } from '@/stores/useGlobalSessionsStore';
 import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
@@ -193,9 +194,9 @@ const MiniChatBootstrap: React.FC<{ config: MiniChatConfig }> = ({ config }) => 
 
       const partitionedWorktreesByProject = partitionWorktreesByRegisteredProject(projects, worktreesByProject);
 
-      const currentByProject = useSessionUIStore.getState().availableWorktreesByProject;
+      const currentByProject = useSessionWorktreeStore.getState().availableWorktreesByProject;
       if (!worktreeMapsEqual(partitionedWorktreesByProject, currentByProject)) {
-        useSessionUIStore.setState({
+        useSessionWorktreeStore.setState({
           availableWorktrees: [...partitionedWorktreesByProject.values()].flat(),
           availableWorktreesByProject: partitionedWorktreesByProject,
         });

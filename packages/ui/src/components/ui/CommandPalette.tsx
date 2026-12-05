@@ -10,8 +10,7 @@ import { runGuestSessionAction } from '@/lib/guests/session-action';
 import { guestSessionActions } from '@/lib/guests/actions';
 import { GuestIcon } from '@/components/layout/GuestRailIcon';
 import { getRuntimeUrlResolver } from '@/lib/runtime-url';
-import { resolveGuestIconName } from '@/lib/guests/icon';
-import { guestPackageIconSrc } from '@/lib/guests/icon';
+import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
 import { useInputStore } from '@/sync/input-store';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
@@ -38,6 +37,7 @@ import {
 } from '@/components/ui/dialog';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useGlobalSessionsStore, resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { orderVisibleRootSessions } from '@/lib/sessionListOrder';
 import { settingsPageTitleKey } from '@/lib/settings/pageTitle';
@@ -624,7 +624,7 @@ export const CommandPalette: React.FC = () => {
       });
   }, [settingsRuntimeCtx, run, setSettingsPage, setSettingsDialogOpen, t]);
 
-  const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const archivedSessionIds = React.useMemo(() => new Set(archivedSessions.map((session) => session.sessionId)), [archivedSessions]);
   const activeSessionIds = React.useMemo(() => new Set(activeSessions.map((session) => session.sessionId)), [activeSessions]);
   const orderedActiveSessions = React.useMemo(
@@ -641,7 +641,7 @@ export const CommandPalette: React.FC = () => {
   );
 
   const allBranches = useGitAllBranches();
-  const worktreeMetadata = useSessionUIStore((s) => s.worktreeMetadata);
+  const worktreeMetadata = useSessionWorktreeStore((s) => s.worktreeMetadata);
 
   const branchForSession = React.useCallback(
     (sessionId: string, dir: string | null): string | null => {
@@ -707,7 +707,7 @@ export const CommandPalette: React.FC = () => {
 
   const fileSearchKey = buildCommandPaletteFileSearchKey(currentRoot, trimmedQuery);
 
-  const availableWorktrees = useSessionUIStore((s) => s.availableWorktrees);
+  const availableWorktrees = useSessionWorktreeStore((s) => s.availableWorktrees);
   const nestedWorktreePrefixes = React.useMemo(() => {
     if (!currentRoot) return [];
     return availableWorktrees

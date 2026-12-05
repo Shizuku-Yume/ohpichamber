@@ -2,7 +2,8 @@ import { modelRefInstanceKey } from '@ohpichamber/agent-contract';
 import { create } from 'zustand';
 import type { PromptAttachment, Session, SessionMetadataState } from '@ohpichamber/agent-contract';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import { sendMessage } from '@/sync/session-actions';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
+import { sendMessage } from '@/sync/session-send-actions';
 import { devtools } from 'zustand/middleware';
 import type { CreateMultiRunParams, CreateMultiRunResult } from '@/types/multirun';
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
@@ -319,7 +320,7 @@ export const useMultiRunStore = create<MultiRunStore>()(
                 const session = await createRun(startDirectory);
                 registerMultiRunSession(session, startDirectory);
 
-                useSessionUIStore.getState().setWorktreeMetadata(session.sessionId, enrichedMetadata, startDirectory);
+                useSessionWorktreeStore.getState().setWorktreeMetadata(session.sessionId, enrichedMetadata, startDirectory);
 
                 createdRuns.push({
                   sessionId: session.sessionId,

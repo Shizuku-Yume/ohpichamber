@@ -2,18 +2,18 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 import { closeGuestTabsOutsideChangedFolders } from './tabs';
 import type { InstalledGuest } from './types';
 
 const originalUI = useUIStore.getState();
 const originalProjects = useProjectsStore.getState();
-const originalSessionUI = useSessionUIStore.getState();
+const originalSessionUI = useSessionWorktreeStore.getState();
 afterEach(() => {
   useUIStore.setState(originalUI, true);
   useProjectsStore.setState(originalProjects, true);
-  useSessionUIStore.setState(originalSessionUI, true);
+  useSessionWorktreeStore.setState(originalSessionUI, true);
 });
 
 const PROJECT = '/home/me/projects/flow/skunkworks';
@@ -29,7 +29,7 @@ const openModes = () => Object.fromEntries(Object.entries(useUIStore.getState().
 
 beforeEach(() => {
   useProjectsStore.setState({ projects: [{ id: 'sk', path: PROJECT }, { id: 'site', path: OUTSIDE }] });
-  useSessionUIStore.setState({
+  useSessionWorktreeStore.setState({
     availableWorktreesByProject: new Map([[PROJECT, [{ path: WORKTREE, projectDirectory: PROJECT, branch: 'fix', label: 'fix' }]]]),
   });
   for (const directory of [PROJECT, WORKTREE, OUTSIDE]) {
@@ -48,7 +48,7 @@ describe('closeGuestTabsOutsideChangedFolders', () => {
   });
 
   test('a worktree whose project is not known yet keeps its tab', () => {
-    useSessionUIStore.setState({ availableWorktreesByProject: new Map() });
+    useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
     closeGuestTabsOutsideChangedFolders([flow()], [flow(['/home/me/projects/flow'])]);
 
     const modes = openModes();

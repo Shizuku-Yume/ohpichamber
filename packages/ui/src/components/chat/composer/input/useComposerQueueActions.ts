@@ -30,7 +30,8 @@ import { selectBuiltinCommandsForDirectory } from '@/stores/useCommandsStore';
 import { useCommandsStore } from '@/stores/useCommandsStore';
 import { selectAvailableSkillsForDirectory } from '@/stores/useSkillsStore';
 import { useSkillsStore } from '@/stores/useSkillsStore';
-import { expandCanonicalSkills, useSessionUIStore } from '@/sync/session-ui-store';
+import { expandCanonicalSkills } from '@/sync/session-send-path';
+import { submitSessionMessage } from '@/sync/draft-submit';
 import { expandWorkspaceSkillNames } from '@/api/fileResourceExpansion';
 import { expandNativeFileResource } from '@/api/fileResourceExpansion';
 import { ROOT_SELECTION_AGENT } from '@/sync/selection-store';
@@ -505,7 +506,7 @@ export function useComposerQueueActions({
             });
             const delivery = sessionPhase !== 'idle' ? 'steer' as const : undefined;
             try {
-                await useSessionUIStore.getState().sendMessage(
+                await submitSessionMessage(
                     message.text,
                     sendConfig.providerID,
                     sendConfig.modelID,

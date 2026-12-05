@@ -26,7 +26,9 @@ import { createSyncActionDeps, installSyncActionDepsForTests } from "../sync-run
 import { setImperativeSessionMessageLoader } from "../session-message-loader"
 import { subscribeSessionAdmission } from "../session-admission"
 import { nativeSnapshot } from "../session-message-loader-test-fixtures"
-import { materializeOpenDraftSession, useSessionUIStore } from "../session-ui-store"
+import { useSessionUIStore } from "../session-ui-store"
+import { materializeOpenDraftSession } from "../draft-materialize"
+import { createSessionFromAssistantMessage } from "../assistant-session-create"
 import { useSelectionStore } from "../selection-store"
 import { useSessionWorktreeStore } from "../session-worktree-store"
 
@@ -100,7 +102,10 @@ beforeEach(async () => {
   useSessionUIStore.setState({
     currentSessionId: null, currentSessionDirectory: null, materializedDraftSessionId: null,
     newSessionDraft: { draftId: 0, open: false, directoryOverride: null, parentID: null, target: "chat" },
-    availableWorktreesByProject: new Map(), availableWorktrees: [], worktreeMetadata: new Map(), error: null,
+    error: null,
+  })
+  useSessionWorktreeStore.setState({
+    availableWorktreesByProject: new Map(), availableWorktrees: [], worktreeMetadata: new Map(),
   })
   manager = new ChildStoreManager()
   const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => useDirectoryStore.getState().currentDirectory })
@@ -642,7 +647,7 @@ describe("issue 2039 draft auto-accept", () => {
 
     // The attachment remembers the requested path. The admitted workspace
     // association, not a private filesystem field on Session, owns routing.
-    useSessionUIStore.getState().setWorktreeMetadata(sessionId, {
+    useSessionWorktreeStore.getState().setWorktreeMetadata(sessionId, {
       path: "/requested/worktree",
       projectDirectory: "/repo",
       branch: "feature",
@@ -656,7 +661,7 @@ describe("issue 2039 draft auto-accept", () => {
 describe("assistant answer worktree routing", () => {
   test("reports session creation failure instead of completing silently", async () => {
     spyOn(canonicalClient, "createSession").mockRejectedValue(new Error("admission failed"))
-    await expect(useSessionUIStore.getState().createSessionFromAssistantMessage({
+    await expect(createSessionFromAssistantMessage({
       sessionId: "source-session",
       directory: "/repo",
       text: "Implement the plan",
@@ -679,12 +684,12 @@ describe("assistant answer worktree routing", () => {
     const sourceWorktree = {
       path: "/worktrees/source", projectDirectory: "/repo", branch: "source", label: "source",
     }
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       availableWorktreesByProject: new Map([["/repo", [sourceWorktree]]]),
       worktreeMetadata: new Map([["source-session", sourceWorktree]]),
     })
-    const send = spyOn(useSessionUIStore.getState(), "sendMessage").mockResolvedValue(undefined)
-    await useSessionUIStore.getState().createSessionFromAssistantMessage({
+    const send = spyOn(canonicalClient, "createRun").mockResolvedValue({ run: { runId: "fork-run", sessionId: "ses_issue_2039", status: "running" as const, origin: "host" as const, createdAt: 1 } })
+    await createSessionFromAssistantMessage({
       sessionId: "source-session", directory: "/worktrees/source", text: "Implement the plan",
     }, {
       providerId: "provider", modelId: "model", variant: "",
@@ -695,9 +700,7 @@ describe("assistant answer worktree routing", () => {
     expect(createSessionCalls[0]?.options).toMatchObject({ providerId: "provider", modelId: "model", agentId: null })
     expect(useSessionUIStore.getState().getDirectoryForSession("ses_issue_2039")).toBe("/worktrees/generated-branch")
     expect(send).toHaveBeenCalledTimes(1)
-    expect(send.mock.calls[0]?.[9]?.target).toEqual({
-      runtimeKey: getRuntimeKey(), sessionId: "ses_issue_2039", directory: "/worktrees/generated-branch",
-    })
+    expect(send.mock.calls[0]?.[0]).toBe("ses_issue_2039")
   })
   test("starts an OMP goal before the fork answer prompt", async () => {
     const order: string[] = []
@@ -709,7 +712,7 @@ describe("assistant answer worktree routing", () => {
       order.push("prompt")
       return { run: { runId: "goal-run", sessionId, status: "running" as const, origin: "host" as const, createdAt: 1 } }
     })
-    await useSessionUIStore.getState().createSessionFromAssistantMessage({
+    await createSessionFromAssistantMessage({
       sessionId: "source-session", directory: "/repo", text: "Implement the requested feature",
     }, {
       providerId: "provider", modelId: "model", variant: "", instructions: "Use the answer as the assignment", runAsGoal: true,

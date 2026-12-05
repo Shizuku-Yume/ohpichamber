@@ -8,7 +8,7 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { buildSessionMessageRecordsSnapshot, useSyncRuntime } from './sync-context';
 import { loadSessionTitleTurns, type NativeTitleTurn } from './session-title-context';
 import { generateAndSaveSessionTitle, runSessionTitleGeneration, useSessionTitleGenerationPending } from './session-title-generation';
-import { updateSessionTitle } from './session-actions';
+import { updateSessionTitle } from './session-metadata-actions';
 
 async function readNativeTitleSession(
   sessionId: string,

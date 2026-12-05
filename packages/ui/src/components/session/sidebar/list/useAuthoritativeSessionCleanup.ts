@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Session } from '@ohpichamber/agent-contract';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import { reconcileExternallyDeletedSession } from '@/sync/session-actions';
+import { reconcileExternallyDeletedSession } from '@/sync/session-lifecycle';
 import {
   buildAuthoritativeSessionIdentityMap,
   findRemovedAuthoritativeSessions,

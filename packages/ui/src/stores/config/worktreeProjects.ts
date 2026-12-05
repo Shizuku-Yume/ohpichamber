@@ -2,7 +2,7 @@ import { getRuntimeKey } from "@/lib/runtime-switch";
 import { useProjectsStore } from "@/stores/useProjectsStore";
 import { resolveConfigDirectory } from "./directories";
 import { resolveProjectForSessionDirectory } from "@/lib/projectResolution";
-import { useSessionUIStore } from "@/sync/session-ui-store";
+import { useSessionWorktreeStore } from "@/sync/session-worktree-store";
 
 // Persisted worktree→project mapping for project-level defaults. Config catalogs
 // themselves are scoped to the worktree's own directory.
@@ -117,12 +117,12 @@ export const resolveProjectDirectory = (directory: string | null | undefined): s
     if (cached) return cached;
     // 2. Live resolution via projects + discovered worktree map; cache the hit.
     try {
-        const project = resolveProjectForSessionDirectory(useProjectsStore.getState().projects, useSessionUIStore.getState().availableWorktreesByProject, dir);
+        const project = resolveProjectForSessionDirectory(useProjectsStore.getState().projects, useSessionWorktreeStore.getState().availableWorktreesByProject, dir);
         const projectPath = resolveConfigDirectory(project?.path ?? null);
         if (projectPath && projectPath !== dir) {
             rememberWorktreeProject(dir, projectPath);
             return projectPath;
         }
-    } catch {/* The cached mapping, if any, was checked above. */}
+    } catch {/* The cached mapping, if any, was checked above. */ }
     return null;
 };

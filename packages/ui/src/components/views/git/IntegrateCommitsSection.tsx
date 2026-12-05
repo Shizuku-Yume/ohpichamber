@@ -18,6 +18,7 @@ import {
 import { toast } from '@/components/ui';
 import { Icon } from "@/components/icon/Icon";
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { rankByQuery } from '@/lib/search/fuzzySearch';
 import {
   computeIntegratePlan,
@@ -86,7 +87,7 @@ export const IntegrateCommitsSection: React.FC<{
     const persistTarget = React.useCallback(
       (branch: string) => {
         if (!currentSessionId) return;
-        useSessionUIStore.getState().setWorktreeMetadata(currentSessionId, {
+        useSessionWorktreeStore.getState().setWorktreeMetadata(currentSessionId, {
           ...worktreeMetadata,
           createdFromBranch: branch,
         });

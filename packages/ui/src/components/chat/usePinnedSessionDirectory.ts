@@ -1,8 +1,9 @@
 import { normalizePath } from '@/lib/pathNormalization';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useSessionDirectory } from '@/sync/sync-context';
 import React from 'react';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import { isSessionDirectoryAdmitted, resolveAdmittedLineageDirectory } from '@/sync/session-admission-rule';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { getChatsRoot, subscribeChatsRoot } from '@/lib/chatDirectories';
@@ -14,7 +15,7 @@ export const usePinnedSessionDirectory = (selection: PinnedSelection | null): st
     const openedDirectory = selection?.directory ?? null;
     const directory = !recordDirectory || normalizePath(recordDirectory) === normalizePath(openedDirectory) ? openedDirectory : recordDirectory;
     const projects = useProjectsStore((state) => state.projects);
-    const worktrees = useSessionUIStore((state) => state.availableWorktreesByProject);
+    const worktrees = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
     React.useSyncExternalStore(subscribeChatsRoot, getChatsRoot, getChatsRoot);
     const lineageDirectory = useGlobalSessionsStore((state) => (selection?.sessionId
         ? resolveAdmittedLineageDirectory(selection.sessionId, state.entityById, (candidate) => isSessionDirectoryAdmitted(candidate, projects, worktrees))

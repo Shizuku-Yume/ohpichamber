@@ -336,10 +336,6 @@ describe('undoArchive', () => {
     useGlobalSessionsStore.getState().upsertSessions([session('root')]);
     useSessionUIStore.setState({
       currentSessionId: null,
-      unarchiveSessions: async (ids) => {
-        restored.push(ids);
-        return { restoredIds: ids, failedIds: [] };
-      },
       setCurrentSession: (id, directory) => {
         opened.push({ id, directory });
       },
@@ -349,12 +345,14 @@ describe('undoArchive', () => {
   afterEach(() => {
     useSessionUIStore.setState({
       currentSessionId: original.currentSessionId,
-      unarchiveSessions: original.unarchiveSessions,
       setCurrentSession: original.setCurrentSession,
     });
   });
 
-  const undo = (reopenId: string | null) => undoArchive(['root', 'child'], reopenId, getRuntimeKey(), t);
+  const undo = (reopenId: string | null) => undoArchive(['root', 'child'], reopenId, getRuntimeKey(), t, async (ids) => {
+    restored.push([...ids]);
+    return { restoredIds: [...ids], failedIds: [] };
+  });
 
   test('restores exactly the archived sessions and reopens the session the archive closed', async () => {
     await undo('root');

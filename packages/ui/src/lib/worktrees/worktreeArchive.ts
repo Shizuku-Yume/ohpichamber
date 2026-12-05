@@ -18,7 +18,8 @@ import { clearWorktreeRemoval, markWorktreeRemoving } from '@/lib/worktrees/work
 import { getSafeStorage } from '@/stores/utils/safeStorage';
 import { z } from 'zod';
 import { refreshGlobalSessions, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { deleteSessions, moveSessionToDirectory, unarchiveSessions } from '@/sync/session-actions';
+import { deleteSessions, moveSessionToDirectory } from '@/sync/session-lifecycle';
+import { unarchiveSessions } from '@/sync/session-archive';
 import type { WorktreeMetadata } from '@/types/worktree';
 
 type ProjectArchives =

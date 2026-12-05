@@ -1,4 +1,5 @@
 import type { Session } from '@ohpichamber/agent-contract';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 import type { ProjectEntry } from '@/lib/api/types';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
@@ -8,7 +9,7 @@ import { isSessionUnread } from '@/sync/session-unread';
 import { compareSessionsByLifecycleOrder, useSessionOrderingStore } from '@/sync/session-ordering';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 
 
 interface MobileWidgetSession {
@@ -46,7 +47,7 @@ const projectLabelForDirectory = (directory: string | null, projects: ProjectEnt
   if (!directory) return '';
   const project = resolveProjectForSessionDirectory(
     projects,
-    useSessionUIStore.getState().availableWorktreesByProject,
+    useSessionWorktreeStore.getState().availableWorktreesByProject,
     directory,
   );
   if (project) return project.label?.trim() || basename(project.path);

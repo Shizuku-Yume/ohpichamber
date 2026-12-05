@@ -35,7 +35,7 @@ const actualDialog = await import('@/components/ui/dialog');
 const actualDropdownMenu = await import('@/components/ui/dropdown-menu');
 const actualCommand = await import('@/components/ui/command');
 const actualSessionUIStore = await import('@/sync/session-ui-store');
-const actualSessionActions = await import('@/sync/session-actions');
+const actualSessionLifecycle = await import('@/sync/session-lifecycle');
 const actualWorktreeManager = await import('@/lib/worktrees/worktreeManager');
 const actualBranchNameGenerator = await import('@/lib/git/branchNameGenerator');
 
@@ -118,10 +118,9 @@ mock.module('@/sync/session-ui-store', () => ({
   materializeOpenDraftSession: async () => null,
   useSessionUIStore: actualSessionUIStore.useSessionUIStore,
 }));
-mock.module('@/sync/session-actions', () => ({
-  ...actualSessionActions,
+mock.module('@/sync/session-lifecycle', () => ({
+  ...actualSessionLifecycle,
   createSession: async () => null,
-  updateSessionTitle: async () => undefined,
 }));
 mock.module('@/hooks/useRuntimeAPIs', () => ({
   useRuntimeAPIs: () => ({ sourceControl: {}, git: null }),

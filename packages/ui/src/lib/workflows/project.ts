@@ -2,7 +2,7 @@ import React from 'react';
 
 import type { ProjectEntry } from '@/lib/api/types';
 import { normalizeProjectPath, resolveProjectForSessionDirectory } from '@/lib/projectResolution';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { WorkflowProjectScope } from './project-scope';
@@ -28,12 +28,12 @@ export const resolveWorkflowProjectScope = (
 
 export const useWorkflowProjectScope = (directory: string | null): WorkflowProjectScope | null => {
   const projects = useProjectsStore((state) => state.projects);
-  const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   return React.useMemo(() => resolveWorkflowProjectScope(projects, worktreesByProject, directory), [directory, projects, worktreesByProject]);
 };
 
 export const getWorkflowProjectScope = (directory: string | null): WorkflowProjectScope | null => resolveWorkflowProjectScope(
   useProjectsStore.getState().projects,
-  useSessionUIStore.getState().availableWorktreesByProject,
+  useSessionWorktreeStore.getState().availableWorktreesByProject,
   directory,
 );

@@ -35,7 +35,15 @@ mock.module('@/lib/worktrees/worktreeBootstrap', () => ({
   setWorktreeBootstrapState: mock(),
   startWorktreeBootstrapWatcher: mock(),
 }));
-mock.module('@/sync/session-worktree-store', () => ({ useSessionWorktreeStore: { setState: mock() } }));
+mock.module('@/sync/session-worktree-store', () => ({
+  useSessionWorktreeStore: {
+    getState: () => sessionState,
+    setState: (patch: Partial<typeof sessionState> | ((state: typeof sessionState) => Partial<typeof sessionState>)) => {
+      setStateCalls += 1;
+      Object.assign(sessionState, patch instanceof Function ? patch(sessionState) : patch);
+    },
+  },
+}));
 mock.module('@/lib/worktrees/worktreeStatus', () => ({
   invalidateResolvedProjectRootCache: mock(),
   resolveProjectRoot: (directory: string) => Promise.resolve(directory),

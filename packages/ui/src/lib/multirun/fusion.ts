@@ -12,8 +12,8 @@ import { waitForWorktreeBootstrap } from '@/lib/worktrees/worktreeBootstrap';
 import { resolveCreatedWorktreeStartDirectory } from '@/lib/worktrees/worktreeStartDirectory';
 import { createWorktreeWithDefaults } from '@/lib/worktrees/worktreeCreate';
 import { registerMultiRunSession } from '@/stores/useMultiRunStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
-import { sendMessage } from '@/sync/session-actions';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
+import { sendMessage } from '@/sync/session-send-actions';
 import { observeLaneSession } from './observation';
 import { createMultiRunSession } from './createSession';
 import { getMultiRunIdentity, type MultiRunIdentity } from './identity';
@@ -239,7 +239,7 @@ export async function startRunFusion(input: {
   }, assertCurrent);
   registerMultiRunSession(fusionSession, directory);
   if (createdWorktree && project) {
-    useSessionUIStore.getState().setWorktreeMetadata(fusionSession.sessionId, { ...createdWorktree, kind: 'standard' });
+    useSessionWorktreeStore.getState().setWorktreeMetadata(fusionSession.sessionId, { ...createdWorktree, kind: 'standard' });
   }
 
   assertCurrent();

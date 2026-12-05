@@ -4,6 +4,7 @@ import { refreshGlobalSessions, refreshGlobalSessionsForDirectories, useGlobalSe
 import { useChildStoreManager } from '@/sync/sync-context';
 import { getAllSyncSessions } from '@/sync/sync-refs';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { buildSessionBootstrapDemands } from './sessionBootstrapDemands';
@@ -15,7 +16,7 @@ export const useSessionListSync = () => {
   const projects = useProjectsStore((state) => state.projects);
   const currentDirectory = useDirectoryStore((state) => state.currentDirectory);
   const currentSessionDirectory = useSessionUIStore((state) => state.currentSessionDirectory);
-  const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const availableWorktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const knownDirectories = React.useMemo(
     () => buildKnownSessionDirectories(projects, availableWorktreesByProject),
     [availableWorktreesByProject, projects],

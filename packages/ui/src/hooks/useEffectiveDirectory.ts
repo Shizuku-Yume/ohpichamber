@@ -60,7 +60,7 @@ export const useEffectiveDirectory = (): string | undefined => {
     const newSessionDraft = useSessionUIStore((s) => s.newSessionDraft);
     const currentSessionDirectory = useSessionDirectory(currentSessionId);
     const worktreeAttachment = useSessionWorktreeStore((s) => currentSessionId ? s.getAttachment(currentSessionId) : undefined);
-    const worktreePath = useSessionUIStore((s) => currentSessionId ? s.worktreeMetadata.get(currentSessionId)?.path : undefined);
+    const worktreePath = useSessionWorktreeStore((s) => currentSessionId ? s.worktreeMetadata.get(currentSessionId)?.path : undefined);
     const fallbackDirectory = useDirectoryStore((s) => s.currentDirectory);
     const chatsRoot = useChatsRoot();
 
@@ -92,7 +92,7 @@ export const resolveEffectiveDirectory = (): string | undefined => {
         worktreeAttachment: currentSessionId
             ? useSessionWorktreeStore.getState().getAttachment(currentSessionId)
             : undefined,
-        worktreePath: currentSessionId ? sessionUI.worktreeMetadata.get(currentSessionId)?.path : undefined,
+        worktreePath: currentSessionId ? useSessionWorktreeStore.getState().worktreeMetadata.get(currentSessionId)?.path : undefined,
         fallbackDirectory: directoryState.currentDirectory,
         chatsRoot: getChatsRoot(),
     });

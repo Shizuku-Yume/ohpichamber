@@ -24,10 +24,12 @@ const { I18nProvider } = await import('@/lib/i18n');
 const { toast } = await import('@/components/ui');
 const { useGlobalSessionsStore } = await import('@/stores/useGlobalSessionsStore');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
+const sessionArchive = await import('@/sync/session-archive');
 const { useUIStore } = await import('@/stores/useUIStore');
 const { formatShortcutForDisplay } = await import('@/lib/shortcuts');
 const { HeaderSessionActionsMenuItems } = await import('./HeaderSessionActionsMenuItems');
 const initialSessions = useGlobalSessionsStore.getState();
+const testSpies: Array<{ mockRestore(): void }> = [];
 const initialUI = useSessionUIStore.getState();
 const initialShortcutOverrides = useUIStore.getState().shortcutOverrides;
 const Passthrough = ({ children }: { children?: React.ReactNode }) => <>{children}</>;
@@ -62,15 +64,16 @@ beforeEach(() => {
   errorMessages.length = 0;
   useSessionUIStore.setState({
     currentSessionId: 'another-session',
-    unarchiveSession: async (id) => {
-      restoreRequests.push(id);
-      useGlobalSessionsStore.getState().upsertSession({ ...session(id), archiveRevision: '2' });
-      return true;
-    },
   });
+  testSpies.push(spyOn(sessionArchive, 'unarchiveSession').mockImplementation(async (id) => {
+    restoreRequests.push(id);
+    useGlobalSessionsStore.getState().upsertSession({ ...session(id), archiveRevision: '2' });
+    return true;
+  }));
 });
 
 afterEach(async () => {
+  for (const spy of testSpies.splice(0)) spy.mockRestore();
   await act(async () => root.unmount());
   useGlobalSessionsStore.setState(initialSessions);
   useSessionUIStore.setState(initialUI);
@@ -176,12 +179,10 @@ test('restores the menu session, including an inactive tab, and reacts to archiv
 test('waits for confirmation and leaves a failed restore available for retry', async () => {
   useGlobalSessionsStore.getState().upsertSession(session('target', 2));
   let failRestore: (() => void) | undefined;
-  useSessionUIStore.setState({
-    unarchiveSession: (id) => {
-      restoreRequests.push(id);
-      return new Promise<boolean>((resolve) => { failRestore = () => resolve(false); });
-    },
-  });
+  testSpies.push(spyOn(sessionArchive, 'unarchiveSession').mockImplementation((id) => {
+    restoreRequests.push(id);
+    return new Promise<boolean>((resolve) => { failRestore = () => resolve(false); });
+  }));
   const button = await renderMenuItem();
   await act(async () => button.click());
   expect(button.textContent).toBe('Restore');

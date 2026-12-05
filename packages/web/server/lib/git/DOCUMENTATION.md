@@ -84,6 +84,7 @@ These are independent of the `service.ts` split (network transfer, credentials, 
 - `network-operation-plan.ts`: Strict immutable plans for push, fetch, pull, clone, and checkout hydration.
 - `network-operation-registry.ts`: Bounded process-local operation state, execution joining, progress steps, cancellation, and terminal retention.
 - `network-operations.ts`: Transport resolution, Git process ownership, redaction, deadlines, clone checkout copying, cleanup, and execution.
+- `hydration-completion.ts`: Pure mapping of a finished checkout-hydration result to its terminal operation completion (cancelled/timeout, client-missing, authorization, invalid/too-large, stale binding as conflicted, otherwise failed transport).
 - `transport-config.ts`: Bounded effective Git transport and checkout-hydration configuration hashing for repository authority.
 - `submodule-discovery.ts`, `lfs-discovery.ts`, `discovery-endpoint.ts`: Bounded pure parsers for committed checkout metadata and endpoint resolution.
 - `contributor-provenance-storage.ts`: Strict bounded persistence for contributor-fork worktree identity and push-safety authority.

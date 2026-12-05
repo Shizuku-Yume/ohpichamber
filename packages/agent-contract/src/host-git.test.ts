@@ -416,6 +416,33 @@ describe('host git network operation schemas', () => {
     expect(HostGitNetworkOperationSnapshotSchema.safeParse(withDisplayUrl('http://[::1]:3000/owner/repo.git')).success).toBe(true);
     expect(HostGitNetworkOperationSnapshotSchema.safeParse(withDisplayUrl('http://example.com/owner/repo.git')).success).toBe(false);
   });
+
+  test('parse output never transforms bounded strings', () => {
+    const parsed = HostGitNetworkOperationSnapshotSchema.parse(plannedOperation);
+    expect(parsed).toEqual(plannedOperation);
+    const padded = {
+      ...plannedOperation,
+      target: { ...pushTarget, remote: { name: ' origin ', endpoint } },
+    };
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(padded).success).toBe(false);
+  });
+
+  test('accepts a conflicted snapshot carrying STALE_BINDING with its hydration part', () => {
+    const conflicted = {
+      ...plannedOperation,
+      state: 'conflicted',
+      error: { code: 'STALE_BINDING', message: 'Source control binding changed' },
+      hydration: {
+        status: 'failed',
+        submodules: [],
+        lfs: [{ path: '.', status: 'failed', endpoint, error: { code: 'STALE_BINDING', message: 'Source control binding changed' } }],
+      },
+    };
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(conflicted).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
+      ...conflicted, state: 'failed',
+    }).success).toBe(false);
+  });
 });
 
 describe('host git contributor destination schemas', () => {

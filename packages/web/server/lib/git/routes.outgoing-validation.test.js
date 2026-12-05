@@ -174,4 +174,42 @@ describe('git route outgoing validation', () => {
       consoleError.mockRestore();
     }
   });
+
+  it('answers a 500 problem when an injected network operation plan violates the wire contract and sends no payload', async () => {
+    const invalidPlan = {
+      operationId: 'git_injected',
+      runtimeIdentity: { id: 'runtime-1', platform: 'web' },
+      transport: { mode: 'managed', verification: { status: 'verified', method: 'credential' } },
+      target: {
+        operation: 'push',
+        repositoryId: 'repo-1',
+        bindingRevision: 1,
+        configRevision: 'cfg-1',
+        remote: {
+          name: 'origin',
+          endpoint: { displayUrl: 'https://example.com/o/r.git?token=leak', fingerprint: 'a'.repeat(43) },
+        },
+        sourceRef: 'refs/heads/main',
+        destinationRef: 'refs/heads/main',
+      },
+      completedSteps: [],
+      state: 'planned',
+    };
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const response = await request(appWith({
+        networkOperations: { plan: async () => invalidPlan },
+      }))
+        .post('/api/git/network-operations')
+        .send({ operation: 'push' });
+
+      expectProblemBody(response, 500, 'OPERATION_FAILED');
+      expect(response.body.detail).toBe('The Git network operation could not be planned.');
+      expect(response.text).not.toContain('token=leak');
+      expect(response.text).not.toContain('git_injected');
+      expect(consoleError).toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
 });

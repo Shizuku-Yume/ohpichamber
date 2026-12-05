@@ -2369,7 +2369,7 @@ export function createNetworkOperations({
     if (plan.preparedHydrationFailure) {
       const hydration = plan.preparedHydrationFailure;
       const error = occupied([...hydration.submodules, ...hydration.lfs][0]).error;
-      return { state: hydration.status === 'cancelled' ? 'cancelled' : 'failed', error, hydration };
+      return { state: hydration.status === 'cancelled' ? 'cancelled' : error?.code === 'STALE_BINDING' ? 'conflicted' : 'failed', error, hydration };
     }
     if (plannedHydration) {
       try {
@@ -2427,7 +2427,10 @@ export function createNetworkOperations({
       const tooLarge = [...hydration.submodules, ...hydration.lfs].find((entry) => entry.error?.code === 'CHECKOUT_TOO_LARGE');
       return { state: 'failed', error: tooLarge?.error ?? publicError('INVALID_REQUEST', 'Checkout hydration configuration is invalid'), hydration };
     }
-    const unsupported = [...hydration.submodules, ...hydration.lfs].find((entry) => entry.error?.code === 'RUNTIME_UNSUPPORTED');
+    const parts = [...hydration.submodules, ...hydration.lfs];
+    const stale = parts.find((entry) => entry.error?.code === 'STALE_BINDING');
+    if (stale?.error) return { state: 'conflicted', error: stale.error, hydration };
+    const unsupported = parts.find((entry) => entry.error?.code === 'RUNTIME_UNSUPPORTED');
     return { state: 'failed', error: unsupported?.error ?? publicError('TRANSPORT_FAILED', 'Checkout hydration failed'), hydration };
   };
 
@@ -2781,8 +2784,8 @@ export function createNetworkOperations({
           operation: 'contributor-fetch',
           remote: {
             name: source.requestedRemoteName, endpoint: {
-              displayUrl: redactGitText(source.endpoint),
-              fingerprint: contentDigest(source.endpoint),
+              displayUrl: redactRemoteUrl(source.endpoint),
+              fingerprint: fingerprintRemoteUrl(source.endpoint),
             }
           },
           sourceRef: source.headRef,

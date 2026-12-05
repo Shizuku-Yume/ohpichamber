@@ -2,7 +2,7 @@ import { isBoolean, isPlainObject, isString } from '../shared/guards.js';
 import { z } from 'zod';
 import {
   HostGitCompletedStepSchema, HostGitHydrationSchema, HostGitNetworkErrorCodeSchema,
-  HostGitNetworkOperationSnapshotSchema, HostGitNetworkOperationStateErrorSchemas,
+  HostGitNetworkOperationSnapshotSchema, HOST_GIT_NETWORK_OPERATION_STATE_ERROR_CODES,
   HostGitNetworkOperationStateSchema, HostGitOperationIdSchema,
   HostGitOperationTargetSchema, HostGitOperationTransportSchema, HostGitRuntimeIdentitySchema,
   HostGitSyncStepResultsSchema,
@@ -269,13 +269,7 @@ const foreignSnapshotSubstituted = (value: JsonObject, stateErrorCodes: Readonly
   if (!fitting || !isString(substitution.error.code) || fitting.includes(substitution.error.code)) return substitution;
   return { ...substitution, error: { ...substitution.error, code: fitting[0] } };
 };
-const stateErrorCodes: Readonly<Partial<Record<string, readonly string[]>>> = Object.fromEntries(
-  Object.entries(HostGitNetworkOperationStateErrorSchemas).map(([state, errorSchema]) => [
-    state,
-    // SAFETY: every state error schema is a strict object whose code member is a zod enum, so its options are the literal code list.
-    (errorSchema.def['shape']['code'] as z.ZodEnum).options as readonly string[],
-  ]),
-);
+const stateErrorCodes: Readonly<Partial<Record<string, readonly string[]>>> = HOST_GIT_NETWORK_OPERATION_STATE_ERROR_CODES;
 const errorMessagesExact = (value: JsonValue | undefined): boolean => {
   if (Array.isArray(value)) return value.every(errorMessagesExact);
   if (!isPlainObject(value)) return true;

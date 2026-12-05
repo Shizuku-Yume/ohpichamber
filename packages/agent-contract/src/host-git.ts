@@ -6,7 +6,7 @@ const HOST_GIT_FINGERPRINT_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const HOST_GIT_SSH_FINGERPRINT_PATTERN = /^SHA256:[A-Za-z0-9+/]{43}=?$/;
 export const HOST_GIT_NETWORK_ERROR_MESSAGE_MAX_CHARS = 8192;
 
-const boundedString = (max: number) => z.string().trim().min(1).max(max);
+const boundedString = (max: number) => z.string().min(1).max(max).refine((value) => value.trim() === value);
 
 export const HostGitOperationIdSchema = z.string().regex(HOST_GIT_OPERATION_ID_PATTERN);
 export type HostGitOperationId = z.infer<typeof HostGitOperationIdSchema>;
@@ -322,15 +322,28 @@ export const HostGitNetworkErrorSchema = z.strictObject({
 });
 export type HostGitNetworkError = z.infer<typeof HostGitNetworkErrorSchema>;
 
-export const HostGitNetworkOperationFailureErrorSchema = hostGitNetworkErrorSchema([
+export const HOST_GIT_NETWORK_OPERATION_FAILURE_ERROR_CODES = Object.freeze([
   'INVALID_REQUEST', 'AUTHENTICATION_REQUIRED', 'AUTHENTICATION_FAILED', 'TRANSPORT_FAILED',
   'RUNTIME_UNSUPPORTED', 'GIT_LFS_CLIENT_MISSING', 'CHECKOUT_TOO_LARGE', 'UNKNOWN',
-]);
-export const HostGitNetworkOperationCancelledErrorSchema = hostGitNetworkErrorSchema(['CANCELLED', 'TIMEOUT']);
-export const HostGitNetworkOperationOutcomeUnknownErrorSchema = hostGitNetworkErrorSchema(['OUTCOME_UNKNOWN']);
-export const HostGitNetworkOperationConflictedErrorSchema = hostGitNetworkErrorSchema([
+] as const);
+export const HOST_GIT_NETWORK_OPERATION_CANCELLED_ERROR_CODES = Object.freeze(['CANCELLED', 'TIMEOUT'] as const);
+export const HOST_GIT_NETWORK_OPERATION_OUTCOME_UNKNOWN_ERROR_CODES = Object.freeze(['OUTCOME_UNKNOWN'] as const);
+export const HOST_GIT_NETWORK_OPERATION_CONFLICTED_ERROR_CODES = Object.freeze([
   'STALE_REPOSITORY', 'STALE_BINDING', 'STALE_CONFIG', 'REMOTE_CHANGED', 'CONFLICT',
-]);
+] as const);
+
+export const HOST_GIT_NETWORK_OPERATION_STATE_ERROR_CODES = Object.freeze({
+  partial: HOST_GIT_NETWORK_OPERATION_FAILURE_ERROR_CODES,
+  failed: HOST_GIT_NETWORK_OPERATION_FAILURE_ERROR_CODES,
+  cancelled: HOST_GIT_NETWORK_OPERATION_CANCELLED_ERROR_CODES,
+  'outcome-unknown': HOST_GIT_NETWORK_OPERATION_OUTCOME_UNKNOWN_ERROR_CODES,
+  conflicted: HOST_GIT_NETWORK_OPERATION_CONFLICTED_ERROR_CODES,
+});
+
+const HostGitNetworkOperationFailureErrorSchema = hostGitNetworkErrorSchema(HOST_GIT_NETWORK_OPERATION_FAILURE_ERROR_CODES);
+const HostGitNetworkOperationCancelledErrorSchema = hostGitNetworkErrorSchema(HOST_GIT_NETWORK_OPERATION_CANCELLED_ERROR_CODES);
+const HostGitNetworkOperationOutcomeUnknownErrorSchema = hostGitNetworkErrorSchema(HOST_GIT_NETWORK_OPERATION_OUTCOME_UNKNOWN_ERROR_CODES);
+const HostGitNetworkOperationConflictedErrorSchema = hostGitNetworkErrorSchema(HOST_GIT_NETWORK_OPERATION_CONFLICTED_ERROR_CODES);
 
 export const HostGitNetworkOperationStateErrorSchemas = Object.freeze({
   partial: HostGitNetworkOperationFailureErrorSchema,

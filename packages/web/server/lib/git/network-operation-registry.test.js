@@ -115,6 +115,23 @@ describe('Git network operation registry', () => {
       state, error: { code, message: state },
     });
   });
+  it('keeps a conflicted STALE_BINDING completion instead of rewriting it to failed/UNKNOWN', () => {
+    const registry = createNetworkOperationRegistry();
+    registry.register(plans('git_stale_binding'));
+    const completion = {
+      state: 'conflicted',
+      error: { code: 'STALE_BINDING', message: 'Source control binding changed' },
+      hydration: {
+        status: 'failed',
+        submodules: [],
+        lfs: [{ path: '.', status: 'failed', error: { code: 'STALE_BINDING', message: 'Source control binding changed' } }],
+      },
+    };
+    expect(registry.finish('git_stale_binding', completion)).toMatchObject({
+      state: 'conflicted', error: { code: 'STALE_BINDING' },
+    });
+  });
+
 
   it('requires complete ordered step results for terminal sync snapshots', () => {
     const registry = createNetworkOperationRegistry();

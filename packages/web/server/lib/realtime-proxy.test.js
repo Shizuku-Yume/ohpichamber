@@ -255,6 +255,47 @@ describe('realtime proxy', () => {
     }
   });
 
+  it('answers an upstream SSE failure with a fixed problem detail that leaks neither the URL nor credentials', async () => {
+    const planted = 'planted-token-qs07proxy';
+    const errors = [];
+    const originalError = console.error;
+    console.error = (...args) => { errors.push(args.map(String).join(' ')); };
+    const unreachableServer = http.createServer();
+    const unreachableOrigin = await listen(unreachableServer);
+    const port = new URL(unreachableOrigin).port;
+    servers.splice(servers.indexOf(unreachableServer), 1);
+    await closeServer(unreachableServer);
+    const apiBaseUrl = `http://user:${planted}@127.0.0.1:${port}`;
+    const { origin, runtime } = await startProxyServer({
+      runtimeConfig: {
+        apiBaseUrl,
+        requestHeaders: { 'X-Proxy-Auth': 'secret' },
+      },
+    });
+
+    try {
+      const target = `${apiBaseUrl}/api/global/event`;
+      const response = await fetch(buildRealtimeProxySseUrl(origin, target), {
+        headers: { Origin: 'ohpichamber-ui://app' },
+      });
+
+      expect(response.status).toBe(502);
+      expect(response.headers.get('content-type')).toMatch(/^application\/problem\+json/);
+      const body = await response.json();
+      expect(body).toMatchObject({ code: 'OPERATION_FAILED', status: 502, detail: 'The realtime proxy could not reach the runtime stream' });
+      expect(JSON.stringify(body)).not.toContain(planted);
+      expect(JSON.stringify(body)).not.toContain('user:');
+      expect(body.detail).not.toContain('127.0.0.1');
+    } finally {
+      runtime.stop();
+      console.error = originalError;
+    }
+
+    const logged = errors.join('\n');
+    expect(errors.length).toBeGreaterThan(0);
+    expect(logged).not.toContain(planted);
+  });
+
   it('proxies WebSocket upgrades using query params from the raw upgrade request URL', async () => {
     let upstreamRequest = null;
     const upstreamServer = http.createServer();

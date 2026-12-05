@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { HostProblemDetailsSchema, type HostProblemCode, type HostProblemDetails } from '@ohpichamber/agent-contract';
 import type { Request, Response } from './http-contracts.js';
+import { redactGitText } from '../git/redaction.js';
 
 export type HostProblemTitle = 'Host request failed' | 'Host operation failed';
 
@@ -64,7 +65,11 @@ export const controlErrorProblem = (res: Response, cause: unknown, fallback: str
   const typeErrorStatus = cause instanceof TypeError && options?.typeErrorStatus !== undefined ? options.typeErrorStatus : undefined;
   const status = typeErrorStatus ?? ranged ?? 500;
   const message = nonEmptyMessageSchema.safeParse(fields.message).data;
-  return problem(res, status, problemCodeForStatus(status), message ?? fallback, status >= 500 ? { title: 'Host operation failed' } : undefined);
+  if (status >= 500) {
+    console.error(fallback, redactGitText(cause));
+    return problem(res, status, problemCodeForStatus(status), fallback, { title: 'Host operation failed' });
+  }
+  return problem(res, status, problemCodeForStatus(status), message ?? fallback);
 };
 
 const pathSegmentSchema = z.union([z.string(), z.number().int()]);

@@ -46,7 +46,7 @@ jobs:
       - name: Lint
         run: bun run lint
       - name: Anti-slop ratchet and file size limit
-        run: node scripts/check-changed.mjs --ratchet-only --base origin/${{ github.base_ref }}
+        run: node scripts/check-changed.mjs --ratchet-only --base $(git merge-base HEAD origin/${{ github.base_ref }})
       - name: Changelog outputs match their sources
         run: bun run changelog:check
 

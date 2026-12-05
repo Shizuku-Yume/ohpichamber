@@ -356,7 +356,9 @@ describe('/api/tts/voices', () => {
       .send({ baseURL: upstream.baseURL });
 
     expect(response.status).toBe(502);
-    expect(response.body.code).toBe('rejected_key');
+    expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(response.body.detail).toBe('The voice list could not be read from the custom server');
+    expect(response.body.details?.reason).toBe('rejected_key');
     expect(response.body.voices).toBeUndefined();
   });
 
@@ -366,7 +368,8 @@ describe('/api/tts/voices', () => {
       .send({ baseURL: 'http://127.0.0.1:1/v1' });
 
     expect(response.status).toBe(502);
-    expect(response.body.code).toBe('unreachable');
+    expect(response.body.detail).toBe('The voice list could not be read from the custom server');
+    expect(response.body.details?.reason).toBe('unreachable');
   });
 
   it('refuses a voice list whose server does not match the selected provider endpoint', async () => {
@@ -467,7 +470,8 @@ describe('/api/tts/voices', () => {
       .send({ baseURL: 'http://127.0.0.1:9/v1' });
 
     expect(response.status).toBe(422);
-    expect(response.body.code).toBe('credential_unavailable');
+    expect(response.body.detail).toBe('The selected provider credential is unavailable');
+    expect(response.body.details?.reason).toBe('credential_unavailable');
   });
 
   it('refuses a voice list or speech request body larger than the credential-route budget', async () => {
@@ -503,7 +507,8 @@ describe('/api/tts/voices', () => {
       .send({ baseURL: upstream.baseURL });
 
     expect(response.status).toBe(502);
-    expect(response.body.code).toBe('upstream_error');
+    expect(response.body.detail).toBe('The voice list could not be read from the custom server');
+    expect(response.body.details?.reason).toBe('upstream_error');
     expect(JSON.stringify(response.body)).not.toContain('sk-voices');
   });
 });

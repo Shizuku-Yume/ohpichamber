@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { readHostProblem } from '@/lib/hostProblem';
 
 const OmpCommandStateSchema = z.looseObject({
   state: z.enum(['installed', 'outdated', 'absent', 'other-omp', 'foreign-file', 'path-missing']),
@@ -19,15 +20,8 @@ const requestOmpCommand = async (path: string, init?: RequestInit): Promise<OmpC
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) {
-    let serverCause: string | null = null;
-    try {
-      const body: unknown = await response.json();
-      const parsed = z.object({ error: z.string() }).safeParse(body);
-      if (parsed.success) serverCause = parsed.data.error;
-    } catch {
-      void 0;
-    }
-    throw serverCause === null ? new Error() : new Error(serverCause);
+    const problem = await readHostProblem(response);
+    throw problem === undefined ? new Error() : new Error(problem.detail);
   }
   const data: unknown = await response.json();
   return OmpCommandStateSchema.parse(data);

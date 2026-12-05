@@ -328,7 +328,8 @@ describe('Linear auth routes', () => {
     expect(JSON.stringify(list.body)).not.toContain('access-1');
 
     const missing = await request(app).get('/api/linear/issues/get').expect(400);
-    expect(missing.body.error).toBe('id is required');
+    expect(missing.body.code).toBe('INVALID_REQUEST');
+    expect(missing.body.detail).toBe('id is required');
 
     const got = await request(app).get('/api/linear/issues/get').query({ id: 'ENG-12' }).expect(200);
     expect(got.body.issue.identifier).toBe('ENG-12');
@@ -425,7 +426,8 @@ describe('Linear auth routes', () => {
 
     const app = createApp();
     const missingTeam = await request(app).get('/api/linear/issues/states').expect(400);
-    expect(missingTeam.body.error).toBe('teamId is required');
+    expect(missingTeam.body.code).toBe('INVALID_REQUEST');
+    expect(missingTeam.body.detail).toBe('teamId is required');
 
     const states = await request(app).get('/api/linear/issues/states').query({ teamId: 'team-eng' }).expect(200);
     expect(states.body.connected).toBe(true);
@@ -436,7 +438,8 @@ describe('Linear auth routes', () => {
     expect(JSON.stringify(states.body)).not.toContain('access-1');
 
     const missingBody = await request(app).post('/api/linear/issues/update').send({}).expect(400);
-    expect(missingBody.body.error).toBe('id and stateId are required');
+    expect(missingBody.body.code).toBe('INVALID_REQUEST');
+    expect(missingBody.body.detail).toBe('id and stateId are required');
 
     const updated = await request(app).post('/api/linear/issues/update').send({
       id: 'issue-uuid-1',
@@ -486,13 +489,17 @@ describe('Linear auth routes', () => {
 
     const app = createApp();
     const states = await request(app).get('/api/linear/issues/states').query({ teamId: 'missing-team' }).expect(400);
-    expect(states.body.error).toBe('Could not find referenced Team.');
+    expect(states.body.code).toBe('INVALID_REQUEST');
+    expect(states.body.detail).toBe('Could not find referenced Team.');
+    expect(states.body.details).toEqual({ reason: 'LINEAR_USER_ERROR' });
 
     const updated = await request(app).post('/api/linear/issues/update').send({
       id: 'issue-uuid-1',
       stateId: 'not-a-uuid',
     }).expect(400);
-    expect(updated.body.error).toBe('stateId must be a UUID.');
+    expect(updated.body.code).toBe('INVALID_REQUEST');
+    expect(updated.body.detail).toBe('stateId must be a UUID.');
+    expect(updated.body.details).toEqual({ reason: 'LINEAR_USER_ERROR' });
   });
 
   it('reports Linear sign-in unavailable, and refuses start, with no broker configured', async () => {
@@ -513,8 +520,9 @@ describe('Linear auth routes', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     const start = await request(app).post('/api/linear/auth/start').send({}).expect(400);
-    expect(start.body.code).toBe('LINEAR_BROKER_NOT_CONFIGURED');
-    expect(start.body.error).toContain('OHPICHAMBER_LINEAR_BROKER_URL');
+    expect(start.body.code).toBe('INVALID_REQUEST');
+    expect(start.body.details).toEqual({ reason: 'LINEAR_BROKER_NOT_CONFIGURED' });
+    expect(start.body.detail).toContain('OHPICHAMBER_LINEAR_BROKER_URL');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -642,7 +650,8 @@ describe('Linear auth routes', () => {
     const missing = await request(app).post('/api/linear/session-status').send({
       kind: 'started',
     }).expect(400);
-    expect(missing.body.error).toBe('kind and sessionId are required');
+    expect(missing.body.code).toBe('INVALID_REQUEST');
+    expect(missing.body.detail).toBe('kind and sessionId are required');
 
     const posted = await request(app).post('/api/linear/session-status').send({
       kind: 'started',
@@ -664,7 +673,8 @@ describe('Linear auth routes', () => {
     expect(initial.body).toEqual({ sessionComments: false });
 
     const invalid = await request(app).put('/api/linear/preferences').send({ sessionComments: 'yes' }).expect(400);
-    expect(invalid.body.error).toBe('sessionComments must be a boolean');
+    expect(invalid.body.code).toBe('INVALID_REQUEST');
+    expect(invalid.body.detail).toBe('sessionComments must be a boolean');
 
     const enabled = await request(app).put('/api/linear/preferences').send({ sessionComments: true }).expect(200);
     expect(enabled.body).toEqual({ sessionComments: true });

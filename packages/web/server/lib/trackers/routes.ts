@@ -1,8 +1,9 @@
 import express from 'express';
 
-import { renderOauthCallbackPage, requestOrigin } from '../guests/routes.js';
+import { renderOauthCallbackPage, requestOrigin } from '../guests/integration-auth-routes.js';
 import { hasErrorMessage, isPlainObject, isString } from '../shared/guards.js';
 import { TrackerRouteError } from './route-error.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 
 import type { Application, Request, RequestHandler } from '../shared/http-contracts.js';
 import type { TrackerRegistry, TrackerDescriptor, TrackerPeopleFilter, TrackerPriorityFilter, TrackerSessionStatusInput, TrackerSessionStatusKind } from './tracker-contract.js';
@@ -33,6 +34,7 @@ const bounded = <T>(value: T, max: number, name: string) => {
   return value;
 };
 const unsupported = () => new TrackerRouteError(404, 'UNSUPPORTED', 'This tracker does not support this action');
+
 
 const readString = <T>(value: T) => {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -74,7 +76,7 @@ export function registerTrackerRoutes(app: Application, { registry }: { registry
       try {
         const descriptor = registry.descriptor(req.params.provider);
         if (!descriptor) {
-          return res.status(404).json({ error: 'Unknown tracker', code: 'UNKNOWN_TRACKER' });
+          return problem(res, 404, 'NOT_FOUND', 'Unknown tracker', { details: { reason: 'UNKNOWN_TRACKER' } });
         }
         const tracker = await registry.implementation(descriptor.id);
         if (!tracker) throw new TypeError('Tracker implementation is missing');
@@ -82,13 +84,16 @@ export function registerTrackerRoutes(app: Application, { registry }: { registry
         return res.json(await run({ req, descriptor, tracker }));
       } catch (error) {
         if (error instanceof TrackerRouteError) {
-          return res.status(error.status).json({ error: error.message, code: error.code });
+          return problem(res, error.status, problemCodeForStatus(error.status), error.message || `Failed to ${action}`, {
+            title: error.status >= 500 ? 'Host operation failed' : 'Host request failed',
+            details: { reason: error.code },
+          });
         }
         if (isUserError(error)) {
-          return res.status(400).json({ error: error.message, code: 'INVALID' });
+          return problem(res, 400, 'INVALID_REQUEST', isString(error.message) && error.message ? error.message : 'The tracker refused the request', { details: { reason: 'INVALID' } });
         }
         console.error(`Failed to ${action} (tracker ${req.params.provider}):`, error);
-        return res.status(500).json({ error: (hasErrorMessage(error) ? error.message : undefined) || `Failed to ${action}` });
+        return problem(res, 500, 'OPERATION_FAILED', (hasErrorMessage(error) && isString(error.message) && error.message) || `Failed to ${action}`, { title: 'Host operation failed' });
       }
     };
   }
@@ -232,6 +237,6 @@ export function registerTrackerRoutes(app: Application, { registry }: { registry
 
 
   app.use('/api/tracker', (_req, res) => {
-    res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
+    problem(res, 404, 'NOT_FOUND', 'Not found');
   });
 }

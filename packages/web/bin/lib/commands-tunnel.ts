@@ -844,7 +844,7 @@ async function tunnelCommand(options: TunnelCommandOptions, subcommand: string |
           try {
             const { response, body } = await requestJson(entry.port, `/api/ohpichamber/tunnel/check?provider=${encodeURIComponent(provider)}`);
             if (!response.ok) {
-              results.push({ port: entry.port, error: body?.error || `check ${response.status}` });
+              results.push({ port: entry.port, error: body?.detail || `check ${response.status}` });
               continue;
             }
             results.push({ port: entry.port, result: body });
@@ -900,7 +900,7 @@ async function tunnelCommand(options: TunnelCommandOptions, subcommand: string |
           try {
             const { response, body } = await requestJson(entry.port, '/api/ohpichamber/tunnel/status');
             if (!response.ok) {
-              results.push({ port: entry.port, error: body?.error || `status ${response.status}` });
+              results.push({ port: entry.port, error: body?.detail || `status ${response.status}` });
               continue;
             }
             results.push({ port: entry.port, status: body });
@@ -1043,7 +1043,7 @@ async function tunnelCommand(options: TunnelCommandOptions, subcommand: string |
               const looksIncompatible = response.ok && (!isDoctorRecord(body) || !body.ok);
               const fallbackError = looksIncompatible
                 ? `port ${diagnosticsEntry.port}: doctor endpoint unavailable or incompatible (restart this CLI instance)`
-                : `port ${diagnosticsEntry.port}: ${body?.error || `doctor ${response.status}`}`;
+                : `port ${diagnosticsEntry.port}: ${body?.detail || `doctor ${response.status}`}`;
               failedPorts.push(fallbackError);
             } catch (error) {
               const message = error instanceof Error ? error.message : String(error);
@@ -1698,7 +1698,7 @@ async function tunnelCommand(options: TunnelCommandOptions, subcommand: string |
             body: JSON.stringify(tokenSyncPayload),
           });
           if (!presetResponse.ok || !presetBody?.ok) {
-            throw new Error(presetBody?.error || `Failed to sync tunnel profile token (${presetResponse.status})`);
+            throw new Error(presetBody?.detail || `Failed to sync tunnel profile token (${presetResponse.status})`);
           }
         }
 
@@ -1740,14 +1740,14 @@ async function tunnelCommand(options: TunnelCommandOptions, subcommand: string |
 
         if (!response.ok || !body?.ok) {
           spin?.error('Tunnel start failed');
-          if (body?.code === 'ui_password_required') {
+          if (body?.details?.reason === 'ui_password_required') {
             throw new Error(
               `OhPiChamber on port ${instance.port} runs without a UI password, which a public tunnel requires. `
               + `Stop it with \`ohpichamber stop -p ${instance.port}\`, then run tunnel start again: `
               + 'the instance it starts gets a UI password.'
             );
           }
-          const baseError = body?.error || `Tunnel start failed (${response.status})`;
+          const baseError = body?.detail || `Tunnel start failed (${response.status})`;
           const isCloudflareTimeout = /context deadline exceeded|Client\.Timeout exceeded while awaiting headers|failed to request quick Tunnel/i.test(baseError);
           const userError = isCloudflareTimeout
             ? `Cloudflare quick tunnel request timed out. ${baseError}`
@@ -1860,7 +1860,7 @@ async function tunnelCommand(options: TunnelCommandOptions, subcommand: string |
             });
             if (!response.ok) {
               tunnelStopSpin?.error(`Failed to stop tunnel on port ${entry.port}`);
-              results.push({ port: entry.port, error: body?.error || `stop ${response.status}` });
+              results.push({ port: entry.port, error: body?.detail || `stop ${response.status}` });
               continue;
             }
             tunnelStopSpin?.stop(`Stopped tunnel on port ${entry.port}`);

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { z } from 'zod';
+import { readHostError } from '@/lib/hostProblem';
 import { runtimeFetch, type RuntimeFetchOptions } from '@/lib/runtime-fetch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
@@ -21,7 +22,6 @@ export type AutoReviewRun = z.infer<typeof runSchema>;
 
 const snapshotSchema = z.object({ revision: z.number(), runs: z.array(runSchema) });
 const mutationSchema = z.object({ revision: z.number(), run: runSchema.nullable() });
-const errorBodySchema = z.object({ error: z.string() });
 
 export const autoReviewUpdatedEventSchema = z.object({
   type: z.literal('ohpichamber:auto-review.updated'),
@@ -50,10 +50,10 @@ type AutoReviewStartInput = {
 
 const requestJson = async <T,>(schema: z.ZodType<T>, path: string, init?: RuntimeFetchOptions): Promise<T> => {
   const response = await runtimeFetch(path, init);
-  const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(errorBodySchema.safeParse(body).data?.error ?? `Auto-review request failed (${response.status})`);
+    throw await readHostError(response);
   }
+  const body: unknown = await response.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new Error('Invalid auto-review response');
   return parsed.data;

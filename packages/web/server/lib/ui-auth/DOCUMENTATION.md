@@ -81,6 +81,10 @@ HTTP headers (`Host`, `x-forwarded-host`), query values, request bodies, persist
 
 A guest iframe can read its own URL token. Its `guest:<id>` scope therefore accepts only GET requests beneath that guest's package path, and rejects WebSocket upgrades and every other guest or system path. An absent scope remains null; an invalid scope remains undefined.
 
+## Error shape
+
+Authentication failures use the shared Host problem shape (`../shared/http-problem.ts`): `{ type, title, status, detail, code, retryable, details? }` with `application/problem+json`. Statuses and user-facing messages are unchanged. The 401 lock signals the UI lock screen branches on — `locked` and `clientAuthRequired` — travel in `details` (for example `details: { locked: true, clientAuthRequired: true }`); the rate-limit `retryAfter` seconds travel in `details.retryAfter` on the 429. Session-status payloads (`{ authenticated: false, locked: true }` and friends) are not error responses and keep their shape.
+
 ## Public exports (`ui-auth.ts`)
 - `readSessionTtlMs(raw, unitMs, fallbackMs)`: parses a positive session lifetime from an environment value, else the fallback. Defaults come from `OHPICHAMBER_UI_SESSION_TTL_HOURS` (12) and `OHPICHAMBER_UI_TRUSTED_SESSION_TTL_DAYS` (7, used when the user ticks "trust this device").
 - `createUiAuth({ password, cookieName, sessionTtlMs, trustedSessionTtlMs, readSettingsFromDiskMigrated, clientAuthController, requireClientAuth })`: creates UI auth controller with methods:

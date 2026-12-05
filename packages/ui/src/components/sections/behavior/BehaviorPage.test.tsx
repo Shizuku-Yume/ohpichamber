@@ -211,7 +211,14 @@ test('sidebar groups Global and Project entries, keeps Prompt & Personality acce
     const request = new Request(input instanceof Request ? input : new URL(input, window.location.href), init);
     const pathname = new URL(request.url).pathname;
     if (pathname === '/api/behavior/agents-md') {
-      return new Response(JSON.stringify({ error: 'Permission denied' }), { status: 500 });
+      return new Response(JSON.stringify({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+        title: 'Host operation failed',
+        status: 500,
+        detail: 'Permission denied',
+        code: 'OPERATION_FAILED',
+        retryable: true,
+      }), { status: 500 });
     }
     if (pathname === '/api/config/settings') {
       if (request.method === 'GET') return Response.json({});

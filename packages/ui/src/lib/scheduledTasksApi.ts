@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { runtimeFetch } from './runtime-fetch';
+import { readHostProblem, throwHostError } from './hostProblem';
 
 export type ScheduledTaskStatus = 'idle' | 'running' | 'success' | 'error' | 'queued' | 'sent' | 'skipped' | 'failed' | 'cancelled';
 
@@ -48,18 +49,6 @@ export type ScheduledTask = {
   };
 };
 
-const parseErrorMessage = async (response: Response, fallback: string) => {
-  try {
-    const parsed = await response.json();
-    if (parsed && typeof parsed.error === 'string' && parsed.error.trim().length > 0) {
-      return parsed.error;
-    }
-  } catch {
-    return fallback;
-  }
-  return fallback;
-};
-
 const ensureProjectID = (projectID: string): string => {
   const trimmed = typeof projectID === 'string' ? projectID.trim() : '';
   if (!trimmed) {
@@ -72,7 +61,7 @@ export const fetchScheduledTasks = async (projectID: string): Promise<ScheduledT
   const safeProjectID = ensureProjectID(projectID);
   const response = await runtimeFetch(`/api/projects/${encodeURIComponent(safeProjectID)}/scheduled-tasks`);
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, 'Failed to load scheduled tasks'));
+    await throwHostError(response);
   }
   const parsed = await response.json().catch(() => null);
   if (!parsed || !Array.isArray(parsed.tasks)) {
@@ -92,7 +81,7 @@ export const upsertScheduledTask = async (projectID: string, task: Partial<Sched
     body: JSON.stringify({ task }),
   });
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, 'Failed to save scheduled task'));
+    await throwHostError(response);
   }
   const parsed = await response.json().catch(() => null);
   if (!parsed || !Array.isArray(parsed.tasks)) {
@@ -121,7 +110,7 @@ export const fetchEligibleScheduledTaskTargets = async (
       signal,
     });
     if (!response.ok) {
-      throw new Error(await parseErrorMessage(response, 'Failed to resolve eligible targets'));
+      await throwHostError(response);
     }
     const parsed = eligibleTargetsResponseSchema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) throw new Error('Unexpected eligible targets response');
@@ -140,7 +129,7 @@ export const deleteScheduledTask = async (projectID: string, taskID: string): Pr
     },
   });
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, 'Failed to delete scheduled task'));
+    await throwHostError(response);
   }
   const parsed = await response.json().catch(() => null);
   if (!parsed || !Array.isArray(parsed.tasks)) {
@@ -162,7 +151,7 @@ export const setLoopScheduledTaskEnabled = async (projectID: string, taskID: str
     body: JSON.stringify({ enabled }),
   });
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, 'Failed to update loop task'));
+    await throwHostError(response);
   }
 };
 
@@ -172,7 +161,7 @@ export const deleteScheduledTaskLoopFile = async (projectID: string, taskID: str
     headers: { accept: 'application/json' },
   });
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, 'Failed to delete loop file'));
+    await throwHostError(response);
   }
 };
 
@@ -186,7 +175,7 @@ const RunNowResponseSchema = z.object({
   persistError: z.string().trim().min(1).optional().catch(undefined),
 });
 
-const BusyResponseSchema = z.object({ busy: z.enum(['running', 'queued']) });
+const BusyDetailsSchema = z.object({ busy: z.enum(['running', 'queued']) });
 
 export class ScheduledTaskBusyError extends Error {
   constructor(readonly busy: 'running' | 'queued', message: string) {
@@ -207,15 +196,17 @@ export const runScheduledTaskNow = async (
       accept: 'application/json',
     },
   });
-  if (response.status === 409) {
-    const body = await response.json().catch(() => null);
-    const busy = BusyResponseSchema.safeParse(body);
-    if (busy.success) throw new ScheduledTaskBusyError(busy.data.busy, 'Scheduled task is already running');
-    const refusal = z.object({ error: z.string().min(1) }).safeParse(body);
-    throw new Error(refusal.success ? refusal.data.error : 'Failed to run scheduled task');
-  }
   if (!response.ok) {
-    throw new Error(await parseErrorMessage(response, 'Failed to run scheduled task'));
+    if (response.status === 409) {
+      const problem = await readHostProblem(response);
+      if (problem) {
+        const busy = BusyDetailsSchema.safeParse(problem.details);
+        if (busy.success) throw new ScheduledTaskBusyError(busy.data.busy, 'Scheduled task is already running');
+        throw new Error(problem.detail);
+      }
+      throw new Error('Failed to run scheduled task');
+    }
+    await throwHostError(response);
   }
   const parsed = RunNowResponseSchema.safeParse(await response.json().catch(() => null));
   return parsed.success ? parsed.data : {};

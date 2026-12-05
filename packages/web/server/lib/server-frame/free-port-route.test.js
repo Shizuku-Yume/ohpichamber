@@ -34,7 +34,8 @@ describe('free-port route', () => {
     const { app } = createPasswordProtectedServer();
 
     const response = await request(app).get('/api/system/free-port').expect(401);
-    expect(response.body).toEqual({ error: 'UI authentication required', locked: true });
+    expect(response.body).toMatchObject({ code: 'UNAUTHORIZED', detail: 'UI authentication required', status: 401, details: { locked: true } });
+    expect(response.body.error).toBeUndefined();
   });
 
   it('answers a signed-in session with a free loopback port after one auth check', async () => {

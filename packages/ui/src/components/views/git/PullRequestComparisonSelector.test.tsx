@@ -77,7 +77,7 @@ const checkPullRequestSelection = async (mobile: boolean, tablet = false) => {
     expect(url.searchParams.get('accountId')).toBe(CONTEXT.accountId);
     requestCount += 1;
     const page = Number(url.searchParams.get('page') ?? '1');
-    if (page === 2 && failNextPage) return Response.json({ error: 'Next page failed' }, { status: 503 });
+    if (page === 2 && failNextPage) return Response.json({ type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', title: 'Host operation failed', status: 503, detail: 'Next page failed', code: 'SERVICE_UNAVAILABLE', retryable: true }, { status: 503 });
     if (url.searchParams.get('query') === 'missing') return Response.json({ items: [], page, hasMore: false } satisfies PageResult<ChangeRequest>);
     return Response.json({ items: ['upstream', 'fork'].map((owner, index) => pullRequest(owner, index)), page,
       hasMore: page !== 2 } satisfies PageResult<ChangeRequest>);

@@ -1,6 +1,7 @@
 
 import { z } from 'zod';
 import type { SourceControlIdentity } from '@ohpichamber/ui/lib/api/types';
+import { readHostError } from '@ohpichamber/ui/lib/hostProblem';
 import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import {
   sourceControlProviderListSchema,
@@ -98,17 +99,13 @@ export const BUILT_IN_SOURCE_CONTROL_PROVIDERS: readonly PublishedSourceControlP
 export const providerPath = (identity: SourceControlIdentity, path: string): string => `/api/source-control/${identity.provider}${path}`;
 
 const providersResponseSchema = z.object({ providers: z.array(z.unknown()) });
-const errorSchema = z.object({ error: z.string() });
 
 
 export const fetchSourceControlProviders = async (fetch: ProvidersFetch): Promise<SourceControlProviderDescriptor[]> => {
   const response = await fetch('/api/source-control/providers', { headers: { Accept: 'application/json' } });
   if (response.status === 404) return sourceControlProviderListSchema.parse(BUILT_IN_SOURCE_CONTROL_PROVIDERS);
+  if (!response.ok) throw await readHostError(response);
   const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    const failure = errorSchema.safeParse(payload);
-    throw new Error((failure.success && failure.data.error) || response.statusText || 'Failed to load source control providers');
-  }
   const listed = providersResponseSchema.parse(payload).providers;
   const descriptors = sourceControlProviderListSchema.parse(listed);
   if (listed.length > 0 && descriptors.length === 0) {

@@ -10,6 +10,7 @@ import { createCanonicalSessionState, retainSessions } from '../canonical-sessio
 import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 import type { Application, Response } from '../shared/http-contracts.js';
+import { controlErrorProblem } from '../shared/http-problem.js';
 import type { JsonValue } from '../shared/json-values.js';
 
 const FILE_NAME = 'auto-review.json';
@@ -189,6 +190,7 @@ const statusOf = (cause: Parameters<typeof controlErrorFields>[0]): number | nul
   const raw = fields?.statusCode ?? fields?.status;
   return isInteger(raw) ? raw : null;
 };
+
 
 const retryDelay = (failures: number): number =>
   Math.min(RETRY_BASE_DELAY_MS * 2 ** Math.max(failures - 1, 0), RETRY_MAX_DELAY_MS);
@@ -737,9 +739,7 @@ const json64 = express.json({ limit: '64kb' });
 
 export function registerAutoReviewRoutes(app: Application, runtime: AutoReviewRoutesRuntime): void {
   const respondError = (res: Response, cause: Parameters<typeof controlErrorFields>[0], fallback: string): void => {
-    const rawStatus = statusOf(cause);
-    const status = cause instanceof TypeError ? 400 : (rawStatus !== null ? rawStatus : 500);
-    res.status(status).json({ error: errorMessageOf(cause) ?? fallback });
+    controlErrorProblem(res, cause, fallback, { typeErrorStatus: 400 });
   };
 
   app.get('/api/auto-review', async (_req, res) => {

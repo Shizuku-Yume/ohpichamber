@@ -23,6 +23,7 @@ The `ohpichamber_workflow` tool is controlled by `agentWorkflowToolEnabled` (`Se
   - `GET /api/ohpichamber/workflows/:runId` (logs, script, args, result)
   - `GET /api/ohpichamber/workflows/:runId/agents/:key` (prompt, schema, result, error)
   - `POST /api/ohpichamber/workflows/:runId/{approve,decline,stop,resume}`
+  - Failures answer the Host problem shape (`application/problem+json`), keeping the runtime's status and message: 400 `INVALID_REQUEST`, 403 `FORBIDDEN`, 404 `NOT_FOUND`, 409 `CONFLICT`, 500 `OPERATION_FAILED`.
   - `DELETE /api/ohpichamber/workflows/:runId` (finished runs only — a running or waiting run is stopped or declined first; the agents' sessions stay). Cancels the throttled broadcast and emits `ohpichamber:workflow-run-removed`. The agent tool has no delete action: removing a run is the user's call.
 - `contracts.ts`: shared runtime and store boundary types.
 

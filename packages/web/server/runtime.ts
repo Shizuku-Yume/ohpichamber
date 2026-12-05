@@ -1489,7 +1489,7 @@ const ohPiChamberControlService = createOhPiChamberControlService({
  notifyUser: async (input) => {
   const settings = await readSettingsFromDiskMigrated().catch(() => null);
   if (settings?.agentNotifyToolEnabled !== true) {
-   return { status: 403, body: { error: 'The notify tool is turned off in OhPiChamber settings' } };
+   return { status: 403, problem: { detail: 'The notify tool is turned off in OhPiChamber settings' } };
   }
   return pluginNotificationEmitter.emit(input);
  },

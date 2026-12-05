@@ -7,6 +7,8 @@ import type { Application } from '../shared/http-contracts.js';
 import type { SessionProject } from '../projects/contracts.js';
 import type { createFsSearchRuntime as createSearchRuntime, FilesystemFile } from '../fs/search.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
+import { problem } from '../shared/http-problem.js';
+
 import { isString } from '../shared/object-guards.js';
 
 export interface ProjectIconImage {
@@ -287,14 +289,14 @@ export const registerProjectIconRoutes = (app: Application, dependencies: Projec
   app.get('/api/projects/:projectId/icon', async (req, res) => {
     const projectId = isString(req.params.projectId) ? req.params.projectId.trim() : '';
     if (!projectId) {
-      return res.status(400).json({ error: 'projectId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
     }
 
     try {
       const settings = await readSettingsFromDiskMigrated();
       const { project } = findProjectById(settings, projectId);
       if (!project) {
-        return res.status(404).json({ error: 'Project not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Project not found');
       }
 
       const metadataMime = normalizeProjectIconMime(project.iconImage?.mime);
@@ -341,40 +343,40 @@ export const registerProjectIconRoutes = (app: Application, dependencies: Projec
         } catch (error) {
           if (!hasErrorCode(error) || error.code !== 'ENOENT') {
             console.warn('Failed to read project icon:', error);
-            return res.status(500).json({ error: 'Failed to read project icon' });
+            return problem(res, 500, 'OPERATION_FAILED', 'Failed to read project icon', { title: 'Host operation failed' });
           }
         }
       }
 
-      return res.status(404).json({ error: 'Project icon not found' });
+      return problem(res, 404, 'NOT_FOUND', 'Project icon not found');
     } catch (error) {
       console.warn('Failed to load project icon:', error);
-      return res.status(500).json({ error: 'Failed to load project icon' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to load project icon', { title: 'Host operation failed' });
     }
   });
 
   app.put('/api/projects/:projectId/icon', async (req, res) => {
     const projectId = isString(req.params.projectId) ? req.params.projectId.trim() : '';
     if (!projectId) {
-      return res.status(400).json({ error: 'projectId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
     }
 
     const bodyResult = iconUploadBodySchema.safeParse(req.body);
     const parsed = parseProjectIconDataUrl(bodyResult.success ? bodyResult.data.dataUrl : undefined);
     if (!parsed.ok) {
-      return res.status(400).json({ error: parsed.error });
+      return problem(res, 400, 'INVALID_REQUEST', parsed.error);
     }
 
     try {
       const settings = await readSettingsFromDiskMigrated();
       const { projects, project } = findProjectById(settings, projectId);
       if (!project) {
-        return res.status(404).json({ error: 'Project not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Project not found');
       }
 
       const iconPath = projectIconPathForMime(projectId, parsed.mime);
       if (!iconPath) {
-        return res.status(400).json({ error: 'Unsupported icon format' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Unsupported icon format');
       }
 
       await fsPromises.mkdir(projectIconsDirPath, { recursive: true });
@@ -393,21 +395,21 @@ export const registerProjectIconRoutes = (app: Application, dependencies: Projec
       return res.json({ project: updatedProject, settings: updatedSettings });
     } catch (error) {
       console.warn('Failed to upload project icon:', error);
-      return res.status(500).json({ error: 'Failed to upload project icon' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to upload project icon', { title: 'Host operation failed' });
     }
   });
 
   app.delete('/api/projects/:projectId/icon', async (req, res) => {
     const projectId = isString(req.params.projectId) ? req.params.projectId.trim() : '';
     if (!projectId) {
-      return res.status(400).json({ error: 'projectId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
     }
 
     try {
       const settings = await readSettingsFromDiskMigrated();
       const { projects, project } = findProjectById(settings, projectId);
       if (!project) {
-        return res.status(404).json({ error: 'Project not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Project not found');
       }
 
       await removeProjectIconFiles(projectId);
@@ -423,21 +425,21 @@ export const registerProjectIconRoutes = (app: Application, dependencies: Projec
       return res.json({ project: updatedProject, settings: updatedSettings });
     } catch (error) {
       console.warn('Failed to remove project icon:', error);
-      return res.status(500).json({ error: 'Failed to remove project icon' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to remove project icon', { title: 'Host operation failed' });
     }
   });
 
   app.post('/api/projects/:projectId/icon/discover', async (req, res) => {
     const projectId = isString(req.params.projectId) ? req.params.projectId.trim() : '';
     if (!projectId) {
-      return res.status(400).json({ error: 'projectId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
     }
 
     try {
       const settings = await readSettingsFromDiskMigrated();
       const { project } = findProjectById(settings, projectId);
       if (!project) {
-        return res.status(404).json({ error: 'Project not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Project not found');
       }
 
       const bodyResult = iconDiscoverBodySchema.safeParse(req.body);
@@ -476,25 +478,25 @@ export const registerProjectIconRoutes = (app: Application, dependencies: Projec
       const ext = path.extname(selected.path).slice(1).toLowerCase();
       const mime = projectIconExtensionToMime[ext] || null;
       if (!mime) {
-        return res.status(415).json({ error: 'Unsupported favicon format' });
+        return problem(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported favicon format');
       }
 
       const bytes = await fsPromises.readFile(selected.path);
       if (bytes.length === 0) {
-        return res.status(400).json({ error: 'Discovered icon is empty' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Discovered icon is empty');
       }
       if (bytes.length > projectIconMaxBytes) {
-        return res.status(400).json({ error: 'Discovered icon exceeds size limit (5 MB)' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Discovered icon exceeds size limit (5 MB)');
       }
 
       const iconPath = projectIconPathForMime(projectId, mime);
       if (!iconPath) {
-        return res.status(415).json({ error: 'Unsupported favicon format' });
+        return problem(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Unsupported favicon format');
       }
 
       const { project: latest } = findProjectById(await readSettingsFromDiskMigrated(), projectId);
       if (!latest) {
-        return res.status(404).json({ error: 'Project not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Project not found');
       }
       if (latest.iconImage?.source === 'custom' && !force) {
         return res.json({
@@ -529,7 +531,7 @@ export const registerProjectIconRoutes = (app: Application, dependencies: Projec
       });
     } catch (error) {
       console.warn('Failed to discover project icon:', error);
-      return res.status(500).json({ error: 'Failed to discover project icon' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to discover project icon', { title: 'Host operation failed' });
     }
   });
 };

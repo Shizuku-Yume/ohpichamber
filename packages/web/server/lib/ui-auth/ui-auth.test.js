@@ -27,6 +27,14 @@ const createResponse = () => {
       statusCode = code;
       return this;
     },
+    header(name, value) {
+      if (value === undefined) return headers.get(String(name).toLowerCase());
+      headers.set(String(name).toLowerCase(), value);
+      return this;
+    },
+    type() {
+      return this;
+    },
     json(payload) {
       body = payload;
       return this;
@@ -224,9 +232,17 @@ describe('ui auth client credential seam', () => {
 
     const deniedReq = { method: 'GET', headers: {} };
     const deniedRes = createResponse();
-    await auth.requireAuth(deniedReq, deniedRes, () => {});
+    await auth.requireAuth(deniedReq, deniedRes, () => { });
     expect(deniedRes.statusCode).toBe(401);
-    expect(deniedRes.body).toEqual({ error: 'Client authentication required', locked: true, clientAuthRequired: true });
+    expect(deniedRes.body).toEqual({
+      type: 'urn:ohpichamber:problem:UNAUTHORIZED',
+      title: 'Host request failed',
+      status: 401,
+      detail: 'Client authentication required',
+      code: 'UNAUTHORIZED',
+      retryable: false,
+      details: { locked: true, clientAuthRequired: true },
+    });
   });
 
   it('reports authenticated client session status with bearer credentials', async () => {

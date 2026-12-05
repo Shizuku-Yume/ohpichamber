@@ -4,6 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import type { RequestHandler } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 
 import { DIRECTORY_UNREACHABLE, directoryReachability, directoryUnreachableError } from './index.js';
 
@@ -45,7 +46,9 @@ export const directoryGate: RequestHandler = async (req, res, next) => {
     for (const directory of new Set(named)) {
       if (!path.isAbsolute(directory)) continue;
       if (await directoryReachability.check(directory) !== 'unreachable') continue;
-      res.status(503).json({ error: directoryUnreachableError(directory).message, code: DIRECTORY_UNREACHABLE, directory });
+      problem(res, 503, 'SERVICE_UNAVAILABLE', directoryUnreachableError(directory).message, {
+        details: { reason: DIRECTORY_UNREACHABLE, directory },
+      });
       return;
     }
     next();

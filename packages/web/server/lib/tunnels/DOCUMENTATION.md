@@ -64,5 +64,7 @@ Serve accepts any port, but keeping one saved port valid in both modes ensures s
 ## Public exports (`routes.ts`)
 - `createTunnelRoutesRuntime(dependencies)`: returns `{ registerRoutes(app), startTunnelWithNormalizedRequest(request) }`.
 
+HTTP error responses use the shared Host problem shape (`../shared/http-problem.ts`): `{ type, title, status, detail, code, retryable, details? }` with `application/problem+json`. Statuses and user-facing messages are unchanged; machine codes the tunnel API previously returned as a top-level `code` (`ui_password_required`, `provider_unsupported`, `mode_unsupported`, `startup_failed`, service error codes) move to `details.reason`, and a Tailscale `approvalUrl` travels in `details.approvalUrl`. The tunnel-lock middleware 401 carries `details.locked: true` and `details.tunnelLocked: true`, which the UI lock screen reads.
+
 ## Public exports (`tunnel-wiring-runtime.ts`)
 - `createTunnelWiringRuntime(dependencies)`: returns `{ initialize(app, initialPort, hasUiPassword) }`.

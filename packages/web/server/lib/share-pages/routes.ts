@@ -1,7 +1,9 @@
 import express from 'express';
+import { z } from 'zod';
 
-import { asControlError } from '../ohpichamber-control/error.js';
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import type { Application, Request, RequestHandler } from '../shared/http-contracts.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 import type { createReceivedPagesRuntime } from './received-runtime.js';
 import type { createSharePagesRuntime } from './runtime.js';
 
@@ -13,23 +15,24 @@ interface PageBody {
   source?: unknown;
 }
 
-interface PageErrorBody {
-  error: string;
-  code?: unknown;
-}
-
 const isPageBody = (value: unknown): value is PageBody => value !== null && typeof value === 'object';
 
 const BASE = '/api/ohpichamber/sessions/:sessionId/share-pages/:callId';
+
+const machineCodeSchema = z.string().min(1);
 
 const handle = <Result>(fallback: string, work: (req: Request) => Promise<Result>): RequestHandler => async (req, res) => {
   try {
     return res.json(await work(req));
   } catch (error) {
-    const controlError = asControlError(error, fallback);
-    const body: PageErrorBody = { error: controlError.message };
-    if (controlError.code) body.code = controlError.code;
-    return res.status(controlError.statusCode).json(body);
+    const fields = controlErrorFields(error);
+    const message = error instanceof Error && error.message ? error.message : fallback;
+    const status = Number(fields?.statusCode) || Number(fields?.status) || 500;
+    const reason = machineCodeSchema.safeParse(fields?.code).data;
+    const options: Parameters<typeof problem>[4] = {};
+    if (status >= 500) options.title = 'Host operation failed';
+    if (reason !== undefined) options.details = { reason };
+    return problem(res, status, problemCodeForStatus(status), message, Object.keys(options).length > 0 ? options : undefined);
   }
 };
 

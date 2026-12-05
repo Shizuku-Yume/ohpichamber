@@ -1,4 +1,5 @@
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { problem } from '../shared/http-problem.js';
 
 export type ProviderReadBody = string | number | boolean | null | undefined | ProviderReadBody[] | { [key: string]: ProviderReadBody };
 
@@ -33,6 +34,8 @@ interface ProviderReadResponse {
   status: (code: number) => ProviderReadResponse;
   json: (body: ProviderReadBody) => ProviderReadResponse;
   on: (event: 'finish' | 'close', listener: () => void) => ProviderReadResponse;
+  header: (name: string, value: string) => ProviderReadResponse;
+  type: (contentType: string) => ProviderReadResponse;
 }
 
 interface ProviderRoute {
@@ -198,14 +201,20 @@ export function createProviderReadCache({
       const scope = searchParams.get('scope');
       if (scope === 'item' && route.tracker) {
         const item = refreshedWorkItem(searchParams);
-        if (!item) return res.status(400).json({ error: 'identifier is required to refresh one item' });
+        if (!item) {
+          // SAFETY: the middleware is only ever mounted through Express (`app.use(cache.middleware)`), so `res` is always a full Express Response; the narrow interface hides the rest.
+          return problem(res as Parameters<typeof problem>[0], 400, 'INVALID_REQUEST', 'identifier is required to refresh one item');
+        }
         clear(route.provider, (path, params, body) => trackerAnswerIsAbout(path, params, item, body));
         onItemRefresh(route.provider, item);
         return res.json({ ok: true });
       }
       if (scope === 'item') {
         const item = refreshedItem(searchParams);
-        if (!item) return res.status(400).json({ error: 'number is required to refresh one item' });
+        if (!item) {
+          // SAFETY: the middleware is only ever mounted through Express (`app.use(cache.middleware)`), so `res` is always a full Express Response; the narrow interface hides the rest.
+          return problem(res as Parameters<typeof problem>[0], 400, 'INVALID_REQUEST', 'number is required to refresh one item');
+        }
         clear(route.provider, (path, params) => answerIsAbout(path, params, item));
         onItemRefresh(route.provider, item);
         return res.json({ ok: true });

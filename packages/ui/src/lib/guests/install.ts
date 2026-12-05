@@ -1,6 +1,7 @@
 import type { GuestCapability } from 'ohpichamber-sdk';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
+import { readHostProblem } from '@/lib/hostProblem';
 import { z } from 'zod';
 
 import { parseInstallAnswerJson } from './parse.ts';
@@ -9,27 +10,29 @@ import type { GuestRequestFailure } from './request-failure.ts';
 import { removeDeviceGuestStorage } from './device-storage.ts';
 import { useGuestsStore } from './store.ts';
 
-const errorSchema = z.object({
-  error: z.enum([
-    'invalid-path',
-    'invalid-url',
-    'not-found',
-    'invalid-manifest',
-    'id-taken',
-    'already-installed',
-    'missing-build',
-    'host-too-old',
-    'bundled',
-    'reserved-id',
-    'clone-failed',
-    'clone-auth-failed',
-    'extract-failed',
-    'too-large',
-    'invalid-folders',
-  ]),
+const installErrorCodeSchema = z.enum([
+  'invalid-path',
+  'invalid-url',
+  'not-found',
+  'invalid-manifest',
+  'id-taken',
+  'already-installed',
+  'missing-build',
+  'host-too-old',
+  'bundled',
+  'reserved-id',
+  'clone-failed',
+  'clone-auth-failed',
+  'extract-failed',
+  'too-large',
+  'invalid-folders',
+]);
+
+const installErrorDetailsSchema = z.object({
+  reason: installErrorCodeSchema,
   required: z.string().trim().min(1).max(64).optional(),
   id: z.string().trim().min(1).max(128).optional(),
-  reason: z.string().trim().min(1).max(1000).optional(),
+  manifestReason: z.string().trim().min(1).max(1000).optional(),
 });
 
 export type InstallGuestErrorCode =
@@ -89,27 +92,28 @@ export const parseInstallInput = (raw: string): ParseInstallInputResult => {
 const readInstallError = async (
   response: Response,
 ): Promise<{ code: InstallGuestErrorCode; required?: string; id?: string; reason?: string }> => {
-  try {
-    const parsed = errorSchema.safeParse(JSON.parse(await response.text()));
-    if (!parsed.success) {
-      return { code: 'failed' };
-    }
-    if (parsed.data.error === 'host-too-old' && parsed.data.required && parsed.data.id) {
-      return { code: 'host-too-old', required: parsed.data.required, id: parsed.data.id };
-    }
-    if (parsed.data.error === 'host-too-old' && parsed.data.required) {
-      return { code: 'host-too-old', required: parsed.data.required };
-    }
-    if (parsed.data.id) {
-      return { code: parsed.data.error, id: parsed.data.id };
-    }
-    if (parsed.data.error === 'invalid-manifest' && parsed.data.reason) {
-      return { code: 'invalid-manifest', reason: parsed.data.reason };
-    }
-    return { code: parsed.data.error };
-  } catch {
+  const problem = await readHostProblem(response);
+  if (!problem) {
     return { code: 'failed' };
   }
+  const details = installErrorDetailsSchema.safeParse(problem.details);
+  if (!details.success) {
+    return { code: 'failed' };
+  }
+  const { reason: code, required, id, manifestReason } = details.data;
+  if (code === 'host-too-old' && required && id) {
+    return { code, required, id };
+  }
+  if (code === 'host-too-old' && required) {
+    return { code, required };
+  }
+  if (id) {
+    return { code, id };
+  }
+  if (code === 'invalid-manifest' && manifestReason) {
+    return { code, reason: manifestReason };
+  }
+  return { code };
 };
 
 type InstallGuestOptions = {

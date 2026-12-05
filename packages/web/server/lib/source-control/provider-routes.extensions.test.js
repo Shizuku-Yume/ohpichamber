@@ -66,7 +66,7 @@ describe('extension provider routes', () => {
   it('serve a mounted extension, fall through to the catch-all once unmounted, and list it with its marker', async () => {
     const { shell, get } = await start();
     const statusPath = '/api/source-control/ext-forge/auth/status?instance=https%3A%2F%2Fforge.example';
-    expect(await get(statusPath)).toMatchObject({ status: 404, body: { code: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } });
+    expect(await get(statusPath)).toMatchObject({ status: 404, body: { code: 'NOT_FOUND', details: { reason: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } } });
 
     shell.registerExtensionProvider({ descriptor, guest: { id: 'forge' } });
     expect(await get(statusPath)).toEqual({ status: 200, body: {
@@ -80,7 +80,7 @@ describe('extension provider routes', () => {
     expect(body.providers[1].extension).toEqual({ guestId: 'forge', name: 'Forge', version: '1.2.0' });
 
     shell.unregisterExtensionProvider('ext-forge');
-    expect(await get(statusPath)).toMatchObject({ status: 404, body: { code: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } });
+    expect(await get(statusPath)).toMatchObject({ status: 404, body: { code: 'NOT_FOUND', details: { reason: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } } });
     expect((await get('/api/source-control/providers')).body.providers.map((provider) => provider.id)).toEqual(['github']);
   });
 
@@ -88,6 +88,6 @@ describe('extension provider routes', () => {
     const { shell, get } = await start();
     shell.registerExtensionProvider({ descriptor, guest: { id: 'forge' } });
     expect((await get('/api/source-control/ext-forgery/auth/status')).status).toBe(404);
-    expect((await get('/api/source-control/ext-forge/nothing-here')).body.code).toBe('SOURCE_CONTROL_PROVIDER_UNAVAILABLE');
+    expect((await get('/api/source-control/ext-forge/nothing-here')).body.details?.reason).toBe('SOURCE_CONTROL_PROVIDER_UNAVAILABLE');
   });
 });

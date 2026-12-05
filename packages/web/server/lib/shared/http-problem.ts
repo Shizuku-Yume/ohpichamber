@@ -24,6 +24,49 @@ export const problem = (res: Response, status: number, code: HostProblemCode, de
   return res.status(status).type('application/problem+json').json(body);
 };
 
+export const operationFailedProblem = (res: Response, detail: string): Response => (
+  problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' })
+);
+
+export const reasonProblem = (res: Response, status: number, detail: string, reason: string): Response => (
+  problem(res, status, problemCodeForStatus(status), detail, { details: { reason } })
+);
+
+export const problemCodeForStatus = (status: number): HostProblemCode => {
+  if (status === 400) return 'INVALID_REQUEST';
+  if (status === 401) return 'UNAUTHORIZED';
+  if (status === 403) return 'FORBIDDEN';
+  if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'CONFLICT';
+  if (status === 413) return 'PAYLOAD_TOO_LARGE';
+  if (status === 415) return 'UNSUPPORTED_MEDIA_TYPE';
+  if (status === 422) return 'UNPROCESSABLE_CONTENT';
+  if (status === 503) return 'SERVICE_UNAVAILABLE';
+  if (status >= 500) return 'OPERATION_FAILED';
+  return 'INVALID_REQUEST';
+};
+const controlFieldsSchema = z.object({
+  statusCode: z.unknown().optional(),
+  status: z.unknown().optional(),
+  message: z.unknown().optional(),
+}).loose();
+const controlProblemStatusSchema = z.number().int().min(400).max(599);
+const nonEmptyMessageSchema = z.string().min(1);
+
+export interface ControlProblemOptions {
+  typeErrorStatus?: number;
+}
+
+export const controlErrorProblem = (res: Response, cause: unknown, fallback: string, options?: ControlProblemOptions): Response => {
+  const parsed = controlFieldsSchema.safeParse(cause);
+  const fields = parsed.success ? parsed.data : {};
+  const ranged = controlProblemStatusSchema.safeParse(fields.statusCode ?? fields.status).data;
+  const typeErrorStatus = cause instanceof TypeError && options?.typeErrorStatus !== undefined ? options.typeErrorStatus : undefined;
+  const status = typeErrorStatus ?? ranged ?? 500;
+  const message = nonEmptyMessageSchema.safeParse(fields.message).data;
+  return problem(res, status, problemCodeForStatus(status), message ?? fallback, status >= 500 ? { title: 'Host operation failed' } : undefined);
+};
+
 const pathSegmentSchema = z.union([z.string(), z.number().int()]);
 
 const invalidInputProblem = (res: Response, error: z.ZodError): Response => {

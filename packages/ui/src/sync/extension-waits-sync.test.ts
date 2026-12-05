@@ -39,6 +39,11 @@ const wait = (sessionID: string, extra: Partial<ExtensionWait> = {}): ExtensionW
 let fetchCalls = 0;
 let answer: () => Response | Promise<Response> = () => Response.json({ revision: 1, waits: [] });
 
+const busyProblem = (status: number) => Response.json(
+  { type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host operation failed', status, detail: 'busy', code: 'OPERATION_FAILED', retryable: status >= 500 },
+  { status },
+);
+
 const flushMicrotasks = async (turns = 40) => {
   for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
 };
@@ -116,7 +121,7 @@ describe('subscribeExtensionWaitsSync', () => {
   });
 
   test('persistent failure stops retrying after the bounded number of attempts', async () => {
-    answer = () => Response.json({ error: 'busy' }, { status: 500 });
+    answer = () => busyProblem(500);
     subscribe();
     await flushMicrotasks();
     await advance(500);
@@ -135,7 +140,7 @@ describe('subscribeExtensionWaitsSync', () => {
     expect(useExtensionWaitsStore.getState().status).toBe('ready');
     expect(useExtensionWaitsStore.getState().bySession.size).toBe(1);
 
-    answer = () => Response.json({ error: 'busy' }, { status: 503 });
+    answer = () => busyProblem(503);
     emitStreamReady('conn-2');
     await flushMicrotasks();
     await advance(500);
@@ -189,12 +194,12 @@ describe('subscribeExtensionWaitsSync', () => {
 
     globalThis.fetch = async (input, init) => {
       const request = new Request(input, init);
-      if (request.method === 'DELETE') return Response.json({ error: 'busy' }, { status: 500 });
+      if (request.method === 'DELETE') return busyProblem(500);
       fetchCalls += 1;
       return answer();
     };
     fetchCalls = 0;
-    await expect(stopExtensionWaits('ses_a')).rejects.toThrow('Stopping the extension waits failed');
+    await expect(stopExtensionWaits('ses_a')).rejects.toThrow('busy');
     await flushMicrotasks();
     expect(useExtensionWaitsStore.getState().bySession.has('ses_a')).toBe(true);
     expect(useExtensionWaitsStore.getState().status).toBe('ready');

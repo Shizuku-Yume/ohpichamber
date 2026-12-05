@@ -108,6 +108,19 @@ describe('OhPiChamber control service canonical consumers', () => {
     await expect(createHarness().control.execute('usage.read', {}, undefined, { contextSessionId: 'session-1' })).rejects.toMatchObject({ statusCode: 503 });
   });
 
+  it('carries the notification failure detail and status into the control error', async () => {
+    const { control } = createHarness({}, {
+      notifyUser: async () => ({ status: 429, problem: { detail: 'too many notifications' } }),
+    });
+    await expect(control.execute('notify.send', { body: 'tick' }, undefined, { contextSessionId: 'session-1' }))
+      .rejects.toMatchObject({ statusCode: 429, message: 'too many notifications' });
+    const disabled = createHarness({}, { notifyUser: async () => ({ status: 403, problem: { detail: 'The notify tool is turned off in OhPiChamber settings' } }) });
+    await expect(disabled.control.execute('notify.send', { body: 'tick' }, undefined, { contextSessionId: 'session-1' }))
+      .rejects.toMatchObject({ statusCode: 403, message: 'The notify tool is turned off in OhPiChamber settings' });
+    const delivered = createHarness({}, { notifyUser: async () => ({ status: 200, body: { delivered: true } }) });
+    expect(await delivered.control.execute('notify.send', { body: 'tick' }, undefined, { contextSessionId: 'session-1' })).toEqual({ delivered: true });
+  });
+
   it('tracks and marks done using Canonical eligibility and queued Host metadata patches', async () => {
     const patches = [];
     const { control, sessionService } = createHarness({}, {

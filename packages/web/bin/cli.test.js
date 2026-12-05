@@ -1083,7 +1083,7 @@ describe('CLI HTTP helpers', () => {
       const message = 'This task comes from /repo/.agents/loops/x.md; change that file instead';
       await expect(runSchedule(
         ['update', '--dir', '/repo', '--task', 'loop:x', '--prompt', 'p', '--json'],
-        () => ({ ...createMockJsonResponse({ error: message }, false), status: 400 }),
+        () => ({ ...createMockJsonResponse({ detail: message }, false), status: 400 }),
       )).rejects.toMatchObject({ message, exitCode: EXIT_CODE.USAGE_ERROR });
     });
   });
@@ -1110,7 +1110,7 @@ describe('CLI HTTP helpers', () => {
         return {
           ok: false,
           status: 401,
-          json: async () => ({ error: 'UI authentication required', locked: true }),
+          json: async () => ({ type: 'urn:ohpichamber:problem:UNAUTHORIZED', title: 'Host request failed', status: 401, detail: 'UI authentication required', code: 'UNAUTHORIZED', retryable: false, details: { locked: true } }),
         };
       };
 
@@ -1154,7 +1154,7 @@ describe('CLI HTTP helpers', () => {
         return {
           ok: false,
           status: 401,
-          json: async () => ({ error: 'UI authentication required', locked: true }),
+          json: async () => ({ type: 'urn:ohpichamber:problem:UNAUTHORIZED', title: 'Host request failed', status: 401, detail: 'UI authentication required', code: 'UNAUTHORIZED', retryable: false, details: { locked: true } }),
         };
       };
 
@@ -1187,7 +1187,7 @@ describe('CLI HTTP helpers', () => {
         return {
           ok: false,
           status: 401,
-          json: async () => ({ error: 'Client authentication required', locked: true }),
+          json: async () => ({ type: 'urn:ohpichamber:problem:UNAUTHORIZED', title: 'Host request failed', status: 401, detail: 'Client authentication required', code: 'UNAUTHORIZED', retryable: false, details: { locked: true, clientAuthRequired: true } }),
         };
       };
 
@@ -1892,7 +1892,7 @@ describe('schedule errors at the CLI entrypoint', () => {
     const server = createServer((req, res) => {
       requests.push(req.url);
       res.writeHead(400, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Scheduled target not found' }));
+      res.end(JSON.stringify({ detail: 'Scheduled target not found' }));
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     try {

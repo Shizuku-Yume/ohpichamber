@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import type { Application, Query, Request } from './shared/http-contracts.js';
 import type { RawData } from './shared/websocket-contracts.js';
 import { isString, isNonNullObject } from './shared/guards.js';
+import { problem } from './shared/http-problem.js';
 
 export interface DesktopRuntimeConfig {
   apiBaseUrl?: unknown;
@@ -150,7 +151,7 @@ export const buildRealtimeProxyWsUrl = (localOrigin: string, targetUrl: string) 
 
 export const attachRealtimeProxy = ({ app, server, getDesktopRuntimeConfig, getUiAuthController, isRequestOriginAllowed }: RealtimeProxyOptions) => {
   if (!app || !server || !getDesktopRuntimeConfig) {
-    return { stop: () => {} };
+    return { stop: () => { } };
   }
 
   const originAllowed = async (req: IncomingMessage) => {
@@ -165,23 +166,23 @@ export const attachRealtimeProxy = ({ app, server, getDesktopRuntimeConfig, getU
   const ensureAuthenticated = async (req: IncomingMessage, res: SessionResponse | null) => {
     const controller = getUiAuthController ? getUiAuthController() : null;
     if (!controller?.ensureSessionToken) return false;
-    const response = res || { setHeader: () => {} };
+    const response = res || { setHeader: () => { } };
     const token = await controller.ensureSessionToken(req, response);
     return Boolean(token);
   };
 
   app.get(PROXY_SSE_PATH, async (req, res) => {
     if (!await ensureAuthenticated(req, res)) {
-      res.status(401).json({ error: 'UI authentication required' });
+      problem(res, 401, 'UNAUTHORIZED', 'UI authentication required');
       return;
     }
     if (!await originAllowed(req)) {
-      res.status(403).json({ error: 'Realtime proxy origin is not allowed' });
+      problem(res, 403, 'FORBIDDEN', 'Realtime proxy origin is not allowed');
       return;
     }
     const resolved = resolveProxyTarget(req, getDesktopRuntimeConfig, 'sse');
     if (!resolved) {
-      res.status(404).json({ error: 'Realtime proxy is unavailable' });
+      problem(res, 404, 'NOT_FOUND', 'Realtime proxy is unavailable');
       return;
     }
 
@@ -209,7 +210,7 @@ export const attachRealtimeProxy = ({ app, server, getDesktopRuntimeConfig, getU
       res.end();
     } catch (error) {
       if (!abort.signal.aborted && !res.headersSent) {
-        res.status(502).json({ error: error instanceof Error ? error.message : 'Realtime proxy failed' });
+        problem(res, 502, 'OPERATION_FAILED', error instanceof Error && error.message.trim() ? error.message : 'Realtime proxy failed', { title: 'Host operation failed' });
       } else if (!res.destroyed) {
         res.end();
       }

@@ -62,12 +62,12 @@ describe('OhPiChamber project directory route', () => {
   });
 
   it.each([
-    [{ message: 'Plain error' }, 'Plain error'],
-    [Object.create({ message: 'Inherited error' }), 'Inherited error'],
-    ['error', 'Failed to update working directory'],
+    [{ message: 'Plain error' }, 'object'],
+    [Object.create({ message: 'Inherited error' }), 'object'],
+    ['error', 'fallback'],
     [null, "Cannot read properties of null (reading 'message')"],
     [undefined, "Cannot read properties of undefined (reading 'message')"],
-  ])('preserves thrown message handling for %j', async (cause, expected) => {
+  ])('keeps exception text out of the 500 body for %j', async (cause, expected) => {
     const { app } = createApp({
       persistSettings: async () => { throw cause; },
     });
@@ -76,7 +76,16 @@ describe('OhPiChamber project directory route', () => {
     try {
       const response = await request(app).post('/api/ohpichamber/directory')
         .send({ path: '/projects/new' }).expect(500);
-      expect(response.body).toEqual({ error: expected });
+      if (expected === 'object' || expected === 'fallback') {
+        expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+        expect(response.body.code).toBe('OPERATION_FAILED');
+        expect(response.body.detail).toBe('Failed to update working directory');
+        expect(response.body.detail).not.toContain('Plain error');
+        expect(response.body.detail).not.toContain('Inherited error');
+        expect(response.body.error).toBeUndefined();
+      } else {
+        expect(response.body).toEqual({ error: expected });
+      }
     } finally {
       log.mockRestore();
     }
@@ -118,7 +127,10 @@ describe('OhPiChamber project directory route', () => {
       .post('/api/ohpichamber/directory')
       .send({ path: '/projects/missing' })
       .expect(400);
-    expect(response.body).toEqual({ error: 'Directory not found' });
+    expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(response.body.code).toBe('INVALID_REQUEST');
+    expect(response.body.detail).toBe('Directory not found');
+    expect(response.body.error).toBeUndefined();
     expect(dependencies.persistSettings).not.toHaveBeenCalled();
   });
 
@@ -132,7 +144,11 @@ describe('OhPiChamber project directory route', () => {
         .post('/api/ohpichamber/directory')
         .send({ path: '/projects/new', create: true })
         .expect(500);
-      expect(response.body).toEqual({ error: 'Settings write failed' });
+      expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(response.body.code).toBe('OPERATION_FAILED');
+      expect(response.body.detail).toBe('Failed to update working directory');
+      expect(response.body.detail).not.toContain('Settings write failed');
+      expect(response.body.error).toBeUndefined();
       expect(dependencies.fsPromises.mkdir).toHaveBeenCalledOnce();
     } finally {
       log.mockRestore();

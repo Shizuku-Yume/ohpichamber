@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { hostProblemMessage } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import type { ReadingPlayback } from '@/lib/voice/readingAudioFocus';
 
@@ -167,8 +168,7 @@ export function useLocalTTS(): UseLocalTTSReturn {
                 signal: session.abort.signal,
             });
             if (!response.ok) {
-                const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-                throw new Error(errorData.error || `HTTP ${response.status}`);
+                throw new Error(await hostProblemMessage(response));
             }
             return (await response.blob()).arrayBuffer();
         };
@@ -211,7 +211,7 @@ export function useLocalTTS(): UseLocalTTSReturn {
                 }
                 if (i + 1 < chunks.length) {
                     nextFetch = fetchChunk(chunks[i + 1]);
-                    void nextFetch.catch(() => {});
+                    void nextFetch.catch(() => { });
                 }
                 await playBuffer(buffer);
                 if (session.cancelled) {

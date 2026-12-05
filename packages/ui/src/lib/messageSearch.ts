@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { throwHostError } from '@/lib/hostProblem';
 import type { MatchSegment } from '@/lib/search/matchSegments';
 import type { OmniLifecycle } from '@/lib/search/omniQuery';
 
@@ -85,7 +86,7 @@ export const searchMessages = async (request: MessageSearchRequest): Promise<Mes
   if (request.lifecycle) params.set('lifecycle', request.lifecycle);
   const response = await runtimeFetch(`/api/ohpichamber/message-search?${params.toString()}`, { signal: request.signal });
   if (response.status === 503 || response.status === 404) return { status: 'unavailable' };
-  if (!response.ok) throw new Error(`Message search failed (${response.status})`);
+  if (!response.ok) await throwHostError(response);
   const parsed = responseSchema.safeParse(await response.json());
   if (!parsed.success) throw new Error('Message search answered in an unknown shape');
   return parsed.data;
@@ -100,7 +101,7 @@ export const searchConversations = async (request: ConversationSearchRequest): P
   if (request.before) params.set('before', request.before);
   const response = await runtimeFetch(`/api/ohpichamber/message-search/sessions?${params}`, { signal: request.signal });
   if (response.status === 503 || response.status === 404) return { status: 'unavailable' };
-  if (!response.ok) throw new Error(`Conversation search failed (${response.status})`);
+  if (!response.ok) await throwHostError(response);
   const parsed = conversationResponseSchema.safeParse(await response.json());
   if (!parsed.success) throw new Error('Conversation search answered in an unknown shape');
   return parsed.data;
@@ -115,7 +116,7 @@ const statusSchema = z.object({
 export type MessageSearchServerStatus = z.infer<typeof statusSchema>;
 
 const parseStatus = async (response: Response): Promise<MessageSearchServerStatus> => {
-  if (!response.ok) throw new Error(`Message search status failed (${response.status})`);
+  if (!response.ok) await throwHostError(response);
   const parsed = statusSchema.safeParse(await response.json());
   if (!parsed.success) throw new Error('Message search status answered in an unknown shape');
   return parsed.data;

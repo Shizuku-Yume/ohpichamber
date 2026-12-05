@@ -21,7 +21,14 @@ type ScopedView = {
   scopes: { global: MagicPromptScopeState; project: MagicPromptScopeState };
 };
 
-export type MagicPromptHttpResponse = { status: number; body: MagicPromptGlobalState | ScopedView | { error: string; code?: string } };
+export interface MagicPromptFailure {
+  status: number;
+  detail: string;
+  reason?: string;
+}
+export type MagicPromptHttpResponse =
+  | { status: number; body: MagicPromptGlobalState | ScopedView; failure?: undefined }
+  | { status: number; failure: MagicPromptFailure; body?: undefined };
 
 type ServiceDependencies = {
   path: PlatformPath;
@@ -98,10 +105,10 @@ const selectorOf = (request: MagicPromptRequest, mutation: boolean, pathModule: 
 
 const errorResponse = (error: Error | null, fallbackMessage: string): MagicPromptHttpResponse => {
   const message = error instanceof Error && error.message ? error.message : fallbackMessage;
-  if (error instanceof SelectorError) return { status: error.status, body: { error: message, code: error.code } };
-  if (error instanceof MagicPromptValidationError) return { status: 400, body: { error: message, code: 'invalid_prompt' } };
-  if (error instanceof MagicPromptStorageError) return { status: 409, body: { error: message, code: error.code } };
-  return { status: 500, body: { error: message } };
+  if (error instanceof SelectorError) return { status: error.status, failure: { status: error.status, detail: message, reason: error.code } };
+  if (error instanceof MagicPromptValidationError) return { status: 400, failure: { status: 400, detail: message, reason: 'invalid_prompt' } };
+  if (error instanceof MagicPromptStorageError) return { status: 409, failure: { status: 409, detail: message, reason: error.code } };
+  return { status: 500, failure: { status: 500, detail: message } };
 };
 
 export const createMagicPromptService = ({ path, runtime, projectRuntime, listProjects, ownerOfDirectory }: ServiceDependencies) => {
@@ -180,7 +187,7 @@ export const createMagicPromptService = ({ path, runtime, projectRuntime, listPr
       }
     }
     if (request.method === 'PUT') {
-      if (text === null) return { status: 400, body: { error: 'text is required', code: 'invalid_prompt' } };
+      if (text === null) return { status: 400, failure: { status: 400, detail: 'text is required', reason: 'invalid_prompt' } };
       return mutate(request, 'Failed to save magic prompt', {
         global: () => runtime.setOverride(id, text),
         project: (project) => projectRuntime.setOverride(project, id, text),

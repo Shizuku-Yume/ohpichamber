@@ -8,6 +8,7 @@ import type { createManagedTunnelConfigRuntime } from './managed-config.js';
 import type { createSettingsNormalizationRuntime } from '../settings/settings-normalization-runtime.js';
 import type * as tunnelTypes from './types.js';
 import { isString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 
 type ManagedConfigRuntime = ReturnType<typeof createManagedTunnelConfigRuntime>;
 type SettingsNormalizationRuntime = ReturnType<typeof createSettingsNormalizationRuntime>;
@@ -401,10 +402,10 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
         return res.json(result);
       } catch (error) {
         if (error instanceof TunnelServiceError) {
-          return res.status(400).json({ ok: false, error: error.message, code: error.code });
+          return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: error.code } });
         }
         console.warn('Tunnel doctor failed:', error);
-        return res.status(500).json({ ok: false, error: 'Failed to run tunnel doctor' });
+        return problem(res, 500, 'OPERATION_FAILED', 'Failed to run tunnel doctor', { title: 'Host operation failed' });
       }
     };
     app.post('/api/ohpichamber/tunnel/doctor', handleTunnelDoctor);
@@ -504,7 +505,7 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
           },
         });
       } catch {
-        return res.status(500).json({ error: 'Failed to get tunnel status' });
+        return problem(res, 500, 'OPERATION_FAILED', 'Failed to get tunnel status', { title: 'Host operation failed' });
       }
     });
 
@@ -516,7 +517,7 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
         const managedRemoteTunnelToken = isString(req?.body?.managedRemoteTunnelToken) ? req.body.managedRemoteTunnelToken.trim() : '';
 
         if (!presetId || !presetName || !managedRemoteTunnelHostname || !managedRemoteTunnelToken) {
-          return res.status(400).json({ ok: false, error: 'presetId, presetName, managedRemoteTunnelHostname and managedRemoteTunnelToken are required' });
+          return problem(res, 400, 'INVALID_REQUEST', 'presetId, presetName, managedRemoteTunnelHostname and managedRemoteTunnelToken are required');
         }
 
         await upsertManagedRemoteTunnelToken({
@@ -529,20 +530,20 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
         const managedRemoteTunnelConfig = await readManagedRemoteTunnelConfigFromDisk();
         return res.json({ ok: true, managedRemoteTunnelTokenPresetIds: managedRemoteTunnelConfig.tunnels.map((entry) => entry.id) });
       } catch {
-        return res.status(500).json({ ok: false, error: 'Failed to save managed remote tunnel token' });
+        return problem(res, 500, 'OPERATION_FAILED', 'Failed to save managed remote tunnel token', { title: 'Host operation failed' });
       }
     });
 
     app.post<TunnelRouteBody>('/api/ohpichamber/tunnel/start', async (_req, res) => {
       if (!hasUiPassword) {
-        return res.status(403).json({ ok: false, code: 'ui_password_required', error: 'A UI password is required before starting a public tunnel. Restart OhPiChamber with --ui-password.' });
+        return problem(res, 403, 'FORBIDDEN', 'A UI password is required before starting a public tunnel. Restart OhPiChamber with --ui-password.', { details: { reason: 'ui_password_required' } });
       }
       try {
         const settings = await readSettingsFromDiskMigrated();
         if (isString(_req?.body?.provider) && _req.body.provider.trim().length > 0) {
           const rawProvider = _req.body.provider.trim().toLowerCase();
           if (!tunnelProviderRegistry.get(rawProvider)) {
-            return res.status(422).json({ ok: false, error: `Unsupported tunnel provider: ${rawProvider}`, code: 'provider_unsupported' });
+            return problem(res, 422, 'UNPROCESSABLE_CONTENT', `Unsupported tunnel provider: ${rawProvider}`, { details: { reason: 'provider_unsupported' } });
           }
         }
         const providerInput = _req?.body?.provider ?? settings?.tunnelProvider;
@@ -553,7 +554,7 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
           ? modeInput.trim().toLowerCase()
           : normalizeTunnelMode(undefined);
         if (isString(_req?.body?.mode) && _req.body.mode.trim().length > 0 && !isSupportedTunnelMode(mode)) {
-          return res.status(422).json({ ok: false, error: `Unsupported tunnel mode: ${mode}`, code: 'mode_unsupported' });
+          return problem(res, 422, 'UNPROCESSABLE_CONTENT', `Unsupported tunnel mode: ${mode}`, { details: { reason: 'mode_unsupported' } });
         }
         const selectedPresetId = isString(_req?.body?.managedRemoteTunnelPresetId) ? _req.body.managedRemoteTunnelPresetId.trim() : '';
         const selectedPresetName = isString(_req?.body?.managedRemoteTunnelPresetName) ? _req.body.managedRemoteTunnelPresetName.trim() : '';
@@ -674,14 +675,13 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
             : (error.code === 'validation_error' || error.code === 'provider_unsupported' || error.code === 'mode_unsupported'
               ? 422
               : 500);
-          return res.status(status).json({
-            ok: false,
-            error: error.message,
-            code: error.code,
-            approvalUrl: error.details?.approvalUrl,
+          const approvalUrl = error.details?.approvalUrl;
+          return problem(res, status, status === 400 ? 'INVALID_REQUEST' : status === 422 ? 'UNPROCESSABLE_CONTENT' : 'OPERATION_FAILED', error.message, {
+            title: status >= 500 ? 'Host operation failed' : 'Host request failed',
+            details: isString(approvalUrl) ? { reason: error.code, approvalUrl } : { reason: error.code },
           });
         }
-        return res.status(500).json({ ok: false, error: 'Failed to start tunnel', code: 'startup_failed' });
+        return problem(res, 500, 'OPERATION_FAILED', 'Failed to start tunnel', { title: 'Host operation failed', details: { reason: 'startup_failed' } });
       }
     });
 

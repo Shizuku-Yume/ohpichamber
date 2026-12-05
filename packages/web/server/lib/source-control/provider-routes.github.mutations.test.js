@@ -141,7 +141,7 @@ describe('canonical GitHub mutations', () => {
 
     const canonical = await request(app).post('/api/source-control/github/pr/create')
       .send({ ...context(account.accountId), title: 'Title' }).expect(501);
-    expect(canonical.body.code).toBe('SOURCE_CONTROL_MUTATIONS_UNAVAILABLE');
+    expect(canonical.body.details?.reason).toBe('SOURCE_CONTROL_MUTATIONS_UNAVAILABLE');
   });
 
   it.each([
@@ -161,9 +161,9 @@ describe('canonical GitHub mutations', () => {
     const response = await request(app).post('/api/source-control/github/pr/create').send({ title: 'private' });
 
     expect(response.status).toBe(validationError.status);
-    expect(response.body.code).toBe(validationError.code);
-    expect(response.body.error).toBe(validationError.message);
-    if (validationError.current) expect(response.body.current).toEqual(validationError.current);
+    expect(response.body.details?.reason).toBe(validationError.code);
+    expect(response.body.detail).toBe(validationError.message);
+    if (validationError.current) expect(response.body.details?.current).toEqual(validationError.current);
     expect(resolveRepo).not.toHaveBeenCalled();
     expect(resolveNetwork).not.toHaveBeenCalled();
   });
@@ -180,7 +180,7 @@ describe('canonical GitHub mutations', () => {
     const payload = context(account.accountId, { target: { project: { owner: 'other', name: 'app' }, head: 'feature', base: 'main' } });
 
     const response = await request(app).post('/api/source-control/github/pr/create').send({ ...payload, title: 'Title' }).expect(409);
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
     expect(fetch).not.toHaveBeenCalled();
     expect(resolveNetwork).toHaveBeenCalledOnce();
   });
@@ -196,7 +196,7 @@ describe('canonical GitHub mutations', () => {
 
     const response = await request(app).post('/api/source-control/github/pr/create')
       .send({ ...context(account.accountId), title: 'Title' }).expect(500);
-    expect(response.body.code).toBe('MALFORMED_PROVIDER_RESPONSE');
+    expect(response.body.details?.reason).toBe('MALFORMED_PROVIDER_RESPONSE');
     expect(resolveNetwork).toHaveBeenCalledOnce();
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -312,7 +312,7 @@ describe('canonical GitHub mutations', () => {
 
     const conflict = await request(app).post('/api/source-control/github/pr/create')
       .send({ ...payload, title: 'Changed' }).expect(409);
-    expect(conflict.body.code).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
+    expect(conflict.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
     expect(creates()).toBe(1);
   });
 
@@ -326,7 +326,7 @@ describe('canonical GitHub mutations', () => {
     const payload = { ...context(account.accountId), title: 'Title' };
 
     const initial = await request(app).post('/api/source-control/github/pr/create').send(payload).expect(409);
-    expect(initial.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(initial.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(store.records.get('request-one')).toMatchObject({ state: 'outcome-unknown' });
 
     await request(app).post('/api/source-control/github/pr/create').send(payload).expect(409);
@@ -372,7 +372,7 @@ describe('canonical GitHub mutations', () => {
 
     const response = await request(app).post('/api/source-control/github/pr/create')
       .send({ ...context(account.accountId), title: 'Title' }).expect(status);
-    expect(status === 200 ? response.body.status : response.body.code).toBe(expected);
+    expect(status === 200 ? response.body.status : response.body.details?.reason).toBe(expected);
     expect(resolveRepo).not.toHaveBeenCalled();
     expect(resolveNetwork).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
@@ -396,7 +396,7 @@ describe('canonical GitHub mutations', () => {
 
     const response = await request(app).post('/api/source-control/github/pr/create')
       .send({ ...context(account.accountId), title: 'Title' }).expect(409);
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
     expect(resolveRepo).not.toHaveBeenCalled();
     expect(resolveNetwork).not.toHaveBeenCalled();
   });
@@ -669,7 +669,7 @@ describe('canonical GitHub mutations', () => {
     refuse = true;
     const refused = await request(app).post('/api/source-control/github/pr/merge')
       .send({ ...mergeBody(account.accountId), idempotencyKey: 'request-two' }).expect(409);
-    expect(refused.body).toEqual({ error: 'Head branch was modified. Review and try the merge again.', code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+    expect(refused.body).toMatchObject({ detail: 'Head branch was modified. Review and try the merge again.', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
   });
 
   it('answers with GitHub\'s reason when a background merge fails, and merges the classic way on a host without it', async () => {
@@ -690,7 +690,7 @@ describe('canonical GitHub mutations', () => {
     const { app } = makeApp();
 
     const failed = await request(app).post('/api/source-control/github/pr/merge').send(mergeBody(account.accountId)).expect(422);
-    expect(failed.body).toEqual({ error: 'Required status check "ci" is failing.', code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+    expect(failed.body).toMatchObject({ detail: 'Required status check "ci" is failing.', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
 
     asyncAvailable = false;
     paths.length = 0;
@@ -822,7 +822,7 @@ describe('canonical GitHub mutations', () => {
 
     const response = await request(app).post(`/api/source-control/github${route}`)
       .send({ ...body, expectedHeadSha: 'a'.repeat(40) }).expect(400);
-    expect(response.body.code).toBe('INVALID_SOURCE_CONTROL_MUTATION_CONTEXT');
+    expect(response.body.details?.reason).toBe('INVALID_SOURCE_CONTROL_MUTATION_CONTEXT');
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -843,7 +843,7 @@ describe('canonical GitHub mutations', () => {
       .send({ ...body, expectedHeadSha: headSha });
 
     expect(response.status).toBe(422);
-    expect(response.body.code).not.toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(response.body.details?.reason).not.toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(store.records.get('request-one').state).toBe('failed');
   });
 
@@ -861,7 +861,7 @@ describe('canonical GitHub mutations', () => {
     });
 
     const response = await request(app).post('/api/source-control/github/pr/rebase').send({ ...body, expectedHeadSha: headSha }).expect(409);
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_CHANGED');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_CHANGED');
     expect(requests.every((entry) => entry.method === 'GET')).toBe(true);
     expect(store.records.size).toBe(0);
   });
@@ -915,7 +915,7 @@ describe('canonical GitHub mutations', () => {
 
     const response = await request(app).post('/api/source-control/github/pr/rebase')
       .send({ ...body, expectedHeadSha }).expect(409);
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(fetch).toHaveBeenCalledOnce();
     expect(fetch.mock.calls.every(([, options]) => options.method === 'GET')).toBe(true);
   });
@@ -940,7 +940,7 @@ describe('canonical GitHub mutations', () => {
 
     const response = await request(app).post('/api/source-control/github/pr/create')
       .send({ ...context(account.accountId), title: 'Title' }).expect(status);
-    expect(status === 200 ? response.body.status : response.body.code).toBe(expected);
+    expect(status === 200 ? response.body.status : response.body.details?.reason).toBe(expected);
     if (status === 200) expect(response.body.target.number).toBe(7);
   });
 
@@ -1136,7 +1136,7 @@ describe('canonical GitHub mutations', () => {
         const response = await request(app).post('/api/source-control/github/discussions/comment/delete')
           .send({ ...context(account.accountId, { target: discussionTarget }), commentId: 'DC_one' }).expect(409);
 
-        expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+        expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
         expect(store.records.get('request-one').state).toBe('outcome-unknown');
         expect(graphqlWrites(requests)).toHaveLength(0);
       });
@@ -1151,14 +1151,14 @@ describe('canonical GitHub mutations', () => {
         const { app } = makeApp();
         const refusedIssue = await request(app).post('/api/source-control/github/issues/comment/update')
           .send({ ...context(account.accountId, { target: issueTarget }), commentId: '13', body: 'Edited text' }).expect(409);
-        expect(refusedIssue.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+        expect(refusedIssue.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
         expect(commentWrites(issueRequests)).toEqual([]);
 
         const pullRequests = recordRequests((entry) => (entry.path === '/repos/acme/app/pulls/7' ? jsonResponse(pullRequest()) : jsonResponse(elsewhere)));
         const { app: pullApp } = makeApp();
         const refusedPull = await request(pullApp).post('/api/source-control/github/pr/comment/delete')
           .send({ ...context(account.accountId, { target: pullTarget }), commentId: '13' }).expect(409);
-        expect(refusedPull.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+        expect(refusedPull.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
         expect(commentWrites(pullRequests)).toEqual([]);
 
         const discussionRequests = recordRequests((entry) => (entry.body.query.includes('discussion(number:')
@@ -1174,7 +1174,7 @@ describe('canonical GitHub mutations', () => {
         const { app: discussionApp } = makeApp();
         const refusedDiscussion = await request(discussionApp).post('/api/source-control/github/discussions/comment/delete')
           .send({ ...context(account.accountId, { target: discussionTarget }), commentId: 'DC_other' }).expect(409);
-        expect(refusedDiscussion.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+        expect(refusedDiscussion.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
         expect(graphqlWrites(discussionRequests)).toEqual([]);
       });
 
@@ -1192,8 +1192,8 @@ describe('canonical GitHub mutations', () => {
         const missing = await request(app).post(`/api/source-control/github${route}`)
           .send({ ...context(account.accountId, { target, idempotencyKey: 'request-two' }), body: 'Edited text' }).expect(400);
 
-        expect(empty.body).toEqual({ error: 'body is required', code: 'INVALID_SOURCE_CONTROL_MUTATION_CONTEXT' });
-        expect(missing.body).toEqual({ error: 'commentId is invalid', code: 'INVALID_SOURCE_CONTROL_MUTATION_CONTEXT' });
+        expect(empty.body).toMatchObject({ detail: 'body is required', details: { reason: 'INVALID_SOURCE_CONTROL_MUTATION_CONTEXT' } });
+        expect(missing.body).toMatchObject({ detail: 'commentId is invalid', details: { reason: 'INVALID_SOURCE_CONTROL_MUTATION_CONTEXT' } });
         expect(requests).toEqual([]);
       });
 
@@ -1211,7 +1211,7 @@ describe('canonical GitHub mutations', () => {
         const refused = await request(app).post('/api/source-control/github/issues/comment/update')
           .send({ ...context(account.accountId, { target: issueTarget }), commentId: '13', body: 'Edited text' }).expect(422);
 
-        expect(refused.body).toEqual({ error: 'Body is too long (maximum is 65536 characters)', code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+        expect(refused.body).toMatchObject({ detail: 'Body is too long (maximum is 65536 characters)', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
         expect(store.records.get('request-one')).toMatchObject({ state: 'failed', result: { failureStatus: 422 } });
       });
 
@@ -1436,7 +1436,7 @@ describe('canonical GitHub mutations', () => {
         node = pendingComment({ state: 'SUBMITTED' });
         const refused = await request(app).post('/api/source-control/github/pr/review/comment/delete')
           .send({ ...context(account.accountId, { target: pullTarget, idempotencyKey: 'request-three' }), commentId: 'PRRC_1' }).expect(409);
-        expect(refused.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+        expect(refused.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
         expect(writes(requests)).toHaveLength(2);
       });
 
@@ -1466,7 +1466,7 @@ describe('canonical GitHub mutations', () => {
 
         const refused = await request(app).post('/api/source-control/github/pr/review')
           .send({ ...context(account.accountId, { target: reviewed }), verdict: 'approve' }).expect(409);
-        expect(refused.body.error).toMatch(/older commit/);
+        expect(refused.body.detail).toMatch(/older commit/);
         expect(writes(requests)).toEqual([]);
 
         await request(app).post('/api/source-control/github/pr/review')
@@ -1486,7 +1486,7 @@ describe('canonical GitHub mutations', () => {
         await request(app).post('/api/source-control/github/pr/review')
           .send({ ...context(account.accountId, { target: reviewed, idempotencyKey: 'request-two' }), verdict: 'comment', body: 'Note' }).expect(200);
 
-        expect(empty.body.error).toBe('A review with no comments needs text');
+        expect(empty.body.detail).toBe('A review with no comments needs text');
         expect(requests.filter((entry) => entry.path.endsWith('/reviews')).map((entry) => entry.body))
           .toEqual([{ commit_id: 'abc123', event: 'COMMENT', body: 'Note' }]);
       });
@@ -1507,7 +1507,7 @@ describe('canonical GitHub mutations', () => {
         pending = null;
         const none = await request(app).post('/api/source-control/github/pr/review/discard')
           .send(context(account.accountId, { target: pullTarget, idempotencyKey: 'request-two' })).expect(409);
-        expect(none.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+        expect(none.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
       });
     });
 
@@ -1519,7 +1519,7 @@ describe('canonical GitHub mutations', () => {
       const response = await request(app).post('/api/source-control/github/pr/review')
         .send({ ...context(account.accountId, { target: { ...pullTarget, headSha: 'abc123' } }), verdict: 'approve' }).expect(409);
 
-      expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_CHANGED');
+      expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_CHANGED');
       expect(requests.map((entry) => entry.method)).toEqual(['GET']);
     });
 
@@ -1572,7 +1572,7 @@ describe('canonical GitHub mutations', () => {
       const response = await request(app).post('/api/source-control/github/pr/thread/reply')
         .send({ ...context(account.accountId, { target: pullTarget }), threadId: 'PRRT_other', body: 'Fixed' }).expect(409);
 
-      expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+      expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
       expect(requests.some((entry) => entry.method === 'POST' && /mutation/.test(entry.body.query))).toBe(false);
     });
 
@@ -1635,7 +1635,7 @@ describe('canonical GitHub mutations', () => {
 
         expect(response.status).toBe(status);
         if (code === 'succeeded') expect(response.body).toMatchObject({ replayed: true, status: 'succeeded' });
-        else expect(response.body.code).toBe(code);
+        else expect(response.body.details?.reason).toBe(code);
         expect(fetch).toHaveBeenCalledOnce();
         expect(fetch.mock.calls[0][1].method).toBe('GET');
         expect(new URL(String(fetch.mock.calls[0][0])).pathname).toBe('/repos/acme/app/pulls/7/reviews/5');
@@ -1690,7 +1690,7 @@ describe('canonical GitHub mutations', () => {
         const { app } = makeApp();
         const response = await request(app).post('/api/source-control/github/discussions/comment')
           .send({ ...context(account.accountId, { target: discussionTarget }), body: 'Agreed', replyTo: 'DC_other' }).expect(409);
-        expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+        expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
         expect(graphqlWrites(elsewhere)).toEqual([]);
 
         const nested = graphqlRequests(() => ({}), { comment: commentNode(5, { replyTo: { id: 'DC_one' } }) });
@@ -1736,7 +1736,7 @@ describe('canonical GitHub mutations', () => {
           .send({ ...context(account.accountId, { target: discussionTarget, idempotencyKey: 'request-two' }), labels: ['idea', 'missing'] }).expect(422);
 
         expect(graphqlWrites(requests)).toEqual([{ id: 'D_five', labelIds: ['LA_idea'] }, { id: 'D_five', labelIds: ['LA_bug'] }]);
-        expect(refused.body).toEqual({ error: 'Label missing does not exist in this repository', code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+        expect(refused.body).toMatchObject({ detail: 'Label missing does not exist in this repository', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
       });
 
       it('leaves a label change unknown when the labels were added and the removal was refused', async () => {
@@ -1769,7 +1769,7 @@ describe('canonical GitHub mutations', () => {
       const response = await request(app).post('/api/source-control/github/pr/review')
         .send({ ...context(account.accountId, { target: { ...pullTarget, headSha: 'abc123' } }), verdict: 'approve' }).expect(422);
 
-      expect(response.body).toEqual({ error: 'Review Can not approve your own pull request', code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+      expect(response.body).toMatchObject({ detail: 'Review Can not approve your own pull request', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
       expect(store.records.get('request-one')).toMatchObject({ state: 'failed', result: { failureStatus: 422 } });
     });
 
@@ -1792,7 +1792,7 @@ describe('canonical GitHub mutations', () => {
         repositoryId: 'repo-one', bindingRevision: 3, primaryRemote: 'origin',
         project: { id: 'acme/app', owner: 'acme', name: 'app' }, number: 5,
       });
-      expect(refused.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+      expect(refused.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
       expect(requests.filter((entry) => entry.method === 'POST')).toEqual([
         { method: 'POST', path: '/repos/acme/app/issues/5/comments', body: { body: 'On it' } },
       ]);
@@ -1862,7 +1862,7 @@ describe('canonical GitHub mutations', () => {
 
         const response = await request(app).post('/api/source-control/github/issues/update')
           .send({ ...context(account.accountId, { target: issueTarget }), title: 'New title', body: 'New body' }).expect(409);
-        expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+        expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
         expect(store.records.get('request-one').state).toBe('outcome-unknown');
       });
 
@@ -1880,7 +1880,7 @@ describe('canonical GitHub mutations', () => {
 
         const response = await request(app).post('/api/source-control/github/discussions/update')
           .send({ ...context(account.accountId, { target: discussionTarget }), title: 'New title', body: 'New body' }).expect(409);
-        expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+        expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
         expect(store.records.get('request-one').state).toBe('outcome-unknown');
       });
 
@@ -1895,7 +1895,7 @@ describe('canonical GitHub mutations', () => {
 
         const refusedIssue = await request(app).post('/api/source-control/github/issues/update')
           .send({ ...context(account.accountId, { target: { project: issueTarget.project, number: 8 } }), title: 'New title' }).expect(409);
-        expect(refusedIssue.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+        expect(refusedIssue.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
         expect(mutationWrites(requests)).toEqual([]);
 
         const resolveNetwork = vi.fn(async () => [{ owner: 'acme', repo: 'app', url: 'https://github.com/acme/app', source: 'origin' }]);
@@ -1903,7 +1903,7 @@ describe('canonical GitHub mutations', () => {
         const { app: outsideApp } = makeApp({ resolveNetwork });
         const refusedDiscussion = await request(outsideApp).post('/api/source-control/github/discussions/update')
           .send({ ...context(account.accountId, { target: { project: { owner: 'other', name: 'app' }, number: 5 } }), title: 'New title' }).expect(409);
-        expect(refusedDiscussion.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
+        expect(refusedDiscussion.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_INVALID');
         expect(outside).toEqual([]);
       });
 
@@ -1914,7 +1914,7 @@ describe('canonical GitHub mutations', () => {
 
         const response = await request(app).post(`/api/source-control/github${route}`)
           .send({ ...context(account.accountId, { target: issueTarget }), title: '   ' }).expect(400);
-        expect(response.body).toEqual({ error: 'title is required', code: 'INVALID_SOURCE_CONTROL_MUTATION_CONTEXT' });
+        expect(response.body).toMatchObject({ detail: 'title is required', details: { reason: 'INVALID_SOURCE_CONTROL_MUTATION_CONTEXT' } });
         expect(requests).toEqual([]);
       });
 
@@ -1929,7 +1929,7 @@ describe('canonical GitHub mutations', () => {
 
         const refused = await request(app).post('/api/source-control/github/issues/update')
           .send({ ...context(account.accountId, { target: issueTarget }), title: 'New title' }).expect(422);
-        expect(refused.body).toEqual({ error: 'Title is too long', code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+        expect(refused.body).toMatchObject({ detail: 'Title is too long', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
         expect(store.records.get('request-one')).toMatchObject({ state: 'failed', result: { failureStatus: 422 } });
 
         recordRequests((entry) => (
@@ -1940,7 +1940,7 @@ describe('canonical GitHub mutations', () => {
         const { app: graphqlApp, store: graphqlStore } = makeApp();
         const refusedDiscussion = await request(graphqlApp).post('/api/source-control/github/discussions/update')
           .send({ ...context(account.accountId, { target: discussionTarget }), title: 'New title' }).expect(422);
-        expect(refusedDiscussion.body).toEqual({ error: 'Title is invalid', code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+        expect(refusedDiscussion.body).toMatchObject({ detail: 'Title is invalid', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
         expect(graphqlStore.records.get('request-one')).toMatchObject({ state: 'failed', result: { failureStatus: 422 } });
       });
 
@@ -2068,7 +2068,7 @@ describe('canonical GitHub mutations', () => {
 
       expect(closed.body.result).toEqual({ state: 'closed' });
       expect(reopened.body.result).toEqual({ state: 'open' });
-      expect(merged.body).toEqual({ error: 'state cannot be changed. The pull request has been merged.', code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+      expect(merged.body).toMatchObject({ detail: 'state cannot be changed. The pull request has been merged.', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
       expect(requests.filter((entry) => entry.method === 'PATCH')).toEqual([
         { method: 'PATCH', path: '/repos/acme/app/pulls/7', body: { state: 'closed' } },
         { method: 'PATCH', path: '/repos/acme/app/issues/5', body: { state: 'open' } },
@@ -2245,7 +2245,7 @@ describe('canonical GitHub mutations', () => {
       const response = await request(app).post('/api/source-control/github/issues/comment')
         .send({ ...context(account.accountId, { target: { project: pullTarget.project, number: 5 } }), body: 'On it' }).expect(409);
 
-      expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+      expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
       expect(fetch).not.toHaveBeenCalled();
     });
   });
@@ -2268,7 +2268,7 @@ describe('canonical GitHub mutations', () => {
     vi.setSystemTime(2_000);
     const response = await request(app).post('/api/source-control/github/pr/create')
       .send({ ...context(account.accountId), title: 'private title' }).expect(422);
-    expect(response.body).toEqual({ error: 'A pull request already exists for acme:feature.', code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+    expect(response.body).toMatchObject({ detail: 'A pull request already exists for acme:feature.', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
     expect(fetch).toHaveBeenCalledOnce();
     expect(store.records.get('request-one')).toMatchObject({ state: 'failed', result: { failureStatus: 422, failureCode: 'GITHUB_MUTATION_REJECTED' } });
     vi.setSystemTime(3_000);
@@ -2286,7 +2286,7 @@ describe('canonical GitHub mutations', () => {
       .send({ ...context(account.accountId, { target: { project: { owner: 'acme', name: 'app' }, number: 7 } }), method: 'squash' })
       .expect(403);
 
-    expect(response.body).toEqual({ error: restricted, code: 'SOURCE_CONTROL_MUTATION_REJECTED' });
+    expect(response.body).toMatchObject({ detail: restricted, details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
     expect(fetch).toHaveBeenCalledOnce();
     expect(store.records.size).toBe(0);
   });

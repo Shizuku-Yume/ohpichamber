@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { problem } from '../shared/http-problem.js';
 import { giftResetTypes, useZaiGiftReset } from './providers/zai-gift-reset.js';
 import { requireSelectedCredential, SELECTED_CREDENTIAL_UNAVAILABLE } from './providers/selected-credential.js';
 import {
@@ -84,7 +85,7 @@ export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = Extensio
       res.json({ extensions: listExtensionQuotaProviders(await listExtensionQuotaGuests()) });
     } catch (error) {
       console.warn('[quota] extension usage providers could not be listed:', error instanceof Error ? error.message : error);
-      return res.status(503).json({ error: 'Extension usage provider catalog unavailable' });
+      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Extension usage provider catalog unavailable');
     }
   });
 
@@ -102,7 +103,7 @@ export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = Extensio
       return res.json({ providers, nativeToLogical });
     } catch (error) {
       console.warn('[quota] provider catalog could not be listed:', error instanceof Error ? error.message : error);
-      return res.status(503).json({ error: 'Quota provider catalog unavailable' });
+      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Quota provider catalog unavailable');
     }
   });
 
@@ -115,11 +116,11 @@ export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = Extensio
         || !z.function().safeParse(requestExtensionService).success
         || !z.function().safeParse(readExtensionCredential).success
       ) {
-        return res.status(503).json({ error: 'Extension usage providers are unavailable on this server' });
+        return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Extension usage providers are unavailable on this server');
       }
       try {
         const guest = extensionQuotaGuest(await listExtensionQuotaGuests(), providerId);
-        if (!guest) return res.status(404).json({ error: 'Unsupported provider' });
+        if (!guest) return problem(res, 404, 'NOT_FOUND', 'Unsupported provider');
         const result = await readExtensionQuotaProvider({
           guest,
           readCredential: (nativeProviderId: string) => readExtensionCredential(req, guest, nativeProviderId),
@@ -127,7 +128,7 @@ export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = Extensio
         });
         return res.json(result);
       } catch {
-        return res.status(503).json({ error: 'Extension usage provider unavailable' });
+        return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Extension usage provider unavailable');
       }
     }
     try {
@@ -144,15 +145,15 @@ export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = Extensio
       }
       return res.json(await providers.fetchQuotaForProvider(providerId, { ...selection, resolveCredential, readNativeReports }));
     } catch {
-      return res.status(503).json({ error: 'Selected quota credential unavailable' });
+      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Selected quota credential unavailable');
     }
   });
 
   app.post('/api/quota/:providerId/gift-reset/use', express.json({ limit: '16kb' }), async (req, res) => {
     const providerId = req.params.providerId ?? '';
-    if (providerId !== 'zai-coding-plan') return res.status(404).json({ code: 'UNSUPPORTED_PROVIDER', error: 'Unsupported quota provider' });
+    if (providerId !== 'zai-coding-plan') return problem(res, 404, 'NOT_FOUND', 'Unsupported quota provider', { details: { reason: 'UNSUPPORTED_PROVIDER' } });
     const parsedBody = giftResetBodySchema.safeParse(req.body);
-    if (!parsedBody.success) return res.status(400).json({ code: 'INVALID_REQUEST', error: 'Invalid gift reset request' });
+    if (!parsedBody.success) return problem(res, 400, 'INVALID_REQUEST', 'Invalid gift reset request');
     const { recordId, resetType } = parsedBody.data;
     try {
       const selection = await resolveQuotaSelection(req, providerId);
@@ -160,7 +161,7 @@ export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = Extensio
       await useZaiGiftReset({ recordId, resetType, credential });
       return res.json({ success: true });
     } catch {
-      return res.status(502).json({ error: 'Failed to activate gift reset' });
+      return problem(res, 502, 'OPERATION_FAILED', 'Failed to activate gift reset', { title: 'Host operation failed' });
     }
   });
 }

@@ -7,6 +7,7 @@ import { sourceControlProviderDescriptors } from '../source-control/provider-des
 import type { BearerRequest, ClientInput, CreatedClient, RemoteClient } from '../client-auth/contracts.js';
 import type { PasskeyOptions } from './ui-passkeys.js';
 import { isString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 
 type AuthRequest = Pick<IncomingMessage, 'headers' | 'method' | 'url'> & Partial<Pick<Request, 'query' | 'originalUrl' | 'baseUrl' | 'path' | 'secure'>>;
 type CookieResponse = { setHeader: (name: string, value: string) => void } | null;
@@ -651,7 +652,7 @@ export const createUiAuth = ({
       if (clientAuth) {
         return next();
       }
-      return res.status(401).json({ error: 'Client authentication required', locked: true, clientAuthRequired: true });
+      return problem(res, 401, 'UNAUTHORIZED', 'Client authentication required', { details: { locked: true, clientAuthRequired: true } });
     };
 
     const requireSessionAuth: RequestHandler = async (req, res, next) => {
@@ -661,7 +662,7 @@ export const createUiAuth = ({
       if (req.method === 'OPTIONS') {
         return next();
       }
-      return res.status(401).json({ error: 'UI session authentication required', locked: true });
+      return problem(res, 401, 'UNAUTHORIZED', 'UI session authentication required', { details: { locked: true } });
     };
 
     const resolveAuthContext = async (
@@ -715,7 +716,7 @@ export const createUiAuth = ({
       handleSessionCreate: async (req: Request, res: Response) => {
         const body = readBody(req);
         if (requireClientAuth || body?.issueSessionToken !== true) {
-          return res.status(400).json({ error: 'UI password not configured' });
+          return problem(res, 400, 'INVALID_REQUEST', 'UI password not configured');
         }
         const sessionToken = await issueSession(req, res, { trustDevice: isTrustedDeviceRequest(body?.trustDevice) });
         res.setHeader('Cache-Control', 'no-store');
@@ -724,7 +725,7 @@ export const createUiAuth = ({
       handleUrlAuthToken: async (req: Request, res: Response) => {
         const scope = readRequestedUrlAuthScope(req);
         if (scope === undefined) {
-          return res.status(400).json({ error: 'Unknown URL token scope' });
+          return problem(res, 400, 'INVALID_REQUEST', 'Unknown URL token scope');
         }
         const clientAuth = await authenticateClientRequest(req, { allowUrlToken: false });
         if (clientAuth) {
@@ -732,7 +733,7 @@ export const createUiAuth = ({
           return res.json(issueUrlAuthTokenForSession(clientSessionToken(clientAuth), scope));
         }
         if (requireClientAuth) {
-          return res.status(401).json({ error: 'Client authentication required', locked: true, clientAuthRequired: true });
+          return problem(res, 401, 'UNAUTHORIZED', 'Client authentication required', { details: { locked: true, clientAuthRequired: true } });
         }
         const sessionToken = await ensureSessionToken(req, res);
         res.setHeader('Cache-Control', 'no-store');
@@ -742,28 +743,28 @@ export const createUiAuth = ({
         res.json({ enabled: false, hasPasskeys: false, passkeyCount: 0, rpID: null });
       },
       handlePasskeyRegistrationOptions: (_req: Request, res: Response) => {
-        res.status(400).json({ error: 'UI password not configured' });
+        problem(res, 400, 'INVALID_REQUEST', 'UI password not configured');
       },
       handlePasskeyRegistrationVerify: (_req: Request, res: Response) => {
-        res.status(400).json({ error: 'UI password not configured' });
+        problem(res, 400, 'INVALID_REQUEST', 'UI password not configured');
       },
       handlePasskeyAuthenticationOptions: (_req: Request, res: Response) => {
-        res.status(400).json({ error: 'UI password not configured' });
+        problem(res, 400, 'INVALID_REQUEST', 'UI password not configured');
       },
       handlePasskeyAuthenticationVerify: (_req: Request, res: Response) => {
-        res.status(400).json({ error: 'UI password not configured' });
+        problem(res, 400, 'INVALID_REQUEST', 'UI password not configured');
       },
       handlePasskeyList: (_req: Request, res: Response) => {
         res.json({ passkeys: [] });
       },
       handlePasskeyRevoke: (_req: Request, res: Response) => {
-        res.status(400).json({ error: 'UI password not configured' });
+        problem(res, 400, 'INVALID_REQUEST', 'UI password not configured');
       },
       handlePasskeyRename: (_req: Request, res: Response) => {
-        res.status(400).json({ error: 'UI password not configured' });
+        problem(res, 400, 'INVALID_REQUEST', 'UI password not configured');
       },
       handleResetAuth: (_req: Request, res: Response) => {
-        res.status(400).json({ error: 'UI password not configured' });
+        problem(res, 400, 'INVALID_REQUEST', 'UI password not configured');
       },
       ensureSessionToken: async (req: AuthRequest, res: CookieResponse) => {
         const clientAuth = await authenticateClientRequest(req);
@@ -831,11 +832,10 @@ export const createUiAuth = ({
   startRateLimitCleanup();
 
   const respondUnauthorized = (req: Request, res: Response) => {
-    res.status(401);
-    const acceptsJson = req.headers.accept?.includes('application/json');
-    if (acceptsJson || req.path?.startsWith('/api')) {
-      res.json({ error: 'UI authentication required', locked: true });
+    if (req.headers.accept?.includes('application/json') || req.path?.startsWith('/api')) {
+      problem(res, 401, 'UNAUTHORIZED', 'UI authentication required', { details: { locked: true } });
     } else {
+      res.status(401);
       res.type('text/plain').send('Authentication required');
     }
   };
@@ -916,7 +916,7 @@ export const createUiAuth = ({
   const handleUrlAuthToken = async (req: Request, res: Response) => {
     const scope = readRequestedUrlAuthScope(req);
     if (scope === undefined) {
-      return res.status(400).json({ error: 'Unknown URL token scope' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Unknown URL token scope');
     }
     const sessionToken = await resolveAuthenticatedSessionToken(req, { allowUrlToken: false });
     if (!sessionToken) {
@@ -936,9 +936,8 @@ export const createUiAuth = ({
 
     if (!rateLimitResult.allowed) {
       res.setHeader('Retry-After', rateLimitResult.retryAfter);
-      res.status(429).json({
-        error: 'Too many login attempts, please try again later',
-        retryAfter: rateLimitResult.retryAfter,
+      problem(res, 429, 'OPERATION_FAILED', 'Too many login attempts, please try again later', {
+        details: { retryAfter: rateLimitResult.retryAfter },
       });
       return false;
     }
@@ -955,7 +954,7 @@ export const createUiAuth = ({
     if (!verifyPassword(candidate)) {
       await recordFailedAttempt(req);
       clearSessionCookie(req, res);
-      res.status(401).json({ error: 'Invalid credentials' });
+      problem(res, 401, 'UNAUTHORIZED', 'Invalid credentials');
       return;
     }
 
@@ -990,8 +989,9 @@ export const createUiAuth = ({
   const respondPasskeyError = (res: Response, cause: unknown) => {
     const error = hasErrorDetails(cause) ? cause : undefined;
     const statusCode = isNumber(error?.statusCode) ? error.statusCode : 400;
-    res.status(statusCode).json({ error: error?.message || 'Passkey request failed' });
+    problem(res, statusCode, statusCode >= 500 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', String(error?.message || 'Passkey request failed'), statusCode >= 500 ? { title: 'Host operation failed' } : undefined);
   };
+
 
   const handlePasskeyStatus = (req: Request, res: Response) => {
     try {

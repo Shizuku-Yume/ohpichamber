@@ -43,6 +43,25 @@ Five consecutive send failures settle as `failed` because the loop cannot move f
 
 Mutations bump `revision` and broadcast `ohpichamber:auto-review.updated` (`{ revision, originalSessionID, directory, run | null }`) on the control stream and WS fan-out (`packages/ui/src/stores/useAutoReviewStore.ts`).
 
+## Error contract
+
+Every `/api/auto-review` error response is `application/problem+json` in the
+shared Host problem shape (`../shared/http-problem.ts`): `{ type, title,
+status, detail, code, retryable }`. Route handlers never inspect errors
+themselves; `respondError` reads the control-layer error's `statusCode` /
+`status` and `message` through `controlErrorFields` and answers with the same
+human sentence the failure carried (or the route's fallback sentence when the
+error has no usable message). A `TypeError` means a malformed input and
+answers `400`; an integer control status in the 400–599 range is passed
+through unchanged; anything else is a `500`.
+
+The status picks the problem `code`: `400 INVALID_REQUEST`, `403 FORBIDDEN`,
+`404 NOT_FOUND`, `409 CONFLICT` (an active run already exists for the
+session), `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`,
+`422 UNPROCESSABLE_CONTENT`, `503 SERVICE_UNAVAILABLE`; other 5xx statuses
+answer `500`-family `OPERATION_FAILED` with `title: 'Host operation failed'`
+(`retryable: true`), and any other 4xx falls back to `INVALID_REQUEST`.
+
 ## Invariants and decisions
 
 - All external inputs (store file, HTTP bodies, canonical payloads) are validated via zod in `runtime.ts`.

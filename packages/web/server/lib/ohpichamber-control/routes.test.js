@@ -36,12 +36,19 @@ describe('OhPiChamber control route', () => {
       .post('/api/ohpichamber/control')
       .send({ action: 'session.fork', input: {} })
       .expect(500);
-    expect(response.body).toEqual({
-      error: 'dispatch failed',
-      partial: true,
-      partialAction: 'fork-created',
-      sessionId: 'ses_fork',
-      directory: '/repo',
+    expect(response.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 500,
+      detail: 'dispatch failed',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+      details: {
+        partial: true,
+        partialAction: 'fork-created',
+        sessionId: 'ses_fork',
+        directory: '/repo',
+      },
     });
   });
 
@@ -85,7 +92,14 @@ describe('OhPiChamber control route', () => {
       .post('/api/ohpichamber/control')
       .send({ action: 'browser.click', input: {} })
       .expect(409);
-    expect(response.body).toEqual({ error: 'The user is interacting with this page in the panel right now.' });
+    expect(response.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'The user is interacting with this page in the panel right now.',
+      code: 'CONFLICT',
+      retryable: false,
+    });
   });
 });
 
@@ -109,7 +123,14 @@ describe('page answer route', () => {
       .post('/api/ohpichamber/render/answer')
       .send({ sessionId: 'ses_1', callId: 'call_1', summary: 'B' })
       .expect(404);
-    expect(response.body).toEqual({ error: 'This page is no longer waiting for an answer' });
+    expect(response.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      title: 'Host request failed',
+      status: 404,
+      detail: 'This page is no longer waiting for an answer',
+      code: 'NOT_FOUND',
+      retryable: false,
+    });
   });
 });
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { FormattedSettings, SettingsDocument } from '../settings/settings-helpers.js';
 import type { Application } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 import { settingsSurfaceOf, type SettingsSurface } from './settings-files.js';
 
 const SettingsUpdateBodySchema = z.looseObject({});
@@ -29,7 +30,7 @@ export const registerSettingsRoutes = (app: Application, dependencies: SettingsR
       res.json(formatSettingsResponse(settings));
     } catch (error) {
       console.error('Failed to read settings:', error);
-      res.status(500).json({ error: 'Failed to read settings' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to read settings', { title: 'Host operation failed' });
     }
   });
 
@@ -43,7 +44,7 @@ export const registerSettingsRoutes = (app: Application, dependencies: SettingsR
       res.json(updated);
     } catch (error) {
       console.error('Failed to save settings:', error);
-      res.status(500).json({ error: 'Failed to save settings' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to save settings', { title: 'Host operation failed' });
     }
   });
 };

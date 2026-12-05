@@ -163,7 +163,7 @@ test.each(['github', 'ext-source-control-provider'])('comparison reads preserve 
     expect((await current().fetchDiff('pr.ts')).diff).toContain('+updated');
 
     await act(async () => { retry = current().refresh(); });
-    await finish(11, Response.json({ error: 'GitHub unavailable' }, { status: 503 }));
+    await finish(11, hostProblem(503, 'OPERATION_FAILED', 'GitHub unavailable'));
     await retry;
     expect(current().files).toBeNull();
     expect(current().error).toBe('GitHub unavailable');

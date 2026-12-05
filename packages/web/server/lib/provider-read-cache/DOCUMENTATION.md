@@ -35,3 +35,7 @@ Provider routes own their schemas. The cache inspects only `connected`, `item`, 
 ### Why the HTTP contract is structural
 
 The web workspace has no Express type declarations, so `ProviderReadRequest` and `ProviderReadResponse` declare only the properties the middleware uses.
+
+## Error contract
+
+The two validation refusals on `POST <prefix>/read-cache/refresh` — a missing item `identifier` on tracker routes and a missing `number` on source-control routes — answer `400` in the shared `application/problem+json` Host problem shape (`../shared/http-problem.ts`) with code `INVALID_REQUEST` and the validation sentence verbatim in `detail`. Because the narrow structural `ProviderReadResponse` hides most of the Express surface, the `problem` call sites carry a `SAFETY:` assertion noting the middleware is only ever mounted through Express.

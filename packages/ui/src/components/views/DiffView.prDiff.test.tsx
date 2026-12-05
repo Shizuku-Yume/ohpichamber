@@ -151,7 +151,7 @@ test('the pull request diff on a host without change-request diffs says so and o
     }
     // As the server refuses a host without the diff read.
     if (url.pathname.startsWith('/api/walkthrough/')) {
-      return Response.json({ error: 'This source control provider does not offer change request walkthroughs', code: 'UNSUPPORTED_WALKTHROUGH_PROVIDER' }, { status: 422 });
+      return Response.json({ type: 'urn:ohpichamber:problem:UNPROCESSABLE_CONTENT', title: 'Host request failed', status: 422, detail: 'This source control provider does not offer change request walkthroughs', code: 'UNPROCESSABLE_CONTENT', retryable: false, details: { reason: 'UNSUPPORTED_WALKTHROUGH_PROVIDER' } }, { status: 422 });
     }
     // Git, status and the rest stay unanswered: the pull request scope does not wait on them.
     return new Promise<Response>(() => {});

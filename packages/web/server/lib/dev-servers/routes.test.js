@@ -138,6 +138,8 @@ describe('dev-server routes', () => {
     });
     const response = {
       status(code) { status = code; return response; },
+      header() { return response; },
+      type() { return response; },
       json(value) { body = value; },
     };
     await handler({}, response);
@@ -177,14 +179,22 @@ describe('dev-server routes', () => {
     expect(await request({ discover: async () => ({ ok: false, reason: 'no-listener-source' }) }))
       .toEqual({
         status: 503,
-        body: { error: 'Port discovery is unavailable', reason: 'no-listener-source' },
+        body: {
+          type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE',
+          title: 'Host request failed',
+          status: 503,
+          detail: 'Port discovery is unavailable',
+          code: 'SERVICE_UNAVAILABLE',
+          retryable: true,
+          details: { reason: 'no-listener-source' },
+        },
       });
   });
 
   test.each([
     [new Error('scan failed'), 'scan failed'],
     [{ message: 'plain error' }, 'plain error'],
-    [{ message: 42 }, 42],
+    [{ message: 42 }, '42'],
     [Object.create({ message: 'inherited error' }), 'inherited error'],
     [new Proxy({}, { get: () => 'proxy error', has: () => false }), 'proxy error'],
     [{ message: '' }, 'Port discovery failed'],
@@ -193,6 +203,16 @@ describe('dev-server routes', () => {
     [undefined, 'Port discovery failed'],
   ])('preserves the response for thrown value %p', async (error, message) => {
     expect(await request({ discover: async () => { throw error; } }))
-      .toEqual({ status: 500, body: { error: message } });
+      .toEqual({
+        status: 500,
+        body: {
+          type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+          title: 'Host operation failed',
+          status: 500,
+          detail: message,
+          code: 'OPERATION_FAILED',
+          retryable: true,
+        },
+      });
   });
 });

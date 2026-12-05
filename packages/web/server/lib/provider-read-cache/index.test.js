@@ -232,7 +232,11 @@ describe('provider read cache', () => {
       request(app).get('/api/tracker/linear/items/list').query({ state: 'open' }),
     ]);
     await reads();
-    await request(app).post('/api/tracker/linear/read-cache/refresh').query({ scope: 'item' }).expect(400);
+    const badRefresh = await request(app).post('/api/tracker/linear/read-cache/refresh').query({ scope: 'item' }).expect(400);
+    expect(badRefresh.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(badRefresh.body.code).toBe('INVALID_REQUEST');
+    expect(badRefresh.body.detail).toBe('identifier is required to refresh one item');
+    expect(badRefresh.body.error).toBeUndefined();
     await request(app).post('/api/tracker/linear/read-cache/refresh').query({ scope: 'item', identifier: 'eng-12' }).expect(200);
     await reads();
     // ENG-12's reads under both prefixes go; ENG-13 and the list stay.

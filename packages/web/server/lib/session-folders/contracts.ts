@@ -3,6 +3,7 @@ import type nodeFsPromises from 'node:fs/promises';
 import type nodePath from 'node:path';
 import type { folderChangesBodySchema } from './folder-changes.js';
 import type { Response } from '../shared/http-contracts.js';
+import type { HostProblemDetails } from '@ohpichamber/agent-contract';
 import type { z } from 'zod';
 export interface SessionFolder {
   id: string;
@@ -45,7 +46,7 @@ export type SessionFoldersResponse =
     conversion?: FolderConversionStatus;
   })
   | { version: 1; exists: false }
-  | { error: string; code?: string | undefined }
+  | HostProblemDetails
   | { success: true; revision?: string };
 
 type RouteResponse = Response<SessionFoldersResponse>;

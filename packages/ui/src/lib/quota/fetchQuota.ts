@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ProviderResult, QuotaProviderId } from '@/types';
 import { runtimeFetch, type RuntimeFetchOptions } from '@/lib/runtime-fetch';
+import { throwHostError } from '@/lib/hostProblem';
 
 const windowSchema = z.object({
   usedPercent: z.number().nullable(),
@@ -85,11 +86,8 @@ export const fetchQuota = async (
     const options: RuntimeFetchOptions = { signal: controller.signal };
     if (workspaceId) options.query = { workspaceId };
     const response = await runtimeFetch(`/api/quota/${encodeURIComponent(providerId)}`, options);
+    if (!response.ok) await throwHostError(response);
     const payload = await response.json();
-    if (!response.ok) {
-      const failure = z.object({ error: z.string() }).safeParse(payload);
-      throw new Error(failure.success ? failure.data.error : `Failed to fetch quota (${response.status})`);
-    }
     return z.object({
       providerId: z.literal(providerId),
       providerName: z.string(),
@@ -141,11 +139,7 @@ export const activateGiftReset = async (
       body: JSON.stringify({ recordId, resetType, grantType, workspaceId }),
       signal: controller.signal,
     });
-    const payload = await response.json();
-    if (!response.ok) {
-      const failure = z.object({ error: z.string() }).safeParse(payload);
-      throw new Error(failure.success ? failure.data.error : `Failed to activate gift reset (${response.status})`);
-    }
+    if (!response.ok) await throwHostError(response);
   };
   try {
     await Promise.race([readResult(), aborted]);

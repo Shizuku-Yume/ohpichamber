@@ -5,6 +5,7 @@ import {
   ProblemDetailsSchema,
   ProblemCodeSchema,
 } from '@ohpichamber/agent-contract';
+import { problem } from '../shared/http-problem.js';
 import { asControlError } from '../ohpichamber-control/error.js';
 import type { Query, QueryValue, Request, Response as HttpResponse, Application, Router } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -243,7 +244,7 @@ export const registerOhPiChamberSessionRoutes = (
     try {
       const parsed = ArchivedWorktreeQuerySchema.safeParse(req.query);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'projectDirectory and archiveId are required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'projectDirectory and archiveId are required');
       }
       return res.json(await service.listArchivedWorktreeSessions(parsed.data));
     } catch (error) {

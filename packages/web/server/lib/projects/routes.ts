@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createProjectIdFromPath } from './project-id.js';
 import { actionPlatformOf, isProjectSetupValidationError } from './project-setup.js';
 import type { Application, Response } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 import type { DirectoryValidation, SessionProject } from './contracts.js';
 import type { FormattedSettings, SettingsDocument } from '../settings/settings-helpers.js';
 import type { createProjectConfigRuntime } from './project-config.js';
@@ -28,11 +29,11 @@ const directoryRequestSchema = z.object({
 }).catch({ path: '', create: false });
 
 const respondWithError = (res: Response, cause: unknown, fallbackMessage: string) => {
-  const message = cause instanceof Error ? cause.message : fallbackMessage;
-  if (isProjectSetupValidationError(cause)) {
-    return res.status(400).json({ error: message });
+  if (isProjectSetupValidationError(cause) && cause instanceof Error) {
+    return problem(res, 400, 'INVALID_REQUEST', cause.message);
   }
-  return res.status(500).json({ error: message || fallbackMessage });
+  console.error('Project config operation failed:', cause);
+  return problem(res, 500, 'OPERATION_FAILED', fallbackMessage, { title: 'Host operation failed' });
 };
 
 export const registerProjectDirectoryRoutes = (app: Application, dependencies: ProjectDirectoryDependencies) => {
@@ -42,7 +43,7 @@ export const registerProjectDirectoryRoutes = (app: Application, dependencies: P
     try {
       const { path: requestedPath, create } = directoryRequestSchema.parse(req.body);
       if (!requestedPath) {
-        return res.status(400).json({ error: 'Path is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Path is required');
       }
 
       if (create) {
@@ -51,7 +52,7 @@ export const registerProjectDirectoryRoutes = (app: Application, dependencies: P
 
       const validated = await validateDirectoryPath(requestedPath);
       if (!validated.ok) {
-        return res.status(400).json({ error: validated.error });
+        return problem(res, 400, 'INVALID_REQUEST', validated.error);
       }
 
       const resolvedPath = validated.directory;
@@ -88,7 +89,7 @@ export const registerProjectDirectoryRoutes = (app: Application, dependencies: P
     } catch (error) {
       console.error('Failed to update project directory:', error);
       if (!hasReadableMessage(error)) throw new TypeError(`Cannot read properties of ${error} (reading 'message')`);
-      return res.status(500).json({ error: error.message || 'Failed to update working directory' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to update working directory', { title: 'Host operation failed' });
     }
   });
 };
@@ -106,7 +107,7 @@ export const registerProjectSetupRoutes = (app: Application, dependencies: Proje
 
   app.put('/api/projects/:projectId/config/shared', async (req, res) => {
     if (!isObjectRecord(req.body)) {
-      return res.status(400).json({ error: 'Body must be an object' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Body must be an object');
     }
     try {
       return res.json(await projectConfigRuntime.updateSharedProjectSetup(req.params.projectId, req.body));
@@ -117,7 +118,7 @@ export const registerProjectSetupRoutes = (app: Application, dependencies: Proje
 
   app.put('/api/projects/:projectId/config', async (req, res) => {
     if (!isObjectRecord(req.body)) {
-      return res.status(400).json({ error: 'Body must be an object' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Body must be an object');
     }
     try {
       return res.json(await projectConfigRuntime.updateProjectSetup(req.params.projectId, req.body));

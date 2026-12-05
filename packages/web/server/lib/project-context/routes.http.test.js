@@ -309,12 +309,20 @@ describe('project context routes over HTTP', () => {
   });
 
   it('maps inherited error status fields without requiring an Error instance', async () => {
+    const codeByStatus = { 400: 'INVALID_REQUEST', 404: 'NOT_FOUND', 409: 'CONFLICT' };
     for (const status of [400, 404, 409]) {
       const { app } = createApp({ readContext: async () => { throw Object.create({ status }); } });
       const response = await request(app).get(BASE).expect(status);
-      expect(response.body).toEqual({ error: 'Failed to read project context' });
+      expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(response.body).toMatchObject({
+        type: `urn:ohpichamber:problem:${codeByStatus[status]}`,
+        code: codeByStatus[status],
+        status,
+        detail: 'Failed to read project context',
+      });
     }
   });
+
 
   it('rejects an unknown note source', async () => {
     const { app } = createApp();
@@ -396,9 +404,15 @@ describe('project context routes over HTTP', () => {
     });
 
     const res = await request(app).get(BASE).expect(500);
-    expect(res.body).toEqual({ error: 'Stored project context is malformed' });
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      code: 'OPERATION_FAILED',
+      status: 500,
+      detail: 'Failed to read project context',
+    });
+    expect(JSON.stringify(res.body)).not.toContain('malformed');
   });
-
   it('rejects a traversal projectId as a client error', async () => {
     const { app } = createApp({
       readContext: async () => {

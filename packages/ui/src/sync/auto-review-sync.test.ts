@@ -17,6 +17,11 @@ import { configureRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolv
 const originalResolver = getRuntimeUrlResolver();
 const originalFetch = globalThis.fetch;
 
+const offlineProblem = () => Response.json(
+  { type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host operation failed', status: 503, detail: 'offline', code: 'OPERATION_FAILED', retryable: true },
+  { status: 503 },
+);
+
 const run = (sessionID: string, extra: Partial<AutoReviewRun> = {}): AutoReviewRun => ({
   originalSessionID: sessionID,
   reviewSessionID: `${sessionID}-review`,
@@ -119,7 +124,7 @@ describe('subscribeAutoReviewSync', () => {
     let fetches = 0;
     globalThis.fetch = async () => {
       fetches += 1;
-      if (fetches === 1) return Response.json({ error: 'offline' }, { status: 503 });
+      if (fetches === 1) return offlineProblem();
       return Response.json({ revision: 3, runs: [run('ses_retry')] });
     };
     try {
@@ -143,7 +148,7 @@ describe('subscribeAutoReviewSync', () => {
     let fetches = 0;
     globalThis.fetch = async () => {
       fetches += 1;
-      return Response.json({ error: 'offline' }, { status: 503 });
+      return offlineProblem();
     };
     try {
       unsubscribe = subscribeAutoReviewSync(runtimeKey);
@@ -165,7 +170,7 @@ describe('subscribeAutoReviewSync', () => {
     let fetches = 0;
     globalThis.fetch = async () => {
       fetches += 1;
-      return Response.json({ error: 'offline' }, { status: 503 });
+      return offlineProblem();
     };
     try {
       unsubscribe = subscribeAutoReviewSync(runtimeKey);
@@ -189,7 +194,7 @@ describe('subscribeAutoReviewSync', () => {
     let fetches = 0;
     globalThis.fetch = async () => {
       fetches += 1;
-      return Response.json({ error: 'offline' }, { status: 503 });
+      return offlineProblem();
     };
     try {
       unsubscribe = subscribeAutoReviewSync(runtimeKey);

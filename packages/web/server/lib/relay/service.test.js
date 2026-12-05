@@ -175,14 +175,20 @@ describe('relay service without a configured relay URL', () => {
     try {
       const missingRes = await request(app).post('/api/ohpichamber/relay/enable').send({});
       expect(missingRes.status).toBe(400);
-      expect(missingRes.body.error).toContain('No relay URL is configured');
+      expect(missingRes.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(missingRes.body.code).toBe('INVALID_REQUEST');
+      expect(missingRes.body.type).toBe('urn:ohpichamber:problem:INVALID_REQUEST');
+      expect(missingRes.body.detail).toContain('No relay URL is configured');
       expect(getSettings().privateRelay).toBeUndefined();
 
       const invalidRes = await request(app)
         .post('/api/ohpichamber/relay/enable')
         .send({ relayUrl: 'https://relay.example.test/ws' });
       expect(invalidRes.status).toBe(400);
-      expect(invalidRes.body.error).toContain('Invalid relay URL');
+      expect(invalidRes.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(invalidRes.body.code).toBe('INVALID_REQUEST');
+      expect(invalidRes.body.type).toBe('urn:ohpichamber:problem:INVALID_REQUEST');
+      expect(invalidRes.body.detail).toContain('Invalid relay URL');
       expect(getSettings().privateRelay).toBeUndefined();
 
       const validRes = await request(app)

@@ -45,9 +45,15 @@ describe('environment routes', () => {
     expect(read.text).not.toContain('secret-value');
   });
 
-  it('answers 400 for a malformed update', async () => {
+  it('answers a 400 INVALID_REQUEST problem for a malformed update', async () => {
     const response = await request(app).put('/api/environment').send({ variables: { 'BAD NAME': 'x' } });
     expect(response.status).toBe(400);
+    expect(response.headers['content-type']).toContain('application/problem+json');
+    expect(response.body).toMatchObject({
+      detail: expect.any(String),
+      code: 'INVALID_REQUEST',
+      status: 400,
+    });
   });
 
   it('answers 500 when the stored file is broken instead of an empty list', async () => {

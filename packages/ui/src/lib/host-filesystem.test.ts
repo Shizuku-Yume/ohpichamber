@@ -127,4 +127,37 @@ describe('Host filesystem boundary without an agent SDK', () => {
     expect(await hostFilesystem.listLocalDirectory('/repo')).toEqual([]);
     expect(requests).toHaveLength(2);
   });
+
+  test('a project directory creation refusal surfaces the Host problem detail', async () => {
+    responses.push(Response.json({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Path is required',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    }, { status: 400 }));
+    await expect(hostFilesystem.createDirectory('/x', { asProject: true })).rejects.toThrow('Path is required');
+    expect(requests[0].path).toBe('/api/ohpichamber/directory');
+  });
+
+  test('a working-directory switch refusal surfaces the Host problem detail instead of the fallback', async () => {
+    responses.push(Response.json({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'Directory is not readable',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    }, { status: 400 }));
+    await expect(hostFilesystem.setWorkingDirectory('/unreadable')).rejects.toThrow('Directory is not readable');
+    responses.push(new Response('not json', { status: 500 }));
+    const fallbackFailure = await hostFilesystem.setWorkingDirectory('/unreadable').then(
+      () => { throw new Error('expected the switch to reject'); },
+      (cause: unknown) => cause,
+    );
+    if (!(fallbackFailure instanceof Error)) throw new Error('expected an Error rejection');
+    expect(fallbackFailure.message).not.toBe('Directory is not readable');
+    expect(fallbackFailure.message.length).toBeGreaterThan(0);
+  });
 });

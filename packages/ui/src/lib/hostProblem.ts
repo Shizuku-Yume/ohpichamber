@@ -40,6 +40,32 @@ export const readHostProblem = async (response: Response): Promise<HostProblem |
   return parsed.success ? parsed.data : undefined;
 };
 
+export const parseHostProblemText = (text: string): HostProblem | undefined => {
+  try {
+    const parsed = HostProblemDetailsSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const detailNumberSchema = z.number().finite();
+
+export const hostProblemDetailNumber = (problem: HostProblem | undefined, key: string): number | undefined => {
+  const parsed = detailNumberSchema.safeParse(problem?.details?.[key]);
+  return parsed.success ? parsed.data : undefined;
+};
+
+export const hostProblemDetailString = (problem: HostProblem | undefined, key: string): string | undefined => {
+  const parsed = detailStringSchema.safeParse(problem?.details?.[key]);
+  return parsed.success ? parsed.data : undefined;
+};
+
+export const hostProblemDetailBoolean = (problem: HostProblem | undefined, key: string): boolean | undefined => {
+  const value = problem?.details?.[key];
+  return value === true ? true : value === false ? false : undefined;
+};
+
 export const hostProblemMessage = async (response: Response): Promise<string> => {
   const problem = await readHostProblem(response);
   return problem?.detail ?? genericMessage();

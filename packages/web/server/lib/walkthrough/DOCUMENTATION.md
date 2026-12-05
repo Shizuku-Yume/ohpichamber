@@ -2,6 +2,10 @@
 
 Generates a guided, ordered reading path through a diff: the small model groups related hunks into stops and chapters and explains each group, and the UI interleaves those stops with the code. Generation is **always user-initiated** — nothing runs on timers, file changes, or panel opens.
 
+## Route failures
+
+`/api/walkthrough*` failures answer the Host problem shape (`application/problem+json`: `type`, `title`, `status`, `detail`, `code`, `retryable`). The error `code` the service raised rides in `details.reason` (`file-too-large`, `context-too-small`, `no-model`, `INVALID_SOURCE_CONTROL_READ_CONTEXT`, `UNSUPPORTED_SOURCE_CONTROL_REPOSITORY`, `UNSUPPORTED_WALKTHROUGH_PROVIDER`, ...), `detail` carries the message, and the model and character budgets keep their names inside `details` (`model`, `requiredChars`, `availableChars`).
+
 ## Files
 
 - `hunks.ts` — unified diff parsing and stable hunk IDs.

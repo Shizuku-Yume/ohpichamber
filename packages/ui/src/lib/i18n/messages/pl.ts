@@ -34,7 +34,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -243,7 +242,6 @@ export const dict: Record<I18nKey, string> = {
   ...sharePagesI18n.pl,
   ...receivedPagesI18n.pl,
   ...usageToolI18n.pl,
-  ...externalOpenCodePluginI18n.pl,
   ...ohpichamberToolsLayoutI18n.pl,
   ...ohpichamberToolOutputI18n.pl,
   ...agentStatusI18n.pl,
@@ -6576,7 +6574,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.extensions.request.noResponse": "Nie otrzymano odpowiedzi HTTP. Sprawdź połączenie z tą instancją.",
   "settings.extensions.request.invalidResponse": "Nieoczekiwana odpowiedź serwera (HTTP {status}).",
   "settings.page.extensions.title": "Rozszerzenia gościa",
-  "settings.page.extensions.description": "Rozszerzenia z folderu, pliku ZIP albo adresu git — panele, menu dołączania, integracje i lokalne usługi. To nie są wtyczki OpenCode.",
+  "settings.page.extensions.description": "Rozszerzenia z folderu, pliku ZIP albo adresu git — panele, menu dołączania, integracje i lokalne usługi.",
   "settings.extensions.section.installed": "Zainstalowane",
   "settings.extensions.empty": "Nie wczytano żadnych rozszerzeń.",
   "settings.extensions.unsupported": "Rozszerzenia gościa działają w OhPiChamber w wersji web i desktop. Urządzenia mobilne jeszcze ich nie ładują.",
@@ -7753,7 +7751,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.action.installNamed": "Zainstaluj {name}",
   "integrationsCatalog.detail.info": "Informacje",
   "integrationsCatalog.group.mcp": "Serwer MCP",
-  "integrationsCatalog.group.plugin": "Wtyczki OpenCode",
   "integrationsCatalog.group.skills": "Umiejętności",
   "integrationsCatalog.detail.dataNote": "Po połączeniu agent może wywoływać tę usługę z twojego konta. O co prosi i co otrzymuje, staje się częścią sesji. Integrację usuniesz tutaj lub w Ustawieniach w każdej chwili.",
   "integrationsCatalog.detail.skillNote": "Instalowana ze strony katalogu umiejętności, która prowadzi też aktualizacje.",
@@ -7790,7 +7787,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.status.token": "Token",
   "integrationsCatalog.status.noAuth": "Bez logowania",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "Wtyczka OpenCode",
   "integrationsCatalog.status.skill": "Umiejętność",
   "integrationsCatalog.action.install": "Zainstaluj",
   "integrationsCatalog.action.installing": "Instalowanie…",
@@ -7821,13 +7817,9 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.success": "Usunięto {name}",
   "integrationsCatalog.uninstall.failed": "Nie udało się usunąć {name}",
   "integrationsCatalog.uninstall.mcpDetail": "Nie udało się usunąć serwera MCP",
-  "integrationsCatalog.uninstall.pluginDetail": "Nie udało się usunąć wtyczki {spec}",
   "integrationsCatalog.uninstall.skillDetail": "Nie udało się usunąć umiejętności {name}",
-  "integrationsCatalog.plugin.confirm.title": "Zainstalować wtyczkę {name}?",
-  "integrationsCatalog.plugin.confirm.description": "Wtyczki OpenCode to kod działający wewnątrz OpenCode z możliwościami twojej sesji. Instaluje się z npm jako {spec} i działa we wszystkich twoich projektach.",
   "integrationsCatalog.plugin.confirm.license": "Licencja: {license}",
   "integrationsCatalog.plugin.confirm.unlicensed": "Nie podano licencji",
-  "integrationsCatalog.plugin.confirm.cancel": "Anuluj",
   "integrationsCatalog.input.region": "Region",
   "integrationsCatalog.input.site": "Witryna",
   "integrationsCatalog.input.org": "Organizacja",

@@ -2033,10 +2033,11 @@ describe('services that act on their own', () => {
     expect(parse({ panel: pageless, skills: '../skills' })).toMatchObject({ ok: false, code: 'invalid-skills' });
   });
 
-  test('a legacy plugin contribution is dropped as retired/unrecognized', () => {
-    const res = parse({ panel: pageless, opencodePlugin: 'plugin' });
+  test('a retired plugin contribution is ignored', () => {
+    const retiredKey = ['opencode', 'Plugin'].join('');
+    const res = parse({ panel: pageless, [retiredKey]: 'plugin' });
     expect(res.ok).toBe(true);
-    if (res.ok) expect('opencodePlugin' in res.manifest.contributes).toBe(false);
+    if (res.ok) expect(retiredKey in res.manifest.contributes).toBe(false);
     expect(requestedGuestCapabilities({ skills: 'skills' })).toEqual(['skills']);
   });
 

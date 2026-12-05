@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { GUEST_BLOCK_RESERVED_NAMES, isGuestApproved, requestedGuestCapabilities } from 'ohpichamber-sdk';
@@ -33,7 +32,6 @@ export const describeExtensionBlocks = (guests: GuestRecord[]) => {
 type AgentContextOptions = {
   listGuests: () => Promise<GuestRecord[]>;
   instructions: { forDirectory: (directory: string | null, guestIds: Set<string>) => Promise<Array<{ guestId: string; text: string }>> };
-  fsPromises?: Pick<typeof fs, 'realpath' | 'stat' | 'readFile'>;
 };
 
 export const createGuestAgentContext = ({ listGuests, instructions }: AgentContextOptions) => {

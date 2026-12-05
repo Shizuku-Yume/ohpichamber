@@ -33,7 +33,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -242,7 +241,6 @@ const part1 = {
   ...sharePagesI18n.nl,
   ...receivedPagesI18n.nl,
   ...usageToolI18n.nl,
-  ...externalOpenCodePluginI18n.nl,
   ...ohpichamberToolsLayoutI18n.nl,
   ...ohpichamberToolOutputI18n.nl,
   ...agentStatusI18n.nl,
@@ -6599,7 +6597,7 @@ const part3 = {
   "settings.extensions.request.noResponse": "Er is geen HTTP-antwoord ontvangen. Controleer de verbinding met deze instantie.",
   "settings.extensions.request.invalidResponse": "Onverwacht serverantwoord (HTTP {status}).",
   "settings.page.extensions.title": "Gast-extensies",
-  "settings.page.extensions.description": "Extensies uit een map, ZIP of git-URL — panelen, toevoegmenu’s, integraties en lokale diensten. Geen OpenCode-plugins.",
+  "settings.page.extensions.description": "Extensies uit een map, ZIP of git-URL — panelen, toevoegmenu’s, integraties en lokale diensten.",
   "settings.extensions.section.installed": "Geïnstalleerd",
   "settings.extensions.empty": "Geen extensies geladen.",
   "settings.extensions.unsupported": "Gast-extensies draaien in de web- en desktopapp van OhPiChamber. Mobiel laadt ze nog niet.",
@@ -7761,7 +7759,6 @@ const part4 = {
   "integrationsCatalog.action.installNamed": "{name} installeren",
   "integrationsCatalog.detail.info": "Informatie",
   "integrationsCatalog.group.mcp": "MCP-server",
-  "integrationsCatalog.group.plugin": "OpenCode-plugins",
   "integrationsCatalog.group.skills": "Skills",
   "integrationsCatalog.detail.dataNote": "Na het verbinden kan de agent deze dienst met je account aanroepen. Wat hij vraagt en wat terugkomt wordt deel van de sessie. Je verwijdert de integratie hier of in de instellingen, wanneer je wilt.",
   "integrationsCatalog.detail.skillNote": "Geïnstalleerd via de Skill-cataloguspagina, die ook de updates beheert.",
@@ -7798,7 +7795,6 @@ const part4 = {
   "integrationsCatalog.status.token": "Token",
   "integrationsCatalog.status.noAuth": "Zonder aanmelding",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "OpenCode-plugin",
   "integrationsCatalog.status.skill": "Skill",
   "integrationsCatalog.action.install": "Installeren",
   "integrationsCatalog.action.installing": "Installeren…",
@@ -7829,13 +7825,9 @@ const part4 = {
   "integrationsCatalog.uninstall.success": "{name} verwijderd",
   "integrationsCatalog.uninstall.failed": "{name} kon niet worden verwijderd",
   "integrationsCatalog.uninstall.mcpDetail": "De MCP-server kon niet worden verwijderd",
-  "integrationsCatalog.uninstall.pluginDetail": "De plugin {spec} kon niet worden verwijderd",
   "integrationsCatalog.uninstall.skillDetail": "De skill {name} kon niet worden verwijderd",
-  "integrationsCatalog.plugin.confirm.title": "De plugin {name} installeren?",
-  "integrationsCatalog.plugin.confirm.description": "OpenCode-plugins zijn code die binnen OpenCode draait met de mogelijkheden van je sessie. Hij wordt als {spec} vanaf npm geïnstalleerd en geldt voor al je projecten.",
   "integrationsCatalog.plugin.confirm.license": "Licentie: {license}",
   "integrationsCatalog.plugin.confirm.unlicensed": "Geen licentie vermeld",
-  "integrationsCatalog.plugin.confirm.cancel": "Annuleren",
   "integrationsCatalog.input.region": "Regio",
   "integrationsCatalog.input.site": "Site",
   "integrationsCatalog.input.org": "Organisatie",

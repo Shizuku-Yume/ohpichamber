@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasElectronRuntime } from '@/lib/desktop';
 import type { Message, Part, StepSummaryPart } from '@ohpichamber/agent-contract';
 import { useSessionUIStore, getRememberedSessionDirectory } from '@/sync/session-ui-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
@@ -291,7 +292,7 @@ export const debugUtils = {
     })();
 
     const runtimeApis = getRegisteredRuntimeAPIs();
-    const isDesktopRuntime = typeof window !== 'undefined' && Boolean((window as { __OHPICHAMBER_ELECTRON__?: unknown }).__OHPICHAMBER_ELECTRON__);
+    const isDesktopRuntime = hasElectronRuntime();
 
     const safeJson = async (resp: Response) => {
       try {

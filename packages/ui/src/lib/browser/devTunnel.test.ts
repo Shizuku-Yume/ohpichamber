@@ -58,6 +58,7 @@ mock.module('@/lib/runtime-auth', () => ({
   getRuntimeBearerTokenSync: () => 'token',
   getRuntimeExtraHeadersSync: () => ({}),
   refreshRuntimeUrlAuthToken: (baseUrl: string) => refreshUrlAuth(baseUrl),
+  buildRuntimeAuthHeaders: async (headers?: HeadersInit) => new Headers(headers),
 }));
 mock.module('@/lib/runtime-url', () => ({ getRuntimeUrlResolver: () => ({ websocket: (path: string) => `ohpichamber-ui://app${path}&oc_url_token=test` }) }));
 mock.module('@/lib/runtime-switch', () => ({

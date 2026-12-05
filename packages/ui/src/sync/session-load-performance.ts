@@ -43,7 +43,7 @@ const ALLOWED_OUTCOMES = new Set<SessionLoadPerformanceOutcome>([
 
 type SessionLoadPerformanceOutcome = "complete" | "error" | "stale" | "deduplicated" | "canceled"
 
-type SessionLoadPerformanceEvent = {
+export type SessionLoadPerformanceEvent = {
   operation: string
   caller?: string
   queuedMs?: number
@@ -56,14 +56,8 @@ type SessionLoadPerformanceEvent = {
   at: number
 }
 
-type SessionLoadPerformanceState = {
+export type SessionLoadPerformanceState = {
   events: SessionLoadPerformanceEvent[]
-}
-
-declare global {
-  interface Window {
-    __ohpichamberSessionLoadPerformance?: SessionLoadPerformanceState
-  }
 }
 
 const isSessionLoadPerformanceEnabled = (): boolean => {

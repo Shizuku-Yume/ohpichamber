@@ -10,6 +10,18 @@
 - Phones are classified by screen short side `< 600` CSS px (the same constant `useTabletLayout` treats as the tablet floor, so small landscape tablets stay desktop) and `(pointer: coarse)` (excluding mouse-driven touch laptops matched by `hover: none` / touch-point checks); the short side is rotation-invariant, so rotating a phone never reloads the document.
 - Coarse-pointer tablets and fine-pointer touch desktops follow viewport width (mobile up to 768 CSS px, so tablet rotation can reload into the other shell).
 
+# Injected window globals
+
+## Ownership
+
+`packages/ui/src/types/window-globals-core.d.ts` declares every primitive/structural injected `__OHPICHAMBER_*__` window global (bridge bootstrap values, platform flags, Capacitor) plus dev-only hooks; `window-globals.d.ts` declares the globals whose types import from owning modules (the desktop bridge, zustand store exposure, performance counters). `desktopBridge.ts` owns the `DesktopBridge` type and `getDesktopBridge()` accessor, `desktopWindowControls.ts` owns window-control layout resolution, and `desktop.ts` re-exports both beside its own platform/accessor helpers (`getDesktopPlatform`, `hasElectronRuntime`, `invokeDesktop`) — consumers read injected globals through those accessors rather than casting `window`.
+
+## Invariants
+
+- Each injected global is declared exactly once; reads never use `as` casts on `window`.
+- `window-globals-core.d.ts` stays free of `import()` type references so it adds no type-graph edges; globals whose types come from owning modules live in `window-globals.d.ts`, and a module inside the settings/i18n type graph must not depend on that file's augmentations being visible, because composite project references do not guarantee it.
+- `lib/i18n/runtime.ts` is consumed directly by Electron `.mjs` scripts whose compilation has no `@/` path mapping and none of the ui type declarations, so it keeps its own `declare global` for `__OHPICHAMBER_HOST_LANGUAGE__` and must not import `@/`-aliased modules; anything it needs from the ui tree has to resolve through extension-explicit relative imports that are themselves free of aliased imports.
+
 # On-demand imports
 
 ## Ownership

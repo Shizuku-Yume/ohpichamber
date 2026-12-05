@@ -1,18 +1,11 @@
 import { createConfiguredWebAPIs, getDesktopRelayRestoreReady } from './runtimeConfig';
 import { registerSW } from 'virtual:pwa-register';
 
-import type { RuntimeAPIs } from '@ohpichamber/ui/lib/api/types';
 import { resolveHostedSurface, watchHostedSurfaceViewport, type HostedSurface } from '@ohpichamber/ui/lib/runtimeSurface';
 import { importWithChunkRecovery } from '@ohpichamber/ui/lib/chunkLoadRecovery';
 import '@ohpichamber/ui/index.css';
 import '@ohpichamber/ui/styles/fonts';
 
-declare global {
-  interface Window {
-    __OHPICHAMBER_RUNTIME_APIS__?: RuntimeAPIs;
-    __OHPICHAMBER_SURFACE__?: HostedSurface;
-  }
-}
 
 const hostedSurface: HostedSurface = resolveHostedSurface();
 

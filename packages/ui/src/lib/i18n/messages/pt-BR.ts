@@ -34,7 +34,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -253,7 +252,6 @@ export const dict: Record<I18nKey, string> = {
   ...sharePagesI18n['pt-BR'],
   ...receivedPagesI18n['pt-BR'],
   ...usageToolI18n['pt-BR'],
-  ...externalOpenCodePluginI18n['pt-BR'],
   ...ohpichamberToolsLayoutI18n['pt-BR'],
   ...ohpichamberToolOutputI18n['pt-BR'],
   ...agentStatusI18n['pt-BR'],
@@ -6575,7 +6573,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.extensions.request.noResponse": "Nenhuma resposta HTTP foi recebida. Verifique a conexão com esta instância.",
   "settings.extensions.request.invalidResponse": "Resposta inesperada do servidor (HTTP {status}).",
   "settings.page.extensions.title": "Extensões convidadas",
-  "settings.page.extensions.description": "Extensões a partir de uma pasta, um ZIP ou uma URL git — painéis, menus de anexar, integrações e serviços locais. Não são plugins do OpenCode.",
+  "settings.page.extensions.description": "Extensões a partir de uma pasta, um ZIP ou uma URL git — painéis, menus de anexar, integrações e serviços locais.",
   "settings.extensions.section.installed": "Instaladas",
   "settings.extensions.empty": "Nenhuma extensão carregada.",
   "settings.extensions.unsupported": "Extensões convidadas rodam no OhPiChamber na web e no desktop. Os dispositivos móveis ainda não as carregam.",
@@ -7744,7 +7742,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.action.installNamed": "Instalar {name}",
   "integrationsCatalog.detail.info": "Informações",
   "integrationsCatalog.group.mcp": "Servidor MCP",
-  "integrationsCatalog.group.plugin": "Plugins do OpenCode",
   "integrationsCatalog.group.skills": "Skills",
   "integrationsCatalog.detail.dataNote": "Depois de conectar, o agente pode chamar este serviço com sua conta. O que ele pede e o que volta faz parte da sessão. Você pode remover a integração aqui ou nos Ajustes quando quiser.",
   "integrationsCatalog.detail.skillNote": "Instalada pela página do catálogo de skills, que também cuida das atualizações.",
@@ -7781,7 +7778,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.status.token": "Token",
   "integrationsCatalog.status.noAuth": "Sem login",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "Plugin do OpenCode",
   "integrationsCatalog.status.skill": "Skill",
   "integrationsCatalog.action.install": "Instalar",
   "integrationsCatalog.action.installing": "Instalando…",
@@ -7812,13 +7808,9 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.success": "{name} removida",
   "integrationsCatalog.uninstall.failed": "Não foi possível remover {name}",
   "integrationsCatalog.uninstall.mcpDetail": "Não foi possível excluir o servidor MCP",
-  "integrationsCatalog.uninstall.pluginDetail": "Não foi possível excluir o plugin {spec}",
   "integrationsCatalog.uninstall.skillDetail": "Não foi possível excluir a skill {name}",
-  "integrationsCatalog.plugin.confirm.title": "Instalar o plugin {name}?",
-  "integrationsCatalog.plugin.confirm.description": "Plugins do OpenCode são código que roda dentro do OpenCode com o que sua sessão pode fazer. Ele instala do npm como {spec} e vale para todos os seus projetos.",
   "integrationsCatalog.plugin.confirm.license": "Licença: {license}",
   "integrationsCatalog.plugin.confirm.unlicensed": "Sem licença informada",
-  "integrationsCatalog.plugin.confirm.cancel": "Cancelar",
   "integrationsCatalog.input.region": "Região",
   "integrationsCatalog.input.site": "Site",
   "integrationsCatalog.input.org": "Organização",

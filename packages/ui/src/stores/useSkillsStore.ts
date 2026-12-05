@@ -1,6 +1,5 @@
 
 import { create } from 'zustand';
-import type { StoreApi, UseBoundStore } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
 import type { FileResourceSkillEntry, SkillFileCatalogState, SkillFilesState, SkillInstallResult } from '@ohpichamber/agent-contract';
 import { SkillInstallResultSchema } from '@ohpichamber/agent-contract';
@@ -27,7 +26,7 @@ interface SkillDraft {
   pendingFiles?: PendingFile[];
 }
 interface SkillDetail { content: string; supportingFiles: SupportingFile[] }
-interface SkillsStore {
+export interface SkillsStore {
   selectedSkillName: string | null;
   selectedAuthoredSkill: AuthoredSkillReference | null;
   setSelectedAuthoredSkill: (skill: AuthoredSkillReference | null) => void;
@@ -276,7 +275,6 @@ export const useSkillsStore = create<SkillsStore>()(devtools(persist((set, get) 
     },
   };
 }, { name: 'skills-store', storage: createDeferredSafeJSONStorage(), partialize: state => ({ selectedSkillName: state.selectedSkillName }) }), { name: 'skills-store' }));
-declare global { interface Window { __zustand_skills_store__?: UseBoundStore<StoreApi<SkillsStore>> } }
 if (typeof window !== 'undefined') window.__zustand_skills_store__ = useSkillsStore;
 subscribeToConfigChanges(event => {
   if (event.source !== eventSource && scopeMatches(event, 'skills')) {

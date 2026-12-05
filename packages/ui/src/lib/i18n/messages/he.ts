@@ -33,7 +33,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -3893,7 +3892,6 @@ const part2 = {
   ...sharePagesI18n.he,
   ...receivedPagesI18n.he,
   ...usageToolI18n.he,
-  ...externalOpenCodePluginI18n.he,
   ...ohpichamberToolsLayoutI18n.he,
   ...ohpichamberToolOutputI18n.he,
   ...agentStatusI18n.he,
@@ -6725,7 +6723,7 @@ const part3 = {
   "settings.extensions.request.noResponse": "לא התקבלה תגובת HTTP. יש לבדוק את החיבור למופע הזה.",
   "settings.extensions.request.invalidResponse": "תגובה לא צפויה מהשרת (HTTP {status}).",
   "settings.page.extensions.title": "הרחבות אורח",
-  "settings.page.extensions.description": "הרחבות מתיקייה, מקובץ ZIP או מכתובת git — חלוניות, תפריטי צירוף, שילובים ושירותים מקומיים. לא תוספים של OpenCode.",
+  "settings.page.extensions.description": "הרחבות מתיקייה, מקובץ ZIP או מכתובת git — חלוניות, תפריטי צירוף, שילובים ושירותים מקומיים.",
   "settings.extensions.section.installed": "מותקנות",
   "settings.extensions.empty": "לא נטענו הרחבות.",
   "settings.extensions.unsupported": "הרחבות אורח פועלות ב-OhPiChamber לאינטרנט ולשולחן העבודה. VS Code והמובייל עדיין לא טוענים אותן.",
@@ -7843,7 +7841,6 @@ const part4 = {
   "integrationsCatalog.action.installNamed": "התקנת {name}",
   "integrationsCatalog.detail.info": "מידע",
   "integrationsCatalog.group.mcp": "שרת MCP",
-  "integrationsCatalog.group.plugin": "תוספי OpenCode",
   "integrationsCatalog.group.skills": "כישורים",
   "integrationsCatalog.group.extension": "תוספי OhPiChamber",
   "integrationsCatalog.detail.dataNote": "לאחר החיבור הסוכן יכול לקרוא לשירות הזה בחשבונכם. מה שהוא מבקש ומה שחוזר הופך לחלק מהשיחה. אפשר להסיר את האינטגרציה מכאן או מההגדרות בכל עת.",
@@ -7882,7 +7879,6 @@ const part4 = {
   "integrationsCatalog.status.noAuth": "ללא התחברות",
   "integrationsCatalog.status.oauth": "OAuth",
   "integrationsCatalog.status.extension": "הרחבה",
-  "integrationsCatalog.status.plugin": "תוסף OpenCode",
   "integrationsCatalog.status.skill": "כישור",
   "integrationsCatalog.action.install": "התקנה",
   "integrationsCatalog.action.installing": "מתקין…",
@@ -7913,14 +7909,10 @@ const part4 = {
   "integrationsCatalog.uninstall.success": "{name} הוסר",
   "integrationsCatalog.uninstall.failed": "לא ניתן היה להסיר את {name}",
   "integrationsCatalog.uninstall.mcpDetail": "לא ניתן היה למחוק את שרת MCP",
-  "integrationsCatalog.uninstall.pluginDetail": "לא ניתן היה למחוק את התוסף {spec}",
   "integrationsCatalog.uninstall.skillDetail": "לא ניתן היה למחוק את הכישור {name}",
   "integrationsCatalog.uninstall.extensionDetail": "לא ניתן היה למחוק את ההרחבה {name}",
-  "integrationsCatalog.plugin.confirm.title": "להתקין את התוסף {name}?",
-  "integrationsCatalog.plugin.confirm.description": "תוספי OpenCode הם קוד שרץ בתוך OpenCode עם היכולות של השיחה שלך. הוא מותקן מ-npm בתור {spec} וחל על כל הפרויקטים שלך.",
   "integrationsCatalog.plugin.confirm.license": "רישיון: {license}",
   "integrationsCatalog.plugin.confirm.unlicensed": "לא צוין רישיון",
-  "integrationsCatalog.plugin.confirm.cancel": "ביטול",
   "integrationsCatalog.input.region": "אזור",
   "integrationsCatalog.input.site": "אתר",
   "integrationsCatalog.input.org": "ארגון",

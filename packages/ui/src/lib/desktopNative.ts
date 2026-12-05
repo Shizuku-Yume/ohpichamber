@@ -1,19 +1,8 @@
 import { hasDesktopInvoke, invokeDesktop, isDesktopShell } from '@/lib/desktop';
+import type { DesktopBridge, RelayDevTunnelEvent, RelayDevTunnelMessage } from '@/lib/desktopBridge';
 
 type InvokeArgs = Record<string, unknown>;
-type RelayDevTunnelData = ArrayBuffer | Uint8Array;
-type RelayDevTunnelMessage = { type: 'connect' | 'ready' | 'data' | 'close'; data?: RelayDevTunnelData };
-type RelayDevTunnelEvent = { connectionId: string; remotePort: number; spaceId: string | null; message: RelayDevTunnelMessage };
-type RelayDevTunnelBridge = {
-  relayDevTunnelListen?: (handler: (event: RelayDevTunnelEvent) => void) => void;
-  relayDevTunnelPost?: (connectionId: string, message: RelayDevTunnelMessage) => void;
-};
-
-declare global {
-  interface Window {
-    __OHPICHAMBER_DESKTOP__?: RelayDevTunnelBridge;
-  }
-}
+type RelayDevTunnelBridge = Pick<DesktopBridge, 'relayDevTunnelListen' | 'relayDevTunnelPost'>;
 
 const getRelayDevTunnelBridge = (): RelayDevTunnelBridge | null => {
   return globalThis.window?.__OHPICHAMBER_DESKTOP__ ?? null;

@@ -6,6 +6,11 @@ const FRAME_GRANT_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 
 type FrameGrantOptions = { now?: () => number; randomGrant?: () => string };
 
+export interface GuestFrameGrants {
+  mint: (guestId: string) => { grant: string; expiresAt: number };
+  use: (grant: string) => string | null;
+}
+
 export const createGuestFrameGrants = ({ now = () => Date.now(), randomGrant = () => crypto.randomBytes(24).toString('base64url') }: FrameGrantOptions = {}) => {
   const grants = new Map<string, { guestId: string; expiresAt: number }>();
 

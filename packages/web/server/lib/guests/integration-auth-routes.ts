@@ -6,6 +6,7 @@ import { resolveIntegrationAuth } from 'ohpichamber-sdk';
 import type { Application, Request } from '../shared/http-contracts.js';
 import { operationFailedProblem, problem, reasonProblem } from '../shared/http-problem.js';
 import { isRecord, isString } from '../shared/guards.js';
+import { redactGitText } from '../git/redaction.js';
 import type { TrackerRegistry } from '../trackers/tracker-contract.js';
 import type { InstalledGuest } from './catalog.js';
 import type { GuestRecord } from './contracts.js';
@@ -115,7 +116,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
         redirectUri: auth === 'oauth' && origin ? guestRedirectUri(origin, guest.id) : '',
       });
     } catch (error) {
-      console.error('Failed to read guest oauth status:', error);
+      console.error('Failed to read guest oauth status:', redactGitText(error));
       operationFailedProblem(res, 'Failed to read guest oauth status');
     }
   });
@@ -141,7 +142,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       });
       res.json(toPublicGuestAuth(stored, guest.integration));
     } catch (error) {
-      console.error('Failed to save guest oauth client:', error);
+      console.error('Failed to save guest oauth client:', redactGitText(error));
       operationFailedProblem(res, 'Failed to save guest oauth client');
     }
   });
@@ -166,7 +167,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       if (error instanceof GuestOAuthError) {
         return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: error.code } });
       }
-      console.error('Failed to save guest token:', error);
+      console.error('Failed to save guest token:', redactGitText(error));
       operationFailedProblem(res, 'Failed to save guest token');
     }
   });
@@ -203,7 +204,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       if (JSON.stringify(linkSettingsBefore) !== JSON.stringify(toolLinkSettingsOf(stored, guest))) announce();
       res.json(await toGuestAuthResponse(guest.integration, stored, trackers));
     } catch (error) {
-      console.error('Failed to save guest settings:', error);
+      console.error('Failed to save guest settings:', redactGitText(error));
       operationFailedProblem(res, 'Failed to save guest settings');
     }
   });
@@ -232,7 +233,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       if (error instanceof GuestOAuthError) {
         return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: error.code } });
       }
-      console.error('Failed to start guest oauth:', error);
+      console.error('Failed to start guest oauth:', redactGitText(error));
       operationFailedProblem(res, 'Failed to start guest oauth');
     }
   });
@@ -259,7 +260,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       if (error instanceof GuestOAuthError) {
         return finish(400, 'Could not connect', error.message);
       }
-      console.error('Failed to finish guest oauth:', error);
+      console.error('Failed to finish guest oauth:', redactGitText(error));
       finish(500, 'Could not connect', 'The authorization callback failed.');
     }
   });
@@ -275,7 +276,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       const stored = await getGuestAuth(guest.id, authPath);
       res.json(await toGuestAuthResponse(guest.integration, stored, trackers));
     } catch (error) {
-      console.error('Failed to disconnect guest oauth:', error);
+      console.error('Failed to disconnect guest oauth:', redactGitText(error));
       operationFailedProblem(res, 'Failed to disconnect guest oauth');
     }
   });

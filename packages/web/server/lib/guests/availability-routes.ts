@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import type { Application, QueryValue, Response } from '../shared/http-contracts.js';
 import { problem } from '../shared/http-problem.js';
+import { redactGitText } from '../git/redaction.js';
 import { isRecord } from '../shared/object-guards.js';
 import { toPublicGuest, type InstalledGuest } from './catalog.js';
 import { resolveGuestFolders } from './files.js';
@@ -77,7 +78,7 @@ export const registerGuestAvailabilityRoutes = (app: Application, { persistPath,
       }
       return await answerGuest(res, guest.id);
     } catch (error) {
-      console.error('Failed to update guest enabled state:', error);
+      console.error('Failed to update guest enabled state:', redactGitText(error));
       return problem(res, 500, 'OPERATION_FAILED', 'Failed to update guest enabled state', { title: 'Host operation failed' });
     }
   });
@@ -96,7 +97,7 @@ export const registerGuestAvailabilityRoutes = (app: Application, { persistPath,
       announce();
       return await answerGuest(res, guest.id);
     } catch (error) {
-      console.error('Failed to update guest folders:', error);
+      console.error('Failed to update guest folders:', redactGitText(error));
       return problem(res, 500, 'OPERATION_FAILED', 'Failed to update guest folders', { title: 'Host operation failed' });
     }
   });

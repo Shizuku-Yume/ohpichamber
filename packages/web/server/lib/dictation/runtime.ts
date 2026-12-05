@@ -58,6 +58,17 @@ function hasSpeechError(result: SynthesizeSpeechResult): result is Extract<Synth
   return Boolean(result.error);
 }
 
+function speakUnavailableDetail(reasonCode: string | undefined) {
+  switch (reasonCode) {
+    case 'model_download_in_progress':
+      return 'TTS model is downloading';
+    case 'model_download_failed':
+      return 'The TTS model download failed';
+    default:
+      return 'Speech synthesis is unavailable';
+  }
+}
+
 function failDictationOperation(res: Response, fallback: string, cause: unknown) {
   console.error(`${fallback}:`, redactGitText(cause));
   problem(res, 500, 'OPERATION_FAILED', fallback, { title: 'Host operation failed' });
@@ -117,7 +128,8 @@ export function createDictationRuntime({
         languageSample: parsed.languageSample?.slice(0, 4000),
       });
       if (hasSpeechError(result)) {
-        problem(res, 503, 'SERVICE_UNAVAILABLE', result.error, {
+        console.error('Failed to synthesize speech:', redactGitText(result.error));
+        problem(res, 503, 'SERVICE_UNAVAILABLE', speakUnavailableDetail(result.reasonCode), {
           details: result.reasonCode ? { reason: result.reasonCode } : undefined,
         });
         return;

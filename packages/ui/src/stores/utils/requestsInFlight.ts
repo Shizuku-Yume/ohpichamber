@@ -3,26 +3,32 @@ const SAMPLE_INTERVAL_MS = 1000;
 const WINDOW_MS = 5 * 60 * 1000;
 const MAX_SAMPLES = Math.ceil(WINDOW_MS / SAMPLE_INTERVAL_MS);
 
-type RequestsInFlightState = {
-    enabled: boolean;
-    startedAt: number;
-    inFlight: number;
-    peak: number;
-    totalStarted: number;
-    totalSettled: number;
-    samples: number[];
-    p50Samples: number[];
-    p90Samples: number[];
-    p99Samples: number[];
-    maxSamples: number[];
-    peakAgeMs: number;
-    inFlightStarts: Map<number, number>;
-    sampleCount: number;
-    lastSampleAt: number | null;
-    fetchWrapped: boolean;
-    originalFetch: typeof window.fetch | null;
-    sampleTimer: number | null;
-};
+declare global {
+    interface Window {
+        __ohpichamberRequestsInFlight__?: {
+            enabled: boolean;
+            startedAt: number;
+            inFlight: number;
+            peak: number;
+            totalStarted: number;
+            totalSettled: number;
+            samples: number[];
+            p50Samples: number[];
+            p90Samples: number[];
+            p99Samples: number[];
+            maxSamples: number[];
+            peakAgeMs: number;
+            inFlightStarts: Map<number, number>;
+            sampleCount: number;
+            lastSampleAt: number | null;
+            fetchWrapped: boolean;
+            originalFetch: typeof window.fetch | null;
+            sampleTimer: number | null;
+        };
+    }
+}
+
+type RequestsInFlightState = NonNullable<Window['__ohpichamberRequestsInFlight__']>;
 
 export type RequestsInFlightSnapshot = {
     enabled: boolean;

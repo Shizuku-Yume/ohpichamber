@@ -103,6 +103,12 @@ interface AgentsStore {
   deleteAgent: (agentId: string, directory?: string | null, expectedRevision?: string) => Promise<AgentMutationResult>;
   getAgentByName: (name: string, directory?: string | null) => Agent | undefined;
 }
+
+declare global {
+  interface Window {
+    __zustand_agents_store__?: UseBoundStore<StoreApi<AgentsStore>>;
+  }
+}
 const EMPTY_AGENTS: Agent[] = [];
 const CONFIG_EVENT_SOURCE = 'useAgentsStore';
 export const selectAgentsForDirectory = (state: Pick<AgentsStore, 'agentsByDirectory'>, directory?: string | null): Agent[] =>

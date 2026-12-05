@@ -21,13 +21,12 @@ import {
   runBoundRemoteBranchDelete,
   runGitClone,
   runCheckoutHydration,
-  prepareGitPublish,
-  runPreparedGitPublish,
   GitOperationResultError,
   refreshGitOperation,
   type GitOperationRead,
   describeGitSyncOutcome,
 } from './boundGitNetworkOperation';
+import { prepareGitPublish, runPreparedGitPublish } from './gitPublish';
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
 beforeEach(() => {
@@ -44,11 +43,14 @@ afterEach(() => {
 
 const FETCH_ENDPOINT = { displayUrl: 'https://example.com/team/repo.git', fingerprint: 'f'.repeat(64) };
 const PUSH_ENDPOINT = { displayUrl: 'ssh://git@example.com/team/repo.git', fingerprint: 'a'.repeat(64) };
+const STATUS_BRANCH = 'feature/local';
 const status: GitStatus = {
-  current: 'feature/local',
+  current: STATUS_BRANCH,
   tracking: 'upstream/feature/published',
+  unborn: false,
   ahead: 1,
   behind: 2,
+  aheadBase: null,
   files: [],
   isClean: true,
 };
@@ -623,10 +625,10 @@ describe('Git network terminal interpretation', () => {
 
 describe('explicit publication selection', () => {
   const branches: GitBranch = {
-    current: status.current,
-    all: [status.current, 'remotes/upstream/main', 'remotes/origin/review/feature'],
+    current: STATUS_BRANCH,
+    all: [STATUS_BRANCH, 'remotes/upstream/main', 'remotes/origin/review/feature'],
     branches: {
-      [status.current]: { current: true, name: status.current, commit: 'abc123', label: '' },
+      [STATUS_BRANCH]: { current: true, name: STATUS_BRANCH, commit: 'abc123', label: '' },
     },
   };
   const bindingRead: SourceControlBindingRead = {
@@ -645,7 +647,7 @@ describe('explicit publication selection', () => {
     ...plan, transport: transport.push,
     target: {
       operation: 'push', repositoryId: 'repository-one', bindingRevision: 7, configRevision: 'config-one',
-      remote: { name: 'origin', endpoint: FETCH_ENDPOINT }, sourceRef: `refs/heads/${status.current}`,
+      remote: { name: 'origin', endpoint: FETCH_ENDPOINT }, sourceRef: `refs/heads/${STATUS_BRANCH}`,
       destinationRef: 'refs/heads/review/feature',
     },
   };
@@ -682,7 +684,7 @@ describe('explicit publication selection', () => {
       expect(requests).toEqual([{
         operation: 'push', directory: '/repo', repositoryId: 'repository-one', bindingRevision: 7, configRevision: 'config-one',
         remote: { name: 'origin', endpoint: FETCH_ENDPOINT }, transportMode: 'managed',
-        sourceRef: `refs/heads/${status.current}`, destinationRef: 'refs/heads/review/feature', configureUpstream: tracking === null,
+        sourceRef: `refs/heads/${STATUS_BRANCH}`, destinationRef: 'refs/heads/review/feature', configureUpstream: tracking === null,
       }]);
     });
   }
@@ -696,10 +698,10 @@ describe('explicit publication selection', () => {
         remote: { name: 'upstream', endpoint: FETCH_ENDPOINT }, transportMode: 'managed',
         sourceRef: 'refs/heads/main', destinationRef: 'refs/remotes/upstream/main',
       },
-      pull: { destinationRef: `refs/heads/${status.current}` },
+      pull: { destinationRef: `refs/heads/${STATUS_BRANCH}` },
       push: {
         remote: { name: 'origin', endpoint: FETCH_ENDPOINT }, transportMode: 'managed',
-        sourceRef: `refs/heads/${status.current}`, destinationRef: 'refs/heads/review/feature',
+        sourceRef: `refs/heads/${STATUS_BRANCH}`, destinationRef: 'refs/heads/review/feature',
       },
     });
   });
@@ -709,7 +711,7 @@ describe('explicit publication selection', () => {
       action: 'sync', directory: '/repo', remoteName: 'origin', status, bindingRead,
     }))).toBe('publish-target-required');
     expect(captureBoundErrorCode(() => buildBoundBranchPushRequest({
-      directory: '/repo', branch: status.current, remoteName: '', bindingRead, destinationRef: 'refs/heads/feature',
+      directory: '/repo', branch: STATUS_BRANCH, remoteName: '', bindingRead, destinationRef: 'refs/heads/feature',
     }))).toBe('binding-remote-missing');
   });
 
@@ -742,7 +744,7 @@ describe('explicit publication selection', () => {
         getGitStatus: async () => ({ ...status, current: changed && change === 'branch' ? 'other' : status.current }),
         getGitBranches: async () => {
           if (changed && change === 'read-failure') throw new Error('read failed');
-          return changed && change === 'commit' ? { ...branches, branches: { [status.current]: { ...branches.branches[status.current], commit: 'changed' } } } : branches;
+          return changed && change === 'commit' ? { ...branches, branches: { [STATUS_BRANCH]: { ...branches.branches[STATUS_BRANCH], commit: 'changed' } } } : branches;
         },
       };
       await expect(prepareGitPublish({
@@ -817,7 +819,7 @@ describe('explicit publication selection', () => {
     const git = {
       getGitStatus: async () => status,
       getGitBranches: async () => committed
-        ? { ...branches, branches: { [status.current]: { ...branches.branches[status.current], commit: 'new-commit' } } } : branches,
+        ? { ...branches, branches: { [STATUS_BRANCH]: { ...branches.branches[STATUS_BRANCH], commit: 'new-commit' } } } : branches,
       planNetworkOperation: async (request: GitNetworkOperationRequest) => { requests.push(request); return pushPlan; },
       executeNetworkOperation: async (): Promise<GitNetworkOperation> => ({ ...pushPlan, state: 'succeeded' }),
       getNetworkOperation,

@@ -1,17 +1,22 @@
 import { isPlainObject, isString } from '../shared/guards.js';
+import {
+  HostGitCompletedStepSchema, HostGitHydrationSchema, HostGitNetworkOperationStateErrorSchemas,
+  HostGitNetworkOperationStateSchema, HostGitSyncStepResultsSchema,
+} from '@ohpichamber/agent-contract';
+import type { HostGitRuntimeIdentity } from '@ohpichamber/agent-contract';
 import { isProviderId } from '../source-control/provider-id.js';
 import type { ChildProcess } from 'node:child_process';
 import type { Completion, ExecutionControls, ExecutionPlan, PublicTarget } from './network-execution-contracts.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 import type { createGitNetworkOperationStore } from './network-operation-storage.js';
 import type {
-  StoredNetworkError, StoredNetworkStep, StoredHydration, StoredHydrationPart,
+  StoredNetworkError, StoredNetworkStep, StoredHydration,
   StoredNetworkSnapshot,
 } from './network-storage-contracts.js';
 
 export type RegistryPublicPlan = {
   operationId: string;
-  runtimeIdentity?: { id: string; platform: string; label?: string } | undefined;
+  runtimeIdentity?: HostGitRuntimeIdentity | undefined;
   transport?: JsonValue | undefined;
   target: PublicTarget;
 };
@@ -99,65 +104,10 @@ function includes<Value>(values: Value[], value: Value): boolean {
 const DEFAULT_MAX_ENTRIES = 256;
 const DEFAULT_TERMINAL_RETENTION_MS = 60 * 60 * 1000;
 const DEFAULT_PLANNED_RETENTION_MS = 15 * 60 * 1000;
-const TERMINAL_STATES = new Set([
-  'succeeded', 'partial', 'conflicted', 'failed', 'cancelled', 'outcome-unknown',
-]);
-const OPERATION_STEPS = new Set([
-  'validated', 'authenticated', 'transferred', 'updated-local-repository', 'checked-out', 'cleaned-up',
-]);
-const ERROR_CODES = new Set([
-  'INVALID_REQUEST', 'NOT_FOUND', 'STALE_REPOSITORY', 'STALE_BINDING', 'STALE_CONFIG',
-  'REMOTE_CHANGED', 'AUTHENTICATION_REQUIRED', 'AUTHENTICATION_FAILED', 'TRANSPORT_FAILED',
-  'CONFLICT', 'CANCELLED', 'TIMEOUT', 'OUTCOME_UNKNOWN', 'RUNTIME_UNSUPPORTED', 'UNKNOWN',
-  'GIT_LFS_CLIENT_MISSING', 'CHECKOUT_TOO_LARGE', 'SUBMODULE_SOURCE_LOCAL', 'LFS_SOURCE_LOCAL',
-]);
-const FAILURE_ERROR_CODES = new Set([
-  'INVALID_REQUEST', 'AUTHENTICATION_REQUIRED', 'AUTHENTICATION_FAILED', 'TRANSPORT_FAILED',
-  'RUNTIME_UNSUPPORTED', 'GIT_LFS_CLIENT_MISSING', 'CHECKOUT_TOO_LARGE', 'UNKNOWN',
-]);
-const STATE_ERROR_CODES: Readonly<Partial<Record<string, ReadonlySet<string>>>> = Object.freeze({
-  partial: FAILURE_ERROR_CODES,
-  conflicted: new Set(['STALE_REPOSITORY', 'STALE_BINDING', 'STALE_CONFIG', 'REMOTE_CHANGED', 'CONFLICT']),
-  failed: FAILURE_ERROR_CODES,
-  cancelled: new Set(['CANCELLED', 'TIMEOUT']),
-  'outcome-unknown': new Set(['OUTCOME_UNKNOWN']),
-});
-const SYNC_STEP_STATUSES = new Set(['succeeded', 'skipped', 'conflicted', 'failed', 'cancelled']);
-const isValidSyncStepResults = (value: unknown): value is StoredNetworkStep[] => Array.isArray(value)
-  && value.length === 3
-  && value.every((result, index) => isPlainObject(result)
-    && hasExactKeys(result, ['step', 'status'], ['error'])
-    && result.step === ['fetch', 'pull', 'push'][index]
-    && memberOf(SYNC_STEP_STATUSES, result.status)
-    && ((includes(['succeeded', 'skipped'], result.status) && result.error === undefined)
-      || (!includes(['succeeded', 'skipped'], result.status) && isPlainObject(result.error)
-        && hasExactKeys(result.error, ['code', 'message'])
-        && memberOf(ERROR_CODES, result.error.code)
-        && isString(result.error.message)
-        && Boolean(result.error.message))));
-const HYDRATION_STATUSES = new Set([
-  'succeeded', 'authorization-required', 'invalid', 'client-missing', 'failed', 'cancelled', 'not-needed',
-]);
-const isPublicError = (value: unknown): value is StoredNetworkError => isPlainObject(value)
-  && hasExactKeys(value, ['code', 'message'])
-  && memberOf(ERROR_CODES, value.code)
-  && isBoundedString(value.message, 4096);
-function isHydrationPart(value: unknown, pathRequired: true): value is StoredHydrationPart;
-function isHydrationPart(value: unknown, pathRequired: boolean): value is Omit<StoredHydrationPart, 'path'> & { path?: unknown };
-function isHydrationPart(value: unknown, pathRequired: boolean): value is Omit<StoredHydrationPart, 'path'> & { path?: unknown } {
-  return isPlainObject(value)
-    && hasExactKeys(value, pathRequired ? ['path', 'status'] : ['status'], ['endpoint', 'error'])
-    && (!pathRequired || isRelativeCheckoutPath(value.path))
-    && memberOf(HYDRATION_STATUSES, value.status)
-    && (value.endpoint === undefined || (isPlainObject(value.endpoint)
-      && hasExactKeys(value.endpoint, ['displayUrl', 'fingerprint'])
-      && isSafeDisplayEndpoint(value.endpoint.displayUrl)
-      && isBoundedString(value.endpoint.fingerprint, 512)))
-    && (value.error === undefined || isPublicError(value.error))
-    && (includes(['succeeded', 'not-needed'], value.status)
-      ? value.error === undefined
-      : value.error !== undefined);
-}
+const TERMINAL_STATE_LIST = HostGitNetworkOperationStateSchema.options
+  .filter((state) => state !== 'planned' && state !== 'running');
+const TERMINAL_STATES: ReadonlySet<string> = new Set(TERMINAL_STATE_LIST);
+const OPERATION_STEPS: ReadonlySet<string> = new Set(HostGitCompletedStepSchema.options);
 export const expectedHydrationStatus = (parts: readonly { status: string }[]) => {
   const statuses = parts.map((entry) => entry.status);
   if (!statuses.length || statuses.every((status) => status === 'not-needed')) return 'not-needed';
@@ -166,37 +116,8 @@ export const expectedHydrationStatus = (parts: readonly { status: string }[]) =>
   }
   return 'succeeded';
 };
-const isValidHydration = (value: unknown): value is StoredHydration => isPlainObject(value)
-  && hasExactKeys(value, ['status', 'submodules', 'lfs'])
-  && memberOf(HYDRATION_STATUSES, value.status)
-  && Array.isArray(value.submodules)
-  && value.submodules.length <= 256
-  && value.submodules.every((entry) => isHydrationPart(entry, true))
-  && Array.isArray(value.lfs)
-  && value.lfs.length <= 256
-  && value.lfs.every((entry) => isHydrationPart(entry, true))
-  && expectedHydrationStatus([...value.submodules, ...value.lfs]) === value.status;
 const isBoundedString = (value: unknown, max: number): value is string => isString(value) && value.trim() === value
   && value.length > 0 && value.length <= max && !/[\0\r\n]/.test(value);
-const isSafeDisplayEndpoint = (value: unknown): value is string => {
-  if (!isBoundedString(value, 4096)) return false;
-  if (!value.includes('://')) {
-    const match = value.match(/^(?:[A-Za-z0-9._-]+@)?[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?:([^\s:\\]+)$/);
-    return Boolean(match && !/[?#]/.test(value) && !occupied(match[1]).startsWith('-')
-      && occupied(match[1]).split('/').every((part) => part && part !== '.' && part !== '..'));
-  }
-  try {
-    const endpoint = new URL(value);
-    const pathname = decodeURIComponent(endpoint.pathname);
-    return ['https:', 'ssh:'].includes(endpoint.protocol)
-      && !endpoint.username && !endpoint.password && !endpoint.search && !endpoint.hash
-      && Boolean(endpoint.hostname && endpoint.pathname && endpoint.pathname !== '/')
-      && /^[\x20-\x5b\x5d-\x7e\u0080-\uffff]*$/.test(pathname)
-      && pathname.split('/').slice(1).every((part) => part && part !== '.' && part !== '..');
-  } catch {
-    return false;
-  }
-};
 export const isRelativeCheckoutPath = (value: unknown): value is string => isBoundedString(value, 4096)
   && /^[\x20-\x7e\u0080-\uffff]*$/.test(value)
   && value !== '..' && !value.startsWith('../') && !value.includes('/../')
@@ -248,19 +169,16 @@ const isValidCompletion = (completion: unknown): completion is RegistryCompletio
   if (!isPlainObject(completion)
     || !hasExactKeys(completion, ['state'], ['error', 'stepResults', 'hydration'])
     || !memberOf(TERMINAL_STATES, completion.state)) return false;
-  if (completion.stepResults !== undefined && !isValidSyncStepResults(completion.stepResults)) return false;
-  if (completion.hydration !== undefined && !isValidHydration(completion.hydration)) return false;
-  if (completion.state === 'succeeded' && completion.hydration
-    && !includes(['succeeded', 'not-needed'], completion.hydration.status)) return false;
+  if (completion.stepResults !== undefined && !HostGitSyncStepResultsSchema.safeParse(completion.stepResults).success) return false;
+  const hydration = completion.hydration === undefined ? undefined : HostGitHydrationSchema.safeParse(completion.hydration);
+  if (hydration !== undefined && !hydration.success) return false;
+  if (completion.state === 'succeeded' && hydration?.success
+    && !includes(['succeeded', 'not-needed'], hydration.data.status)) return false;
   if (completion.state === 'succeeded') return completion.error === undefined;
-  return isPlainObject(completion.error)
-    && hasExactKeys(completion.error, ['code', 'message'])
-    && memberOf(ERROR_CODES, completion.error.code)
-    && Boolean(STATE_ERROR_CODES[completion.state]?.has(completion.error.code))
-    && isString(completion.error.message)
-    && Boolean(completion.error.message);
+  const errorSchema = Object.entries(HostGitNetworkOperationStateErrorSchemas)
+    .find(([state]) => state === completion.state)?.[1];
+  return errorSchema !== undefined && errorSchema.safeParse(completion.error).success;
 };
-
 const normalizeCompletion = (result: Completion | void, cancellationRequested: boolean): RegistryCompletion => {
   if (isValidCompletion(result)) return result;
   if (cancellationRequested) {

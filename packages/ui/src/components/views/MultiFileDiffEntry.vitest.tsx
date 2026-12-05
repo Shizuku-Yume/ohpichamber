@@ -109,7 +109,7 @@ test('status paths without file contents render what git records instead of an e
     getGitStatus: async (directory: string) => {
       statusRequests.push(directory);
       const files = directory === '/repo/nested' ? [{ path: 'src/inner.ts', index: ' ', working_dir: 'M' }] : [];
-      return { current: 'main', tracking: null, ahead: 0, behind: 0, files, isClean: files.length === 0, diffStats: { staged: {}, working: { 'src/inner.ts': { insertions: 3, deletions: 1 } } } };
+      return { current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files, isClean: files.length === 0, diffStats: { staged: {}, working: { 'src/inner.ts': { insertions: 3, deletions: 1 } } } };
     },
     getGitDiff: async (directory: string, options: { path: string }) => {
       diffRequests.push(`${directory}:${options.path}`);

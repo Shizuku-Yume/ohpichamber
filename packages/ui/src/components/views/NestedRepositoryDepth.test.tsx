@@ -62,7 +62,7 @@ test('a nested repository row keeps the separate-repository note without recursi
           '/repo/nested/inner-lib': [{ path: 'deep.ts', index: ' ', working_dir: 'M' }],
         };
         const files = filesByDirectory[directory] ?? [];
-        return { current: 'main', tracking: null, ahead: 0, behind: 0, files, isClean: files.length === 0, diffStats: { staged: {}, working: { 'src/inner.ts': { insertions: 3, deletions: 1 } } } };
+        return { current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files, isClean: files.length === 0, diffStats: { staged: {}, working: { 'src/inner.ts': { insertions: 3, deletions: 1 } } } };
       },
       getGitDiff: async (directory: string, options: { path: string }) => {
         diffRequests.push(`${directory}:${options.path}`);

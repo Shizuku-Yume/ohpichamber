@@ -208,7 +208,7 @@ test('mobile comparisons drill into files, retry, resume, change source, and yie
   });
   const { MobileChangesPane } = await import('./MobileChangesSurface');
   const apis = createWebAPIs();
-  const status: GitStatus = { current: 'feature', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, diffStats: { staged: {}, working: {} } };
+  const status: GitStatus = { current: 'feature', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true, diffStats: { staged: {}, working: {} } };
   const seed = (directory: string, nextStatus = status) => {
     useGitStore.getState().setActiveDirectory(directory);
     const previous = useGitStore.getState().getDirectoryState(directory);
@@ -530,7 +530,7 @@ test('bounds Revert All fan-out to two in-flight revert requests', async () => {
       case '/api/git/remotes': return Response.json([]);
       case '/api/git/remote-url': return Response.json({ url: null });
       case '/api/git/branches': return Response.json({ all: ['feature', 'main'], current: 'feature', branches: {}, defaultBranches: { origin: 'main' } });
-      case '/api/git/status': return Response.json({ current: 'feature', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, diffStats: { staged: {}, working: {} } });
+      case '/api/git/status': return Response.json({ current: 'feature', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true, diffStats: { staged: {}, working: {} } });
       case '/api/git/file-diff': return Response.json({ path: url.searchParams.get('path'), original: '', modified: '', isBinary: true });
       case '/api/git/revert': {
         revertCalls += 1;
@@ -551,7 +551,7 @@ test('bounds Revert All fan-out to two in-flight revert requests', async () => {
   const { MobileChangesPane } = await import('./MobileChangesSurface');
   const apis = createWebAPIs();
   const dirtyStatus: GitStatus = {
-    current: 'feature', tracking: null, ahead: 0, behind: 0, isClean: false,
+    current: 'feature', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, isClean: false,
     files: files.map((path) => ({ path, index: ' ', working_dir: 'M' })),
     diffStats: { staged: {}, working: {} },
   };

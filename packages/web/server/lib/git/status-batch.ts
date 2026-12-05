@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { HostGitStatusBatchEntrySchema } from '@ohpichamber/agent-contract';
 import type { Application } from '../shared/http-contracts.js';
 import { parseBody } from '../shared/http-problem.js';
 import type { getStatus } from './status.js';
 
-export type NonRepositoryStatus = { current: ''; tracking: null; ahead: 0; behind: 0; files: []; isClean: true };
+export type NonRepositoryStatus = { current: ''; tracking: null; unborn: false; ahead: 0; behind: 0; aheadBase: null; files: []; isClean: true };
 export type StatusBatchDirectoryResult =
   | { isGitRepository: true; status: Awaited<ReturnType<typeof getStatus>> }
   | { isGitRepository: false; status: NonRepositoryStatus };
@@ -43,6 +44,11 @@ export function registerGitStatusBatchRoute(
         } catch (error) {
           if (!hasErrorFields(error)) throw new TypeError(`Cannot read properties of ${String(error)} (reading 'message')`);
           entry = { directory, error: error.message || 'Git status failed', code: error.code ?? null };
+        }
+        const validated = HostGitStatusBatchEntrySchema.safeParse(entry);
+        if (!validated.success) {
+          console.error(`Git status batch entry for ${directory} violates the wire contract:`, validated.error);
+          entry = { directory, error: 'The git status could not be read.', code: null };
         }
         if (closed) return;
         if (!res.write(`${JSON.stringify(entry)}\n`)) {

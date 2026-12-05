@@ -1,8 +1,8 @@
-import { checkIsGitRepository, getGitBranches, getGitStatus } from '@/lib/gitApi';
+import { checkIsGitRepository, getGitStatus } from '@/lib/gitApi';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import type { CreateWorktreeArgs, ProjectRef } from '@/lib/worktrees/worktreeManager';
 import { createWorktree } from '@/lib/worktrees/worktreeManager';
-import { getRootBranch, resolveProjectRoot } from '@/lib/worktrees/worktreeStatus';
+import { resolveProjectRoot } from '@/lib/worktrees/worktreeStatus';
 
 export class WorktreeRequiresGitRepositoryError extends Error {
   constructor() {
@@ -47,19 +47,6 @@ const resolveLocalBranchName = (args: CreateWorktreeArgs): string => {
 };
 
 export const resolveRootTrackingRemote = async (projectDirectory: string): Promise<string | null> => {
-  const rootBranch = await getRootBranch(projectDirectory);
-
-  try {
-    const branchState = await getGitBranches(projectDirectory, { remote: 'local' });
-    const tracking = branchState.branches?.[rootBranch]?.tracking || null;
-    const parsed = parseTrackingRef(tracking);
-    if (parsed?.remote) {
-      return parsed.remote;
-    }
-  } catch {
-    // ignore and fallback to status tracking
-  }
-
   try {
     const status = await getGitStatus(projectDirectory);
     const parsed = parseTrackingRef(status.tracking);
@@ -102,10 +89,10 @@ const withWorktreeUpstreamDefaults = async (
     ? await resolveWorktreeUpstreamDefaults(projectDirectory, localBranch)
     : (resolvedRemote && normalizeBranchName(localBranch)
       ? {
-          setUpstream: true as const,
-          upstreamRemote: resolvedRemote,
-          upstreamBranch: normalizeBranchName(localBranch),
-        }
+        setUpstream: true as const,
+        upstreamRemote: resolvedRemote,
+        upstreamBranch: normalizeBranchName(localBranch),
+      }
       : null);
   if (!defaults) {
     return args;

@@ -115,6 +115,23 @@ describe('Git network operation registry', () => {
       state, error: { code, message: state },
     });
   });
+  it('keeps a conflicted STALE_BINDING completion instead of rewriting it to failed/UNKNOWN', () => {
+    const registry = createNetworkOperationRegistry();
+    registry.register(plans('git_stale_binding'));
+    const completion = {
+      state: 'conflicted',
+      error: { code: 'STALE_BINDING', message: 'Source control binding changed' },
+      hydration: {
+        status: 'failed',
+        submodules: [],
+        lfs: [{ path: '.', status: 'failed', error: { code: 'STALE_BINDING', message: 'Source control binding changed' } }],
+      },
+    };
+    expect(registry.finish('git_stale_binding', completion)).toMatchObject({
+      state: 'conflicted', error: { code: 'STALE_BINDING' },
+    });
+  });
+
 
   it('requires complete ordered step results for terminal sync snapshots', () => {
     const registry = createNetworkOperationRegistry();
@@ -142,7 +159,7 @@ describe('Git network operation registry', () => {
       submodules: [{
         path: 'vendor/module',
         status: 'succeeded',
-        endpoint: { displayUrl: 'https://dev.azure.com/org/CRM%202.0/_git/CRM%20Module', fingerprint: 'module' },
+        endpoint: { displayUrl: 'https://dev.azure.com/org/CRM%202.0/_git/CRM%20Module', fingerprint: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
       }],
       lfs: [],
     };
@@ -152,7 +169,7 @@ describe('Git network operation registry', () => {
     expect(() => registry.finish('git_hydration', {
       state: 'succeeded', hydration: {
         ...hydration, submodules: [{
-          ...hydration.submodules[0], endpoint: { displayUrl: 'https://token@example.com/module.git', fingerprint: 'module' },
+          ...hydration.submodules[0], endpoint: { displayUrl: 'https://token@example.com/module.git', fingerprint: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
         }]
       },
     })).toThrow(expect.objectContaining({ code: 'INVALID_GIT_NETWORK_OPERATION_COMPLETION' }));

@@ -11,7 +11,8 @@ import {
 } from '@/components/sections/shared/SettingsSection';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { GitPublishContext, GitPublishTargets } from '@/lib/boundGitNetworkOperation';
+import type { GitPublishTargets } from '@/lib/boundGitNetworkOperation';
+import type { GitPublishContext } from '@/lib/gitPublish';
 import { effectiveRepositoryBinding } from '@/lib/source-control/types';
 
 const CONTROL_CLASS = 'max-w-none';
@@ -25,7 +26,7 @@ export function PublishDialog({ context, onSelect }: {
   const remotes = effectiveRepositoryBinding(context.bindingRead).remotes;
   const trackedRemote = remotes.find((remote) => context.status.tracking?.startsWith(`${remote.name}/`));
   const [pushRemote, setPushRemote] = React.useState(trackedRemote?.name ?? (remotes.length === 1 ? remotes[0].name : ''));
-  const [pushBranch, setPushBranch] = React.useState(context.status.current);
+  const [pushBranch, setPushBranch] = React.useState(context.status.current ?? '');
   const [fetchRemote, setFetchRemote] = React.useState(trackedRemote?.name ?? '');
   const [fetchBranch, setFetchBranch] = React.useState(trackedRemote
     ? context.status.tracking?.slice(trackedRemote.name.length + 1) ?? '' : '');
@@ -47,7 +48,7 @@ export function PublishDialog({ context, onSelect }: {
       <DialogContent className="@container max-w-lg max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t(isSync ? 'gitView.publish.syncTitle' : 'gitView.publish.title')}</DialogTitle>
-          <DialogDescription>{t('gitView.publish.description', { branch: context.status.current })}</DialogDescription>
+          <DialogDescription>{t('gitView.publish.description', { branch: context.status.current ?? '' })}</DialogDescription>
         </DialogHeader>
         <form className="flex flex-col gap-4" onSubmit={(event) => {
           event.preventDefault();

@@ -6,11 +6,12 @@ import type { GitStatus } from '@/lib/api/types';
 const status = (unborn: boolean): GitStatus => ({
   current: 'main',
   tracking: null,
+  unborn,
+  aheadBase: null,
   ahead: 0,
   behind: 0,
   files: [],
   isClean: true,
-  unborn,
 });
 
 test('a root repository offers its nested repositories and keeps its selection (#4886)', async () => {

@@ -1,23 +1,17 @@
 import type fs from 'node:fs/promises';
 import type path from 'node:path';
+import type {
+  HostGitForceWithLease, HostGitHydrationRequirement, HostGitRedactedEndpoint, HostGitRemoteTarget,
+  HostGitRuntimeIdentity,
+} from '@ohpichamber/agent-contract';
 import type { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { createManagedSshInventory } from './credentials.js';
 
 export type TransportMode = 'managed' | 'system' | 'anonymous';
-export type NetworkRuntimeIdentity = {
-  id: string;
-  platform: string;
-  label?: string;
-}
-export type EndpointDisplay = {
-  displayUrl: string;
-  fingerprint: string;
-}
-export type NetworkRemote = {
-  name: string;
-  endpoint: EndpointDisplay;
-}
+export type NetworkRuntimeIdentity = HostGitRuntimeIdentity;
+export type EndpointDisplay = HostGitRedactedEndpoint;
+export type NetworkRemote = HostGitRemoteTarget;
 export type TransportContext = {
   directory: string;
   repositoryId: string;
@@ -39,11 +33,7 @@ export type ContributorAuthority = {
   revision: number;
   provenance?: { kind: string } | null;
 }
-export type HydrationRequirement = {
-  kind: 'submodule' | 'lfs';
-  path: string;
-  endpoint: EndpointDisplay;
-}
+export type HydrationRequirement = HostGitHydrationRequirement;
 export type HydrationTransfer = HydrationRequirement & {
   rawEndpoint: string;
   derivedFromRemote?: string;
@@ -99,9 +89,7 @@ export type ReviewPush = {
   private?: boolean;
   hashtags?: string[];
 }
-export type ForceWithLease = {
-  expectedRemoteSha: string;
-}
+export type ForceWithLease = HostGitForceWithLease;
 export type ExistingTarget = {
   operation: string;
   repositoryId: string;

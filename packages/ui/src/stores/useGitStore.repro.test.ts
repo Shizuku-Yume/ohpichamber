@@ -23,6 +23,8 @@ const createGitApi = (branchesResult?: { all: string[]; current: string }): GitA
   getGitStatus: async () => ({
     current: 'main',
     tracking: null,
+    unborn: false,
+    aheadBase: null,
     ahead: 0,
     behind: 0,
     files: [],

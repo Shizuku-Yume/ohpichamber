@@ -31,7 +31,7 @@ const plans = (operationId) => ({
       configRevision: 'config_one',
       remote: {
         name: 'origin',
-        endpoint: { displayUrl: 'https://example.com/owner/repository.git', fingerprint: 'endpoint_one' },
+        endpoint: { displayUrl: 'https://example.com/owner/repository.git', fingerprint: 'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC' },
       },
       sourceRef: 'refs/heads/main',
       destinationRef: 'refs/heads/main',

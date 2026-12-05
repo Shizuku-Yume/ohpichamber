@@ -1,6 +1,6 @@
 # @ohpichamber/agent-contract
 
-Shared JSON wire types and Zod validation for the Canonical Agent API at `/api/agent/v1`. The Host, Agent Service and clients import this package; OMP SDK objects stay private to the Agent Service. The separate `ohpichamber-sdk` package owns the Guest extension contract.
+Shared JSON wire types and Zod validation for the Canonical Agent API at `/api/agent/v1`. The Host, Agent Service and clients import this package; OMP SDK objects stay private to the Agent Service. The separate `ohpichamber-sdk` package owns the Guest extension contract. The package also holds the Host git wire contract (`host-git.ts`): the zod schemas for the `/api/git` payloads — status, file status, branches, worktrees and network-operation plans/snapshots — shared by the Host server and its clients.
 
 `src/index.ts` exports each DTO and its `<Type>Schema`. Public package imports resolve to compiled JavaScript and declarations in `dist/`, so Node Hosts do not need a TypeScript loader or Bun. The package depends only on Zod.
 
@@ -84,3 +84,7 @@ Plugin setting and feature writes select `settingsScope: "global" | "workspace"`
 `ohpichamberToolDescription({ scriptWaits })` is the `ohpichamber` tool description with script-wait syntax admitted; the base description never teaches the syntax. The script-wait gate is a placeholder seam the codebase-cleanup effort's task 05 removes.
 
 `resolveHostToolEnablement(settings, { workflowAvailable })` maps the settings document onto per-tool booleans using each tool's declared key and polarity. A malformed (non-boolean) or missing key falls back to the declared default, so a settings read failure or a corrupt entry never silently flips a tool off its default-on or default-off posture. `workflowAvailable: false` force-disables `ohpichamber_workflow` regardless of the setting.
+
+## Host git wire contract
+
+`host-git.ts` owns the zod contract for the `/api/git` payloads the Host server emits and its clients parse: `HostGitStatusSchema` (plus the batch-stream entry union), `HostGitBranchListSchema`, `HostGitWorktreeInfoSchema`/`HostGitWorktreeListSchema`, `HostGitNetworkOperationPlanSchema` and `HostGitNetworkOperationSnapshotSchema` with their sub-schemas, and the contributor-destination and checkout-trust payloads. Schemas are strict objects: a renamed or unexpected field fails validation, so contract drift surfaces as a parse error at the boundary instead of corrupting client state. See `DOCUMENTATION.md` for the wire-shape decisions behind nullable, optional and server-internal fields.

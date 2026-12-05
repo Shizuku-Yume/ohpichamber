@@ -1,4 +1,5 @@
 import { resolveHydrationSource } from './hydration-source.js';
+import { hydrationTerminalCompletion } from './hydration-completion.js';
 import { isString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -2369,7 +2370,7 @@ export function createNetworkOperations({
     if (plan.preparedHydrationFailure) {
       const hydration = plan.preparedHydrationFailure;
       const error = occupied([...hydration.submodules, ...hydration.lfs][0]).error;
-      return { state: hydration.status === 'cancelled' ? 'cancelled' : 'failed', error, hydration };
+      return { state: hydration.status === 'cancelled' ? 'cancelled' : error?.code === 'STALE_BINDING' ? 'conflicted' : 'failed', error, hydration };
     }
     if (plannedHydration) {
       try {
@@ -2408,27 +2409,7 @@ export function createNetworkOperations({
       }
       return { state: 'succeeded', hydration };
     }
-    if (hydration.status === 'cancelled') {
-      const timedOut = [...hydration.submodules, ...hydration.lfs]
-        .some((entry) => entry.error?.code === 'TIMEOUT');
-      return {
-        state: 'cancelled',
-        error: publicError(timedOut ? 'TIMEOUT' : 'CANCELLED', timedOut ? 'Checkout hydration timed out' : 'Checkout hydration was cancelled'),
-        hydration,
-      };
-    }
-    if (hydration.status === 'client-missing') {
-      return { state: 'failed', error: publicError('GIT_LFS_CLIENT_MISSING', 'Git LFS is required for this checkout; install git-lfs and retry'), hydration };
-    }
-    if (hydration.status === 'authorization-required') {
-      return { state: 'failed', error: publicError('AUTHENTICATION_REQUIRED', 'Checkout hydration requires an explicit endpoint grant'), hydration };
-    }
-    if (hydration.status === 'invalid') {
-      const tooLarge = [...hydration.submodules, ...hydration.lfs].find((entry) => entry.error?.code === 'CHECKOUT_TOO_LARGE');
-      return { state: 'failed', error: tooLarge?.error ?? publicError('INVALID_REQUEST', 'Checkout hydration configuration is invalid'), hydration };
-    }
-    const unsupported = [...hydration.submodules, ...hydration.lfs].find((entry) => entry.error?.code === 'RUNTIME_UNSUPPORTED');
-    return { state: 'failed', error: unsupported?.error ?? publicError('TRANSPORT_FAILED', 'Checkout hydration failed'), hydration };
+    return hydrationTerminalCompletion(hydration);
   };
 
   const hydrateIntegration = (plan: ExistingPlan, controls: ExecutionControls, deadline: number) => executeHydration({
@@ -2781,8 +2762,8 @@ export function createNetworkOperations({
           operation: 'contributor-fetch',
           remote: {
             name: source.requestedRemoteName, endpoint: {
-              displayUrl: redactGitText(source.endpoint),
-              fingerprint: contentDigest(source.endpoint),
+              displayUrl: redactRemoteUrl(source.endpoint),
+              fingerprint: fingerprintRemoteUrl(source.endpoint),
             }
           },
           sourceRef: source.headRef,

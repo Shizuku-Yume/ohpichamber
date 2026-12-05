@@ -1419,7 +1419,6 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
        currentBranch={status?.current}
        localBranches={localBranches}
        remoteBranches={remoteBranches}
-       branchInfo={branches?.branches}
        currentBranchAhead={status?.ahead}
        onCheckout={(branch) => void handleCheckoutBranch(branch)}
        onCreate={handleCreateBranch}

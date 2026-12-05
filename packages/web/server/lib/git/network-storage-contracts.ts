@@ -1,4 +1,5 @@
 import type fs from 'node:fs/promises';
+import type { HostGitRuntimeIdentity } from '@ohpichamber/agent-contract';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 
 export type StoredNetworkError = { code: string; message: string };
@@ -18,7 +19,7 @@ export type StoredHydration = {
   submodules: StoredHydrationPart[];
   lfs: StoredHydrationPart[];
 };
-export type StoredRuntimeIdentity = { id: string; platform: string };
+export type StoredRuntimeIdentity = HostGitRuntimeIdentity;
 export type StoredNetworkSnapshot = {
   operationId: string;
   runtimeIdentity: StoredRuntimeIdentity;

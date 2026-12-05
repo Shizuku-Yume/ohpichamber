@@ -1053,6 +1053,24 @@ describe('Git network operations', () => {
     expect(result.error.message).toContain('dubious ownership');
   });
 
+  it.each([
+    ['https://example.com/alice/app.git?token=hidden', 'https://example.com/alice/app.git'],
+    ['https://example.com/alice/app/', 'https://example.com/alice/app'],
+  ])('produces a wire-valid snapshot for a contributor endpoint with a query string or trailing slash: %s', async (endpoint, displayUrl) => {
+    const { HostGitNetworkOperationSnapshotSchema } = await import('@ohpichamber/agent-contract');
+    const setupValue = setup({
+      resolveChangeRequestSource: vi.fn(async () => contributorSource({ endpoint })),
+    });
+    const result = await setupValue.service.transferContributorHead({
+      directory: '/repository', sourceRequest: contributorRequest, source: contributorSource({ endpoint }),
+      credentialId: 'opaque-credential', destinationRef: 'refs/remotes/pr-alice/feature',
+    });
+
+    expect(result.target.remote.endpoint.displayUrl).toBe(displayUrl);
+    expect(result.target.remote.endpoint.fingerprint).toBe(fingerprintRemoteUrl(endpoint));
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(result).success).toBe(true);
+  });
+
   it('rejects a changed contributor endpoint before transfer', async () => {
     const resolveChangeRequestSource = vi.fn(async () => contributorSource({ endpoint: 'https://example.com/attacker/repository.git' }));
     const setupValue = setup({ resolveChangeRequestSource });

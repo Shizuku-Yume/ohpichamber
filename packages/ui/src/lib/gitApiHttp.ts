@@ -1,5 +1,17 @@
 import { readGitStatus } from './git-status/batch';
 import { z } from 'zod';
+import {
+  HostGitBranchListSchema,
+  HostGitCheckoutTrustSchema,
+  HostGitContributorDestinationCandidatesSchema,
+  HostGitContributorDestinationSchema,
+  HostGitNetworkErrorCodeSchema,
+  HostGitNetworkOperationPlanSchema,
+  HostGitNetworkOperationSnapshotSchema,
+  HostGitStatusSchema,
+  HostGitWorktreeBootstrapStatusSchema,
+  HostGitWorktreeListSchema,
+} from '@ohpichamber/agent-contract';
 import type {
   GitStatus,
   GitDiffResponse,
@@ -38,7 +50,7 @@ import type {
   GitNetworkOperation,
   GitNetworkOperationPlan,
   GitNetworkOperationRequest,
-  GitCheckoutHydrationStatus,
+  GitNetworkOperationErrorCode,
   GitContributorDestinationRequest,
   GitContributorDestinationSelection,
   GitContributorDestinationCandidates,
@@ -85,6 +97,22 @@ const gitCommitFilesSchema = z.object({
     insertions: z.number(), deletions: z.number(), isBinary: z.boolean(),
   }))
 });
+
+const remoteDisplayUrlSchema = z.string().max(4096).refine((value) => {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return !url.username && !url.password && !url.search && !url.hash;
+  } catch {
+    if (value.includes('://')) return false;
+    return !/[?#]/.test(value);
+  }
+}, 'Git remote display URLs must not contain credentials, query parameters, or fragments');
+export const gitRemoteListSchema = z.array(z.strictObject({
+  name: z.string().trim().min(1).max(512),
+  fetchUrl: remoteDisplayUrlSchema,
+  pushUrl: remoteDisplayUrlSchema,
+})).max(256);
 const gitLogEntrySchema = z.object({
   hash: z.string(), date: z.string(), message: z.string(), refs: z.string(), body: z.string(),
   author_name: z.string(), author_email: z.string(), filesChanged: z.number(),
@@ -111,6 +139,32 @@ const commitExtrasFailureSchema = z.object({
   }),
 });
 
+const legacyNonRepositoryStatusSchema = z.strictObject({
+  isGitRepository: z.literal(false),
+  files: z.array(z.unknown()),
+  branch: z.null(),
+  ahead: z.number(),
+  behind: z.number(),
+});
+
+const emptyGitStatus: GitStatus = {
+  current: null,
+  tracking: null,
+  unborn: false,
+  ahead: 0,
+  behind: 0,
+  aheadBase: null,
+  files: [],
+  isClean: true,
+};
+
+const parseGitStatusPayload = (payload: unknown): GitStatus => {
+  const strict = HostGitStatusSchema.safeParse(payload);
+  if (strict.success) return strict.data;
+  if (legacyNonRepositoryStatusSchema.safeParse(payload).success) return emptyGitStatus;
+  return HostGitStatusSchema.parse(payload);
+};
+
 async function rangeResponseError(response: Response): Promise<Error> {
   return readHostError(response);
 }
@@ -124,70 +178,6 @@ const gitRepoInFlight = new Map<string, Promise<boolean>>();
 const NETWORK_OPERATION_TRACKING_MAX_ENTRIES = 256;
 const NETWORK_OPERATION_ACTIVE_RETENTION_MS = 15 * 60 * 1000;
 const NETWORK_OPERATION_TERMINAL_RETENTION_MS = 60 * 60 * 1000;
-const NETWORK_OPERATION_ERROR_MESSAGE_MAX_CHARS = 8192;
-const OPERATION_ID_PATTERN = /^[A-Za-z0-9_-]{1,200}$/;
-const SHA_PATTERN = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i;
-const FINGERPRINT_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-const SSH_FINGERPRINT_PATTERN = /^SHA256:[A-Za-z0-9+/]{43}=?$/;
-const boundedString = (max: number) => z.string().trim().min(1).max(max);
-const operationIdSchema = z.string().regex(OPERATION_ID_PATTERN);
-const fingerprintSchema = z.string().regex(FINGERPRINT_PATTERN);
-const refSchema = boundedString(1024);
-const endpointSchema = boundedString(4096);
-const identityStringSchema = boundedString(512);
-const checkoutPathSchema = z.string().min(1).max(4096).refine((value) => value.trim() === value
-  && !Array.from(value).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127) && value !== '..'
-  && !value.startsWith('/') && !value.startsWith('../') && !value.includes('/../')
-  && !value.includes('\\') && !/^[A-Za-z]:\//.test(value), 'Checkout path must be repository-relative');
-const remoteDisplayUrlSchema = z.string().max(4096).refine((value) => {
-  if (!value) return true;
-  try {
-    const url = new URL(value);
-    return !url.username && !url.password && !url.search && !url.hash;
-  } catch {
-    if (value.includes('://')) return false;
-    return !/[?#]/.test(value);
-  }
-}, 'Git remote display URLs must not contain credentials, query parameters, or fragments');
-export const gitRemoteListSchema = z.array(z.object({
-  name: identityStringSchema,
-  fetchUrl: remoteDisplayUrlSchema,
-  pushUrl: remoteDisplayUrlSchema,
-}).strict()).max(256);
-const contributorDestinationSchema = z.object({
-  selectionId: operationIdSchema,
-  provenanceRevision: z.number().int().safe().positive(),
-  sourceSha: z.string().regex(SHA_PATTERN),
-  expiresInMs: z.number().int().safe().positive().max(15 * 60 * 1000),
-}).strict();
-const contributorDestinationCandidateSchema = z.object({
-  remote: z.object({
-    name: identityStringSchema, endpoint: z.object({
-      displayUrl: endpointSchema, fingerprint: fingerprintSchema,
-    }).strict()
-  }).strict(),
-  transportMode: z.literal('managed'),
-  classification: z.enum(['contributor-fork', 'own-fork', 'bound-repository', 'other']),
-}).strict();
-const contributorDestinationCandidatesSchema = z.discriminatedUnion('kind', [z.object({
-  kind: z.literal('ordinary'),
-}).strict(), z.object({
-  kind: z.literal('contributor'),
-  repositoryId: identityStringSchema,
-  bindingRevision: z.number().int().safe().nonnegative(),
-  configRevision: identityStringSchema,
-  provenanceRevision: z.number().int().safe().positive(),
-  candidates: z.array(contributorDestinationCandidateSchema).max(128),
-}).strict()]);
-const checkoutTrustSchema = z.object({
-  state: z.literal('awaiting-trust'),
-  digest: fingerprintSchema,
-  actions: z.array(z.object({
-    kind: z.enum(['post-checkout-hook', 'project-start-command', 'setup-command']),
-    label: z.string().max(65536),
-  }).strict()).max(3),
-}).strict();
-
 type NetworkOperationTracking = {
   operationId: string;
   runtimeKey: string;
@@ -200,326 +190,6 @@ type NetworkOperationTracking = {
 };
 
 const networkOperationTracking = new Map<string, NetworkOperationTracking>();
-
-const isSafeDisplayEndpoint = (value: string): boolean => {
-  if (!value.includes('://')) {
-    const match = value.match(/^(?:[A-Za-z0-9._-]+@)?[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?:([^\s:\\]+)$/);
-    return Boolean(match && !/[?#]/.test(value) && !match[1].startsWith('-')
-      && match[1].split('/').every((part) => part && part !== '.' && part !== '..'));
-  }
-  try {
-    const url = new URL(value);
-    const pathname = decodeURIComponent(url.pathname);
-    return (url.protocol === 'https:' || url.protocol === 'ssh:')
-      && !url.username && !url.password && !url.search && !url.hash
-      && Boolean(url.hostname && url.pathname && url.pathname !== '/')
-      && /^[\x20-\x5b\x5d-\x7e\u0080-\uffff]*$/.test(pathname)
-      && pathname.split('/').slice(1).every((part) => part && part !== '.' && part !== '..');
-  } catch {
-    return false;
-  }
-};
-
-const redactedEndpointSchema = z.object({
-  displayUrl: endpointSchema.refine(isSafeDisplayEndpoint),
-  fingerprint: fingerprintSchema,
-}).strict();
-const redactedDestinationSchema = z.object({
-  displayName: boundedString(1024),
-  fingerprint: fingerprintSchema,
-}).strict();
-const runtimeIdentitySchema = z.object({
-  id: identityStringSchema,
-  platform: z.enum(['web', 'desktop']),
-  label: boundedString(512).optional(),
-}).strict();
-const transportActorSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('provider'),
-    provider: identityStringSchema,
-    instance: endpointSchema,
-    accountId: identityStringSchema,
-    login: identityStringSchema.optional(),
-  }).strict(),
-  z.object({
-    kind: z.literal('ssh-key'),
-    fingerprint: z.string().regex(SSH_FINGERPRINT_PATTERN),
-  }).strict(),
-]);
-const transportSchema = z.discriminatedUnion('mode', [
-  z.object({
-    mode: z.literal('anonymous'),
-    verification: z.object({ status: z.literal('anonymous') }).strict(),
-  }).strict(),
-  z.object({
-    mode: z.literal('managed'),
-    verification: z.object({
-      status: z.literal('verified'),
-      method: z.enum(['credential', 'git-identity']),
-    }).strict(),
-    actor: transportActorSchema.optional(),
-  }).strict(),
-  z.object({
-    mode: z.literal('system'),
-    verification: z.object({
-      status: z.literal('unverified'),
-      reason: z.literal('system-credentials'),
-    }).strict(),
-  }).strict(),
-]);
-const operationTransportSchema = z.union([
-  transportSchema,
-  z.object({ fetch: transportSchema, push: transportSchema }).strict(),
-]);
-const remoteTargetSchema = z.object({
-  name: identityStringSchema,
-  endpoint: redactedEndpointSchema,
-}).strict();
-const existingTargetFields = {
-  repositoryId: identityStringSchema,
-  bindingRevision: z.number().int().safe().nonnegative(),
-  configRevision: identityStringSchema,
-  remote: remoteTargetSchema,
-  sourceRef: refSchema,
-  destinationRef: refSchema,
-};
-const targetSchema = z.discriminatedUnion('operation', [
-  z.object({
-    operation: z.literal('push'),
-    ...existingTargetFields,
-    forceWithLease: z.object({ expectedRemoteSha: z.string().regex(SHA_PATTERN) }).strict().optional(),
-    configureUpstream: z.boolean().optional(),
-  }).strict(),
-  z.discriminatedUnion('fetchScope', [
-    z.object({ operation: z.literal('fetch'), fetchScope: z.literal('ref').optional(), ...existingTargetFields }).strict(),
-    z.object({
-      operation: z.literal('fetch'),
-      fetchScope: z.literal('remote'),
-      repositoryId: identityStringSchema,
-      bindingRevision: z.number().int().safe().nonnegative(),
-      configRevision: identityStringSchema,
-      remote: remoteTargetSchema,
-      force: z.boolean(),
-    }).strict(),
-  ]),
-  z.object({ operation: z.literal('pull'), ...existingTargetFields }).strict(),
-  z.object({
-    operation: z.literal('delete-remote-branch'),
-    repositoryId: identityStringSchema,
-    bindingRevision: z.number().int().safe().nonnegative(),
-    configRevision: identityStringSchema,
-    remote: remoteTargetSchema,
-    destinationRef: refSchema,
-  }).strict(),
-  z.object({
-    operation: z.literal('checkout-hydration'),
-    repositoryId: identityStringSchema,
-    bindingRevision: z.number().int().safe().nonnegative(),
-    configRevision: identityStringSchema,
-    remote: remoteTargetSchema,
-    requirements: z.array(z.object({
-      kind: z.enum(['submodule', 'lfs']),
-      path: checkoutPathSchema,
-      endpoint: redactedEndpointSchema,
-    }).strict()).max(256),
-  }).strict(),
-  z.object({
-    operation: z.literal('sync'),
-    repositoryId: identityStringSchema,
-    bindingRevision: z.number().int().safe().nonnegative(),
-    configRevision: identityStringSchema,
-    fetch: z.object({
-      name: identityStringSchema,
-      endpoint: redactedEndpointSchema,
-      sourceRef: refSchema,
-      destinationRef: refSchema,
-    }).strict(),
-    pull: z.object({ destinationRef: refSchema }).strict(),
-    push: z.object({
-      name: identityStringSchema,
-      endpoint: redactedEndpointSchema,
-      sourceRef: refSchema,
-      destinationRef: refSchema,
-      forceWithLease: z.object({ expectedRemoteSha: z.string().regex(SHA_PATTERN) }).strict().optional(),
-    }).strict(),
-  }).strict(),
-  z.object({
-    operation: z.literal('clone'),
-    remote: redactedEndpointSchema,
-    destination: redactedDestinationSchema,
-  }).strict(),
-]);
-const completedStepSchema = z.enum([
-  'validated',
-  'authenticated',
-  'transferred',
-  'updated-local-repository',
-  'checked-out',
-  'cleaned-up',
-]);
-const operationErrorCodeSchema = z.enum([
-  'INVALID_REQUEST',
-  'NOT_FOUND',
-  'STALE_REPOSITORY',
-  'STALE_BINDING',
-  'STALE_CONFIG',
-  'REMOTE_CHANGED',
-  'REMOTE_URL_USERINFO',
-  'AUTHENTICATION_REQUIRED',
-  'DESTINATION_SELECTION_REQUIRED',
-  'CONTRIBUTOR_MANAGED_TRANSPORT_REQUIRED',
-  'AUTHENTICATION_FAILED',
-  'TRANSPORT_FAILED',
-  'CONFLICT',
-  'CANCELLED',
-  'TIMEOUT',
-  'OUTCOME_UNKNOWN',
-  'RUNTIME_UNSUPPORTED',
-  'GIT_LFS_CLIENT_MISSING',
-  'CHECKOUT_TOO_LARGE',
-  'PATH_LENGTH_LIMIT',
-  'BRANCH_NAME_CONFLICT',
-  'SUBMODULE_SOURCE_LOCAL',
-  'LFS_SOURCE_LOCAL',
-  'UNKNOWN',
-]);
-const operationErrorSchema = <const Code extends readonly [string, ...string[]]>(codes: Code) => z.object({
-  code: z.enum(codes),
-  message: boundedString(NETWORK_OPERATION_ERROR_MESSAGE_MAX_CHARS),
-}).strict();
-const syncStepResultSchema = z.object({
-  step: z.enum(['fetch', 'pull', 'push']),
-  status: z.enum(['succeeded', 'skipped', 'conflicted', 'failed', 'cancelled']),
-  error: z.object({
-    code: operationErrorCodeSchema,
-    message: boundedString(NETWORK_OPERATION_ERROR_MESSAGE_MAX_CHARS),
-  }).strict().optional(),
-}).strict();
-const hydrationStatusSchema = z.enum([
-  'succeeded', 'authorization-required', 'invalid', 'client-missing', 'failed', 'cancelled', 'not-needed',
-]);
-const hydrationFailurePriority: GitCheckoutHydrationStatus[] = [
-  'cancelled', 'invalid', 'client-missing', 'authorization-required', 'failed',
-];
-const hydrationPartSchema = z.object({
-  path: checkoutPathSchema,
-  status: hydrationStatusSchema,
-  endpoint: redactedEndpointSchema.optional(),
-  error: z.object({
-    code: operationErrorCodeSchema,
-    message: boundedString(NETWORK_OPERATION_ERROR_MESSAGE_MAX_CHARS),
-  }).strict().optional(),
-}).strict().superRefine((part, context) => {
-  const needsError = part.status !== 'succeeded' && part.status !== 'not-needed';
-  if (needsError !== (part.error !== undefined)) {
-    context.addIssue({ code: 'custom', message: 'Git hydration status and error do not match' });
-  }
-});
-const hydrationSchema = z.object({
-  status: hydrationStatusSchema,
-  submodules: z.array(hydrationPartSchema).max(256),
-  lfs: z.array(hydrationPartSchema).max(256),
-}).strict().superRefine((hydration, context) => {
-  const statuses = [...hydration.submodules, ...hydration.lfs].map((part) => part.status);
-  let expected = 'succeeded';
-  if (!statuses.length || statuses.every((status) => status === 'not-needed')) expected = 'not-needed';
-  else {
-    expected = hydrationFailurePriority.find((status) => statuses.includes(status)) ?? 'succeeded';
-  }
-  if (hydration.status !== expected) {
-    context.addIssue({ code: 'custom', message: 'Git hydration summary does not match its results' });
-  }
-});
-const worktreeBootstrapStatusSchema = z.object({
-  status: z.enum(['pending', 'ready', 'failed']),
-  phase: z.enum(['directory-created', 'git-ready', 'setup-ready']).optional(),
-  error: boundedString(NETWORK_OPERATION_ERROR_MESSAGE_MAX_CHARS).nullable(),
-  errorCode: operationErrorCodeSchema.optional(),
-  updatedAt: z.number().int().safe().nonnegative(),
-  hydration: hydrationSchema.optional(),
-}).strict().superRefine((status, context) => {
-  if (status.status !== 'failed' && (status.errorCode || status.hydration)) {
-    context.addIssue({ code: 'custom', message: 'Only failed worktree bootstrap status may include failure details' });
-  }
-});
-const operationBaseFields = {
-  operationId: operationIdSchema,
-  runtimeIdentity: runtimeIdentitySchema,
-  transport: operationTransportSchema,
-  target: targetSchema,
-  completedSteps: z.array(completedStepSchema),
-  stepResults: z.array(syncStepResultSchema).length(3).optional(),
-  hydration: hydrationSchema.optional(),
-};
-export const gitNetworkOperationSchema = z.discriminatedUnion('state', [
-  z.object({ ...operationBaseFields, state: z.literal('planned') }).strict(),
-  z.object({ ...operationBaseFields, state: z.literal('running') }).strict(),
-  z.object({ ...operationBaseFields, state: z.literal('succeeded') }).strict(),
-  z.object({
-    ...operationBaseFields,
-    state: z.literal('partial'),
-    error: operationErrorSchema([
-      'INVALID_REQUEST', 'AUTHENTICATION_REQUIRED', 'AUTHENTICATION_FAILED', 'TRANSPORT_FAILED',
-      'RUNTIME_UNSUPPORTED', 'GIT_LFS_CLIENT_MISSING', 'CHECKOUT_TOO_LARGE', 'UNKNOWN',
-    ]),
-  }).strict(),
-  z.object({
-    ...operationBaseFields,
-    state: z.literal('failed'),
-    error: operationErrorSchema([
-      'INVALID_REQUEST',
-      'AUTHENTICATION_REQUIRED',
-      'AUTHENTICATION_FAILED',
-      'TRANSPORT_FAILED',
-      'RUNTIME_UNSUPPORTED',
-      'GIT_LFS_CLIENT_MISSING',
-      'CHECKOUT_TOO_LARGE',
-      'UNKNOWN',
-    ]),
-  }).strict(),
-  z.object({
-    ...operationBaseFields,
-    state: z.literal('cancelled'),
-    error: operationErrorSchema(['CANCELLED', 'TIMEOUT']),
-  }).strict(),
-  z.object({
-    ...operationBaseFields,
-    state: z.literal('outcome-unknown'),
-    error: operationErrorSchema(['OUTCOME_UNKNOWN']),
-  }).strict(),
-  z.object({
-    ...operationBaseFields,
-    state: z.literal('conflicted'),
-    error: operationErrorSchema(['STALE_REPOSITORY', 'STALE_BINDING', 'STALE_CONFIG', 'REMOTE_CHANGED', 'CONFLICT']),
-  }).strict(),
-]).superRefine((operation, context) => {
-  if (operation.target.operation === 'clone' && operation.state === 'partial'
-    && !operation.completedSteps.includes('checked-out')) {
-    context.addIssue({ code: 'custom', message: 'Partial clone must retain a completed checkout' });
-  }
-  const isSync = operation.target.operation === 'sync';
-  const isTerminal = operation.state !== 'planned' && operation.state !== 'running';
-  if (isSync && isTerminal && operation.stepResults === undefined) {
-    context.addIssue({ code: 'custom', message: 'Sync operation result is missing step results' });
-  }
-  for (const result of operation.stepResults ?? []) {
-    const needsError = result.status !== 'succeeded' && result.status !== 'skipped';
-    if (needsError !== (result.error !== undefined)) {
-      context.addIssue({ code: 'custom', message: 'Git sync step status and error do not match' });
-    }
-  }
-  if (!isSync && operation.stepResults !== undefined) {
-    context.addIssue({ code: 'custom', message: 'Non-sync operation contains sync step results' });
-  }
-  if (operation.state === 'succeeded' && operation.hydration
-    && operation.hydration.status !== 'succeeded' && operation.hydration.status !== 'not-needed') {
-    context.addIssue({ code: 'custom', message: 'Successful Git operation contains incomplete hydration' });
-  }
-  if (isSync !== ('fetch' in operation.transport)) {
-    context.addIssue({ code: 'custom', message: 'Git operation transport does not match its target' });
-  }
-});
-
 const normalizeDirectoryKey = (directory: string): string => directory.trim();
 const getDirectoryCacheKey = (runtimeKey: string, directory: string): string =>
   JSON.stringify([runtimeKey, normalizeDirectoryKey(directory)]);
@@ -640,13 +310,14 @@ const assertPlanMatchesRequest = (
   request: GitNetworkOperationRequest,
   operation: GitNetworkOperationPlan,
 ): void => {
-  if (operation.target.operation !== request.operation) {
+  const transport = operation.transport;
+  if (operation.target.operation !== request.operation || transport === null) {
     throw new Error('Malformed Git network operation plan response');
   }
   if (request.operation === 'sync') {
-    if (!('fetch' in operation.transport)
-      || operation.transport.fetch.mode !== request.fetch.transportMode
-      || operation.transport.push.mode !== request.push.transportMode) {
+    if (!('fetch' in transport)
+      || transport.fetch.mode !== request.fetch.transportMode
+      || transport.push.mode !== request.push.transportMode) {
       throw new Error('Malformed Git network operation plan response');
     }
     const expectedPush = {
@@ -673,7 +344,7 @@ const assertPlanMatchesRequest = (
     }
     return;
   }
-  if ('fetch' in operation.transport) {
+  if ('fetch' in transport) {
     throw new Error('Malformed Git network operation plan response');
   }
   if (request.operation === 'checkout-hydration') {
@@ -691,7 +362,7 @@ const assertPlanMatchesRequest = (
     })) throw new Error('Malformed Git network operation plan response');
     return;
   }
-  if (operation.transport.mode !== request.transportMode) {
+  if (transport.mode !== request.transportMode) {
     throw new Error('Malformed Git network operation plan response');
   }
   if (request.operation === 'clone') {
@@ -762,9 +433,10 @@ const transportMatches = (
   actual: GitNetworkOperation['transport'],
   allowMissingActor = false,
 ): boolean => {
+  if (expected === null || actual === null) return expected === null && actual === null;
   if ('fetch' in expected || 'fetch' in actual) {
-    return 'fetch' in expected && 'fetch' in actual
-      && transportMatches(expected.fetch, actual.fetch, allowMissingActor)
+    if (!('fetch' in expected) || !('fetch' in actual)) return false;
+    return transportMatches(expected.fetch, actual.fetch, allowMissingActor)
       && transportMatches(expected.push, actual.push, allowMissingActor);
   }
   return expected.mode === actual.mode
@@ -1046,8 +718,7 @@ export async function getGitStatus(directory: string, options?: { mode?: 'light'
         if (hostError.reason === GIT_REPOSITORY_UNREADABLE) throw new GitRepositoryUnreadableError(hostError.message);
         throw hostError;
       }
-      // SAFETY: `/api/git/status` is this app's own route; its body is a GitStatus.
-      return await response.json() as GitStatus;
+      return parseGitStatusPayload(await response.json());
     });
     const payload = result.status;
     if (getStatusCacheVersion(runtimeKey, directory) === cacheVersion) {
@@ -1355,7 +1026,7 @@ export async function isLinkedWorktree(directory: string): Promise<boolean> {
 export async function getGitBranches(directory: string, options?: GitBranchListOptions): Promise<GitBranch> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/branches`, directory, options?.remote ? { remote: options.remote } : undefined));
   if (!response.ok) await throwHostError(response);
-  return response.json();
+  return HostGitBranchListSchema.parse(await response.json());
 }
 
 export async function getGitUnpushedBranchCounts(directory: string, branches: string[]): Promise<GitUnpushedBranchCounts> {
@@ -1404,7 +1075,8 @@ export async function removeRemote(directory: string, payload: GitRemoveRemotePa
 
 export async function listGitWorktrees(directory: string): Promise<GitWorktreeInfo[]> {
   const overview = await readProjectOverview(directory, 'worktrees');
-  return overview.worktrees ?? [];
+  if (overview.worktrees == null) return [];
+  return HostGitWorktreeListSchema.parse(overview.worktrees);
 }
 
 export async function validateGitWorktree(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeValidationResult> {
@@ -1422,7 +1094,7 @@ export async function validateGitWorktree(directory: string, payload: CreateGitW
 export async function getGitWorktreeBootstrapStatus(directory: string): Promise<import('./api/types').GitWorktreeBootstrapStatus> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/bootstrap-status`, directory));
   if (!response.ok) await throwHostError(response);
-  return worktreeBootstrapStatusSchema.parse(await response.json());
+  return HostGitWorktreeBootstrapStatusSchema.parse(await response.json());
 }
 
 export async function previewGitWorktree(directory: string, payload: CreateGitWorktreePayload): Promise<GitWorktreeCreateResult> {
@@ -1657,6 +1329,11 @@ export async function gitFetch(
   return completeStatusMutation(directory, response);
 }
 
+const parseNetworkOperationErrorCode = (reason: string | undefined): GitNetworkOperationErrorCode => {
+  const parsed = HostGitNetworkErrorCodeSchema.safeParse(reason);
+  return parsed.success ? parsed.data : 'UNKNOWN';
+};
+
 const requestNetworkOperation = async (
   path: string,
   init?: RequestInit,
@@ -1665,14 +1342,25 @@ const requestNetworkOperation = async (
   const response = await runtimeFetch(path, init);
   if (!response.ok) {
     const hostError = await readHostError(response);
-    const parsedCode = operationErrorCodeSchema.safeParse(hostError.reason);
-    const operationCode = parsedCode.success ? parsedCode.data : 'UNKNOWN';
+    const operationCode = parseNetworkOperationErrorCode(hostError.reason);
     if (operationCode === 'NOT_FOUND' && trackedRequest) {
       removeNetworkOperationTracking(trackedRequest.runtimeKey, trackedRequest.operationId);
     }
     throw new GitNetworkOperationRequestError(operationCode, hostError.message, response.status);
   }
-  return gitNetworkOperationSchema.parse(await response.json());
+  return HostGitNetworkOperationSnapshotSchema.parse(await response.json());
+};
+
+const requestNetworkOperationPlan = async (
+  path: string,
+  init: RequestInit,
+): Promise<GitNetworkOperationPlan> => {
+  const response = await runtimeFetch(path, init);
+  if (!response.ok) {
+    const hostError = await readHostError(response);
+    throw new GitNetworkOperationRequestError(parseNetworkOperationErrorCode(hostError.reason), hostError.message, response.status);
+  }
+  return HostGitNetworkOperationPlanSchema.parse(await response.json());
 };
 
 const handleNetworkOperationSnapshot = (
@@ -1730,14 +1418,11 @@ const handleNetworkOperationSnapshot = (
 
 export async function planNetworkOperation(request: GitNetworkOperationRequest): Promise<GitNetworkOperationPlan> {
   const runtimeKey = getRuntimeKey();
-  const operation = await requestNetworkOperation(`${API_BASE}/network-operations`, {
+  const operation = await requestNetworkOperationPlan(`${API_BASE}/network-operations`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (operation.state !== 'planned') {
-    throw new Error('Malformed Git network operation plan response');
-  }
   if (getRuntimeKey() !== runtimeKey) {
     throw new Error('Git network operation response belongs to a stale runtime');
   }
@@ -1771,10 +1456,10 @@ export async function issueContributorDestination(
   });
   if (!response.ok) {
     const hostError = await readHostError(response);
-    const parsedCode = operationErrorCodeSchema.safeParse(hostError.reason);
+    const parsedCode = HostGitNetworkErrorCodeSchema.safeParse(hostError.reason);
     throw new GitNetworkOperationRequestError(parsedCode.success ? parsedCode.data : 'UNKNOWN', hostError.message, response.status);
   }
-  return contributorDestinationSchema.parse(await response.json());
+  return HostGitContributorDestinationSchema.parse(await response.json());
 }
 
 export async function listContributorDestinations(directory: string): Promise<GitContributorDestinationCandidates> {
@@ -1782,10 +1467,10 @@ export async function listContributorDestinations(directory: string): Promise<Gi
   const response = await runtimeFetch(buildUrl(`${API_BASE}/contributor-destinations`, directory));
   if (!response.ok) {
     const hostError = await readHostError(response);
-    const parsedCode = operationErrorCodeSchema.safeParse(hostError.reason);
+    const parsedCode = HostGitNetworkErrorCodeSchema.safeParse(hostError.reason);
     throw new GitNetworkOperationRequestError(parsedCode.success ? parsedCode.data : 'UNKNOWN', hostError.message, response.status);
   }
-  const result = contributorDestinationCandidatesSchema.parse(await response.json());
+  const result = HostGitContributorDestinationCandidatesSchema.parse(await response.json());
   if (getRuntimeKey() !== runtimeKey) throw new Error('Contributor destinations belong to a stale runtime');
   return result;
 }
@@ -1793,7 +1478,7 @@ export async function listContributorDestinations(directory: string): Promise<Gi
 export async function inspectCheckoutTrust(directory: string): Promise<GitCheckoutTrustInspection> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/worktrees/checkout-trust`, directory));
   if (!response.ok) await throwHostError(response);
-  return checkoutTrustSchema.parse(await response.json());
+  return HostGitCheckoutTrustSchema.parse(await response.json());
 }
 
 export async function decideCheckoutTrust(

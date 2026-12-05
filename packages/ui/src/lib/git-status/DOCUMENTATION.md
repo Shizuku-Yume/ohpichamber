@@ -7,6 +7,10 @@ their own freshness and mutation revisions; the transport settles each directory
 as its answer arrives. Web, Electron, hosted mobile and Capacitor use this path
 through `runtimeFetch`, including relay.
 
+`branch-cache.ts` owns the persisted branch-list cache (`oc.gitBranchCache.v3`):
+a bounded per-runtime/per-directory local-storage index, wire-validated reads
+(`HostGitBranchListSchema`), local-only writes, and seeding for the git store.
+
 ## Invariants
 
 - Reads admitted in the same event-loop turn share a request only within one runtime, isolated

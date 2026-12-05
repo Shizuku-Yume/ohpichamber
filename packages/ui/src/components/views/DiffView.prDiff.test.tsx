@@ -33,7 +33,7 @@ const PR: ChangeRequest = {
   url: 'https://github.com/team/project/pull/17', state: 'open', draft: false, base: 'main', head: 'feature-17',
 };
 
-const STATUS: GitStatus = { current: 'feature-17', tracking: null, ahead: 0, behind: 0, files: [], isClean: true };
+const STATUS: GitStatus = { current: 'feature-17', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true };
 
 // B-1: the binding route answers 422 for a folder outside a repository, so the
 // Changes view must not ask it there. It opens on the shared not-a-repository

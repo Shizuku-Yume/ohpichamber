@@ -2386,7 +2386,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
       status={status}
       localBranches={localBranches}
       remoteBranches={remoteBranches}
-      branchInfo={branches?.branches}
       syncAction={operationRecovery.entry?.executing ? syncAction : null}
       operationBlocked={operationRecovery.blocked}
       remotes={withRepositorySshHostNames(remotes, binding.read?.repository)}

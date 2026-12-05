@@ -32,7 +32,7 @@ const requested = (directory = '/repo') => useWalkthroughStore.getState().getReq
 const walkthroughTabs = (directory: string) => (useUIStore.getState().contextPanelByDirectory[directory]?.tabs ?? [])
   .filter((tab) => tab.mode === 'walkthrough');
 
-const status = (current: string): GitStatus => ({ current, tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
+const status = (current: string): GitStatus => ({ current, tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true });
 const fullStatus = (current: string): GitStatus => ({ ...status(current), diffStats: { staged: {}, working: {} } });
 const branchList = (all: string[]): GitBranch => ({ all, current: all[0] ?? '', branches: {} });
 const bindingRead: SourceControlBindingRead = {

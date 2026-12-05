@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { z } from 'zod';
+import { HostGitNetworkOperationSnapshotSchema } from '@ohpichamber/agent-contract';
 import {
   cancelNetworkOperation,
   executeNetworkOperation,
@@ -30,7 +31,6 @@ import {
   GitCommitExtrasError,
   gitRemoteListSchema,
   gitFetch,
-  gitNetworkOperationSchema,
   initializeGit,
   dropGitStash,
   planNetworkOperation,
@@ -113,15 +113,15 @@ describe('remote Fetch operation contract', () => {
   };
 
   test('preserves remote Fetch lifecycle metadata in the shared public parser', () => {
-    expect(gitNetworkOperationSchema.parse(plan)).toEqual(plan);
+    expect(HostGitNetworkOperationSnapshotSchema.parse(plan)).toEqual(plan);
     const completion = { ...plan, state: 'succeeded', completedSteps: ['validated', 'transferred'] };
-    expect(gitNetworkOperationSchema.parse(completion)).toEqual(completion);
+    expect(HostGitNetworkOperationSnapshotSchema.parse(completion)).toEqual(completion);
     const partial = {
       ...completion, state: 'partial', error: { code: 'TRANSPORT_FAILED', message: 'Safe failure' },
     };
-    expect(gitNetworkOperationSchema.parse(partial)).toEqual(partial);
+    expect(HostGitNetworkOperationSnapshotSchema.parse(partial)).toEqual(partial);
     for (const extra of [{ sourceRef: 'refs/*' }, { destinationRef: 'refs/*' }, { refspec: '+refs/*:refs/*' }, { force: 'yes' }]) {
-      expect(gitNetworkOperationSchema.safeParse({ ...plan, target: { ...plan.target, ...extra } }).success).toBe(false);
+      expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...plan, target: { ...plan.target, ...extra } }).success).toBe(false);
     }
   });
 
@@ -142,18 +142,18 @@ describe('remote Fetch operation contract', () => {
     ];
     for (const target of targets) {
       const transport = target.operation === 'sync' ? { fetch: plan.transport, push: plan.transport } : plan.transport;
-      expect(gitNetworkOperationSchema.safeParse({ ...plan, transport, target }).success).toBe(true);
+      expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...plan, transport, target }).success).toBe(true);
     }
-    expect(gitNetworkOperationSchema.safeParse({ ...plan, target: { ...plan.target, bindingRevision: -1 } }).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...plan, target: { ...plan.target, bindingRevision: -1 } }).success).toBe(false);
   });
 
   test('parses anonymous metadata without an actor, credential, or System verification', () => {
     const anonymous = { ...plan, transport: { mode: 'anonymous', verification: { status: 'anonymous' } } };
-    expect(gitNetworkOperationSchema.parse(anonymous)).toEqual(anonymous);
+    expect(HostGitNetworkOperationSnapshotSchema.parse(anonymous)).toEqual(anonymous);
     for (const extra of [{ actor: { kind: 'ssh-key', fingerprint: `SHA256:${'a'.repeat(43)}` } },
     { credentialId: 'private' }, { verification: { status: 'verified', method: 'credential' } },
     { verification: { status: 'unverified', reason: 'system-credentials' } }]) {
-      expect(gitNetworkOperationSchema.safeParse({ ...anonymous, transport: { ...anonymous.transport, ...extra } }).success).toBe(false);
+      expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...anonymous, transport: { ...anonymous.transport, ...extra } }).success).toBe(false);
     }
   });
 
@@ -270,7 +270,8 @@ const installFetchMock = () => {
   const calls: FetchCall[] = [];
   globalThis.fetch = (async (input, init) => {
     calls.push({ input, init });
-    return new Response(JSON.stringify({ success: true }), {
+    const payload = String(input).includes('/api/git/branches') ? { all: [], current: '', branches: {} } : { success: true };
+    return new Response(JSON.stringify(payload), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });
@@ -765,6 +766,8 @@ describe('gitApiHttp status cache', () => {
         return new Response(JSON.stringify({
           current: 'main',
           tracking: 'origin/main',
+          unborn: false,
+          aheadBase: null,
           ahead: 0,
           behind: statusRequestCount === 1 ? 0 : 2,
           files: [],
@@ -857,6 +860,8 @@ describe('gitApiHttp status cache', () => {
 const statusPayload = (overrides: Partial<GitStatus> = {}): GitStatus => ({
   current: 'main',
   tracking: null,
+  unborn: false,
+  aheadBase: null,
   ahead: 0,
   behind: 0,
   files: [],
@@ -1066,7 +1071,7 @@ describe('gitApiHttp network operations', () => {
       if (url.startsWith('/api/git/status')) {
         statusRequestCount += 1;
         return Response.json({
-          current: 'main', tracking: null, ahead: 0, behind: statusRequestCount, files: [], isClean: true,
+          current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: statusRequestCount, files: [], isClean: true,
         });
       }
       if (url.endsWith('/execute')) return Response.json(networkOperation('succeeded', 'push', 'operation-success'));
@@ -1142,7 +1147,7 @@ describe('gitApiHttp network operations', () => {
       if (String(input).startsWith('/api/git/status')) {
         statusRequestCount += 1;
         return Response.json({
-          current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true,
+          current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true,
         });
       }
       return Response.json(networkOperation('succeeded'));
@@ -1169,7 +1174,7 @@ describe('gitApiHttp network operations', () => {
       if (url.startsWith('/api/git/status')) {
         statusRequestCount += 1;
         return Response.json({
-          current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true,
+          current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true,
         });
       }
       if (url.endsWith('/execute')) return Response.json(networkOperation('failed', 'push', 'operation-failed'));
@@ -1604,7 +1609,7 @@ describe('gitApiHttp network operations', () => {
       if (url.startsWith('/api/git/status')) {
         statusRequestCount += 1;
         return Response.json({
-          current: 'main', tracking: null, ahead: 0, behind: statusRequestCount, files: [], isClean: true,
+          current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: statusRequestCount, files: [], isClean: true,
         });
       }
       if (url === '/api/git/network-operations') return Response.json(networkOperation('planned', 'push', 'operation-poll'));
@@ -1656,7 +1661,7 @@ describe('gitApiHttp network operations', () => {
           const url = String(input);
           if (url.startsWith('/api/git/status')) {
             statusRequestCount += 1;
-            return Response.json({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
+            return Response.json({ current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true });
           }
           if (url === '/api/git/network-operations') {
             return Response.json(networkOperation('planned', current.operation, operationId));
@@ -1698,7 +1703,7 @@ describe('gitApiHttp network operations', () => {
         },
       })) as typeof fetch;
       const plan = await planNetworkOperation(pushRequest);
-      if (!('mode' in plan.transport)) throw new Error('Expected one Git transport');
+      if (plan.transport === null || !('mode' in plan.transport)) throw new Error('Expected one Git transport');
       expect(plan.transport.mode).toBe('managed');
       if (plan.transport.mode === 'managed') {
         expect(plan.transport.actor).toEqual(providerActor);
@@ -1821,8 +1826,8 @@ describe('gitApiHttp network operations', () => {
       ...networkOperation('planned', 'clone', 'retained-clone'), state: 'partial',
       error: { code: 'UNKNOWN', message: 'Checkout retained. Finish Git setup.' }
     };
-    expect(gitNetworkOperationSchema.safeParse({ ...operation, completedSteps: ['transferred'] }).success).toBe(false);
-    expect(gitNetworkOperationSchema.safeParse({ ...operation, completedSteps: ['transferred', 'checked-out'] }).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...operation, completedSteps: ['transferred'] }).success).toBe(false);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({ ...operation, completedSteps: ['transferred', 'checked-out'] }).success).toBe(true);
   });
 
   test('accepts bounded checkout hydration results and rejects absolute checkout paths', () => {
@@ -1835,16 +1840,16 @@ describe('gitApiHttp network operations', () => {
         requirements: [{ kind: 'submodule', path: 'vendor/library', endpoint }],
       },
     };
-    expect(gitNetworkOperationSchema.safeParse(operation).success).toBe(true);
-    expect(gitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse(operation).success).toBe(true);
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...operation,
       target: { ...operation.target, requirements: [{ kind: 'submodule', path: '/private/library', endpoint }] },
     }).success).toBe(false);
-    expect(gitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...operation,
       target: { ...operation.target, requirements: [{ kind: 'submodule', path: 'vendor/library\nother', endpoint }] },
     }).success).toBe(false);
-    expect(gitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...operation,
       target: {
         ...operation.target, requirements: [{
@@ -1852,7 +1857,7 @@ describe('gitApiHttp network operations', () => {
         }]
       },
     }).success).toBe(false);
-    expect(gitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...operation,
       state: 'failed', error: { code: 'AUTHENTICATION_REQUIRED', message: 'Grant required' },
       hydration: {
@@ -1864,7 +1869,7 @@ describe('gitApiHttp network operations', () => {
         lfs: [],
       },
     }).success).toBe(false);
-    expect(gitNetworkOperationSchema.safeParse({
+    expect(HostGitNetworkOperationSnapshotSchema.safeParse({
       ...operation,
       state: 'succeeded',
       hydration: {
@@ -1889,7 +1894,7 @@ describe('gitApiHttp network operations', () => {
         const runtime = new URL(url).hostname;
         const count = (statusRequests.get(runtime) ?? 0) + 1;
         statusRequests.set(runtime, count);
-        return Response.json({ current: 'main', tracking: null, ahead: 0, behind: count, files: [], isClean: true });
+        return Response.json({ current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: count, files: [], isClean: true });
       }
       if (url.endsWith('/api/git/network-operations')) {
         return Response.json({
@@ -1970,7 +1975,7 @@ describe('batched project reads', () => {
       await started;
       expect(calls).toHaveLength(1);
       expect(String(calls[0].input)).toContain('/api/git/status/batch');
-      const status = { current: '中文分支', tracking: null, ahead: 0, behind: 0, files: [], isClean: true };
+      const status = { current: '中文分支', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true };
       await writer.write(encoder.encode(JSON.stringify({ directory: '/stream/plain', isGitRepository: false, status: { ...status, current: '' } }) + '\n'));
       expect((await plain).current).toBe('');
       expect(await checkIsGitRepository('/stream/plain')).toBe(false);
@@ -1985,6 +1990,36 @@ describe('batched project reads', () => {
       expect((await missing)?.message).toContain('before every directory answered');
       expect((await getGitStatus('/stream/fast')).current).toBe('中文分支');
       expect(calls).toHaveLength(1);
+    } finally {
+      restoreMocks();
+    }
+  });
+
+  test('rejects a status payload with a renamed field as an error, never as empty data', async () => {
+    installWindowMock();
+    globalThis.fetch = Object.assign(async () => jsonResponse({
+      branch: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true,
+    }), previousFetch);
+    try {
+      await expect(getGitStatus('/repo-renamed-field', { fresh: true })).rejects.toThrow('current');
+    } finally {
+      restoreMocks();
+    }
+  });
+
+  test('rejects a batch status row with a renamed field instead of resolving it', async () => {
+    installWindowMock();
+    const renamed = { directory: '/batch/renamed', isGitRepository: true, status: { branch: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true } };
+    globalThis.fetch = Object.assign(async () => new Response(JSON.stringify(renamed) + '\n', {
+      status: 200,
+      headers: { 'Content-Type': 'application/x-ndjson' },
+    }), previousFetch);
+    try {
+      const first = getGitStatus('/batch/renamed').then(() => null, (error: Error) => error);
+      const second = getGitStatus('/batch/other').then(() => null, (error: Error) => error);
+      const [firstError, secondError] = await Promise.all([first, second]);
+      expect(firstError).toBeInstanceOf(Error);
+      expect(secondError).toBeInstanceOf(Error);
     } finally {
       restoreMocks();
     }
@@ -2013,7 +2048,7 @@ describe('batched project reads', () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       activeReads -= 1;
       const directory = new URL(url).searchParams.get('directory') ?? '';
-      return Response.json({ current: directory.split('/').pop(), tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
+      return Response.json({ current: directory.split('/').pop(), tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true });
     }) as typeof fetch;
     const previousKey = getRuntimeKey();
     const previousBaseUrl = getRuntimeApiBaseUrl();
@@ -2067,12 +2102,12 @@ describe('batched project reads', () => {
       if (String(input).includes('/api/git/project-worktrees')) {
         return Response.json({ projects: directories.map((directory) => ({ directory, worktrees: [] })) });
       }
-      if (String(input).includes('/api/git/status/batch')) return new Response(directories.map((directory) => JSON.stringify({ directory, isGitRepository: true, status: { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true } })).join('\n') + '\n');
+      if (String(input).includes('/api/git/status/batch')) return new Response(directories.map((directory) => JSON.stringify({ directory, isGitRepository: true, status: { current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true } })).join('\n') + '\n');
       return Response.json({
         projects: directories.map((directory) => ({
           directory,
           isGitRepository: true,
-          status: { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true },
+          status: { current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true },
         })),
       });
     }) as typeof fetch;
@@ -2118,7 +2153,7 @@ describe('batched project reads', () => {
       if (String(input).includes('/api/git/status')) {
         // Hold the status batch: a slow status must not delay the cheap check.
         await statusGate;
-        return Response.json({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
+        return Response.json({ current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true });
       }
       bodies.push(body);
       return Response.json({ projects: body.directories.map((entry) => ({ directory: entry, isGitRepository: true })) });
@@ -2210,10 +2245,10 @@ describe('batched project reads', () => {
       if (url.includes('/api/git/status') && ++statusReads === 1) {
         // Hold the batch in flight until the test bumps the status-cache version.
         await batchGate;
-        return Response.json({ current: 'stale', tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
+        return Response.json({ current: 'stale', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true });
       }
       if (url.includes('/api/git/status')) {
-        return Response.json({ current: 'fresh', tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
+        return Response.json({ current: 'fresh', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true });
       }
       return Response.json({});
     }) as typeof fetch;

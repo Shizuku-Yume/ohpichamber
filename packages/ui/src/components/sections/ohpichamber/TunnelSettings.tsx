@@ -1,6 +1,5 @@
 import { problemMessage } from '@/lib/problemMessage';
-import { HostProblemDetailsSchema } from '@ohpichamber/agent-contract';
-import { hostProblemDetailString } from '@/lib/hostProblem';
+import { hostProblemDetailString, readHostProblem } from '@/lib/hostProblem';
 import React from 'react';
 import QRCode from 'qrcode';
 import { toast } from '@/components/ui';
@@ -907,8 +906,8 @@ export const TunnelSettings: React.FC = () => {
           httpsPort: selectedHttpsPort ?? undefined,
         }),
       });
+      const problem = await readHostProblem(res.clone());
       const payload: unknown = await res.json().catch(() => null);
-      const problem = HostProblemDetailsSchema.safeParse(payload).data;
       if (!res.ok || typeof payload !== 'object' || payload === null || problem) {
         if (tunnelMode === 'managed-remote' && problem?.detail?.includes('Managed remote tunnel token is required')) {
           setState('idle');

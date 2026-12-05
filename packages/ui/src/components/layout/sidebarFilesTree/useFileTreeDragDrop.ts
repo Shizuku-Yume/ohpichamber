@@ -1,10 +1,11 @@
 import React from 'react';
 
 import { toast } from '@/components/ui';
-import { moveWorkspacePath } from '@/components/views/files/moveWorkspacePath';
+import { moveWorkspacePath, type WorkspacePathMoveResult } from '@/components/views/files/moveWorkspacePath';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useDeviceInfo } from '@/lib/device';
 import { useI18n } from '@/lib/i18n';
+import { problemMessage } from '@/lib/problemMessage';
 import { useUIStore } from '@/stores/useUIStore';
 import { isFileTreeDragWithinClickSlop } from '../fileTreeDragClick';
 import {
@@ -64,7 +65,13 @@ export const useFileTreeDragDrop = ({
 
   const moveEntry = React.useCallback(async (source: FileTreeEntry, targetDirectory: string) => {
     const toPath = getFileTreeMovedPath(source, targetDirectory);
-    const result = await moveWorkspacePath(files, { tabs: panelRoot, files: root }, source.path, toPath);
+    let result: WorkspacePathMoveResult;
+    try {
+      result = await moveWorkspacePath(files, { tabs: panelRoot, files: root }, source.path, toPath);
+    } catch (error) {
+      toast.error(problemMessage(error, t('sidebarFilesTree.toast.operationFailed')));
+      return;
+    }
     if (result === 'conflict') {
       toast.error(t('sidebarFilesTree.toast.nameTaken', {
         name: toPath.slice(toPath.lastIndexOf('/') + 1),

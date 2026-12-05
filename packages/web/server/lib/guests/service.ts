@@ -22,6 +22,8 @@ import { guestDataDir } from './storage.js';
 import type { ChildProcess } from 'node:child_process';
 import type { ServiceContribution } from 'ohpichamber-sdk';
 import { hasErrorMessage, isString } from '../shared/guards.js';
+import { errorTextOf } from '../shared/error-fields.js';
+import { redactGitText } from '../git/redaction.js';
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const SERVICE_READY_TIMEOUT_MS = 15_000;
@@ -100,6 +102,10 @@ export class GuestServiceError extends Error {
     this.code = code;
   }
 }
+
+const logServiceFailure = (cause: unknown, fallback: string) => {
+  console.error('Guest service failure:', redactGitText(errorTextOf(cause) || fallback));
+};
 
 const reserveLoopbackPort = () => new Promise<number>((resolve, reject) => {
   const server = net.createServer();
@@ -458,12 +464,8 @@ const startGuestService = async ({
     const detail = output.snapshot();
     lastFailures.set(guestId, { at: Date.now(), output: detail });
     await discardRuntime(guestId);
-    throw new GuestServiceError(
-      detail
-        ? `The extension's service failed to start. ${detail}`
-        : "The extension's service failed to start.",
-      'SERVICE_FAILED',
-    );
+    logServiceFailure(detail, "The extension's service failed to start.");
+    throw new GuestServiceError("The extension's service failed to start.", 'SERVICE_FAILED');
   }
   runtime.status = 'ready';
   lastFailures.delete(guestId);
@@ -615,14 +617,15 @@ export const openGuestServiceRequest = async ({
     };
     if (method !== 'GET' && body !== undefined) request.body = body;
     response = await fetch(url, request);
-  } catch {
+  } catch (error) {
     settleIdle();
     if (signal?.aborted) {
       throw new GuestServiceError('The request was cancelled.', 'CANCELLED');
     }
     runtime.status = 'failed';
     announceServiceEnded(guestId);
-    throw new GuestServiceError('Guest service request failed.', 'REQUEST_FAILED');
+    logServiceFailure(error, 'Guest service request failed.');
+    throw new GuestServiceError('The service could not answer the request.', 'REQUEST_FAILED');
   }
   return {
     response,
@@ -635,7 +638,7 @@ export const proxyGuestServiceRequest = async ({ responseMax = GUEST_REQUEST_RES
   let body;
   try {
     body = await readBoundedResponseText(response, responseMax);
-  } catch {
+  } catch (error) {
     finished();
     if (params.signal?.aborted) {
       throw new GuestServiceError('The request was cancelled.', 'CANCELLED');
@@ -645,7 +648,8 @@ export const proxyGuestServiceRequest = async ({ responseMax = GUEST_REQUEST_RES
       runtime.status = 'failed';
       announceServiceEnded(params.guestId);
     }
-    throw new GuestServiceError('Guest service request failed.', 'REQUEST_FAILED');
+    logServiceFailure(error, 'Guest service response could not be read.');
+    throw new GuestServiceError('The service could not answer the request.', 'REQUEST_FAILED');
   }
   finished();
   if (body.tooLarge) {

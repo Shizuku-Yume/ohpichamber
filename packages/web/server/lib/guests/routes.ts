@@ -533,7 +533,14 @@ export const registerGuestRoutes = (app: Application, {
     } catch (error) {
       if (error instanceof GuestServiceError) {
         const status = ['SERVICE_FAILED', 'REQUEST_FAILED', 'RESPONSE_TOO_LARGE'].includes(error.code) ? 502 : 400;
-        return problem(res, status, status === 502 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', error.message, { title: status === 502 ? 'Host operation failed' : 'Host request failed', details: { reason: error.code } });
+        const detail = status === 502
+          ? error.code === 'SERVICE_FAILED'
+            ? "The extension's service failed to start."
+            : error.code === 'RESPONSE_TOO_LARGE'
+              ? 'The service answered more than the host accepts.'
+              : 'The service could not answer the request.'
+          : error.message;
+        return problem(res, status, status === 502 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', detail, { title: status === 502 ? 'Host operation failed' : 'Host request failed', details: { reason: error.code } });
       }
       console.error('Failed to proxy guest service request:', redactGitText(error));
       operationFailedProblem(res, 'Failed to proxy guest service request');

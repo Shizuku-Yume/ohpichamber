@@ -1,10 +1,10 @@
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
-import type { GitWorktreeInfo } from '@/lib/api/git-worktree-info';
+import type { HostGitWorktreeInfo } from '@ohpichamber/agent-contract';
 import type { WorktreeMetadata } from '@/types/worktree';
 
 const normalizePath = (value: string | null | undefined): string => normalizePathImpl(value) ?? '';
 
-type WorktreeListEntry = GitWorktreeInfo;
+type WorktreeListEntry = HostGitWorktreeInfo;
 
 const deriveHeadStateFromWorktreeEntry = (entry: WorktreeListEntry): 'branch' | 'detached' | 'unborn' => {
   const branch = (entry.branch || '').trim();

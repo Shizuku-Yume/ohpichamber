@@ -78,14 +78,17 @@ describe('loadMagicPrompts', () => {
       { label: 'non-json object', body: 'not a json object at all' },
     ];
     for (const { label, body } of bodies) {
+      // SAFETY: The fixture bodies intentionally include non-JSON-value shapes to probe malformed responses.
       respond = () => json(body as JsonValue, 409);
       const shared = await readHostError(new Response(JSON.stringify(body), { status: 409, headers: { 'Content-Type': 'application/json' } }));
       const failure = await loadMagicPrompts('/work/repo').then(
         () => { throw new Error(`expected loadMagicPrompts to reject for ${label}`); },
-        (error: unknown) => error,
+        (cause: unknown) => cause,
       );
       expect(failure, label).toBeInstanceOf(Error);
+      // SAFETY: Narrowed by the `toBeInstanceOf(Error)` assertion immediately above; a non-Error failure makes the test fail first.
       expect((failure as Error).message, label).toBe(shared.message);
+      // SAFETY: `loadMagicPrompts` only ever throws MagicPromptError, which carries `code`; the instance check above fails first otherwise.
       expect((failure as Error & { code: string | null }).code, label).toBeNull();
     }
   });
@@ -95,11 +98,13 @@ describe('loadMagicPrompts', () => {
 
     const failure = await loadMagicPrompts('/work/repo').then(
       () => { throw new Error('expected loadMagicPrompts to reject'); },
-      (error: unknown) => error,
+      (cause: unknown) => cause,
     );
 
     expect(failure).toBeInstanceOf(Error);
+    // SAFETY: Narrowed by the `toBeInstanceOf(Error)` assertion immediately above; a non-Error failure makes the test fail first.
     expect((failure as Error).message).toBe('Magic prompts in /work/repo/.ohpichamber/project.json cannot be read');
+    // SAFETY: `loadMagicPrompts` only ever throws MagicPromptError, which carries `code`; the instance check above fails first otherwise.
     expect((failure as Error & { code: string | null }).code).toBe('project_prompts_invalid');
   });
 });

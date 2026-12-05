@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
-import type { Session, SessionMetadataState } from "@ohpichamber/agent-contract"
+import type { HistoryPage, Session, SessionMetadataState } from "@ohpichamber/agent-contract"
 import { canonicalClient } from "@/api/canonicalClient"
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from "@/lib/runtime-switch"
+import { useSubagentsStore } from "@/stores/useSubagentsStore"
 import * as chatDirectories from "@/lib/chatDirectories"
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from "@/stores/globalSessions"
 import { useConfigStore } from "@/stores/useConfigStore"
@@ -10,8 +11,8 @@ import { useSessionPinnedStore } from "@/stores/useSessionPinnedStore"
 import { ChildStoreManager } from "./child-store"
 import { replaceGlobalSessionStatusById } from "./global-session-status"
 import { resetSessionActionFailures } from "./session-action-failures"
-import { setImperativeSessionMessageLoader } from "./session-message-loader"
-import { deferred, nativeSnapshot } from "./session-message-loader-test-fixtures"
+import { SessionMessageLoader, setImperativeSessionMessageLoader } from "./session-message-loader"
+import { deferred, nativeClient, nativeHistory, nativeMessage, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { useSessionUIStore } from "./session-ui-store"
 import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from "./sync-runtime-registry"
 import { deleteSession } from "./session-lifecycle"
@@ -19,6 +20,7 @@ import { patchSessionMetadata } from "./session-metadata-actions"
 import { publishSessionRecord, type PublishedSessionStores } from "./session-publisher"
 import { clearSessionDeletionTombstonesForTests } from "./session-deletion-tombstones"
 import { installSessionList } from "./event-reducer"
+import { handleEvents } from "./sync-context"
 import "./session-selection"
 
 const originalRuntime = getRuntimeKey()
@@ -125,6 +127,74 @@ describe("deletion tombstones", () => {
     publishSessionRecord(publishedStores(), relisted, { directory })
     expect(useGlobalSessionsStore.getState().entityById.has("session-a")).toBe(true)
     expect(store.getState().session.some(row => row.sessionId === "session-a")).toBe(true)
+  })
+
+  test("a session.updated event arriving after local deletion cannot resurrect the session", async () => {
+    const store = seed()
+    spyOn(canonicalClient, "deleteSession").mockResolvedValue({ sessionId: "session-a", deletedSessionIds: ["session-a"] })
+    expect(await deleteSession("session-a")).toBe(true)
+    expect(useGlobalSessionsStore.getState().entityById.has("session-a")).toBe(false)
+    expect(store.getState().session.some(row => row.sessionId === "session-a")).toBe(false)
+
+    // The event was emitted before the delete but applied after it. Its
+    // projection passes the reducer's integrity gate: matching id and epoch,
+    // head sequence not ahead of the event cursor.
+    const staleProjection = session("session-a", { headSequence: "2", updatedAt: 3 })
+    delete staleProjection.title
+    const applied = handleEvents(
+      { directory, sessionId: "session-a" },
+      [{
+        type: "session.updated",
+        sessionId: "session-a",
+        epoch: "epoch-a",
+        sequence: "2",
+        timestamp: 4,
+        session: staleProjection,
+        title: "Resurrected",
+      }],
+      manager,
+    )
+    expect(applied).toBe(true)
+
+    expect(useGlobalSessionsStore.getState().entityById.has("session-a")).toBe(false)
+    expect(store.getState().session.some(row => row.sessionId === "session-a")).toBe(false)
+  })
+
+  test("an in-flight child history completion after local deletion cannot resurrect the child row", async () => {
+    const childId = "session-child"
+    const transcriptDirectory = "/native/tombstones-other"
+    const transcriptStore = manager.ensureChild(transcriptDirectory, { bootstrap: false })
+    const parent = session("session-parent", { parentSessionId: undefined, rootSessionId: "session-parent" })
+    transcriptStore.setState({ session: [parent] })
+    const originalSubagents = useSubagentsStore.getState()
+    useSubagentsStore.getState().applySubagentUpdate("session-parent", {
+      subagentId: "subagent-a", parentSessionId: "session-parent", childSessionId: childId,
+      role: "coder", status: "running",
+    })
+
+    const page = deferred<HistoryPage>()
+    const client = nativeClient({ getHistory: () => page.promise })
+    const loader = new SessionMessageLoader(manager, { runtimeKey: getRuntimeKey(), client })
+    setImperativeSessionMessageLoader(loader)
+    try {
+      const target = { directory: transcriptDirectory, sessionId: childId }
+      const loading = loader.ensure(target)
+      await Promise.resolve()
+
+      spyOn(canonicalClient, "getSessionMetadata").mockImplementation(async sessionId => ({ sessionId, revision: "1", metadata: {} }))
+      spyOn(canonicalClient, "deleteSession").mockResolvedValue({ sessionId: childId, deletedSessionIds: [childId] })
+      expect(await deleteSession(childId)).toBe(true)
+      expect(transcriptStore.getState().session.some(row => row.sessionId === childId)).toBe(false)
+
+      page.resolve(nativeHistory([nativeMessage(childId)], null, nativeSnapshot(childId)))
+      await loading
+
+      expect(transcriptStore.getState().session.some(row => row.sessionId === childId)).toBe(false)
+      expect(transcriptStore.getState().message[childId]).toBeUndefined()
+    } finally {
+      loader.dispose()
+      useSubagentsStore.setState(originalSubagents)
+    }
   })
 
   test("a deletion tombstone is scoped per runtime", async () => {

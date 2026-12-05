@@ -17,6 +17,7 @@ import { BootstrapFailureError } from "./retry"
 import { notifyFirstCanonicalBootstrap } from "./first-server-connect"
 import { useGlobalSyncStore } from "./global-sync-store"
 import { applyDirectoryEvent, compareCounters } from "./event-reducer"
+import { isSessionDeletionTombstoned } from "./session-deletion-tombstones"
 import { useBtwStore } from "@/stores/useBtwStore"
 import { useSubagentsStore } from "@/stores/useSubagentsStore"
 import { useSessionRecapStore } from "@/stores/useSessionRecapStore"
@@ -186,7 +187,7 @@ export function handleEvents(target: SessionMessageTarget, events: readonly Cano
         if (event.type === "session.deleted") for (const sessionId of event.deletedSessionIds) mutations.push({ type: "remove", sessionId })
         else if (event.type === "session.updated") {
           const session = next.session.find((item) => item.sessionId === event.sessionId)
-          if (session) mutations.push({ type: "upsert", session })
+          if (session && !isSessionDeletionTombstoned(session.sessionId)) mutations.push({ type: "upsert", session })
         }
       }
       if (mutations.length) useGlobalSessionsStore.getState().applySessionMutations(mutations)

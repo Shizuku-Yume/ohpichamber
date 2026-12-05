@@ -243,7 +243,6 @@ export async function refreshSessionRecord({
     }
   })()
 
-
   sessionRecordRefreshInflightByKey.set(key, promise)
   const clearInflightRequest = () => {
     if (sessionRecordRefreshInflightByKey.get(key) === promise) {

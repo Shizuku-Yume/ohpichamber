@@ -7826,8 +7826,6 @@ const part4 = {
   "integrationsCatalog.uninstall.failed": "{name} kon niet worden verwijderd",
   "integrationsCatalog.uninstall.mcpDetail": "De MCP-server kon niet worden verwijderd",
   "integrationsCatalog.uninstall.skillDetail": "De skill {name} kon niet worden verwijderd",
-  "integrationsCatalog.plugin.confirm.license": "Licentie: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "Geen licentie vermeld",
   "integrationsCatalog.input.region": "Regio",
   "integrationsCatalog.input.site": "Site",
   "integrationsCatalog.input.org": "Organisatie",

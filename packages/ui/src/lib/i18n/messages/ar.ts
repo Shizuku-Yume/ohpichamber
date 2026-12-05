@@ -7903,8 +7903,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.mcpDetail": "تعذّر حذف خادم MCP",
   "integrationsCatalog.uninstall.skillDetail": "تعذّر حذف المهارة {name}",
   "integrationsCatalog.uninstall.extensionDetail": "تعذّر حذف الإضافة {name}",
-  "integrationsCatalog.plugin.confirm.license": "الترخيص: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "لا ترخيص مذكور",
   "integrationsCatalog.input.region": "المنطقة",
   "integrationsCatalog.input.site": "الموقع",
   "integrationsCatalog.input.org": "المؤسسة",

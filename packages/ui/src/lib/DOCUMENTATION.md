@@ -18,7 +18,7 @@
 
 ## Invariants
 
-- Each injected global is declared exactly once; reads never use `as` casts on `window`.
+- Each injected global is declared exactly once. Reads of the `__OHPICHAMBER_*` desktop bridge, platform, and Electron globals go through the `lib/desktop.ts` accessors rather than casting `window`; the remaining `window as typeof window & { ... }` sites cover other injected globals (Capacitor, widget snapshot hooks, and similar) and are outside this contract.
 - `window-globals-core.d.ts` stays free of `import()` type references so it adds no type-graph edges; globals whose types come from owning modules live in `window-globals.d.ts`, and a module inside the settings/i18n type graph must not depend on that file's augmentations being visible, because composite project references do not guarantee it.
 - `lib/i18n/runtime.ts` is consumed directly by Electron `.mjs` scripts whose compilation has no `@/` path mapping and none of the ui type declarations, so it keeps its own `declare global` for `__OHPICHAMBER_HOST_LANGUAGE__` and must not import `@/`-aliased modules; anything it needs from the ui tree has to resolve through extension-explicit relative imports that are themselves free of aliased imports.
 

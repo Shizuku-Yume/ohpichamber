@@ -7809,8 +7809,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.failed": "无法移除 {name}",
   "integrationsCatalog.uninstall.mcpDetail": "无法删除 MCP 服务器",
   "integrationsCatalog.uninstall.skillDetail": "无法删除技能 {name}",
-  "integrationsCatalog.plugin.confirm.license": "许可证：{license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "未注明许可证",
   "integrationsCatalog.input.region": "区域",
   "integrationsCatalog.input.site": "站点",
   "integrationsCatalog.input.org": "组织",

@@ -7826,8 +7826,6 @@ const part4 = {
   "integrationsCatalog.uninstall.failed": "Impossible de supprimer {name}",
   "integrationsCatalog.uninstall.mcpDetail": "Le serveur MCP nʼa pas pu être supprimé",
   "integrationsCatalog.uninstall.skillDetail": "La compétence {name} nʼa pas pu être supprimée",
-  "integrationsCatalog.plugin.confirm.license": "Licence : {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "Aucune licence indiquée",
   "integrationsCatalog.input.region": "Région",
   "integrationsCatalog.input.site": "Site",
   "integrationsCatalog.input.org": "Organisation",

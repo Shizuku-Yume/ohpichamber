@@ -7818,8 +7818,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.failed": "Не вдалося видалити {name}",
   "integrationsCatalog.uninstall.mcpDetail": "Не вдалося видалити MCP-сервер",
   "integrationsCatalog.uninstall.skillDetail": "Не вдалося видалити навичку {name}",
-  "integrationsCatalog.plugin.confirm.license": "Ліцензія: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "Ліцензію не вказано",
   "integrationsCatalog.input.region": "Регіон",
   "integrationsCatalog.input.site": "Сайт",
   "integrationsCatalog.input.org": "Організація",

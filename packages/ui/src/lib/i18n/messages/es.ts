@@ -7818,8 +7818,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.failed": "No se pudo eliminar {name}",
   "integrationsCatalog.uninstall.mcpDetail": "No se pudo eliminar el servidor MCP",
   "integrationsCatalog.uninstall.skillDetail": "No se pudo eliminar la habilidad {name}",
-  "integrationsCatalog.plugin.confirm.license": "Licencia: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "Sin licencia indicada",
   "integrationsCatalog.input.region": "Región",
   "integrationsCatalog.input.site": "Sitio",
   "integrationsCatalog.input.org": "Organización",

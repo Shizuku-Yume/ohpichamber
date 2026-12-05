@@ -7818,8 +7818,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.failed": "{name}を削除できませんでした",
   "integrationsCatalog.uninstall.mcpDetail": "MCPサーバーを削除できませんでした",
   "integrationsCatalog.uninstall.skillDetail": "スキル{name}を削除できませんでした",
-  "integrationsCatalog.plugin.confirm.license": "ライセンス：{license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "ライセンスの記載なし",
   "integrationsCatalog.input.region": "リージョン",
   "integrationsCatalog.input.site": "サイト",
   "integrationsCatalog.input.org": "組織",

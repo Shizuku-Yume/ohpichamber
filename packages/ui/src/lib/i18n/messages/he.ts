@@ -7911,8 +7911,6 @@ const part4 = {
   "integrationsCatalog.uninstall.mcpDetail": "לא ניתן היה למחוק את שרת MCP",
   "integrationsCatalog.uninstall.skillDetail": "לא ניתן היה למחוק את הכישור {name}",
   "integrationsCatalog.uninstall.extensionDetail": "לא ניתן היה למחוק את ההרחבה {name}",
-  "integrationsCatalog.plugin.confirm.license": "רישיון: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "לא צוין רישיון",
   "integrationsCatalog.input.region": "אזור",
   "integrationsCatalog.input.site": "אתר",
   "integrationsCatalog.input.org": "ארגון",

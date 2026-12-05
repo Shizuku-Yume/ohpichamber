@@ -7817,8 +7817,6 @@ export const dict = {
   "integrationsCatalog.uninstall.failed": "{name} kaldırılamadı",
   "integrationsCatalog.uninstall.mcpDetail": "MCP sunucusu silinemedi",
   "integrationsCatalog.uninstall.skillDetail": "{name} becerisi silinemedi",
-  "integrationsCatalog.plugin.confirm.license": "Lisans: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "Lisans belirtilmemiş",
   "integrationsCatalog.input.region": "Bölge",
   "integrationsCatalog.input.site": "Site",
   "integrationsCatalog.input.org": "Kuruluş",

@@ -20,7 +20,7 @@ import { useWalkthroughStore } from '@/stores/useWalkthroughStore';
 import { SourceControlAccountControl } from '@/components/sourceControl/SourceControlAccountControl';
 import { useRepositoryHost } from '@/components/references/referenceSources';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import * as sessionActions from '@/sync/session-actions';
+import { setLinkedIssue } from '@/sync/session-metadata-actions';
 import { buildLinkedIssue } from '@/lib/linkedIssues';
 import { normalizePath } from '@/lib/pathNormalization';
 import { useIsGitRepo } from '@/stores/useGitStore';
@@ -77,7 +77,7 @@ const linkCreatedChangeRequestToCurrentSession = (
   if (!currentSessionId || !sessionDirectory || normalizePath(sessionDirectory) !== normalizePath(directory)) {
     return;
   }
-  void sessionActions.setLinkedIssue(
+  void setLinkedIssue(
     currentSessionId,
     sessionDirectory,
     buildLinkedIssue({ url: changeRequest.url, number: changeRequest.number, title: changeRequest.title, kind: 'pull', linkedAt: Date.now() }),

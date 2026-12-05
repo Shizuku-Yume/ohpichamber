@@ -1,8 +1,7 @@
 import type { ConversationResultProject } from '@/components/search/conversationResultContext';
 import type { SearchScope } from '@/lib/search/omniQuery';
 import type { ContentSearchStatus } from '@/hooks/useConversationSearch';
-import { resolveSidebarSearchScope } from '../sidebarConversationSearch';
-import { sidebarSearchMetadata } from '../sidebarConversationSearch';
+import { resolveSidebarSearchScope, sidebarSearchMetadata } from '../sidebarConversationSearch';
 import { searchScopeQuery } from '@/lib/search/omniQuery';
 import { useSidebarConversationSearch } from '../useSidebarConversationSearch';
 import { formatDirectoryName } from '@/lib/utils';
@@ -12,6 +11,7 @@ import React from 'react';
 import type { Session } from '@ohpichamber/agent-contract';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { usePrefetchSessionMessages } from '@/sync/use-sync';
 import {
   getSourceControlAuthKey,
@@ -178,7 +178,7 @@ const VisibleSessionProjects: React.FC<SessionProjectCollectionProps> = ({ topol
   const projectView = view.projectView;
   const { toggleGroup, toggleWork, toggleProject, setCollapsedActivities } = projectViewActions;
   const collection = useSessionProjectCollection({ knownDirectories: topology.knownDirectories, isVisible: true, searchActive: view.isVisible && view.hasSessionSearchQuery, projectSortOrder: view.projectSortOrder });
-  const nestedSessionOwners = useSessionUIStore((state) => state.nestedSessionOwners);
+  const nestedSessionOwners = useSessionWorktreeStore((state) => state.nestedSessionOwners);
   const ownership = React.useMemo(
     () => createSessionOwnershipIndex(collection.sessions, topology.projects, topology.availableWorktreesByProject, collection.archivedSessions, nestedSessionOwners),
     [collection.archivedSessions, collection.sessions, nestedSessionOwners, topology.availableWorktreesByProject, topology.projects],

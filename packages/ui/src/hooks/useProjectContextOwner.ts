@@ -7,6 +7,7 @@ import { resolveProjectContextId, type ProjectRef } from '@/lib/projectContextAp
 import { useChatsRoot } from '@/hooks/useChatsRoot';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { ProjectEntry } from '@/lib/api/types';
 
@@ -59,7 +60,7 @@ export const resolvePlanRequestOwner = (directory: string | null, projectId: str
   const { projects } = useProjectsStore.getState();
   const owner = resolveProjectContextOwner({
     projects,
-    worktreesByProject: useSessionUIStore.getState().availableWorktreesByProject,
+    worktreesByProject: useSessionWorktreeStore.getState().availableWorktreesByProject,
     directory,
     activeProjectId: null,
     chatDraftOpen: false,
@@ -75,7 +76,7 @@ export const useProjectContextOwner = (directory: string | null): ProjectRef | n
   const projects = useProjectsStore((state) => state.projects);
   const activeProjectId = useProjectsStore((state) => state.activeProjectId);
   const chatsRoot = useChatsRoot();
-  const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const chatDraftOpen = useSessionUIStore((state) => state.newSessionDraft.open);
   const chatDraftTarget = useSessionUIStore((state) => state.newSessionDraft.target);
 

@@ -2,7 +2,8 @@ import React from 'react';
 import type { ApprovalRequest } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
-import * as sessionActions from '@/sync/session-actions';
+import { respondToPermission } from '@/sync/session-request-replies';
+import { refetchSessionMessages } from '@/sync/session-lifecycle';
 import { useChatColumnActions } from './chatColumnSession';
 import { problemMessage } from '@/lib/problemMessage';
 
@@ -42,12 +43,12 @@ export const usePermissionResponse = (
         respondingRef.current = true;
         setIsResponding(true);
         try {
-            await sessionActions.respondToPermission(permission.sessionId, permission.approvalId, response);
+            await respondToPermission(permission.sessionId, permission.approvalId, response);
             setHasResponded(true);
             onResponse?.(response);
         } catch (error) {
             toast.error(problemMessage(error, t('chat.questionCard.submitFailed')), { description: t('chat.formCard.tryAgain') });
-            void sessionActions.refetchSessionMessages(permission.sessionId).catch(() => {
+            void refetchSessionMessages(permission.sessionId).catch(() => {
                 // The request stays visible; the next sync event retries recovery.
             });
         } finally {

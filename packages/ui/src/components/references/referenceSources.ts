@@ -1,5 +1,6 @@
 
 import * as React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 import { useMinuteTickerNow } from '@/hooks/useDurationTicker';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
@@ -31,7 +32,7 @@ import { useRepositoryBinding, useRepositoryBindings } from '@/lib/source-contro
 import { useIsGitRepo, useGitStore } from '@/stores/useGitStore';
 import { currentTrackerAccountId, useTrackerAuthStore } from '@/stores/useTrackerAuthStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import { normalizeProjectPath, resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import {
     rememberedRepositoryProvider,
@@ -203,7 +204,7 @@ export function useRepositoryReadContext(directory: string | null): SourceContro
 export function useRepositoryReferenceProvider(directory: string | null): SourceControlProvider | null {
     const { binding, hosts, descriptors } = useRepositoryHosts(directory);
     const projects = useProjectsStore((state) => state.projects);
-    const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+    const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
     const projectPath = React.useMemo(() => {
         if (!directory) return null;
         const project = resolveProjectForSessionDirectory(projects, worktreesByProject, directory);

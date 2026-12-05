@@ -27,6 +27,8 @@ import { sessionEvents } from '@/lib/sessionEvents';
 import { useUIStore } from '@/stores/useUIStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
+import { unarchiveSession } from '@/sync/session-archive';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { formatSessionDateLabel, normalizePath } from '@/components/session/sidebar/utils';
 import { useShallow } from 'zustand/react/shallow';
@@ -129,7 +131,6 @@ export function ArchiveSessionsView({ layout, onLeave }: {
   const messageSearchReasoningEnabled = useUIStore((state) => state.messageSearchReasoningEnabled);
   const showReasoningTraces = useUIStore((state) => state.showReasoningTraces);
   const setCurrentSession = useSessionUIStore((state) => state.setCurrentSession);
-  const unarchiveSession = useSessionUIStore((state) => state.unarchiveSession);
   const homeDirectory = useDirectoryStore((state) => state.homeDirectory);
   // Narrow selections: the cache's entity map changes with every active
   // session update, and the page only depends on which archived sessions are
@@ -159,7 +160,7 @@ export function ArchiveSessionsView({ layout, onLeave }: {
   const [selectedWorkspaceId, setSelectedWorkspaceId] = React.useState<string | null>(null);
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
   const projects = useProjectsStore((state) => state.projects);
-  const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const availableWorktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const normalizedProjects = React.useMemo(() => projects.map((project) => ({ ...project, normalizedPath: normalizePath(project.path) ?? project.path })), [projects]);
   const archivesByProject = useWorktreeArchivesByProject();
   const archiveActions = useWorktreeArchiveActions();
@@ -327,7 +328,7 @@ export function ArchiveSessionsView({ layout, onLeave }: {
       if (success) toast.success(t('sessions.sidebar.session.restore.success'));
       else toast.error(t('sessions.sidebar.session.restore.error'));
     });
-  }, [t, unarchiveSession]);
+  }, [t]);
 
   const searchInput = (
     <SessionSearchInput

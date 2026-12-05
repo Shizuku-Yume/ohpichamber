@@ -2,6 +2,7 @@ import React from 'react';
 import type { ProjectEntry } from '@/lib/api/types';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useSessionDirectory } from '@/sync/sync-context';
 import type { ProjectRef } from '@/lib/ohpichamberConfig';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
@@ -46,12 +47,12 @@ export const resolveProjectActionsOwner = ({
 export function useProjectActionsContext(): ProjectActionsContext | null {
   const projects = useProjectsStore((state) => state.projects);
   const activeProjectId = useProjectsStore((state) => state.activeProjectId);
-  const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
 
   const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
   const currentSessionDirectory = useSessionDirectory(currentSessionId ?? null);
 
-  const worktreePath = useSessionUIStore((state) => {
+  const worktreePath = useSessionWorktreeStore((state) => {
     if (!currentSessionId) return '';
     return state.worktreeMetadata.get(currentSessionId)?.path ?? '';
   });

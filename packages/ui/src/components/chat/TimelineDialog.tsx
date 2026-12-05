@@ -9,8 +9,10 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionMessageRecords } from '@/sync/sync-context';
+import { forkFromMessage } from '@/sync/session-lifecycle';
+import { revertAndReportFiles } from '@/sync/revert-outcome';
+import { getSyncSessions } from '@/sync/sync-refs';
 import { useChatSessionSelection } from './chatColumnSession';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Icon } from "@/components/icon/Icon";
@@ -101,8 +103,6 @@ const TimelineDialogBody: React.FC<TimelineDialogBodyProps> = ({
 }) => {
     const { t } = useI18n();
     const messages = useSessionMessageRecords(currentSessionId, currentSessionDirectory);
-    const revertToMessage = useSessionUIStore((state) => state.revertToMessage);
-    const forkFromMessage = useSessionUIStore((state) => state.forkFromMessage);
     const { isMobile, isTablet } = useDeviceInfo();
     const alwaysShowActions = isMobile || isTablet;
 
@@ -248,10 +248,18 @@ const TimelineDialogBody: React.FC<TimelineDialogBodyProps> = ({
     }, [filteredMessages, navigateToMessage, selectedIndex]);
 
     const handleFork = async (messageId: string) => {
+        const existingSession = getSyncSessions().find((session) => session.sessionId === currentSessionId);
+        if (!existingSession) return;
         setForkingMessageId(messageId);
         try {
             await forkFromMessage(currentSessionId, messageId);
+            const { toast } = await import('sonner');
+            toast.success(`Forked from ${existingSession.title ?? existingSession.sessionId}`);
             onOpenChange(false);
+        } catch (error) {
+            console.error('Failed to fork session:', error);
+            const { toast } = await import('sonner');
+            toast.error('Failed to fork session');
         } finally {
             setForkingMessageId(null);
         }
@@ -285,180 +293,180 @@ const TimelineDialogBody: React.FC<TimelineDialogBodyProps> = ({
 
     return (
         <>
-                <DialogHeader className="shrink-0">
-                    <DialogTitle className="flex items-center gap-2">
-                        <Icon name="time" className="h-5 w-5" />
-                        {t('chat.timeline.title')}
-                    </DialogTitle>
-                    {!isMobile && (
-                        <DialogDescription>
-                            {t('chat.timeline.description')}
-                        </DialogDescription>
-                    )}
-                </DialogHeader>
-
-                <div className="relative mt-2 shrink-0">
-                    <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        autoFocus
-                        placeholder={t('chat.timeline.searchPlaceholder')}
-                        value={searchQuery}
-                        onChange={(e) => onSearchQueryChange(e.target.value)}
-                        onKeyDown={handleSearchKeyDown}
-                        className="pl-9 w-full"
-                    />
-                </div>
-
-                {canLoadEarlier && onLoadEarlier && (
-                    <div className="flex shrink-0 justify-center py-1">
-                        <Button
-                            type="button"
-                            variant="link"
-                            size="sm"
-                            onClick={handleLoadEarlier}
-                            disabled={isLoadingEarlier}
-                            className="h-auto px-1 py-0 text-muted-foreground hover:text-foreground"
-                        >
-                            {isLoadingEarlier && (
-                                <Icon name="loader-4" className="size-4 animate-spin" />
-                            )}
-                            {t('chat.history.loadOlder')}
-                        </Button>
-                    </div>
+            <DialogHeader className="shrink-0">
+                <DialogTitle className="flex items-center gap-2">
+                    <Icon name="time" className="h-5 w-5" />
+                    {t('chat.timeline.title')}
+                </DialogTitle>
+                {!isMobile && (
+                    <DialogDescription>
+                        {t('chat.timeline.description')}
+                    </DialogDescription>
                 )}
+            </DialogHeader>
 
-                <ScrollableOverlay ref={listRef} outerClassName="min-h-0 flex-1" disableHorizontal>
-                    {filteredMessages.length === 0 ? (
-                        <div className="text-center text-muted-foreground py-8">
-                            {searchQuery ? t('chat.timeline.empty.search') : t('chat.timeline.empty.session')}
-                        </div>
-                    ) : (
-                        filteredMessages.map(({ message }, index) => {
-                            const preview = getPromptPreviewText(message.parts, t);
-                            const timestamp = message.createdAt;
-                            const dateGroup = formatDateGroup(timestamp);
-                            const previous = filteredMessages[index - 1];
-                            const previousDateGroup = previous
-                                ? formatDateGroup(previous.message.createdAt)
-                                : null;
-                            const showDateGroup = dateGroup !== previousDateGroup;
-                            const messageTime = formatMessageTime(timestamp);
-                            const isSelected = index === selectedIndex;
+            <div className="relative mt-2 shrink-0">
+                <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                    autoFocus
+                    placeholder={t('chat.timeline.searchPlaceholder')}
+                    value={searchQuery}
+                    onChange={(e) => onSearchQueryChange(e.target.value)}
+                    onKeyDown={handleSearchKeyDown}
+                    className="pl-9 w-full"
+                />
+            </div>
 
-                            const snippet = searchQuery.trim()
-                                ? getSearchSnippet(getFullText(message.parts), searchQuery)
-                                : null;
+            {canLoadEarlier && onLoadEarlier && (
+                <div className="flex shrink-0 justify-center py-1">
+                    <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={handleLoadEarlier}
+                        disabled={isLoadingEarlier}
+                        className="h-auto px-1 py-0 text-muted-foreground hover:text-foreground"
+                    >
+                        {isLoadingEarlier && (
+                            <Icon name="loader-4" className="size-4 animate-spin" />
+                        )}
+                        {t('chat.history.loadOlder')}
+                    </Button>
+                </div>
+            )}
 
-                            return (
-                                <React.Fragment key={message.messageId}>
-                                    {showDateGroup && (
-                                        <div className="sticky top-0 z-10 flex items-center gap-3 bg-surface-elevated/95 py-2 backdrop-blur-sm">
-                                            <div className="h-px flex-1 bg-edge" />
-                                            <span className="typography-meta text-muted-foreground">
-                                                {dateGroup}
-                                            </span>
-                                            <div className="h-px flex-1 bg-edge" />
-                                        </div>
-                                    )}
-                                    <div
-                                        ref={(element) => {
-                                            itemRefs.current[index] = element;
-                                        }}
-                                        data-timeline-message-id={message.messageId}
-                                        className={cn(
-                                            "group flex items-center gap-3 py-1.5 hover:bg-interactive-hover/30 rounded transition-colors cursor-pointer",
-                                            isSelected && "bg-interactive-selection text-interactive-selection-foreground"
-                                        )}
-                                        onClick={() => void navigateToMessage(message.messageId)}
-                                        onMouseEnter={() => setSelectedIndex(index)}
-                                    >
-                                        <span className={cn(
-                                            "typography-meta min-w-16 flex-shrink-0 text-right tabular-nums whitespace-nowrap",
-                                            isSelected ? "text-interactive-selection-foreground/70" : "text-muted-foreground"
-                                        )}>
-                                            {messageTime}
-                                        </span>
-                                        <p className={cn(
-                                            "flex-1 min-w-0 truncate",
-                                            isSelected ? "text-interactive-selection-foreground" : "text-foreground"
-                                        )}>
-                                            {snippet ?? (preview || t('chat.timeline.noTextContent'))}
-                                            {!snippet && preview && preview.length >= 80 && '…'}
-                                        </p>
-
-                                        <div className="flex-shrink-0 h-5 flex items-center mr-2">
-                                            <div className={cn("gap-1", alwaysShowActions ? "flex" : "hidden group-hover:flex")}>
-                                                <Tooltip>
-                                                    <TooltipTrigger asChild>
-                                                        <button
-                                                            type="button"
-                                                            className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
-                                                            onClick={async (e) => {
-                                                                e.stopPropagation();
-                                                                await revertToMessage(currentSessionId, message.messageId);
-                                                                onOpenChange(false);
-                                                            }}
-                                                        >
-                                                            <Icon name="arrow-go-back" className="h-4 w-4" />
-                                                        </button>
-                                                    </TooltipTrigger>
-                                                    <TooltipContent sideOffset={6}>{t('chat.timeline.actions.revertFromHere')}</TooltipContent>
-                                                </Tooltip>
-
-                                                <Tooltip>
-                                                    <TooltipTrigger asChild>
-                                                        <button
-                                                            type="button"
-                                                            className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                handleFork(message.messageId);
-                                                            }}
-                                                            disabled={forkingMessageId === message.messageId}
-                                                        >
-                                                            {forkingMessageId === message.messageId ? (
-                                                                <Icon name="loader-4" className="h-4 w-4 animate-spin" />
-                                                            ) : (
-                                                                <Icon name="git-branch" className="h-4 w-4" />
-                                                            )}
-                                                        </button>
-                                                    </TooltipTrigger>
-                                                    <TooltipContent sideOffset={6}>{t('chat.timeline.actions.forkFromHere')}</TooltipContent>
-                                                </Tooltip>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </React.Fragment>
-                            );
-                        })
-                    )}
-                </ScrollableOverlay>
-
-                {isMobile ? (
-                    <div className="mt-2 flex shrink-0 items-center justify-center gap-2 border-t border-edge pt-2">
-                        {turnActions}
+            <ScrollableOverlay ref={listRef} outerClassName="min-h-0 flex-1" disableHorizontal>
+                {filteredMessages.length === 0 ? (
+                    <div className="text-center text-muted-foreground py-8">
+                        {searchQuery ? t('chat.timeline.empty.search') : t('chat.timeline.empty.session')}
                     </div>
                 ) : (
-                    <div className="mt-4 p-3 bg-muted/30 rounded-lg shrink-0">
-                        <p className="typography-meta text-muted-foreground font-medium mb-2">{t('chat.timeline.actions.title')}</p>
-                        <div className="mb-2 flex items-center gap-2">
-                            {turnActions}
+                    filteredMessages.map(({ message }, index) => {
+                        const preview = getPromptPreviewText(message.parts, t);
+                        const timestamp = message.createdAt;
+                        const dateGroup = formatDateGroup(timestamp);
+                        const previous = filteredMessages[index - 1];
+                        const previousDateGroup = previous
+                            ? formatDateGroup(previous.message.createdAt)
+                            : null;
+                        const showDateGroup = dateGroup !== previousDateGroup;
+                        const messageTime = formatMessageTime(timestamp);
+                        const isSelected = index === selectedIndex;
+
+                        const snippet = searchQuery.trim()
+                            ? getSearchSnippet(getFullText(message.parts), searchQuery)
+                            : null;
+
+                        return (
+                            <React.Fragment key={message.messageId}>
+                                {showDateGroup && (
+                                    <div className="sticky top-0 z-10 flex items-center gap-3 bg-surface-elevated/95 py-2 backdrop-blur-sm">
+                                        <div className="h-px flex-1 bg-edge" />
+                                        <span className="typography-meta text-muted-foreground">
+                                            {dateGroup}
+                                        </span>
+                                        <div className="h-px flex-1 bg-edge" />
+                                    </div>
+                                )}
+                                <div
+                                    ref={(element) => {
+                                        itemRefs.current[index] = element;
+                                    }}
+                                    data-timeline-message-id={message.messageId}
+                                    className={cn(
+                                        "group flex items-center gap-3 py-1.5 hover:bg-interactive-hover/30 rounded transition-colors cursor-pointer",
+                                        isSelected && "bg-interactive-selection text-interactive-selection-foreground"
+                                    )}
+                                    onClick={() => void navigateToMessage(message.messageId)}
+                                    onMouseEnter={() => setSelectedIndex(index)}
+                                >
+                                    <span className={cn(
+                                        "typography-meta min-w-16 flex-shrink-0 text-right tabular-nums whitespace-nowrap",
+                                        isSelected ? "text-interactive-selection-foreground/70" : "text-muted-foreground"
+                                    )}>
+                                        {messageTime}
+                                    </span>
+                                    <p className={cn(
+                                        "flex-1 min-w-0 truncate",
+                                        isSelected ? "text-interactive-selection-foreground" : "text-foreground"
+                                    )}>
+                                        {snippet ?? (preview || t('chat.timeline.noTextContent'))}
+                                        {!snippet && preview && preview.length >= 80 && '…'}
+                                    </p>
+
+                                    <div className="flex-shrink-0 h-5 flex items-center mr-2">
+                                        <div className={cn("gap-1", alwaysShowActions ? "flex" : "hidden group-hover:flex")}>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <button
+                                                        type="button"
+                                                        className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+                                                        onClick={async (e) => {
+                                                            e.stopPropagation();
+                                                            await revertAndReportFiles(currentSessionId, message.messageId);
+                                                            onOpenChange(false);
+                                                        }}
+                                                    >
+                                                        <Icon name="arrow-go-back" className="h-4 w-4" />
+                                                    </button>
+                                                </TooltipTrigger>
+                                                <TooltipContent sideOffset={6}>{t('chat.timeline.actions.revertFromHere')}</TooltipContent>
+                                            </Tooltip>
+
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <button
+                                                        type="button"
+                                                        className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleFork(message.messageId);
+                                                        }}
+                                                        disabled={forkingMessageId === message.messageId}
+                                                    >
+                                                        {forkingMessageId === message.messageId ? (
+                                                            <Icon name="loader-4" className="h-4 w-4 animate-spin" />
+                                                        ) : (
+                                                            <Icon name="git-branch" className="h-4 w-4" />
+                                                        )}
+                                                    </button>
+                                                </TooltipTrigger>
+                                                <TooltipContent sideOffset={6}>{t('chat.timeline.actions.forkFromHere')}</TooltipContent>
+                                            </Tooltip>
+                                        </div>
+                                    </div>
+                                </div>
+                            </React.Fragment>
+                        );
+                    })
+                )}
+            </ScrollableOverlay>
+
+            {isMobile ? (
+                <div className="mt-2 flex shrink-0 items-center justify-center gap-2 border-t border-edge pt-2">
+                    {turnActions}
+                </div>
+            ) : (
+                <div className="mt-4 p-3 bg-muted/30 rounded-lg shrink-0">
+                    <p className="typography-meta text-muted-foreground font-medium mb-2">{t('chat.timeline.actions.title')}</p>
+                    <div className="mb-2 flex items-center gap-2">
+                        {turnActions}
+                    </div>
+                    <div className="flex flex-col gap-1.5 typography-meta text-muted-foreground">
+                        <div className="flex items-center gap-2">
+                            <span>{t('chat.timeline.help.clickMessage')}</span>
                         </div>
-                        <div className="flex flex-col gap-1.5 typography-meta text-muted-foreground">
-                            <div className="flex items-center gap-2">
-                                <span>{t('chat.timeline.help.clickMessage')}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Icon name="arrow-go-back" className="h-4 w-4 flex-shrink-0" />
-                                <span>{t('chat.timeline.help.undoToPoint')}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Icon name="git-branch" className="h-4 w-4 flex-shrink-0" />
-                                <span>{t('chat.timeline.help.createSessionFromHere')}</span>
-                            </div>
+                        <div className="flex items-center gap-2">
+                            <Icon name="arrow-go-back" className="h-4 w-4 flex-shrink-0" />
+                            <span>{t('chat.timeline.help.undoToPoint')}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Icon name="git-branch" className="h-4 w-4 flex-shrink-0" />
+                            <span>{t('chat.timeline.help.createSessionFromHere')}</span>
                         </div>
                     </div>
-                )}
+                </div>
+            )}
         </>
     );
 };

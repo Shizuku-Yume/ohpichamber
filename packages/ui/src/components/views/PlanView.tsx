@@ -33,6 +33,8 @@ import { getCodeTokenTheme } from '@/lib/shiki/appThemeRegistry';
 import { registerOpenPlan } from '@/components/session/project-context/openPlanViews';
 import { languageByExtension } from '@/lib/codemirror/languageByExtension';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { createSessionWithDraftLifecycle } from '@/sync/draft-materialize';
+import { submitSessionMessage } from '@/sync/draft-submit';
 import { useSessions } from '@/sync/sync-context';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
@@ -158,8 +160,6 @@ const WATCHED_PLAN_POLL_MS = 2_000;
 export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProjectPlan = null, onNavigatedToChat }) => {
   const { t } = useI18n();
   const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
-  const createSession = useSessionUIStore((state) => state.createSession);
-  const sendMessage = useSessionUIStore((state) => state.sendMessage);
   const setCurrentSession = useSessionUIStore((state) => state.setCurrentSession);
   const sessions = useSessions();
   const homeDirectory = useDirectoryStore((state) => state.homeDirectory);
@@ -764,7 +764,7 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
           sessionId = created.id;
           directoryHint = created.directory;
         } else {
-          const sessionResult = await createSession(undefined, sendTargetProject.path, undefined, {
+          const sessionResult = await createSessionWithDraftLifecycle(undefined, sendTargetProject.path, undefined, undefined, {
             model: { providerId: execution.providerID, modelId: execution.modelID },
             variant: execution.variant || undefined,
           });
@@ -820,7 +820,7 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
           ].join('\n')
           : null
         useSessionGoalArmStore.getState().setArmed(execution.runAsGoal === true, goalObjective, true);
-        await sendMessage(
+        await submitSessionMessage(
           visiblePrompt,
           execution.providerID,
           execution.modelID,
@@ -839,7 +839,7 @@ export const PlanView: React.FC<PlanViewProps> = ({ targetPath = null, savedProj
         setIsPlanSendSubmitting(false);
       }
     },
-    [canCreateWorktree, content, createSession, currentProjectRef, isManagedChatPlan, pendingPlanSend, resolvedPath, routeToChat, savedPlanProjectRef, sendMessage, sendPromptTitle, setCurrentSession]
+    [canCreateWorktree, content, currentProjectRef, isManagedChatPlan, pendingPlanSend, resolvedPath, routeToChat, savedPlanProjectRef, sendPromptTitle, setCurrentSession]
   );
 
   const blockWidgets = React.useMemo(() => {

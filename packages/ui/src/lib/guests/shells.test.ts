@@ -5,7 +5,7 @@ import { CanonicalApiError, canonicalClient } from '@/api/canonicalClient';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useBackgroundShellsStore, type EndedShell, type TrackedShell } from '@/sync/background-shells';
 import { observeGuestShells, readGuestShellOutput, readGuestShells } from './shells';
 
@@ -29,7 +29,7 @@ const ended = (jobId: string, sessionId: string, reason: 'exit' | 'stopped' | 't
 beforeEach(() => {
   resetWorkspaceDirectories();
   useProjectsStore.setState({ hasServerSnapshot: true, serverSnapshotFailed: false, projects: [{ id: 'path_/repo', path: '/repo', label: 'Repo', addedAt: 1 }] });
-  useSessionUIStore.setState({ availableWorktreesByProject: new Map([['/repo', [{ path: '/repo-tree', projectDirectory: '/repo', branch: 'fix', name: 'fix', label: 'fix', worktreeStatus: 'ready' }]]]) });
+  useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map([['/repo', [{ path: '/repo-tree', projectDirectory: '/repo', branch: 'fix', name: 'fix', label: 'fix', worktreeStatus: 'ready' }]]]) });
   registerWorkspaceDirectory('ws-repo', '/repo');
   registerWorkspaceDirectory('ws-tree', '/repo-tree');
   registerWorkspaceDirectory('ws-other', '/other');

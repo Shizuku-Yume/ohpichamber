@@ -10,7 +10,7 @@ import type { SessionNode } from '../types';
 import { isPathWithinProject, normalizePath } from '../utils';
 import { buildWorktreeByPathIndex, findPrefixWorktreeEntry } from '../worktreeIndex';
 import { compareSessionsByLifecycleOrder, useSessionOrderingStore } from '@/sync/session-ordering';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 export type SwitcherItem = {
   node: SessionNode;
@@ -105,7 +105,7 @@ export const useSwitcherItems = (enabled: boolean, options: SwitcherItemsOptions
   const pinnedSessionIds = usePinnedSessionIds();
   const sessionOrderRanks = useSessionOrderingStore((state) => state.rankById);
   const branchesByDirectory = useGitAllBranches();
-  const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const availableWorktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
 
   const normalizedProjects = React.useMemo(
     () => projects

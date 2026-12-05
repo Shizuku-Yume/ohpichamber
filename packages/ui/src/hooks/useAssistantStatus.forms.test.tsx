@@ -28,7 +28,6 @@ mock.module('@/sync/sync-context', () => ({
 mock.module('@/sync/session-ui-store', () => ({
   useSessionUIStore: <T,>(select: (state: { sessionAbortFlags: Map<string, unknown> }) => T) => select({ sessionAbortFlags: new Map() }),
 }));
-mock.module('@/sync/session-actions', () => ({ readUnloadedFormToolLinks: () => {} }));
 mock.module('@/stores/useMcpConfigStore', () => ({
   selectMcpServersForDirectory: () => NO_SERVERS,
   useMcpConfigStore: <T,>(select: (state: { loadMcpConfigs: () => Promise<void> }) => T) => select({ loadMcpConfigs: async () => {} }),

@@ -119,6 +119,10 @@ const { createChatDraftIdentity, readChatDraft, writeChatDraft } = await import(
 const { getRuntimeKey } = await import('@/lib/runtime-switch');
 const { readLinkedReferences, useLinkedReferenceDrafts } = await import('../composer/linkedReferenceDrafts');
 const { usePendingComposerReferences } = await import('../composer/pendingComposerReferences');
+const { canonicalClient } = await import('@/api/canonicalClient');
+const draftSubmit = await import('@/sync/draft-submit');
+type SubmitSessionMessage = typeof draftSubmit.submitSessionMessage;
+
 const { ChatColumnSessionContext, ChatColumnActionsContext } = await import('../chatColumnSession');
 
 const issue: Issue = {
@@ -155,7 +159,6 @@ const identity = (sessionId: string) => createChatDraftIdentity(getRuntimeKey(),
 const selectSession = (sessionId: string) => useSessionUIStore.setState({ currentSessionId: sessionId, currentSessionDirectory: DIRECTORY });
 
 const withComposer = async (run: (container: HTMLElement) => Promise<void>, pinnedSessionId?: string) => {
-  const originalSend = useSessionUIStore.getState().sendMessage;
   useDirectoryStore.setState({ currentDirectory: DIRECTORY });
   // Admit the fixture folder before mount; the settings answer keeps it registered.
   useProjectsStore.setState({ projects: [{ id: 'project', path: DIRECTORY }] });
@@ -168,6 +171,9 @@ const withComposer = async (run: (container: HTMLElement) => Promise<void>, pinn
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
+  // Tests inside rebind submission through spies; restore the module export
+  // whatever the scenario leaves behind.
+  const originalSubmit = draftSubmit.submitSessionMessage;
   try {
     await act(async () => root.render(
       <RuntimeAPIContext.Provider value={runtimeAPIs}><ThemeSystemProvider><I18nProvider>
@@ -191,7 +197,12 @@ const withComposer = async (run: (container: HTMLElement) => Promise<void>, pinn
     readChangeRequest = async () => changeRequestContext;
     confirm = null;
     closePicker = null;
-    useSessionUIStore.setState({ sendMessage: originalSend });
+    // Module namespace properties are read-only here, so a spy a scenario
+    // leaked cannot be reverted by assignment; a passthrough spy returns the
+    // export to the captured original.
+    if (draftSubmit.submitSessionMessage !== originalSubmit) {
+      spyOn(draftSubmit, 'submitSessionMessage').mockImplementation((...args: Parameters<SubmitSessionMessage>) => originalSubmit(...args));
+    }
   }
 };
 
@@ -330,42 +341,89 @@ test('a failed first send retries with its references and chips attached during 
     const draftIdentity = identity('draft:retry-work');
     const reference = { kind: 'repository-issue' as const, number: 7, title: issue.title, url: issue.url, contextText: 'Original issue context' };
     await act(async () => useLinkedReferenceDrafts.getState().set([reference], draftIdentity));
-    let created!: NonNullable<Parameters<ReturnType<typeof useSessionUIStore.getState>['sendMessage']>[9]>['onSessionCreated'];
-    let rejectSend!: (error: Error) => void;
-    const sending = new Promise<void>((_resolve, reject) => { rejectSend = reject; });
-    const attempts: string[][] = [];
-    useSessionUIStore.setState({
-      sendMessage: async (_text, _provider, _model, _agent, _files, _mention, parts, _variant, _mode, options) => {
-        created = options?.onSessionCreated;
-        attempts.push((parts ?? []).map((part) => part.text));
-        if (attempts.length === 1) return sending;
+    // The first send runs the real draft pipeline: creation is spied to
+    // answer instantly, and the run dispatch hangs on the spied createRun
+    // until the test fails it — the same ordering the server-driven send
+    // produces (create, then dispatch), with onSessionCreated firing inside
+    // the real pipeline.
+    // Workspace resolution fails against the fixture (its displayPath is a
+    // Host path, which the contract rejects), so the draft pipeline cannot
+    // reach creation unaided; resolving here keeps creation itself real.
+    const resolveWorkspaceSpy = spyOn(canonicalClient, 'resolveWorkspace').mockImplementation(async () => ({
+      workspaceId: 'workspace-a', projectId: 'project-a', name: 'Repo', displayPath: 'repo',
+    }));
+    const createSessionSpy = spyOn(canonicalClient, 'createSession').mockImplementation(async (input) => ({
+      session: {
+        sessionId: 'created-session', projectId: input.projectId, workspaceId: input.workspaceId, displayPath: 'repo',
+        rootSessionId: 'created-session', createdAt: 1, updatedAt: 1, epoch: 'epoch-created', headSequence: '0',
+        runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
+        metadata: null, metadataRevision: '0', archiveRevision: '0',
+      },
+    }));
+    const runGate = Promise.withResolvers<never>();
+    const createRunSpy = spyOn(canonicalClient, 'createRun').mockImplementation(() => runGate.promise);
+    const partsSent: string[][] = [];
+    const captureParts = async (_content: string, _providerID: string, _modelID: string, _agent?: string | null, _attachments?: Parameters<SubmitSessionMessage>[4], _agentMentionName?: string, additionalParts?: Parameters<SubmitSessionMessage>[6]) => {
+      partsSent.push((additionalParts ?? []).map((part) => part.text));
+    };
+    try {
+      const content = container.querySelector<HTMLElement>('.cm-content');
+      const view = content ? EditorView.findFromDOM(content) : null;
+      const form = container.querySelector('form');
+      if (!view || !form) throw new Error('Missing composer');
+      await act(async () => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'Fix this issue' }, userEvent: 'input.type' }));
+      await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+      // Creation waits on workspace preparation resolves, so it lands some
+      // rounds after the submit; the dispatch hangs on the run gate behind it.
+      for (let round = 0; round < 200 && useSessionUIStore.getState().currentSessionId !== 'created-session'; round += 1) {
+        await act(async () => { await Promise.resolve(); });
       }
-    });
-    const content = container.querySelector<HTMLElement>('.cm-content');
-    const view = content ? EditorView.findFromDOM(content) : null;
-    const form = container.querySelector('form');
-    if (!view || !form) throw new Error('Missing composer');
-    await act(async () => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'Fix this issue' }, userEvent: 'input.type' }));
-    await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    expect(attempts).toHaveLength(1);
-    await act(async () => {
-      useLinkedReferenceDrafts.getState().set([reference, { ...reference, number: 8, url: 'https://github.com/acme/app/issues/8', contextText: 'Draft addition' }], draftIdentity);
-      useSessionUIStore.setState({ newSessionDraft: { ...useSessionUIStore.getState().newSessionDraft, open: false } });
-      selectSession('created-session');
-      created?.({ sessionId: 'created-session', directory: DIRECTORY });
-    });
-    await act(async () => useLinkedReferenceDrafts.getState().set([
-      ...readLinkedReferences(identity('created-session')),
-      { ...reference, number: 9, url: 'https://github.com/acme/app/issues/9', contextText: 'Session addition' },
-    ], identity('created-session')));
-    await act(async () => rejectSend(new Error('Failed to send message')));
-    expect(readLinkedReferences(draftIdentity)).toEqual([]);
-    expect(readLinkedReferences(identity('created-session'))).toHaveLength(3);
-    await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    expect(attempts).toHaveLength(2);
-    expect(attempts[1].join('\n')).toContain('Original issue context');
-    expect(attempts[1].join('\n')).toContain('Draft addition');
-    expect(attempts[1].join('\n')).toContain('Session addition');
+      expect(createSessionSpy).toHaveBeenCalledTimes(1);
+      // The created session is admitted through onSessionCreated before the
+      // dispatch hangs, exactly the ordering the server-driven send produces.
+      expect(useSessionUIStore.getState().currentSessionId).toBe('created-session');
+      await act(async () => {
+        useLinkedReferenceDrafts.getState().set([reference, { ...reference, number: 8, url: 'https://github.com/acme/app/issues/8', contextText: 'Draft addition' }], draftIdentity);
+      });
+      await act(async () => useLinkedReferenceDrafts.getState().set([
+        ...readLinkedReferences(identity('created-session')),
+        { ...reference, number: 9, url: 'https://github.com/acme/app/issues/9', contextText: 'Session addition' },
+      ], identity('created-session')));
+      await act(async () => runGate.reject(new Error('Failed to send message')));
+      // The failed draft-send rolls the composer back to the draft; the user
+      // follows their message into the created session, where the failure
+      // recovery restored the text, and retries from there.
+      await act(async () => selectSession('created-session'));
+      expect(readLinkedReferences(draftIdentity)).toEqual([]);
+      expect(readLinkedReferences(identity('created-session'))).toHaveLength(3);
+      const sendSpy = spyOn(draftSubmit, 'submitSessionMessage').mockImplementation(captureParts);
+      try {
+        // The created session's directory activation resets the selection
+        // from the empty fixture config whenever it settles, so the retry
+        // re-asserts it until the value sticks.
+        for (let round = 0; round < 50; round += 1) {
+          await act(async () => useConfigStore.setState({ currentProviderId: 'provider', currentModelId: 'model', isConnected: true, hasEverConnected: true }));
+          await act(async () => { await Promise.resolve(); });
+          if (useConfigStore.getState().currentProviderId === 'provider' && useConfigStore.getState().currentModelId === 'model') break;
+        }
+        await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+        for (let round = 0; round < 200 && partsSent.length === 0; round += 1) {
+          await act(async () => { await Promise.resolve(); });
+        }
+      } finally {
+        sendSpy.mockRestore();
+      }
+      expect(partsSent).toHaveLength(1);
+      const retried = partsSent[0].join('\n');
+      expect(retried).toContain('Original issue context');
+      expect(retried).toContain('Draft addition');
+      expect(retried).toContain('Session addition');
+    } finally {
+      resolveWorkspaceSpy.mockRestore();
+      createRunSpy.mockRestore();
+      createSessionSpy.mockRestore();
+      runGate.reject(new Error('test over'));
+    }
   });
 });
 
@@ -402,10 +460,8 @@ test('only a paste converts a portal link, only to a change request, and a send 
       });
       readIssue = async (number) => ({ ...issue, id: String(number), number, provider, instance, url: `${instance}/acme/app/issues/${number}`, title: `Context ${number}`, project });
       const attempts: string[][] = [];
-      useSessionUIStore.setState({
-        sendMessage: async (_text, _provider, _model, _agent, _files, _mention, parts) => {
-          attempts.push((parts ?? []).map((part) => part.text));
-        }
+      const sendSpy = spyOn(draftSubmit, 'submitSessionMessage').mockImplementation(async (_content: string, _providerID: string, _modelID: string, _agent?: string | null, _attachments?: Parameters<SubmitSessionMessage>[4], _agentMentionName?: string, additionalParts?: Parameters<SubmitSessionMessage>[6]) => {
+        attempts.push((additionalParts ?? []).map((part) => part.text));
       });
       const content = container.querySelector<HTMLElement>('.cm-content');
       const view = content ? EditorView.findFromDOM(content) : null;
@@ -429,6 +485,7 @@ test('only a paste converts a portal link, only to a change request, and a send 
       expect(sent).toContain('Context 7');
       expect(sent).not.toContain('Context 8');
       expect(sent).not.toContain('Context 9');
+      sendSpy.mockRestore();
     });
   } finally {
     resolvePortalUrl = undefined;
@@ -465,10 +522,8 @@ for (const answer of ['remap', 'none'] as const) {
           changeRequest: { ...capturedChangeRequest, provider, instance, project, id: String(number), number, title: `Context ${number}`, url: `${instance}/acme/app/pulls/${number}` },
         });
         const attempts: string[][] = [];
-        useSessionUIStore.setState({
-          sendMessage: async (_text, _provider, _model, _agent, _files, _mention, parts) => {
-            attempts.push((parts ?? []).map((part) => part.text));
-          }
+        spyOn(draftSubmit, 'submitSessionMessage').mockImplementation(async (_content: string, _providerID: string, _modelID: string, _agent?: string | null, _attachments?: Parameters<SubmitSessionMessage>[4], _agentMentionName?: string, additionalParts?: Parameters<SubmitSessionMessage>[6]) => {
+          attempts.push((additionalParts ?? []).map((part) => part.text));
         });
         const content = container.querySelector<HTMLElement>('.cm-content');
         const view = content ? EditorView.findFromDOM(content) : null;

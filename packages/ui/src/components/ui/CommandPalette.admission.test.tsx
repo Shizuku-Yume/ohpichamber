@@ -47,6 +47,7 @@ const { SyncProvider } = await import('@/sync/sync-context');
 const { useUIStore } = await import('@/stores/useUIStore');
 const { useProjectsStore } = await import('@/stores/useProjectsStore');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
+const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
 const { useGlobalSessionsStore } = await import('@/stores/useGlobalSessionsStore');
 const { ensureHomeDirectoryResolved } = await import('@/stores/useDirectoryStore');
 const { updateDesktopSettings } = await import('@/lib/persistence');
@@ -79,7 +80,7 @@ beforeEach(() => {
   archivedMessageSearchRequests.length = 0;
   respondToMessageSearch = async () => Response.json({ status: 'ok', hits: [], next: null, index: null });
   useProjectsStore.setState({ projects: [{ id: 'allowed', path: '/allowed' }] });
-  useSessionUIStore.setState({ availableWorktreesByProject: new Map() });
+  useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
   useGlobalSessionsStore.getState().resetForRuntimeSwitch();
   useGlobalSessionsStore.getState().applySnapshot([
     session('allowed', '/allowed', 'Allowed conversation'),
@@ -234,10 +235,12 @@ test('the palette is an input and a list: no tabs, no filters, and Tab and Alt+A
 });
 
 test('Show all drills into the message hits of the same query, and Escape, Backspace or Back return', async () => {
-  respondToMessageSearch = async (url) => Response.json({ status: 'ok', hits: url.searchParams.has('before')
-    ? [contentHit('page-two', 'second page excerpt')]
-    : [contentHit('allowed', 'first page excerpt')],
-  next: url.searchParams.has('before') ? null : 'page-cursor', index: null });
+  respondToMessageSearch = async (url) => Response.json({
+    status: 'ok', hits: url.searchParams.has('before')
+      ? [contentHit('page-two', 'second page excerpt')]
+      : [contentHit('allowed', 'first page excerpt')],
+    next: url.searchParams.has('before') ? null : 'page-cursor', index: null
+  });
   await renderPalette();
   await act(async () => useUIStore.setState({ messageSearchEnabled: true }));
   await typeQuery('needle');
@@ -285,11 +288,13 @@ test('Show all drills into the message hits of the same query, and Escape, Backs
 });
 
 test('message hits from archived sessions are listed, and a server without lifecycle fields reads as active', async () => {
-  respondToMessageSearch = async () => Response.json({ status: 'ok', hits: [
-    contentHit('active', 'authoritative active excerpt'),
-    contentHit('archived', 'legacy archived excerpt'),
-    contentHit('unknown', 'unknown lifecycle excerpt'),
-  ], next: null, index: null });
+  respondToMessageSearch = async () => Response.json({
+    status: 'ok', hits: [
+      contentHit('active', 'authoritative active excerpt'),
+      contentHit('archived', 'legacy archived excerpt'),
+      contentHit('unknown', 'unknown lifecycle excerpt'),
+    ], next: null, index: null
+  });
   await renderPalette();
   await act(async () => {
     useUIStore.setState({ messageSearchEnabled: true });
@@ -334,17 +339,21 @@ test('archived message hits are listed at once under the others, and page on the
 });
 
 test('message hits follow folder admission: a worktree outside the project tree is listed, an unregistered folder is not', async () => {
-  respondToMessageSearch = async () => Response.json({ status: 'ok', hits: [
-    contentHit('task-session', 'worktree excerpt', '/external/task'),
-    contentHit('other', 'unregistered excerpt', '/other'),
-  ], next: null, index: null });
+  respondToMessageSearch = async () => Response.json({
+    status: 'ok', hits: [
+      contentHit('task-session', 'worktree excerpt', '/external/task'),
+      contentHit('other', 'unregistered excerpt', '/other'),
+    ], next: null, index: null
+  });
   await renderPalette();
   await act(async () => {
     useUIStore.setState({ messageSearchEnabled: true });
     useProjectsStore.setState({ projects: [{ id: 'allowed', path: '/allowed', label: 'OwningProject' }] });
-    useSessionUIStore.setState({ availableWorktreesByProject: new Map([
-      ['/allowed', [{ path: '/external/task', projectDirectory: '/allowed', branch: 'task', label: 'Task' }]],
-    ]) });
+    useSessionWorktreeStore.setState({
+      availableWorktreesByProject: new Map([
+        ['/allowed', [{ path: '/external/task', projectDirectory: '/allowed', branch: 'task', label: 'Task' }]],
+      ])
+    });
   });
   await typeQuery('needle');
   expect(document.body.textContent).not.toContain('unregistered excerpt');
@@ -367,20 +376,22 @@ for (const [state, expectedStatus] of [
   ['error', "Couldn't search messages."],
   ['indexing', 'Still indexing older conversations: 2 of 9.'],
 ] as const) {
-test(`the full list shows the ${state} message status without definitive emptiness`, async () => {
-  respondToMessageSearch = async () => state === 'error'
-    ? new Response('failed', { status: 500 })
-    : Response.json({ status: 'ok', hits: [], next: null, index: {
-      backfill: { state: 'running', total: 9, done: 2 }, sessions: 2, messages: 3,
-    } });
-  await renderPalette();
-  await act(async () => useUIStore.setState({ messageSearchEnabled: true }));
-  await typeQuery('unmatchedneedle');
-  expect(statusText()).toContain(expectedStatus);
-  expect(statusText()).not.toContain('No conversations match');
-  expect(messageSearchRequests).toHaveLength(1);
-  expect(document.body.textContent).not.toContain('No results found.');
-});
+  test(`the full list shows the ${state} message status without definitive emptiness`, async () => {
+    respondToMessageSearch = async () => state === 'error'
+      ? new Response('failed', { status: 500 })
+      : Response.json({
+        status: 'ok', hits: [], next: null, index: {
+          backfill: { state: 'running', total: 9, done: 2 }, sessions: 2, messages: 3,
+        }
+      });
+    await renderPalette();
+    await act(async () => useUIStore.setState({ messageSearchEnabled: true }));
+    await typeQuery('unmatchedneedle');
+    expect(statusText()).toContain(expectedStatus);
+    expect(statusText()).not.toContain('No conversations match');
+    expect(messageSearchRequests).toHaveLength(1);
+    expect(document.body.textContent).not.toContain('No results found.');
+  });
 }
 
 test('a finished search with no message hits adds no Messages group, and a closed palette starts no requests', async () => {
@@ -397,15 +408,17 @@ test('a finished search with no message hits adds no Messages group, and a close
 });
 
 test('turning reasoning display off removes retained reasoning immediately without waiting for the request', async () => {
-  respondToMessageSearch = async () => Response.json({ status: 'ok', hits: [
-    { ...contentHit('allowed', 'visible reasoning excerpt'), role: 'reasoning' },
-    contentHit('allowed', 'visible user excerpt'),
-  ], next: null, index: null });
+  respondToMessageSearch = async () => Response.json({
+    status: 'ok', hits: [
+      { ...contentHit('allowed', 'visible reasoning excerpt'), role: 'reasoning' },
+      contentHit('allowed', 'visible user excerpt'),
+    ], next: null, index: null
+  });
   await renderPalette();
   await act(async () => useUIStore.setState({ messageSearchEnabled: true, messageSearchReasoningEnabled: true, showReasoningTraces: true }));
   await typeQuery('needle');
   expect(document.body.textContent).toContain('visible reasoning excerpt');
-  respondToMessageSearch = () => new Promise<Response>(() => {});
+  respondToMessageSearch = () => new Promise<Response>(() => { });
   await act(async () => useUIStore.setState({ showReasoningTraces: false }));
   expect(document.body.textContent).not.toContain('visible reasoning excerpt');
   expect(document.body.textContent).toContain('visible user excerpt');

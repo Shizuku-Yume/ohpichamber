@@ -1,6 +1,6 @@
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import { applyCanonicalMetadataEvent } from './session-actions';
+import { applyCanonicalMetadataEvent } from './session-action-deps';
 
 /**
  * Session metadata (pins, notes, folder, assist recap/suggestion) is stored by the Host.

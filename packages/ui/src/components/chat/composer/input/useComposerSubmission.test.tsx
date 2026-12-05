@@ -11,7 +11,9 @@ import { useInputStore } from '@/sync/input-store';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useAuthSessionStore } from '@/lib/runtime-auth-expiry';
 import { useCommandsStore } from '@/stores/useCommandsStore';
+import type { NewSessionDraftState } from '@/sync/draft-session';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import * as draftSubmit from '@/sync/draft-submit';
 import { ChildStoreManager } from '@/sync/child-store';
 import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from '@/sync/sync-runtime-registry';
 import { getRuntimeKey } from '@/lib/runtime-switch';
@@ -112,6 +114,12 @@ describe('useComposerSubmission control command draft retention', () => {
     const currentChatDraftIdentityRef: React.MutableRefObject<ChatDraftIdentity | null> = { current: draftIdentity() };
     let setMessageCalls: string[];
     let persistCalls: Array<{ identity: ChatDraftIdentity | null; text: string }>;
+    let restoreDraftCalls: Array<{ target: ChatDraftIdentity | null; draft: string }>;
+    let chatDraftIdentityOverride: ChatDraftIdentity | null | undefined;
+    let currentSessionIdOverride: string | null | undefined;
+    let sendMessageImpl: ((...args: unknown[]) => Promise<void>) | undefined;
+    let newSessionDraftOpenOverride: boolean;
+    let newSessionDraftOverride: NewSessionDraftState | null;
     let historyResets: number;
     let expandedCalls: boolean[];
     let blurCalls: number;
@@ -162,7 +170,7 @@ describe('useComposerSubmission control command draft retention', () => {
             historySearchState: { setPromptHistorySearch: () => undefined } as never,
             editorState: { composerRef: { current: editor } } as never,
             column: { openTimelineDialog: () => undefined } as never,
-            sending: { sendMessage: async () => undefined } as never,
+            sending: { sendMessage: (sendMessageImpl ?? (async () => undefined)) as never } as never,
             inlineContext: {
                 isMobileCommentOpen: () => false, hasDrafts: false,
                 attachmentsToSend: () => [],
@@ -173,13 +181,14 @@ describe('useComposerSubmission control command draft retention', () => {
                 getCurrentInputSnapshot: () => ({ message: draftText, hasContent: draftText.trim().length > 0 }),
             } as never,
             sessionScope: {
-                isBtwActive: false, currentSessionId: 'session-1',
+                isBtwActive: false, currentSessionId: currentSessionIdOverride !== undefined ? currentSessionIdOverride : 'session-1',
                 btwPanel: { pending: false },
-                newSessionDraftOpen: false, newSessionDraft: null,
+                newSessionDraftOpen: newSessionDraftOpenOverride, newSessionDraft: newSessionDraftOverride,
                 btwDirectory: null,
                 currentSessionDirectoryForSync: '/repo', currentDirectory: '/repo',
                 attachedFiles: [], inputMode: 'normal', btwSessionId: null,
-                activeRuntimeKey: 'host', chatDraftIdentity: nullIdentityMode ? null : draftIdentity(),
+                activeRuntimeKey: 'host',
+                chatDraftIdentity: nullIdentityMode ? null : (chatDraftIdentityOverride !== undefined ? chatDraftIdentityOverride : draftIdentity()),
                 immediateBtwSubmitRef: { current: null },
                 sendHeldByMissingFolder: () => false,
                 setReviewDialogOpen: () => undefined,
@@ -208,7 +217,8 @@ describe('useComposerSubmission control command draft retention', () => {
             runtime: { runtimeTrackers: [], runtimeFiles: null } as never,
             draftHistory: {
                 handoffDraft: () => undefined,
-                restoreDraft: (_target: ReturnType<typeof draftIdentity> | null, draft: string, mentions: Set<string>) => {
+                restoreDraft: (target: ReturnType<typeof draftIdentity> | null, draft: string, mentions: Set<string>) => {
+                    restoreDraftCalls.push({ target, draft });
                     const merged = draftText && draftText !== draft ? `${draftText}\n\n${draft}` : draft;
                     confirmedMentionsRef.current = new Set([...confirmedMentionsRef.current, ...mentions]);
                     setMessageCalls.push(merged);
@@ -281,6 +291,12 @@ describe('useComposerSubmission control command draft retention', () => {
         currentChatDraftIdentityRef.current = draftIdentity();
         setMessageCalls = [];
         persistCalls = [];
+        restoreDraftCalls = [];
+        chatDraftIdentityOverride = undefined;
+        currentSessionIdOverride = undefined;
+        sendMessageImpl = undefined;
+        newSessionDraftOpenOverride = false;
+        newSessionDraftOverride = null;
         historyResets = 0;
         expandedCalls = [];
         blurCalls = 0;
@@ -472,7 +488,7 @@ describe('useComposerSubmission control command draft retention', () => {
         prepareForkStores();
         spy(canonicalClient, 'getSnapshot', async () => snapshotWithTurn(true));
         spy(canonicalClient, 'forkSession', async () => ({ session: forkedSession }));
-        spy(useSessionUIStore.getState(), 'sendMessage', async () => {
+        spy(draftSubmit, 'submitSessionMessage', async () => {
             throw new Error('send failed');
         });
         await submit();
@@ -530,6 +546,29 @@ describe('useComposerSubmission control command draft retention', () => {
         expect(historyResets).toBe(0);
         expect(expandedCalls).toEqual([]);
         expect(blurCalls).toBe(0);
+    });
+
+    test('a post-creation send failure restores the typed text under the reopened draft identity, not the created session identity', async () => {
+        draftText = 'a long prompt the user typed';
+        const workDraftIdentity = createChatDraftIdentity('host', '/repo', 'draft:work-1');
+        if (!workDraftIdentity) throw new Error('work draft identity missing');
+        chatDraftIdentityOverride = workDraftIdentity;
+        currentSessionIdOverride = null;
+        newSessionDraftOpenOverride = true;
+        newSessionDraftOverride = { draftId: 1, open: true, target: 'chat', directoryOverride: null, parentID: null, workDraftId: 'work-1' };
+        sendMessageImpl = async (...args: unknown[]) => {
+            // SAFETY: the composer passes its send options as the tenth positional argument; the test asserts on the wired callback shape.
+            const options = args[9] as { onSessionCreated?: (target: { sessionId: string; directory: string | null }) => void } | undefined;
+            options?.onSessionCreated?.({ sessionId: 'ses_created', directory: '/repo' });
+            throw new Error('definite transport failure');
+        };
+        useInputStore.getState().selectAttachmentDraft(workDraftIdentity);
+        await mount();
+        await submit();
+        expect(restoreDraftCalls.length).toBeGreaterThan(0);
+        for (const call of restoreDraftCalls) {
+            expect(call.target).toEqual(workDraftIdentity);
+        }
     });
 });
 

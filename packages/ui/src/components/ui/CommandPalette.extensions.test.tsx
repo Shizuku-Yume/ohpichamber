@@ -37,6 +37,7 @@ const { SyncProvider } = await import('@/sync/sync-context');
 const { useUIStore } = await import('@/stores/useUIStore');
 const { useProjectsStore } = await import('@/stores/useProjectsStore');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
+const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
 const { useGuestsStore } = await import('@/lib/guests/store');
 const { useInputStore } = await import('@/sync/input-store');
 const originalUI = useUIStore.getState();
@@ -82,7 +83,8 @@ beforeEach(() => {
   root = createRoot(host);
   useUIStore.setState({ isCommandPaletteOpen: true });
   useProjectsStore.setState({ projects: [{ id: 'repo', path: '/repo' }] });
-  useSessionUIStore.setState({ availableWorktreesByProject: new Map(), currentSessionId: null });
+  useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
+  useSessionUIStore.setState({ currentSessionId: null });
   useGuestsStore.setState({ status: 'ready', guests: [tasks], runtimeKey: 'test' });
   useInputStore.setState({ pendingInputText: null, pendingInputMode: 'replace', pendingInputTarget: null });
 });

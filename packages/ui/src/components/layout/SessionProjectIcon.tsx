@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { Icon } from '@/components/icon/Icon';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { isChatDirectoryForHome } from '@/lib/chatDirectories';
@@ -7,12 +8,12 @@ import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { cn } from '@/lib/utils';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 
 export function SessionProjectIcon({ directory, className }: { directory: string | null; className?: string }): React.ReactNode {
   const { currentTheme } = useThemeSystem();
   const projects = useProjectsStore((state) => state.projects);
-  const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const homeDirectory = useDirectoryStore((state) => state.homeDirectory);
 
   const isChat = isChatDirectoryForHome(directory, homeDirectory);

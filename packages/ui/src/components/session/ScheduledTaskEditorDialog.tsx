@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';
@@ -25,7 +26,7 @@ import { isValidCronExpression, getNextRuns, CRON_EXAMPLES } from '@/lib/cron';
 import { canonicalizeTimezone } from '@/lib/timezones';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore, refreshGlobalSessions } from '@/stores/useGlobalSessionsStore';
 import { useAllLiveSessions } from '@/sync/sync-context';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import { CHAT_DRAFT_PROJECT_ID, isChatDirectoryPath } from '@/lib/chatDirectories';
 import { SettingsStackedField } from '@/components/sections/shared/SettingsSection';
 
@@ -746,7 +747,7 @@ export function ScheduledTaskEditorDialog(props: {
   const globalSessions = useGlobalSessionsStore((state) => state.activeSessions);
   const liveSessions = useAllLiveSessions();
   const projects = useProjectsStore((state) => state.projects);
-  const worktrees = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktrees = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const sessions = React.useMemo(() => {
     const merged = new Map(globalSessions.map((session) => [session.sessionId, session]));
     for (const session of liveSessions) merged.set(session.sessionId, session);
@@ -1055,7 +1056,6 @@ export function ScheduledTaskEditorDialog(props: {
       updateAutocompleteState(nextPrompt, nextCursor);
     });
   }, [draft.execution.prompt, setPromptValue, updateAutocompleteState]);
-
 
   const handleCommandSelect = React.useCallback((command: CommandInfo) => {
     const nextPrompt = `/${command.name} `;

@@ -8,7 +8,9 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { toggleSessionPin } from '@/sync/session-pins';
 import { useUIStore } from '@/stores/useUIStore';
-import { SessionDirectoryMissingError, setSessionWorkState } from '@/sync/session-actions';
+import { SessionDirectoryMissingError, deleteSession, deleteSessions } from '@/sync/session-lifecycle';
+import { archiveSession, archiveSessions } from '@/sync/session-archive';
+import { setSessionWorkState, updateSessionTitle } from '@/sync/session-metadata-actions';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { getSessionDirectory } from '../mobileSessionFields';
 import { problemMessage } from '@/lib/problemMessage';
@@ -34,12 +36,11 @@ export const selectMobileSession = (session: Session, projectId: string | null, 
 };
 
 export const runMobileSubtreeAction = (action: SessionSubtreeAction, session: Session, t: Translate): ReturnType<typeof runSessionSubtreeAction> => {
- const store = useSessionUIStore.getState();
  return runSessionSubtreeAction(
   action,
   session,
   collectSessionSubtreeIds(session.sessionId, getDescendantIds(childrenOfActiveSessions(), session.sessionId), action === 'delete'),
-  { archiveSession: store.archiveSession, archiveSessions: store.archiveSessions, deleteSession: store.deleteSession, deleteSessions: store.deleteSessions },
+  { archiveSession, archiveSessions, deleteSession, deleteSessions },
   t,
  );
 };
@@ -67,7 +68,7 @@ export const toggleMobileSessionPin = (session: Session, pinned: boolean, t: Tra
 
 export const renameMobileSession = async (sessionId: string, title: string, t: Translate): Promise<void> => {
  try {
-  await useSessionUIStore.getState().updateSessionTitle(sessionId, title);
+  await updateSessionTitle(sessionId, title);
  } catch (error) {
   toast.error(problemMessage(error, t('mobile.sessions.renameError')));
  }

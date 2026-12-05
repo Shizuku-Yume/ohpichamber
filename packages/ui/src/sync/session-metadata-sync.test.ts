@@ -1,6 +1,6 @@
 import { describe, expect, test, beforeEach, afterEach, mock } from 'bun:test';
 import { subscribeSessionMetadataSync } from './session-metadata-sync';
-import { applyCanonicalMetadataEvent } from './session-actions';
+import { applyCanonicalMetadataEvent } from './session-action-deps';
 import { getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { ChildStoreManager } from './child-store';

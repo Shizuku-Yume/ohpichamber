@@ -33,6 +33,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useSessionTurnActivity } from '@/sync/global-session-status';
 import { setSessionPinList } from '@/sync/session-pins';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { SessionMenuItemHint } from '../../SessionMenuItemHint';
@@ -343,7 +344,7 @@ export function SessionActionsMenuItems({
     pushScope(projectRoot);
     pushScope(sessionDirectory);
     if (projectRoot) {
-      (useSessionUIStore.getState().availableWorktreesByProject.get(projectRoot) ?? [])
+      (useSessionWorktreeStore.getState().availableWorktreesByProject.get(projectRoot) ?? [])
         .forEach((worktree) => pushScope(worktree.path));
     }
     const allEntries = scopes.flatMap((scope) =>

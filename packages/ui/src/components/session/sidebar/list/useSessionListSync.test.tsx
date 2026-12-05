@@ -6,6 +6,7 @@ import { installHookTestDom } from '../test-utils/testDom';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import type { WorktreeMetadata } from '@/types/worktree';
 
 type Event =
@@ -103,7 +104,8 @@ describe('useSessionListSync', () => {
     root = createRoot(dom.container);
     useProjectsStore.setState({ projects, activeProjectId: 'project' });
     useDirectoryStore.setState({ currentDirectory: '/project' });
-    useSessionUIStore.setState({ currentSessionDirectory: null, availableWorktreesByProject: new Map() });
+    useSessionUIStore.setState({ currentSessionDirectory: null });
+    useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
   });
 
   afterEach(() => {
@@ -112,7 +114,7 @@ describe('useSessionListSync', () => {
   });
 
   test('leaves initial global refresh to the root poller and demands only the current directory', () => {
-    act(() => useSessionUIStore.setState({ availableWorktreesByProject: new Map([['/project', [worktree]]]) }));
+    act(() => useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map([['/project', [worktree]]]) }));
     act(() => root.render(<LifecycleProbe />));
 
     expect(state.globalRefreshes).toBe(0);
@@ -186,6 +188,8 @@ describe('useSessionListSync', () => {
     useDirectoryStore.setState({ currentDirectory: '/project' });
     useSessionUIStore.setState({
       currentSessionDirectory: '/worktree',
+    });
+    useSessionWorktreeStore.setState({
       availableWorktreesByProject: new Map([['/project', [worktree]]]),
     });
 

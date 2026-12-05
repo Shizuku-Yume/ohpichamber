@@ -27,7 +27,7 @@ import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import type { ChatInputProps } from './chatInputProps';
 import type { SubmitOptions } from './chatInputProps';
 import { getRuntimeSwitchRevision } from '@/lib/runtime-switch';
-import type { CanonicalSkillMentions } from '@/sync/session-ui-store';
+import type { CanonicalSkillMentions } from '@/sync/session-send-path';
 
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { selectBuiltinCommandsForDirectory } from '@/stores/useCommandsStore';
@@ -46,7 +46,11 @@ import { createChatDraftIdentity, getChatDraftIdentityKey } from '@/lib/chatDraf
 import { useLinkedReferenceDrafts } from '../../composer/linkedReferenceDrafts';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useInputStore } from '@/sync/input-store';
-import * as sessionActions from '@/sync/session-actions';
+import { submitSessionMessage, type SubmitSessionMessage } from '@/sync/draft-submit';
+import { AmbiguousSendAdoptedError, compactSession, runBuiltinCommand } from '@/sync/session-send-actions';
+import { forkFromLastCompletedTurn, handleSlashRedo, handleSlashUndo, NothingToForkError } from '@/sync/session-lifecycle';
+import { dismissOpenFormsForSession, dismissOpenPermissionsForSession } from '@/sync/session-request-replies';
+import { waitForConnectionOrThrow } from '@/sync/session-action-deps';
 import { sendReconciliationOutcome } from '@/sync/send-reconciliation';
 import { useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
 import { useSnippetsStore } from '@/stores/useSnippetsStore';
@@ -76,7 +80,7 @@ type Dependencies = {
     historySearchState: Pick<ReturnType<typeof useComposerHistorySearchState>, 'setPromptHistorySearch'>;
     editorState: Pick<ReturnType<typeof useComposerEditorState>, 'composerRef'>;
     column: Pick<ReturnType<typeof useComposerColumn>, 'openTimelineDialog'>;
-    sending: Pick<ReturnType<typeof useSessionUIStore.getState>, 'sendMessage'>;
+    sending: { sendMessage: SubmitSessionMessage };
     inlineContext: Pick<ReturnType<typeof useComposerInlineContext>, 'isMobileCommentOpen' | 'hasDrafts' | 'attachmentsToSend' | 'inlineDraftTarget' | 'consumeDrafts'>;
     sendHandlers: Pick<ComposerSendHandlers, 'handleSubmitRef'>;
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'pendingFirstSend' | 'getCurrentInputSnapshot'>;
@@ -235,8 +239,7 @@ export function useComposerSubmission({
         const confirmedMentionsSnapshot = new Set(confirmedMentionsRef.current);
         const restoreComposerText = () => {
             if (!inputSnapshot.message) return;
-            const owner = admittedTarget ? createChatDraftIdentity(submitRuntimeKey, admittedTarget.directory ?? currentDirectory ?? '', admittedTarget.sessionId) : chatDraftIdentity;
-            restoreDraft(owner, inputSnapshot.message, confirmedMentionsSnapshot);
+            restoreDraft(chatDraftIdentity, inputSnapshot.message, confirmedMentionsSnapshot);
         };
 
         // An extension command never reaches the model: the extension turns
@@ -306,8 +309,8 @@ export function useComposerSubmission({
             // deny/clear vanishes the card instantly (optimistic); rejecting
             // unblocks the agent's tool but does NOT end its turn.
             const [deniedPermissions, dismissedForms] = await Promise.all([
-                sessionActions.dismissOpenPermissionsForSession(currentSessionId),
-                sessionActions.dismissOpenFormsForSession(currentSessionId),
+                dismissOpenPermissionsForSession(currentSessionId),
+                dismissOpenFormsForSession(currentSessionId),
             ]);
             // An explicit Steer goes straight to the session inbox, which
             // takes it while the turn is still active. Any other send would
@@ -325,17 +328,17 @@ export function useComposerSubmission({
             let accepted = false;
             try {
                 if (commandPlan.kind === 'builtin') {
-                    const output = await sessionActions.runBuiltinCommand(currentSessionId, inputSnapshot.message);
+                    const output = await runBuiltinCommand(currentSessionId, inputSnapshot.message);
                     if (!isSubmitCurrent()) return;
                     if (output) toast.info(output);
                     accepted = true;
                 } else if (actionName === 'undo') {
-                    await useSessionUIStore.getState().handleSlashUndo(currentSessionId);
+                    await handleSlashUndo(currentSessionId);
                     if (!isSubmitCurrent()) return;
                     scrollToBottom?.();
                     accepted = true;
                 } else if (actionName === 'redo') {
-                    await useSessionUIStore.getState().handleSlashRedo(currentSessionId);
+                    await handleSlashRedo(currentSessionId);
                     if (!isSubmitCurrent()) return;
                     scrollToBottom?.();
                     accepted = true;
@@ -352,9 +355,9 @@ export function useComposerSubmission({
                         agent: undefined,
                         variant: currentVariant ?? undefined,
                     }, {
-                        fork: sessionActions.forkFromLastCompletedTurn,
+                        fork: forkFromLastCompletedTurn,
                         directoryFor: (session) => useSessionUIStore.getState().getDirectoryForSession(session.sessionId) || currentDirectory || null,
-                        send: (text, forkSelection, target) => useSessionUIStore.getState().sendMessage(
+                        send: (text, forkSelection, target) => submitSessionMessage(
                             text,
                             forkSelection.providerID,
                             forkSelection.modelID,
@@ -378,14 +381,14 @@ export function useComposerSubmission({
                     accepted = true;
                 } else if (actionName === 'compact') {
                     const instructions = commandPlan.command.argument.trim();
-                    await sessionActions.compactSession(currentSessionId, instructions || undefined);
+                    await compactSession(currentSessionId, instructions || undefined);
                     if (!isSubmitCurrent()) return;
                     accepted = true;
                 }
             } catch (error) {
                 if (!isSubmitCurrent()) return;
                 if (actionName === 'fork') {
-                    toast.error(error instanceof sessionActions.NothingToForkError
+                    toast.error(error instanceof NothingToForkError
                         ? t('chat.chatInput.toast.forkNothingToFork')
                         : getSubmitErrorMessage(error, t('chat.chatInput.toast.forkFailed')));
                     return;
@@ -599,7 +602,7 @@ export function useComposerSubmission({
             if (command) {
                 const variables = buildCommandVariables(command, argument);
                 try {
-                    await sessionActions.waitForConnectionOrThrow({ intent: 'prompt' });
+                    await waitForConnectionOrThrow({ intent: 'prompt' });
                     if (getRuntimeKey() !== submitRuntimeKey || getRuntimeSwitchRevision() !== submitRuntimeRevision) throw new Error('Runtime changed');
                     let promptDirectory: string | null;
                     if (capturedTarget) {
@@ -763,13 +766,13 @@ export function useComposerSubmission({
             updateLinkedReferencesFor(referenceOwner, (current) => current.filter((reference) => !sentKeys.has(composerReferenceKey(reference))));
         }).catch((error: unknown) => {
             transferDraftReferences();
-            const adopted = error instanceof sessionActions.AmbiguousSendAdoptedError;
+            const adopted = error instanceof AmbiguousSendAdoptedError;
             handleComposerSendFailure(error, {
                 allAttachments, chatDraftIdentity, restoreConsumedDrafts, restoreComposerText, t,
                 notifyError: (message) => { if (isAttachmentOwnerCurrent()) toast.error(message); },
                 reconciliationAdopted: adopted,
             });
-            if (adopted && error instanceof sessionActions.AmbiguousSendAdoptedError && error.correlationId) {
+            if (adopted && error instanceof AmbiguousSendAdoptedError && error.correlationId) {
                 const receiptSessionId = error.sessionId ?? null;
                 const outcome = receiptSessionId ? sendReconciliationOutcome(receiptSessionId, error.correlationId) : null;
                 void outcome?.then((resolution) => {

@@ -13,7 +13,7 @@ import { isTrackerConnected, useTrackerAuthStore } from '@/stores/useTrackerAuth
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSourceBoardStore } from '@/stores/useSourceBoardStore';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { joinProjectPath } from '@/lib/source-control/projectPath';
 
 type TrackerTarget =
@@ -81,7 +81,7 @@ export function useShowTrackerItem() {
         if (target.source === 'tracker' && (!trackers || !isTrackerConnected(useTrackerAuthStore.getState().entries[target.provider]))) return false;
 
         const projects = useProjectsStore.getState().projects;
-        const worktreesByProject = useSessionUIStore.getState().availableWorktreesByProject;
+        const worktreesByProject = useSessionWorktreeStore.getState().availableWorktreesByProject;
         const project = target.source === 'repository'
             ? resolveProjectForSessionDirectory(projects, worktreesByProject, directory ?? null)
             : null;

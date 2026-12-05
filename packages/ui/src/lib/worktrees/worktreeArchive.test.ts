@@ -42,9 +42,9 @@ mock.module('@/lib/worktrees/worktreeManager', () => ({
   removeProjectWorktree: removeRestoreWorktree,
 }));
 
-const actualSessionActions = await import('@/sync/session-actions');
-mock.module('@/sync/session-actions', () => ({
-  ...actualSessionActions,
+const actualSessionArchive = await import('@/sync/session-archive');
+mock.module('@/sync/session-archive', () => ({
+  ...actualSessionArchive,
   archiveSessions: async (ids: string[]) => {
     archivedSessionIds.push(ids);
     return { archivedIds: ids, failedIds: [] };

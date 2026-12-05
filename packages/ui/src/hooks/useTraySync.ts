@@ -16,7 +16,7 @@ import { compareSessionsByLifecycleOrder, useSessionOrderingStore } from '@/sync
 import { isSessionUnread, isSessionUnreadWithError, isUnreadTurn } from '@/sync/session-unread';
 import { useNotificationStore } from '@/sync/notification-store';
 import { readPinnedSessionIds, useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
-import { respondToPermission } from '@/sync/session-actions';
+import { respondToPermission } from '@/sync/session-request-replies';
 import {
   useGlobalSessionsStore,
   resolveGlobalSessionDirectory,
@@ -27,7 +27,7 @@ import { QUOTA_PROVIDERS, formatWindowLabel, formatQuotaValueLabel } from '@/lib
 import { formatMessage, useI18nStore } from '@/lib/i18n/store';
 import type { I18nKey, I18nParams } from '@/lib/i18n';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useGitStore } from '@/stores/useGitStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { resolveProjectForSessionDirectory, normalizeProjectPath } from '@/lib/projectResolution';
@@ -316,7 +316,7 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
   };
 
   const projects = useProjectsStore.getState().projects;
-  const worktreesByProject = useSessionUIStore.getState().availableWorktreesByProject;
+  const worktreesByProject = useSessionWorktreeStore.getState().availableWorktreesByProject;
 
   const sessions: TraySession[] = allSessions
     .filter((s) => s?.sessionId && !s.parentSessionId) // root rows; sub-session work rolls up
@@ -457,7 +457,7 @@ export const useTraySync = (): void => {
     const unsubscribeProjects = useProjectsStore.subscribe((state, previous) => {
       if (state.projects !== previous.projects) scheduleFlush();
     });
-    const unsubscribeWorktrees = useSessionUIStore.subscribe((state, previous) => {
+    const unsubscribeWorktrees = useSessionWorktreeStore.subscribe((state, previous) => {
       if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) scheduleFlush();
     });
     const unsubscribeGit = useGitStore.subscribe((state, previous) => {

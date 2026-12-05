@@ -6,7 +6,8 @@ import * as worktrees from '@/lib/worktrees/worktreeManager';
 import * as git from '@/lib/gitApi';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import * as sessionArchive from '@/sync/session-archive';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { withMultiRunMembership } from './identity';
 import { keepRunMember } from './keep';
 import { buildMultiRunIndex } from './runs';
@@ -14,9 +15,11 @@ import { buildMultiRunIndex } from './runs';
 const spies: Array<{ mockRestore(): void }> = [];
 afterEach(() => { for (const spy of spies.splice(0)) spy.mockRestore(); });
 function sessionFixture(sessionId: string): Session {
-  const session: Session = { sessionId, rootSessionId: sessionId, projectId: 'project', workspaceId: 'workspace', displayPath: '.',
+  const session: Session = {
+    sessionId, rootSessionId: sessionId, projectId: 'project', workspaceId: 'workspace', displayPath: '.',
     createdAt: 1, updatedAt: 1, epoch: 'epoch', headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' },
-    metadata: {}, metadataRevision: '1', archiveRevision: '0' };
+    metadata: {}, metadataRevision: '1', archiveRevision: '0'
+  };
   session.metadata = withMultiRunMembership(session, { version: 1, sessionID: sessionId, group: { kind: 'id', id: '9f512893-6e63-4e49-a534-5de733ca103e' }, groupSlug: 'run', role: 'run', providerID: 'provider', modelID: 'model' });
   return session;
 }
@@ -26,7 +29,7 @@ function fixture() {
   useProjectsStore.setState({ projects: [{ id: 'project', path: '/repo' }] });
   const sessions = ['a', 'b', 'c'].map(sessionFixture);
   const run = [...buildMultiRunIndex(sessions, (session) => session.projectId).runs.values()][0];
-  const archive = spyOn(useSessionUIStore.getState(), 'archiveSessions').mockImplementation(async (ids) => ({ archivedIds: ids, failedIds: [] }));
+  const archive = spyOn(sessionArchive, 'archiveSessions').mockImplementation(async (ids) => ({ archivedIds: ids, failedIds: [] }));
   const remove = spyOn(worktrees, 'removeProjectWorktree');
   spies.push(archive, remove);
   return { sessions, run, archive, remove, sessionById: new Map(sessions.map((session) => [session.sessionId, session])) };
@@ -54,7 +57,7 @@ describe('canonical keep member cleanup', () => {
     const member = api.sessions[1];
     member.workspaceId = 'worktree-workspace';
     registerWorkspaceDirectory(member.workspaceId, '/worktree');
-    spies.push(spyOn(useSessionUIStore.getState(), 'getWorktreeMetadata').mockImplementation((sessionId) => sessionId === 'b'
+    spies.push(spyOn(useSessionWorktreeStore.getState(), 'getWorktreeMetadata').mockImplementation((sessionId) => sessionId === 'b'
       ? { path: '/worktree', projectDirectory: '/repo', branch: 'lane', label: 'lane' } : undefined));
     spies.push(spyOn(git, 'snapshotGitWorktree').mockResolvedValue({ head: 'head', commit: 'snapshot', ref: 'ref' }));
     spies.push(spyOn(canonicalClient, 'resolveWorkspace').mockResolvedValue({ projectId: 'project', workspaceId: member.workspaceId, name: 'lane' }));

@@ -28,8 +28,10 @@ import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
-import * as sessionActions from '@/sync/session-actions';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { createSession } from '@/sync/session-lifecycle';
+import { setLinkedIssue } from '@/sync/session-metadata-actions';
+import { submitSessionMessage } from '@/sync/draft-submit';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 type TranslateFn = (key: I18nKey, params?: I18nParams) => string;
 
@@ -176,7 +178,7 @@ const sendGuestFirstMessage = async (
 ): Promise<'sent' | 'no-model' | 'failed'> => {
   if (!selection) return 'no-model';
   try {
-    await useSessionUIStore.getState().sendMessage(
+    await submitSessionMessage(
       text,
       selection.providerID,
       selection.modelID,
@@ -252,7 +254,7 @@ export const linkGuestSession = async (args: {
     return { ok: false, code: plan.code, message: plan.message };
   }
   try {
-    await sessionActions.setLinkedIssue(plan.sessionId, plan.directory, plan.linked, true);
+    await setLinkedIssue(plan.sessionId, plan.directory, plan.linked, true);
     toast.success(args.t('contextPanel.plugin.sessionLink.linked'));
     return { ok: true };
   } catch {
@@ -386,7 +388,7 @@ export const startGuestSession = async (args: {
     }
     assertCurrent();
     failure = 'session-create-failed';
-    const session = await sessionActions.createSession(
+    const session = await createSession(
       title,
       directory,
       undefined,
@@ -405,7 +407,7 @@ export const startGuestSession = async (args: {
     if (metadata) {
       const latest = project ? guestProjectWorktrees(project.path).find((entry) => entry.path === metadata?.path) : undefined;
       metadata = { ...metadata, worktreeStatus: latest?.worktreeStatus ?? metadata.worktreeStatus };
-      useSessionUIStore.getState().setWorktreeMetadata(session.sessionId, metadata);
+      useSessionWorktreeStore.getState().setWorktreeMetadata(session.sessionId, metadata);
     }
     return { id: session.sessionId, directory: createdDirectory };
   };
@@ -428,7 +430,7 @@ export const startGuestSession = async (args: {
       },
       setLinkedIssue: async (sessionId, directory, issue) => {
         assertCurrent();
-        await sessionActions.setLinkedIssue(sessionId, directory, issue, true).catch(() => { linked = false; });
+        await setLinkedIssue(sessionId, directory, issue, true).catch(() => { linked = false; });
         assertCurrent();
       },
       sendFirstMessage: (sessionId, directory, text) => {

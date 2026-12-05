@@ -9,7 +9,8 @@ import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from './session-ui-store';
 import { replaceGlobalSessionStatusById } from './global-session-status';
-import * as actions from './session-actions';
+import * as archiveActions from './session-archive';
+import * as lifecycleActions from './session-lifecycle';
 
 const day = 86_400_000;
 const now = Date.now();
@@ -95,8 +96,8 @@ describe('native retention execution', () => {
     replaceGlobalSessionStatusById(new Map());
     useUIStore.setState({ autoDeleteEnabled: true, autoDeleteAfterDays: 30, sessionRetentionAction: 'delete', sessionRetentionOnlyArchived: false, autoDeleteLastRunAt: 0 });
     spyOn(store.getState(), 'loadSessions').mockImplementation(async () => ({ activeSessions: store.getState().activeSessions, archivedSessions: store.getState().archivedSessions }));
-    spyOn(actions, 'deleteSession').mockImplementation(async (sessionId) => { store.getState().removeSessions([sessionId]); return true; });
-    spyOn(actions, 'archiveSession').mockImplementation(async (sessionId) => { store.getState().archiveSessions([sessionId], now); return true; });
+    spyOn(lifecycleActions, 'deleteSession').mockImplementation(async (sessionId) => { store.getState().removeSessions([sessionId]); return true; });
+    spyOn(archiveActions, 'archiveSession').mockImplementation(async (sessionId) => { store.getState().archiveSessions([sessionId], now); return true; });
   });
   afterEach(() => { mock.restore(); });
 
@@ -116,7 +117,7 @@ describe('native retention execution', () => {
     seed([session('old')]);
     store.setState({ status: 'error' });
     await expect(runSessionRetentionCleanup({ force: true })).rejects.toThrow('complete session list');
-    expect(actions.deleteSession).not.toHaveBeenCalled();
+    expect(lifecycleActions.deleteSession).not.toHaveBeenCalled();
     expect(store.getState().entityById.has('old')).toBe(true);
   });
   test('reloads fresh authority before selecting candidates', async () => {
@@ -126,11 +127,11 @@ describe('native retention execution', () => {
       return { activeSessions: store.getState().activeSessions, archivedSessions: [] };
     });
     expect((await runSessionRetentionCleanup({ force: true })).skippedReason).toBe('no-candidates');
-    expect(actions.deleteSession).not.toHaveBeenCalled();
+    expect(lifecycleActions.deleteSession).not.toHaveBeenCalled();
   });
   test('protects failed descendants without blocking unrelated successes', async () => {
     seed([session('root'), session('child', { parentSessionId: 'root' }), session('leaf', { parentSessionId: 'child' }), session('other')]);
-    const remove = spyOn(actions, 'deleteSession').mockImplementation(async (sessionId) => {
+    const remove = spyOn(lifecycleActions, 'deleteSession').mockImplementation(async (sessionId) => {
       if (sessionId === 'leaf') return false;
       store.getState().removeSessions([sessionId]);
       return true;
@@ -142,7 +143,7 @@ describe('native retention execution', () => {
   });
   test('rechecks selection, recency, and new descendants between actions', async () => {
     seed([session('first'), session('selected'), session('updated'), session('parent')]);
-    const remove = spyOn(actions, 'deleteSession').mockImplementation(async (sessionId) => {
+    const remove = spyOn(lifecycleActions, 'deleteSession').mockImplementation(async (sessionId) => {
       store.getState().removeSessions([sessionId]);
       useSessionUIStore.setState({ currentSessionId: 'selected' });
       store.getState().upsertSessions([session('updated', { updatedAt: now }), session('new-child', { parentSessionId: 'parent', updatedAt: now })]);
@@ -154,7 +155,7 @@ describe('native retention execution', () => {
   });
   test('stops on runtime change without changing destination cooldown', async () => {
     seed([session('first'), session('second')]);
-    const remove = spyOn(actions, 'deleteSession').mockImplementation(async () => {
+    const remove = spyOn(lifecycleActions, 'deleteSession').mockImplementation(async () => {
       switchRuntimeEndpoint({ apiBaseUrl: 'https://retention-other.test', runtimeKey: 'retention-other' });
       useUIStore.setState({ autoDeleteLastRunAt: 123 });
       return false;
@@ -168,15 +169,15 @@ describe('native retention execution', () => {
     seed([session('old')]);
     useUIStore.setState({ sessionRetentionAction: 'archive' });
     expect((await runSessionRetentionCleanup({ force: true })).completedIds).toEqual(['old']);
-    expect(actions.archiveSession).toHaveBeenCalledWith('old', getRuntimeKey());
-    expect(actions.deleteSession).not.toHaveBeenCalled();
+    expect(archiveActions.archiveSession).toHaveBeenCalledWith('old', getRuntimeKey());
+    expect(lifecycleActions.deleteSession).not.toHaveBeenCalled();
   });
   test('processes 850 hierarchical sessions once each', async () => {
     seed(Array.from({ length: 850 }, (_, index) => session(`old-${index}`, index % 10 ? { parentSessionId: `old-${index - index % 10}` } : {})));
     const result = await runSessionRetentionCleanup({ force: true });
     expect(result.completedIds).toHaveLength(850);
     expect(result.failedIds).toEqual([]);
-    expect(actions.deleteSession).toHaveBeenCalledTimes(850);
+    expect(lifecycleActions.deleteSession).toHaveBeenCalledTimes(850);
     expect(store.getState().activeSessions).toHaveLength(5);
   });
   test('forces deletion for archived-only retention', async () => {
@@ -188,7 +189,7 @@ describe('native retention execution', () => {
     const result = await runSessionRetentionCleanup({ force: true });
     expect(result.action).toBe('delete');
     expect(result.completedIds).toEqual(['child', 'parent']);
-    expect(actions.archiveSession).not.toHaveBeenCalled();
+    expect(archiveActions.archiveSession).not.toHaveBeenCalled();
   });
 });
 
@@ -225,11 +226,11 @@ describe('time away from the app', () => {
       activeSessions: store.getState().activeSessions,
       archivedSessions: store.getState().archivedSessions,
     }));
-    spyOn(actions, 'deleteSession').mockImplementation(async (sessionId) => {
+    spyOn(lifecycleActions, 'deleteSession').mockImplementation(async (sessionId) => {
       store.getState().removeSessions([sessionId]);
       return true;
     });
-    spyOn(actions, 'archiveSession').mockImplementation(async (sessionId) => {
+    spyOn(archiveActions, 'archiveSession').mockImplementation(async (sessionId) => {
       store.getState().archiveSessions([sessionId], Date.now());
       return true;
     });

@@ -19,6 +19,7 @@ import { formatDirectoryName } from '@/lib/utils';
 import { useGitBranches, useGitStore, useIsGitRepo } from '@/stores/useGitStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { buildSessionTargetOptions } from '@/sync/session-worktree-contract';
 import {
     listProjectWorktrees,
@@ -79,7 +80,7 @@ export function useDraftTarget(enabled: boolean) {
     const setActiveProjectIdOnly = useProjectsStore((state) => state.setActiveProjectIdOnly);
     const newSessionDraft = useSessionUIStore((s) => s.newSessionDraft);
     const setNewSessionDraftTarget = useSessionUIStore((s) => s.setNewSessionDraftTarget);
-    const availableWorktreesByProject = useSessionUIStore((s) => s.availableWorktreesByProject);
+    const availableWorktreesByProject = useSessionWorktreeStore((s) => s.availableWorktreesByProject);
     const fetchGitStatus = useGitStore((state) => state.fetchStatus);
     const { git: runtimeGit } = useRuntimeAPIs();
 
@@ -137,14 +138,14 @@ export function useDraftTarget(enabled: boolean) {
             if (draft.pendingWorktreeRequestId || draft.bootstrapPendingDirectory) {
                 return;
             }
-            const published = useSessionUIStore.getState().availableWorktreesByProject;
+            const published = useSessionWorktreeStore.getState().availableWorktreesByProject;
             const replaced = replaceRepositoryWorktrees(published, project.path, worktrees);
             const partitioned = partitionWorktreesByRegisteredProject(useProjectsStore.getState().projects, replaced);
             const next = preserveClientTrackedWorktreeStatus(partitioned, published);
             if (worktreeMapsEqual(next, published)) {
                 return;
             }
-            useSessionUIStore.setState({
+            useSessionWorktreeStore.setState({
                 availableWorktrees: [...next.values()].flat(),
                 availableWorktreesByProject: next,
             });

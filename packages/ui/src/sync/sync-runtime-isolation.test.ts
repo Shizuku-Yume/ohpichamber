@@ -6,7 +6,7 @@ import { useConfigStore } from "@/stores/useConfigStore"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { ChildStoreManager } from "./child-store"
 import { deferred, nativeSnapshot } from "./session-message-loader-test-fixtures"
-import { sendMessage } from "./session-actions"
+import { sendMessage } from "./session-send-actions"
 import { createSyncActionDeps, installSyncActionDepsForTests, isActiveSyncDeps } from "./sync-runtime-registry"
 import { getAllSyncSessions, getSyncSessions, registerSessionDirectory, getSyncSessionDirectory } from "./sync-refs"
 

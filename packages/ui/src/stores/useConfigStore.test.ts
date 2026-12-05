@@ -254,6 +254,7 @@ const {
 const { invalidateConfigCatalogsForReload } = await import('./config/catalogLifecycle');
 const { useSelectionStore } = await import('@/sync/selection-store');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
+const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
 const { useUIStore } = await import('@/stores/useUIStore');
 let testRuntime = 0;
 
@@ -348,7 +349,8 @@ describe('useConfigStore provider persistence', () => {
       sessionAgentModelSelections: new Map(),
       lastUsedProvider: null,
     });
-    useSessionUIStore.setState({ currentSessionId: null, availableWorktreesByProject: new Map() });
+    useSessionUIStore.setState({ currentSessionId: null });
+    useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
     useUIStore.setState({ hiddenModels: [], lastSelectedModel: undefined });
     useConfigStore.setState({
       activeDirectoryKey: DIRECTORY,
@@ -423,7 +425,7 @@ describe('useConfigStore provider persistence', () => {
 
   test('worktree catalog uses its own directory and retains its manual model across switches', async () => {
     const worktree = '/workspace/project-catalog-worktree';
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       availableWorktreesByProject: new Map([[DIRECTORY, [{
         path: worktree,
         projectDirectory: DIRECTORY,
@@ -500,7 +502,7 @@ describe('useConfigStore provider persistence', () => {
   for (const cached of [false, true]) for (const override of ['high', null]) {
     test(`manual draft model and ${override ?? 'Default'} thinking survive switching to a ${cached ? 'cached' : 'new'} worktree`, async () => {
       const worktree = '/workspace/manual-model-worktree';
-      useSessionUIStore.setState({
+      useSessionWorktreeStore.setState({
         availableWorktreesByProject: new Map([[DIRECTORY, [{
           path: worktree,
           projectDirectory: DIRECTORY,
@@ -597,7 +599,7 @@ describe('useConfigStore provider persistence', () => {
 
   test('worktree does not apply a parent project agent default to the composer', async () => {
     const worktree = '/workspace/project-default-worktree';
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       availableWorktreesByProject: new Map([[DIRECTORY, [{
         path: worktree,
         projectDirectory: DIRECTORY,

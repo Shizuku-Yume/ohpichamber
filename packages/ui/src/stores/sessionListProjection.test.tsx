@@ -9,7 +9,7 @@ import { selectArchivedSessions, selectActiveArchiveSessions, selectArchiveParen
 import { selectHasChats } from '@/apps/mobileSessionFields';
 import { ensureChatsRootDirectory } from '@/lib/chatDirectories';
 import { useMultiRunMemberIds } from '@/lib/multirun/useMultiRuns';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useGlobalSessionsStore } from './useGlobalSessionsStore';
 import { registerWorkspaceDirectory } from './globalSessions';
 import { nativeHostSession, nativeSnapshot } from '@/sync/session-message-loader-test-fixtures';
@@ -32,7 +32,7 @@ const request = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
 });
 const { createRoot } = await import('react-dom/client');
 const initial = useGlobalSessionsStore.getState();
-const initialWorktrees = useSessionUIStore.getState().worktreeMetadata;
+const initialWorktrees = useSessionWorktreeStore.getState().worktreeMetadata;
 let root: Root;
 let renders = 0;
 let entriesRead = 0;
@@ -93,7 +93,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   useGlobalSessionsStore.setState(initial);
-  useSessionUIStore.setState({ worktreeMetadata: initialWorktrees });
+  useSessionWorktreeStore.setState({ worktreeMetadata: initialWorktrees });
   document.body.replaceChildren();
 });
 afterAll(async () => {
@@ -189,7 +189,7 @@ test('multi-run membership keeps list order and its reference through deferred a
   expect(ids).toEqual([]);
   // Legacy scope is another input even when the session arrays are unchanged.
   await act(async () => {
-    useSessionUIStore.setState({ worktreeMetadata: new Map([['legacy-b', {
+    useSessionWorktreeStore.setState({ worktreeMetadata: new Map([['legacy-b', {
       path: '/other', projectDirectory: '/repo', branch: 'test', label: 'test',
     }]]) });
     useGlobalSessionsStore.getState().noteDeferredSessionUpdate('legacy-b');

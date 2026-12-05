@@ -79,7 +79,7 @@ export function useComposerDraftTarget({
         const sessionStore = useSessionUIStore.getState();
         if (sessionStore.newSessionDraft.open) {
             sessionStore.overrideNewSessionDraftTarget({
-                projectId: project.id,
+                selectedProjectId: project.id,
                 directoryOverride: worktreePath,
                 pendingWorktreeRequestId: null,
                 bootstrapPendingDirectory: worktreePath,

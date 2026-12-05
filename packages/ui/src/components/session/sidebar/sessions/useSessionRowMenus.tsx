@@ -3,7 +3,7 @@ import { DropdownMenuContent } from '@/components/ui/dropdown-menu';
 import { ContextMenuContent } from '@/components/ui/context-menu';
 import { MoveSessionDialog } from '@/components/session/MoveSessionDialog';
 import type { Session } from '@ohpichamber/agent-contract';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import type { SessionNode } from '../types';
 import type { StartSessionWorktreeMenuLoadResult } from '../sessionWorktreeMenu';
 import type { WorktreeMetadata } from '@/types/worktree';
@@ -84,7 +84,7 @@ export function useSessionRowMenus({
   const pendingRenameRef = React.useRef<{ id: string; title: string } | null>(null);
   const pendingFolderCreateRef = React.useRef(false);
   const sessionExport = useSessionMarkdownExport();
-  const currentWorktreeMetadata = node.worktree ?? useSessionUIStore.getState().getWorktreeMetadata(session.sessionId) ?? null;
+  const currentWorktreeMetadata = node.worktree ?? useSessionWorktreeStore.getState().getWorktreeMetadata(session.sessionId) ?? null;
   const [moveDialogOpen, setMoveDialogOpen] = React.useState(false);
   const {
     isMenuOpen,

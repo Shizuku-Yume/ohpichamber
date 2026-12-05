@@ -8,7 +8,7 @@ import { leaveFinishedSessions } from '@/lib/sessionTabs';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { setSessionWorkState } from '@/sync/session-actions';
+import { setSessionWorkState } from '@/sync/session-metadata-actions';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import type { SessionNode } from '../types';
 import { normalizePath } from '../utils';

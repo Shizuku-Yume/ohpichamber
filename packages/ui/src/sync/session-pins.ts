@@ -5,7 +5,7 @@ import { getPinnedSessionKey, isSessionPinnedInMetadata } from '@/lib/sessionPin
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { readPinnedSessionIds, setPendingPin } from '@/stores/useSessionPinnedStore';
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
-import { setSessionPinned } from './session-actions';
+import { setSessionPinned } from './session-metadata-actions';
 
 export type PinTarget = { directory: string; sessionId: string };
 

@@ -33,7 +33,10 @@ import { useCopyMessageLink } from './message/useCopyMessageLink';
 import { useI18n } from '@/lib/i18n';
 import { useSnippetsStore } from '@/stores/useSnippetsStore';
 import { getContextObligatoryMessages } from '@/lib/contextObligatoryMessages';
-import { setContextObligatoryMessage } from '@/sync/session-actions';
+import { setContextObligatoryMessage } from '@/sync/session-metadata-actions';
+import { revertAndReportFiles } from '@/sync/revert-outcome';
+import { forkFromMessage } from '@/sync/session-lifecycle';
+import { getSyncSessions } from '@/sync/sync-refs';
 import { useChatColumnActions } from './chatColumnSession';
 import { problemMessage } from '@/lib/problemMessage';
 import { MessageSliceContext } from './message/messageSliceContext';
@@ -318,7 +321,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
 
     const handleRevert = React.useCallback(() => {
         if (!sessionId || !message.messageId) return;
-        void useSessionUIStore.getState().revertToMessage(sessionId, message.messageId);
+        void revertAndReportFiles(sessionId, message.messageId);
     }, [sessionId, message.messageId]);
 
     const guestActionEntries = useGuestActions();
@@ -351,7 +354,14 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
 
     const handleFork = React.useCallback(() => {
         if (!sessionId || !message.messageId) return;
-        void useSessionUIStore.getState().forkFromMessage(sessionId, message.messageId);
+        const existingSession = getSyncSessions().find((session) => session.sessionId === sessionId);
+        if (!existingSession) return;
+        void forkFromMessage(sessionId, message.messageId).then(() => {
+            toast.success(`Forked from ${existingSession.title ?? existingSession.sessionId}`);
+        }, (error) => {
+            console.error('Failed to fork session:', error);
+            toast.error('Failed to fork session');
+        });
     }, [sessionId, message.messageId]);
 
     const handleToggleTool = React.useCallback((toolId: string) => {

@@ -44,7 +44,7 @@ export const getWorktreeDisplayName = (worktree: WorktreeMetadata): string =>
 
 export const getLatestWorktreeMetadata = (metadata: WorktreeMetadata): WorktreeMetadata => {
   const target = normalizePath(metadata.path);
-  const state = useSessionUIStore.getState();
+  const state = useSessionWorktreeStore.getState();
   const available = state.availableWorktrees.find((candidate) => normalizePath(candidate.path) === target);
   if (available) return available;
   for (const worktrees of state.availableWorktreesByProject.values()) {
@@ -84,7 +84,7 @@ const setStoredWorktreeStatus = (directory: string, status: NonNullable<Worktree
   }
 
   const changedSessionIds: string[] = [];
-  useSessionUIStore.setState((state) => {
+  useSessionWorktreeStore.setState((state) => {
     let changed = false;
 
     const applyStatus = (metadata: WorktreeMetadata): WorktreeMetadata => {
@@ -603,7 +603,7 @@ export async function createWorktree(project: ProjectRef, args: CreateWorktreeAr
     invalidateWorktreeList(projectDirectory);
     invalidateResolvedProjectRootCache();
 
-    useSessionUIStore.setState((state) => {
+    useSessionWorktreeStore.setState((state) => {
       const updatedByProject = new Map(state.availableWorktreesByProject);
       const createdWorktreePath = normalizePath(metadata.path);
       let ownerProjectPath = projectDirectory;
@@ -650,7 +650,7 @@ const forgetRemovedWorktree = (project: ProjectRef, worktree: WorktreeMetadata):
   invalidateResolvedProjectRootCache();
 
   const normalizedWorktreePath = normalizePath(worktree.path);
-  const currentByProject = useSessionUIStore.getState().availableWorktreesByProject;
+  const currentByProject = useSessionWorktreeStore.getState().availableWorktreesByProject;
   const updatedByProject = new Map(currentByProject);
   for (const [projectKey, projectWorktrees] of currentByProject) {
     const remainingWorktrees = projectWorktrees.filter(
@@ -661,7 +661,7 @@ const forgetRemovedWorktree = (project: ProjectRef, worktree: WorktreeMetadata):
     }
   }
 
-  const currentMetadata = useSessionUIStore.getState().worktreeMetadata;
+  const currentMetadata = useSessionWorktreeStore.getState().worktreeMetadata;
   const updatedMetadata = new Map(currentMetadata);
   for (const [sid, meta] of currentMetadata.entries()) {
     if (meta && normalizePath(meta.path) === normalizedWorktreePath) {
@@ -669,9 +669,9 @@ const forgetRemovedWorktree = (project: ProjectRef, worktree: WorktreeMetadata):
     }
   }
 
-  useSessionUIStore.setState({
+  useSessionWorktreeStore.setState({
     availableWorktreesByProject: updatedByProject,
-    availableWorktrees: useSessionUIStore.getState().availableWorktrees.filter(
+    availableWorktrees: useSessionWorktreeStore.getState().availableWorktrees.filter(
       (w) => normalizePath(w.path) !== normalizedWorktreePath,
     ),
     worktreeMetadata: updatedMetadata,

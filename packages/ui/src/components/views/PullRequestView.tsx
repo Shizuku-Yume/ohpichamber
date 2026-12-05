@@ -44,8 +44,8 @@ export const PullRequestView: React.FC = () => {
 
   const currentSessionId = useSessionUIStore((s) => s.currentSessionId);
   const newSessionDraft = useSessionUIStore((s) => s.newSessionDraft);
-  const worktreeMap = useSessionUIStore((s) => s.worktreeMetadata);
-  const availableWorktrees = useSessionUIStore((s) => s.availableWorktrees);
+  const worktreeMap = useSessionWorktreeStore((s) => s.worktreeMetadata);
+  const availableWorktrees = useSessionWorktreeStore((s) => s.availableWorktrees);
 
   const normalizedCurrentDirectory = normalizePath(currentDirectory);
   const inferredWorktreeMetadata = React.useMemo(() => {

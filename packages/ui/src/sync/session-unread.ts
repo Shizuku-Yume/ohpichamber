@@ -7,7 +7,7 @@ import { workflowAgentParentId } from '@/lib/sessionWorkflowMetadata';
 import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { patchSessionMetadata } from './session-actions';
+import { patchSessionMetadata } from './session-metadata-actions';
 import { publishSessionRecord, revisePublishedSession, type PublishedSessionStores } from './session-publisher';
 import { getActiveSyncActionDeps } from './sync-runtime-registry';
 

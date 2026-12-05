@@ -4,7 +4,9 @@ import { afterDelay } from '@/lib/timing/afterDelay';
 import { createMessageQueueTarget, getMessageQueueKey, useMessageQueueStore } from '@/stores/messageQueueStore';
 import { useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
 import { useInputStore } from './input-store';
-import { abortCurrentOperation, dirStoreForSession, refetchSessionMessages, revertToMessage } from './session-actions';
+import { abortCurrentOperation } from './session-send-actions';
+import { dirStoreForSession } from './session-action-deps';
+import { refetchSessionMessages, revertToMessage } from './session-lifecycle';
 import { selectUnansweredPrompt } from './unanswered-prompt';
 
 const SETTLE_TIMEOUT_MS = 5_000;
@@ -67,11 +69,11 @@ export async function stopCurrentOperation(sessionId: string): Promise<void> {
     try {
         await abortCurrentOperation(sessionId);
     } catch (error) {
-        console.error('[session-actions] abort failed', error);
+        console.error('[prompt-take-back] abort failed', error);
         return;
     }
     await takeBackPrompt(sessionId, prompt.messageId, isCurrentRuntime)
-        .catch((error) => console.warn('[session-actions] taking the prompt back failed', error));
+        .catch((error) => console.warn('[prompt-take-back] taking the prompt back failed', error));
 }
 
 const takeBackPrompt = async (sessionId: string, promptMessageId: string, isCurrentRuntime: () => boolean): Promise<void> => {

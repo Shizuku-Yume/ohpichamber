@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useShallow } from 'zustand/react/shallow';
 
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ import {
   type WorkFolder,
 } from '@/lib/browser/devServers';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import { clearAnnouncedDevServers, useAnnouncedDevServers } from '@/lib/browser/announcedServers';
 import { browserUrlLabel, isLoopbackUrl } from '@/lib/browser/url';
 import { runningProjectActionPreviewUrls, useTerminalStore } from '@/stores/useTerminalStore';
@@ -73,7 +74,7 @@ export const BrowserEmptyState: React.FC<{
   }, [directory, visible]);
 
   const projects = useProjectsStore((state) => state.projects);
-  const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const folders = React.useMemo<WorkFolder[]>(() => [
     ...projects.map((project) => ({ path: project.path, projectPath: project.path })),
     ...[...worktreesByProject].flatMap(([projectPath, worktrees]) => (

@@ -22,8 +22,10 @@ import { getFreshestBranchStatusForDirectory, useGitHubPrStatusStore } from '@/s
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { archiveSessions, getSessionLiveActivity } from '@/sync/session-actions';
+import { archiveSessions } from '@/sync/session-archive';
+import { getSessionLiveActivity } from '@/sync/session-action-deps';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import { readSourceControlProvider } from '@/lib/source-control/providers/registry';
 
@@ -55,7 +57,7 @@ const listCandidates = (): MergedWorktreeCandidate[] => {
   const projects = useProjectsStore.getState().projects;
   const prState = useGitHubPrStatusStore.getState();
   const candidates: MergedWorktreeCandidate[] = [];
-  for (const [projectPath, worktrees] of useSessionUIStore.getState().availableWorktreesByProject) {
+  for (const [projectPath, worktrees] of useSessionWorktreeStore.getState().availableWorktreesByProject) {
     const project = projects.find((entry) => normalizePath(entry.path) === projectPath);
     if (!project) continue;
     for (const worktree of worktrees) {
@@ -177,8 +179,10 @@ export const useMergedWorktreeCleanup = ({ enabled }: { enabled: boolean }): voi
       if (state.entries !== previous.entries) schedule();
     });
     const unsubscribeUi = useSessionUIStore.subscribe((state, previous) => {
-      if (state.currentSessionId !== previous.currentSessionId
-        || state.availableWorktreesByProject !== previous.availableWorktreesByProject) schedule();
+      if (state.currentSessionId !== previous.currentSessionId) schedule();
+    });
+    const unsubscribeWorktrees = useSessionWorktreeStore.subscribe((state, previous) => {
+      if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) schedule();
     });
     // Kept worktrees change by hand (a pull, a cleanup), which no event reports.
     const interval = setInterval(() => void pass({ recheckKept: true }), PASS_INTERVAL_MS);
@@ -188,6 +192,7 @@ export const useMergedWorktreeCleanup = ({ enabled }: { enabled: boolean }): voi
       disposed = true;
       unsubscribePr();
       unsubscribeUi();
+      unsubscribeWorktrees();
       clearInterval(interval);
       if (debounce) clearTimeout(debounce);
     };

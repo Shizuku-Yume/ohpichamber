@@ -10,7 +10,9 @@ import { waitForWorktreeBootstrap } from '@/lib/worktrees/worktreeBootstrap';
 import { resolveCreatedWorktreeStartDirectory } from '@/lib/worktrees/worktreeStartDirectory';
 import { createWorktreeWithDefaults } from '@/lib/worktrees/worktreeCreate';
 import { dispatchRunPrompt, registerMultiRunSession, toGitSafeSlug, toModelSlug } from '@/stores/useMultiRunStore';
-import { resolveSendSelection, useSessionUIStore } from '@/sync/session-ui-store';
+import { archiveSessions } from '@/sync/session-archive';
+import { resolveSendSelection } from '@/sync/session-send-path';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { createMultiRunSession } from './createSession';
 import { resolveRunMemberLocation, runSnapshotRef } from './keep';
 import { loadLaneFirstPrompt, loadLaneTurnModel } from './laneData';
@@ -62,7 +64,7 @@ export async function detachFromRun(session: Session, runTitle: string): Promise
 }
 
 export async function archiveRun(run: MultiRunSummary): Promise<{ archivedIds: string[]; failedIds: string[] }> {
-  return useSessionUIStore.getState().archiveSessions([...run.memberIds]);
+  return archiveSessions([...run.memberIds]);
 }
 
 export class NotFirstTurnError extends Error {
@@ -218,7 +220,7 @@ export async function addLaneToRun(input: {
     selection,
   }, assertCurrent);
   registerMultiRunSession(session, directory);
-  if (worktree) useSessionUIStore.getState().setWorktreeMetadata(session.sessionId, { ...worktree, kind: 'standard' });
+  if (worktree) useSessionWorktreeStore.getState().setWorktreeMetadata(session.sessionId, { ...worktree, kind: 'standard' });
 
   await dispatchRunPrompt({
     runtimeKey,

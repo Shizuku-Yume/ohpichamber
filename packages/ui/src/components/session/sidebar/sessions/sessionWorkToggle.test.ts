@@ -4,7 +4,7 @@ import { toast } from '@/components/ui';
 import { CanonicalApiError } from '@/api/canonicalClient';
 import type { useI18n } from '@/lib/i18n';
 import * as sessionTabs from '@/lib/sessionTabs';
-import * as sessionActions from '@/sync/session-actions';
+import * as sessionActions from '@/sync/session-metadata-actions';
 import { toggleSessionWork } from './sessionWorkToggle';
 
 const t: ReturnType<typeof useI18n>['t'] = (key) => key;

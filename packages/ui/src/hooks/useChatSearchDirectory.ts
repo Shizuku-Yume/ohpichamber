@@ -15,7 +15,7 @@ export const useChatSearchDirectory = (): string | undefined => {
   const worktreeAttachment = useSessionWorktreeStore((state) =>
     currentSessionId ? state.getAttachment(currentSessionId) : undefined
   );
-  const worktreeMap = useSessionUIStore((state) => state.worktreeMetadata);
+  const worktreeMap = useSessionWorktreeStore((state) => state.worktreeMetadata);
   const newSessionDraft = useSessionUIStore((state) => state.newSessionDraft);
 
   const activeProjectId = useProjectsStore((state) => state.activeProjectId);

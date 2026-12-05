@@ -19,9 +19,9 @@ import { toast } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
-import { useChangeRequestTerm } from '@/lib/source-control/providers/registry';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { validateWorktreeCreate } from '@/lib/worktrees/worktreeManager';
 import { createWorktreeWithDefaults } from '@/lib/worktrees/worktreeCreate';
@@ -46,7 +46,7 @@ import { useInputStore } from '@/sync/input-store';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { Icon } from "@/components/icon/Icon";
 import { trackerPresentation } from '@/lib/trackers/presentation';
-import { useSourceControlProvider, useSourceControlDescriptorOf } from '@/lib/source-control/providers/registry';
+import { useChangeRequestTerm, useSourceControlProvider, useSourceControlDescriptorOf } from '@/lib/source-control/providers/registry';
 import { formatChangeRequestLabel } from '@/lib/source-control/providers/terminology';
 import { ProviderIcon } from '@/components/sourceControl/ProviderIcon';
 import { readTrackerDescriptor } from '@/lib/trackers/registry';
@@ -176,7 +176,7 @@ export function NewWorktreeDialog({
 
   const { localBranches, remoteBranches } = React.useMemo(() => splitBranchList(branches?.all), [branches]);
 
-  const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const availableWorktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const existingWorktreeNames = React.useMemo(() => {
     if (!projectDirectory) return new Set<string>();
     const worktrees = availableWorktreesByProject.get(projectDirectory) ?? [];

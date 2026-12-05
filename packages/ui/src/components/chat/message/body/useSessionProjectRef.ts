@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useChatSessionSelection } from '../../chatColumnSession';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
@@ -14,7 +15,7 @@ export const useSessionProjectRef = ({
     const currentSessionId = useChatSessionSelection().sessionId;
     const getDirectoryForSession = useSessionUIStore((state) => state.getDirectoryForSession);
     const projects = useProjectsStore((state) => state.projects);
-    const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+    const availableWorktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
     const sessionDirectory = effectiveDirectory
         ?? (currentSessionId ? getDirectoryForSession(currentSessionId) : null)
         ?? '';

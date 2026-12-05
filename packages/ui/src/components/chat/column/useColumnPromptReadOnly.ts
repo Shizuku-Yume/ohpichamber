@@ -1,7 +1,8 @@
 import { useUIStore } from '@/stores/useUIStore';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import { isSessionDirectoryAdmitted } from '@/sync/session-admission-rule';
 import { useSession } from '@/sync/sync-context';
 import { resolveChatPromptReadOnly } from '../chatPromptReadOnly';
@@ -21,7 +22,7 @@ export const useColumnPromptReadOnly = ({
     const listedSession = useGlobalSessionsStore((state) => (currentSessionId ? state.entityById.get(currentSessionId) : undefined));
     const currentSession = useSession(currentSessionId, effectiveSessionDirectory) ?? listedSession;
     const projects = useProjectsStore((state) => state.projects);
-    const worktrees = useSessionUIStore((state) => state.availableWorktreesByProject);
+    const worktrees = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
     const ownDirectory = currentSession ? resolveGlobalSessionDirectory(currentSession) : null;
     const promptReadOnly = resolveChatPromptReadOnly(
         currentSession,

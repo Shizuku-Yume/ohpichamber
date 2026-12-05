@@ -8,7 +8,7 @@ import { showRuntimeStatus } from '@/lib/runtimeStatus';
 import { useLatestSessionError, type ErrorNotification } from '@/sync/notification-store';
 import { useDirectoryStore, useDirectorySync, useSessionStatus, useSessionStatusSnapshotReady } from '@/sync/sync-context';
 import { summarizeSessionError } from '@/sync/session-error-log';
-import { refetchSessionMessages } from '@/sync/session-actions';
+import { refetchSessionMessages } from '@/sync/session-lifecycle';
 import { LongErrorText } from './LongErrorText';
 import { scheduleUnansweredRechecks } from './sessionErrorNoticeState';
 

@@ -1,15 +1,18 @@
-import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { Window } from 'happy-dom';
 import { registerWorkspaceDirectory } from '@/stores/globalSessions';
 import type { TodoSendExecution } from '../todoSendExecution';
 
+// The real stores load during this file and read browser globals at module scope.
 const dom = new Window();
 const descriptors = new Map<string, PropertyDescriptor | undefined>();
 for (const [name, value] of Object.entries({
   window: dom,
   document: dom.document,
   HTMLElement: dom.HTMLElement,
+  navigator: dom.navigator,
+  localStorage: dom.localStorage,
   IS_REACT_ACT_ENVIRONMENT: true,
 })) {
   descriptors.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -49,36 +52,8 @@ const session = (sessionId: string, directory: string) => {
   };
 };
 
-const sessionState = {
-  currentSessionId: 'session-elsewhere',
-  createSession: async (_title: string | undefined, directory: string) => {
-    createdSessions.push(directory);
-    // The fork creates a session and answers its contract record.
-    return session('session-plain', directory);
-  },
-  initializeNewOhPiChamberSession: () => undefined,
-  sendMessage: async (
-    _content: string,
-    providerID: string,
-    modelID: string,
-    agent?: string,
-    _attachments?: readonly object[],
-    _mention?: string,
-    _parts?: readonly object[],
-    variant?: string | null,
-  ) => {
-    sends.push({ providerID, modelID, agent, variant });
-  },
-  setCurrentSession: () => undefined,
-};
-const selectFrom = <T,>(state: T) => Object.assign(
-  <R,>(selector: (value: T) => R): R => selector(state),
-  { getState: () => state },
-);
-
 mock.module('@/components/ui', () => ({ toast: { success: () => undefined, error: () => undefined } }));
 mock.module('@/lib/git/branchNameGenerator', () => ({ generateBranchName: () => 'quiet-otter' }));
-mock.module('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 mock.module('@/lib/magicPrompts', () => ({
   loadMagicPrompts: async () => ({ render: (key: string) => key }),
 }));
@@ -87,34 +62,67 @@ mock.module('@/lib/worktreeSessionCreator', () => ({
     id: 'session-worktree', branch: 'quiet-otter', path: '/repo/.oc/worktrees/quiet-otter', directory: worktreeDirectory,
   }),
 }));
-mock.module('@/stores/useConfigStore', () => ({
-  useConfigStore: selectFrom({
-    agents: [],
-    resolveDirectoryDefaultSelection: async (directory: string) => {
-      resolvedDirectories.push(directory);
-      return directoryDefaults[directory] ?? null;
-    },
-  }),
-}));
-mock.module('@/stores/useUIStore', () => ({ useUIStore: selectFrom({ setSessionSwitcherOpen: () => undefined }) }));
-mock.module('@/sync/input-store', () => ({ useInputStore: selectFrom({ setPendingInputText: () => undefined }) }));
-mock.module('@/sync/session-ui-store', () => ({ useSessionUIStore: selectFrom(sessionState) }));
-mock.module('@/sync/selection-store', () => ({
-  useSelectionStore: {
-    getState: () => ({
-      saveSessionModelSelection: (sessionId: string, providerId: string, modelId: string) => {
-        savedSelections.push(`${sessionId} model ${providerId}/${modelId}`);
-      },
-      saveSessionAgentSelection: (sessionId: string, agent: string) => {
-        savedSelections.push(`${sessionId} agent ${agent}`);
-      },
-      saveAgentModelForSession: () => undefined,
-      saveAgentModelVariantForSession: (sessionId: string, agent: string, providerId: string, modelId: string, variant: string | undefined) => {
-        savedSelections.push(`${sessionId} variant ${agent} ${providerId}/${modelId} ${variant ?? '-'}`);
-      },
-    }),
-  },
-}));
+
+const i18nModule = await import('@/lib/i18n');
+spyOn(i18nModule, 'useI18n').mockImplementation((() => ({ t: (key: string) => key })) as typeof i18nModule.useI18n);
+
+const { useConfigStore } = await import('@/stores/useConfigStore');
+const { useUIStore } = await import('@/stores/useUIStore');
+const { useInputStore } = await import('@/sync/input-store');
+const { useSessionUIStore } = await import('@/sync/session-ui-store');
+const { useSelectionStore } = await import('@/sync/selection-store');
+const draftMaterialize = await import('@/sync/draft-materialize');
+const draftSubmit = await import('@/sync/draft-submit');
+
+const originalConfigState = useConfigStore.getState();
+const originalUIState = useUIStore.getState();
+const originalInputState = useInputStore.getState();
+const originalSessionUIState = useSessionUIStore.getState();
+const originalSelectionState = useSelectionStore.getState();
+
+useSessionUIStore.setState({ currentSessionId: 'session-elsewhere' });
+
+spyOn(useConfigStore.getState(), 'resolveDirectoryDefaultSelection').mockImplementation(async (directory: string) => {
+  resolvedDirectories.push(directory);
+  const defaults = directoryDefaults[directory];
+  if (!defaults) return null;
+  return {
+    agentName: defaults.agentName,
+    providerId: defaults.providerId,
+    modelId: defaults.modelId,
+    variant: defaults.variant ?? undefined,
+  };
+});
+spyOn(useSessionUIStore.getState(), 'initializeNewOhPiChamberSession').mockImplementation(() => undefined);
+spyOn(useSessionUIStore.getState(), 'setCurrentSession').mockImplementation(() => undefined);
+spyOn(useInputStore.getState(), 'setPendingInputText').mockImplementation(() => undefined);
+spyOn(useUIStore.getState(), 'setSessionSwitcherOpen').mockImplementation(() => undefined);
+spyOn(useSelectionStore.getState(), 'saveSessionModelSelection').mockImplementation((sessionId: string, providerId: string, modelId: string) => {
+  savedSelections.push(`${sessionId} model ${providerId}/${modelId}`);
+});
+spyOn(useSelectionStore.getState(), 'saveSessionAgentSelection').mockImplementation((sessionId: string, agent: string) => {
+  savedSelections.push(`${sessionId} agent ${agent}`);
+});
+spyOn(useSelectionStore.getState(), 'saveAgentModelForSession').mockImplementation(() => undefined);
+spyOn(useSelectionStore.getState(), 'saveAgentModelVariantForSession').mockImplementation((sessionId: string, agent: string, providerId: string, modelId: string, variant: string | null | undefined) => {
+  savedSelections.push(`${sessionId} variant ${agent} ${providerId}/${modelId} ${variant ?? '-'}`);
+});
+spyOn(draftMaterialize, 'createSessionWithDraftLifecycle').mockImplementation(async (_title?: string, directory?: string | null) => {
+  createdSessions.push(directory ?? '');
+  return session('session-plain', directory ?? '');
+});
+spyOn(draftSubmit, 'submitSessionMessage').mockImplementation(async (
+  _content: string,
+  providerID: string,
+  modelID: string,
+  agent?: string | null,
+  _attachments?: readonly object[],
+  _mention?: string,
+  _parts?: readonly object[],
+  variant?: string,
+) => {
+  sends.push({ providerID, modelID, agent: agent ?? undefined, variant });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { useProjectTodoSend } = await import('./useProjectTodoSend');
@@ -153,8 +161,18 @@ beforeEach(() => {
   createdSessions.length = 0;
 });
 
+afterEach(() => {
+  act(() => root.render(null));
+});
+
 afterAll(() => {
   act(() => root.unmount());
+  useConfigStore.setState(originalConfigState, true);
+  useUIStore.setState(originalUIState, true);
+  useInputStore.setState(originalInputState, true);
+  useSessionUIStore.setState(originalSessionUIState, true);
+  useSelectionStore.setState(originalSelectionState, true);
+  mock.restore();
   for (const [name, descriptor] of descriptors) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else Reflect.deleteProperty(globalThis, name);

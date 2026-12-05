@@ -14,6 +14,7 @@ import { useConfigStore } from '@/stores/useConfigStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { archiveSessions } from '@/sync/session-archive';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { useMultiRun } from '@/lib/multirun/useMultiRuns';
 import { multiRunVariantLabel, type MultiRunMember, type MultiRunSummary } from '@/lib/multirun/runs';
@@ -319,7 +320,7 @@ function RunOverviewContent({ runKey }: { runKey: string }): React.ReactNode {
  const handleArchiveMember = async (sessionId: string) => {
   setBusyAction('member');
   try {
-   const result = await useSessionUIStore.getState().archiveSessions([sessionId]);
+   const result = await archiveSessions([sessionId]);
    if (result.failedIds.length > 0) toast.error(t('multirun.overview.archive.failed'));
   } finally {
    setBusyAction(null);

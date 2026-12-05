@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 import { useOptionalThemeSystem } from '@/contexts/useThemeSystem';
@@ -10,7 +11,7 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useQuotaStore } from '@/stores/useQuotaStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import { buildMobileWidgetSnapshot } from './mobileWidgetSnapshot';
 import { createWidgetUsageSnapshot } from './widgetUsageSnapshot';
 
@@ -171,7 +172,7 @@ export const useNativeWidgetSync = ({ enabled }: { enabled: boolean }): void => 
       useQuotaStore.subscribe(schedule),
       useGlobalSessionsStore.subscribe(schedule),
       useGlobalSessionStatusStore.subscribe(schedule),
-      useSessionUIStore.subscribe((state, previous) => {
+      useSessionWorktreeStore.subscribe((state, previous) => {
         if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) schedule();
       }),
       useProjectsStore.subscribe(schedule),

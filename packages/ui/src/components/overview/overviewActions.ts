@@ -9,7 +9,8 @@ import { removeProjectWorktree } from '@/lib/worktrees/worktreeManager';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useBackgroundShellsStore } from '@/sync/background-shells';
-import { archiveSessions, setSessionWorkState } from '@/sync/session-actions';
+import { archiveSessions } from '@/sync/session-archive';
+import { setSessionWorkState } from '@/sync/session-metadata-actions';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import type { WorktreeMetadata } from '@/types/worktree';
 

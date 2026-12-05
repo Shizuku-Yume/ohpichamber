@@ -21,13 +21,12 @@ mock.module('@/sync/sync-context', () => ({
 }));
 const actualColumn = await import('./chatColumnSession');
 mock.module('./chatColumnSession', () => ({ ...actualColumn, useChatSessionSelection: () => ({ sessionId: 'one', directory: '/project' }) }));
-const actualActions = await import('@/sync/session-actions');
-mock.module('@/sync/session-actions', () => ({
-    ...actualActions,
+const actualReplies = await import('@/sync/session-request-replies');
+mock.module('@/sync/session-request-replies', () => ({
+    ...actualReplies,
     replyToForm: async (...args: unknown[]) => { calls.push(['reply', ...args]); if (failReply) throw new Error('CAS conflict'); },
     cancelForm: async (...args: unknown[]) => { calls.push(['cancel', ...args]); },
     updateForm: async (...args: unknown[]) => { calls.push(['update', ...args]); },
-    refetchSessionMessages: async () => {},
 }));
 const { I18nProvider } = await import('@/lib/i18n');
 const { FormCard } = await import('./FormCard');

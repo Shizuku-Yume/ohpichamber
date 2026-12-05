@@ -2,7 +2,7 @@ import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { pluginModeFromId, type PluginContextPanelMode } from '@/lib/surfaces/modes';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 import { isGuestInFolders, toGuestScopePaths } from './folders.ts';
 import type { InstalledGuest } from './types.ts';
@@ -22,7 +22,7 @@ export const closeGuestTabsById = (guestId: string): void => closeGuestTabsEvery
 
 const closeGuestTabsOutside = (guest: InstalledGuest): void => {
   const { projects } = useProjectsStore.getState();
-  const worktrees = useSessionUIStore.getState().availableWorktreesByProject;
+  const worktrees = useSessionWorktreeStore.getState().availableWorktreesByProject;
   closeGuestTabsEverywhere(pluginModeFromId(guest.id), (directory) => {
     const project = resolveProjectForSessionDirectory(projects, worktrees, directory);
     return !project || isGuestInFolders(guest, toGuestScopePaths([directory, project.path]));

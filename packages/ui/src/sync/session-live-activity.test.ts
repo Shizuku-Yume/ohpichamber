@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { Session } from "@ohpichamber/agent-contract"
 import { ChildStoreManager } from "./child-store"
-import { getSessionLiveActivity } from "./session-actions"
+import { getSessionLiveActivity } from "./session-action-deps"
 import { createSyncActionDeps, installSyncActionDepsForTests } from "./sync-runtime-registry"
 import { useSessionUIStore } from "./session-ui-store"
+import { useSessionWorktreeStore } from "./session-worktree-store"
 import { useGlobalSessionsStore } from "../stores/useGlobalSessionsStore"
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from "../stores/globalSessions"
 import { applyGlobalSessionStatusSnapshot, replaceGlobalSessionStatusById } from "./global-session-status"
@@ -25,7 +26,8 @@ beforeEach(() => {
   resetWorkspaceDirectories()
   registerWorkspaceDirectory(session.workspaceId, "/tree")
   replaceGlobalSessionStatusById(new Map())
-  useSessionUIStore.setState({ currentSessionId: null, currentSessionDirectory: null, worktreeMetadata: new Map() })
+  useSessionUIStore.setState({ currentSessionId: null, currentSessionDirectory: null })
+  useSessionWorktreeStore.setState({ worktreeMetadata: new Map() })
   useGlobalSessionsStore.getState().applySnapshot([session], [])
 })
 afterEach(() => {

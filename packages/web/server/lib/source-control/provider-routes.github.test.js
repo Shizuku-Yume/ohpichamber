@@ -256,7 +256,8 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
     const fetch = serveGitHub({ failPulls: [2] });
     vi.spyOn(console, 'error').mockImplementation(() => { });
     const result = await search().expect(503);
-    expect(result.body).toMatchObject({ detail: 'GitHub enrichment unavailable' });
+    expect(result.body).toMatchObject({ detail: 'GitHub resource request failed' });
+    expect(JSON.stringify(result.body)).not.toContain('GitHub enrichment unavailable');
     expect(result.body).not.toHaveProperty('items');
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/pulls/1'))).toBe(true);
   });
@@ -265,13 +266,17 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
     serveGitHub({ failPulls: [1, 2] });
     vi.spyOn(console, 'error').mockImplementation(() => { });
     const result = await search().expect(503);
-    expect(result.body).toMatchObject({ detail: 'GitHub enrichment unavailable' });
+    expect(result.body).toMatchObject({ detail: 'GitHub resource request failed' });
+    expect(JSON.stringify(result.body)).not.toContain('GitHub enrichment unavailable');
   });
 
   it('propagates a failed network request without returning a partial page', async () => {
     serveGitHub({ failPulls: [2], networkFailure: true });
     vi.spyOn(console, 'error').mockImplementation(() => { });
-    expect((await search().expect(500)).body).toMatchObject({ detail: 'Network unavailable' });
+    const result = await search().expect(500);
+    expect(result.body).toMatchObject({ detail: 'GitHub resource request failed' });
+    expect(result.body).not.toHaveProperty('items');
+    expect(JSON.stringify(result.body)).not.toContain('Network unavailable');
   });
 
   it('still returns a genuinely empty search and propagates search-level errors', async () => {
@@ -279,7 +284,9 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
     expect((await search().expect(200)).body.items).toEqual([]);
     serveGitHub({ failSearch: true });
     vi.spyOn(console, 'error').mockImplementation(() => { });
-    expect((await search().expect(503)).body.detail).toBe('GitHub search unavailable');
+    const failed = await search().expect(503);
+    expect(failed.body.detail).toBe('GitHub resource request failed');
+    expect(JSON.stringify(failed.body)).not.toContain('GitHub search unavailable');
   });
 
   it('narrows a pull list without text by search qualifiers, since its REST list takes no label filter', async () => {
@@ -487,7 +494,9 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
     vi.stubGlobal('fetch', fetch);
     const result = await request(app).get('/api/source-control/github/pulls/list')
       .query({ ...readContext(repository), query: 'fix' }).expect(500);
-    expect(result.body.detail).toBe('GitHub returned pull request outside the bound repository network');
+    expect(result.body.detail).toBe('GitHub resource request failed');
+    expect(result.body.details?.reason).toBe('MALFORMED_PROVIDER_RESPONSE');
+    expect(JSON.stringify(result.body)).not.toContain('outside the bound repository network');
   });
 
   it('keeps the search page hasMore arithmetic, also on a later page', async () => {

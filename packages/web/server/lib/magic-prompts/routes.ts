@@ -57,8 +57,15 @@ export const registerMagicPromptRoutes = (app: RouteApp, dependencies: RouteDepe
   const answer = (method: MagicPromptRequest['method'], withId: boolean): RouteHandler => async (req, res) => {
     const result = await service.handle(requestOf(req, method, withId ? req.params.id : null));
     if (result.failure !== undefined) {
-      const details = result.failure.reason === undefined ? undefined : { reason: result.failure.reason };
-      return problem(res, result.failure.status, problemCodeForStatus(result.failure.status), result.failure.detail, details === undefined ? undefined : { details });
+      const server = result.failure.status >= 500;
+      const title: 'Host operation failed' | 'Host request failed' = server ? 'Host operation failed' : 'Host request failed';
+      if (result.failure.reason === undefined) {
+        return problem(res, result.failure.status, problemCodeForStatus(result.failure.status), result.failure.detail, { title });
+      }
+      return problem(res, result.failure.status, problemCodeForStatus(result.failure.status), result.failure.detail, {
+        title,
+        details: { reason: result.failure.reason },
+      });
     }
     return res.status(result.status).json(result.body);
   };

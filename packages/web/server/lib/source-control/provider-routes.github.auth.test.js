@@ -58,7 +58,8 @@ describe('GitHub account routes', () => {
     const response = await request(makeApp()).get('/api/source-control/github/auth/accounts').expect(503);
 
     expect(response.body).toMatchObject({ details: { reason: 'SOURCE_CONTROL_LOCK_BUSY' } });
-    expect(response.body.detail).toContain('Retry in a moment');
+    expect(response.body.detail).toBe('Source control request failed');
+    expect(JSON.stringify(response.body)).not.toContain('Retry in a moment');
   });
 
   it('reports invalid auth storage without replacing it with an empty inventory', async () => {
@@ -66,7 +67,8 @@ describe('GitHub account routes', () => {
 
     const response = await request(makeApp()).get('/api/source-control/github/auth/accounts').expect(500);
 
-    expect(response.body).toMatchObject({ detail: 'GitHub auth storage is invalid', details: { reason: 'INVALID_GITHUB_AUTH' } });
+    expect(response.body).toMatchObject({ detail: 'Source control request failed', details: { reason: 'INVALID_GITHUB_AUTH' } });
+    expect(JSON.stringify(response.body)).not.toContain('GitHub auth storage is invalid');
     expect(await fs.readFile(path.join(directory, 'github-auth.json'), 'utf8')).toBe('{broken');
   });
 
@@ -77,9 +79,11 @@ describe('GitHub account routes', () => {
     const app = makeApp({ validateReadContext: fail, onAccountRemoved: fail });
     const read = await request(app).get('/api/source-control/github/pr/status')
       .query(boundQuery(account.accountId, { branch: 'feature' })).expect(status);
-    expect(read.body).toMatchObject({ detail: message, details: { reason: code } });
+    expect(read.body).toMatchObject({ detail: 'Source control request failed', details: { reason: code } });
+    expect(JSON.stringify(read.body)).not.toContain(message);
     const removal = await request(app).delete('/api/source-control/github/auth').query({ accountId: account.accountId }).expect(status);
-    expect(removal.body).toMatchObject({ detail: message, details: { reason: code } });
+    expect(removal.body).toMatchObject({ detail: 'Source control request failed', details: { reason: code } });
+    expect(JSON.stringify(removal.body)).not.toContain(message);
     expect(await auth.getGitHubAuthByAccountId(account.accountId)).not.toBeNull();
   });
 

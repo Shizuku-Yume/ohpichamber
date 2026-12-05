@@ -22,3 +22,35 @@ const parseErrorFields = (cause: unknown): ErrorFields | null => {
 };
 
 export const errorFieldsOf = (cause: unknown): ErrorFields => parseErrorFields(cause) ?? {};
+
+export const errorTextOf = (cause: unknown): string => {
+  if (cause === null || cause === undefined) return '';
+  if (cause instanceof Error) {
+    const output: Error & { stderr?: unknown; stdout?: unknown } = cause;
+    const parts: string[] = [];
+    for (const key of ['message', 'stderr', 'stdout'] as const) {
+      try {
+        const part = z.union([z.string(), z.undefined()]).catch(undefined).parse(output[key]);
+        if (part !== undefined && part.length > 0) parts.push(part);
+      } catch {
+        continue;
+      }
+    }
+    return parts.join('\n');
+  }
+  try {
+    return String(cause);
+  } catch {
+    return '';
+  }
+};
+
+export const errorCodeOf = (cause: unknown): string | null => {
+  if (cause === null || cause === undefined) return null;
+  try {
+    const parsed = errorFieldsSchema.safeParse(cause);
+    return parsed.success ? parsed.data.code ?? null : null;
+  } catch {
+    return null;
+  }
+};

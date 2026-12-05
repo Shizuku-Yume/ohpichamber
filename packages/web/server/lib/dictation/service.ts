@@ -41,6 +41,22 @@ export interface SynthesizeSpeechOptions {
   languageSample?: string | undefined;
 }
 
+export interface SynthesizeSpeechSuccess {
+  audio: Buffer;
+  format: string;
+  modelId: string;
+  language: string | null;
+  error?: undefined;
+}
+
+export interface SynthesizeSpeechFailure {
+  error: string;
+  retryable: boolean;
+  reasonCode: 'model_download_failed' | 'model_download_in_progress';
+}
+
+export type SynthesizeSpeechResult = SynthesizeSpeechSuccess | SynthesizeSpeechFailure;
+
 interface OpenAICompatibleWireConfig {
   baseUrl?: unknown;
   model?: unknown;
@@ -248,10 +264,10 @@ export function createDictationService({ modelsDir }: { modelsDir: string }) {
     };
   };
 
-  const synthesizeSpeech = async ({ text, model, speakerId, speed, language, languageSample }: SynthesizeSpeechOptions) => {
+  const synthesizeSpeech = async ({ text, model, speakerId, speed, language, languageSample }: SynthesizeSpeechOptions): Promise<SynthesizeSpeechResult> => {
     const requestedModelId = isLocalTtsModelId(model) ? model : DEFAULT_LOCAL_TTS_MODEL;
     let modelId = requestedModelId;
-    let resolvedLanguage = null;
+    let resolvedLanguage: string | null = null;
     if (language === 'auto') {
       resolvedLanguage = detectTextLanguage(languageSample || text).language;
       const forLanguage = resolveLocalTtsModelForLanguage(resolvedLanguage, requestedModelId);

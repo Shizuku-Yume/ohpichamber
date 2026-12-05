@@ -39,4 +39,27 @@ describe('Git redaction', () => {
     expect(result.stdout).not.toContain('tail-secret');
     expect(result.stdout).toContain('[truncated]');
   });
+
+  it('coerces null-prototype objects without throwing', () => {
+    const nullPrototype = Object.create(null);
+    expect(() => redactGitText(nullPrototype)).not.toThrow();
+    expect(redactGitText(nullPrototype)).toBe('');
+  });
+
+  it('coerces values with a throwing toString without throwing', () => {
+    const hostile = {
+      toString() { throw new Error('toString exploded'); },
+    };
+    expect(() => redactGitText(hostile)).not.toThrow();
+    expect(redactGitText(hostile)).toBe('');
+  });
+
+  it('reads errors with throwing output getters without throwing', () => {
+    const error = new Error('plain message');
+    Object.defineProperty(error, 'stderr', {
+      get() { throw new Error('stderr getter exploded'); },
+    });
+    expect(() => redactGitText(error)).not.toThrow();
+    expect(redactGitText(error)).toContain('plain message');
+  });
 });

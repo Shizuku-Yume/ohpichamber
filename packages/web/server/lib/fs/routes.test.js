@@ -2677,6 +2677,7 @@ describe('fs stat directory error handling', () => {
         ...helpers.map((name) => fileURLToPath(new URL(`./${name}.ts`, import.meta.url))),
         fileURLToPath(new URL('../git/redaction.ts', import.meta.url)),
         fileURLToPath(new URL('../git/git-launch.ts', import.meta.url)),
+        fileURLToPath(new URL('../shared/error-fields.ts', import.meta.url)),
         fileURLToPath(new URL('../shared/object-guards.ts', import.meta.url)),
         fileURLToPath(new URL('../shared/kill-process-tree.ts', import.meta.url)),
         fileURLToPath(new URL('../shared/http-problem.ts', import.meta.url)),

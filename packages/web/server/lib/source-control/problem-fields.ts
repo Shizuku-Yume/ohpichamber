@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isString } from '../shared/guards.js';
 import type { JsonObject } from '@ohpichamber/agent-contract';
 import { problem, problemCodeForStatus } from '../shared/http-problem.js';
+import { redactSensitiveText } from './url-redaction.js';
 import type { Response } from '../shared/http-contracts.js';
 
 const optionalText = z.union([z.string(), z.undefined()]).catch(undefined);
@@ -87,7 +88,25 @@ export const problemTitle = (status: number): 'Host operation failed' | 'Host re
   status >= 500 ? 'Host operation failed' : 'Host request failed'
 );
 
-export const errorDetail = (message: string | undefined, fallback = ''): string => message || fallback || 'Source control request failed';
+export const errorDetail = (message: string | undefined, fallback = '', status?: number): string => {
+  if (status !== undefined && status >= 500) return fallback || 'Source control request failed';
+  return message || fallback || 'Source control request failed';
+};
+
+const causeLogText = (cause: unknown): string => {
+  try {
+    if (cause instanceof Error) return `${cause.name}: ${cause.message}`;
+    const fields = operationError(cause);
+    if (fields?.message) return fields.message;
+    return String(cause);
+  } catch {
+    return '(unprintable error)';
+  }
+};
+
+export const logFailureCause = (cause: unknown): void => {
+  console.error('Source control request failed:', redactSensitiveText(causeLogText(cause)));
+};
 
 export const reasonDetails = (reason: string | undefined, extras?: JsonObject): JsonObject => {
   const details: JsonObject = { ...(extras ?? {}) };
@@ -117,7 +136,8 @@ export const failureExtras = (extras: FailureExtras): JsonObject => {
 
 export const sendFailureProblem = (res: Response, cause: unknown, status: number, fallbackDetail: string, extras?: FailureExtras): Response => {
   const error = operationError(cause);
-  const detail = errorDetail(error?.message, fallbackDetail);
+  const detail = errorDetail(error?.message, fallbackDetail, status);
+  if (status >= 500) logFailureCause(cause);
   return problem(res, status, problemCodeForStatus(status), detail, {
     title: problemTitle(status),
     details: reasonDetails(error?.code, failureExtras(extras ?? {})),
@@ -126,11 +146,13 @@ export const sendFailureProblem = (res: Response, cause: unknown, status: number
 
 export const sendLockProblem = (res: Response, error: OperationError | undefined): Response => {
   const status = error?.status ?? 500;
-  return problem(res, status, problemCodeForStatus(status), errorDetail(error?.message, ''), {
+  if (status >= 500) logFailureCause(error);
+  return problem(res, status, problemCodeForStatus(status), errorDetail(error?.message, '', status), {
     title: problemTitle(status),
     details: reasonDetails(error?.code),
   });
 };
+
 
 const providerResponseBodySchema = z.looseObject({
   error: optionalText,
@@ -181,3 +203,42 @@ export const presentedErrorBody = (body: unknown): PresentedErrorBody | null => 
 };
 
 export const failureKindText = (kind: unknown): string | null => (isString(kind) && kind ? kind : null);
+
+export const sendProviderResponse = (res: Response, cause: unknown): Response | null => {
+  const response = operationError(cause)?.sourceControlResponse;
+  if (!response) return null;
+  const status = response.status !== undefined && response.status >= 400 && response.status <= 599 ? response.status : 500;
+  const body = providerResponseBody(response.body) ?? {};
+  if (status >= 500 && body.error) logFailureCause(cause);
+  return problem(res, status, problemCodeForStatus(status), errorDetail(body.error, '', status), {
+    title: problemTitle(status),
+    details: reasonDetails(body.code, failureExtras({ provider: body.provider, status: body.status })),
+  });
+};
+
+export const sendAuthStorageError = (res: Response, cause: unknown): Response | null => {
+  const answered = sendProviderResponse(res, cause);
+  if (answered) return answered;
+  const error = operationError(cause);
+  if (hasCodePrefix(error, 'SOURCE_CONTROL_LOCK_')) {
+    return sendLockProblem(res, error);
+  }
+  if (error?.code === 'INVALID_SOURCE_CONTROL_AUTH') {
+    if (error.message) logFailureCause(cause);
+    return problem(res, 500, 'OPERATION_FAILED', errorDetail(error.message, '', 500), {
+      title: 'Host operation failed',
+      details: reasonDetails(error.code),
+    });
+  }
+  return null;
+};
+
+export const sendSourceControlFailure = (res: Response, cause: unknown, fallbackStatus: number, fallbackDetail = ''): Response => {
+  const error = operationError(cause);
+  const status = error?.status ?? fallbackStatus;
+  if (status >= 500 && error?.message) logFailureCause(cause);
+  return problem(res, status, problemCodeForStatus(status), errorDetail(error?.message, fallbackDetail, status), {
+    title: problemTitle(status),
+    details: reasonDetails(error?.code, failureExtras({ current: error?.current })),
+  });
+};

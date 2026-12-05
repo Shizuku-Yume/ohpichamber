@@ -868,7 +868,7 @@ export const registerGuestRoutes = (app: Application, {
       });
     } catch (error) {
       console.error('Failed to serve guest asset:', error);
-      res.status(500).end();
+      operationFailedProblem(res, 'Failed to serve guest asset');
     }
   });
 

@@ -262,7 +262,10 @@ export const attachRealtimeProxy = ({ app, server, getDesktopRuntimeConfig, getU
     });
     upstream.on('close', (code, reason) => {
       if (client.readyState === WebSocket.OPEN || client.readyState === WebSocket.CONNECTING) {
-        client.close(code || 1000, reason);
+        const validCode = (code >= 1000 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006) || (code >= 3000 && code <= 4999);
+        const forwardCode = validCode ? code : 1000;
+        const forwardReason = validCode && reason && reason.length <= 123 ? reason : undefined;
+        client.close(forwardCode, forwardReason);
       }
     });
     upstream.on('error', () => {

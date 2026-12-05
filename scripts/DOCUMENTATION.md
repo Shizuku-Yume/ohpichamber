@@ -4,7 +4,7 @@
 
 The fork's OMP runtime probes live in `perf/` and use its isolated Host/Agent Service setup.
 
-`check-changed.mjs` runs pre-commit checks (`type-check`, `lint`, `dead-code`, the anti-slop ratchet, and an 800-line file-size limit) against the merge-base with `origin/main` (`--base` overrides the ref). Package scripts own the individual checks. The review workflow (`.github/workflows/oc-review.yml`) runs it in `--ratchet-only` mode against the pull request base after the lint job.
+`check-changed.mjs` runs pre-commit checks (`type-check`, `lint`, `dead-code`, the anti-slop ratchet, and an 800-line file-size limit) against the merge-base with `origin/main` (`--base` overrides the ref). Package scripts own the individual checks. The review workflow (`.github/workflows/oc-review.yml`) runs it in `--ratchet-only` mode after the lint job against the pull request's merge-base with its base branch: the frozen `refs/pull/N/merge` checkout advances with the base branch, so a plain base ref would flag the base's own later commits as reversed changes in files the PR never touched.
 
 Root `type-check` includes `tsc -p tsconfig.scripts.json`, which type-checks `scripts/**/*.ts` and the package sources they import. The read-only OpenCode checkout beside the repository only exists on maintainer machines, so its untyped resolver modules (`opencode/packages/ui/src/theme/resolve`, `theme/v2/resolve`) are declared in `scripts/opencode-resolver.d.ts` with the upstream return shape (string-valued token maps); at runtime bun resolves the real files and the declarations play no part. Root `lint` lints `scripts/` and `tools/` with the shared oxlint config after the workspace lint scripts.
 

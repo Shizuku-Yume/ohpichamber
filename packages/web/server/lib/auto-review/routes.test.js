@@ -51,7 +51,7 @@ describe('registerAutoReviewRoutes', () => {
     });
   });
 
-  it('answers a control failure without a status as a 500 problem with the failure sentence', async () => {
+  it('answers a control failure without a status as a 500 problem with the fixed route sentence', async () => {
     const app = express();
     app.use(express.json());
     const runtime = {
@@ -69,9 +69,10 @@ describe('registerAutoReviewRoutes', () => {
       title: 'Host operation failed',
       code: 'OPERATION_FAILED',
       status: 500,
-      detail: 'disk gone',
+      detail: 'Failed to load auto-reviews',
       retryable: true,
     });
+    expect(JSON.stringify(res.body)).not.toContain('disk gone');
   });
 
   it('answers a control failure without a message as a problem with the route fallback sentence', async () => {

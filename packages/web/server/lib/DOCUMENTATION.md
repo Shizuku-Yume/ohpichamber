@@ -47,8 +47,14 @@ belong to `../DOCUMENTATION.md`.
   `application/problem+json` in the shared Host problem shape
   (`shared/http-problem.ts`): `401 UNAUTHORIZED`, `403 FORBIDDEN`,
   `404 NOT_FOUND` for an unresolvable target, `502 OPERATION_FAILED` for an
-  upstream fetch failure. WebSocket upgrade refusals stay HTTP text rejects
-  because the upgrade handshake is not a JSON API response.
+  upstream fetch failure. The 502 `detail` is the fixed sentence
+  `The realtime proxy could not reach the runtime stream` — never the upstream
+  error message, which can embed the target URL and its credentials; the raw
+  upstream error reaches the server log redacted through `redactGitText`,
+  skipped for client-initiated disconnects whose abort is the expected end of
+  an SSE stream.
+  WebSocket upgrade refusals stay HTTP text rejects because the upgrade
+  handshake is not a JSON API response.
 
 ## Decisions
 

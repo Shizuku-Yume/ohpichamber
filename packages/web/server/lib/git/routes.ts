@@ -19,7 +19,8 @@ import { createGitRedactor, redactGitText } from './redaction.js';
 import { runAsUserAction } from '../environment/refresh-scope.js';
 import { isDiskPathRemoteUrl, redactRemoteUrl } from '../source-control/url-redaction.js';
 import { parsePublicGitIdentityProfile, toPublicGitIdentityProfile } from './identity-storage.js';
-import { WorktreeCreationError, createWorktreeCreation, hasClientContributorAuthority, worktreeCreationProblemDetail } from './worktree-creation.js';
+import { createWorktreeCreation } from './worktree-creation.js';
+import { registerGitWorktreeCreateRoutes } from './worktree-create-routes.js';
 import type { Application, NextFunction, Request, Response } from '../shared/http-contracts.js';
 import type { JsonObject as ContractJsonObject, JsonValue as ContractJsonValue } from '@ohpichamber/agent-contract';
 import type { registerSourceControlRoutes } from '../source-control/routes.js';
@@ -1387,68 +1388,8 @@ export function registerGitRoutes(app: Application, {
     }
   }));
 
-  const sendWorktreeCreationError = (res: Response, error: WorktreeCreationError, fallback: string, directory?: string) => {
-    const fields = errorFields(error);
-    const details: ContractJsonObject = {};
-    const code = isString(fields?.code) ? fields.code : '';
-    if (code) details.reason = code;
-    if (fields?.remoteName !== undefined && isJsonValue(fields.remoteName)) details.remoteName = fields.remoteName;
-    logRedacted(fallback, error, directory);
-    const detail = error.status >= 500 ? 'The worktree could not be created.' : worktreeCreationProblemDetail(code);
-    const problemCode = error.status >= 500 ? 'OPERATION_FAILED' : error.status === 409 ? 'CONFLICT' : error.status === 404 ? 'NOT_FOUND' : 'INVALID_REQUEST';
-    const title = error.status >= 500 ? 'Host operation failed' : 'Host request failed';
-    return problem(res, error.status, problemCode, detail, { title, details: Object.keys(details).length > 0 ? details : undefined });
-  };
-
-  app.post('/api/git/worktrees/validate', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    try {
-      if (hasClientContributorAuthority(req.body || {})) {
-        return problem(res, 400, 'INVALID_REQUEST', 'The contributor worktree request is invalid', { details: { reason: 'INVALID_CONTRIBUTOR_WORKTREE' } });
-      }
-      const input = await worktreeCreation.validationInput(query.directory, req.body || {});
-      const result = await lib.validateWorktreeCreate(query.directory, input, { bootstrapStore: worktreeBootstrapStore });
-      res.json(result);
-    } catch (error) {
-      if (error instanceof WorktreeCreationError) {
-        return sendWorktreeCreationError(res, error, 'The worktree creation request is invalid', query.directory);
-      }
-      failOperation(res, 'Failed to validate worktree creation', 'The worktree creation could not be validated.', error, query.directory);
-    }
-  });
-
-  app.post('/api/git/worktrees', userAction(async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    try {
-      res.json(await worktreeCreation.create(query.directory, req.body || {}));
-    } catch (error) {
-      if (error instanceof WorktreeCreationError) {
-        return sendWorktreeCreationError(res, error, 'The worktree could not be created', query.directory);
-      }
-      const status = statusOf(error);
-      if (status !== undefined && status < 500) {
-        logRedacted('Failed to create worktree', error, query.directory);
-        const fields = errorFields(error);
-        const details: ContractJsonObject = {};
-        if (isString(fields?.code)) details.reason = fields.code;
-        return problem(res, status, status === 409 ? 'CONFLICT' : status === 404 ? 'NOT_FOUND' : 'INVALID_REQUEST',
-          'The worktree could not be created.', { details: Object.keys(details).length > 0 ? details : undefined });
-      }
-      failOperation(res, 'Failed to create worktree', 'The worktree could not be created.', error, query.directory);
-    }
-  }));
-
-  app.post('/api/git/worktrees/preview', async (req, res) => {
-    const query = parseQuery(directoryQuerySchema, req, res);
-    if (!query) return;
-    try {
-      const preview = await lib.previewWorktreeCreate(query.directory, req.body || {});
-      res.json(preview);
-    } catch (error) {
-      failOperation(res, 'Failed to preview worktree', 'The worktree could not be previewed.', error, query.directory);
-    }
+  registerGitWorktreeCreateRoutes(app, {
+    worktreeCreation, lib, worktreeBootstrapStore, failOperation, logRedacted, userAction, errorFields, statusOf, isJsonValue,
   });
 
   app.get('/api/git/worktrees/bootstrap-status', async (req, res) => {

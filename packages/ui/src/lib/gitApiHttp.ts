@@ -11,6 +11,7 @@ import {
   HostGitStatusSchema,
   HostGitWorktreeBootstrapStatusSchema,
   HostGitWorktreeListSchema,
+  type HostGitWorktreeInfo,
 } from '@ohpichamber/agent-contract';
 import type {
   GitStatus,
@@ -27,7 +28,6 @@ import type {
   GitUnpushedBranchCounts,
   GitDeleteBranchPayload,
   GitRemoveRemotePayload,
-  GitWorktreeInfo,
   CreateGitWorktreePayload,
   GitWorktreeCreateResult,
   RemoveGitWorktreePayload,
@@ -493,7 +493,7 @@ type ProjectOverviewResponse = {
   directory: string;
   isGitRepository?: boolean;
   root?: string | null;
-  worktrees?: GitWorktreeInfo[] | null;
+  worktrees?: HostGitWorktreeInfo[] | null;
   errors?: string[];
   error?: string;
   code?: string;
@@ -1076,7 +1076,7 @@ export async function removeRemote(directory: string, payload: GitRemoveRemotePa
   return completeStatusMutation(directory, response);
 }
 
-export async function listGitWorktrees(directory: string): Promise<GitWorktreeInfo[]> {
+export async function listGitWorktrees(directory: string): Promise<HostGitWorktreeInfo[]> {
   const overview = await readProjectOverview(directory, 'worktrees');
   if (overview.worktrees == null) return [];
   return HostGitWorktreeListSchema.parse(overview.worktrees);

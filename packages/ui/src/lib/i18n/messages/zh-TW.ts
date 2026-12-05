@@ -1436,6 +1436,7 @@ export const dict: Record<I18nKey, string> = {
   "gitView.toast.rebaseAborted": "Rebase 已中止",
   "gitView.toast.rebaseConflictsDetected": "偵測到 Rebase 衝突",
   "gitView.toast.rebaseStepCompleted": "Rebase 步驟已完成",
+  "gitView.toast.rebaseParentRecordUnreadable": "Rebase 已繼續，但無法讀取父分支記錄，分支管理資訊可能不完整。",
   "gitView.toast.rebasedOntoBranch": "已將 {currentBranch} Rebase 到 {branch}",
   "gitView.toast.refreshRepositoryFailed": "重新整理儲存庫失敗",
   "gitView.toast.remoteNameRequired": "遠端名稱不能為空",

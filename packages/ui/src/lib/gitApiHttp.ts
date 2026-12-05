@@ -458,6 +458,13 @@ const invalidateGitStatusCache = (directory: string): void => {
   notifyGitStatusInvalidated(directory);
 };
 
+export class GitHostResponseContractError extends Error {
+  constructor(cause: z.ZodError) {
+    super('The host git response did not match the expected contract.', { cause });
+    this.name = 'GitHostResponseContractError';
+  }
+}
+
 const completeStatusMutation = async <Output>(
   directory: string,
   response: Response,
@@ -465,7 +472,11 @@ const completeStatusMutation = async <Output>(
 ): Promise<Output> => {
   const payload = await response.json();
   invalidateGitStatusCache(directory);
-  return schema.parse(payload);
+  try {
+    return schema.parse(payload);
+  } catch (error) {
+    throw error instanceof z.ZodError ? new GitHostResponseContractError(error) : error;
+  }
 };
 /** The commit exists; at least one requested extra did not apply. */
 export class GitCommitExtrasError extends Error {
@@ -1314,8 +1325,7 @@ export async function addChangeIdToHead(directory: string, expectedHead: string)
     body: JSON.stringify({ expectedHead }),
   });
   if (!response.ok) await throwHostError(response);
-  invalidateGitStatusCache(directory);
-  return HostGitChangeIdResultSchema.parse(await response.json());
+  return completeStatusMutation(directory, response, HostGitChangeIdResultSchema);
 }
 
 export async function getCommitFiles(
@@ -1551,7 +1561,7 @@ export async function abortMerge(directory: string): Promise<{ success: boolean 
   return completeStatusMutation(directory, response, HostGitSuccessResultSchema);
 }
 
-export async function continueRebase(directory: string): Promise<{ success: boolean; conflict: boolean; conflictFiles?: string[] }> {
+export async function continueRebase(directory: string): Promise<GitRebaseResult> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/rebase/continue`, directory), {
     method: 'POST',
   });
@@ -1559,7 +1569,7 @@ export async function continueRebase(directory: string): Promise<{ success: bool
   return completeStatusMutation(directory, response, HostGitSequencerResultSchema);
 }
 
-export async function continueMerge(directory: string): Promise<{ success: boolean; conflict: boolean; conflictFiles?: string[] }> {
+export async function continueMerge(directory: string): Promise<GitMergeResult> {
   const response = await runtimeFetch(buildUrl(`${API_BASE}/merge/continue`, directory), {
     method: 'POST',
   });

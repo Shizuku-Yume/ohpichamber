@@ -853,10 +853,10 @@ export interface GitAPI {
   getRemotes(directory: string): Promise<GitRemote[]>;
   rebase(directory: string, options: { onto: string }): Promise<GitRebaseResult>;
   abortRebase(directory: string): Promise<{ success: boolean }>;
-  continueRebase(directory: string): Promise<{ success: boolean; conflict: boolean; conflictFiles?: string[] }>;
+  continueRebase(directory: string): Promise<GitRebaseResult>;
   merge(directory: string, options: { branch: string }): Promise<GitMergeResult>;
   abortMerge(directory: string): Promise<{ success: boolean }>;
-  continueMerge(directory: string): Promise<{ success: boolean; conflict: boolean; conflictFiles?: string[] }>;
+  continueMerge(directory: string): Promise<GitMergeResult>;
   checkoutCommit(directory: string, hash: string): Promise<CheckoutCommitResponse>;
   cherryPick(directory: string, hash: string): Promise<CherryPickResponse>;
   revertCommit(directory: string, hash: string): Promise<RevertCommitResponse>;

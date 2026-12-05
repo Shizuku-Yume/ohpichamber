@@ -35,6 +35,7 @@ import {
   getCommitFiles,
   getGitLog,
   getGitStatus,
+  GitHostResponseContractError,
   GitCommitExtrasError,
   gitRemoteListSchema,
   gitFetch,
@@ -2497,6 +2498,23 @@ describe('mutation response contract validation', () => {
     test('conflictFiles without a conflicted result is rejected', async () => {
       installPayloadFetch({ success: false, conflict: false, conflictFiles: ['a.ts'] });
       await expect(continueMerge('/repo-seq')).rejects.toThrow();
+    });
+    test('continueRebase resolves a server-shaped payload carrying parentRecordUnreadable', async () => {
+      installPayloadFetch({ success: true, conflict: false, parentRecordUnreadable: true });
+      await expect(continueRebase('/repo-seq'))
+        .resolves.toEqual({ success: true, conflict: false, parentRecordUnreadable: true });
+    });
+    test('continueMerge resolves a server-shaped payload carrying parentRecordUnreadable', async () => {
+      installPayloadFetch({ success: true, conflict: false, parentRecordUnreadable: true });
+      await expect(continueMerge('/repo-seq'))
+        .resolves.toEqual({ success: true, conflict: false, parentRecordUnreadable: true });
+    });
+    test('a malformed mutation payload surfaces as a fixed contract error, not a raw ZodError', async () => {
+      installPayloadFetch({ success: true });
+      const failure = await continueRebase('/repo-seq').catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(GitHostResponseContractError);
+      expect((failure as Error).message).toBe('The host git response did not match the expected contract.');
+      expect((failure as Error).name).not.toBe('ZodError');
     });
   });
 

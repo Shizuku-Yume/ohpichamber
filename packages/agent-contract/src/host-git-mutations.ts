@@ -33,6 +33,7 @@ export const HostGitSequencerResultSchema = z.strictObject({
   success: z.boolean(),
   conflict: z.boolean(),
   conflictFiles: z.array(z.string()).max(65536).optional(),
+  parentRecordUnreadable: z.literal(true).optional(),
 }).superRefine((result, context) => {
   if (result.conflictFiles !== undefined && !result.conflict) {
     context.addIssue({ code: 'custom', message: 'Conflicted files require a conflicted sequencer result' });

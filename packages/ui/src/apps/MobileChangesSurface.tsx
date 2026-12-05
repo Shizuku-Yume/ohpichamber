@@ -1088,6 +1088,8 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
     if (result.conflict) {
      openConflictDialog(result.conflictFiles ?? [], 'rebase');
      toast.error(t('gitView.toast.rebaseConflictsDetected'));
+    } else if (result.parentRecordUnreadable) {
+     toast.warning(t('gitView.toast.rebaseParentRecordUnreadable'));
     } else {
      toast.success(t('gitView.toast.rebaseStepCompleted'));
     }

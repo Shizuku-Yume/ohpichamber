@@ -2845,6 +2845,7 @@ export const dict: Record<I18nKey, string> = {
   "gitView.toast.rebaseAborted": "Rebase przerwany",
   "gitView.toast.rebaseConflictsDetected": "Wykryto konflikty rebase",
   "gitView.toast.rebaseStepCompleted": "Krok rebase zakończony",
+  "gitView.toast.rebaseParentRecordUnreadable": "Rebase został kontynuowany, ale nie udało się odczytać rekordu gałęzi nadrzędnej — dane śledzenia gałęzi mogą być niekompletne.",
   "gitView.toast.rebasedOntoBranch": "Wykonano rebase {currentBranch} na {branch}",
   "gitView.toast.refreshRepositoryFailed": "Nie udało się odświeżyć repozytorium",
   "gitView.toast.remoteNameRequired": "Nazwa remote jest wymagana",

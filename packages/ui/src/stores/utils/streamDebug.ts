@@ -16,11 +16,17 @@ type StreamPerfCounter = {
     last: number;
 };
 
-type StreamPerfState = {
-    counters: Map<string, StreamPerfCounter>;
-    startedAt: number;
-    lastUpdatedAt: number;
-};
+declare global {
+    interface Window {
+        __ohpichamberStreamPerfState?: {
+            counters: Map<string, StreamPerfCounter>;
+            startedAt: number;
+            lastUpdatedAt: number;
+        };
+    }
+}
+
+type StreamPerfState = NonNullable<Window['__ohpichamberStreamPerfState']>;
 
 export type StreamPerfEntry = {
     metric: string;

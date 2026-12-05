@@ -1429,6 +1429,7 @@ export const dict: Record<I18nKey, string> = {
   "gitView.toast.rebaseAborted": "rebase 중단됨",
   "gitView.toast.rebaseConflictsDetected": "리베이스 충돌이 감지되었습니다",
   "gitView.toast.rebaseStepCompleted": "리베이스 단계 완료됨",
+  "gitView.toast.rebaseParentRecordUnreadable": "리베이스는 계속되었지만 상위 브랜치 기록을 읽을 수 없습니다. 브랜치 관리 정보가 불완전할 수 있습니다.",
   "gitView.toast.rebasedOntoBranch": "{currentBranch}을(를) {branch} 위로 리베이스했습니다",
   "gitView.toast.refreshRepositoryFailed": "레포지토리 새로고침 실패",
   "gitView.toast.remoteNameRequired": "리모트 이름은 필수입니다",

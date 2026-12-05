@@ -1426,6 +1426,7 @@ const part1 = {
   "gitView.toast.rebaseAborted": "Rebase aborted",
   "gitView.toast.rebaseConflictsDetected": "Rebase conflicts detected",
   "gitView.toast.rebaseStepCompleted": "Rebase step completed",
+  "gitView.toast.rebaseParentRecordUnreadable": "Rebase continued, but the branch parent record was unreadable — branch bookkeeping may be incomplete.",
   "gitView.toast.rebasedOntoBranch": "Rebased {currentBranch} onto {branch}",
   "gitView.toast.refreshRepositoryFailed": "Failed to refresh repository",
   "gitView.toast.remoteNameRequired": "Remote name is required",

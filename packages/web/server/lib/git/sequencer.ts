@@ -1,3 +1,5 @@
+import type { HostGitSequencerResult } from '@ohpichamber/agent-contract';
+
 import fs from 'fs';
 import path from 'path';
 
@@ -152,7 +154,7 @@ async function readRebaseParentRecord(stateDirectory: string): Promise<{ record:
   }
 }
 
-export async function continueRebase(directory: string) {
+export async function continueRebase(directory: string): Promise<HostGitSequencerResult> {
   return withGitRepositoryMutationQueue(directory, async () => {
     const { git, repoRoot } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
     const stateDirectory = await rebaseStateDirectory(git, repoRoot);

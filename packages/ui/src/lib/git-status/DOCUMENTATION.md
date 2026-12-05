@@ -11,6 +11,13 @@ through `runtimeFetch`, including relay.
 a bounded per-runtime/per-directory local-storage index, wire-validated reads
 (`HostGitBranchListSchema`), local-only writes, and seeding for the git store.
 
+`repository-cache.ts` owns the short-lived is-this-a-git-repository cache: a
+five-second per-runtime/per-directory answer with in-flight deduplication,
+seeded by project-overview batch reads in `api/git-worktrees.ts` and by status
+reads that report repository state, and dropped when Git status is invalidated.
+Because the seeding import lives in the cache owner's consumer, importing
+`api/git-worktrees.ts` alone is enough — no adapter module init wires it.
+
 ## Invariants
 
 - Reads admitted in the same event-loop turn share a request only within one runtime, isolated

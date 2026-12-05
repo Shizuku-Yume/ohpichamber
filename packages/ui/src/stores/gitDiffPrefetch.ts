@@ -44,7 +44,7 @@ export const abortAllInFlightDiffFetches = (): void => {
   diffFetchGenerationByDirectory.clear();
 };
 
-export type PrefetchedDiff = {
+type PrefetchedDiff = {
   original: string;
   modified: string;
   isBinary?: boolean;

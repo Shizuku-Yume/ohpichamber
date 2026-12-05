@@ -559,12 +559,14 @@ describe('worktreeManager list invalidation', () => {
     expect(sessionState.availableWorktreesByProject.has('/repo-linked')).toBe(false);
   });
 
-  test('treats legacy create responses without bootstrap state as fully ready', async () => {
+  test('treats a create response whose bootstrap already finished as fully ready', async () => {
     createdWorktreeResult = {
       head: '',
       name: 'legacy-feature',
       branch: 'legacy-feature',
       path: '/repo-legacy-feature',
+      directoryCreated: true,
+      bootstrapStatus: { status: 'ready', error: null, updatedAt: 1 },
     };
 
     const metadata = await createWorktree({ id: 'project-1', path: '/repo' }, {

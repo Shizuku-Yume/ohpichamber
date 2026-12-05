@@ -2,12 +2,14 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
+import { isStringLiteral } from "../shared/literal.ts";
+
 /**
  * Compliant cases allowed to keep a static description on SettingsCheckboxRow /
  * SettingsFieldRow (matching upstream release behavior or documented exceptions,
  * per PATTERNS.md description policy).
  */
-const ALLOWLIST_KEYS: Record<string, true> = {
+const ALLOWLIST_KEYS = {
   // Destructive threshold: lowering the limit drops prompt history, so explanation stays visible (ChatSettings.tsx).
   "settings.ohpichamber.visual.field.inputHistoryLimitDescription": true,
   // Orientation hint: explains display mode differences across window environments (OhPiChamberVisualSettings.tsx).
@@ -47,7 +49,7 @@ export const noStaticRowDescriptionRule = defineRule({
         if (!descAttr || !descAttr.value) return;
 
         // Check if value is static prose: string literal or static t(...) call
-        if (descAttr.value.type === "Literal" && typeof descAttr.value.value === "string") {
+        if (isStringLiteral(descAttr.value)) {
           context.report({
             node: descAttr,
             messageId: "staticDescription",
@@ -64,12 +66,7 @@ export const noStaticRowDescriptionRule = defineRule({
             expr.callee.name === "t"
           ) {
             const firstArg = expr.arguments[0];
-            if (
-              firstArg &&
-              firstArg.type === "Literal" &&
-              typeof firstArg.value === "string" &&
-              ALLOWLIST_KEYS[firstArg.value]
-            ) {
+            if (firstArg && isStringLiteral(firstArg) && Object.hasOwn(ALLOWLIST_KEYS, firstArg.value)) {
               return;
             }
             context.report({

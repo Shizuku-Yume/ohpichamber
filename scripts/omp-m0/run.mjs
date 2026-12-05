@@ -7,7 +7,7 @@ import { finishEnvelope, ProbeError, probeResult, safeError, serializeEnvelope }
 import { captureProcessGroup, cleanupProcessGroup, enableWorkerSubreaper, restoreWorkerSubreaper } from './process-group.mjs';
 
 const directory = dirname(fileURLToPath(import.meta.url));
-const run = { sourceRevision: null, packageVersion: null, bunVersion: Bun.version, platform: `${process.platform}-${process.arch}`, startedAt: new Date().toISOString(), command: 'bun run scripts/omp-m0/run.mjs --suite lifecycle --fixture --output <report>', fixture: true };
+const run = { bunVersion: Bun.version, platform: `${process.platform}-${process.arch}`, startedAt: new Date().toISOString(), command: 'bun run scripts/omp-m0/run.mjs --suite lifecycle --fixture --output <report>', fixture: true };
 let sandbox;
 let child;
 let workerGroup;

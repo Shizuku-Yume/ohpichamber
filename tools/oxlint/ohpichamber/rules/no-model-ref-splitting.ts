@@ -2,6 +2,8 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
+import { isStringLiteral } from "../shared/literal.ts";
+
 // A model reference has one owned grammar: `@ohpichamber/agent-contract`'s
 // `modelSelector.ts` (`parseModelSelector`/`formatModelSelector`). Splitting a
 // selector ad hoc loses the `:thinkingLevel` (and `#variant`, `@upstream`)
@@ -19,7 +21,7 @@ function isTestFile(filename: string): boolean {
 const MODEL_OPERAND =
   /^(?:model|modelId|modelID|modelRef|modelName|modelKey|modelString|modelSelector|modelPart|modelRole(?:s)?|roleSelector|roleOverride|roleValue|selector|provider|providerId|providerID|settingsDefaultModel|defaultModel|answeringModelKey|commitModel(?:Id)?|parsedModel(?:Id)?|selectedModel(?:Id)?|nextModel|nextProvider)$/i;
 
-const SPLIT_TARGETS: Readonly<Record<string, true>> = {
+const SPLIT_TARGETS = {
   split: true,
   indexOf: true,
   lastIndexOf: true,
@@ -48,7 +50,7 @@ function calleeObjectName(callee: ESTree.Node): string | undefined {
 /** Literal text of a call argument, when it is a string literal or a `/regex/`. */
 function literalOtherwiseSeparator(argument: ESTree.Node | undefined): string | undefined {
   if (argument === undefined) return undefined;
-  if (argument.type === "Literal" && typeof argument.value === "string") return argument.value;
+  if (isStringLiteral(argument)) return argument.value;
   if (argument.type === "Literal" && "regex" in argument && argument.regex) {
     return argument.regex.pattern;
   }
@@ -107,7 +109,7 @@ export const noModelRefSplittingRule = defineRule({
     return {
       CallExpression(node) {
         const member = calleeMemberName(node.callee);
-        if (member === undefined || SPLIT_TARGETS[member] !== true) return;
+        if (member === undefined || !Object.hasOwn(SPLIT_TARGETS, member)) return;
         const operand = calleeObjectName(node.callee);
         if (!isModelOperand(operand)) return;
         const separator = literalOtherwiseSeparator(node.arguments[0]);

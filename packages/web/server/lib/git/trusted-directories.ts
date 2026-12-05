@@ -4,7 +4,6 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import os from 'node:os';
-import { killProcessTree } from '../shared/kill-process-tree.js';
 import type { ChildProcess } from 'node:child_process';
 import type { TrustedDirectoriesOptions } from './network-execution-contracts.js';
 
@@ -86,15 +85,3 @@ export const createTrustedDirectoriesConfig = ({
   };
 };
 
-export const terminateProcessTree = (child: ChildProcess, { platform, spawnImpl, escalationMs }: {
-  platform: NodeJS.Platform; spawnImpl: typeof spawn; escalationMs: number;
-}) => {
-  void killProcessTree(child, {
-    platform,
-    spawnProcess: spawnImpl,
-    escalationMs,
-    skipIfExited: true,
-    unref: true,
-    bareTaskkill: true,
-  });
-};

@@ -79,11 +79,10 @@ checks, and safety ticks.
 - `stopActiveCommands()` from `exec-command.ts`: closes command admission, kills
   active commands, and resolves once kills finish (called during graceful
   shutdown).
-- `killCommandTree(child, spawn, options)` from `exec-command.ts`: signals the
-  POSIX process group or runs Windows `taskkill /T /F` with shell fallback
-  (`platform`, `kill`, and `systemRoot` are injectable for tests) by delegating
-  to `killProcessTree` in `../shared/kill-process-tree.js`, which owns the
-  mechanism for every server call site.
+- Timed-out or shutdown commands are killed through `killProcessTree` in
+  `../shared/kill-process-tree.js` (POSIX process group or Windows
+  `taskkill /T /F` with shell fallback), which owns the mechanism for every
+  server call site.
 - `registerFsRoutes(app, dependencies)` from `routes.ts`:
   - `GET /api/fs/home`
   - `POST /api/fs/mkdir` — creates directories recursively. Authorizes targets

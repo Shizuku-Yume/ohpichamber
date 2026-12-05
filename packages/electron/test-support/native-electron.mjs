@@ -1,6 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { registerHooks } from 'node:module';
 
+/**
+ * @param {object} options
+ * @param {string} options.directory
+ * @param {Record<string, unknown>} [options.app]
+ * @param {typeof globalThis.fetch} [options.fetch]
+ * @param {(window: object, url: string) => void} [options.onNavigate]
+ */
 export function installNativeElectron({ directory, app: appOverrides = {}, fetch, onNavigate = () => {} }) {
   const windows = [];
   const handlers = new Map();
@@ -26,6 +33,10 @@ export function installNativeElectron({ directory, app: appOverrides = {}, fetch
       super();
       this.id = windows.length + 1;
       this.options = options;
+      /** @type {boolean | undefined} */
+      this.destroyed = undefined;
+      /** @type {string | undefined} */
+      this.url = undefined;
       this.webContents = Object.assign(new EventEmitter(), {
         id: this.id, session: nativeSession, getURL: () => this.url || '',
         isDestroyed: () => this.isDestroyed(),

@@ -9,7 +9,7 @@ import { problem } from '../shared/http-problem.js';
 import { asControlError } from '../ohpichamber-control/error.js';
 import type { Query, QueryValue, Request, Response as HttpResponse, Application, Router } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
-import { createOhPiChamberSessionService } from './canonical-session-service.js';
+import { createCanonicalSessionService } from './canonical-session-service.js';
 import type { OhPiChamberSessionService } from './canonical-session-service.js';
 import type { OhPiChamberSessionServiceDependencies } from './session-service-types.js';
 
@@ -103,7 +103,7 @@ export const registerOhPiChamberSessionRoutes = (
   dependencies: OhPiChamberSessionRoutesDependencies,
 ): void => {
   if (!dependencies.isRequestOriginAllowed) throw new Error('Session routes require isRequestOriginAllowed');
-  const service = dependencies.sessionService ?? createOhPiChamberSessionService(dependencies);
+  const service = dependencies.sessionService ?? createCanonicalSessionService(dependencies);
 
   app.post<JsonValue>('/api/ohpichamber/sessions', express.json({ limit: '1mb' }), async (req, res) => {
     try {

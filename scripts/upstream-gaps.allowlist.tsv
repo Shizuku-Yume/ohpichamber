@@ -382,23 +382,7 @@ route-deps	createScheduledTasksRuntime.sessionKnowledgeRuntime	## 2026-11-10 - M
 route-deps	createScheduledTasksRuntime.persistSessionGoal	## 2026-10-25 - Use OMP goal mode as the only goal loop	Retired OpenCode runtime dependency or internal function
 route-deps	createScheduledTaskService.resolvePrimaryWorktreeRoot	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
 route-deps	createScheduledTaskService.readModelCatalog	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.onSessionArchived	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.chatsScope	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.readSettingsFromDiskMigrated	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.sanitizeProjects	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.validateDirectoryPath	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.buildOpenCodeUrl	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.getOpenCodeAuthHeaders	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.waitForOpenCodeReady	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.emitSessionCreatedEvent	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.sessionKnowledgeRuntime	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.worktreeBootstrapStore	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.hydrateWorktreeCheckout	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.createChangeRequestWorktree	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.dataDir	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.resolveAutoSelection	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.isAutoReady	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
-route-deps	createOhPiChamberSessionService.readProjectSetup	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
+runtime-constructor	createOhPiChamberSessionService	OMP packages/web/server/lib/ohpichamber-sessions/canonical-session-service.ts	The upstream wrapper only forwarded to the canonical factory; the fork calls createCanonicalSessionService directly at both upstream call sites (quality-sweep-1205 task 18 removed the indirection).
 route-deps	createSessionLinker.trackers	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function
 route-deps	createGracefulShutdownRuntime.openCodeWatcherRuntime	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	OpenCode runtime dependency retired with the OpenCode runtime.
 route-deps	createGracefulShutdownRuntime.sessionGoalRuntime	## 2026-10-25 - Use OMP goal mode as the only goal loop	Retired OpenCode runtime dependency or internal function

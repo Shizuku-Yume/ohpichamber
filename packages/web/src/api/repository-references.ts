@@ -12,6 +12,7 @@ import type { ChangeRequestReviewStateResult } from '@ohpichamber/ui/lib/source-
 import type { RepositoryReferenceReview } from '@ohpichamber/ui/lib/source-control/reviewSummary';
 import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import { z } from 'zod';
+import { HostProblemDetailsSchema } from '@ohpichamber/agent-contract';
 import { providerPath } from './source-control-providers';
 import { parseSourceReferenceLinks } from './source-reference-link';
 
@@ -235,7 +236,7 @@ const pullStatusesResultSchema = z.discriminatedUnion('connected', [
   }),
 ]);
 
-const errorSchema = z.object({ error: z.string() });
+
 
 const readContextQuery = (context: SourceControlReadContext): URLSearchParams => {
   const query = new URLSearchParams({
@@ -258,8 +259,8 @@ const readPayload = async <TSchema extends z.ZodType>(
 ): Promise<z.output<TSchema>> => {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const failure = errorSchema.safeParse(payload);
-    throw new Error((failure.success && failure.data.error) || response.statusText || fallback);
+    const failure = HostProblemDetailsSchema.safeParse(payload);
+    throw new Error((failure.success && failure.data.detail) || response.statusText || fallback);
   }
   return schema.parse(payload);
 };

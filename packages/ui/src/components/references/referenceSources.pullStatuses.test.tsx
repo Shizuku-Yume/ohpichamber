@@ -41,13 +41,13 @@ test('a list that mounts while its statuses are already on the way shows them wh
     switch (url.pathname) {
       case '/api/git/check': return Response.json({ isGitRepository: true });
       case '/api/git/status': return Response.json({
-        current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true,
+        current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, unborn: false, aheadBase: null,
       });
       case '/api/git/projects': return Response.json({
         projects: [{
           directory: '/repo',
           isGitRepository: true,
-          status: { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true },
+          status: { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, unborn: false, aheadBase: null },
         }],
       });
       case '/api/source-control/binding': return Response.json({

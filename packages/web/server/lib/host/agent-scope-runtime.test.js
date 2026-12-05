@@ -9,7 +9,7 @@ import { createHostSessionState } from './session-state.js';
 import { createHostAgentScopeRuntime, probeRepositoryPrimaryRoot, resolveDefaultAgentDirectory } from './agent-scope-runtime.js';
 import { createSettingsNormalizationRuntime } from '../settings/settings-normalization-runtime.js';
 import { createProjectDirectoryRuntime } from '../projects/project-directory-runtime.js';
-import { getWorktrees } from '../git/service.js';
+import { getWorktrees } from '../git/worktree-observation.js';
 import { registerCanonicalHostRoutes } from './canonical-routes.js';
 import { registerWalkthroughRoutes } from '../walkthrough/routes.js';
 import { SessionReferences } from '../../../../agent-service/src/sessions/references.ts';
@@ -21,7 +21,7 @@ const normalization = createSettingsNormalizationRuntime({
     of: (value) => {
       try { return fs.realpathSync(value); } catch { return value; }
     },
-    refresh: async () => {},
+    refresh: async () => { },
   },
 });
 const fixture = async ({ managedChats = false } = {}) => {
@@ -367,7 +367,6 @@ describe('configured Host scope authority', () => {
     await references.close();
     const reopened = new SessionReferences(serviceState);
     await reopened.initialize();
-    const persistedChild = reopened.listSubagents(root.sessionId)[0];
 
     const history = { sessionId: child.sessionId, branch: { branchId: 'branch-1', branchVersion: '1', leafMessageId: 'message-1' }, turns: [], messages: [], nextCursor: null };
     const service = {
@@ -641,7 +640,7 @@ describe('nested checkout inventory', () => {
   });
 
   it('does not enumerate a checkout of a clone outside the project or enumerate anything when no nested repository exists', async () => {
-    const { root, projectDirectory, runtime } = await fixture();
+    const { root, runtime } = await fixture();
     const before = await runtime.listWorkspaces();
     expect(before.errors).toEqual({});
     const externalRepo = path.join(root, 'external');
@@ -671,10 +670,7 @@ describe('nested checkout inventory', () => {
   });
 
   it('records a keyed error when a nested repository worktree listing fails instead of falling silent', async () => {
-    const { root, projectDirectory, agentDirectory, owner, settingsFile, saveProjects } = await fixture();
-    const normalizationRuntime = createSettingsNormalizationRuntime({
-      os, path, processLike: process, realpathSync: fs.realpathSync, readdirSync: fs.readdirSync,
-    });
+    const { projectDirectory, agentDirectory, owner, settingsFile } = await fixture();
     const nestedRepo = path.join(projectDirectory, 'vendor', 'lib');
     fs.mkdirSync(nestedRepo, { recursive: true });
     execFileSync('git', ['init', '-q', nestedRepo]);

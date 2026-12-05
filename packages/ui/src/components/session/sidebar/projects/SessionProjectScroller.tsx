@@ -58,11 +58,11 @@ import { countArchiveAllOutcome, selectArchiveAllSessionIds, withArchiveAllSubtr
 import { collectSessionSubtreeIds } from '../sessions/sessionSubtreeActions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { isSessionPinned } from '@/stores/useSessionPinnedStore';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
-import { isSessionBusyNow } from '@/sync/session-actions';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { isSessionBusyNow } from '@/sync/session-action-deps';
+import { archiveSessions } from '@/sync/session-archive';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 import { useOpenProjectOnBoard } from '@/components/sourceBoard/openTrackerItem';
 import { useProjectsInSidebarOrder } from '../list/useProjectsInSidebarOrder';
@@ -199,7 +199,7 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
   const archiveAllConfirm = useConfirmDialog();
   const { confirm: confirmArchiveAll } = archiveAllConfirm;
   const requestArchiveAll = React.useCallback(async (projectLabel: string, groups: SessionGroup[]) => {
-    const pinnedIds = useSessionPinnedStore.getState().ids;
+    const pinnedIds = readPinnedSessionIds();
     const targets = withArchiveAllSubtrees(
       selectArchiveAllSessionIds(groups, (session) =>
         isSessionPinned(pinnedIds, resolveGlobalSessionDirectory(session), session.sessionId)
@@ -220,7 +220,7 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
       action: t('sessions.sidebar.bulkActions.archive'),
     });
     if (!confirmed) return;
-    const { failedIds } = await useSessionUIStore.getState().archiveSessions(
+    const { failedIds } = await archiveSessions(
       targets.flatMap(({ id, descendantIds }) => [id, ...descendantIds]),
     );
     const outcome = countArchiveAllOutcome(targets, failedIds);

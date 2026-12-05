@@ -38,8 +38,10 @@ describe('dispatch-results canonical consumer', () => {
       send,
       ...overrides,
     };
-    const create = () => createDispatchResultsRuntime({ sessionService, resolveSessionScope: async () => scope,
-      dataDir, quietMs: 1, retryDelayMs: () => 60_000, now: () => 1000 });
+    const create = () => createDispatchResultsRuntime({
+      sessionService, resolveSessionScope: async () => scope,
+      dataDir, quietMs: 1, retryDelayMs: () => 60_000, now: () => 1000
+    });
     return { runtime: create(), create, dataDir, send, sessionService };
   };
 
@@ -142,5 +144,37 @@ describe('dispatch-results canonical consumer', () => {
     await fs.mkdir(path.join(dataDir, 'dispatch-results.json'));
     await expect(runtime.register({ parentSessionId: 'ses_parent', sessionId: 'ses_child', dispatchedAt: 10 })).rejects.toThrow();
     expect(runtime.pending()).toEqual([]);
+  });
+
+  it('logs when clearing a deleted parent\'s entries does not persist, and the entry survives on disk for a restart', async () => {
+    const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dispatch-results-'));
+    const warnings = [];
+    const errors = [];
+    const realWarn = console.warn;
+    console.warn = (...args) => { warnings.push(args.map((part) => String(part)).join(' ')); };
+    const onUnhandled = (reason) => { errors.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const runtime = createDispatchResultsRuntime({ sessionService: service, resolveSessionScope: async () => scope, dataDir, now: () => 1000 });
+      await runtime.register({ parentSessionId: 'ses_parent', sessionId: 'ses_child', dispatchedAt: 10 });
+      await runtime.flush();
+      expect(runtime.pending()).toHaveLength(1);
+
+      const renameSpy = vi.spyOn(fs, 'rename').mockRejectedValue(Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }));
+      runtime.processCanonicalEvent({ type: 'session.deleted', sessionId: 'ses_parent', deletedSessionIds: ['ses_parent'] });
+      await vi.waitFor(() => expect(warnings.some((line) => line.includes('the removal of a deleted session\'s entries did not persist'))).toBe(true));
+      renameSpy.mockRestore();
+      await runtime.flush();
+      expect(errors).toEqual([]);
+      runtime.stop();
+
+      // The in-memory clearing never reached the disk: a restart still sees the entry, so it was never reported durable.
+      const onDisk = JSON.parse(await fs.readFile(path.join(dataDir, 'dispatch-results.json'), 'utf8'));
+      expect(onDisk.entries).toHaveLength(1);
+    } finally {
+      console.warn = realWarn;
+      process.removeListener('unhandledRejection', onUnhandled);
+      await fs.rm(dataDir, { recursive: true, force: true });
+    }
   });
 });

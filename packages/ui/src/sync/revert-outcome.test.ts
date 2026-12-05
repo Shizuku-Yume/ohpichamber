@@ -8,11 +8,11 @@ import { useConfigStore } from "@/stores/useConfigStore"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { ChildStoreManager } from "./child-store"
 import { revertAndReportFiles } from "./revert-outcome"
-import { setActionRefs } from "./session-actions"
+import { handleSlashUndo, handleSlashRedo } from "./session-lifecycle"
 import { setImperativeSessionMessageLoader } from "./session-message-loader"
 import { nativeMessage, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { useSessionUIStore } from "./session-ui-store"
-import { setSyncRefs } from "./sync-refs"
+import { createSyncActionDeps, installSyncActionDepsForTests } from "./sync-runtime-registry"
 
 const originalRuntime = getRuntimeKey()
 const originalBase = getRuntimeApiBaseUrl()
@@ -21,6 +21,7 @@ const originalConfig = useConfigStore.getState()
 const originalGlobal = useGlobalSessionsStore.getState()
 const directory = "/native/revert-outcome"
 let manager: ChildStoreManager
+let releaseActionDeps: (() => void) | null
 
 function session(sessionId = "session-a"): Session {
   return { ...nativeSnapshot(sessionId, []).session, title: "Revert test", metadata: {}, metadataRevision: "1", archiveRevision: "0" }
@@ -43,13 +44,16 @@ beforeEach(() => {
   useGlobalSessionsStore.setState({ hasLoaded: true })
   useConfigStore.setState({ isConnected: true, hasEverConnected: true })
   manager = new ChildStoreManager()
-  setActionRefs(manager, () => directory)
-  setSyncRefs(manager, directory)
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => directory })
+  deps.defaultDirectory = directory
+  releaseActionDeps = installSyncActionDepsForTests(deps)
   setImperativeSessionMessageLoader(null)
 })
 
 afterEach(() => {
   setImperativeSessionMessageLoader(null)
+  releaseActionDeps?.()
+  releaseActionDeps = null
   manager.disposeAll()
   mock.restore()
   resetWorkspaceDirectories()
@@ -101,11 +105,11 @@ describe("revertAndReportFiles", () => {
     const warn = spyOn(toast, "warning").mockImplementation(() => "toast-warn")
     const success = spyOn(toast, "success").mockImplementation(() => "toast-ok")
 
-    await useSessionUIStore.getState().handleSlashUndo("session-a")
+    await handleSlashUndo("session-a")
     expect(warn).toHaveBeenCalledWith("Chat reverted. Files weren't changed.")
     expect(success).not.toHaveBeenCalled()
 
-    await useSessionUIStore.getState().handleSlashRedo("session-a")
+    await handleSlashRedo("session-a")
     expect(success).toHaveBeenCalledWith("Redone")
   })
 

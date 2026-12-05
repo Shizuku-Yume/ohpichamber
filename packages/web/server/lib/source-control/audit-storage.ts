@@ -1,5 +1,4 @@
-import { hasSourceControlErrorCode, isSourceControlInteger, isSourceControlString as isString } from './input-guards.js';
-import { isPlainObject } from '../shared/guards.js';
+import { hasNumericCode, isPlainObject, isSafeInteger, isTagString } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +8,7 @@ import { SOURCE_CONTROL_MUTATION_KINDS } from './mutation-storage.js';
 export interface AuditRuntime {
   id: string;
   platform: string;
-  label?: string;
+  label?: string | undefined;
 }
 
 type SingleTransportReference = { kind: 'anonymous' } | { kind: 'managed'; credentialId: string }
@@ -112,7 +111,7 @@ export const providerTargetKind = (operation: string) => {
 };
 const isKnownOperation = (operation: string) => PROVIDER_OPERATIONS.has(operation) || GIT_OPERATIONS.has(operation);
 const isUnknownOperation = (value: AuditTarget, allowUnknownVocabulary: boolean) => allowUnknownVocabulary
-  && isString(value.operation) && !isKnownOperation(value.operation);
+  && isTagString(value.operation) && !isKnownOperation(value.operation);
 const RESULT_STEPS = new Set([
   'validated', 'authenticated', 'transferred', 'updated-local-repository', 'checked-out', 'cleaned-up',
   'fetch:succeeded', 'fetch:skipped', 'fetch:conflicted', 'fetch:failed', 'fetch:cancelled',
@@ -127,16 +126,16 @@ const hasExactKeys = (value: AuditValue, required: string[], optional: string[] 
   return required.every((key) => keys.includes(key))
     && keys.every((key) => required.includes(key) || optional.includes(key));
 };
-const isTimestamp = (value: unknown): value is number => isSourceControlInteger(value) && value >= 0;
+const isTimestamp = (value: unknown): value is number => isSafeInteger(value) && value >= 0;
 const isPositiveInteger = (value: number) => Number.isSafeInteger(value) && value > 0;
-const isBoundedText = (value: unknown, max = 512): value is string => isString(value)
+const isBoundedText = (value: unknown, max = 512): value is string => isTagString(value)
   && value.length > 0 && value.length <= max && value.trim() === value
   && !/[\0\r\n]/.test(value);
 const isSafeText = (value: unknown, max = 512): value is string => isBoundedText(value, max)
   && !/[a-z][a-z0-9+.-]*:\/\//i.test(value);
 const isOpaqueReference = (value: unknown, max = 1024): value is string => isBoundedText(value, max)
   && /^[A-Za-z0-9._:-]+$/.test(value);
-const isFingerprint = (value: unknown): value is string => isString(value) && /^[A-Za-z0-9_-]{43}$/.test(value);
+const isFingerprint = (value: unknown): value is string => isTagString(value) && /^[A-Za-z0-9_-]{43}$/.test(value);
 const isNullableText = (value: string | null) => value === null || isSafeText(value);
 const isNullableAccountId = (value: string | null) => value === null || isBoundedText(value);
 const isVocabularyName = (value: unknown, max: number): value is string => isBoundedText(value, max) && /^[a-z][a-z0-9:-]*$/.test(value);
@@ -333,7 +332,7 @@ export function createSourceControlAuditStore({
     try {
       return parseState(JSON.parse(await fsImpl.readFile(filePath, 'utf8')), reportForeignRecords);
     } catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'ENOENT') return emptyState();
+      if (hasNumericCode(error) && error.code === 'ENOENT') return emptyState();
       throw error;
     }
   };

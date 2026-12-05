@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import type { Session } from '@ohpichamber/agent-contract';
 import { useLiveSessionsExcluding } from '@/sync/sync-context';
 import {
@@ -7,8 +8,8 @@ import {
   useSessionOrderingStore,
 } from '@/sync/session-ordering';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { usePinnedSessionIds } from '@/stores/useSessionPinnedStore';
+
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { normalizePath } from '../utils';
 import { isChatDirectoryPath } from '@/lib/chatDirectories';
@@ -333,7 +334,7 @@ export const useSessionProjectCollection = ({
   projectSortOrder,
 }: UseSessionProjectCollectionArgs): UseSessionProjectCollectionResult => {
   const readsActivityTime = useSidebarReadsActivityTime(searchActive, projectSortOrder);
-  const nestedSessionOwners = useSessionUIStore((state) => state.nestedSessionOwners);
+  const nestedSessionOwners = useSessionWorktreeStore((state) => state.nestedSessionOwners);
   const globalActiveSessions = useStructurallyStableSessions(useGlobalSessionsStore((state) => state.activeSessions), readsActivityTime);
   const globalStructure = useStableHierarchy(useGlobalSessionsStore((state) => state.structure));
   const rawArchivedSessions = useGlobalSessionsStore((state) => state.archivedSessions);
@@ -344,7 +345,7 @@ export const useSessionProjectCollection = ({
     ));
   }, [knownDirectories, rawArchivedSessions]);
   const hasAuthoritativeGlobalSessions = useGlobalSessionsStore((state) => state.status === 'ready');
-  const pinnedSessionIds = useSessionPinnedStore((state) => state.ids);
+  const pinnedSessionIds = usePinnedSessionIds();
   const sessionOrderRanks = useSessionOrderingStore(React.useCallback(
     (state) => isVisible ? state.rankById : EMPTY_SESSION_ORDER_RANKS,
     [isVisible],

@@ -3,7 +3,8 @@ import type { Session } from '@ohpichamber/agent-contract';
 
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { getRememberedSessionDirectory, useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionUIStore } from '@/sync/session-ui-store';
+import { getRememberedSessionDirectory } from '@/sync/session-selection';
 
 import { openSessionFromRoute } from './openSessionFromRoute';
 

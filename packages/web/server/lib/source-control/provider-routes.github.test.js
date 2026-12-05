@@ -256,7 +256,7 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
     const fetch = serveGitHub({ failPulls: [2] });
     vi.spyOn(console, 'error').mockImplementation(() => { });
     const result = await search().expect(503);
-    expect(result.body).toEqual({ error: 'GitHub enrichment unavailable' });
+    expect(result.body).toMatchObject({ detail: 'GitHub enrichment unavailable' });
     expect(result.body).not.toHaveProperty('items');
     expect(fetch.mock.calls.some(([url]) => String(url).endsWith('/pulls/1'))).toBe(true);
   });
@@ -265,13 +265,13 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
     serveGitHub({ failPulls: [1, 2] });
     vi.spyOn(console, 'error').mockImplementation(() => { });
     const result = await search().expect(503);
-    expect(result.body).toEqual({ error: 'GitHub enrichment unavailable' });
+    expect(result.body).toMatchObject({ detail: 'GitHub enrichment unavailable' });
   });
 
   it('propagates a failed network request without returning a partial page', async () => {
     serveGitHub({ failPulls: [2], networkFailure: true });
     vi.spyOn(console, 'error').mockImplementation(() => { });
-    expect((await search().expect(500)).body).toEqual({ error: 'Network unavailable' });
+    expect((await search().expect(500)).body).toMatchObject({ detail: 'Network unavailable' });
   });
 
   it('still returns a genuinely empty search and propagates search-level errors', async () => {
@@ -279,7 +279,7 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
     expect((await search().expect(200)).body.items).toEqual([]);
     serveGitHub({ failSearch: true });
     vi.spyOn(console, 'error').mockImplementation(() => { });
-    expect((await search().expect(503)).body.error).toBe('GitHub search unavailable');
+    expect((await search().expect(503)).body.detail).toBe('GitHub search unavailable');
   });
 
   it('narrows a pull list without text by search qualifiers, since its REST list takes no label filter', async () => {
@@ -487,7 +487,7 @@ describe('GET /api/source-control/github/pulls/list free-text search', () => {
     vi.stubGlobal('fetch', fetch);
     const result = await request(app).get('/api/source-control/github/pulls/list')
       .query({ ...readContext(repository), query: 'fix' }).expect(500);
-    expect(result.body.error).toBe('GitHub returned pull request outside the bound repository network');
+    expect(result.body.detail).toBe('GitHub returned pull request outside the bound repository network');
   });
 
   it('keeps the search page hasMore arithmetic, also on a later page', async () => {
@@ -808,7 +808,7 @@ describe('GET /api/source-control/github/references', () => {
     // A mixed-host request groups by host: the untrusted host's group drops (no
     // credential exists for it) while the github.com group still answers in
     // full — one failed group never erases another.
-    const ghe = serveGitHub(() => response({
+    serveGitHub(() => response({
       data: {
         a0: {
           pullRequest: {
@@ -984,7 +984,7 @@ describe('GitHub Enterprise references on a trusted enterprise checkout', () => 
     const res = await request(app).get('/api/source-control/github/references/status')
       .query({ ...readContext(project), pulls: 'someone/else#5@github.example.com' })
       .expect(400);
-    expect(res.body).toEqual({ error: 'Repository is not part of this project' });
+    expect(res.body).toMatchObject({ detail: 'Repository is not part of this project' });
 
     // The rejected ref's group never reaches the summaries.
     expect(fetch.mock.calls.some(([url]) => String(url).includes('/graphql'))).toBe(false);
@@ -1300,7 +1300,7 @@ describe('POST /api/source-control/github/auth/cli toggles a GitHub Enterprise i
       .expect(200)
       .expect((res) => expect(res.body).toEqual({ available: false, disabled: true }));
 
-    const { isGhCliDisabledForHost, isGhCliDisabled, setGhCliDisabled } = await import('../github/auth.js');
+    const { isGhCliDisabledForHost, setGhCliDisabled } = await import('../github/auth.js');
     expect(await isGhCliDisabledForHost('github.example.com')).toBe(true);
     setGhCliDisabled(false);
     expect(await isGhCliDisabledForHost('github.com')).toBe(false);
@@ -1499,7 +1499,7 @@ describe('POST /api/source-control/github/auth/token (GitHub Enterprise PAT)', (
       .send({ token: 'personal-token' })
       .expect(400);
 
-    expect(res.body).toEqual({ error: 'Personal access tokens are only accepted for a GitHub Enterprise instance' });
+    expect(res.body).toMatchObject({ detail: 'Personal access tokens are only accepted for a GitHub Enterprise instance' });
     // The token was never sent: no verification call reached GitHub with it.
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -1526,14 +1526,13 @@ describe('POST /api/source-control/github/auth/token (GitHub Enterprise PAT)', (
       .send({ token: 'bad-pat' })
       .expect(401);
 
-    expect(res.body).toEqual({ error: 'Bad credentials', code: 'INVALID_TOKEN' });
+    expect(res.body).toMatchObject({ detail: 'Bad credentials', details: { reason: 'INVALID_TOKEN' } });
     const { getGitHubAuthForHost } = await import('../github/auth.js');
     expect(await getGitHubAuthForHost('github.example.com')?.accessToken).toBeUndefined();
   });
 
   it('trusts a host the user registered with a PAT even with no gh login and no environment', async () => {
-    const fetch = vi.fn(async (url, init) => {
-      const authorization = new Headers(init?.headers).get('authorization');
+    const fetch = vi.fn(async (url) => {
       if (String(url) === 'https://untrusted.example.com/api/v3/user') {
         return response({ id: 1, login: 'nobody' });
       }
@@ -1660,7 +1659,7 @@ describe('GET /api/source-control/github/pr/status host answers without a creden
       .query({ ...readContext(gheProject), instance: 'github.example.com', accountId: '', branch: 'feature' })
       .expect(401);
 
-    expect(res.body).toEqual({ error: 'GitHub account is unavailable' });
+    expect(res.body).toMatchObject({ detail: 'GitHub account is unavailable' });
     expect(fetch).not.toHaveBeenCalled();
   });
 

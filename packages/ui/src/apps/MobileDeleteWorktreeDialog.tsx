@@ -18,7 +18,7 @@ import { readSessionsInWorktree, withSessionsNowInWorktree } from '@/lib/worktre
 import { BoundGitNetworkOperationError, GitOperationResultError } from '@/lib/boundGitNetworkOperation';
 import { PendingGitOperationError } from '@/lib/source-control/git-operation-recovery';
 import { useGlobalSessionsStore, resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { archiveSessions, unarchiveSessions } from '@/sync/session-archive';
 import { useAllLiveSessions, useSyncRuntime } from '@/sync/sync-context';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
@@ -46,8 +46,6 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
   const liveSessions = useAllLiveSessions();
   const { childStores } = useSyncRuntime();
   const globalActiveSessions = useGlobalSessionsStore((state) => state.activeSessions);
-  const archiveSessions = useSessionUIStore((state) => state.archiveSessions);
-  const unarchiveSessions = useSessionUIStore((state) => state.unarchiveSessions);
   const { git, sourceControl } = useRuntimeAPIs();
 
   const [deleteLocalBranch, setDeleteLocalBranch] = React.useState(false);
@@ -193,7 +191,7 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
       }
     };
     void run(false, sessionIds);
-  }, [archiveSessions, deleteRemoteBranch, canDeleteBranch, onDeleted, project.path, readSessionsNowInWorktree, removeWorktree, t, unarchiveSessions]);
+  }, [canDeleteBranch, deleteRemoteBranch, onDeleted, project.path, readSessionsNowInWorktree, removeWorktree, t]);
 
   const handleConfirm = () => {
     if (!worktree || isProcessing) return;

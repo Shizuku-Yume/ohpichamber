@@ -5,10 +5,12 @@ import { z } from 'zod';
 import express from 'express';
 import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import { readDispatchOutcome, type DispatchHistoryPage } from '../dispatch-results/runtime.js';
+import { LOOP_RULES, cut, fill, readDisputeSummary, readReviewVerdict } from './verdict.js';
 import { createCanonicalSessionState, retainSessions } from '../canonical-session-state.js';
 import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
 import type { Application, Response } from '../shared/http-contracts.js';
+import { controlErrorProblem } from '../shared/http-problem.js';
 import type { JsonValue } from '../shared/json-values.js';
 
 const FILE_NAME = 'auto-review.json';
@@ -26,18 +28,6 @@ const KEEP_SESSION_MODEL: PromptRequest['options'] = { providerId: null, modelId
 const MESSAGE_PAGE_LIMIT = 50;
 const PROMPT_CHAR_LIMIT = 100_000;
 const ERROR_CHAR_LIMIT = 500;
-const DISPUTE_CHAR_LIMIT = 2_000;
-
-export const FINAL_MARKER_CLEAN = 'FINAL_REVIEW_STATUS: no_remaining_findings';
-export const FINAL_MARKER_DISPUTED = 'FINAL_REVIEW_STATUS: disputed';
-const DISPUTE_HEADING = 'Disputed findings:';
-
-export const LOOP_RULES = `This review is part of an automatic review loop. End your response with one of these exact final lines when it applies:
-${FINAL_MARKER_CLEAN}
-when no blocker or non-blocker finding remains open. Nits never keep the loop going: list them if useful and still end with that line.
-${FINAL_MARKER_DISPUTED}
-when every finding still open is one the implementer declined, you already answered that decline once, and you still disagree. The user decides those, and reads only this part: just above that line, write a line "${DISPUTE_HEADING}" and then, for each such finding, the implementer's position and yours in two or three plain lines each.
-While a blocker or non-blocker remains open for any other reason, leave the final line out.`;
 
 const sessionIdSchema = z.string().regex(/^[A-Za-z0-9_-]{4,128}$/);
 const commandKeySchema = z.string().min(1);
@@ -161,6 +151,7 @@ export interface AutoReviewDependencies {
   retryDelayMs?: (failures: number) => number;
   subagentRecheckMs?: number;
   settleRecheckMs?: number;
+  warn?: (...args: unknown[]) => void;
 }
 
 export interface AutoReviewRoutesRuntime {
@@ -182,11 +173,6 @@ export interface AutoReviewRuntime extends AutoReviewRoutesRuntime {
   flush: () => Promise<void>;
 }
 
-export interface AutoReviewVerdict {
-  kind: 'clean' | 'disputed' | 'open';
-  feedback: string;
-}
-
 const parse = <S extends z.ZodType>(schema: S, value: Parameters<S['safeParse']>[0]): z.output<S> | null => {
   const parsed = schema.safeParse(value);
   return parsed.success ? parsed.data : null;
@@ -205,43 +191,12 @@ const statusOf = (cause: Parameters<typeof controlErrorFields>[0]): number | nul
   return isInteger(raw) ? raw : null;
 };
 
+
 const retryDelay = (failures: number): number =>
   Math.min(RETRY_BASE_DELAY_MS * 2 ** Math.max(failures - 1, 0), RETRY_MAX_DELAY_MS);
 
 const httpError = (message: string, status: number): Error & { status: number } =>
   Object.assign(new Error(message), { status });
-
-const fill = (template: string, key: string, value: string): string => template.replace(
-  new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g'),
-  () => value,
-);
-
-export const readReviewVerdict = (text: string): AutoReviewVerdict => {
-  const lines = text.trimEnd().split('\n');
-  while (lines.length > 0 && lines[lines.length - 1]?.trim() === '') lines.pop();
-  const last = lines.at(-1)?.trim().toLowerCase() ?? '';
-  const kind = last === FINAL_MARKER_CLEAN.toLowerCase()
-    ? 'clean'
-    : last === FINAL_MARKER_DISPUTED.toLowerCase() ? 'disputed' : 'open';
-  if (kind !== 'open') lines.pop();
-  return { kind, feedback: lines.join('\n').trim() };
-};
-
-const cut = (text: string, limit: number): string => (text.length > limit ? `${text.slice(0, limit - 1)}…` : text);
-
-export const readDisputeSummary = (feedback: string): string => {
-  const heading = DISPUTE_HEADING.toLowerCase();
-  const lines = feedback.split('\n');
-  for (let index = lines.length - 1; index >= 0; index -= 1) {
-    const line = lines[index];
-    if (line === undefined) continue;
-    const bare = line.replace(/[#*_`>]/g, '').trim();
-    if (!bare.toLowerCase().startsWith(heading)) continue;
-    const rest = [bare.slice(heading.length), ...lines.slice(index + 1)].join('\n').trim();
-    if (rest) return cut(rest, DISPUTE_CHAR_LIMIT);
-  }
-  return cut(feedback, DISPUTE_CHAR_LIMIT);
-};
 
 const toPublicRun = (run: AutoReviewRun): PublicAutoReviewRun => {
   const publicRun: PublicAutoReviewRun = {
@@ -277,6 +232,7 @@ export function createAutoReviewRuntime({
   retryDelayMs = retryDelay,
   subagentRecheckMs = SUBAGENT_RECHECK_MS,
   settleRecheckMs = SETTLE_RECHECK_MS,
+  warn = (...args: unknown[]) => console.warn(...args),
 }: AutoReviewDependencies): AutoReviewRuntime {
   const filePath = path.join(dataDir, FILE_NAME);
 
@@ -365,9 +321,7 @@ export function createAutoReviewRuntime({
       await fs.promises.writeFile(tmpPath, payload, { encoding: 'utf8', mode: 0o600 });
       await fs.promises.rename(tmpPath, filePath);
     });
-    writePromise = write.catch((error) => {
-      console.warn('[auto-review] failed to persist runs:', errorMessageOf(error) ?? error);
-    });
+    writePromise = write.catch(() => undefined);
     return write;
   };
 
@@ -644,7 +598,9 @@ export function createAutoReviewRuntime({
       await commit(originalSessionID, directory);
     } catch (error) {
       runs.delete(originalSessionID);
-      await commit(originalSessionID, directory).catch(() => undefined);
+      await commit(originalSessionID, directory).catch((rollbackError) => {
+        warn('[auto-review] the rollback of a run that failed to start did not persist; it will be offered again after a restart:', errorMessageOf(rollbackError) ?? rollbackError);
+      });
       throw error;
     }
     arm(originalSessionID, 0);
@@ -660,7 +616,23 @@ export function createAutoReviewRuntime({
     runs.delete(originalSessionID);
     forgetLoopState(originalSessionID);
     void unobserve(originalSessionID);
-    await commit(originalSessionID, run.directory);
+    try {
+      await commit(originalSessionID, run.directory);
+    } catch (error) {
+      if (!runs.has(originalSessionID)) {
+        runs.set(originalSessionID, run);
+        revision += 1;
+        broadcastUiEvent?.({
+          type: 'ohpichamber:auto-review.updated',
+          properties: { revision, originalSessionID, directory: run.directory, run: toPublicRun(run) },
+        });
+        if (run.status === 'running') {
+          observe(run);
+          arm(originalSessionID);
+        }
+      }
+      throw error;
+    }
     return { revision, run: null };
   }
 
@@ -669,7 +641,9 @@ export function createAutoReviewRuntime({
     if (event.type === 'session.deleted') {
       for (const deletedID of event.deletedSessionIds) {
         if (runs.has(deletedID)) {
-          void removeRun(deletedID).catch(() => undefined);
+          void removeRun(deletedID).catch((error) => {
+            warn('[auto-review] a run of the deleted session could not be removed:', errorMessageOf(error) ?? error);
+          });
           continue;
         }
         for (const run of runs.values()) {
@@ -765,9 +739,7 @@ const json64 = express.json({ limit: '64kb' });
 
 export function registerAutoReviewRoutes(app: Application, runtime: AutoReviewRoutesRuntime): void {
   const respondError = (res: Response, cause: Parameters<typeof controlErrorFields>[0], fallback: string): void => {
-    const rawStatus = statusOf(cause);
-    const status = cause instanceof TypeError ? 400 : (rawStatus !== null ? rawStatus : 500);
-    res.status(status).json({ error: errorMessageOf(cause) ?? fallback });
+    controlErrorProblem(res, cause, fallback, { typeErrorStatus: 400 });
   };
 
   app.get('/api/auto-review', async (_req, res) => {

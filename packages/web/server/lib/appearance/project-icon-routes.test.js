@@ -40,6 +40,14 @@ const createMockResponse = () => {
     getHeader(name) {
       return headers.get(name.toLowerCase());
     },
+    type(contentType) {
+      headers.set('content-type', contentType);
+      return this;
+    },
+    header(name, value) {
+      headers.set(name.toLowerCase(), value);
+      return this;
+    },
     status(code) {
       statusCode = code;
       return this;
@@ -361,7 +369,13 @@ describe('project icon routes', () => {
     }, res);
 
     expect(res.statusCode).toBe(404);
-    expect(res.body).toEqual({ error: 'Project not found' });
+    expect(res.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      code: 'NOT_FOUND',
+      status: 404,
+      detail: 'Project not found',
+    });
+    expect(res.getHeader('content-type')).toBe('application/problem+json');
   });
 
   it('prefers svg over ico format in the same directory', async () => {

@@ -17,6 +17,7 @@ import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { ompCommandSettingsI18n } from './omp-command-settings.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { hostRequestErrorI18n } from './host-request-error.i18n';
 import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -33,7 +34,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -226,7 +226,7 @@ export const dict: Record<I18nKey, string> = {
   ...uiBlocksI18n.ko,
   ...aboutReleaseNotesI18n.ko,
   ...ompCommandSettingsI18n.ko,
-  ...updateCheckErrorsI18n.ko, ...updateIdleI18n.ko,
+  ...updateCheckErrorsI18n.ko, ...hostRequestErrorI18n.ko, ...updateIdleI18n.ko,
   ...secretRequestI18n.ko,
   ...questionsInChatI18n.ko,
   ...sessionNoticesI18n.ko,
@@ -242,7 +242,6 @@ export const dict: Record<I18nKey, string> = {
   ...sharePagesI18n.ko,
   ...receivedPagesI18n.ko,
   ...usageToolI18n.ko,
-  ...externalOpenCodePluginI18n.ko,
   ...ohpichamberToolsLayoutI18n.ko,
   ...ohpichamberToolOutputI18n.ko,
   ...agentStatusI18n.ko,
@@ -6583,7 +6582,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.extensions.request.noResponse": "HTTP 응답을 받지 못했습니다. 이 인스턴스와의 연결을 확인하세요.",
   "settings.extensions.request.invalidResponse": "예상하지 못한 서버 응답입니다 (HTTP {status}).",
   "settings.page.extensions.title": "게스트 확장",
-  "settings.page.extensions.description": "폴더, ZIP, git URL에서 넣는 확장입니다. 패널, 첨부 메뉴, 연동, 로컬 서비스. OpenCode 플러그인과는 다릅니다.",
+  "settings.page.extensions.description": "폴더, ZIP, git URL에서 넣는 확장입니다. 패널, 첨부 메뉴, 연동, 로컬 서비스.",
   "settings.extensions.section.installed": "설치됨",
   "settings.extensions.empty": "불러온 확장이 없습니다.",
   "settings.extensions.unsupported": "게스트 확장은 OhPiChamber 웹과 데스크톱에서 동작합니다. 모바일에서는 아직 불러오지 않습니다.",
@@ -7752,7 +7751,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.action.installNamed": "{name} 설치",
   "integrationsCatalog.detail.info": "정보",
   "integrationsCatalog.group.mcp": "MCP 서버",
-  "integrationsCatalog.group.plugin": "OpenCode 플러그인",
   "integrationsCatalog.group.skills": "스킬",
   "integrationsCatalog.detail.dataNote": "연결하면 에이전트가 내 계정으로 이 서비스를 호출할 수 있습니다. 요청한 내용과 돌아온 응답은 세션의 일부가 됩니다. 통합은 여기서나 설정에서 언제든 제거할 수 있습니다.",
   "integrationsCatalog.detail.skillNote": "스킬 카탈로그 페이지에서 설치되며 업데이트도 그곳에서 관리됩니다.",
@@ -7789,7 +7787,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.status.token": "토큰",
   "integrationsCatalog.status.noAuth": "로그인 불필요",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "OpenCode 플러그인",
   "integrationsCatalog.status.skill": "스킬",
   "integrationsCatalog.action.install": "설치",
   "integrationsCatalog.action.installing": "설치 중…",
@@ -7820,13 +7817,7 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.success": "{name}을(를) 제거했습니다",
   "integrationsCatalog.uninstall.failed": "{name}을(를) 제거하지 못했습니다",
   "integrationsCatalog.uninstall.mcpDetail": "MCP 서버를 삭제하지 못했습니다",
-  "integrationsCatalog.uninstall.pluginDetail": "플러그인 {spec}을(를) 삭제하지 못했습니다",
   "integrationsCatalog.uninstall.skillDetail": "스킬 {name}을(를) 삭제하지 못했습니다",
-  "integrationsCatalog.plugin.confirm.title": "{name} 플러그인을 설치할까요?",
-  "integrationsCatalog.plugin.confirm.description": "OpenCode 플러그인은 세션과 같은 권한으로 OpenCode 내부에서 실행되는 코드입니다. npm에서 {spec}(으)로 설치되며 모든 프로젝트에 적용됩니다.",
-  "integrationsCatalog.plugin.confirm.license": "라이선스: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "라이선스 정보 없음",
-  "integrationsCatalog.plugin.confirm.cancel": "취소",
   "integrationsCatalog.input.region": "리전",
   "integrationsCatalog.input.site": "사이트",
   "integrationsCatalog.input.org": "조직",

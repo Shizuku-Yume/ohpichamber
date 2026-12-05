@@ -1,6 +1,7 @@
 import React from 'react';
 import { useI18n } from '@/lib/i18n';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { archiveSessions, unarchiveSessions } from '@/sync/session-archive';
+import { deleteSessions } from '@/sync/session-lifecycle';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionFoldersStore } from '@/stores/useSessionFoldersStore';
 import { BulkActionBar } from './BulkActionBar';
@@ -29,9 +30,6 @@ export function SessionBulkActions({ getFolderScopesForProject, isInlineEditing,
   const createFolder = useSessionFoldersStore((state) => state.createFolder);
   const addSessionsToFolder = useSessionFoldersStore((state) => state.addSessionsToFolder);
   const removeSessionsFromFolders = useSessionFoldersStore((state) => state.removeSessionsFromFolders);
-  const archiveSessions = useSessionUIStore((state) => state.archiveSessions);
-  const unarchiveSessions = useSessionUIStore((state) => state.unarchiveSessions);
-  const deleteSessions = useSessionUIStore((state) => state.deleteSessions);
   const sessionWorkEnabled = useUIStore((state) => state.sessionWorkEnabled);
   const bulk = useSidebarBulkActions({
     isInlineEditing,

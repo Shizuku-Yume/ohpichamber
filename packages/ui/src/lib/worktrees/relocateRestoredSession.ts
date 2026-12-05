@@ -6,8 +6,8 @@ import { hostFilesystem } from '@/lib/host-filesystem';
 import { normalizePath } from '@/lib/pathNormalization';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { moveSessionToDirectory } from '@/sync/session-actions';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { moveSessionToDirectory } from '@/sync/session-lifecycle';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 export type RestoredSessionRelocation =
   | { outcome: 'kept' }
@@ -31,7 +31,7 @@ const resolveProjectRootFromStores = (session: Session): string | null => {
   const ownership = createSessionOwnershipIndex(
     [session],
     projects,
-    useSessionUIStore.getState().availableWorktreesByProject,
+    useSessionWorktreeStore.getState().availableWorktreesByProject,
     [],
   );
   return ownership.bySessionId.get(session.sessionId)?.projectRoot ?? null;

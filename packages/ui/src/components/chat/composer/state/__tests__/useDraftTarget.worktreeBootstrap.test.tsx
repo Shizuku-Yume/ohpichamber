@@ -37,13 +37,14 @@ describe('useDraftTarget while a new worktree attaches', () => {
     const { createWebAPIs } = await import('../../../../../../../web/src/api/index');
     const { useProjectsStore } = await import('@/stores/useProjectsStore');
     const { useSessionUIStore } = await import('@/sync/session-ui-store');
+    const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
     const { useGitStore } = await import('@/stores/useGitStore');
     const { notifyGitStatusInvalidated } = await import('@/lib/gitStatusInvalidation');
     const { useDraftTarget } = await import('../useDraftTarget');
     let dirty = false;
     let failStatus = false;
     let lightStatusReads = 0;
-    const status = () => ({ current: 'main', tracking: null, ahead: 0, behind: 0,
+    const status = () => ({ current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0,
       files: dirty ? [{ path: 'file.txt', index: change === 'staged' ? 'M' : ' ', working_dir: change === 'unstaged' ? 'M' : ' ' }] : [], isClean: !dirty });
     globalThis.fetch = Object.assign(async (input: RequestInfo | URL) => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
@@ -60,7 +61,8 @@ describe('useDraftTarget while a new worktree attaches', () => {
       ...apis.git, checkIsGitRepository: async () => true, getGitStatus: async () => status(),
     });
     useProjectsStore.setState({ projects: [PROJECT], activeProjectId: PROJECT.id });
-    useSessionUIStore.setState({ availableWorktreesByProject: new Map(), newSessionDraft: {
+    useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
+    useSessionUIStore.setState({ newSessionDraft: {
       draftId: 2, open: true, selectedProjectId: PROJECT.id, directoryOverride: PROJECT.path,
       parentID: null, target: 'project',
     } });
@@ -122,12 +124,15 @@ describe('useDraftTarget while a new worktree attaches', () => {
     const { createWebAPIs } = await import('../../../../../../../web/src/api/index');
     const { useProjectsStore } = await import('@/stores/useProjectsStore');
     const { useSessionUIStore } = await import('@/sync/session-ui-store');
+    const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
     const { markWorktreeBootstrapPending, setWorktreeBootstrapState, clearWorktreeBootstrapState } = await import('@/lib/worktrees/worktreeBootstrap');
     const { useDraftTarget } = await import('../useDraftTarget');
 
     useProjectsStore.setState({ projects: [PROJECT], activeProjectId: PROJECT.id });
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       availableWorktreesByProject: new Map(),
+    });
+    useSessionUIStore.setState({
       newSessionDraft: {
         draftId: 1,
         open: true,
@@ -161,7 +166,7 @@ describe('useDraftTarget while a new worktree attaches', () => {
     // this window omits it; the selection must survive that.
     expect(listed).toContain(WORKTREE);
     await act(async () => {
-      useSessionUIStore.setState({ availableWorktreesByProject: new Map([[PROJECT.path, []]]) });
+      useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map([[PROJECT.path, []]]) });
     });
     expect(listed).toContain(WORKTREE);
     expect(useSessionUIStore.getState().newSessionDraft.directoryOverride).toBe(WORKTREE);

@@ -1,9 +1,7 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingMessage } from 'node:http';
+import type { Response } from '../shared/http-contracts.js';
 
-export interface BrowserControlResponse extends ServerResponse {
-  status: (code: number) => BrowserControlResponse;
-  json: (body: { error: string } | { granted: boolean } | { matched: boolean } | { preferredConnectionId: string }) => void;
-}
+export type BrowserControlResponse = Response;
 
 export type BrowserControlHandler = (
   req: IncomingMessage & { body?: unknown; params: Record<string, string | undefined> },

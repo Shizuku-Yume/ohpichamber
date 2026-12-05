@@ -67,7 +67,7 @@ const mobileActions = (opened: string[]): MobileAppActions => ({
 
 const tabs = () => useUIStore.getState().contextPanelByDirectory['/repo']?.tabs ?? [];
 const checkout = (branch: string) => useGitStore.getState().restoreStatus('/repo', {
-    current: branch, tracking: null, ahead: 0, behind: 0, files: [], isClean: true,
+    current: branch, tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true,
 });
 
 beforeEach(async () => {

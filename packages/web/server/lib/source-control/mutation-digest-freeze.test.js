@@ -302,7 +302,7 @@ describe('persisted mutation digests', () => {
       provider: 'github', idempotencyKey: 'github-create', title: 'Another title',
       target: { project: { owner: 'acme', name: 'app' }, head: 'feature', base: 'main' },
     }).expect(409);
-    expect(changed.body.code).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
+    expect(changed.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
   });
 
   it('still reports a conflict when the retried input differs', async () => {
@@ -311,6 +311,6 @@ describe('persisted mutation digests', () => {
       idempotencyKey: 'gitlab-merge', method: 'merge',
       target: { project: { owner: 'team', name: 'repo' }, number: 5 },
     }).expect(409);
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
   });
 });

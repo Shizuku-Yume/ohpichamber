@@ -16,6 +16,7 @@ import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { ompCommandSettingsI18n } from './omp-command-settings.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { hostRequestErrorI18n } from './host-request-error.i18n';
 import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -32,7 +33,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -219,7 +219,7 @@ const part1 = {
   ...uiBlocksI18n.en,
   ...aboutReleaseNotesI18n.en,
   ...ompCommandSettingsI18n.en,
-  ...updateCheckErrorsI18n.en, ...updateIdleI18n.en,
+  ...updateCheckErrorsI18n.en, ...hostRequestErrorI18n.en, ...updateIdleI18n.en,
   ...secretRequestI18n.en,
   ...questionsInChatI18n.en,
   ...sessionNoticesI18n.en,
@@ -235,7 +235,6 @@ const part1 = {
   ...sharePagesI18n.en,
   ...receivedPagesI18n.en,
   ...usageToolI18n.en,
-  ...externalOpenCodePluginI18n.en,
   ...ohpichamberToolsLayoutI18n.en,
   ...ohpichamberToolOutputI18n.en,
   ...agentStatusI18n.en,
@@ -6587,7 +6586,7 @@ const part3 = {
   "settings.extensions.request.noResponse": "No HTTP response was received. Check the connection to this instance.",
   "settings.extensions.request.invalidResponse": "Unexpected server response (HTTP {status}).",
   "settings.page.extensions.title": "Guest Extensions",
-  "settings.page.extensions.description": "Extensions from a folder, ZIP, or git URL — panels, attach menus, integrations, and local services. Not OpenCode plugins.",
+  "settings.page.extensions.description": "Extensions from a folder, ZIP, or git URL — panels, attach menus, integrations, and local services.",
   "settings.extensions.section.installed": "Installed",
   "settings.extensions.empty": "No extensions loaded.",
   "settings.extensions.unsupported": "Guest extensions run on OhPiChamber web and desktop. Mobile does not load them yet.",
@@ -7759,7 +7758,6 @@ const part4 = {
   "integrationsCatalog.action.installNamed": "Install {name}",
   "integrationsCatalog.detail.info": "Information",
   "integrationsCatalog.group.mcp": "MCP server",
-  "integrationsCatalog.group.plugin": "OpenCode plugins",
   "integrationsCatalog.group.skills": "Skills",
   "integrationsCatalog.group.extension": "OhPiChamber extensions",
   "integrationsCatalog.detail.dataNote": "Once connected, the agent can call this service with your account. What it asks for and what comes back becomes part of the session. Remove the integration here or in Settings at any time.",
@@ -7798,7 +7796,6 @@ const part4 = {
   "integrationsCatalog.status.noAuth": "No sign-in",
   "integrationsCatalog.status.oauth": "OAuth",
   "integrationsCatalog.status.extension": "Extension",
-  "integrationsCatalog.status.plugin": "OpenCode plugin",
   "integrationsCatalog.status.skill": "Skill",
   "integrationsCatalog.action.install": "Install",
   "integrationsCatalog.action.installing": "Installing…",
@@ -7829,14 +7826,8 @@ const part4 = {
   "integrationsCatalog.uninstall.success": "{name} removed",
   "integrationsCatalog.uninstall.failed": "Could not remove {name}",
   "integrationsCatalog.uninstall.mcpDetail": "The MCP server could not be deleted",
-  "integrationsCatalog.uninstall.pluginDetail": "The plugin {spec} could not be deleted",
   "integrationsCatalog.uninstall.skillDetail": "The skill {name} could not be deleted",
   "integrationsCatalog.uninstall.extensionDetail": "The extension {name} could not be deleted",
-  "integrationsCatalog.plugin.confirm.title": "Install the {name} plugin?",
-  "integrationsCatalog.plugin.confirm.description": "OpenCode plugins are code that runs inside OpenCode with what your session can do. It installs from npm as {spec} and applies to all your projects.",
-  "integrationsCatalog.plugin.confirm.license": "License: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "No license stated",
-  "integrationsCatalog.plugin.confirm.cancel": "Cancel",
   "integrationsCatalog.input.region": "Region",
   "integrationsCatalog.input.site": "Site",
   "integrationsCatalog.input.org": "Organization",

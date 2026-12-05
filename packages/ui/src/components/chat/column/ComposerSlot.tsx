@@ -7,8 +7,8 @@ import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useProjectFolderMissing } from '@/components/session/sidebar/projects/useProjectFolderMissing';
 import { isSessionDirectoryAdmitted } from '@/sync/session-admission-rule';
-import { abortCurrentOperation } from '@/sync/session-actions';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { abortCurrentOperation } from '@/sync/session-send-actions';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useSession } from '@/sync/sync-context';
 import { registerFloatingPanelClearanceReader } from '@/components/chat/composer/state/composerInsetReaders';
 import ScrollToBottomButton from '../components/ScrollToBottomButton';
@@ -67,7 +67,7 @@ const ReadOnlyComposer: React.FC<{
     const listedSession = useGlobalSessionsStore((state) => (sessionId ? state.entityById.get(sessionId) : undefined));
     const session = useSession(sessionId, directory) ?? listedSession;
     const projects = useProjectsStore((state) => state.projects);
-    const worktrees = useSessionUIStore((state) => state.availableWorktreesByProject);
+    const worktrees = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
     const ownDirectory = session ? resolveGlobalSessionDirectory(session) : null;
     const outsideFolder = ownDirectory && !isSessionDirectoryAdmitted(ownDirectory, projects, worktrees) ? ownDirectory : null;
     const folderMissing = useProjectFolderMissing(outsideFolder ?? undefined);

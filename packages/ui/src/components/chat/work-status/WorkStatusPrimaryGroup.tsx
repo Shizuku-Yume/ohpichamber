@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useI18n } from '@/lib/i18n';
 import { useGitStore } from '@/stores/useGitStore';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
@@ -11,7 +12,7 @@ import { useContextWindowLimits } from '@/hooks/useContextWindowLimits';
 import { useUIStore } from '@/stores/useUIStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import { resolveUsageTone } from '@/lib/quota';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { normalizePath } from '@/lib/pathNormalization';
@@ -142,7 +143,7 @@ export const WorkStatusPrimaryGroup: React.FC<Props> = ({ sessionId, directory, 
     return gitDirectory.startsWith(rootPrefix) ? gitDirectory.slice(rootPrefix.length) : gitDirectory;
   }, [directory, gitDirectory]);
 
-  const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const availableWorktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   // Worktrees normally sit beside rather than beneath their project directory,
   // so a prefix match alone cannot find their owning project. Reuse the shared
   // session-directory resolver, which consults the discovered worktree map.
@@ -217,9 +218,9 @@ export const WorkStatusPrimaryGroup: React.FC<Props> = ({ sessionId, directory, 
     return { files: files.length, additions, deletions, hasStats: Boolean(stats) };
   }, [gitStatus?.files, gitStatus?.diffStats, worktreeCreationPending, awaitingPostBootstrapStatus]);
 
-  const attentionReason = gitStatus?.attentionReason
-    ?? (gitStatus?.rebaseInProgress ? 'rebase' : null)
-    ?? (gitStatus?.mergeInProgress ? 'merge' : null);
+  const attentionReason = gitStatus?.rebaseInProgress ? 'rebase'
+    : gitStatus?.mergeInProgress ? 'merge'
+      : null;
   const attentionLabel = attentionReason === 'merge' ? t('chat.workStatus.attention.merge')
     : attentionReason === 'rebase' ? t('chat.workStatus.attention.rebase')
       : attentionReason === 'cherry-pick' ? t('chat.workStatus.attention.cherryPick')
@@ -257,155 +258,155 @@ export const WorkStatusPrimaryGroup: React.FC<Props> = ({ sessionId, directory, 
   useReportWorkStatusPresence('session-repository', hasSession || hasRepository);
 
   return children({
-      session: hasSession ? (
-        <WorkStatusSection title={t('chat.workStatus.section.session')}>
-          {contextUsage !== null ? (
-            <>
+    session: hasSession ? (
+      <WorkStatusSection title={t('chat.workStatus.section.session')}>
+        {contextUsage !== null ? (
+          <>
+            <WorkStatusRow
+              icon="donut-chart"
+              onClick={directory ? openContext : undefined}
+              ariaLabel={t('chat.workStatus.action.openContext')}
+              label={t('chat.workStatus.context.label')}
+              value={(
+                <>
+                  <WorkStatusValue>{usagePercent !== null ? formatPercent(usagePercent) : UNKNOWN_PERCENT}</WorkStatusValue>
+                  {/* No icon of its own: the sprite has no currency glyph, and
+                        spend belongs with consumption anyway. The `$` labels it. */}
+                  {cost !== null ? <WorkStatusValue tone={costLevel === 'critical' ? 'error' : costLevel === 'warn' ? 'warning' : 'muted'}>{formatCost(cost)}</WorkStatusValue> : null}
+                </>
+              )}
+            />
+            <WorkStatusMeter percent={usagePercent ?? 0} color={meterColor} />
+            {contextUsage.state === 'compacted' ? (
+              <p className="mx-1 mb-1 text-[11px] leading-4 text-muted-foreground">
+                {t('contextUsage.compacted.description')}
+              </p>
+            ) : null}
+            {/* Caption, not a row: it explains the figure above it rather
+                  than reporting a reading of its own, so it carries no icon
+                  and no label column. */}
+            {showCostBreakdown ? (
+              <p className="mx-1 mb-1 truncate text-[11px] leading-4 text-muted-foreground tabular-nums">
+                {t('chat.workStatus.cost.breakdown', {
+                  session: formatCost(ownCost),
+                  subagents: formatCost(subagentCost),
+                })}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+        {/* Below the context readout: the goal is a standing instruction,
+              while context is the live number the reader came for. */}
+        {goalRow}
+      </WorkStatusSection>
+    ) : null,
+
+    repository: hasRepository ? (
+      <WorkStatusSection
+        title={t('chat.workStatus.section.project')}
+        summary={projectLabel}
+      >
+        {attentionLabel ? <WorkStatusCallout>{attentionLabel}</WorkStatusCallout> : null}
+
+        {/* Branch first: the changes below are the changes *on it*, and the
+              row reads as a caption to the branch rather than a loose number. */}
+        {branch ? (
+          <WorkStatusRow
+            icon="git-branch"
+            onClick={directory ? () => openSurface('git') : undefined}
+            ariaLabel={t('chat.workStatus.action.openGit')}
+            label={branch}
+            value={(gitStatus?.ahead ?? 0) > 0 || (gitStatus?.behind ?? 0) > 0 ? (
+              <>
+                {(gitStatus?.ahead ?? 0) > 0
+                  ? <WorkStatusValue tone="muted">{`↑${gitStatus?.ahead}`}</WorkStatusValue> : null}
+                {(gitStatus?.behind ?? 0) > 0
+                  ? <WorkStatusValue tone="muted">{`↓${gitStatus?.behind}`}</WorkStatusValue> : null}
+              </>
+            ) : undefined}
+          />
+        ) : null}
+
+        {nestedRepoLabel ? (
+          <WorkStatusRow
+            icon="folder"
+            onClick={directory ? () => openSurface('git') : undefined}
+            ariaLabel={t('chat.workStatus.action.openGit')}
+            label={nestedRepoLabel}
+            muted
+          />
+        ) : null}
+
+        {changed ? (
+          <WorkStatusRow
+            icon="file-edit"
+            onClick={directory ? openChanges : undefined}
+            ariaLabel={t('chat.workStatus.action.openChanges')}
+            // The count names the row, matching the composer's changed-files
+            // bar; the diffstat stays the trailing value.
+            label={changed.files === 1
+              ? t('chat.workStatus.git.changedFileSingle', { count: changed.files })
+              : t('chat.workStatus.git.changedFilePlural', { count: changed.files })}
+            value={changed.hasStats && (changed.additions > 0 || changed.deletions > 0) ? (
+              <>
+                <WorkStatusValue tone="success">{`+${changed.additions}`}</WorkStatusValue>
+                {/* Neutral separator: colouring it would imply it carries a
+                      status of its own. */}
+                <WorkStatusValue tone="muted">/</WorkStatusValue>
+                <WorkStatusValue tone="error">{`−${changed.deletions}`}</WorkStatusValue>
+              </>
+            ) : undefined}
+          />
+        ) : null}
+
+        {prSummary ? (
+          <>
+            <WorkStatusRow
+              icon="git-pull-request"
+              onClick={directory ? () => openSurface('pr') : undefined}
+              ariaLabel={t(changeRequestCopy('chat.workStatus.action.openPr', prSummary.provider))}
+              iconColor={`var(--pr-${prSummary.visualState})`}
+              label={prSummary.title ?? t(changeRequestCopy('chat.workStatus.pr.untitled', prSummary.provider))}
+              value={(
+                <WorkStatusPill
+                  color={`var(--pr-${prSummary.visualState})`}
+                  background={`color-mix(in srgb, var(--pr-${prSummary.visualState}) 18%, transparent)`}
+                >
+                  {prSummary.draft ? t('chat.workStatus.pr.draft') : formatChangeRequestReference(prSummary.provider, prSummary.number)}
+                </WorkStatusPill>
+              )}
+            />
+            {prSummary.checks && prSummary.checks.total > 0 ? (
               <WorkStatusRow
-                icon="donut-chart"
-                onClick={directory ? openContext : undefined}
-                ariaLabel={t('chat.workStatus.action.openContext')}
-                label={t('chat.workStatus.context.label')}
+                icon="checkbox-circle"
+                onClick={directory ? () => openSurface('pr') : undefined}
+                ariaLabel={t(changeRequestCopy('chat.workStatus.action.openPr', prSummary.provider))}
+                label={t('chat.workStatus.pr.checks')}
+                muted
                 value={(
                   <>
-                    <WorkStatusValue>{usagePercent !== null ? formatPercent(usagePercent) : UNKNOWN_PERCENT}</WorkStatusValue>
-                    {/* No icon of its own: the sprite has no currency glyph, and
-                        spend belongs with consumption anyway. The `$` labels it. */}
-                    {cost !== null ? <WorkStatusValue tone={costLevel === 'critical' ? 'error' : costLevel === 'warn' ? 'warning' : 'muted'}>{formatCost(cost)}</WorkStatusValue> : null}
+                    {prSummary.checks.failure > 0 ? (
+                      <WorkStatusValue tone="error">
+                        {t('chat.workStatus.pr.checksFailed', { count: prSummary.checks.failure })}
+                      </WorkStatusValue>
+                    ) : null}
+                    {prSummary.checks.pending > 0 ? (
+                      <WorkStatusValue tone="warning">
+                        {t('chat.workStatus.pr.checksPending', { count: prSummary.checks.pending })}
+                      </WorkStatusValue>
+                    ) : null}
+                    {prSummary.checks.failure === 0 && prSummary.checks.pending === 0 ? (
+                      <WorkStatusValue tone="success">
+                        {t('chat.workStatus.pr.checksPassed', { count: prSummary.checks.success })}
+                      </WorkStatusValue>
+                    ) : null}
                   </>
                 )}
               />
-              <WorkStatusMeter percent={usagePercent ?? 0} color={meterColor} />
-              {contextUsage.state === 'compacted' ? (
-                <p className="mx-1 mb-1 text-[11px] leading-4 text-muted-foreground">
-                  {t('contextUsage.compacted.description')}
-                </p>
-              ) : null}
-              {/* Caption, not a row: it explains the figure above it rather
-                  than reporting a reading of its own, so it carries no icon
-                  and no label column. */}
-              {showCostBreakdown ? (
-                <p className="mx-1 mb-1 truncate text-[11px] leading-4 text-muted-foreground tabular-nums">
-                  {t('chat.workStatus.cost.breakdown', {
-                    session: formatCost(ownCost),
-                    subagents: formatCost(subagentCost),
-                  })}
-                </p>
-              ) : null}
-            </>
-          ) : null}
-          {/* Below the context readout: the goal is a standing instruction,
-              while context is the live number the reader came for. */}
-          {goalRow}
-        </WorkStatusSection>
-      ) : null,
-
-      repository: hasRepository ? (
-        <WorkStatusSection
-          title={t('chat.workStatus.section.project')}
-          summary={projectLabel}
-        >
-          {attentionLabel ? <WorkStatusCallout>{attentionLabel}</WorkStatusCallout> : null}
-
-          {/* Branch first: the changes below are the changes *on it*, and the
-              row reads as a caption to the branch rather than a loose number. */}
-          {branch ? (
-            <WorkStatusRow
-              icon="git-branch"
-              onClick={directory ? () => openSurface('git') : undefined}
-              ariaLabel={t('chat.workStatus.action.openGit')}
-              label={branch}
-              value={(gitStatus?.ahead ?? 0) > 0 || (gitStatus?.behind ?? 0) > 0 ? (
-                <>
-                  {(gitStatus?.ahead ?? 0) > 0
-                    ? <WorkStatusValue tone="muted">{`↑${gitStatus?.ahead}`}</WorkStatusValue> : null}
-                  {(gitStatus?.behind ?? 0) > 0
-                    ? <WorkStatusValue tone="muted">{`↓${gitStatus?.behind}`}</WorkStatusValue> : null}
-                </>
-              ) : undefined}
-            />
-          ) : null}
-
-          {nestedRepoLabel ? (
-            <WorkStatusRow
-              icon="folder"
-              onClick={directory ? () => openSurface('git') : undefined}
-              ariaLabel={t('chat.workStatus.action.openGit')}
-              label={nestedRepoLabel}
-              muted
-            />
-          ) : null}
-
-          {changed ? (
-            <WorkStatusRow
-              icon="file-edit"
-              onClick={directory ? openChanges : undefined}
-              ariaLabel={t('chat.workStatus.action.openChanges')}
-              // The count names the row, matching the composer's changed-files
-              // bar; the diffstat stays the trailing value.
-              label={changed.files === 1
-                ? t('chat.workStatus.git.changedFileSingle', { count: changed.files })
-                : t('chat.workStatus.git.changedFilePlural', { count: changed.files })}
-              value={changed.hasStats && (changed.additions > 0 || changed.deletions > 0) ? (
-                <>
-                  <WorkStatusValue tone="success">{`+${changed.additions}`}</WorkStatusValue>
-                  {/* Neutral separator: colouring it would imply it carries a
-                      status of its own. */}
-                  <WorkStatusValue tone="muted">/</WorkStatusValue>
-                  <WorkStatusValue tone="error">{`−${changed.deletions}`}</WorkStatusValue>
-                </>
-              ) : undefined}
-            />
-          ) : null}
-
-          {prSummary ? (
-            <>
-              <WorkStatusRow
-                icon="git-pull-request"
-                onClick={directory ? () => openSurface('pr') : undefined}
-                ariaLabel={t(changeRequestCopy('chat.workStatus.action.openPr', prSummary.provider))}
-                iconColor={`var(--pr-${prSummary.visualState})`}
-                label={prSummary.title ?? t(changeRequestCopy('chat.workStatus.pr.untitled', prSummary.provider))}
-                value={(
-                  <WorkStatusPill
-                    color={`var(--pr-${prSummary.visualState})`}
-                    background={`color-mix(in srgb, var(--pr-${prSummary.visualState}) 18%, transparent)`}
-                  >
-                    {prSummary.draft ? t('chat.workStatus.pr.draft') : formatChangeRequestReference(prSummary.provider, prSummary.number)}
-                  </WorkStatusPill>
-                )}
-              />
-              {prSummary.checks && prSummary.checks.total > 0 ? (
-                <WorkStatusRow
-                  icon="checkbox-circle"
-                  onClick={directory ? () => openSurface('pr') : undefined}
-                  ariaLabel={t(changeRequestCopy('chat.workStatus.action.openPr', prSummary.provider))}
-                  label={t('chat.workStatus.pr.checks')}
-                  muted
-                  value={(
-                    <>
-                      {prSummary.checks.failure > 0 ? (
-                        <WorkStatusValue tone="error">
-                          {t('chat.workStatus.pr.checksFailed', { count: prSummary.checks.failure })}
-                        </WorkStatusValue>
-                      ) : null}
-                      {prSummary.checks.pending > 0 ? (
-                        <WorkStatusValue tone="warning">
-                          {t('chat.workStatus.pr.checksPending', { count: prSummary.checks.pending })}
-                        </WorkStatusValue>
-                      ) : null}
-                      {prSummary.checks.failure === 0 && prSummary.checks.pending === 0 ? (
-                        <WorkStatusValue tone="success">
-                          {t('chat.workStatus.pr.checksPassed', { count: prSummary.checks.success })}
-                        </WorkStatusValue>
-                      ) : null}
-                    </>
-                  )}
-                />
-              ) : null}
-            </>
-          ) : null}
-        </WorkStatusSection>
-      ) : null,
+            ) : null}
+          </>
+        ) : null}
+      </WorkStatusSection>
+    ) : null,
   });
 };

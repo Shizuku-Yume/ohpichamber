@@ -116,6 +116,7 @@ const stagePollers = new Map<string, {
   timer: ReturnType<typeof setInterval>;
 }>();
 const STAGE_POLL_MS = 1_000;
+const STAGE_POLL_DEADLINE_MS = 120_000;
 
 export const useWalkthroughStore = create<WalkthroughState & WalkthroughActions>()(
   devtools(
@@ -246,7 +247,12 @@ export const useWalkthroughStore = create<WalkthroughState & WalkthroughActions>
 
         const previousPoller = stagePollers.get(key);
         if (previousPoller) clearInterval(previousPoller.timer);
+        const deadline = Date.now() + STAGE_POLL_DEADLINE_MS;
         const timer = setInterval(() => {
+          if (Date.now() >= deadline) {
+            stopPolling();
+            return;
+          }
           void fetchWalkthroughStage(directory, target, controller.signal)
             .then((stage) => {
               if (!stage || controller.signal.aborted) return;
@@ -256,7 +262,7 @@ export const useWalkthroughStore = create<WalkthroughState & WalkthroughActions>
                 return { entries: { ...state.entries, [key]: { ...entry, stage } } };
               });
             })
-            .catch(() => {});
+            .catch(() => { });
         }, STAGE_POLL_MS);
         stagePollers.set(key, { controller, timer });
 

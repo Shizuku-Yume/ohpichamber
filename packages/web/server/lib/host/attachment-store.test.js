@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,20 +13,20 @@ describe('attachment store', () => {
   it('persists opaque metadata and resolves scoped files', async () => {
     const bytes = Buffer.from('text fixture'); const uploaded = await store.upload(scope, { metadata: { name: 'x.txt', mediaType: 'text/plain', size: bytes.length }, bytes });
     expect(uploaded.attachmentId).toMatch(/^att_/); expect(uploaded.uri).toBe(`attachment://${uploaded.attachmentId}`);
-    const { createdAt, ...submitted } = uploaded;
+    const { createdAt: _createdAt, ...submitted } = uploaded;
     const resolved = await store.resolveAttachments(scope, [submitted]); expect(resolved[0].path).toContain(`${uploaded.attachmentId}.bin`);
     await expect(store.read({ ...scope, workspaceId: 'other' }, uploaded.attachmentId)).rejects.toMatchObject({ code: 'ATTACHMENT_NOT_FOUND' });
   });
   it('rejects forged metadata and wrong directory scope', async () => {
     const bytes = Buffer.from('hello');
     const uploaded = await store.upload(scope, { metadata: { name: 'x.txt', mediaType: 'text/plain', size: bytes.length }, bytes });
-    const { createdAt, ...submitted } = uploaded;
+    const { createdAt: _createdAt, ...submitted } = uploaded;
     await expect(store.resolveAttachments(scope, [{ ...submitted, name: 'forged.txt' }])).rejects.toMatchObject({ code: 'ATTACHMENT_METADATA_MISMATCH' });
     await expect(store.resolveAttachments({ ...scope, agentDirectoryId: 'other' }, [submitted])).rejects.toMatchObject({ code: 'ATTACHMENT_NOT_FOUND' });
   });
   it('resolves every stored attachment to an authorized path, whatever its media type', async () => {
     const upload = async (name, mediaType, bytes) => store.upload(scope, { metadata: { name, mediaType, size: bytes.length }, bytes });
-    const promptAttachment = (attachment) => { const { createdAt, ...value } = attachment; return value; };
+    const promptAttachment = (attachment) => { const { createdAt: _createdAt, ...value } = attachment; return value; };
     const [text, image, archive, large, binaryText] = await Promise.all([
       upload('notes.txt', 'text/plain', Buffer.from('hello')),
       upload('photo.png', 'image/png', Buffer.from([0, 1, 2])),
@@ -50,7 +49,7 @@ describe('attachment store', () => {
     const secondBytes = Buffer.from('b');
     const second = await store.upload(scope, { metadata: { name: 'second.txt', mediaType: 'text/plain', size: secondBytes.length }, bytes: secondBytes });
     const third = await store.upload(scope, { metadata: { name: 'third.txt', mediaType: 'text/plain', size: bytes.length }, bytes });
-    const submitted = ({ createdAt, ...attachment }) => attachment;
+    const submitted = ({ createdAt: _createdAt, ...attachment }) => attachment;
     await expect(store.resolveAttachments(scope, [submitted(first), submitted(second), submitted(third)])).rejects.toMatchObject({ code: 'PAYLOAD_TOO_LARGE', statusCode: 413 });
   });
 });

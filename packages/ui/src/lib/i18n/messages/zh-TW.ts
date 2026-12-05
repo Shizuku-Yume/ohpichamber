@@ -17,6 +17,7 @@ import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { ompCommandSettingsI18n } from './omp-command-settings.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { hostRequestErrorI18n } from './host-request-error.i18n';
 import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -33,7 +34,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -226,7 +226,7 @@ export const dict: Record<I18nKey, string> = {
   ...uiBlocksI18n['zh-TW'],
   ...aboutReleaseNotesI18n['zh-TW'],
   ...ompCommandSettingsI18n['zh-TW'],
-  ...updateCheckErrorsI18n['zh-TW'], ...updateIdleI18n['zh-TW'],
+  ...updateCheckErrorsI18n['zh-TW'], ...hostRequestErrorI18n['zh-TW'], ...updateIdleI18n['zh-TW'],
   ...secretRequestI18n['zh-TW'],
   ...questionsInChatI18n['zh-TW'],
   ...sessionNoticesI18n['zh-TW'],
@@ -242,7 +242,6 @@ export const dict: Record<I18nKey, string> = {
   ...sharePagesI18n['zh-TW'],
   ...receivedPagesI18n['zh-TW'],
   ...usageToolI18n['zh-TW'],
-  ...externalOpenCodePluginI18n['zh-TW'],
   ...ohpichamberToolsLayoutI18n['zh-TW'],
   ...ohpichamberToolOutputI18n['zh-TW'],
   ...agentStatusI18n['zh-TW'],
@@ -6574,7 +6573,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.extensions.request.noResponse": "未收到 HTTP 回應。請檢查與此執行個體的連線。",
   "settings.extensions.request.invalidResponse": "伺服器傳回非預期的回應 (HTTP {status})。",
   "settings.page.extensions.title": "訪客擴充功能",
-  "settings.page.extensions.description": "從資料夾、ZIP 或 git URL 安裝的擴充功能：面板、附加選單、整合與本機服務。和 OpenCode 外掛不是同一件事。",
+  "settings.page.extensions.description": "從資料夾、ZIP 或 git URL 安裝的擴充功能：面板、附加選單、整合與本機服務。",
   "settings.extensions.section.installed": "已安裝",
   "settings.extensions.empty": "尚未載入擴充功能。",
   "settings.extensions.unsupported": "訪客擴充功能可在 OhPiChamber 的網頁版和桌面版使用。行動版尚未載入它們。",
@@ -7743,7 +7742,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.action.installNamed": "安裝 {name}",
   "integrationsCatalog.detail.info": "資訊",
   "integrationsCatalog.group.mcp": "MCP 伺服器",
-  "integrationsCatalog.group.plugin": "OpenCode 外掛",
   "integrationsCatalog.group.skills": "技能",
   "integrationsCatalog.detail.dataNote": "連接後，代理可以用你的帳號呼叫此服務。它請求的內容和收到的回應會成為工作階段的一部分。你可以隨時在這裡或設定中移除該整合。",
   "integrationsCatalog.detail.skillNote": "透過技能目錄頁面安裝，更新也由那裡管理。",
@@ -7780,7 +7778,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.status.token": "權杖",
   "integrationsCatalog.status.noAuth": "無需登入",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "OpenCode 外掛",
   "integrationsCatalog.status.skill": "技能",
   "integrationsCatalog.action.install": "安裝",
   "integrationsCatalog.action.installing": "安裝中…",
@@ -7811,13 +7808,7 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.success": "已移除 {name}",
   "integrationsCatalog.uninstall.failed": "無法移除 {name}",
   "integrationsCatalog.uninstall.mcpDetail": "無法刪除 MCP 伺服器",
-  "integrationsCatalog.uninstall.pluginDetail": "無法刪除外掛 {spec}",
   "integrationsCatalog.uninstall.skillDetail": "無法刪除技能 {name}",
-  "integrationsCatalog.plugin.confirm.title": "安裝 {name} 外掛？",
-  "integrationsCatalog.plugin.confirm.description": "OpenCode 外掛是在 OpenCode 內部執行的程式碼，能做你的工作階段能做的事。它以 {spec} 從 npm 安裝，並套用到你的所有專案。",
-  "integrationsCatalog.plugin.confirm.license": "授權條款：{license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "未註明授權",
-  "integrationsCatalog.plugin.confirm.cancel": "取消",
   "integrationsCatalog.input.region": "區域",
   "integrationsCatalog.input.site": "站台",
   "integrationsCatalog.input.org": "組織",

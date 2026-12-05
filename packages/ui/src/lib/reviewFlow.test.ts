@@ -9,7 +9,11 @@ import {
 } from './reviewFlow';
 import type { Session, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
-import * as actions from '@/sync/session-actions';
+import * as sendActionsNs from '@/sync/session-send-actions';
+import * as metadataActionsNs from '@/sync/session-metadata-actions';
+import * as actionDepsNs from '@/sync/session-action-deps';
+import { ChildStoreManager } from '@/sync/child-store';
+import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from '@/sync/sync-runtime-registry';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { sendImplementationResponseToReviewer, sendReviewFeedbackToOriginal, startReviewFlow } from './reviewFlow';
@@ -64,8 +68,8 @@ describe('review native prompt delivery', () => {
     selection.saveSessionAgentSelection('original', 'agent');
     selection.saveAgentModelForSession('original', 'agent', 'captured', 'model');
     selection.saveAgentModelVariantForSession('original', 'agent', 'captured', 'model', 'high');
-    const send = spyOn(actions, 'sendMessage').mockResolvedValue(null);
-    const optimistic = spyOn(actions, 'optimisticSend').mockImplementation(async (input) => {
+    const send = spyOn(sendActionsNs, 'sendMessage').mockResolvedValue(null);
+    const optimistic = spyOn(sendActionsNs, 'optimisticSend').mockImplementation(async (input) => {
       input.beforeOptimisticInsert?.();
       input.onMessageID?.('message');
       await input.send('message', input.context ?? []);
@@ -112,7 +116,7 @@ test.each(['feedback', 'response'] as const)('manual %s does not send after A-B-
   const snapshot = (session: Session): SessionSnapshot => ({ session, cursor: 'epoch:0', activeRun: null, branch: { branchId: 'branch', branchVersion: '1', leafMessageId: null }, window: { firstTurnId: null, lastTurnId: null, firstMessageId: null, lastMessageId: null, hasEarlier: false }, turns: [], messages: [], approvals: [], questions: [], requestRecovery: { pendingSet: 'replace', priorEpochs: 'expired' } });
   const get = spyOn(canonicalClient, 'getSession').mockImplementation(async (id) => snapshot(id === 'original' ? base : review));
   const list = spyOn(canonicalClient, 'listSessions').mockResolvedValue({ items: [base, review], errors: {} });
-  const send = spyOn(actions, 'optimisticSend').mockResolvedValue(undefined);
+  const send = spyOn(sendActionsNs, 'optimisticSend').mockResolvedValue(undefined);
   let release!: () => void;
   let started!: () => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });
@@ -144,14 +148,14 @@ test('manual review creation does not link or send after an A-B-A runtime switch
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const reached = new Promise<void>((resolve) => { started = resolve; });
   const spies = [
-    spyOn(actions, 'waitForConnectionOrThrow').mockResolvedValue(undefined),
+    spyOn(actionDepsNs, 'waitForConnectionOrThrow').mockResolvedValue(undefined),
     spyOn(canonicalClient, 'getSession').mockResolvedValue(snapshot),
     spyOn(canonicalClient, 'listSessions').mockResolvedValue({ items: [original], errors: {} }),
     spyOn(canonicalClient, 'createSession').mockImplementation(async () => { started(); await gate; return { session: { ...original, sessionId: 'review', rootSessionId: 'review' } }; }),
     spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ version: 1, overrides: {} })),
   ];
-  const patch = spyOn(actions, 'patchSessionMetadata').mockResolvedValue(original);
-  const send = spyOn(actions, 'optimisticSend').mockResolvedValue(undefined);
+  const patch = spyOn(metadataActionsNs, 'patchSessionMetadata').mockResolvedValue(original);
+  const send = spyOn(sendActionsNs, 'optimisticSend').mockResolvedValue(undefined);
   try {
     const pending = startReviewFlow({ originalSessionID: 'original', directory: '/repo', providerId: 'provider', modelId: 'model', generateHandoff: false });
     await reached;
@@ -165,11 +169,27 @@ test('manual review creation does not link or send after an A-B-A runtime switch
 });
 
 describe('review native prompt optimistic boundary', () => {
+  let optimisticDeps: SyncActionDeps;
+  let releaseDeps: (() => void) | null = null;
   const spies: Array<{ mockRestore(): void }> = [];
   const originalConfig = useConfigStore.getState();
+  beforeEach(() => {
+    optimisticDeps = createSyncActionDeps({
+      runtimeKey: 'review-optimistic',
+      childStores: new ChildStoreManager(),
+      messageLoader: null,
+      getDirectory: () => '',
+    });
+    releaseDeps = installSyncActionDepsForTests(optimisticDeps);
+  });
   afterEach(() => {
     for (const spy of spies.splice(0).reverse()) spy.mockRestore();
-    actions.setOptimisticRefs(() => {}, () => {}, () => {});
+    optimisticDeps.optimisticAdd = null;
+    optimisticDeps.optimisticRemove = null;
+    optimisticDeps.optimisticConfirm = null;
+    releaseDeps?.();
+    releaseDeps = null;
+    optimisticDeps.childStores.disposeAll();
     useConfigStore.setState(originalConfig);
   });
 
@@ -193,20 +213,19 @@ describe('review native prompt optimistic boundary', () => {
 
     const calls: string[] = [];
     let pendingId: string | null = null;
-    actions.setOptimisticRefs(
-      (input) => {
-        pendingId = input.message.messageId;
-        expect(input.message.role).toBe('user');
-        expect(input.message.sessionId).toBe('original');
-        expect(input.message.parts).toEqual([{ type: 'text', partId: expect.any(String), content: 'Generated review feedback' }]);
-        calls.push('add');
-      },
-      (input) => {
-        expect(input.messageId).toBe(pendingId);
-        calls.push('remove');
-      },
-    );
-    spies.push(spyOn(actions, 'sendMessage').mockImplementation(async () => {
+    optimisticDeps.optimisticAdd = (input) => {
+      pendingId = input.message.messageId;
+      expect(input.message.role).toBe('user');
+      expect(input.message.sessionId).toBe('original');
+      expect(input.message.parts).toEqual([{ type: 'text', partId: expect.any(String), content: 'Generated review feedback' }]);
+      calls.push('add');
+    };
+    optimisticDeps.optimisticRemove = (input) => {
+      expect(input.messageId).toBe(pendingId);
+      calls.push('remove');
+    };
+    optimisticDeps.optimisticConfirm = null;
+    spies.push(spyOn(sendActionsNs, 'sendMessage').mockImplementation(async () => {
       expect(pendingId).not.toBeNull();
       calls.push('send');
       throw new Error('rejected');

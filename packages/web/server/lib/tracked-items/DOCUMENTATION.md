@@ -4,7 +4,7 @@ Server-owned live state of change requests, issues, discussions, and tracker wor
 
 ## Contract
 
-- `POST /api/tracked-items/interest` `{ connectionId, visible, items }` (128 KiB JSON limit) replaces the connection's set and returns known `{ states }`. `connectionId` names an `/api/ohpichamber/events` connection (`ohpichamber:event-stream-ready`); interest lasts until that connection closes. An unknown connection returns `409` (`{ code: 'unknown-connection' }`), and the client resends after its next `event-stream-ready`.
+- `POST /api/tracked-items/interest` `{ connectionId, visible, items }` (128 KiB JSON limit) replaces the connection's set and returns known `{ states }`. `connectionId` names an `/api/ohpichamber/events` connection (`ohpichamber:event-stream-ready`); interest lasts until that connection closes. An unknown connection returns `409` in the Host problem shape (`application/problem+json`) with `details.reason: 'unknown-connection'`, and the client resends after its next `event-stream-ready`. Malformed bodies return 400 `INVALID_REQUEST` in the same shape.
 - `POST /api/tracked-items/presence` `{ connectionId, visible }` updates window visibility; `POST /api/tracked-items/refresh` `{ items }` triggers an immediate refresh. Clients never poll.
 - Changes arrive as `ohpichamber:tracked-items.changed` `{ states }` only on connections watching the item and only when its state changes. A state is `{ key, item, state, fetchedAt }`; `state` is `null` when unknown (never answered or dropped by provider), never a guessed closed state.
 - Items (`items.ts`):

@@ -6,6 +6,15 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
+import {
+  buildSshArgs,
+  expandSshIncludeToken,
+  parseSshCommand,
+  sanitizeProcessDiagnostic,
+  shellQuote,
+  splitShellWords,
+  MAX_PROCESS_ERROR_CAPTURE_CHARS,
+} from './ssh-command.mjs';
 
 const LOCAL_HOST_ID = 'local';
 const DEFAULT_CONNECTION_TIMEOUT_SEC = 60;
@@ -28,52 +37,9 @@ const MONITOR_INITIAL_POLL_MS = 2000;
 const MONITOR_STEADY_POLL_MS = 10000;
 const MONITOR_STABILIZE_TICKS = 5;
 const SSH_STATUS_EVENT = 'ohpichamber:ssh-instance-status';
-const MAX_PROCESS_ERROR_CHARS = 2000;
-const MAX_PROCESS_ERROR_CAPTURE_CHARS = MAX_PROCESS_ERROR_CHARS * 2;
 const childProcessDiagnostics = new WeakMap();
 
 const nowMillis = () => Date.now();
-
-const shellQuote = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
-
-const hasGlobWildcard = (value) => /[*?]/.test(value);
-
-const expandSshIncludeToken = (token, baseDir) => {
-  const trimmed = String(token || '').trim();
-  if (!trimmed) return [];
-
-  const expandedHome = trimmed.startsWith('~/')
-    ? path.join(os.homedir(), trimmed.slice(2))
-    : (trimmed === '~' ? os.homedir() : trimmed);
-  const resolved = path.isAbsolute(expandedHome)
-    ? expandedHome
-    : path.resolve(baseDir, expandedHome);
-
-  if (!hasGlobWildcard(resolved)) {
-    return fs.existsSync(resolved) ? [resolved] : [];
-  }
-
-  const dir = path.dirname(resolved);
-  const namePattern = path.basename(resolved);
-  if (hasGlobWildcard(dir) || !fs.existsSync(dir)) {
-    return [];
-  }
-
-  const matcher = new RegExp(`^${namePattern
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*/g, '.*')
-    .replace(/\?/g, '.')}$`);
-
-  try {
-    return fs.readdirSync(dir)
-      .filter((name) => matcher.test(name))
-      .map((name) => path.join(dir, name))
-      .filter((candidate) => fs.existsSync(candidate))
-      .sort((left, right) => left.localeCompare(right));
-  } catch {
-    return [];
-  }
-};
 
 const readJsonRoot = (settingsFilePath) => {
   try {
@@ -96,147 +62,10 @@ const writeJsonRoot = async (settingsFilePath, root) => {
   }
 };
 
-const defaultTrue = () => true;
-
 const sanitizeBindHost = (raw) => {
   const trimmed = typeof raw === 'string' ? raw.trim() : '';
   if (!trimmed) return DEFAULT_LOCAL_BIND_HOST;
   return ['127.0.0.1', 'localhost', '0.0.0.0'].includes(trimmed) ? trimmed : DEFAULT_LOCAL_BIND_HOST;
-};
-
-const splitShellWords = (input) => {
-  const tokens = [];
-  let current = '';
-  let inSingle = false;
-  let inDouble = false;
-  const chars = [...String(input)];
-
-  for (let index = 0; index < chars.length; index += 1) {
-    const ch = chars[index];
-    if (ch === '\\' && !inSingle) {
-      index += 1;
-      if (index < chars.length) current += chars[index];
-      continue;
-    }
-    if (ch === '\'' && !inDouble) {
-      inSingle = !inSingle;
-      continue;
-    }
-    if (ch === '"' && !inSingle) {
-      inDouble = !inDouble;
-      continue;
-    }
-    if (/\s/.test(ch) && !inSingle && !inDouble) {
-      if (current) {
-        tokens.push(current);
-        current = '';
-      }
-      continue;
-    }
-    current += ch;
-  }
-
-  if (inSingle || inDouble) {
-    throw new Error('Unclosed quote in SSH command');
-  }
-  if (current) tokens.push(current);
-  return tokens;
-};
-
-const isDisallowedPrimaryFlag = (token) => {
-  return ['-M', '-S', '-O', '-N', '-t', '-T', '-f', '-G', '-W', '-v', '-V', '-q', '-n', '-s', '-e', '-E', '-g'].includes(token);
-};
-
-const hasDisallowedOOption = (value) => {
-  const lower = String(value).trim().toLowerCase();
-  return ['controlmaster', 'controlpath', 'controlpersist', 'batchmode', 'proxycommand'].some((prefix) => lower.startsWith(prefix));
-};
-
-const parseSshCommand = (raw) => {
-  const tokens = splitShellWords(raw);
-  if (tokens.length === 0) {
-    throw new Error('SSH command is empty');
-  }
-
-  if (tokens[0] === 'ssh') {
-    tokens.shift();
-  }
-
-  if (tokens.length === 0) {
-    throw new Error('SSH command must include destination');
-  }
-
-  const allowedFlags = new Set(['-4', '-6', '-A', '-a', '-C', '-K', '-k', '-X', '-x', '-Y', '-y']);
-  const allowedWithValues = ['-B', '-b', '-c', '-D', '-F', '-I', '-i', '-J', '-l', '-m', '-o', '-P', '-p', '-R'];
-
-  const args = [];
-  let destination = null;
-  for (let index = 0; index < tokens.length;) {
-    const token = tokens[index];
-    if (destination) {
-      throw new Error(`SSH command has unsupported trailing argument: ${token}`);
-    }
-
-    if (!token.startsWith('-')) {
-      destination = token.trim();
-      index += 1;
-      continue;
-    }
-
-    if (isDisallowedPrimaryFlag(token)) {
-      throw new Error(`SSH option ${token} is not allowed`);
-    }
-
-    if (allowedFlags.has(token)) {
-      args.push(token);
-      index += 1;
-      continue;
-    }
-
-    let matched = false;
-    for (const option of allowedWithValues) {
-      if (token === option) {
-        const value = tokens[index + 1];
-        if (!value) {
-          throw new Error(`SSH option ${option} requires a value`);
-        }
-        if (option === '-o' && hasDisallowedOOption(value)) {
-          throw new Error(`SSH option -o ${value} is not allowed`);
-        }
-        args.push(token, value);
-        index += 2;
-        matched = true;
-        break;
-      }
-
-      if (token.startsWith(option) && token.length > option.length) {
-        const value = token.slice(option.length);
-        if (option === '-o' && hasDisallowedOOption(value)) {
-          throw new Error(`SSH option -o ${value} is not allowed`);
-        }
-        args.push(token);
-        index += 1;
-        matched = true;
-        break;
-      }
-    }
-
-    if (!matched) {
-      throw new Error(`Unsupported SSH option: ${token}`);
-    }
-  }
-
-  if (!destination) {
-    throw new Error('SSH command must include destination');
-  }
-
-  return { destination, args };
-};
-
-const buildSshArgs = (parsed, preDestinationArgs = [], remoteCommand = null) => {
-  const args = [...parsed.args, ...preDestinationArgs, parsed.destination];
-  if (remoteCommand) args.push(remoteCommand);
-  return args;
 };
 
 const askpassScriptContent = () => `#!/bin/bash
@@ -345,17 +174,6 @@ const windowsAskpassWrapperContent = () => `@echo off\r
 "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0askpass.ps1"\r
 `;
 
-const sanitizeProcessDiagnostic = (value, secret = '') => {
-  let sanitized = String(value || '')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
-    .trim();
-  if (secret) sanitized = sanitized.split(secret).join('[redacted]');
-  if (sanitized.length > MAX_PROCESS_ERROR_CHARS) {
-    sanitized = `${sanitized.slice(0, MAX_PROCESS_ERROR_CHARS - 3)}...`;
-  }
-  return sanitized;
-};
-
 const randomPortCandidate = (seed) => {
   let hash = 0;
   const source = `${seed}:${Date.now()}`;
@@ -412,6 +230,7 @@ const waitLocalForwardReady = async (localPort) => {
         return;
       }
     } catch {
+      void 0;
     }
     await new Promise((resolve) => setTimeout(resolve, pollMs));
     pollMs = Math.min(pollMs * 2, 2000);
@@ -439,6 +258,30 @@ const parseProbeStatusLine = (line, prefix) => {
 
 const isAuthHttpStatus = (status) => status === 401 || status === 403;
 const isLivenessHttpStatus = (status) => (status >= 200 && status <= 299) || isAuthHttpStatus(status);
+
+/**
+ * @typedef {object} SshAuthEntry
+ * @property {string} askpassPath
+ * @property {string | null} [sshPassword]
+ * @property {Set<import('node:child_process').ChildProcess>} children
+ */
+
+/**
+ * @typedef {object} SshSession
+ * @property {object} instance
+ * @property {object} parsed
+ * @property {string} sessionDir
+ * @property {string} controlPath
+ * @property {string[]} askpassCleanupPaths
+ * @property {number | null} localPort
+ * @property {number | null} remotePort
+ * @property {boolean} startedByUs
+ * @property {boolean} ownsRemoteServer
+ * @property {string | null} [remoteBinPath]
+ * @property {import('node:child_process').ChildProcess | null} master
+ * @property {import('node:child_process').ChildProcess | null} mainForward
+ * @property {Array<{ id: string, child: import('node:child_process').ChildProcess }>} extraForwards
+ */
 
 export class ElectronSshManager {
   constructor(options) {
@@ -469,6 +312,7 @@ export class ElectronSshManager {
     const auth = this.sshAuth.get(parsed);
     if (!auth) return process.env;
     const userAskpass = (process.env.SSH_ASKPASS || '').trim();
+    /** @type {Record<string, string | undefined>} */
     const env = {
       ...process.env,
       SSH_ASKPASS_REQUIRE: 'force',
@@ -524,7 +368,7 @@ export class ElectronSshManager {
     return this.trackSshProcess(child, parsed);
   }
 
-  async runSshOutput(parsed, preDestinationArgs, remoteCommand = null) {
+  async runSshOutput(parsed, preDestinationArgs, /** @type {string | null} */ remoteCommand = null) {
     return await new Promise((resolve, reject) => {
       const child = this.trackSshProcess(this.spawnProcess('ssh', buildSshArgs(parsed, preDestinationArgs, remoteCommand), {
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -591,6 +435,7 @@ export class ElectronSshManager {
     try {
       await this.controlMasterOperation(parsed, controlPath, 'exit');
     } catch {
+      void 0;
     }
   }
 
@@ -666,7 +511,7 @@ export class ElectronSshManager {
     }
   }
 
-  setStatus(id, phase, detail = null, localUrl = null, localPort = null, remotePort = null, startedByUs = false, retryAttempt = 0, requiresUserAction = false) {
+  setStatus(id, phase, /** @type {string | null} */ detail = null, /** @type {string | null} */ localUrl = null, /** @type {number | null} */ localPort = null, /** @type {number | null} */ remotePort = null, startedByUs = false, retryAttempt = 0, requiresUserAction = false) {
     const level = phase === 'error' ? 'ERROR' : (phase === 'degraded' ? 'WARN' : 'INFO');
     this.appendLogWithLevel(
       id,
@@ -1162,6 +1007,7 @@ export class ElectronSshManager {
       throw new Error('Remote host has neither bun nor npm available');
     }
 
+    /** @type {unknown} */
     let lastError = null;
     for (const command of commands) {
       try {
@@ -1180,6 +1026,7 @@ export class ElectronSshManager {
 
   async probeRemoteServer(parsed, controlPath, port, ohpichamberPassword, { environmentPassword = false } = {}) {
     const authRequest = `curl -sS --max-time 3 -o /dev/null --write-out '%{http_code}' -c "$COOKIE_FILE"`;
+    /** @type {string | null} */
     let authCommand = null;
     if (ohpichamberPassword) {
       authCommand = `${authRequest} -H 'content-type: application/json' --data ${shellQuote(JSON.stringify({ password: ohpichamberPassword }))} http://127.0.0.1:${port}/auth/session`;
@@ -1249,6 +1096,7 @@ export class ElectronSshManager {
     try {
       await this.runRemoteCommand(parsed, controlPath, `${shellQuote(remoteBinPath)} stop --port ${remotePort}`);
     } catch {
+      void 0;
     }
   }
 
@@ -1443,16 +1291,19 @@ export class ElectronSshManager {
         try {
           child.kill('SIGTERM');
         } catch {
+          void 0;
         }
       }
       try {
         await fsp.rm(session.controlPath, { force: true });
       } catch {
+        void 0;
       }
       for (const askpassFilePath of session.askpassCleanupPaths) {
         try {
           await fsp.rm(askpassFilePath, { force: true });
         } catch {
+          void 0;
         }
       }
       this.sshAuth.delete(session.parsed);
@@ -1473,10 +1324,11 @@ export class ElectronSshManager {
     this.setStatus(id, 'auth_check', 'Checking SSH connectivity');
     const sessionDir = this.ensureSessionDir(id);
     const controlPath = this.controlPathForInstance(id);
-    try { await fsp.rm(controlPath, { force: true }); } catch { }
+    try { await fsp.rm(controlPath, { force: true }); } catch { void 0; }
     const { askpassPath, cleanupPaths: askpassCleanupPaths } = await this.writeAskpassFiles(sessionDir);
     const sshPassword = instance.auth?.sshPassword?.enabled ? instance.auth.sshPassword.value?.trim() : null;
     this.sshAuth.set(parsed, { askpassPath, sshPassword, children: new Set() });
+    /** @type {SshSession} */
     const session = {
       instance,
       parsed,
@@ -1586,7 +1438,9 @@ export class ElectronSshManager {
         return;
       }
 
+      /** @type {string | null} */
       let droppedReason = null;
+      /** @type {string | null} */
       let detachedNotice = null;
 
       if (session.mainForward) {

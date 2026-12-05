@@ -26,7 +26,6 @@ export type GuestPackage = Partial<Omit<OhPiChamberManifest['contributes'], 'pan
   statusHeight?: number;
   statusDefaultExpanded?: boolean;
   statusRequiresProject?: boolean;
-  opencodePlugin?: string | undefined;
 };
 
 export type GuestRecord = GuestPackage & {

@@ -1,4 +1,8 @@
-import { describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { createServer, type Server } from 'node:http';
+import { once } from 'node:events';
+import { Window } from 'happy-dom';
+import { z } from 'zod';
 
 import { toast } from '@/components/ui';
 import type { FilesAPI } from '@/lib/api/types';
@@ -7,6 +11,7 @@ import { formatFileSize } from '@/lib/fileSize';
 import { dict } from '@/lib/i18n/messages/en';
 import { formatMessage } from '@/lib/i18n/store';
 import { getContextFileSizeLimitMessage, toastContextFileOpenFailure, validateContextFileOpen } from './contextFileOpenGuard';
+import { switchRuntimeEndpoint } from './runtime-switch';
 
 const filesApi = (content: string): FilesAPI =>
   ({
@@ -166,5 +171,75 @@ describe('validateContextFileOpen', () => {
 
     expect(await validateContextFileOpen(files, '/repo/notes.txt', { directory: '/repo' })).toEqual({ ok: true });
     expect(reads[0]?.allowOutsideWorkspace).toBe(false);
+  });
+});
+
+const browserWindow = new Window({ url: 'http://localhost/' });
+Object.assign(globalThis, {
+  window: browserWindow, document: browserWindow.document, navigator: browserWindow.navigator,
+  Node: browserWindow.Node, Element: browserWindow.Element, HTMLElement: browserWindow.HTMLElement,
+  Event: browserWindow.Event, CustomEvent: browserWindow.CustomEvent, localStorage: browserWindow.localStorage,
+});
+
+describe('validateContextFileOpen host fallback reads', () => {
+  const hostProblem = (status: number, code: string, detail: string) => JSON.stringify({
+    type: `urn:ohpichamber:problem:${code}`,
+    title: 'Host request failed',
+    status,
+    detail,
+    code,
+    retryable: false,
+  });
+
+  const apiWithoutReadFile: FilesAPI = {
+    listDirectory: async () => ({ directory: '/', entries: [] }),
+    search: async () => [],
+    createDirectory: async (path) => ({ success: true, path }),
+  };
+
+  let server: Server | null = null;
+  let status = 200;
+  let body = '';
+
+  beforeEach(async () => {
+    status = 200;
+    body = '';
+    server = createServer((request, response) => {
+      response.writeHead(status, { 'content-type': 'application/problem+json' });
+      response.end(body);
+      void request;
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { port } = z.object({ port: z.number() }).parse(server.address());
+    switchRuntimeEndpoint({ apiBaseUrl: `http://127.0.0.1:${port}`, runtimeKey: `guard-${port}` });
+  });
+
+  afterEach(async () => {
+    server?.close();
+    if (server) await once(server, 'close').catch(() => undefined);
+    server = null;
+  });
+
+  test('classifies a host not-found problem as missing', async () => {
+    status = 404;
+    body = hostProblem(404, 'NOT_FOUND', 'File not found');
+    expect(await validateContextFileOpen(apiWithoutReadFile, '/repo/gone.txt')).toEqual({ ok: false, reason: 'missing' });
+  });
+
+  test('keeps the host problem detail as the unreadable reason', async () => {
+    status = 403;
+    body = hostProblem(403, 'FORBIDDEN', 'EACCES: permission denied');
+    expect(await validateContextFileOpen(apiWithoutReadFile, '/repo/secret.env')).toEqual({
+      ok: false,
+      reason: 'unreadable',
+      message: 'EACCES: permission denied',
+    });
+  });
+
+  test('reads file content through the host fallback', async () => {
+    status = 200;
+    body = 'hello\n';
+    expect(await validateContextFileOpen(apiWithoutReadFile, '/repo/notes.txt')).toEqual({ ok: true });
   });
 });

@@ -3,12 +3,20 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { CanonicalEvent, PromptRequest, Run, SessionRuntimeStatus, SteerAck } from '@ohpichamber/agent-contract';
-import { escapeAttribute } from '../dispatch-results/runtime.js';
 import { retainSessions } from '../canonical-session-state.js';
 import { isTrackedItemInput, parseTrackedItem, threadInstance, trackedItemKey } from '../tracked-items/items.js';
+import {
+  PR_WATCH_EVENTS,
+  buildWakeMessage,
+  changesBetween,
+  parsePullRequestUrl,
+  prWatchSnapshotSchema,
+} from './wake-events.js';
+import type { PrWatchPullSnapshot } from './wake-events.js';
 import type { ServerTrackedItemState, TrackedItem, TrackedItemReaders, TrackedThread } from '../tracked-items/contracts.js';
 import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { isString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 import type { Application, Response } from '../shared/http-contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { armQueueRemoval, cleanQueueRemovalReason, latestQueueRemovalSchema, observeQueueRemoval, queueRemovalStateSchema } from './queue-removal.js';
@@ -23,29 +31,10 @@ const RETRY_BASE_DELAY_MS = 2_000;
 const RETRY_MAX_DELAY_MS = 60_000;
 const MAX_DELIVERY_FAILURES = 8;
 
-const EVENT_TEXT = {
-  merged: 'it was merged',
-  closed: 'it was closed without merging',
-  'checks-failed': 'a check failed',
-  'checks-passed': 'every check passed',
-  conflict: 'it conflicts with its base branch',
-  behind: 'its branch is behind the base branch',
-  'queue-removed': 'it was removed from the merge queue',
-  activity: 'someone commented or reviewed',
-} as const;
-
-export type PrWatchEvent = keyof typeof EVENT_TEXT;
-const EVENTS = ['merged', 'closed', 'checks-failed', 'checks-passed', 'conflict', 'behind', 'queue-removed', 'activity'] as const satisfies readonly PrWatchEvent[];
+const EVENTS = PR_WATCH_EVENTS;
 
 const sessionIdSchema = z.string().regex(/^[A-Za-z0-9_-]{4,128}$/);
-const snapshotSchema = z.object({
-  state: z.enum(['open', 'closed', 'merged']),
-  headSha: z.string().nullable(),
-  checks: z.enum(['success', 'failure', 'pending', 'unknown']).nullable(),
-  merge: z.string().nullable(),
-  activity: z.number().int().nonnegative().nullable(),
-  title: z.string(),
-});
+const snapshotSchema = prWatchSnapshotSchema;
 const wakeSchema = z.object({
   events: z.array(z.enum(EVENTS)).min(1),
   commandKey: z.string().nullish(),
@@ -80,8 +69,7 @@ const pullStateSchema = z.object({
   latestQueueRemoval: latestQueueRemovalSchema,
 });
 
-export type PrWatchPullSnapshot = z.output<typeof snapshotSchema>;
-type PrWatchWake = z.output<typeof wakeSchema>;
+export type { PrWatchPullSnapshot } from './wake-events.js';
 type PrWatchRecord = Omit<z.output<typeof watchSchema>, 'item'> & { item: TrackedThread };
 
 export type PrWatchStatus = 'unknown' | 'pending' | 'passed' | 'failed' | 'open' | 'waking';
@@ -162,6 +150,7 @@ export interface PrWatchDependencies {
   now?: () => number;
   quietMs?: number;
   retryDelayMs?: (failures: number) => number;
+  warn?: (...args: unknown[]) => void;
 }
 
 export interface PrWatchRoutesRuntime {
@@ -206,27 +195,6 @@ const httpError = (message: string, status: number): Error & { status: number } 
 const retryDelay = (failures: number): number =>
   Math.min(RETRY_BASE_DELAY_MS * 2 ** Math.max(failures - 1, 0), RETRY_MAX_DELAY_MS);
 
-const GITHUB_PULL = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)(?:\/|$)/;
-const GITLAB_MERGE_REQUEST = /^\/(.+)\/([^/]+)\/-\/merge_requests\/(\d+)(?:\/|$)/;
-
-export const parsePullRequestUrl = (value: JsonValue | undefined): TrackedThread | null => {
-  const address = parse(z.string().trim().min(1), value);
-  if (!address || !URL.canParse(address)) return null;
-  const url = new URL(address);
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-  const host = url.hostname.toLowerCase().replace(/^www\./, '');
-  const github = GITHUB_PULL.exec(url.pathname);
-  if (github) {
-    const [, owner, repo, number] = github;
-    return parseTrackedItem({ provider: 'github', instance: host === 'github.com' ? undefined : host, kind: 'pull', owner, repo, number: Number(number) });
-  }
-  const gitlab = GITLAB_MERGE_REQUEST.exec(url.pathname);
-  if (gitlab) {
-    const [, owner, repo, number] = gitlab;
-    return parseTrackedItem({ provider: 'gitlab', instance: url.origin, kind: 'pull', owner, repo, number: Number(number) });
-  }
-  return null;
-};
 
 const snapshotOf = (value: Parameters<typeof pullStateSchema.safeParse>[0]): {
   snapshot: PrWatchPullSnapshot;
@@ -245,49 +213,6 @@ const snapshotOf = (value: Parameters<typeof pullStateSchema.safeParse>[0]): {
     },
     latestQueueRemoval: state.latestQueueRemoval,
   };
-};
-
-export const changesBetween = (previous: PrWatchPullSnapshot | null | undefined, next: PrWatchPullSnapshot | null | undefined): PrWatchEvent[] => {
-  if (!next) return [];
-  if (next.state === 'merged') return ['merged'];
-  if (next.state === 'closed') return ['closed'];
-  if (!previous) return [];
-  const events: PrWatchEvent[] = [];
-  const newHead = Boolean(previous.headSha && next.headSha && previous.headSha !== next.headSha);
-  if (next.checks === 'failure' && (previous.checks !== 'failure' || newHead)) events.push('checks-failed');
-  if (next.checks === 'success' && (previous.checks !== 'success' || newHead)) events.push('checks-passed');
-  if (next.merge === 'dirty' && previous.merge !== 'dirty') events.push('conflict');
-  if (next.merge === 'behind' && previous.merge !== 'behind') events.push('behind');
-  if (next.activity !== null && previous.activity !== null && next.activity > previous.activity) events.push('activity');
-  return events;
-};
-
-const MAX_NAMES = 8;
-
-const cleanNames = (names: string[]): string[] =>
-  Array.from(new Set(names.map((name) => name.replace(/[<>\s]+/g, ' ').trim().slice(0, 80)).filter(Boolean)));
-
-const nameList = (names: string[]): string => {
-  const clean = cleanNames(names);
-  if (clean.length === 0) return '';
-  const shown = clean.slice(0, MAX_NAMES).join(', ');
-  return clean.length > MAX_NAMES ? `${shown} and ${clean.length - MAX_NAMES} more` : shown;
-};
-
-const describeEvent = (event: PrWatchEvent, wake: PrWatchWake): string => {
-  if (event === 'queue-removed' && wake.queueRemovalReason) return `${EVENT_TEXT[event]} (${wake.queueRemovalReason})`;
-  const names = event === 'checks-failed' ? nameList(wake.failedChecks) : event === 'activity' ? nameList(wake.authors) : '';
-  return names ? `${EVENT_TEXT[event]} (${names})` : EVENT_TEXT[event];
-};
-
-const buildWakeMessage = (watch: PrWatchRecord, wake: PrWatchWake): string => {
-  const number = watch.item.number;
-  const changes = wake.events.map((event) => describeEvent(event, wake));
-  const finished = wake.events.some((event) => event === 'merged' || event === 'closed');
-  const next = finished
-    ? 'There is nothing more to wait for.'
-    : 'You are no longer watching it. Read what changed and act on it; call pr.watch again when you need to wait for it once more.';
-  return `<ohpichamber-pull-request url="${escapeAttribute(watch.url)}" number="${number}">\nPull request #${number}: ${changes.join('; ')}.\n${next}\n</ohpichamber-pull-request>`;
 };
 
 const statusOf = (watch: PrWatchRecord): PrWatchStatus => {
@@ -318,6 +243,7 @@ export function createPrWatchRuntime({
   now = Date.now,
   quietMs = QUIET_MS,
   retryDelayMs = retryDelay,
+  warn = (...args: unknown[]) => console.warn(...args),
 }: PrWatchDependencies): PrWatchRuntime {
   const filePath = path.join(dataDir, FILE_NAME);
   const watches = new Map<string, PrWatchRecord>();
@@ -387,9 +313,7 @@ export function createPrWatchRuntime({
       await fs.promises.writeFile(tmpPath, payload, { encoding: 'utf8', mode: 0o600 });
       await fs.promises.rename(tmpPath, filePath);
     });
-    writePromise = write.catch((error) => {
-      console.warn('[pr-watch] failed to persist watches:', errorMessageOf(error) ?? error);
-    });
+    writePromise = write.catch(() => undefined);
     return write;
   };
 
@@ -531,7 +455,9 @@ export function createPrWatchRuntime({
           }
         }
         wake.commandKey = null;
-        await persist().catch(() => undefined);
+        await persist().catch((persistError) => {
+          warn('[pr-watch] the reset of the wake command key stays in memory until a later write saves it:', errorMessageOf(persistError) ?? persistError);
+        });
         arm(sessionID, BUSY_RECHECK_MS);
         return undefined;
       }
@@ -558,7 +484,9 @@ export function createPrWatchRuntime({
     if (watch.wake.events.includes('activity')) {
       watch.wake.authors = details.recentActivity.slice(0, Math.max(1, newActivity)).map((entry) => entry.author);
     }
-    await persist().catch(() => undefined);
+    await persist().catch((error) => {
+      warn('[pr-watch] the wake details stay in memory until a later write saves them:', errorMessageOf(error) ?? error);
+    });
   }
 
   const applySnapshot = async (
@@ -695,7 +623,11 @@ export function createPrWatchRuntime({
     if (event.type === 'session.deleted') {
       for (const deletedID of event.deletedSessionIds) {
         const current = watches.get(deletedID);
-        if (current) void drop(current).catch(() => undefined);
+        if (current) {
+          void drop(current).catch((error) => {
+            warn('[pr-watch] the watch of the deleted session could not be removed:', errorMessageOf(error) ?? error);
+          });
+        }
       }
       return;
     }
@@ -782,7 +714,13 @@ export function createPrWatchRuntime({
 export function registerPrWatchRoutes(app: Application, runtime: PrWatchRoutesRuntime): void {
   const respondError = (res: Response, cause: Parameters<typeof controlErrorFields>[0], fallback: string): void => {
     const status = httpStatusOf(cause);
-    res.status(status !== null ? status : 500).json({ error: errorMessageOf(cause) ?? fallback });
+    const message = errorMessageOf(cause);
+    if (status !== null && status >= 400 && status < 500 && isString(message) && message) {
+      problem(res, status, status === 404 ? 'NOT_FOUND' : status === 409 ? 'CONFLICT' : 'INVALID_REQUEST', message);
+      return;
+    }
+    console.error('[pr-watch] request failed:', errorMessageOf(cause) ?? cause);
+    problem(res, 500, 'OPERATION_FAILED', fallback, { title: 'Host operation failed' });
   };
 
   app.get('/api/pr-watch', async (_req, res) => {

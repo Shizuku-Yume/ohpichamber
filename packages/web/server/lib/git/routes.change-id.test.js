@@ -73,7 +73,17 @@ describe('POST /api/git/change-id', () => {
 
     await request(app).post('/api/git/change-id').send({ expectedHead: head }).expect(400);
     const stale = await request(app).post('/api/git/change-id').query({ directory }).send({ expectedHead: 'f'.repeat(40) }).expect(409);
-    expect(stale.body).toEqual({ error: 'HEAD moved; nothing was changed', code: 'STALE_HEAD' });
+    expect(stale.body).toEqual({
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'The Change-Id could not be added.',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: 'STALE_HEAD' },
+    });
+    // The refusal explains itself in the fixed sentence; the mover's message stays host-side.
+    expect(stale.text).not.toContain('HEAD moved; nothing was changed');
     expect(git('rev-parse', 'HEAD')).toBe(head);
 
     const response = await request(app).post('/api/git/change-id').query({ directory }).send({ expectedHead: head }).expect(200);
@@ -120,8 +130,16 @@ describe('POST /api/git/change-id', () => {
     // `git var GIT_COMMITTER_IDENT` fails without a configured identity. The
     // body is the fixed public error, not the child process's exit code or
     // anything Git printed.
-    expect(response.body).toMatchObject({ error: 'Failed to add a Change-Id' });
-    expect(Object.keys(response.body).sort()).toEqual(['code', 'error']);
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 500,
+      detail: 'The Change-Id could not be added.',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+      details: { reason: 'CHANGE_ID_FAILED' },
+    });
+    expect(Object.keys(response.body).sort()).toEqual(['code', 'detail', 'details', 'retryable', 'status', 'title', 'type']);
     expect(response.text).not.toContain('git var');
     expect(response.text).not.toContain('Command failed');
     expect(response.text).not.toContain(directory);

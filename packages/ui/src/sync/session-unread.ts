@@ -7,7 +7,22 @@ import { workflowAgentParentId } from '@/lib/sessionWorkflowMetadata';
 import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { patchSessionMetadata } from './session-actions';
+import { patchSessionMetadata } from './session-metadata-actions';
+import { publishSessionRecord, revisePublishedSession, type PublishedSessionStores } from './session-publisher';
+import { getActiveSyncActionDeps } from './sync-runtime-registry';
+
+const unreadPublishStores = (): PublishedSessionStores => ({
+ childStores: getActiveSyncActionDeps()?.childStores ?? null,
+ globalSessions: useGlobalSessionsStore,
+});
+
+const publishUnreadOptimistic = (base: Session, revise: (record: Session) => Session): void => {
+ publishSessionRecord(unreadPublishStores(), revise(base), { directory: resolveGlobalSessionDirectory(base) });
+};
+
+const rollbackUnreadRevision = (sessionId: string, revise: (record: Session) => Session): void => {
+ revisePublishedSession(unreadPublishStores(), sessionId, revise);
+};
 
 function withWorkbenchViewedAt(
  metadata: SessionMetadata | null | undefined,
@@ -92,11 +107,10 @@ export const markSessionUnreadSeen = (sessionId: string, options?: { explicit?: 
  const previousViewed = workbench?.viewedAt;
  pendingViews.set(key, lastIdleAt);
 
- const updatedSession: Session = {
-  ...session,
-  metadata: withWorkbenchViewedAt(session.metadata, lastIdleAt, lastIdleAt),
- };
- store.upsertSession(updatedSession);
+ publishUnreadOptimistic(session, (record) => ({
+  ...record,
+  metadata: withWorkbenchViewedAt(record.metadata, lastIdleAt, lastIdleAt),
+ }));
 
  const directory = resolveGlobalSessionDirectory(session);
  void patchSessionMetadata(
@@ -114,11 +128,10 @@ export const markSessionUnreadSeen = (sessionId: string, options?: { explicit?: 
    const currentViewed = currentWb?.viewedAt;
    if (currentViewed !== lastIdleAt) return;
 
-   const rollbackSession: Session = {
-    ...current,
-    metadata: withWorkbenchViewedAt(current.metadata, lastIdleAt, previousViewed),
-   };
-   useGlobalSessionsStore.getState().upsertSession(rollbackSession);
+   rollbackUnreadRevision(sessionId, (record) => ({
+    ...record,
+    metadata: withWorkbenchViewedAt(record.metadata, lastIdleAt, previousViewed),
+   }));
   })
   .finally(() => {
    if (pendingViews.get(key) === lastIdleAt) pendingViews.delete(key);
@@ -126,7 +139,7 @@ export const markSessionUnreadSeen = (sessionId: string, options?: { explicit?: 
 };
 
 export const canSessionBeUnread = (session: Session | undefined): session is Session => (
-  Boolean(session) && !session?.parentSessionId && session?.archivedAt === undefined
+ Boolean(session) && !session?.parentSessionId && session?.archivedAt === undefined
 )
 
 const keptMarks = new Set<string>()
@@ -134,77 +147,77 @@ const keptMarks = new Set<string>()
 const pendingMarks = new Map<string, Promise<boolean>>()
 
 subscribeRuntimeEndpointWillChange(() => {
-  keptMarks.clear()
-  pendingViews.clear()
-  pendingMarks.clear()
+ keptMarks.clear()
+ pendingViews.clear()
+ pendingMarks.clear()
 })
 
 export const markSessionUnread = (sessionId: string): Promise<boolean> => {
-  const runtimeKey = getRuntimeKey()
-  const key = `${runtimeKey}\n${sessionId}`
-  const pending = pendingMarks.get(key)
-  if (pending) return pending
-  const store = useGlobalSessionsStore.getState()
-  const session = store.entityById.get(sessionId)
-  if (!canSessionBeUnread(session)) return Promise.resolve(false)
-  const previousViewed = session.metadata?.ohpichamber?.workbench?.viewedAt
-  const lastIdleAt = session.metadata?.ohpichamber?.workbench?.lastIdleAt ?? session.updatedAt
-  keptMarks.add(key)
-  store.upsertSession({ ...session, metadata: withWorkbenchViewedAt(session.metadata, lastIdleAt, undefined) })
-  const request = patchSessionMetadata(
-    sessionId,
-    resolveGlobalSessionDirectory(session),
-    (metadata) => withWorkbenchViewedAt(metadata, lastIdleAt, undefined),
-    runtimeKey,
-  ).then((result) => result !== null && runtimeKey === getRuntimeKey()).catch((error) => {
-    console.warn('[session-unread] failed to mark unread', error)
-    if (runtimeKey !== getRuntimeKey()) return false
-    keptMarks.delete(key)
-    const current = useGlobalSessionsStore.getState().entityById.get(sessionId)
-    const workbench = current?.metadata?.ohpichamber?.workbench
-    if (current && workbench?.lastIdleAt === lastIdleAt && workbench.viewedAt === undefined) {
-      useGlobalSessionsStore.getState().upsertSession({
-        ...current,
-        metadata: withWorkbenchViewedAt(current.metadata, lastIdleAt, previousViewed),
-      })
-    }
-    return false
-  }).finally(() => { if (pendingMarks.get(key) === request) pendingMarks.delete(key) })
-  pendingMarks.set(key, request)
-  return request
+ const runtimeKey = getRuntimeKey()
+ const key = `${runtimeKey}\n${sessionId}`
+ const pending = pendingMarks.get(key)
+ if (pending) return pending
+ const store = useGlobalSessionsStore.getState()
+ const session = store.entityById.get(sessionId)
+ if (!canSessionBeUnread(session)) return Promise.resolve(false)
+ const previousViewed = session.metadata?.ohpichamber?.workbench?.viewedAt
+ const lastIdleAt = session.metadata?.ohpichamber?.workbench?.lastIdleAt ?? session.updatedAt
+ keptMarks.add(key)
+ publishUnreadOptimistic(session, (record) => ({ ...record, metadata: withWorkbenchViewedAt(record.metadata, lastIdleAt, undefined) }))
+ const request = patchSessionMetadata(
+  sessionId,
+  resolveGlobalSessionDirectory(session),
+  (metadata) => withWorkbenchViewedAt(metadata, lastIdleAt, undefined),
+  runtimeKey,
+ ).then((result) => result !== null && runtimeKey === getRuntimeKey()).catch((error) => {
+  console.warn('[session-unread] failed to mark unread', error)
+  if (runtimeKey !== getRuntimeKey()) return false
+  keptMarks.delete(key)
+  const current = useGlobalSessionsStore.getState().entityById.get(sessionId)
+  const workbench = current?.metadata?.ohpichamber?.workbench
+  if (current && workbench?.lastIdleAt === lastIdleAt && workbench.viewedAt === undefined) {
+   rollbackUnreadRevision(sessionId, (record) => ({
+    ...record,
+    metadata: withWorkbenchViewedAt(record.metadata, lastIdleAt, previousViewed),
+   }))
+  }
+  return false
+ }).finally(() => { if (pendingMarks.get(key) === request) pendingMarks.delete(key) })
+ pendingMarks.set(key, request)
+ return request
 }
 
 export const releaseKeptUnreadMarks = (): void => {
-  keptMarks.clear()
+ keptMarks.clear()
 }
 
 export const getKnownSessionIds = (): string[] => {
-  const ids: string[] = []
-  for (const session of useGlobalSessionsStore.getState().entityById.values()) ids.push(session.sessionId)
-  return ids
+ const ids: string[] = []
+ for (const session of useGlobalSessionsStore.getState().entityById.values()) ids.push(session.sessionId)
+ return ids
 }
 
 const ownerIdOf = (session: Session): string | undefined => (
-  session.parentSessionId ?? workflowAgentParentId(session.metadata) ?? operatorChildParentId(session.metadata)
+ session.parentSessionId ?? workflowAgentParentId(session.metadata) ?? operatorChildParentId(session.metadata)
 )
 
 export const getSessionFamilyIds = (sessionId: string): string[] => {
-  const childrenByOwner = new Map<string, string[]>()
-  for (const session of useGlobalSessionsStore.getState().entityById.values()) {
-    const ownerId = ownerIdOf(session)
-    if (!ownerId) continue
-    const siblings = childrenByOwner.get(ownerId)
-    if (siblings) siblings.push(session.sessionId)
-    else childrenByOwner.set(ownerId, [session.sessionId])
+ const childrenByOwner = new Map<string, string[]>()
+ for (const session of useGlobalSessionsStore.getState().entityById.values()) {
+  const ownerId = ownerIdOf(session)
+  if (!ownerId) continue
+  const siblings = childrenByOwner.get(ownerId)
+  if (siblings) siblings.push(session.sessionId)
+  else childrenByOwner.set(ownerId, [session.sessionId])
+ }
+ const family = [sessionId]
+ const visited = new Set(family)
+ for (let index = 0; index < family.length; index += 1) {
+  for (const childId of childrenByOwner.get(family[index]) ?? []) {
+   if (visited.has(childId)) continue
+   visited.add(childId)
+   family.push(childId)
   }
-  const family = [sessionId]
-  const visited = new Set(family)
-  for (let index = 0; index < family.length; index += 1) {
-    for (const childId of childrenByOwner.get(family[index]) ?? []) {
-      if (visited.has(childId)) continue
-      visited.add(childId)
-      family.push(childId)
-    }
-  }
-  return family
+ }
+ return family
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { useConfigStore } from "@/stores/useConfigStore"
 import { ConnectionLostError } from "./connection-lost-error"
-import { waitForConnectionOrThrow } from "./session-actions"
+import { waitForConnectionOrThrow } from "./session-action-deps"
 
 /**
  * The reply gate refuses before a request is made, so callers have to be able

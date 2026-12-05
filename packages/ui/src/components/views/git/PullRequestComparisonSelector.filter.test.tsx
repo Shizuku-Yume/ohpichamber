@@ -122,12 +122,12 @@ const withPicker = async (
         projects: dirs.map((d) => ({
           directory: d,
           isGitRepository: true,
-          status: { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true },
+          status: { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, unborn: false, aheadBase: null },
         })),
       });
     }
     if (url.pathname === '/api/git/status') {
-      return Response.json({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
+      return Response.json({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, unborn: false, aheadBase: null });
     }
     if (url.pathname === '/api/fs/home' || url.pathname === '/api/session-folders') return new Promise<Response>(() => { });
     if (url.pathname === '/api/source-control/github/pr/status') {
@@ -245,7 +245,7 @@ test('the picker keeps Load more and its retry when the filter excludes every lo
   let failing = true;
   const host: Host = ({ page, state }) => {
     if (state !== 'all' || page === 1) return { items: pullRequests.slice(0, 2), page, hasMore: true };
-    if (failing) return Response.json({ error: 'Next page failed' }, { status: 503 });
+    if (failing) return Response.json({ type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', title: 'Host operation failed', status: 503, detail: 'Next page failed', code: 'SERVICE_UNAVAILABLE', retryable: true }, { status: 503 });
     return { items: pullRequests.slice(2), page, hasMore: false };
   };
   await withPicker(host, async ({ container, click, reads }) => {

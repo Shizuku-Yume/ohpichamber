@@ -1,5 +1,6 @@
 import * as gitApiHttp from '@ohpichamber/ui/lib/gitApiHttp';
 import * as gitApi from '@ohpichamber/ui/lib/gitApi';
+import * as gitWorktrees from '@ohpichamber/ui/lib/api/git-worktrees';
 import { configureWebAuxiliaryBinding, configureWebTransportBinding, removeWebTransportBinding } from './source-control';
 import { managedSshCredentials } from './managed-ssh';
 import type {
@@ -36,11 +37,11 @@ export const createWebGitAPI = (): GitAPI => ({
   removeRemote: gitApiHttp.removeRemote as GitAPI['removeRemote'],
   generateCommitMessage: gitApi.generateCommitMessage,
   generatePullRequestDescription: gitApi.generatePullRequestDescription,
-  listGitWorktrees: gitApiHttp.listGitWorktrees,
-  validateGitWorktree: gitApiHttp.validateGitWorktree,
-  createGitWorktree: gitApiHttp.createGitWorktree,
-  deleteGitWorktree: gitApiHttp.deleteGitWorktree,
-  teardownGitWorktree: gitApiHttp.teardownGitWorktree,
+  listGitWorktrees: gitWorktrees.listGitWorktrees,
+  validateGitWorktree: gitWorktrees.validateGitWorktree,
+  createGitWorktree: gitWorktrees.createGitWorktree,
+  deleteGitWorktree: gitWorktrees.deleteGitWorktree,
+  teardownGitWorktree: gitWorktrees.teardownGitWorktree,
   validateWorktreeDirectory: gitApiHttp.validateWorktreeDirectory,
   canonicalizeWorktreeState: gitApiHttp.canonicalizeWorktreeState,
   createGitCommit(directory: string, message: string, options?: CreateGitCommitOptions) {
@@ -95,19 +96,19 @@ export const createWebGitAPI = (): GitAPI => ({
   stashPop: gitApiHttp.stashPop,
   getConflictDetails: gitApiHttp.getConflictDetails,
   worktree: {
-    list: gitApiHttp.listGitWorktrees,
-    validate: gitApiHttp.validateGitWorktree,
-    bootstrapStatus: gitApiHttp.getGitWorktreeBootstrapStatus,
-    preview: gitApiHttp.previewGitWorktree,
-    create: gitApiHttp.createGitWorktree,
-    remove: gitApiHttp.deleteGitWorktree,
-    teardown: gitApiHttp.teardownGitWorktree,
-    setTitle: gitApiHttp.setGitWorktreeTitle,
-    setPinned: gitApiHttp.setGitWorktreePinned,
-    snapshot: gitApiHttp.snapshotGitWorktree,
-    archive: gitApiHttp.archiveGitWorktree,
-    listArchives: gitApiHttp.listGitWorktreeArchives,
-    restoreArchive: gitApiHttp.restoreGitWorktreeArchive,
-    deleteArchive: gitApiHttp.deleteGitWorktreeArchive,
+    list: gitWorktrees.listGitWorktrees,
+    validate: gitWorktrees.validateGitWorktree,
+    bootstrapStatus: gitWorktrees.getGitWorktreeBootstrapStatus,
+    preview: gitWorktrees.previewGitWorktree,
+    create: gitWorktrees.createGitWorktree,
+    remove: gitWorktrees.deleteGitWorktree,
+    teardown: gitWorktrees.teardownGitWorktree,
+    setTitle: gitWorktrees.setGitWorktreeTitle,
+    setPinned: gitWorktrees.setGitWorktreePinned,
+    snapshot: gitWorktrees.snapshotGitWorktree,
+    archive: gitWorktrees.archiveGitWorktree,
+    listArchives: gitWorktrees.listGitWorktreeArchives,
+    restoreArchive: gitWorktrees.restoreGitWorktreeArchive,
+    deleteArchive: gitWorktrees.deleteGitWorktreeArchive,
   },
 });

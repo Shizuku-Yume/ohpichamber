@@ -1,3 +1,16 @@
+/**
+ * @param {object} options
+ * @param {() => Promise<{ state: string } | null | undefined>} options.readIdle
+ * @param {(snapshot: object) => void} [options.onChange]
+ * @param {(snapshot: object) => void} options.openCountdown
+ * @param {(snapshot: object) => void} options.updateCountdown
+ * @param {() => void} options.closeCountdown
+ * @param {() => unknown} options.install
+ * @param {number} [options.countdownMs]
+ * @param {number} [options.pollMs]
+ * @param {typeof setTimeout} [options.setTimer]
+ * @param {typeof clearTimeout} [options.clearTimer]
+ */
 export const createIdleUpdateQueue = ({
   readIdle,
   onChange,
@@ -11,13 +24,18 @@ export const createIdleUpdateQueue = ({
   clearTimer = clearTimeout,
 }) => {
   let generation = 0;
+  /** @type {{ version: string, channel: string } | null} */
   let queued = null;
   let phase = 'idle';
+  /** @type {string | null} */
   let reason = null;
   let remainingMs = 0;
-  let pollTimer = null;
-  let countTimer = null;
+  /** @type {ReturnType<typeof setTimer> | undefined} */
+  let pollTimer;
+  /** @type {ReturnType<typeof setTimer> | undefined} */
+  let countTimer;
   let chain = Promise.resolve();
+  /** @type {Promise<unknown> | null} */
   let installPromise = null;
   let suspended = false;
   let stopped = false;
@@ -34,10 +52,14 @@ export const createIdleUpdateQueue = ({
 
   const later = (fn) => {
     const run = chain.then(fn);
-    chain = run.catch(() => {});
+    chain = run.catch(() => { });
     return run;
   };
 
+  /**
+   * @param {string} next
+   * @param {{ version: string, channel: string } | null} [release]
+   */
   const transition = (next, release = null) => {
     generation += 1;
     clearTimer(pollTimer);
@@ -65,7 +87,7 @@ export const createIdleUpdateQueue = ({
   const checkIdle = async (gen, final = false) => {
     if (gen !== generation || suspended) return;
     let idle = false;
-    try { idle = (await readIdle())?.state === 'idle'; } catch {}
+    try { idle = (await readIdle())?.state === 'idle'; } catch { void 0; }
     if (gen !== generation) return;
     if (!idle) {
       transition('waiting', queued);

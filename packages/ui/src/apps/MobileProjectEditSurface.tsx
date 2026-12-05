@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useGitStore } from '@/stores/useGitStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import type { WorktreeMetadata } from '@/types/worktree';
 import { useWorktreeRemoving } from '@/lib/worktrees/worktreeRemovalState';
 
@@ -108,7 +109,7 @@ export const MobileProjectEditSurface: React.FC<MobileProjectEditSurfaceProps> =
   }, [open, projectId]);
 
   const projectPath = normalizePath(project?.path);
-  const worktrees = useSessionUIStore((state) => (projectPath ? state.availableWorktreesByProject.get(projectPath) : undefined)) ?? NO_WORKTREES;
+  const worktrees = useSessionWorktreeStore((state) => (projectPath ? state.availableWorktreesByProject.get(projectPath) : undefined)) ?? NO_WORKTREES;
   const isGitRepo = useGitStore((state) => (projectPath ? state.directories.get(projectPath)?.isGitRepo : undefined)) ?? worktrees.length > 0;
 
   const handleSave = () => {

@@ -61,7 +61,8 @@ describe('POST /api/notifications/emit', () => {
   it('rejects empty and oversized payloads', async () => {
     const { app, delivered } = createApp();
     const post = (body) => request(app).post('/api/notifications/emit').set('Authorization', UI_TOKEN).send(body);
-    await post({}).expect(400);
+    const empty = await post({}).expect(400);
+    expect(empty.body).toMatchObject({ status: 400, code: 'INVALID_REQUEST', detail: 'title or body required' });
     await post({ title: '   ' }).expect(400);
     await post({ title: 'x'.repeat(121) }).expect(400);
     await post({ body: 'x'.repeat(501) }).expect(400);
@@ -82,6 +83,8 @@ describe('POST /api/notifications/emit', () => {
     const limited = await post();
     expect(limited.status).toBe(429);
     expect(limited.headers['retry-after']).toBe('10');
+    expect(limited.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(limited.body).toMatchObject({ status: 429, detail: 'too many notifications' });
     clock = 10_000;
     await post().expect(200);
     expect(delivered).toHaveLength(11);

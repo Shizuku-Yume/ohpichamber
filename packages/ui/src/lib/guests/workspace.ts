@@ -10,6 +10,7 @@ import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { getAllSyncSessionMap, getDirectoryState, getSyncChildStores } from '@/sync/sync-refs';
 import { getLinkedIssues, isLinkedChange } from '@/lib/linkedIssues';
 import { checkoutHoldsDirectory, checkoutHoldsSubfolder } from '@/lib/worktrees/worktreePaths';
@@ -28,7 +29,7 @@ export const guestProject = (projectId: string) => {
   return project;
 };
 export const guestProjectWorktrees = (directory: string): WorktreeMetadata[] => (
-  useSessionUIStore.getState().availableWorktreesByProject.get(normalizePath(directory) ?? directory) ?? []
+  useSessionWorktreeStore.getState().availableWorktreesByProject.get(normalizePath(directory) ?? directory) ?? []
 );
 
 /**
@@ -108,7 +109,7 @@ const projectSession = (session: CanonicalSession, directory: string, projectId:
   const live = useGlobalSessionStatusStore.getState();
   const observed = live.observedById.get(id);
   const liveStatus = live.statusById.get(id)?.status;
-  const attached = useSessionUIStore.getState().worktreeMetadata.get(id);
+  const attached = useSessionWorktreeStore.getState().worktreeMetadata.get(id);
   const sessionDirectory = normalizePath(directory) ?? directory;
   // A session of a project opened on a folder of its repository runs in that
   // folder of its worktree, so a worktree holds its own sub-folders.
@@ -151,7 +152,7 @@ export const readGuestWorkspace = (query: GuestWorkspaceQuery, guestId: string):
     projects: projects.hasServerSnapshot ? projects.projects.map((project) => ({ id: project.id, name: project.label || project.path.split('/').pop() || project.path, directory: project.path })) : [],
   };
   const project = projects.projects.find((entry) => entry.id === query.projectId);
-  const topology = useSessionUIStore.getState();
+  const topology = useSessionWorktreeStore.getState();
   const path = project ? normalizePath(project.path) ?? project.path : '';
   const topologyState = project ? topology.worktreeDiscoveryByProject.get(path) ?? 'loading' : projects.hasServerSnapshot ? 'error' : 'loading';
   const worktrees = project ? guestProjectWorktrees(project.path).map(toWorktree) : [];
@@ -207,7 +208,7 @@ export const observeGuestWorkspace = (query: GuestWorkspaceQuery, guestId: strin
     const unsubs = [useProjectsStore.subscribe((state, previous) => {
       if (state.projects !== previous.projects || state.hasServerSnapshot !== previous.hasServerSnapshot || state.serverSnapshotFailed !== previous.serverSnapshotFailed) update();
     })];
-    if (query.kind !== 'projects') unsubs.push(useSessionUIStore.subscribe((state, previous) => {
+    if (query.kind !== 'projects') unsubs.push(useSessionWorktreeStore.subscribe((state, previous) => {
       if (state.availableWorktreesByProject !== previous.availableWorktreesByProject || state.worktreeDiscoveryByProject !== previous.worktreeDiscoveryByProject || state.worktreeMetadata !== previous.worktreeMetadata) update();
     }));
     if (query.kind === 'sessions') {
@@ -220,7 +221,7 @@ export const observeGuestWorkspace = (query: GuestWorkspaceQuery, guestId: strin
         useConfigStore.subscribe((state, previous) => { if (state.isConnected !== previous.isConnected || state.providers !== previous.providers) update(); }),
         useSessionLiveWorkStore.subscribe(update),
         useGlobalBlockingRequestsStore.subscribe(update),
-        useUIStore.subscribe((state, previous) => { if (state.sessionWorkEnabled !== previous.sessionWorkEnabled) update(); }),
+        useUIStore.subscribe((state) => state.sessionWorkEnabled, () => update()),
         manager.subscribeBootstrap(update),
         manager.subscribeAllSelected((state) => state.session, update),
         manager.subscribeAllSelected((state) => state.permission, update),

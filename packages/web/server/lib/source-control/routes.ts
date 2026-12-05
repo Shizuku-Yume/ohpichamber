@@ -7,6 +7,8 @@ import { createGitIdentityProvisioning } from '../git/identity-provisioning.js';
 import { createProfile, getProfiles, updateProfile } from '../git/identity-storage.js';
 import { resolveRepositoryIdentity } from './repository-identity.js';
 import { redactSensitiveText } from './url-redaction.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
+import { operationError, errorDetail, reasonDetails, failureExtras, problemTitle, type OperationError } from './problem-fields.js';
 import { isPlainObject, isString } from '../shared/guards.js';
 import { createOAuthFlowRegistry } from './oauth-flow-registry.js';
 import { createMutationStore } from './mutation-storage.js';
@@ -55,22 +57,11 @@ type Aliases = InstanceAliasSnapshot['providers'];
 interface ListedInstance {
   provider: ProviderId; instance: string; instanceSshUrl?: string; instanceAliases?: string[];
 }
-interface BindingFailure {
-  code?: unknown; message?: unknown; status?: unknown; current?: unknown; reason?: unknown; alias?: unknown;
-}
-const hasErrorFields = (value: unknown): value is BindingFailure => value != null;
 const hasProviderEntry = <Options extends object>(options: Options, key: string): options is Options & Record<string, unknown> => key in options;
 const hasCallbackFields = (value: unknown): value is { onAccountInvalidated?: unknown; onAccountRemoved?: unknown } => value != null;
 const isAccountCallback = (value: unknown): value is (identity: Invalidation) => void | Promise<void> => typeof value === 'function';
-const errorFields = (cause: unknown): BindingFailure => hasErrorFields(cause) ? cause : {};
-const hasCodeMethod = (value: unknown): value is { startsWith?: unknown } => value != null;
-const isPrefixMethod = (value: unknown): value is (prefix: string) => BindingFailure['code'] => typeof value === 'function';
-const isLockCode = (code: BindingFailure['code']) => {
-  if (!hasCodeMethod(code)) return false;
-  const method = code.startsWith;
-  if (!isPrefixMethod(method)) throw new TypeError('error?.code?.startsWith is not a function');
-  return Boolean(method.call(code, 'SOURCE_CONTROL_LOCK_'));
-};
+const errorFields = (cause: unknown): OperationError => operationError(cause) ?? {};
+const isLockCode = (code: string | undefined) => code?.startsWith('SOURCE_CONTROL_LOCK_') === true;
 const bodyDirectory = (body: Request['body']) => {
   const hasDirectory = (value: unknown): value is { directory?: unknown } => value != null;
   return hasDirectory(body) ? body.directory : undefined;
@@ -84,34 +75,44 @@ const resolveDirectoryQuery = (value: QueryValue | undefined): QueryValue | unde
   const directory = Array.isArray(value) ? value[0] : value;
   return Object.prototype.toString.call(directory) === '[object String]' ? directory : '';
 };
-
 const sendBindingError = (res: Response, cause: unknown) => {
   const error = errorFields(cause);
   if (isLockCode(error.code)) {
-    return res.status(error.status).json({ error: error.message, code: error.code });
+    const status = error.status ?? 500;
+    return problem(res, status, problemCodeForStatus(status), errorDetail(error.message, ''), {
+      title: problemTitle(status),
+      details: reasonDetails(error.code),
+    });
   }
   if (error?.code === 'RUNTIME_UNSUPPORTED') {
-    return res.status(501).json({ error: error.message || 'Source control operation is unavailable', code: error.code });
+    return problem(res, 501, 'NOT_IMPLEMENTED', errorDetail(error.message, 'Source control operation is unavailable'), {
+      title: 'Host operation failed',
+      details: reasonDetails(error.code),
+    });
   }
   if (error?.code === 'SOURCE_CONTROL_BINDING_STALE'
     || error?.code === 'SOURCE_CONTROL_BINDING_REPOSITORY_MISMATCH') {
-    return res.status(409).json({ error: error.message, code: error.code, current: error.current });
+    return problem(res, 409, 'CONFLICT', errorDetail(error.message), {
+      details: reasonDetails(error.code, failureExtras({ current: error.current })),
+    });
   }
   if (error?.code === 'SOURCE_CONTROL_BINDING_CONFLICT') {
-    return res.status(409).json({
-      error: 'Source control binding changed',
-      code: error.code,
-      current: error.current,
+    return problem(res, 409, 'CONFLICT', 'Source control binding changed', {
+      details: reasonDetails(error.code, failureExtras({ current: error.current })),
     });
   }
   if (error?.code === 'INVALID_SOURCE_CONTROL_BINDING') {
-    return res.status(400).json({ error: error.message, code: error.code });
+    return problem(res, 400, 'INVALID_REQUEST', errorDetail(error.message), {
+      details: reasonDetails(error.code),
+    });
   }
   if (error?.code === 'UNSUPPORTED_SOURCE_CONTROL_REPOSITORY') {
-    return res.status(422).json({ error: error.message, code: error.code, reason: error.reason });
+    return problem(res, 422, 'UNPROCESSABLE_CONTENT', errorDetail(error.message), {
+      details: reasonDetails(error.code, failureExtras({ cause: error.reason })),
+    });
   }
   console.error('Source control binding request failed:', redactSensitiveText(error?.message));
-  return res.status(500).json({ error: 'Source control binding request failed' });
+  return problem(res, 500, 'OPERATION_FAILED', 'Source control binding request failed', { title: 'Host operation failed' });
 };
 
 export function registerSourceControlRoutes(app: Router, dependencies: SourceControlRouteOptions = {}) {
@@ -262,20 +263,24 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
     const body = isPlainObject(req.body) ? req.body : {};
     const descriptor = providers.list().find((candidate) => candidate.id === body.provider);
     if (!descriptor) {
-      return res.status(404).json({ error: 'Source control provider is unavailable', code: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' });
+      return problem(res, 404, 'NOT_FOUND', 'Source control provider is unavailable', {
+        details: { reason: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' },
+      });
     }
     let instance;
     try { instance = descriptor.instance.normalize(String(body.instance ?? '')); }
-    catch { return res.status(400).json({ error: 'Source control instance is invalid', code: 'INVALID_SOURCE_CONTROL_INSTANCE' }); }
+    catch { return problem(res, 400, 'INVALID_REQUEST', 'Source control instance is invalid', { details: { reason: 'INVALID_SOURCE_CONTROL_INSTANCE' } }); }
     if (!Array.isArray(body.aliases) || body.aliases.length > MAX_INSTANCE_ALIASES) {
-      return res.status(400).json({ error: `At most ${MAX_INSTANCE_ALIASES} aliases`, code: 'INVALID_INSTANCE_ALIAS' });
+      return problem(res, 400, 'INVALID_REQUEST', `At most ${MAX_INSTANCE_ALIASES} aliases`, { details: { reason: 'INVALID_INSTANCE_ALIAS' } });
     }
     let aliases;
     try {
       aliases = [...new Set(body.aliases.map((alias) => normalizeInstanceAlias(descriptor.instance.form, alias)))];
     } catch (cause) {
       const error = errorFields(cause);
-      return res.status(400).json({ error: error.message, code: 'INVALID_INSTANCE_ALIAS', alias: error.alias });
+      return problem(res, 400, 'INVALID_REQUEST', errorDetail(error.message), {
+        details: reasonDetails('INVALID_INSTANCE_ALIAS', failureExtras({ alias: error.alias })),
+      });
     }
     const listed: ListedInstance[] = [];
     for (const candidate of providers.list()) {
@@ -284,7 +289,7 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
     }
     const isTarget = (entry: ListedInstance) => entry.provider === descriptor.id && entry.instance === instance;
     if (descriptor.instance.defaultInstances.includes(instance) || !listed.some(isTarget)) {
-      return res.status(404).json({ error: 'Source control instance is unknown', code: 'SOURCE_CONTROL_INSTANCE_UNKNOWN' });
+      return problem(res, 404, 'NOT_FOUND', 'Source control instance is unknown', { details: { reason: 'SOURCE_CONTROL_INSTANCE_UNKNOWN' } });
     }
     try {
       const saved = await instanceAliases.set(descriptor.id, instance, aliases, (stored) => {
@@ -303,13 +308,22 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
     } catch (cause) {
       const error = errorFields(cause);
       if (error?.code === 'INSTANCE_ALIAS_TAKEN') {
-        return res.status(409).json({ error: error.message, code: error.code, alias: error.alias });
+        return problem(res, 409, 'CONFLICT', errorDetail(error.message), {
+          details: reasonDetails(error.code, failureExtras({ alias: error.alias })),
+        });
       }
       if (isLockCode(error.code)) {
-        return res.status(error.status).json({ error: error.message, code: error.code });
+        const status = error.status ?? 500;
+        return problem(res, status, problemCodeForStatus(status), errorDetail(error.message, ''), {
+          title: problemTitle(status),
+          details: reasonDetails(error.code),
+        });
       }
       console.warn('Failed to save source control instance aliases:', redactSensitiveText(error?.message));
-      return res.status(500).json({ error: 'Failed to save instance aliases', code: error?.code ?? 'INSTANCE_ALIASES_FAILED' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to save instance aliases', {
+        title: 'Host operation failed',
+        details: reasonDetails(error.code ?? 'INSTANCE_ALIASES_FAILED'),
+      });
     }
   });
   app.get('/api/source-control/repository-context', async (req, res) => {
@@ -345,10 +359,10 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
       return false;
     }
   };
-  const sendTransportConfigPartial = (res: Response) => res.status(500).json({
-    error: 'The repository binding was saved, but its Git configuration could not be updated. Git in a terminal still uses the previous credentials; retry to apply it.',
-    code: 'SOURCE_CONTROL_TRANSPORT_CONFIG_PARTIAL',
-    committed: true,
+  const sendTransportConfigPartial = (res: Response) => problem(res, 500, 'OPERATION_FAILED',
+    'The repository binding was saved, but its Git configuration could not be updated. Git in a terminal still uses the previous credentials; retry to apply it.', {
+    title: 'Host operation failed',
+    details: { reason: 'SOURCE_CONTROL_TRANSPORT_CONFIG_PARTIAL', committed: true },
   });
   app.post('/api/source-control/binding/transport', async (req, res) => {
     try {
@@ -387,7 +401,7 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
   });
   app.use(shell.extensionDispatcher);
   app.use('/api/source-control', (_req, res) => {
-    res.status(404).json({ error: 'Source control provider is unavailable', code: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' });
+    problem(res, 404, 'NOT_FOUND', 'Source control provider is unavailable', { details: { reason: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } });
   });
   void (async () => {
     for (const { account, credential } of await listConnectedAccounts()) adoptConnectedAccount(account, credential);

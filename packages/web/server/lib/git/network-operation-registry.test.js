@@ -115,6 +115,23 @@ describe('Git network operation registry', () => {
       state, error: { code, message: state },
     });
   });
+  it('keeps a conflicted STALE_BINDING completion instead of rewriting it to failed/UNKNOWN', () => {
+    const registry = createNetworkOperationRegistry();
+    registry.register(plans('git_stale_binding'));
+    const completion = {
+      state: 'conflicted',
+      error: { code: 'STALE_BINDING', message: 'Source control binding changed' },
+      hydration: {
+        status: 'failed',
+        submodules: [],
+        lfs: [{ path: '.', status: 'failed', error: { code: 'STALE_BINDING', message: 'Source control binding changed' } }],
+      },
+    };
+    expect(registry.finish('git_stale_binding', completion)).toMatchObject({
+      state: 'conflicted', error: { code: 'STALE_BINDING' },
+    });
+  });
+
 
   it('requires complete ordered step results for terminal sync snapshots', () => {
     const registry = createNetworkOperationRegistry();
@@ -142,7 +159,7 @@ describe('Git network operation registry', () => {
       submodules: [{
         path: 'vendor/module',
         status: 'succeeded',
-        endpoint: { displayUrl: 'https://dev.azure.com/org/CRM%202.0/_git/CRM%20Module', fingerprint: 'module' },
+        endpoint: { displayUrl: 'https://dev.azure.com/org/CRM%202.0/_git/CRM%20Module', fingerprint: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
       }],
       lfs: [],
     };
@@ -152,7 +169,7 @@ describe('Git network operation registry', () => {
     expect(() => registry.finish('git_hydration', {
       state: 'succeeded', hydration: {
         ...hydration, submodules: [{
-          ...hydration.submodules[0], endpoint: { displayUrl: 'https://token@example.com/module.git', fingerprint: 'module' },
+          ...hydration.submodules[0], endpoint: { displayUrl: 'https://token@example.com/module.git', fingerprint: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' },
         }]
       },
     })).toThrow(expect.objectContaining({ code: 'INVALID_GIT_NETWORK_OPERATION_COMPLETION' }));
@@ -327,5 +344,60 @@ describe('Git network operation registry', () => {
       error: { code: 'OUTCOME_UNKNOWN', message: expect.stringContaining('inspect') },
     });
     await expect(registry.get('git_durable')).resolves.toMatchObject({ state: 'outcome-unknown' });
+  });
+
+  it('logs when an expired plan cannot be recorded as cancelled and leaves no hidden failure', async () => {
+    let timestamp = 0;
+    const logger = { warn: vi.fn() };
+    const store = {
+      recover: vi.fn(async () => []),
+      read: vi.fn(async () => null),
+      claim: vi.fn(async (snapshot) => snapshot),
+      update: vi.fn(async () => { throw new Error('disk unavailable'); }),
+    };
+    const registry = createNetworkOperationRegistry({ store, logger, plannedRetentionMs: 10, now: () => timestamp });
+    await registry.register({
+      internalPlan: { operationId: 'git_stale', target: { operation: 'fetch' } },
+      publicPlan: {
+        operationId: 'git_stale',
+        runtimeIdentity: { id: 'server_one', platform: 'web' },
+        transport: { mode: 'anonymous', verification: { status: 'anonymous' } },
+        target: { operation: 'fetch' },
+      },
+    });
+    timestamp = 10;
+    await registry.get('git_stale');
+    await vi.waitFor(() => expect(logger.warn).toHaveBeenCalled());
+    expect(String(logger.warn.mock.calls[0][0])).toContain('git_stale');
+    await expect(registry.get('git_stale')).resolves.toMatchObject({
+      state: 'outcome-unknown',
+      error: { code: 'OUTCOME_UNKNOWN' },
+    });
+  });
+
+  it('logs when the outcome-unknown durability record itself fails to persist', async () => {
+    const logger = { warn: vi.fn() };
+    const store = {
+      recover: vi.fn(async () => []),
+      read: vi.fn(async () => null),
+      claim: vi.fn(async (snapshot) => snapshot),
+      update: vi.fn(async () => { throw new Error('disk unavailable'); }),
+    };
+    const registry = createNetworkOperationRegistry({ store, logger });
+    await registry.register({
+      internalPlan: { operationId: 'git_durable', target: { operation: 'fetch' } },
+      publicPlan: {
+        operationId: 'git_durable',
+        runtimeIdentity: { id: 'server_one', platform: 'web' },
+        transport: { mode: 'anonymous', verification: { status: 'anonymous' } },
+        target: { operation: 'fetch' },
+      },
+    });
+
+    const result = await registry.start('git_durable', async () => ({ state: 'succeeded' }));
+
+    expect(result).toMatchObject({ state: 'outcome-unknown', error: { code: 'OUTCOME_UNKNOWN' } });
+    expect(logger.warn).toHaveBeenCalled();
+    expect(String(logger.warn.mock.calls.map((call) => call[0]).join('\n'))).toContain('git_durable');
   });
 });

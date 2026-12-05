@@ -1,9 +1,10 @@
 import React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import type { Session } from '@ohpichamber/agent-contract';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import type { ProjectEntry } from '@/lib/api/types';
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { NestedSessionAssociation } from '@/lib/worktrees/nestedSessionAssociation';
@@ -28,8 +29,8 @@ export const useProjectsInSidebarOrder = <T extends { id: string }>(
   const recent = enabled && order === 'recent';
   const sessions = useGlobalSessionsStore((state) => (recent ? state.activeSessions : NO_SESSIONS));
   const archivedSessions = useGlobalSessionsStore((state) => (recent ? state.archivedSessions : NO_SESSIONS));
-  const worktrees = useSessionUIStore((state) => (recent ? state.availableWorktreesByProject : NO_WORKTREES));
-  const nestedSessionOwners = useSessionUIStore((state) => (recent ? state.nestedSessionOwners : NO_NESTED_OWNERS));
+  const worktrees = useSessionWorktreeStore((state) => (recent ? state.availableWorktreesByProject : NO_WORKTREES));
+  const nestedSessionOwners = useSessionWorktreeStore((state) => (recent ? state.nestedSessionOwners : NO_NESTED_OWNERS));
 
   const orderKey = React.useMemo(() => {
     const sorted = sortProjectsByOrder(projects, order, manualOrder);

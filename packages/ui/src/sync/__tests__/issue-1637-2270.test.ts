@@ -8,7 +8,9 @@ import { resetWorkspaceDirectories } from "@/stores/globalSessions"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { useSessionUIStore } from "../session-ui-store"
 import { ChildStoreManager } from "../child-store"
-import { createSession, setActionRefs } from "../session-actions"
+import { createSession } from "../session-lifecycle"
+import "../session-selection"
+import { createSyncActionDeps, installSyncActionDepsForTests } from "../sync-runtime-registry"
 import type { WorktreeMetadata } from "@/types/worktree"
 
 const PROJECT = "/projects/alpha"
@@ -40,6 +42,7 @@ const originalRuntime = getRuntimeKey()
 const originalBase = getRuntimeApiBaseUrl()
 let manager: ChildStoreManager
 let currentDirectory: string | null
+let releaseActionDeps: (() => void) | null = null
 const selected: Array<{ id: string | null; directory: string | null | undefined }> = []
 const resolvedDirectories: string[] = []
 
@@ -51,7 +54,12 @@ beforeEach(() => {
   currentDirectory = null
   selected.length = 0
   resolvedDirectories.length = 0
-  setActionRefs(manager, () => currentDirectory ?? "")
+  releaseActionDeps = installSyncActionDepsForTests(createSyncActionDeps({
+    runtimeKey: getRuntimeKey(),
+    childStores: manager,
+    messageLoader: null,
+    getDirectory: () => currentDirectory ?? "",
+  }))
 
   spyOn(canonicalClient, "resolveWorkspace").mockImplementation(async (directory) => {
     resolvedDirectories.push(directory)
@@ -66,6 +74,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  releaseActionDeps?.()
+  releaseActionDeps = null
   manager.disposeAll()
   mock.restore()
   resetWorkspaceDirectories()

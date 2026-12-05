@@ -1,4 +1,5 @@
 import React from 'react';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,7 +18,7 @@ import { EXECUTION_FORK_DEFAULT_INSTRUCTIONS, EXECUTION_FORK_GOAL_INSTRUCTIONS }
 import { useI18n } from '@/lib/i18n';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useGitStore, useIsGitRepo } from '@/stores/useGitStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+
 import { listModelVariantIds, type ModelVariantSource } from '@/lib/modelVariants';
 
 export type ForkSessionExecution = {
@@ -43,7 +44,7 @@ type ForkSessionDialogProps = {
 export function ForkSessionDialog(props: ForkSessionDialogProps) {
   const { t } = useI18n();
   const { open, onOpenChange, projectDirectory, sourceSessionId, worktreeProjectDirectory, submitting = false, onConfirm } = props;
-  const metadataProjectDirectory = useSessionUIStore((state) => (
+  const metadataProjectDirectory = useSessionWorktreeStore((state) => (
     sourceSessionId ? state.worktreeMetadata.get(sourceSessionId)?.projectDirectory ?? null : null
   ));
   const resolvedWorktreeProjectDirectory = metadataProjectDirectory ?? worktreeProjectDirectory;

@@ -11,7 +11,7 @@ import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
-import { clearStagedRevert } from '@/sync/session-actions';
+import { clearStagedRevert } from '@/sync/session-lifecycle';
 import { useDirectorySync } from '@/sync/sync-context';
 import { problemMessage } from '@/lib/problemMessage';
 import {

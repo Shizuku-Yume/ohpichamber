@@ -368,9 +368,7 @@ export function createDispatchResultsRuntime({
       await fs.promises.writeFile(tmpPath, payload, { encoding: 'utf8', mode: 0o600 });
       await fs.promises.rename(tmpPath, filePath);
     });
-    writePromise = write.catch((error) => {
-      console.warn('[dispatch-results] failed to persist pending results:', errorMessageOf(error));
-    });
+    writePromise = write.catch(() => undefined);
     return write;
   };
 
@@ -585,7 +583,11 @@ export function createDispatchResultsRuntime({
           changed = true;
         }
       }
-      if (changed) void persist();
+      if (changed) {
+        void persist().catch((error) => {
+          console.warn('[dispatch-results] the removal of a deleted session\'s entries did not persist:', errorMessageOf(error));
+        });
+      }
       arm(sessionId);
       return;
     }

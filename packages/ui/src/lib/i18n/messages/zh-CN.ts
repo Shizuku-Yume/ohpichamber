@@ -17,6 +17,7 @@ import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { ompCommandSettingsI18n } from './omp-command-settings.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { hostRequestErrorI18n } from './host-request-error.i18n';
 import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -33,7 +34,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -226,7 +226,7 @@ export const dict: Record<I18nKey, string> = {
   ...uiBlocksI18n['zh-CN'],
   ...aboutReleaseNotesI18n['zh-CN'],
   ...ompCommandSettingsI18n['zh-CN'],
-  ...updateCheckErrorsI18n['zh-CN'], ...updateIdleI18n['zh-CN'],
+  ...updateCheckErrorsI18n['zh-CN'], ...hostRequestErrorI18n['zh-CN'], ...updateIdleI18n['zh-CN'],
   ...secretRequestI18n['zh-CN'],
   ...questionsInChatI18n['zh-CN'],
   ...sessionNoticesI18n['zh-CN'],
@@ -242,7 +242,6 @@ export const dict: Record<I18nKey, string> = {
   ...sharePagesI18n['zh-CN'],
   ...receivedPagesI18n['zh-CN'],
   ...usageToolI18n['zh-CN'],
-  ...externalOpenCodePluginI18n['zh-CN'],
   ...ohpichamberToolsLayoutI18n['zh-CN'],
   ...ohpichamberToolOutputI18n['zh-CN'],
   ...agentStatusI18n['zh-CN'],
@@ -6574,7 +6573,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.extensions.request.noResponse": "未收到 HTTP 响应。请检查与此实例的连接。",
   "settings.extensions.request.invalidResponse": "服务器返回了意外响应 (HTTP {status})。",
   "settings.page.extensions.title": "访客扩展",
-  "settings.page.extensions.description": "从文件夹、ZIP 或 git URL 安装的扩展：面板、附加菜单、集成和本地服务。和 OpenCode 插件不是一回事。",
+  "settings.page.extensions.description": "来自文件夹、ZIP 或 git URL 的扩展——面板、附加菜单、集成和本地服务。",
   "settings.extensions.section.installed": "已安装",
   "settings.extensions.empty": "尚未加载扩展。",
   "settings.extensions.unsupported": "访客扩展可在 OhPiChamber 的网页版和桌面版使用。移动端尚未加载它们。",
@@ -7743,7 +7742,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.action.installNamed": "安装 {name}",
   "integrationsCatalog.detail.info": "信息",
   "integrationsCatalog.group.mcp": "MCP 服务器",
-  "integrationsCatalog.group.plugin": "OpenCode 插件",
   "integrationsCatalog.group.skills": "技能",
   "integrationsCatalog.detail.dataNote": "连接后，代理可以用你的账号调用此服务。它请求的内容和收到的响应会成为会话的一部分。你可以随时在这里或设置中移除该集成。",
   "integrationsCatalog.detail.skillNote": "通过技能目录页面安装，更新也由那里管理。",
@@ -7780,7 +7778,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.status.token": "令牌",
   "integrationsCatalog.status.noAuth": "无需登录",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "OpenCode 插件",
   "integrationsCatalog.status.skill": "技能",
   "integrationsCatalog.action.install": "安装",
   "integrationsCatalog.action.installing": "安装中…",
@@ -7811,13 +7808,7 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.success": "已移除 {name}",
   "integrationsCatalog.uninstall.failed": "无法移除 {name}",
   "integrationsCatalog.uninstall.mcpDetail": "无法删除 MCP 服务器",
-  "integrationsCatalog.uninstall.pluginDetail": "无法删除插件 {spec}",
   "integrationsCatalog.uninstall.skillDetail": "无法删除技能 {name}",
-  "integrationsCatalog.plugin.confirm.title": "安装 {name} 插件？",
-  "integrationsCatalog.plugin.confirm.description": "OpenCode 插件是在 OpenCode 内部运行的代码，能做你的会话能做的事。它以 {spec} 从 npm 安装，并应用到你的所有项目。",
-  "integrationsCatalog.plugin.confirm.license": "许可证：{license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "未注明许可证",
-  "integrationsCatalog.plugin.confirm.cancel": "取消",
   "integrationsCatalog.input.region": "区域",
   "integrationsCatalog.input.site": "站点",
   "integrationsCatalog.input.org": "组织",

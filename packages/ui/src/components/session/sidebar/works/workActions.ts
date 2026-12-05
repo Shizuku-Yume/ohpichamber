@@ -5,7 +5,7 @@ import { markOverviewSessionsDone } from '@/components/overview/overviewActions'
 import { readWorktreeUse, sessionsInWorktree } from '@/components/overview/overviewActions';
 import { archiveWorktreeWork } from '@/lib/worktrees/worktreeArchive';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { setSessionWorkState } from '@/sync/session-actions';
+import { setSessionWorkState } from '@/sync/session-metadata-actions';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { leaveFinishedSessions } from '@/lib/sessionTabs';

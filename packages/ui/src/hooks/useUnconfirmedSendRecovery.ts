@@ -7,7 +7,7 @@ import { captureRuntimeInstance } from '@/lib/runtime-switch';
 import { holdPageLock, recoverUnconfirmedSends, type UnconfirmedSendServer } from '@/lib/unconfirmedSends';
 import { useSessionDraftsStore } from '@/stores/useSessionDraftsStore';
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
-import { waitForConnectionOrThrow } from '@/sync/session-actions';
+import { waitForConnectionOrThrow } from '@/sync/session-action-deps';
 
 type Restore = (target: ChatDraftIdentity, text: string, confirmedMentions: Set<string>) => void;
 

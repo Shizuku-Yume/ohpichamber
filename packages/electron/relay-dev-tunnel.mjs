@@ -22,7 +22,13 @@ const messageData = (event) => {
   return event?.data ?? null;
 };
 
+/**
+ * @param {object} [options]
+ * @param {() => { port1: import('electron').MessagePortMain, port2: import('electron').MessagePortMain }} [options.createMessageChannel]
+ * @param {{ warn?: (...args: unknown[]) => void }} [options.logger]
+ */
 export const createRelayDevTunnelBridge = ({ createMessageChannel, logger = console } = {}) => {
+  if (!createMessageChannel) throw new Error('createRelayDevTunnelBridge requires a createMessageChannel factory');
   const tunnels = new Map();
 
   const closeTunnel = (key) => {
@@ -92,7 +98,8 @@ export const createRelayDevTunnelBridge = ({ createMessageChannel, logger = cons
         try {
           webContents.postMessage('ohpichamber:relay-dev-tunnel-connect', { connectionId, remotePort: port }, [port2]);
         } catch (error) {
-          logger.warn?.(`[dev-tunnel] failed to hand relay connection to renderer: ${error?.message || error}`);
+          const detail = /** @type {{ message?: unknown }} */ (error);
+          logger.warn?.(`[dev-tunnel] failed to hand relay connection to renderer: ${detail?.message || error}`);
           close();
         }
       });

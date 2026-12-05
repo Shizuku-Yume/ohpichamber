@@ -1,5 +1,7 @@
 import type { createWorktreeBootstrapStore } from '../git/worktree-bootstrap-storage.js';
-import type { deleteBranch, isGitRepository, removeWorktree } from '../git/service.js';
+import type { deleteBranch } from '../git/branches.js';
+import type { isGitRepository } from '../git/repository-probe.js';
+import type { removeWorktree } from '../git/worktree-removal.js';
 
 export interface ScheduledWorktree {
   directory: string;

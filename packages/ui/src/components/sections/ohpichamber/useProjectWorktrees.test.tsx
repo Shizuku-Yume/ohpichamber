@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { useProjectWorktrees } from './useProjectWorktrees';
 
@@ -39,7 +39,7 @@ describe('Manage worktrees listing', () => {
     serverWorktrees = [removed, retained];
     failListing = false;
     sessionsKey = 'before';
-    useSessionUIStore.setState({ availableWorktrees: [removed, retained] });
+    useSessionWorktreeStore.setState({ availableWorktrees: [removed, retained] });
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
@@ -63,7 +63,7 @@ describe('Manage worktrees listing', () => {
 
     serverWorktrees = [retained];
     await act(async () => {
-      useSessionUIStore.setState({ availableWorktrees: [retained] });
+      useSessionWorktreeStore.setState({ availableWorktrees: [retained] });
     });
     expect(host.textContent).toBe('retained');
     expect(listing.availableWorktrees).toHaveLength(1);
@@ -73,13 +73,13 @@ describe('Manage worktrees listing', () => {
     serverWorktrees = [retained];
     failListing = true;
     await act(async () => {
-      useSessionUIStore.setState({ availableWorktrees: [retained] });
+      useSessionWorktreeStore.setState({ availableWorktrees: [retained] });
     });
     expect(host.textContent).toBe('removedretained');
 
     failListing = false;
     await act(async () => {
-      useSessionUIStore.setState({ availableWorktrees: [retained, { ...retained }] });
+      useSessionWorktreeStore.setState({ availableWorktrees: [retained, { ...retained }] });
     });
     expect(host.textContent).toBe('retained');
   });

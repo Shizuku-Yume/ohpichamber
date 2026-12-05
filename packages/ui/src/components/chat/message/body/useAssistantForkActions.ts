@@ -4,6 +4,9 @@ import { toast } from '@/components/ui';
 import type { ForkSessionExecution } from '@/components/session/ForkSessionDialog';
 import { useI18n } from '@/lib/i18n';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { createSessionFromAssistantMessage } from '@/sync/assistant-session-create';
+import { forkAfterMessage } from '@/sync/session-lifecycle';
+import { getSyncSessions } from '@/sync/sync-refs';
 import { useUIStore } from '@/stores/useUIStore';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { getMultiRunIdentity } from '@/lib/multirun/identity';
@@ -23,7 +26,6 @@ export const useAssistantForkActions = ({
     assistantPlanText: string;
 }) => {
     const { t } = useI18n();
-    const createSessionFromAssistantMessage = useSessionUIStore((state) => state.createSessionFromAssistantMessage);
     const getDirectoryForSession = useSessionUIStore((state) => state.getDirectoryForSession);
     const [isForkDialogOpen, setIsForkDialogOpen] = React.useState(false);
     const [isForkSubmitting, setIsForkSubmitting] = React.useState(false);
@@ -81,12 +83,22 @@ export const useAssistantForkActions = ({
                 setIsForkSubmitting(false);
             }
         },
-        [assistantPlanText, createSessionFromAssistantMessage, effectiveDirectory, getDirectoryForSession, sessionId, t]
+        [assistantPlanText, effectiveDirectory, getDirectoryForSession, sessionId, t]
     );
 
     const handleForkFromHere = React.useCallback(() => {
         if (!sessionId) return;
-        void useSessionUIStore.getState().forkAfterMessage(sessionId, messageId);
+        const existingSession = getSyncSessions().find((session) => session.sessionId === sessionId);
+        if (!existingSession) return;
+        void (async () => {
+            try {
+                await forkAfterMessage(sessionId, messageId);
+                toast.success(`Forked from ${existingSession.title ?? existingSession.sessionId}`);
+            } catch (error) {
+                console.error('Failed to fork session:', error);
+                toast.error('Failed to fork session');
+            }
+        })();
     }, [messageId, sessionId]);
 
     const handleForkMultiRun = React.useCallback(

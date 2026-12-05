@@ -37,13 +37,13 @@ const normalizeBaseUrl = (value: string | null | undefined): string => {
 
 const readInjectedApiBaseUrl = (): string => {
   if (typeof window === 'undefined') return '';
-  const injected = (window as typeof window & { __OHPICHAMBER_API_BASE_URL__?: string }).__OHPICHAMBER_API_BASE_URL__;
+  const injected = window.__OHPICHAMBER_API_BASE_URL__;
   return normalizeBaseUrl(injected);
 };
 
 const readInjectedLocalOrigin = (): string => {
   if (typeof window === 'undefined') return '';
-  const injected = (window as typeof window & { __OHPICHAMBER_LOCAL_ORIGIN__?: string }).__OHPICHAMBER_LOCAL_ORIGIN__;
+  const injected = window.__OHPICHAMBER_LOCAL_ORIGIN__;
   return normalizeBaseUrl(injected);
 };
 

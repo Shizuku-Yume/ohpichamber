@@ -2,17 +2,27 @@
 import { Tray, Menu, nativeImage } from 'electron';
 import { buildTrayMenuTemplate, computeTrayTooltip, trayMenuKey } from './tray-menu.mjs';
 import { normalizeMenuLocale } from './menu-locales.mjs';
+/**
+ * @typedef {import('./tray-menu.mjs').TrayMenuSnapshot} TraySnapshot
+ */
+
+/**
+ * @typedef {Record<string, unknown> & { type: string }} TrayAction
+ */
+
 
 const isMac = process.platform === 'darwin';
 const isLinux = process.platform === 'linux';
 const LINUX_TRAY_ICON_PX = 22;
 
+/** @param {{ approvals: number, error: number }} counts */
 const computeTitle = (counts) => {
   if (counts.approvals > 0) return `◆ ${counts.approvals}`;
   if (counts.error > 0) return `▲ ${counts.error}`;
   return '';
 };
 
+/** @param {{ busy: number, unseen: number }} counts */
 const computeIconState = (counts) => {
   if (counts.busy > 0) return 'busy';
   if (counts.unseen > 0) return 'unseen';
@@ -21,6 +31,7 @@ const computeIconState = (counts) => {
 
 const ANIM_INTERVAL_MS = 200;
 
+/** @param {string} p */
 const toTemplateImage = (p) => {
   let image = nativeImage.createFromPath(p);
   if (image.isEmpty()) return image;
@@ -38,8 +49,11 @@ const toTemplateImage = (p) => {
   return image;
 };
 
+/** @param {(locale: string) => void} applyLocale */
 export const createTrayLocaleRouter = (applyLocale) => {
+  /** @type {WeakMap<object, string>} */
   const localeBySender = new WeakMap();
+  /** @type {object | null} */
   let owner = null;
   return {
     setLocale: (sender, locale) => {
@@ -55,23 +69,40 @@ export const createTrayLocaleRouter = (applyLocale) => {
   };
 };
 
+/**
+ * @param {object} options
+ * @param {string} options.idleIconPath
+ * @param {string} options.unseenIconPath
+ * @param {string[]} options.breathIconPaths
+ * @param {Record<string, string>} [options.statusIconPaths]
+ * @param {(action: TrayAction) => void} options.onAction
+ * @param {string} [options.locale]
+ */
 export const createTrayController = ({ idleIconPath, unseenIconPath, breathIconPaths, statusIconPaths, onAction, locale: initialLocale }) => {
+  /** @type {import('electron').Tray | null} */
   let tray = null;
   let locale = normalizeMenuLocale(initialLocale);
+  /** @type {TraySnapshot | null} */
   let lastSnapshot = null;
+  /** @type {string | null} */
   let lastTitle = null;
+  /** @type {string | null} */
   let lastTooltip = null;
+  /** @type {string | null} */
   let lastMenuKey = null;
 
   const idleFrame = toTemplateImage(idleIconPath);
   const unseenFrame = toTemplateImage(unseenIconPath);
   const breathFrames = breathIconPaths.map(toTemplateImage);
+  /** @type {Record<string, import('electron').NativeImage>} */
   const statusIcons = {};
   for (const [key, p] of Object.entries(statusIconPaths || {})) {
     statusIcons[key] = toTemplateImage(p);
   }
 
+  /** @type {string | null} */
   let iconState = null;
+  /** @type {ReturnType<typeof setInterval> | null} */
   let animTimer = null;
   let animIndex = 0;
   let animDir = 1;
@@ -125,12 +156,14 @@ export const createTrayController = ({ idleIconPath, unseenIconPath, breathIconP
     return tray;
   };
 
+  /** @param {TraySnapshot} snapshot */
   const buildMenu = (snapshot) => {
     const menu = Menu.buildFromTemplate(buildTrayMenuTemplate(snapshot, { onAction, statusIcons, locale }));
     menu.on('menu-will-show', () => onAction({ type: 'menu-opened' }));
     return menu;
   };
 
+  /** @param {TraySnapshot} rawSnapshot */
   const update = (rawSnapshot) => {
     const snapshot = rawSnapshot && typeof rawSnapshot === 'object' ? rawSnapshot : {};
     lastSnapshot = snapshot;
@@ -141,7 +174,7 @@ export const createTrayController = ({ idleIconPath, unseenIconPath, breathIconP
       busy: sessions.filter((s) => s.status === 'busy' || s.status === 'retry').length,
       error: sessions.filter((s) => s.hasError).length,
       approvals: approvals.length,
-      unseen: sessions.reduce((sum, s) => sum + (Number.isFinite(s.unseen) ? s.unseen : 0), 0),
+      unseen: sessions.reduce((sum, s) => sum + (Number.isFinite(s.unseen) ? (s.unseen ?? 0) : 0), 0),
     };
 
     const widget = ensureTray();
@@ -176,6 +209,7 @@ export const createTrayController = ({ idleIconPath, unseenIconPath, breathIconP
     iconState = null;
   };
 
+  /** @param {string} nextLocale */
   const setLocale = (nextLocale) => {
     const normalized = normalizeMenuLocale(nextLocale);
     if (locale === normalized) return;

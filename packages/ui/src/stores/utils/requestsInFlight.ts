@@ -1,10 +1,9 @@
-
 const STORAGE_KEY = 'ohpichamber_requests_in_flight';
 const SAMPLE_INTERVAL_MS = 1000;
 const WINDOW_MS = 5 * 60 * 1000;
 const MAX_SAMPLES = Math.ceil(WINDOW_MS / SAMPLE_INTERVAL_MS);
 
-type RequestsInFlightState = {
+export type RequestsInFlightState = {
     enabled: boolean;
     startedAt: number;
     inFlight: number;
@@ -47,12 +46,6 @@ export type RequestsInFlightSnapshot = {
     lastSampleAt: number | null;
     windowSeconds: number;
 };
-
-declare global {
-    interface Window {
-        __ohpichamberRequestsInFlight__?: RequestsInFlightState;
-    }
-}
 
 const requestsInFlightEnabled = (): boolean => {
     if (typeof window === 'undefined') return false;

@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { HostGitStatusBatchEntrySchema } from '@ohpichamber/agent-contract';
 import type { Application } from '../shared/http-contracts.js';
-import type { getStatus } from './service.js';
+import { parseBody } from '../shared/http-problem.js';
+import type { getStatus } from './status.js';
 
-export type NonRepositoryStatus = { current: ''; tracking: null; ahead: 0; behind: 0; files: []; isClean: true };
+export type NonRepositoryStatus = { current: ''; tracking: null; unborn: false; ahead: 0; behind: 0; aheadBase: null; files: []; isClean: true };
 export type StatusBatchDirectoryResult =
   | { isGitRepository: true; status: Awaited<ReturnType<typeof getStatus>> }
   | { isGitRepository: false; status: NonRepositoryStatus };
@@ -21,9 +23,9 @@ export function registerGitStatusBatchRoute(
   readDirectory: (directory: string, mode: 'light' | undefined) => Promise<StatusBatchDirectoryResult>,
 ) {
   app.post('/api/git/status/batch', async (req, res) => {
-    const parsed = requestSchema.safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: 'Expected 1 to 200 directories and an optional light mode' });
-    const directories = [...new Set(parsed.data.directories)];
+    const parsed = parseBody(requestSchema, req, res);
+    if (!parsed) return;
+    const directories = [...new Set(parsed.directories)];
     let closed = false;
     let next = 0;
     const onClose = () => { closed = true; };
@@ -38,10 +40,15 @@ export function registerGitStatusBatchRoute(
         if (directory === undefined) return;
         let entry;
         try {
-          entry = { directory, ...await readDirectory(directory, parsed.data.mode) };
+          entry = { directory, ...await readDirectory(directory, parsed.mode) };
         } catch (error) {
           if (!hasErrorFields(error)) throw new TypeError(`Cannot read properties of ${String(error)} (reading 'message')`);
           entry = { directory, error: error.message || 'Git status failed', code: error.code ?? null };
+        }
+        const validated = HostGitStatusBatchEntrySchema.safeParse(entry);
+        if (!validated.success) {
+          console.error(`Git status batch entry for ${directory} violates the wire contract:`, validated.error);
+          entry = { directory, error: 'The git status could not be read.', code: null };
         }
         if (closed) return;
         if (!res.write(`${JSON.stringify(entry)}\n`)) {

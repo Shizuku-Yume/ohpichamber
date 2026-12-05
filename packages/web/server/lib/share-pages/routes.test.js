@@ -75,9 +75,12 @@ describe('share page routes', () => {
 
   it('keeps document fields unchecked and preserves missing-body and array errors', async () => {
     const { app } = await createApp();
-    await request(app).post(`${BASE}/document`).expect(400, { error: 'html is required' });
-    await request(app).post(`${BASE}/document`).send([]).expect(400, { error: 'html is required' });
-    await request(app).post(`${BASE}/document`).send({ html: 42 }).expect(400, { error: 'html is required' });
+    for (const body of [undefined, [], { html: 42 }]) {
+      const response = body === undefined
+        ? await request(app).post(`${BASE}/document`).expect(400)
+        : await request(app).post(`${BASE}/document`).send(body).expect(400);
+      expect(response.body).toMatchObject({ status: 400, code: 'INVALID_REQUEST', detail: 'html is required' });
+    }
     const uploaded = await request(app).post(`${BASE}/document`).send({ html: '<p>Pick</p>', title: 42, source: [] }).expect(200);
     expect(uploaded.body.title).toBe('Schema');
   });

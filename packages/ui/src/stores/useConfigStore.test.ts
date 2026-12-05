@@ -1,4 +1,5 @@
 import { flushDeferredStorage } from './utils/safeStorage';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import type { Agent, ImageModel } from '@ohpichamber/agent-contract';
 import type { DesktopSettings } from '@/lib/desktop';
@@ -207,12 +208,8 @@ mock.module('@/contexts/runtimeAPIRegistry', () => ({
   getRegisteredRuntimeAPIs: mock(() => null),
 }));
 
-const runtimeFetchModule = await import('@/lib/runtime-fetch');
-mock.module('@/lib/runtime-fetch', () => ({
-  ...runtimeFetchModule,
-  runtimeFetch: mock(async () => new Response(JSON.stringify({}), {
-    headers: { 'Content-Type': 'application/json' },
-  })),
+installFakeRuntimeFetch(async () => new Response(JSON.stringify({}), {
+  headers: { 'Content-Type': 'application/json' },
 }));
 
 mock.module('@/lib/persistence', () => ({
@@ -254,6 +251,7 @@ const {
 const { invalidateConfigCatalogsForReload } = await import('./config/catalogLifecycle');
 const { useSelectionStore } = await import('@/sync/selection-store');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
+const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
 const { useUIStore } = await import('@/stores/useUIStore');
 let testRuntime = 0;
 
@@ -309,6 +307,10 @@ const refreshComposerCatalog = async (directory = DIRECTORY): Promise<boolean> =
 
 describe('useConfigStore provider persistence', () => {
   beforeEach(async () => {
+    resetFakeRuntimeFetch();
+    installFakeRuntimeFetch(async () => new Response(JSON.stringify({}), {
+      headers: { 'Content-Type': 'application/json' },
+    }));
     switchRuntimeEndpoint({ apiBaseUrl: 'https://config-tests.example', runtimeKey: `config-test-${++testRuntime}` });
     await settle();
     flushDeferredStorage();
@@ -348,7 +350,8 @@ describe('useConfigStore provider persistence', () => {
       sessionAgentModelSelections: new Map(),
       lastUsedProvider: null,
     });
-    useSessionUIStore.setState({ currentSessionId: null, availableWorktreesByProject: new Map() });
+    useSessionUIStore.setState({ currentSessionId: null });
+    useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
     useUIStore.setState({ hiddenModels: [], lastSelectedModel: undefined });
     useConfigStore.setState({
       activeDirectoryKey: DIRECTORY,
@@ -423,7 +426,7 @@ describe('useConfigStore provider persistence', () => {
 
   test('worktree catalog uses its own directory and retains its manual model across switches', async () => {
     const worktree = '/workspace/project-catalog-worktree';
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       availableWorktreesByProject: new Map([[DIRECTORY, [{
         path: worktree,
         projectDirectory: DIRECTORY,
@@ -500,7 +503,7 @@ describe('useConfigStore provider persistence', () => {
   for (const cached of [false, true]) for (const override of ['high', null]) {
     test(`manual draft model and ${override ?? 'Default'} thinking survive switching to a ${cached ? 'cached' : 'new'} worktree`, async () => {
       const worktree = '/workspace/manual-model-worktree';
-      useSessionUIStore.setState({
+      useSessionWorktreeStore.setState({
         availableWorktreesByProject: new Map([[DIRECTORY, [{
           path: worktree,
           projectDirectory: DIRECTORY,
@@ -597,7 +600,7 @@ describe('useConfigStore provider persistence', () => {
 
   test('worktree does not apply a parent project agent default to the composer', async () => {
     const worktree = '/workspace/project-default-worktree';
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       availableWorktreesByProject: new Map([[DIRECTORY, [{
         path: worktree,
         projectDirectory: DIRECTORY,
@@ -1792,11 +1795,13 @@ describe('useConfigStore provider persistence', () => {
   });
 
   test('rejects a persisted config snapshot belonging to another runtime', async () => {
-    seedConfig(JSON.stringify({ state: {
-      configRuntimeKey: 'some-other-instance',
-      settingsDefaultModel: 'foreign/model',
-      providers: [provider('foreign')],
-    }, version: 0 }));
+    seedConfig(JSON.stringify({
+      state: {
+        configRuntimeKey: 'some-other-instance',
+        settingsDefaultModel: 'foreign/model',
+        providers: [provider('foreign')],
+      }, version: 0
+    }));
     await useConfigStore.persist.rehydrate();
     expect(useConfigStore.getState().settingsDefaultModel).toBeUndefined();
     expect(useConfigStore.getState().providers).toEqual([]);

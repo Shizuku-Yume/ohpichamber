@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { normalizePath } from '@/lib/pathNormalization';
 import { findWorktreeHoldingDirectory } from '@/lib/worktrees/worktreePaths';
 import { useI18n } from '@/lib/i18n';
-import { invokeDesktop, isElectronShell } from '@/lib/desktop';
+import { getDesktopMacosMajorVersion, invokeDesktop, isElectronShell } from '@/lib/desktop';
 import { useDesktopWindowControlsLayout } from '@/hooks/useDesktopWindowControlsLayout';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
@@ -62,8 +62,8 @@ const MiniChatHeader: React.FC<{ mode: MiniChatMode }> = ({ mode }) => {
   const currentSessionMessages = useSessionMessages(currentSessionId ?? '');
   const runtimeApis = useRuntimeAPIs();
   const ensureGitStatus = useGitStore((state) => state.ensureStatus);
-  const worktreePath = useSessionUIStore((state) => currentSessionId ? state.worktreeMetadata.get(currentSessionId)?.path ?? '' : '');
-  const worktreeMetadataBranch = useSessionUIStore((state) => currentSessionId ? state.worktreeMetadata.get(currentSessionId)?.branch?.trim() ?? null : null);
+  const worktreePath = useSessionWorktreeStore((state) => currentSessionId ? state.worktreeMetadata.get(currentSessionId)?.path ?? '' : '');
+  const worktreeMetadataBranch = useSessionWorktreeStore((state) => currentSessionId ? state.worktreeMetadata.get(currentSessionId)?.branch?.trim() ?? null : null);
   const worktreeAttachment = useSessionWorktreeStore((state) => currentSessionId ? state.getAttachment(currentSessionId) : undefined);
   const draftDirectory = useSessionUIStore((state) => {
     if (!state.newSessionDraft?.open) return '';
@@ -71,7 +71,7 @@ const MiniChatHeader: React.FC<{ mode: MiniChatMode }> = ({ mode }) => {
   });
   // New mini chat windows open pinned; the shell's answer below confirms it.
   const [pinned, setPinned] = React.useState(true);
-  const macosMajor = typeof window !== 'undefined' ? window.__OHPICHAMBER_MACOS_MAJOR__ ?? 0 : 0;
+  const macosMajor = getDesktopMacosMajorVersion();
   const hasMacTrafficLights = Number.isFinite(macosMajor) && macosMajor > 0;
   const { usesFramelessChrome, side: windowControlsSide } = useDesktopWindowControlsLayout();
   const macosHeaderSizeClass = hasMacTrafficLights
@@ -102,7 +102,7 @@ const MiniChatHeader: React.FC<{ mode: MiniChatMode }> = ({ mode }) => {
   const openDirectory = worktreeDirectory || sessionDirectory || draftDirectory || currentDirectoryNormalized;
   const isChatContext = draftOpen ? draftTarget === 'chat' : isChatDirectoryPath(sessionDirectory);
   const directoryLabel = compactPath(openDirectory);
-  const catalogWorktreeBranch = useSessionUIStore((state) => {
+  const catalogWorktreeBranch = useSessionWorktreeStore((state) => {
     const candidateDirectory = normalizePath(worktreeDirectory || sessionDirectory || '');
     if (!candidateDirectory) return null;
     for (const worktrees of state.availableWorktreesByProject.values()) {

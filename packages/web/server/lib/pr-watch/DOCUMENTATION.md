@@ -11,7 +11,7 @@ Wiring: created in `server/runtime.ts`, passed to `ohpichamber-control/service.t
 - Every awaited read whose result mutates a watch checks `isCurrent(watch)` afterwards (`watches.get(sessionID) === watch`) so a stop, deletion, or replacement mid-await never lets an older attempt wake or drop the newer watch.
 - Tracked-items updates whose read began (`requestedAt`) before the watch's `baselineAt` or last accepted read are dropped; accepted reads advance the ordering cursor even when nothing changed. Unchanged state with no cursor/event change skips broadcast and disk write.
 - `merged` and `closed` fire even without a baseline because ended pull requests are not polled again.
-- A wake stays excluded from delivery (`enriching`) until its `details: true` read finishes so an idle event mid-read cannot send a wake missing failed-check names or comment authors. Detail enrichment stays in memory if persistence fails.
+- A wake stays excluded from delivery (`enriching`) until its `details: true` read finishes so an idle event mid-read cannot send a wake missing failed-check names or comment authors. Detail enrichment stays in memory if persistence fails. The fire-and-forget writes behind the detail enrichment, the command-key reset after a steerless `RUN_ACTIVE`, and the drop on `session.deleted` have no awaiting caller, so their failures are logged through `warn` instead of vanishing; each write failure produces exactly one warning, at the tail that applied it.
 
 ## Watch
 
@@ -51,6 +51,8 @@ The wake payload is a `synthetic` context (`<ohpichamber-pull-request url number
 | `DELETE /api/pr-watch/sessions/:sessionID` | Stops the session's watch without waking the session |
 
 Mutations broadcast `ohpichamber:pr-watch.updated` `{ revision, sessionID, watch: PublicPrWatch | null }` on the control stream. The UI projection lives in `packages/ui/src/sync/pr-watch.ts`.
+
+Route errors use the shared `application/problem+json` Host problem shape (`../shared/http-problem.ts`). A control error carrying an integer status in 400–499 and a message answers with that status, the message verbatim in `detail`, and the generic code matching the status (`NOT_FOUND` for 404, `CONFLICT` for 409, otherwise `INVALID_REQUEST`). Anything else — unexpected exceptions, 5xx control errors, or causes without a usable status — is logged and answers `500 OPERATION_FAILED` (`Host operation failed` title) with the fixed fallback sentence (`Failed to load pull request watches` / `Failed to stop watching the pull request`); raw exception text never enters the response body.
 
 ## Runtime parity
 

@@ -1,7 +1,21 @@
 import React from 'react';
-import { describe, expect, mock, test } from 'bun:test';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { I18nProvider } from '@/lib/i18n';
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { Window } from 'happy-dom';
+
+const dom = new Window({ url: 'http://localhost/' });
+Object.assign(globalThis, {
+  window: dom,
+  document: dom.document,
+  HTMLElement: dom.HTMLElement,
+  localStorage: dom.localStorage,
+  IS_REACT_ACT_ENVIRONMENT: true,
+});
+
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
+const { I18nProvider } = await import('@/lib/i18n');
 
 const state = {
   sessionRetentionOnlyArchived: false,
@@ -9,9 +23,6 @@ const state = {
   sessionWorkEnabled: true,
 };
 
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: <T,>(selector: (value: typeof state) => T): T => selector(state),
-}));
 mock.module('@/hooks/useSessionAutoCleanup', () => ({
   useSessionAutoCleanup: () => ({
     candidates: [],
@@ -39,43 +50,72 @@ mock.module('@/components/sections/shared/SettingsSection', () => ({
 
 const { SessionRetentionSettings } = await import('./SessionRetentionSettings');
 
-describe('retention target hint', () => {
-  test('explains the actual time basis and action across scope changes', () => {
-    const render = () => renderToStaticMarkup(<I18nProvider><SessionRetentionSettings /></I18nProvider>);
+let host: HTMLDivElement;
+let root: Root;
 
+beforeEach(async () => {
+  resetUIStore();
+  state.sessionRetentionOnlyArchived = false;
+  state.sessionRetentionAction = 'archive';
+  state.sessionWorkEnabled = true;
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => {
+    root.render(<I18nProvider><SessionRetentionSettings /></I18nProvider>);
+  });
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+const render = async (): Promise<string> => {
+  await act(async () => {
+    useUIStore.setState({
+      sessionRetentionOnlyArchived: state.sessionRetentionOnlyArchived,
+      sessionRetentionAction: state.sessionRetentionAction,
+      sessionWorkEnabled: state.sessionWorkEnabled,
+    });
+    root.render(<I18nProvider><SessionRetentionSettings /></I18nProvider>);
+  });
+  return host.innerHTML;
+};
+
+describe('retention target hint', () => {
+  test('explains the actual time basis and action across scope changes', async () => {
     state.sessionRetentionOnlyArchived = false;
     state.sessionRetentionAction = 'archive';
-    expect(render()).toContain("Counts the retention period from the session&#x27;s last activity. Expired sessions are archived.");
+    expect(await render()).toContain("Counts the retention period from the session's last activity. Expired sessions are archived.");
 
     state.sessionRetentionAction = 'delete';
-    expect(render()).toContain("Counts the retention period from the session&#x27;s last activity. Expired sessions are deleted.");
+    expect(await render()).toContain("Counts the retention period from the session's last activity. Expired sessions are deleted.");
 
     state.sessionRetentionOnlyArchived = true;
-    expect(render()).toContain('Counts the retention period from archiving. Expired sessions are deleted.');
+    expect(await render()).toContain('Counts the retention period from archiving. Expired sessions are deleted.');
 
     state.sessionRetentionOnlyArchived = false;
     state.sessionRetentionAction = 'archive';
-    expect(render()).toContain("Counts the retention period from the session&#x27;s last activity. Expired sessions are archived.");
+    expect(await render()).toContain("Counts the retention period from the session's last activity. Expired sessions are archived.");
   });
 });
 
 describe('include In work checkbox', () => {
-  test('shows only while sessions in work are on', () => {
-    const render = () => renderToStaticMarkup(<I18nProvider><SessionRetentionSettings /></I18nProvider>);
+  test('shows only while sessions in work are on', async () => {
     state.sessionWorkEnabled = true;
-    expect(render()).toContain('data-settings-item="sessions.retention-include-in-work"');
+    expect(await render()).toContain('data-settings-item="sessions.retention-include-in-work"');
     state.sessionWorkEnabled = false;
-    expect(render()).not.toContain('data-settings-item="sessions.retention-include-in-work"');
+    expect(await render()).not.toContain('data-settings-item="sessions.retention-include-in-work"');
     state.sessionWorkEnabled = true;
   });
 
-  test('stays visible but disabled with the archived target', () => {
-    const render = () => renderToStaticMarkup(<I18nProvider><SessionRetentionSettings /></I18nProvider>);
+  test('stays visible but disabled with the archived target', async () => {
     const checkbox = '<i data-settings-item="sessions.retention-include-in-work" aria-disabled="true">';
     state.sessionRetentionOnlyArchived = true;
-    expect(render()).toContain(checkbox);
+    expect(await render()).toContain(checkbox);
     state.sessionRetentionOnlyArchived = false;
-    expect(render()).not.toContain(checkbox);
-    expect(render()).toContain('data-settings-item="sessions.retention-include-in-work"');
+    expect(await render()).not.toContain(checkbox);
+    expect(await render()).toContain('data-settings-item="sessions.retention-include-in-work"');
   });
 });

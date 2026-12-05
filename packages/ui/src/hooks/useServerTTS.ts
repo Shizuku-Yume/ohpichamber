@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { throwHostError } from '@/lib/hostProblem';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import type { ReadingPlayback } from '@/lib/voice/readingAudioFocus';
@@ -90,8 +91,7 @@ function getAudioContext(): AudioContext {
   if (!sharedAudioContext) {
     sharedAudioContext = new (
       window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext })
-        .webkitAudioContext
+      window.webkitAudioContext
     )();
   }
   return sharedAudioContext;
@@ -202,10 +202,7 @@ async function fetchTTSAudioChunk(
   });
 
   if (!response.ok) {
-    const errorData = await response
-      .json()
-      .catch(() => ({ error: 'Unknown error' }));
-    throw new Error(errorData.error || `HTTP ${response.status}`);
+    await throwHostError(response);
   }
 
   const audioBlob = await response.blob();

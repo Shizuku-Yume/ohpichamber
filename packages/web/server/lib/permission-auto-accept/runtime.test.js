@@ -28,7 +28,15 @@ const fakeApp = () => {
 };
 
 const respond = () => {
-  const res = { statusCode: 200, body: undefined, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+  const res = {
+    statusCode: 200,
+    body: undefined,
+    contentType: undefined,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+    header() { return this; },
+    type(value) { this.contentType = value; return this; },
+  };
   return res;
 };
 
@@ -174,6 +182,11 @@ describe('permission auto-accept runtime', () => {
     const badRes = respond();
     await putHandler({ params: { sessionId: 'bad' }, body: { mode: 'always' } }, badRes);
     expect(badRes.statusCode).toBe(400);
+    expect(badRes.contentType).toBe('application/problem+json');
+    expect(badRes.body.code).toBe('INVALID_REQUEST');
+    expect(badRes.body.detail).toBe('mode must be ask or auto');
+    expect(badRes.body.status).toBe(400);
+    expect(badRes.body.error).toBeUndefined();
   });
 
   it('keeps writing after one failed save', async () => {

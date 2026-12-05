@@ -4,7 +4,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorktreeCreationError, createWorktreeCreation } from './worktree-creation.js';
-import * as gitLibraries from './service.js';
+import { resolveRepositoryGitPaths, getRepositoryRemoteUrls } from './repository-reads.js';
+import { validateWorktreeCreate } from './worktree-create-validation.js';
+import { createWorktree } from './worktree-create.js';
+import { markGeneratedBranchName, seedBranchTaskTitle } from './worktree-metadata.js';
+import { getWorktreeBootstrapStatus } from './worktree-bootstrap-status.js';
+import { waitForActiveWorktreeBootstrap } from './worktree-bootstrap-state.js';
+
+const gitLibraries = {
+  resolveRepositoryGitPaths, validateWorktreeCreate, waitForActiveWorktreeBootstrap, getWorktreeBootstrapStatus,
+};
+
+const creationLibraries = {
+  createWorktree, validateWorktreeCreate, getRepositoryRemoteUrls, markGeneratedBranchName, seedBranchTaskTitle,
+};
 import { createContributorProvenanceStore } from './contributor-provenance-storage.js';
 import { createWithPlannedRemote, hydrateFollowingPlannedRemotes } from './planned-remotes.js';
 import { createNetworkOperations } from './network-operations.js';
@@ -444,7 +457,7 @@ describe('the first worktree from a contributor fork, with real Git', () => {
     const source = { ...resolvedSource, headSha, context: { ...resolvedSource.context, bindingRevision: 0 } };
     const resolve = vi.fn(async () => source);
     const creation = createWorktreeCreation({
-      getGitLibraries: async () => gitLibraries,
+      getGitLibraries: async () => creationLibraries,
       networkOperations: {
         ...operations,
         transferContributorHead: async ({ destinationRef }) => {

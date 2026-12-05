@@ -1,4 +1,6 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { HostRequestError } from '@/lib/hostProblem';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 let requestCount = 0;
 let requestPaths: string[] = [];
@@ -8,7 +10,8 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
   'base64',
 );
-const runtimeFetch = mock(async (path: string, init?: RequestInit & { query?: Record<string, unknown> }) => {
+const fakeHandler = async (url: string, init?: RequestInit) => {
+  const path = url.split('?')[0];
   requestPaths.push(path);
   if (path === '/api/fs/stat') {
     return new Response(JSON.stringify({ isFile: true, size: PNG.byteLength }), {
@@ -25,17 +28,30 @@ const runtimeFetch = mock(async (path: string, init?: RequestInit & { query?: Re
   return new Response(JSON.stringify({
     results: body.sources.map((source) => ({ source, status: 'ready', path: `/repo/${source}` })),
   }), { status: 200, headers: { 'content-type': 'application/json' } });
-});
+};
 const resolver = {
-  api: () => '',
+  api: (path: string, query?: Record<string, string | number | boolean | null | undefined>) => {
+    if (!query) return path;
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value === null || value === undefined) continue;
+      params.set(key, String(value));
+    }
+    const serialized = params.toString();
+    return serialized ? `${path}?${serialized}` : path;
+  },
   authenticatedAsset: (path: string, query: Record<string, string | undefined>) => {
     const params = new URLSearchParams(Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1])));
     return `${path}?${params}`;
   },
 };
 
-mock.module('@/lib/runtime-fetch', () => ({ runtimeFetch }));
-mock.module('@/lib/runtime-url', () => ({ getRuntimeUrlResolver: () => resolver, configureRuntimeUrlResolver: () => {} }));
+mock.module('@/lib/runtime-url', () => ({ getRuntimeUrlResolver: () => resolver, configureRuntimeUrlResolver: () => { } }));
+
+beforeEach(() => {
+  resetFakeRuntimeFetch();
+  installFakeRuntimeFetch(fakeHandler);
+});
 
 class TestFileReader {
   result: string | ArrayBuffer | null = null;
@@ -126,7 +142,17 @@ describe('Markdown image asset preparation', () => {
     expect(url.startsWith('data:image/png;base64,')).toBe(true);
   });
 
-  test('carries the status a render-page grant failed with', () => {
-    expect(new ImageGrantRequestError(400).status).toBe(400);
+  test('carries the status and server detail a render-page grant failed with', () => {
+    const refusal = new HostRequestError({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'The page names more images than the budget allows',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    });
+    const error = new ImageGrantRequestError(refusal);
+    expect(error.status).toBe(400);
+    expect(error.message).toBe('The page names more images than the budget allows');
   });
 });

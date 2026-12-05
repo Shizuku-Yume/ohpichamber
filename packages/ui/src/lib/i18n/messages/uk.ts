@@ -17,6 +17,7 @@ import { uiBlocksI18n } from './ui-blocks.i18n';
 import { aboutReleaseNotesI18n } from './about-release-notes.i18n';
 import { ompCommandSettingsI18n } from './omp-command-settings.i18n';
 import { updateCheckErrorsI18n } from './update-check-errors.i18n';
+import { hostRequestErrorI18n } from './host-request-error.i18n';
 import { updateIdleI18n } from './update-idle.i18n';
 import { secretRequestI18n } from './secret-request.i18n';
 import { questionsInChatI18n } from './questions-in-chat.i18n';
@@ -33,7 +34,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -236,7 +236,7 @@ export const dict: Record<I18nKey, string> = {
   ...uiBlocksI18n.uk,
   ...aboutReleaseNotesI18n.uk,
   ...ompCommandSettingsI18n.uk,
-  ...updateCheckErrorsI18n.uk, ...updateIdleI18n.uk,
+  ...updateCheckErrorsI18n.uk, ...hostRequestErrorI18n.uk, ...updateIdleI18n.uk,
   ...secretRequestI18n.uk,
   ...questionsInChatI18n.uk,
   ...sessionNoticesI18n.uk,
@@ -252,7 +252,6 @@ export const dict: Record<I18nKey, string> = {
   ...sharePagesI18n.uk,
   ...receivedPagesI18n.uk,
   ...usageToolI18n.uk,
-  ...externalOpenCodePluginI18n.uk,
   ...ohpichamberToolsLayoutI18n.uk,
   ...ohpichamberToolOutputI18n.uk,
   ...agentStatusI18n.uk,
@@ -6583,7 +6582,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.extensions.request.noResponse": "HTTP-відповідь не надійшла. Перевірте з’єднання з цим інстансом.",
   "settings.extensions.request.invalidResponse": "Неочікувана відповідь сервера (HTTP {status}).",
   "settings.page.extensions.title": "Гостьові розширення",
-  "settings.page.extensions.description": "Розширення з теки, ZIP або git URL — панелі, attach-меню, інтеграції та локальні сервіси. Це не плагіни OpenCode.",
+  "settings.page.extensions.description": "Розширення з папки, ZIP-архіву чи git-URL — панелі, меню додавання, інтеграції та локальні служби.",
   "settings.extensions.section.installed": "Встановлені",
   "settings.extensions.empty": "Розширень не завантажено.",
   "settings.extensions.unsupported": "Гостьові розширення працюють в OhPiChamber у вебі та на десктопі. Мобільні пристрої їх ще не завантажують.",
@@ -7752,7 +7751,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.action.installNamed": "Встановити {name}",
   "integrationsCatalog.detail.info": "Інформація",
   "integrationsCatalog.group.mcp": "MCP-сервер",
-  "integrationsCatalog.group.plugin": "Плагіни OpenCode",
   "integrationsCatalog.group.skills": "Навички",
   "integrationsCatalog.detail.dataNote": "Після підключення агент може викликати цей сервіс від вашого імені. Що він запитує і що отримує, стає частиною сесії. Видаляти інтеграцію можна тут або в Налаштуваннях будь-коли.",
   "integrationsCatalog.detail.skillNote": "Встановлюється через сторінку каталогу навичок, яка також керує оновленнями.",
@@ -7789,7 +7787,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.status.token": "Токен",
   "integrationsCatalog.status.noAuth": "Без входу",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "Плагін OpenCode",
   "integrationsCatalog.status.skill": "Навичка",
   "integrationsCatalog.action.install": "Встановити",
   "integrationsCatalog.action.installing": "Встановлення…",
@@ -7820,13 +7817,7 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.success": "{name} видалено",
   "integrationsCatalog.uninstall.failed": "Не вдалося видалити {name}",
   "integrationsCatalog.uninstall.mcpDetail": "Не вдалося видалити MCP-сервер",
-  "integrationsCatalog.uninstall.pluginDetail": "Не вдалося видалити плагін {spec}",
   "integrationsCatalog.uninstall.skillDetail": "Не вдалося видалити навичку {name}",
-  "integrationsCatalog.plugin.confirm.title": "Встановити плагін {name}?",
-  "integrationsCatalog.plugin.confirm.description": "Плагіни OpenCode — це код, який працює всередині OpenCode з можливостями вашої сесії. Він встановлюється з npm як {spec} і діє для всіх ваших проєктів.",
-  "integrationsCatalog.plugin.confirm.license": "Ліцензія: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "Ліцензію не вказано",
-  "integrationsCatalog.plugin.confirm.cancel": "Скасувати",
   "integrationsCatalog.input.region": "Регіон",
   "integrationsCatalog.input.site": "Сайт",
   "integrationsCatalog.input.org": "Організація",

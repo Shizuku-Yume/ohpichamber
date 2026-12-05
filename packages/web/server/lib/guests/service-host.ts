@@ -8,7 +8,7 @@ import { buildGuestMarksChangedEvent, guestMarks } from './marks.js';
 import { createServiceHostApi } from './service-host-api.js';
 import type { ServiceHostApiOptions, ServiceHostControl } from './service-host-api.js';
 import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { JsonObject, JsonValue } from '../shared/json-values.js';
 
 interface GuestServiceHostOptions {

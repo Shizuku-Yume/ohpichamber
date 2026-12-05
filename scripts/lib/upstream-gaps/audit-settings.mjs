@@ -747,9 +747,6 @@ function extractSettingsSanitizer(ref) {
             for (const entry of splitTopLevel(retInner, [','])) {
               const t = entry.text.trim();
               if (t.startsWith('...(') || t.startsWith('...')) {
-                for (const k of extractQuotedLiterals(t)) {
-                  // check object keys inside conditional spreads like `...(pwaAppName ? { pwaAppName } : {})`
-                }
                 const innerObjRe = /\{\s*([A-Za-z_$][\w$]*)\s*[,:}]/g;
                 let im;
                 while ((im = innerObjRe.exec(t)) !== null) {

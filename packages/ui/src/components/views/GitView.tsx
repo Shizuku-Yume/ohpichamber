@@ -246,8 +246,8 @@ const GitViewBody: React.FC<GitViewProps> = ({
  const currentSessionId = useSessionUIStore((s) => s.currentSessionId);
  const newSessionDraft = useSessionUIStore((s) => s.newSessionDraft);
  const setDraftBootstrapPendingDirectory = useSessionUIStore((s) => s.setDraftBootstrapPendingDirectory);
- const worktreeMap = useSessionUIStore((s) => s.worktreeMetadata);
- const availableWorktrees = useSessionUIStore((s) => s.availableWorktrees);
+ const worktreeMap = useSessionWorktreeStore((s) => s.worktreeMetadata);
+ const availableWorktrees = useSessionWorktreeStore((s) => s.availableWorktrees);
  const normalizedCurrentDirectory = normalizePath(currentDirectory);
  const inferredWorktreeMetadata = React.useMemo(() => {
   if (!normalizedCurrentDirectory) {
@@ -2386,7 +2386,6 @@ const GitViewBody: React.FC<GitViewProps> = ({
       status={status}
       localBranches={localBranches}
       remoteBranches={remoteBranches}
-      branchInfo={branches?.branches}
       syncAction={operationRecovery.entry?.executing ? syncAction : null}
       operationBlocked={operationRecovery.blocked}
       remotes={withRepositorySshHostNames(remotes, binding.read?.repository)}

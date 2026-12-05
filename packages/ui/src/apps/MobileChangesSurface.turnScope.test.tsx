@@ -68,7 +68,7 @@ const boot = async ({
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   }
   clearCanonicalTurnDiffCache();
-  const status: GitStatus = { current: 'feature', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, diffStats: { staged: {}, working: {} } };
+  const status: GitStatus = { current: 'feature', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true, diffStats: { staged: {}, working: {} } };
   const requests: URL[] = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = Object.assign(async (input: RequestInfo | URL) => {

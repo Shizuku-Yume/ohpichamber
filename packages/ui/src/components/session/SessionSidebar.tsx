@@ -9,6 +9,7 @@ import { isDesktopShell } from '@/lib/desktop';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { cn } from '@/lib/utils';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useConfigStore } from '@/stores/useConfigStore';
@@ -179,8 +180,8 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
 
   const gitBranches = useGitAllBranches(isVisible);
 
-  const worktreeMetadata = useSessionUIStore((state) => state.worktreeMetadata);
-  const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktreeMetadata = useSessionWorktreeStore((state) => state.worktreeMetadata);
+  const availableWorktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const openNewSessionDraft = useSessionUIStore((state) => state.openNewSessionDraft);
   const knownSessionDirectories = React.useMemo(
     () => buildKnownSessionDirectories(projects, availableWorktreesByProject),
@@ -238,7 +239,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       const isCurrent = captureRuntimeInstance();
       const connectedAtStart = useConfigStore.getState().isConnected;
       const projectEntries = useProjectsStore.getState().projects;
-      useSessionUIStore.setState({ worktreeDiscoveryByProject: new Map(projectEntries.map((project) => [normalizePath(project.path) ?? project.path, 'loading'])) });
+      useSessionWorktreeStore.setState({ worktreeDiscoveryByProject: new Map(projectEntries.map((project) => [normalizePath(project.path) ?? project.path, 'loading'])) });
       if (projectEntries.length === 0) {
         if (!cancelled) {
           rawWorktreesByProjectRef.current = {
@@ -252,7 +253,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
         return;
       }
 
-      const knownPublishedWorktreesByProject = useSessionUIStore.getState().availableWorktreesByProject;
+      const knownPublishedWorktreesByProject = useSessionWorktreeStore.getState().availableWorktreesByProject;
       const seededRawScope = ensureRawWorktreesByProjectScope({
         rawWorktreesByProjectRef,
         publishedWorktreesByProject: knownPublishedWorktreesByProject,
@@ -304,7 +305,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
         worktreeMapsEqual,
         recordWorktreesSeen,
         publishTopology: (next) => {
-          useSessionUIStore.setState(next);
+          useSessionWorktreeStore.setState(next);
         },
         requestRediscovery: () => {
           requestWorktreeDiscovery();
@@ -315,7 +316,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
         return;
       }
       setUnresolvedWorktreeProjectPaths(unresolvedProjectPaths);
-      useSessionUIStore.setState({
+      useSessionWorktreeStore.setState({
         worktreeDiscoveryByProject: new Map(projectEntries.map((project) => {
           const path = normalizePath(project.path) ?? project.path;
           return [path, unresolvedProjectPaths.has(path) ? 'error' : 'ready'];
@@ -344,7 +345,6 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
 
   const { isTablet } = useDeviceInfo();
   const alwaysShowSidebarActions = mobileVariant || isTablet;
-
 
   const hasNoProjects = projects.length === 0;
   const emptyState = React.useMemo(() => (hasNoProjects ? (
@@ -599,7 +599,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
     projects,
     getCurrentProjects: () => useProjectsStore.getState().projects,
     rawWorktreesByProjectRef,
-    getPublishedWorktreesByProject: () => useSessionUIStore.getState().availableWorktreesByProject,
+    getPublishedWorktreesByProject: () => useSessionWorktreeStore.getState().availableWorktreesByProject,
     resolveProject: (directory: string) => resolveProjectRef(directory),
     listProjectWorktrees,
     partitionWorktreesByRegisteredProject,
@@ -609,7 +609,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       availableWorktrees: WorktreeMetadata[];
       availableWorktreesByProject: Map<string, WorktreeMetadata[]>;
     }) => {
-      useSessionUIStore.setState(next);
+      useSessionWorktreeStore.setState(next);
     },
     getRuntimeKey,
     now: () => Date.now(),
@@ -634,7 +634,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
         const refreshRuntime = getRuntimeKey();
         const publishDiscovery = (status: 'loading' | 'ready' | 'error') => {
           if (!projectPath || getRuntimeKey() !== refreshRuntime) return;
-          useSessionUIStore.setState((state) => ({ worktreeDiscoveryByProject: new Map(state.worktreeDiscoveryByProject).set(projectPath, status) }));
+          useSessionWorktreeStore.setState((state) => ({ worktreeDiscoveryByProject: new Map(state.worktreeDiscoveryByProject).set(projectPath, status) }));
         };
         publishDiscovery('loading');
         void refreshProjectWorktreeTopology(project, null, worktreeRefreshDependencies)

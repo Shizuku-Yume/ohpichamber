@@ -89,6 +89,7 @@ const manifestFromReleaseAsset = async (assets, name, token) => {
   if (!response.ok) throw new Error(`Failed to download ${name}: ${response.status} ${await response.text()}`);
   const hash = createHash('sha512');
   let size = 0;
+  if (!response.body) throw new Error(`Empty response body downloading ${name}`);
   for await (const chunk of response.body) {
     hash.update(chunk);
     size += chunk.length;

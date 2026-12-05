@@ -495,7 +495,8 @@ describe('Gitea behind the route shell', () => {
     const response = await context.send('/pr/update-branch', 'gitea-stale-head', { expectedHeadSha: 'b'.repeat(40) });
 
     expect(response.status).toBe(409);
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_TARGET_MISMATCH');
+    expect(response.body.code).toBe('CONFLICT');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_TARGET_MISMATCH');
     expect(context.store.records.get('gitea-stale-head').state).toBe('failed');
     expect(context.calls.some((call) => call.method === 'POST' && call.url.pathname.endsWith('/pulls/1/update'))).toBe(false);
   });
@@ -508,7 +509,8 @@ describe('Gitea behind the route shell', () => {
     const response = await context.send('/pr/base', 'gitea-base-mismatch', { base: 'release' });
 
     expect(response.status).toBe(409);
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(response.body.code).toBe('CONFLICT');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(context.calls.some((call) => call.method === 'PATCH' && call.url.pathname.endsWith('/pulls/1'))).toBe(true);
     expect(context.store.records.get('gitea-base-mismatch').state).toBe('outcome-unknown');
   });

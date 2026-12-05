@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, mock, test } from 'bun:test';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { selectAutoReviewRun, useAutoReviewStore, type AutoReviewRun } from '@/stores/useAutoReviewStore';
 
@@ -11,6 +11,16 @@ mock.module('@/lib/ohpichamberEvents', () => ({
 }));
 
 import { subscribeAutoReviewSync } from './auto-review-sync';
+
+import { configureRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolver } from '@/lib/runtime-url';
+
+const originalResolver = getRuntimeUrlResolver();
+const originalFetch = globalThis.fetch;
+
+const offlineProblem = () => Response.json(
+  { type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host operation failed', status: 503, detail: 'offline', code: 'OPERATION_FAILED', retryable: true },
+  { status: 503 },
+);
 
 const run = (sessionID: string, extra: Partial<AutoReviewRun> = {}): AutoReviewRun => ({
   originalSessionID: sessionID,
@@ -30,12 +40,15 @@ describe('subscribeAutoReviewSync', () => {
   const runtimeKey = getRuntimeKey();
 
   beforeEach(() => {
+    configureRuntimeUrlResolver({ apiBaseUrl: 'https://auto-review-sync.example' });
     useAutoReviewStore.getState().resetForRuntimeSwitch();
   });
 
   afterEach(() => {
     unsubscribe();
     useAutoReviewStore.getState().resetForRuntimeSwitch();
+    globalThis.fetch = originalFetch;
+    setRuntimeUrlResolver(originalResolver);
   });
 
   test('applies ohpichamber:auto-review.updated event to useAutoReviewStore', () => {
@@ -104,5 +117,99 @@ describe('subscribeAutoReviewSync', () => {
     });
 
     expect(selectAutoReviewRun('ses_unsub')(useAutoReviewStore.getState())).toBeNull();
+  });
+
+  test('a failed hydrate is tried again with backoff until it succeeds', async () => {
+    jest.useFakeTimers();
+    let fetches = 0;
+    globalThis.fetch = async () => {
+      fetches += 1;
+      if (fetches === 1) return offlineProblem();
+      return Response.json({ revision: 3, runs: [run('ses_retry')] });
+    };
+    try {
+      unsubscribe = subscribeAutoReviewSync(runtimeKey);
+      for (let round = 0; round < 8; round += 1) {
+        for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+        jest.advanceTimersByTime(1000);
+      }
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+
+      expect(fetches).toBe(2);
+      expect(useAutoReviewStore.getState().status).toBe('ready');
+      expect(selectAutoReviewRun('ses_retry')(useAutoReviewStore.getState())).not.toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('a hydrate that keeps failing stops after a bounded number of tries', async () => {
+    jest.useFakeTimers();
+    let fetches = 0;
+    globalThis.fetch = async () => {
+      fetches += 1;
+      return offlineProblem();
+    };
+    try {
+      unsubscribe = subscribeAutoReviewSync(runtimeKey);
+      for (let round = 0; round < 40; round += 1) {
+        for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+        jest.advanceTimersByTime(3000);
+      }
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+
+      expect(useAutoReviewStore.getState().status).toBe('error');
+      expect(fetches).toBe(4);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('event-stream-ready starts a fresh retry episode after exhaustion', async () => {
+    jest.useFakeTimers();
+    let fetches = 0;
+    globalThis.fetch = async () => {
+      fetches += 1;
+      return offlineProblem();
+    };
+    try {
+      unsubscribe = subscribeAutoReviewSync(runtimeKey);
+      for (let round = 0; round < 40; round += 1) {
+        for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+        jest.advanceTimersByTime(3000);
+      }
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      expect(fetches).toBe(4);
+
+      emit({ type: 'event-stream-ready' });
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      expect(fetches).toBe(5);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('unsubscribing cancels a pending retry', async () => {
+    jest.useFakeTimers();
+    let fetches = 0;
+    globalThis.fetch = async () => {
+      fetches += 1;
+      return offlineProblem();
+    };
+    try {
+      unsubscribe = subscribeAutoReviewSync(runtimeKey);
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      expect(fetches).toBe(1);
+      unsubscribe();
+      unsubscribe = () => { };
+      for (let round = 0; round < 8; round += 1) {
+        for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+        jest.advanceTimersByTime(3000);
+      }
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      expect(fetches).toBe(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

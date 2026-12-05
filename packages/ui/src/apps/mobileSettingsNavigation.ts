@@ -58,9 +58,12 @@ export const connectMobileSettingsNavigation = (
     ui.setSettingsDialogOpen(false);
     openSettings(visiblePages.includes(resolveSettingsSlug(ui.settingsPage)) ? 'page-content' : 'nav');
   };
-  const unsubscribe = useUIStore.subscribe((state, previous) => {
-    if (state.isSettingsDialogOpen && !previous.isSettingsDialogOpen) openRequestedSettings();
-  });
+  const unsubscribe = useUIStore.subscribe(
+    (state) => state.isSettingsDialogOpen,
+    (open, prevOpen) => {
+      if (open && !prevOpen) openRequestedSettings();
+    },
+  );
   openRequestedSettings();
   return unsubscribe;
 };

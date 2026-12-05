@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { GitRemote, GitStatus } from '@/lib/api/types';
 
-const status: GitStatus = { current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true };
+const status: GitStatus = { current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true };
 
 const remote = (name: string, fetchUrl: string, pushUrl = fetchUrl): GitRemote => ({ name, fetchUrl, pushUrl });
 
@@ -48,7 +48,6 @@ test('the repository menu opens provider links and hides the entry elsewhere', a
     status,
     localBranches: ['main'],
     remoteBranches: [],
-    branchInfo: undefined,
     syncAction: null,
     onFetch: () => { },
     onPull: () => { },

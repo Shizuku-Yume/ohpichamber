@@ -1,4 +1,5 @@
 import React from 'react';
+import { hasElectronRuntime } from '@/lib/desktop';
 import { useShallow } from 'zustand/react/shallow';
 
 import { TerminalView } from '@/components/views/TerminalView';
@@ -30,8 +31,7 @@ import {
 } from '@/lib/workspace/zones';
 import { useFilesViewTabsStore } from '@/stores/useFilesViewTabsStore';
 import { normalizeContextPanelDirectoryKey, useUIStore, type PendingDiffScope } from '@/stores/useUIStore';
-import { markSessionViewed } from '@/sync/notification-store';
-import { setExternallyViewedSession } from '@/sync/sync-context';
+import { registerViewedChat } from './viewedChatTicker';
 import { ContextPanelHeaderSlotProvider } from './contextPanelHeaderSlot';
 import { getSessionIDFromDedupeKey } from './contextPanelSessionTitles';
 
@@ -235,33 +235,10 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
   );
 
   React.useEffect(() => {
-    if (!activeChatDirectory || !activeChatSessionID || typeof window === 'undefined') {
+    if (!activeChatDirectory || !activeChatSessionID) {
       return;
     }
-
-    const markActiveChatViewed = () => {
-      if (document.visibilityState === 'hidden' || !document.hasFocus()) {
-        setExternallyViewedSession(activeChatDirectory, activeChatSessionID, false);
-        return;
-      }
-
-      markSessionViewed(activeChatSessionID);
-      setExternallyViewedSession(activeChatDirectory, activeChatSessionID, true);
-    };
-
-    markActiveChatViewed();
-    const interval = window.setInterval(markActiveChatViewed, 10_000);
-    window.addEventListener('focus', markActiveChatViewed);
-    window.addEventListener('blur', markActiveChatViewed);
-    document.addEventListener('visibilitychange', markActiveChatViewed);
-
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('focus', markActiveChatViewed);
-      window.removeEventListener('blur', markActiveChatViewed);
-      document.removeEventListener('visibilitychange', markActiveChatViewed);
-      setExternallyViewedSession(activeChatDirectory, activeChatSessionID, false);
-    };
+    return registerViewedChat(activeChatDirectory, activeChatSessionID);
   }, [activeChatDirectory, activeChatSessionID]);
 
   const gitTabIsGit = gitZone.activeTab?.mode === 'git';
@@ -356,7 +333,7 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
     return { loadedBrowserTabs: loaded, sleepingBrowserTabs: sleeping };
   }, [contextPanelByDirectory, directoryKey, liveBrowserTabLimit, recentBrowserTabs, recordingPanels, visibleBrowserTabId]);
   React.useEffect(() => {
-    if (!window.__OHPICHAMBER_ELECTRON__) return;
+    if (!hasElectronRuntime()) return;
     const unregister = sleepingBrowserTabs.map((tab) => registerSleepingBrowserTab({
       tabId: tab.id,
       directory: tab.directory,

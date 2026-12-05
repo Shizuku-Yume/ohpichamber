@@ -426,6 +426,7 @@ const signal = (pid, name) => {
   try {
     process.kill(pid, name)
   } catch {
+    void 0
   }
 }
 
@@ -489,6 +490,7 @@ const launchOnce = async ({ build, run, layout, env, cdpPort, options, outputDir
           await client.send("Page.enable")
           await client.send("Page.addScriptToEvaluateOnNewDocument", { source: buildStartupProbeSource({ modelLabel: options.modelLabel }) })
         } catch {
+          void 0
         }
         seen.rendererTarget = Date.now() - spawnAt
       }
@@ -524,6 +526,7 @@ const launchOnce = async ({ build, run, layout, env, cdpPort, options, outputDir
       try {
         metrics = (await sendBounded(client, "Performance.getMetrics")).metrics ?? []
       } catch {
+        void 0
       }
       const task = metricValue(metrics, "TaskDuration") * 1000
       taskMs = task
@@ -558,6 +561,7 @@ const launchOnce = async ({ build, run, layout, env, cdpPort, options, outputDir
         jsHeapMB: Math.round(metricValue(metrics, "JSHeapUsedSize") / 1048576),
       }
     } catch {
+      void 0
     }
     client.close()
   }
@@ -637,6 +641,7 @@ const launchWebOnce = async ({ run, options, chrome, profileDir }) => {
       try {
         metrics = (await sendBounded(client, "Performance.getMetrics")).metrics ?? []
       } catch {
+        void 0
       }
       const task = metricValue(metrics, "TaskDuration") * 1000
       window.push({ at: Date.now(), task })
@@ -704,6 +709,7 @@ const startWarmOpenCode = async (builds, env, port) => {
       const response = await fetch(`http://127.0.0.1:${port}/global/health`)
       if (response.ok) return child.pid
     } catch {
+      void 0
     }
     await wait(200)
   }
@@ -854,9 +860,7 @@ const main = async () => {
   console.log(`opencode: ${options.opencode}, runs: ${options.runs} (+${options.warmup} warm-up), cdp port ${cdpPort}${options.shellDelayMs > 0 ? `, login shell delayed ${options.shellDelayMs} ms` : ""}`)
 
   let opencodePid = null
-  let currentPid = null
   const cleanup = async () => {
-    if (currentPid) await stopTree(currentPid)
     if (opencodePid) await stopTree(opencodePid)
   }
   process.on("SIGINT", async () => { await cleanup(); process.exit(130) })

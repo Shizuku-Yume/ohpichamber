@@ -480,10 +480,9 @@ export interface ControlScheduledTaskService {
   setEnabled: (projectId: string, taskId: string, enabled: boolean) => Promise<ScheduledTaskRecord | null | undefined>;
 }
 
-export interface ControlNotifyResult {
-  status: number;
-  body: { error?: string; ok?: boolean; delivered?: boolean; reason?: string };
-}
+export type ControlNotifyResult =
+  | { status: 200; body: { delivered: false; reason: 'notifications-disabled' } | { delivered: true }; problem?: undefined }
+  | { status: number; problem: { detail: string }; body?: undefined };
 
 export interface ControlProjectsListing {
   items: ReadonlyArray<{ projectId: string; name?: string; workspaceIds?: readonly string[] }>;
@@ -1432,8 +1431,8 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
           sessionId: asNonEmptyString(options.contextSessionId) || undefined,
           directory: asNonEmptyString(contextDirectory) || undefined,
         });
-        if (result.status !== 200) {
-          throw new OhPiChamberControlError(result.body.error ?? 'Notification failed', result.status);
+        if (result.body === undefined) {
+          throw new OhPiChamberControlError(result.problem.detail, result.status);
         }
         return result.body;
       }

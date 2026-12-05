@@ -33,12 +33,13 @@ describe('useDraftTarget refresh', () => {
     const { createWebAPIs } = await import('../../../../../../../web/src/api/index');
     const { useProjectsStore } = await import('@/stores/useProjectsStore');
     const { useSessionUIStore } = await import('@/sync/session-ui-store');
+    const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
     const { useGitStore } = await import('@/stores/useGitStore');
     const { useDraftTarget } = await import('../useDraftTarget');
 
     useProjectsStore.setState({ projects: [PROJECT], activeProjectId: PROJECT.id });
+    useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
     useSessionUIStore.setState({
-      availableWorktreesByProject: new Map(),
       newSessionDraft: {
         draftId: 1,
         open: true,
@@ -130,12 +131,13 @@ describe('useDraftTarget refresh', () => {
     const { createWebAPIs } = await import('../../../../../../../web/src/api/index');
     const { useProjectsStore } = await import('@/stores/useProjectsStore');
     const { useSessionUIStore } = await import('@/sync/session-ui-store');
+    const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
     const { useGitStore } = await import('@/stores/useGitStore');
     const { useDraftTarget } = await import('../useDraftTarget');
 
     useProjectsStore.setState({ projects: [PROJECT], activeProjectId: PROJECT.id });
+    useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
     useSessionUIStore.setState({
-      availableWorktreesByProject: new Map(),
       newSessionDraft: {
         draftId: 1,
         open: true,

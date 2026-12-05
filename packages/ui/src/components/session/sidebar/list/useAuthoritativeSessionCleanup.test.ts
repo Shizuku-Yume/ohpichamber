@@ -23,7 +23,7 @@ const session = (sessionId: string, displayPath = '/repo'): Session => {
 resetWorkspaceDirectories();
 const cleanups: Array<{ runtimeKey: string; directory: string; sessionId: string }> = [];
 mock.module('@/lib/runtime-switch', () => ({ getRuntimeKey: () => 'runtime' }));
-mock.module('@/sync/session-actions', () => ({
+mock.module('@/sync/session-lifecycle', () => ({
   reconcileExternallyDeletedSession: (identity: { runtimeKey: string; directory: string; sessionId: string }) => { cleanups.push(identity); },
 }));
 const { useAuthoritativeSessionCleanup } = await import('./useAuthoritativeSessionCleanup');

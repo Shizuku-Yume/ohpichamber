@@ -1,3 +1,4 @@
+import { hasNumericCode } from '../shared/guards.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -5,7 +6,6 @@ import { withSourceControlFileLock } from './file-lock.js';
 import { normalizeSourceControlProviderInstance } from './provider-instance.js';
 import { bindingSummary, parseBinding, parseBindingStore } from './binding-contract.js';
 import { createHttpsCredentialReference, parseGitCredentialReference } from '../git/credential-resolver.js';
-import { hasSourceControlErrorCode } from './input-guards.js';
 import type { BindingDraft, BindingStorageSnapshot, StoredBinding } from './binding-contract.js';
 import type { AccountIdentity } from './provider-contract.js';
 
@@ -65,7 +65,7 @@ export function createBindingStore({ filePath, fsImpl = fs, lockWaitMs = 2_000 }
     let encoded;
     try { encoded = await fsImpl.readFile(filePath, 'utf8'); }
     catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'ENOENT') return { version: 2, repositories: {} };
+      if (hasNumericCode(error) && error.code === 'ENOENT') return { version: 2, repositories: {} };
       throw error;
     }
     const value = JSON.parse(encoded);

@@ -66,7 +66,15 @@ describe('installation diagnostics', () => {
   });
 
   test('retains actionable install errors and identifies the upload route', async () => {
-    const fetch = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ error: 'host-too-old', required: '9.0.0', id: 'hello' }, { status: 400 }));
+    const fetch = spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'The extension requires a newer OhPiChamber version.',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+      details: { reason: 'host-too-old', required: '9.0.0', id: 'hello' },
+    }, { status: 400 }));
     try {
       expect(await uploadGuestZip(new File(['fixture'], 'extension.zip'))).toEqual({
         ok: false, code: 'host-too-old', required: '9.0.0', id: 'hello',

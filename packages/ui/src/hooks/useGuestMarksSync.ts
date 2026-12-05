@@ -9,7 +9,7 @@ import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { normalizePath } from '@/lib/pathNormalization';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { listIntegrateCheckouts } from '@/lib/worktrees/integrateCheckouts';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 const knownPlaces = (): GuestMarkPlace[] => {
   const places: GuestMarkPlace[] = [];
@@ -20,7 +20,7 @@ const knownPlaces = (): GuestMarkPlace[] => {
     projectByPath.set(path, project.id);
     places.push({ path, projectId: project.id });
   }
-  for (const [projectPath, worktrees] of useSessionUIStore.getState().availableWorktreesByProject) {
+  for (const [projectPath, worktrees] of useSessionWorktreeStore.getState().availableWorktreesByProject) {
     const projectId = projectByPath.get(normalizePath(projectPath) ?? '');
     if (!projectId) continue;
     for (const worktree of worktrees) {
@@ -62,7 +62,7 @@ export const useGuestMarksSync = (): void => {
       useProjectsStore.subscribe((state, previous) => {
         if (state.projects !== previous.projects) followPlaces();
       }),
-      useSessionUIStore.subscribe((state, previous) => {
+      useSessionWorktreeStore.subscribe((state, previous) => {
         if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) followPlaces();
       }),
       subscribeOhpichamberEvents((event) => {

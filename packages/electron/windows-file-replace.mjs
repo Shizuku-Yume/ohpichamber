@@ -41,7 +41,7 @@ export const readJsonObjectForUpdate = async (filePath, options = {}) => {
       if (parsed.success) return parsed.data;
       throw new Error(`${path.basename(filePath)} does not hold a JSON object`);
     } catch (error) {
-      if (error?.code === 'ENOENT') return {};
+      if ((/** @type {{ code?: unknown }} */ (error))?.code === 'ENOENT') return {};
       const delay = WINDOWS_RETRY_DELAYS_MS[attempt];
       if (delay === undefined) throw error;
       await wait(delay);

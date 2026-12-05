@@ -1,6 +1,6 @@
 # @ohpichamber/agent-contract
 
-Shared JSON wire types and Zod validation for the Canonical Agent API at `/api/agent/v1`. The Host, Agent Service and clients import this package; OMP SDK objects stay private to the Agent Service. The separate `ohpichamber-sdk` package owns the Guest extension contract.
+Shared JSON wire types and Zod validation for the Canonical Agent API at `/api/agent/v1`. The Host, Agent Service and clients import this package; OMP SDK objects stay private to the Agent Service. The separate `ohpichamber-sdk` package owns the Guest extension contract. The package also holds the Host git wire contract (`host-git.ts`): the zod schemas for the `/api/git` payloads — status, file status, branches, worktrees and network-operation plans/snapshots — shared by the Host server and its clients.
 
 `src/index.ts` exports each DTO and its `<Type>Schema`. Public package imports resolve to compiled JavaScript and declarations in `dist/`, so Node Hosts do not need a TypeScript loader or Bun. The package depends only on Zod.
 
@@ -13,6 +13,10 @@ bun run lint
 ```
 
 Routing, state authority, revisions, recovery and execution semantics are owned by the Host and Agent Service. Schema validation checks wire records; it does not establish provider availability, dynamic JSON-schema support, authorization or endpoint implementation. Runtime owners sanitize SDK errors, secrets and private paths before publishing projections.
+
+## Problem details
+
+`errors.ts` owns two validated wire shapes. `ProblemDetailsSchema` is the Canonical Agent API problem document: its `code` is a `ProblemCode` (canonical protocol codes), and cross-field refinements pin the HTTP status for protocol-specific codes. `HostProblemDetailsSchema` is the wider Host-owned shape answered by Host routes outside the canonical protocol: its `code` is a `HostProblemCode`, the union of `ProblemCode` with the small generic Host-only set (`FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UNPROCESSABLE_CONTENT`, `OPERATION_FAILED`). The union exists because the Host's canonical proxy routes legitimately emit canonical-coded problems on Host-side decisions (for example `INVALID_ORIGIN` before the request ever reaches the Agent Service), so clients parsing any Host error response use `HostProblemDetailsSchema`; Host routes outside `/api/agent/v1` restrict themselves to the generic codes. Both shapes require `type` to be `urn:ohpichamber:problem:<code>`.
 
 ## Session state and events
 
@@ -80,3 +84,7 @@ Plugin setting and feature writes select `settingsScope: "global" | "workspace"`
 `ohpichamberToolDescription({ scriptWaits })` is the `ohpichamber` tool description with script-wait syntax admitted; the base description never teaches the syntax. The script-wait gate is a placeholder seam the codebase-cleanup effort's task 05 removes.
 
 `resolveHostToolEnablement(settings, { workflowAvailable })` maps the settings document onto per-tool booleans using each tool's declared key and polarity. A malformed (non-boolean) or missing key falls back to the declared default, so a settings read failure or a corrupt entry never silently flips a tool off its default-on or default-off posture. `workflowAvailable: false` force-disables `ohpichamber_workflow` regardless of the setting.
+
+## Host git wire contract
+
+`host-git.ts` owns the zod contract for the `/api/git` payloads the Host server emits and its clients parse: `HostGitStatusSchema` (plus the batch-stream entry union), `HostGitBranchListSchema`, `HostGitWorktreeInfoSchema`/`HostGitWorktreeListSchema`, `HostGitNetworkOperationPlanSchema` and `HostGitNetworkOperationSnapshotSchema` with their sub-schemas, and the contributor-destination and checkout-trust payloads. Schemas are strict objects: a renamed or unexpected field fails validation, so contract drift surfaces as a parse error at the boundary instead of corrupting client state. See `DOCUMENTATION.md` for the wire-shape decisions behind nullable, optional and server-internal fields.

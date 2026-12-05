@@ -6,7 +6,9 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
-import * as sessionActions from '@/sync/session-actions';
+import * as sessionMetadataActions from '@/sync/session-metadata-actions';
+import { createSession } from '@/sync/session-lifecycle';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { startGuestSession } from './start-session';
 import * as worktreeCreate from '@/lib/worktrees/worktreeCreate';
 import * as worktreeBootstrap from '@/lib/worktrees/worktreeBootstrap';
@@ -32,7 +34,7 @@ const setup = () => {
   const create = spyOn(canonicalClient, 'createSession').mockImplementation(async (input) => ({
     session: { ...created, projectId: input.projectId, workspaceId: input.workspaceId, displayPath: '.' },
   }));
-  spyOn(sessionActions, 'setLinkedIssue').mockResolvedValue(created);
+  spyOn(sessionMetadataActions, 'setLinkedIssue').mockResolvedValue(created);
   useProjectsStore.setState({ hasServerSnapshot: true, projects: [{ id: 'a', path: '/project-a', addedAt: 1 }, { id: 'b', path: '/project-b', addedAt: 1 }], activeProjectId: 'a' });
   useSessionUIStore.setState({ currentSessionId: 'existing-chat', currentSessionDirectory: '/project-a' });
   useUIStore.getState().setOpenGuestPage('board');
@@ -72,7 +74,7 @@ test('named worktrees forward the base ref through existing creation and keep bo
 
 test('existing worktrees create sessions in their directory without creating or scanning worktrees', async () => {
   const { create } = setup();
-  useSessionUIStore.setState({ availableWorktreesByProject: new Map([['/project-b', [{
+  useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map([['/project-b', [{
     path: '/existing', projectDirectory: '/project-b', branch: 'existing', label: 'existing', worktreeStatus: 'ready',
   }]]]) });
   const tree = spyOn(worktreeCreate, 'createWorktreeWithDefaults');
@@ -90,7 +92,7 @@ test('a late canonical create response cannot publish after the runtime changes'
   const { promise: response, resolve } = Promise.withResolvers<{ session: Session }>();
   const { promise: started, resolve: markStarted } = Promise.withResolvers<void>();
   create.mockImplementation(() => { markStarted(); return response; });
-  const pending = sessionActions.createSession('Late', '/project-b', undefined, undefined, undefined, 'preserve');
+  const pending = createSession('Late', '/project-b', undefined, undefined, undefined, 'preserve');
   await started;
   switchRuntimeEndpoint({ apiBaseUrl: 'https://guest-next.test', runtimeKey: 'guest-next' });
   resolve({ session: { ...created, sessionId: 'late-session' } });

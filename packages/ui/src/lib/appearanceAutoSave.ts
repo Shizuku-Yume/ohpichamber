@@ -20,26 +20,25 @@ export const startAppearanceAutoSave = (): void => {
 
   initialized = true;
 
-  let previous = readAutoSaveSnapshot();
+  useUIStore.subscribe(
+    () => readAutoSaveSnapshot(),
+    (current, previous) => {
+      if (isApplyingServerSettings()) {
+        return;
+      }
 
-  useUIStore.subscribe(() => {
-    const current = readAutoSaveSnapshot();
+      const diff: DesktopSettings = {};
+      for (const key of AUTO_SAVE_KEYS) {
+        if (isSameValue(current[key], previous[key])) continue;
+        Object.assign(diff, { [key]: current[key] });
+      }
 
-    if (isApplyingServerSettings()) {
-      previous = current;
-      return;
-    }
-
-    const diff: DesktopSettings = {};
-    for (const key of AUTO_SAVE_KEYS) {
-      if (isSameValue(current[key], previous[key])) continue;
-      Object.assign(diff, { [key]: current[key] });
-    }
-
-    previous = current;
-
-    if (Object.keys(diff).length > 0) {
-      void updateDesktopSettings(diff);
-    }
-  });
+      if (Object.keys(diff).length > 0) {
+        void updateDesktopSettings(diff);
+      }
+    },
+    {
+      equalityFn: (left, right) => AUTO_SAVE_KEYS.every((key) => isSameValue(left[key], right[key])),
+    },
+  );
 };

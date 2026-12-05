@@ -3,15 +3,9 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 
-const uiState = {
-  isRuntimeStatusDialogOpen: true,
-  runtimeStatusText: 'Time: 2026-10-29T00:00:00.000Z\nLog files:\n- Host console: /tmp/host.log',
-  setRuntimeStatusDialogOpen: () => undefined,
-};
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
 
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: <T,>(selector: (state: typeof uiState) => T): T => selector(uiState),
-}));
 mock.module('@/components/ui', () => ({ toast: { success: () => undefined, error: () => undefined } }));
 mock.module('@/lib/clipboard', () => ({ copyTextToClipboard: async () => ({ ok: true }) }));
 mock.module('@/lib/diagnostics/export', () => ({ downloadDiagnosticLog: async () => 'diagnostics.json' }));
@@ -51,6 +45,11 @@ describe('RuntimeStatusDialog under a right-to-left locale', () => {
       requestAnimationFrame: windowInstance.requestAnimationFrame.bind(windowInstance),
       cancelAnimationFrame: windowInstance.cancelAnimationFrame.bind(windowInstance),
       IS_REACT_ACT_ENVIRONMENT: true,
+    });
+    resetUIStore();
+    useUIStore.setState({
+      isRuntimeStatusDialogOpen: true,
+      runtimeStatusText: 'Time: 2026-10-29T00:00:00.000Z\nLog files:\n- Host console: /tmp/host.log',
     });
     document.documentElement.dir = 'rtl';
     host = document.createElement('div');

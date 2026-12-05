@@ -13,8 +13,7 @@ import { dropGuestTokens, getGuestAuth, patchGuestAuth } from './auth-store.js';
 import type { GuestAuthEntry } from './auth-store.js';
 import type { IntegrationContribution } from 'ohpichamber-sdk';
 import type { GuestRecord, JsonValue } from './contracts.js';
-import { isJsonObject as isPlainObject } from './input-guards.js';
-import { isString } from '../shared/guards.js';
+import { isJsonObject as isPlainObject, isString } from '../shared/guards.js';
 
 const PENDING_AUTHORIZATION_TTL_MS = 10 * 60_000;
 

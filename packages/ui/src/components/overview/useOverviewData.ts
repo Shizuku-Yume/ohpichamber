@@ -47,6 +47,7 @@ import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests'
 import { usePrWatchStore } from '@/sync/pr-watch';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 const GIT_READ_CONCURRENCY = 3;
 
@@ -189,7 +190,7 @@ export function useOverviewData(): OverviewData {
   const prWatches = usePrWatchStore((state) => state.bySession);
   const extensionWaits = useExtensionWaitsStore((state) => state.bySession);
   const blockingBySession = useGlobalBlockingRequestsStore((state) => state.bySession);
-  const worktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
+  const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
   const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
   const currentDirectory = useDirectoryStore((state) => state.currentDirectory);
   const projects = useProjectsStore((state) => state.projects);

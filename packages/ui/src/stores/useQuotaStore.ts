@@ -381,6 +381,9 @@ export const useQuotaStore = create<QuotaStore>()(
         extensionLoadAgain = false;
         lastVisibleRefreshAt = null;
         lastVisibleRefreshIncludedAll = false;
+        if (quotaAutoRefreshInterval !== null) window.clearInterval(quotaAutoRefreshInterval);
+        quotaAutoRefreshInterval = null;
+        updateQuotaAutoRefresh();
         set({
           ...defaultQuotaSettings(),
           phase: 'unknown',

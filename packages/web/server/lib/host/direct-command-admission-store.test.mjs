@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { createHostSessionState } from './session-state.js';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 
 const options = {
   providerId: 'provider',
@@ -244,7 +244,7 @@ describe('real SQLite direct command admission', () => {
 
   it.each([
     ['disconnect', async () => { throw new Error('native disconnected'); }],
-    ['invalid acknowledgement', async ({ pathname, body }) => pathname.endsWith('/runs') ? runAck('session-a', 'different-run') : steerAck('session-a', 'run')],
+    ['invalid acknowledgement', async ({ pathname }) => pathname.endsWith('/runs') ? runAck('session-a', 'different-run') : steerAck('session-a', 'run')],
   ])('does not fake success after a keyed native %s', async (_label, nativeHandler) => {
     const fixture = await makeHarness({ nativeHandler });
     const request = promptFor();

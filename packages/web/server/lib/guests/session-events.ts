@@ -25,7 +25,7 @@ import type {
 import type { GlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { GuestRecord } from './contracts.js';
 import type { proxyGuestServiceRequest } from './service.js';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { SessionMetadata } from '../ohpichamber-sessions/session-metadata-store.js';
 
 import { parseApprovalDetails } from '../shared/approval-details.js';

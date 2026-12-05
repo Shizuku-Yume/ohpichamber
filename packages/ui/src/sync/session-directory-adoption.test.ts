@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { Session } from "@ohpichamber/agent-contract"
 
 import { ChildStoreManager } from "./child-store"
-import { setSyncRefs } from "./sync-refs"
+import { createSyncActionDeps, installSyncActionDepsForTests } from "./sync-runtime-registry"
 import { useSessionUIStore } from "./session-ui-store"
+import { useSessionWorktreeStore } from "./session-worktree-store"
+import { getRuntimeKey } from "@/lib/runtime-switch"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from "@/stores/globalSessions"
 import { useProjectsStore } from "@/stores/useProjectsStore"
@@ -56,15 +58,20 @@ const indexSessionIn = (
 }
 
 let manager: ChildStoreManager
+let releaseActionDeps: (() => void) | null
 
 beforeEach(() => {
   manager = new ChildStoreManager()
   resetWorkspaceDirectories()
-  setSyncRefs(manager, PARENT)
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => PARENT })
+  deps.defaultDirectory = PARENT
+  releaseActionDeps = installSyncActionDepsForTests(deps)
   useSessionUIStore.getState().setCurrentSession(null)
 })
 
 afterEach(() => {
+  releaseActionDeps?.()
+  releaseActionDeps = null
   useSessionUIStore.getState().setCurrentSession(null)
   manager.disposeAll()
   resetWorkspaceDirectories()
@@ -176,7 +183,7 @@ describe("adoptAuthoritativeSessionDirectory", () => {
     useGlobalSessionsStore.getState().resetForRuntimeSwitch()
     registerWorkspaceDirectory("workspace-nested", "/tmp/lib-worktrees/feature")
     useGlobalSessionsStore.getState().applySnapshot([session(SESSION_ID, "workspace-nested")], [], "ready")
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       nestedSessionOwners: new Map([[SESSION_ID, {
         projectId: "app",
         projectRoot: "/projects/app",
@@ -196,7 +203,7 @@ describe("adoptAuthoritativeSessionDirectory", () => {
       unsubscribe()
       useProjectsStore.setState({ projects: previousProjects })
       useGlobalSessionsStore.getState().resetForRuntimeSwitch()
-      useSessionUIStore.setState({ nestedSessionOwners: new Map() })
+      useSessionWorktreeStore.setState({ nestedSessionOwners: new Map() })
     }
   })
 
@@ -206,7 +213,7 @@ describe("adoptAuthoritativeSessionDirectory", () => {
     useGlobalSessionsStore.getState().resetForRuntimeSwitch()
     registerWorkspaceDirectory("workspace-nested", "/tmp/lib-worktrees/feature")
     useGlobalSessionsStore.getState().applySnapshot([session(SESSION_ID, "workspace-nested")], [], "ready")
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       nestedSessionOwners: new Map([[SESSION_ID, {
         projectId: "app",
         projectRoot: "/projects/app",
@@ -221,13 +228,13 @@ describe("adoptAuthoritativeSessionDirectory", () => {
 
       // A successful relisting that omits the checkout empties the map; the
       // session leaves the selection as a removed checkout's would.
-      useSessionUIStore.setState({ nestedSessionOwners: new Map() })
+      useSessionWorktreeStore.setState({ nestedSessionOwners: new Map() })
       expect(useSessionUIStore.getState().currentSessionId).toBeNull()
     } finally {
       unsubscribe()
       useProjectsStore.setState({ projects: previousProjects })
       useGlobalSessionsStore.getState().resetForRuntimeSwitch()
-      useSessionUIStore.setState({ nestedSessionOwners: new Map() })
+      useSessionWorktreeStore.setState({ nestedSessionOwners: new Map() })
     }
   })
 
@@ -237,7 +244,7 @@ describe("adoptAuthoritativeSessionDirectory", () => {
     useGlobalSessionsStore.getState().resetForRuntimeSwitch()
     registerWorkspaceDirectory("workspace-nested", "/tmp/lib-worktrees/feature")
     useGlobalSessionsStore.getState().applySnapshot([session(SESSION_ID, "workspace-nested")], [], "ready")
-    useSessionUIStore.setState({
+    useSessionWorktreeStore.setState({
       nestedSessionOwners: new Map([[SESSION_ID, {
         projectId: "app",
         projectRoot: "/projects/app",
@@ -253,7 +260,7 @@ describe("adoptAuthoritativeSessionDirectory", () => {
       unsubscribe()
       useProjectsStore.setState({ projects: previousProjects })
       useGlobalSessionsStore.getState().resetForRuntimeSwitch()
-      useSessionUIStore.setState({ nestedSessionOwners: new Map() })
+      useSessionWorktreeStore.setState({ nestedSessionOwners: new Map() })
     }
   })
 

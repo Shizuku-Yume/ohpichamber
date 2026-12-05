@@ -78,4 +78,22 @@ describe('pull request watch projection', () => {
     restorePrWatches(other!);
     expect(statusOf('ses_b')).toBeNull();
   });
+
+  test('after a runtime switch reset, a lower-revision snapshot applies and the old host data is gone', () => {
+    applyPrWatchSnapshot({ revision: 12, watches: [watch('ses_a', { status: 'passed' })] });
+    applyPrWatches(13, 'ses_b', [watch('ses_b', { number: 12 })]);
+    expect(statusOf('ses_a')).toBe('passed');
+    expect(numbersOf('ses_b')).toEqual([12]);
+
+    resetPrWatchesForRuntimeSwitch();
+    expect(usePrWatchStore.getState().bySession.size).toBe(0);
+
+    applyPrWatchSnapshot({ revision: 2, watches: [watch('ses_c', { number: 3 })] });
+    expect(statusOf('ses_a')).toBeNull();
+    expect(usePrWatchStore.getState().bySession.has('ses_b')).toBe(false);
+    expect(numbersOf('ses_c')).toEqual([3]);
+
+    applyPrWatches(3, 'ses_c', [watch8('ses_c')]);
+    expect(numbersOf('ses_c')).toEqual([8]);
+  });
 });

@@ -1,4 +1,5 @@
-import { getRemotes, getStatus } from '../git/index.js';
+import { getRemotes } from '../git/branches.js';
+import { getStatus } from '../git/status.js';
 import { sshHostReaches, sshRemoteUrlsReaching } from '../git/ssh-host-alias.js';
 import { isString } from '../shared/guards.js';
 import { sshHostMatches } from '../source-control/ssh-url.js';

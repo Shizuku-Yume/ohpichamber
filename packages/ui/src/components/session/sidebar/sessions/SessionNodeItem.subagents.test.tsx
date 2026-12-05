@@ -12,7 +12,8 @@ import { applyGlobalBlockingRequestEvents, resetGlobalBlockingRequests } from '@
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import type { ChildStoreManager } from '@/sync/child-store';
 import { createSyncStores } from '@/sync/sync-stores';
-import { setSyncRefs } from '@/sync/sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from '@/sync/sync-runtime-registry';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 import { SyncRuntimeContext, type SyncRuntime } from '@/sync/sync-runtime-context';
 import { nativeClient } from '@/sync/session-message-loader-test-fixtures';
 import { sessionExpansionKey } from '../sessionSidebarRowModel';
@@ -63,6 +64,7 @@ let win: Window;
 let root: Root;
 let host: HTMLElement;
 let childStores: ChildStoreManager;
+let releaseActionDeps: (() => void) | null = null;
 const descriptors = new Map<string, PropertyDescriptor | undefined>();
 const originalProjects = useProjectsStore.getState();
 const originalShowSubagentSessions = useSessionDisplayStore.getState().showSubagentSessions;
@@ -118,7 +120,12 @@ beforeEach(() => {
     client: syncClient,
     currentDirectory: { get: () => '', subscribe: () => () => undefined },
   };
-  setSyncRefs(childStores, '');
+  releaseActionDeps = installSyncActionDepsForTests(createSyncActionDeps({
+    runtimeKey: getRuntimeKey(),
+    childStores,
+    messageLoader: null,
+    getDirectory: () => '',
+  }));
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -126,6 +133,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  releaseActionDeps?.();
+  releaseActionDeps = null;
   syncStores.messageLoader.dispose();
   childStores.disposeAll();
   resetGlobalBlockingRequests();

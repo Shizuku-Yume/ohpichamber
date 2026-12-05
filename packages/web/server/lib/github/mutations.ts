@@ -10,7 +10,7 @@ import {
   requireGitHubRepoNetwork,
   requireProviderArray,
 } from './mappers.js';
-import { isPlainObject } from '../shared/guards.js';
+import { isPlainObject, isSafeInteger } from '../shared/guards.js';
 import { readPendingReview } from './review-draft.js';
 import { ROUTE_OPERATIONS } from './mutation-routes.js';
 import { normalizeReviewDismiss, performReviewDismiss, reconcileReviewDismiss, resolveReviewDismissTarget } from './review-dismiss.js';
@@ -18,7 +18,6 @@ import { normalizeAssignees, normalizeStateOperation, performAssignees, performI
 import { baseReconciled, normalizeChangeRequestWrite, performChangeRequestWrite, reconcileUpdateBranch } from './mutations-change-request.js';
 import { readReviewThread, replyToReviewThread, setReviewThreadResolved } from './review-thread-actions.js';
 import { CONVERSATION_COMMENT_KINDS, DISCUSSION_CLOSE_REASONS, DISCUSSION_KINDS, ISSUE_KINDS, operationOf, recordKind, REVIEW_DRAFT_OPERATIONS, REVIEW_EVENTS } from './record-kinds.js';
-import { isSourceControlInteger } from '../source-control/input-guards.js';
 import type { SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from 'ohpichamber-sdk';
 import type { AccountIdentity, ProviderDescriptor, ProviderMutationContext, ProviderSession } from '../source-control/provider-contract.js';
 import type { MutationCompletion, MutationRecord, MutationResult } from '../source-control/mutation-storage.js';
@@ -89,7 +88,7 @@ const isMergeMethod = (value: unknown): value is MergeMethod => value === 'merge
 const isJsonBoolean = (value: SourceControlJson | undefined): value is boolean =>
   Object.prototype.toString.call(value) === '[object Boolean]';
 const restId = (value: GitHubMutationInput['commentId']) => {
-  if (!isSourceControlInteger(value)) throw new TypeError('GitHub REST comment ID is missing');
+  if (!isSafeInteger(value)) throw new TypeError('GitHub REST comment ID is missing');
   return value;
 };
 const graphqlId = (value: GitHubMutationInput['commentId']) => {
@@ -204,7 +203,7 @@ function normalizeOperation(operation: string, body: SourceControlJsonObject, co
     };
   }
 
-  if (!isSourceControlInteger(context.target.number) || context.target.number < 1) throw mutationError('target number is required');
+  if (!isSafeInteger(context.target.number) || context.target.number < 1) throw mutationError('target number is required');
   if (operation === 'update' || operation === 'issue-update' || operation === 'discussion-update') {
     const title = requiredText(body.title, 'title');
     const text = optionalText(body.body, 'body');
@@ -364,7 +363,7 @@ export function createGitHubMutations({ descriptor, octokitOf, resolveRepo, reso
       const listedStacks = await octokit.request('GET /repos/{owner}/{repo}/stacks', { ...route, pull_request: parentNumber });
       const stacks: GitHubEnvelope['data'] = listedStacks?.data;
       const stack = isArray(stacks) ? stacks[0] : null;
-      if (isPlainObject(stack) && isSourceControlInteger(fieldAt(stack, 'number'))) {
+      if (isPlainObject(stack) && isSafeInteger(fieldAt(stack, 'number'))) {
         await octokit.request('POST /repos/{owner}/{repo}/stacks/{stack_number}/add', { ...route, stack_number: fieldAt(stack, 'number'), pull_requests: [number] });
       } else {
         await octokit.request('POST /repos/{owner}/{repo}/stacks', { ...route, pull_requests: [parentNumber, number] });
@@ -1245,7 +1244,7 @@ export function createGitHubMutations({ descriptor, octokitOf, resolveRepo, reso
     classifyError: (cause: unknown) => {
       const error = failureFields(cause);
       const status = statusOf(error);
-      if (error && isSourceControlInteger(status) && status >= 400 && status <= 499) {
+      if (error && isSafeInteger(status) && status >= 400 && status <= 499) {
         if (!Number.isSafeInteger(error.status)) error.status = status;
         if (!isProviderString(error.code)) error.code = 'GITHUB_MUTATION_REJECTED';
         return 'failed';
@@ -1255,7 +1254,7 @@ export function createGitHubMutations({ descriptor, octokitOf, resolveRepo, reso
     presentError: (cause: unknown) => {
       const failure = failureFields(cause);
       const error = failureFields(failure?.response ? providerRejection(cause) : cause);
-      const status = isSourceControlInteger(error?.status) && error.status >= 400 && error.status <= 599 ? error.status : 500;
+      const status = isSafeInteger(error?.status) && error.status >= 400 && error.status <= 599 ? error.status : 500;
       const code = isProviderString(error?.code) && error.code ? error.code : 'GITHUB_MUTATION_FAILED';
       const ownMessage = code.startsWith('SOURCE_CONTROL_') || code.startsWith('INVALID_SOURCE_CONTROL_');
       if (!ownMessage && status !== 401) console.warn(`GitHub mutation failed: ${status} ${code} ${error?.name ?? 'unknown'}`);

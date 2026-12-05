@@ -1,14 +1,7 @@
-
 import React from 'react';
 
 const SOFTWARE_KEYBOARD_MIN_HEIGHT_PX = 120;
 const KEYBOARD_EVENT_GRACE_MS = 600;
-
-declare global {
-  interface Window {
-    __OHPICHAMBER_HARDWARE_KEYBOARD__?: boolean;
-  }
-}
 
 const initialNativeAnswer = typeof window !== 'undefined'
   && typeof window.__OHPICHAMBER_HARDWARE_KEYBOARD__ === 'boolean'

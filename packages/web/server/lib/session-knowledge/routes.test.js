@@ -63,7 +63,15 @@ describe('session knowledge routes', () => {
       const response = await request(createApp({ setPin: async () => { throw failure; } }))
         .post('/api/session-knowledge/pin').send({ ...pin, pinned: true });
       expect(response.status).toBe(500);
-      expect(response.body).toEqual({ error: failure?.message ?? 'Unable to update pin' });
+      const detail = typeof failure?.message === 'string' && failure.message ? failure.message : 'Unable to update pin';
+      expect(response.body).toEqual({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+        title: 'Host operation failed',
+        status: 500,
+        detail,
+        code: 'OPERATION_FAILED',
+        retryable: true,
+      });
     }
   });
 });

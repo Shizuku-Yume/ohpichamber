@@ -2,12 +2,9 @@ import React from 'react';
 import type { Session, SessionMetadata } from '@ohpichamber/agent-contract';
 
 import { CanonicalApiError } from '@/api/canonicalClient';
-import {
- AmbiguousSendAdoptedError,
- getSessionLiveActivity,
- patchSessionMetadata,
- sendMessage,
-} from '@/sync/session-actions';
+import { AmbiguousSendAdoptedError, sendMessage } from '@/sync/session-send-actions';
+import { patchSessionMetadata } from '@/sync/session-metadata-actions';
+import { getSessionLiveActivity } from '@/sync/session-action-deps';
 import { isAmbiguousSendFailure } from '@/sync/send-failure-classification';
 import { reconcileInterruptedSend, sendReconciliationOutcome } from '@/sync/send-reconciliation';
 import { useSessionSelector } from '@/sync/sync-context';
@@ -108,7 +105,7 @@ async function deliverReplyAnswer(
  let mode: DeliveryMode = getSessionLiveActivity(target.sessionId) === 'active' ? 'follow-up' : 'run';
  const deadline = Date.now() + DELIVERY_DEADLINE_MS;
  let corrected = false;
- for (;;) {
+ for (; ;) {
   const commandId = globalThis.crypto.randomUUID();
   try {
    await sendMessage({

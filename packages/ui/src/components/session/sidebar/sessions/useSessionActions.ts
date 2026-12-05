@@ -5,8 +5,10 @@ import { useI18n } from '@/lib/i18n';
 import { useUIStore } from '@/stores/useUIStore';
 import { streamPerfMark } from '@/stores/utils/streamDebug';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { unarchiveSession } from '@/sync/session-archive';
+import { updateSessionTitle } from '@/sync/session-metadata-actions';
 import type { DeleteSessionConfirmState } from '../shell/ConfirmDialogs';
-import { collectSessionSubtreeIds, runSessionSubtreeAction } from './sessionSubtreeActions';
+import { collectSessionSubtreeIds, runSessionSubtreeAction, sessionSubtreeActions, type SessionSubtreeStore } from './sessionSubtreeActions';
 import { describeSessionActionError } from './sessionActionError';
 
 type DeleteSessionSource = {
@@ -30,6 +32,7 @@ type Args = {
   setEditTitle: (value: string) => void;
   editingId: string | null;
   editTitle: string;
+  subtreeStore?: SessionSubtreeStore;
 };
 
 export const useSessionActions = (args: Args) => {
@@ -43,13 +46,6 @@ export const useSessionActions = (args: Args) => {
 
   const setSessionSwitcherOpen = useUIStore((state) => state.setSessionSwitcherOpen);
   const setCurrentSession = useSessionUIStore((state) => state.setCurrentSession);
-  const updateSessionTitle = useSessionUIStore((state) => state.updateSessionTitle);
-  const deleteSession = useSessionUIStore((state) => state.deleteSession);
-  const deleteSessions = useSessionUIStore((state) => state.deleteSessions);
-  const archiveSession = useSessionUIStore((state) => state.archiveSession);
-  const archiveSessions = useSessionUIStore((state) => state.archiveSessions);
-  const unarchiveSession = useSessionUIStore((state) => state.unarchiveSession);
-
   const {
     mobileVariant,
     allowReselect,
@@ -62,6 +58,7 @@ export const useSessionActions = (args: Args) => {
     editingSessionId,
     editingOccurrenceKey,
     setEditTitle,
+    subtreeStore = sessionSubtreeActions,
   } = args;
 
   const handleSessionSelect = React.useCallback(
@@ -99,7 +96,7 @@ export const useSessionActions = (args: Args) => {
       try {
         await updateSessionTitle(editingSessionId, trimmed);
       } catch (error) {
-        console.error('[session-actions] rename failed', error);
+        console.error('[useSessionActions] rename failed', error);
         toast.error(t('sessions.sidebar.session.rename.error', {
           detail: describeSessionActionError(error instanceof Error ? error : new Error(String(error)), t),
         }));
@@ -108,7 +105,7 @@ export const useSessionActions = (args: Args) => {
     setEditingId(null);
     setEditingRowKey(null);
     setEditTitle('');
-  }, [editingSessionId, setEditTitle, setEditingId, setEditingRowKey, t, updateSessionTitle]);
+  }, [editingSessionId, setEditTitle, setEditingId, setEditingRowKey, t]);
 
   const handleCancelEdit = React.useCallback(() => {
     setEditingId(null);
@@ -129,11 +126,11 @@ export const useSessionActions = (args: Args) => {
         shouldHardDelete ? 'delete' : 'archive',
         session,
         effectiveDescendantIds,
-        { archiveSession, archiveSessions, deleteSession, deleteSessions },
+        subtreeStore,
         t,
       );
     },
-    [archiveSession, archiveSessions, deleteSession, deleteSessions, descendantIds, t],
+    [descendantIds, subtreeStore, t],
   );
 
   const handleDeleteSession = React.useCallback(
@@ -170,7 +167,7 @@ export const useSessionActions = (args: Args) => {
         toast.error(t('sessions.sidebar.session.restore.error'));
       }
     },
-    [t, unarchiveSession],
+    [t],
   );
 
   return React.useMemo(() => ({

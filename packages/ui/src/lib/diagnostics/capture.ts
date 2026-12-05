@@ -6,6 +6,7 @@ import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-sw
 import { getRuntimeUrlResolver } from '@/lib/runtime-url';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { canUseElectronDesktopIPC, isDesktopLocalOriginActive } from '@/lib/desktop';
+import { getLocalDesktopOrigin } from '@/lib/desktopCurrentHost';
 import { z } from 'zod';
 import { clearDiagnosticEvents, diagnosticIdentity, recordDiagnosticEvent, type DiagnosticEvent, recordRendererConsole, rendererErrorDetail, rendererRejectionDetail } from './timeline';
 
@@ -27,7 +28,7 @@ export function isLocalDiagnosticRuntime(): boolean {
   if (canUseElectronDesktopIPC()) return isDesktopLocalOriginActive();
   try {
     const endpoint = new URL(getRuntimeUrlResolver().api('/api/info'), window.location.href);
-    const local = new URL(window.__OHPICHAMBER_LOCAL_ORIGIN__ || window.location.origin);
+    const local = new URL(getLocalDesktopOrigin() || window.location.origin);
     return endpoint.origin === local.origin && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
   } catch {
     return false;
@@ -77,9 +78,10 @@ export function startDiagnosticCapture({ captureConsole = !import.meta.env.DEV }
       if (next.isInitialized !== prev.isInitialized) update('initialized', next.isInitialized);
       if (next.isConnected !== prev.isConnected) update('connected', next.isConnected);
     }),
-    useUIStore.subscribe((next, prev) => {
-      if (next.eventStreamStatus !== prev.eventStreamStatus) update('stream', next.eventStreamStatus);
-    }),
+    useUIStore.subscribe(
+      (state) => state.eventStreamStatus,
+      (stream) => update('stream', stream),
+    ),
     useSessionUIStore.subscribe((next, prev) => {
       if (next.currentSessionId !== prev.currentSessionId) selectionChanged('session', prev.currentSessionId, next.currentSessionId);
     }),

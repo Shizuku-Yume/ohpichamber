@@ -17,7 +17,7 @@ export interface JsonRequestHeaders {
   authorization?: string;
 }
 
-export interface HealthWaitOptions {
+interface HealthWaitOptions {
   timeoutMs?: number;
   intervalMs?: number;
   onTick?: (tick: { elapsedMs: number; timeoutMs: number; complete?: boolean; timedOut?: boolean }) => void;
@@ -172,7 +172,7 @@ async function requestJson(port: number, endpoint: string, options: JsonRequestO
       signal: controller.signal,
     });
     const body = await response.json().catch(() => null);
-    if (response.status === 401 && body?.error === 'UI authentication required') {
+    if (response.status === 401 && body?.detail === 'UI authentication required') {
       const uiPassword = await resolveUiPasswordForPort(port, options);
       const cookie = await createUiSessionCookie(port, uiPassword, timeoutMs);
       if (cookie) {

@@ -23,7 +23,7 @@ Wired in `server/index.js` after `../pr-watch`, passed to `ohpichamber-control` 
 
 - `state` is opaque JSON echoed to `/waits/check`; `failingSince` survives restarts so the `6`-hour window spans restarts. Timers carry `guestId: null` and fire on startup if due while offline.
 - Corrupt files move aside; unreadable waits drop individually; failed reads hold writes off until load succeeds.
-- Starts, removals, and `wake.messageID` updates take effect only after persisting: failed writes roll back memory state, re-bump `revision` (clock-seeded on load so clients drop stale snapshots), broadcast `ohpichamber:extension-waits.updated`, and reschedule checks/wakes on removal failures. Fired/ended state updates whose write fails remain in memory and catch up on the next write.
+- Starts, removals, and `wake.messageID` updates take effect only after persisting: failed writes roll back memory state, re-bump `revision` (clock-seeded on load so clients drop stale snapshots), broadcast `ohpichamber:extension-waits.updated`, and reschedule checks/wakes on removal failures. Fired/ended state updates whose write fails remain in memory and catch up on the next write; every such failure is logged through `warn` at the tail that applied it (check pass, reconcile, or session-deleted drop) so a memory/disk divergence is never silent.
 - Capped at `200` waits total and `20` per session (`409` when full, never evicted). Pending `wait.start` calls reserve capacity slots across the `/waits/start` call. Timers, failure counts, and in-flight sets are memory-only.
 
 ## Routes and events
@@ -34,6 +34,29 @@ Wired in `server/index.js` after `../pr-watch`, passed to `ohpichamber-control` 
 | `DELETE /api/extension-waits/sessions/:sessionID` | Stop `?waitId=` or all waits for session without waking |
 
 Visible state changes bump `revision` and broadcast `ohpichamber:extension-waits.updated` `{ revision, sessionID, waits[] }` on the control stream (`packages/ui/src/sync/extension-waits.ts`).
+
+## Error contract
+
+Every `/api/extension-waits` error response is `application/problem+json` in
+the shared Host problem shape (`../shared/http-problem.ts`): `{ type, title,
+status, detail, code, retryable }`. `respondError` reads the control-layer
+error's `statusCode` / `status` through `controlErrorFields` and answers
+through `controlErrorProblem` (`../shared/http-problem.ts`): a resolved
+status below 500 keeps the failure's own message, or the route's fallback
+sentence when the error has no usable message, while a resolved status of
+500 or above answers the fixed fallback sentence as `detail` — never the
+caught message — and logs the raw cause server-side once, redacted. An
+integer control status in the 400–599 range is passed through unchanged (the
+control layer uses `404` for a session that is gone and `409` when the wait
+capacity caps are full); anything else answers `500`.
+
+The status picks the problem `code`: `400 INVALID_REQUEST`, `403 FORBIDDEN`,
+`404 NOT_FOUND`, `409 CONFLICT`, `413 PAYLOAD_TOO_LARGE`,
+`415 UNSUPPORTED_MEDIA_TYPE`, `422 UNPROCESSABLE_CONTENT`,
+`503 SERVICE_UNAVAILABLE` (an unreachable extension service or an unreadable
+extension catalog); other 5xx statuses answer `OPERATION_FAILED` with
+`title: 'Host operation failed'` (`retryable: true`), and any other 4xx falls
+back to `INVALID_REQUEST`.
 
 ## Runtime parity and decisions
 

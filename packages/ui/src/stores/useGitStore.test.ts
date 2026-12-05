@@ -15,7 +15,7 @@ const listGitDirectoriesControl: { impl: (root: string) => Promise<string[]> } =
     throw new Error('network unavailable');
   },
 };
-class TestGitDirectoriesUnsupportedError extends Error {}
+class TestGitDirectoriesUnsupportedError extends Error { }
 mock.module('@/lib/gitApiHttp', () => ({
   GitDirectoriesUnsupportedError: TestGitDirectoriesUnsupportedError,
   listGitDirectories: (root: string) => listGitDirectoriesControl.impl(root),
@@ -43,6 +43,8 @@ const createDeferred = <T>(): Deferred<T> => {
 const createStatus = (diffStats?: GitStatus['diffStats'], files: GitStatus['files'] = []): GitStatus => ({
   current: 'main',
   tracking: null,
+  unborn: false,
+  aheadBase: null,
   ahead: 0,
   behind: 0,
   files,
@@ -196,7 +198,7 @@ describe('useGitStore', () => {
     expect(useGitStore.getState().getDirectoryState('/repo')?.diffCache.size).toBe(4);
   }, 40_000);
 
-  test('limits overlapping diff batches per directory and retains capacity across a cache reset', async () => {
+  test('limits overlapping diff batches per directory, and a reset abandons their orphaned slots', async () => {
     const paths = ['one.ts', 'two.ts', 'three.ts'];
     const status = createStatus({ staged: {}, working: {} }, paths.map((path) => ({ path, index: ' ', working_dir: 'M' })));
     const directories = ['/repo-a', '/repo-b', '/repo-c'];
@@ -206,9 +208,11 @@ describe('useGitStore', () => {
     populate();
     const request = createDeferred<Awaited<ReturnType<NonNullable<GitAPI['getGitFileDiff']>>>>();
     const calls: string[] = [];
+    const signals: Array<AbortSignal | undefined> = [];
     const git = createGitApi(async () => status);
-    git.getGitFileDiff = (directory) => {
+    git.getGitFileDiff = (directory, options) => {
       calls.push(directory);
+      signals.push(options.signal);
       return request.promise;
     };
     const batches = directories.flatMap((directory) => paths.map((path) => (
@@ -218,14 +222,22 @@ describe('useGitStore', () => {
       expect(calls.length).toBe(6);
       for (const directory of directories) expect(calls.filter((value) => value === directory).length).toBe(2);
       useGitStore.getState().resetForRuntimeSwitch(getRuntimeKey());
+      // The reset aborted the orphaned transports, so re-prepopulated
+      // directories start fresh requests instead of inheriting dead slots.
+      for (const signal of signals) expect(signal?.aborted).toBe(true);
       populate();
-      await Promise.all(directories.map((directory) => useGitStore.getState().prefetchDiffs(directory, git, paths)));
-      expect(calls.length).toBe(6);
+      const rePrefetch = directories.map((directory) => useGitStore.getState().prefetchDiffs(directory, git, paths));
+      expect(calls.length).toBe(12);
+      request.resolve({ path: 'one.ts', original: '', modified: '', submodule: null });
+      await Promise.all(rePrefetch);
     } finally {
       request.resolve({ path: 'one.ts', original: '', modified: '', submodule: null });
       await Promise.all(batches);
     }
-    for (const directory of directories) expect(useGitStore.getState().getDirectoryState(directory)?.diffCache.size).toBe(0);
+    // The pre-reset batches' late completions are generation-guarded away, but
+    // the post-reset batches ran inside the active generation: their three
+    // files per directory land in the cache.
+    for (const directory of directories) expect(useGitStore.getState().getDirectoryState(directory)?.diffCache.size).toBe(3);
   });
 
   test('repeated status refreshes for three directories share their outstanding requests', async () => {
@@ -485,6 +497,44 @@ describe('useGitStore', () => {
 
     expect(useGitStore.getState().runtimeKey).toBe('runtime-b');
     expect(useGitStore.getState().getDirectoryState('/repo')?.status ?? null).toBe(null);
+  });
+
+  test('a runtime switch aborts in-flight diff prefetches and frees their capacity', async () => {
+    const paths = ['one.ts', 'two.ts'];
+    const status = createStatus({ staged: {}, working: {} }, paths.map((path) => ({ path, index: ' ', working_dir: 'M' })));
+    const populate = () => useGitStore.setState({
+      directories: new Map([['/repo', createDirectoryState(status)]]),
+      activeDirectory: '/repo',
+    });
+    populate();
+    const pending: Array<{ path: string; signal?: AbortSignal; request: Deferred<Awaited<ReturnType<NonNullable<GitAPI['getGitFileDiff']>>>> }> = [];
+    const git = createGitApi(async () => status);
+    git.getGitFileDiff = (_directory, options) => {
+      const request = createDeferred<Awaited<ReturnType<NonNullable<GitAPI['getGitFileDiff']>>>>();
+      pending.push({ path: options.path, signal: options.signal, request });
+      return request.promise;
+    };
+
+    const prefetch = useGitStore.getState().prefetchDiffs('/repo', git, paths);
+    try {
+      expect(pending.length).toBe(2);
+
+      useGitStore.getState().resetForRuntimeSwitch(getRuntimeKey());
+
+      for (const entry of pending) expect(entry.signal?.aborted).toBe(true);
+
+      // The reset freed every orphaned slot: the same paths afterwards start
+      // fresh requests instead of waiting behind transports that never settle.
+      populate();
+      const before = pending.length;
+      const followUp = useGitStore.getState().prefetchDiffs('/repo', git, paths);
+      expect(pending.length).toBe(before + 2);
+      for (const entry of pending.slice(before)) entry.request.resolve({ path: entry.path, original: '', modified: '', submodule: null });
+      await followUp;
+    } finally {
+      for (const entry of pending) entry.request.resolve({ path: entry.path, original: '', modified: '', submodule: null });
+      await prefetch;
+    }
   });
 
   test('rejects direct diff commits captured for another runtime', () => {

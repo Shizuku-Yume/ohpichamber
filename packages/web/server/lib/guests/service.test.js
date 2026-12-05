@@ -615,7 +615,11 @@ describe('host shutdown', () => {
     } finally {
       reading?.mockRestore();
       accessing?.mockRestore();
-      if (pid) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+      if (pid) {
+        let alive = true;
+        try { process.kill(pid, 0); } catch { alive = false; }
+        if (alive) process.kill(pid, 'SIGKILL');
+      }
       await stopAllGuestServices();
       await fs.rm(fixture.dir, { recursive: true, force: true });
     }

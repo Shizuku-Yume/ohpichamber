@@ -3,12 +3,13 @@ import { z } from 'zod';
 import { getSafeStorage } from '@/stores/utils/safeStorage';
 import type { Session } from '@ohpichamber/agent-contract';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
-import { isSessionPinned, useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { isSessionPinned, readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore, type SessionRetentionAction } from '@/stores/useUIStore';
 import { useSessionUIStore } from './session-ui-store';
 import { useGlobalSessionStatusStore } from './global-session-status';
-import { archiveSession, deleteSession } from './session-actions';
+import { archiveSession } from './session-archive';
+import { deleteSession } from './session-lifecycle';
 
 const DAY_MS = 86_400_000;
 export const RETENTION_KEEP_RECENT = 5;
@@ -118,7 +119,7 @@ export const inWorkKeepsSessions = (settings: { sessionWorkEnabled: boolean; ses
 
 export const isSessionKeptByUser = (
   session: Session,
-  pinnedIds: Set<string> = useSessionPinnedStore.getState().ids,
+  pinnedIds: Set<string> = readPinnedSessionIds(),
   directory: string | null = resolveGlobalSessionDirectory(session),
   workKeeps: boolean = inWorkKeepsSessions(useUIStore.getState()),
 ): boolean => (

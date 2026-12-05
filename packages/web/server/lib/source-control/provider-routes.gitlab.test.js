@@ -231,7 +231,7 @@ describe('GitLab routes', () => {
     const response = await request(appWith({ store })).get('/api/source-control/gitlab/auth/accounts')
       .query({ instance: origin }).expect(status);
 
-    expect(response.body).toEqual({ error: message, code });
+    expect(response.body).toMatchObject({ detail: message, details: { reason: code } });
   });
 
   it('groups credential availability by provider user without merging credential rows', async () => {
@@ -261,9 +261,9 @@ describe('GitLab routes', () => {
     const setup = canonicalMutationOptions({ validateMutationContext: fail, validateReadContext: fail });
     const app = appWith(setup.options);
     const mutation = await request(app).post('/api/source-control/gitlab/pr/create').send(mutationBody()).expect(status);
-    expect(mutation.body).toEqual({ error: message, code });
+    expect(mutation.body).toMatchObject({ detail: message, details: { reason: code } });
     const read = await request(app).get('/api/source-control/gitlab/pr/status').query({ instance: origin, directory: '/repo', branch: 'feature' }).expect(status);
-    expect(read.body).toEqual({ error: message, code });
+    expect(read.body).toMatchObject({ detail: message, details: { reason: code } });
     expect(setup.calls.create).not.toHaveBeenCalled();
   });
 
@@ -275,7 +275,7 @@ describe('GitLab routes', () => {
     });
     const response = await request(appWith(setup.options)).delete('/api/source-control/gitlab/auth')
       .query({ instance: origin, accountId: setup.account.id }).expect(503);
-    expect(response.body.code).toBe('SOURCE_CONTROL_LOCK_BUSY');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_LOCK_BUSY');
     expect(setup.options.store.removeAccount).not.toHaveBeenCalled();
   });
 
@@ -303,7 +303,7 @@ describe('GitLab routes', () => {
       mutationExecutor: { read: vi.fn(), execute: vi.fn() },
     })).post('/api/source-control/gitlab/pr/create').send(mutationBody()).expect(status);
 
-    expect(response.body).toEqual({ error: 'context rejected', code });
+    expect(response.body).toMatchObject({ detail: 'context rejected', details: { reason: code } });
     expect(store.readInstance).not.toHaveBeenCalled();
     expect(createClient).not.toHaveBeenCalled();
   });
@@ -319,7 +319,7 @@ describe('GitLab routes', () => {
       mutationExecutor: { read: vi.fn(), execute: vi.fn() },
     })).post('/api/source-control/gitlab/pr/create').send(mutationBody()).expect(409);
 
-    expect(response.body).toEqual({ error: 'context rejected', code: failure.code, current });
+    expect(response.body).toMatchObject({ detail: 'context rejected', details: { reason: failure.code, current } });
   });
 
   it('uses the validated account even when the active account differs', async () => {
@@ -440,7 +440,7 @@ describe('GitLab routes', () => {
     expect(replay.body.replayed).toBe(true);
     await request(app).post('/api/source-control/gitlab/pr/create')
       .send({ ...body, title: 'Different private title' }).expect(409)
-      .expect(({ body: responseBody }) => expect(responseBody.code).toBe('SOURCE_CONTROL_MUTATION_CONFLICT'));
+      .expect(({ body: responseBody }) => expect(responseBody.details?.reason).toBe('SOURCE_CONTROL_MUTATION_CONFLICT'));
     expect(setup.calls.create).toHaveBeenCalledOnce();
   });
 
@@ -483,7 +483,7 @@ describe('GitLab routes', () => {
       target: { ...body.target, head: 'other-feature' },
     }).expect(409);
 
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_CONFLICT');
     expect(setup.calls.resolveCreate).toHaveBeenCalledOnce();
     expect(setup.calls.create).toHaveBeenCalledOnce();
   });
@@ -571,7 +571,7 @@ describe('GitLab routes', () => {
     const response = await request(appWith(setup.options)).post('/api/source-control/gitlab/pr/comment/update').send(body).expect(403);
     const record = [...mutationStore.records.values()].find((entry) => entry.kind === 'change-request-comment-update');
 
-    expect(response.body).toEqual({ error: 'Note is not editable' });
+    expect(response.body).toMatchObject({ detail: 'Note is not editable' });
     expect(record).toMatchObject({ state: 'failed', result: { failureStatus: 403 } });
     expect(setup.calls.updateComment).toHaveBeenCalledOnce();
   });
@@ -677,7 +677,7 @@ describe('GitLab routes', () => {
     const stale = mutationBody({ idempotencyKey: 'rebase-stale', target });
     const refused = await request(app).post('/api/source-control/gitlab/pr/rebase')
       .send({ ...stale, expectedHeadSha: 'b'.repeat(40) }).expect(409);
-    expect(refused.body.error).toBe('GitLab merge request head changed');
+    expect(refused.body.detail).toBe('GitLab merge request head changed');
     expect(rebase).not.toHaveBeenCalled();
 
     const fresh = mutationBody({ idempotencyKey: 'rebase-fresh', target });
@@ -707,7 +707,7 @@ describe('GitLab routes', () => {
 
     const response = await request(app).post('/api/source-control/gitlab/pr/rebase')
       .send({ ...body, expectedHeadSha: actualHeadSha }).expect(409);
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(rebase).toHaveBeenCalledOnce();
     expect(store.records.get('rebase-record').state).toBe('outcome-unknown');
   });
@@ -724,7 +724,7 @@ describe('GitLab routes', () => {
     const response = await request(appWith(setup.options)).post('/api/source-control/gitlab/issues/update').send(body).expect(422);
     const record = [...mutationStore.records.values()].find((entry) => entry.kind === 'issue-update');
 
-    expect(response.body).toEqual({ error: 'title is too long' });
+    expect(response.body).toMatchObject({ detail: 'title is too long' });
     expect(record).toMatchObject({ state: 'failed', result: { failureStatus: 422 } });
     expect(setup.calls.updateIssue).toHaveBeenCalledOnce();
   });
@@ -765,7 +765,7 @@ describe('GitLab routes', () => {
     await request(app).post('/api/source-control/gitlab/pr/comment').send(body).expect(409);
     const replay = await request(app).post('/api/source-control/gitlab/pr/comment').send(body).expect(409);
 
-    expect(replay.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(replay.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(setup.calls.comment).toHaveBeenCalledOnce();
   });
 
@@ -803,7 +803,7 @@ describe('GitLab routes', () => {
     await request(app).post('/api/source-control/gitlab/pr/create').send(mutationBody()).expect(409);
     setup.calls.resolveCreate.mockRejectedValue(new Error('provider unavailable'));
     const replay = await request(app).post('/api/source-control/gitlab/pr/create').send(mutationBody()).expect(409);
-    expect(replay.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(replay.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(setup.calls.create).toHaveBeenCalledOnce();
     expect(setup.calls.resolveCreate).toHaveBeenCalledOnce();
   });
@@ -823,7 +823,7 @@ describe('GitLab routes', () => {
 
     setup.options.mutationExecutor = createMutationExecutor({ store: mutationStore });
     const response = await request(appWith(setup.options)).post('/api/source-control/gitlab/pr/create').send(body).expect(409);
-    expect(response.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(response.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(setup.calls.reconcileCreate).toHaveBeenCalledOnce();
     expect(setup.calls.create).toHaveBeenCalledOnce();
   });
@@ -835,7 +835,7 @@ describe('GitLab routes', () => {
     await request(app).post('/api/source-control/gitlab/pr/create').send(mutationBody()).expect(422);
     setup.calls.resolveCreate.mockRejectedValue(new Error('provider unavailable'));
     const replay = await request(app).post('/api/source-control/gitlab/pr/create').send(mutationBody()).expect(422);
-    expect(replay.body.code).toBe('SOURCE_CONTROL_MUTATION_FAILED');
+    expect(replay.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_FAILED');
     expect(setup.calls.resolveCreate).toHaveBeenCalledOnce();
     expect(setup.calls.create).toHaveBeenCalledOnce();
   });
@@ -1009,8 +1009,8 @@ describe('GitLab routes', () => {
         accountId: account.id,
         primaryRemote: 'upstream',
       }).expect(409);
-      expect(response.body.code).toBe('SOURCE_CONTROL_BINDING_STALE');
-      expect(response.body.current).toEqual(current);
+      expect(response.body.details?.reason).toBe('SOURCE_CONTROL_BINDING_STALE');
+      expect(response.body.details?.current).toEqual(current);
     }
 
     expect(createResourceService).not.toHaveBeenCalled();
@@ -1083,7 +1083,7 @@ describe('GitLab routes', () => {
         ...extra,
       }).expect(409);
 
-      expect(response.body.code).toBe('SOURCE_CONTROL_BINDING_STALE');
+      expect(response.body.details?.reason).toBe('SOURCE_CONTROL_BINDING_STALE');
       expect(store.readInstance).not.toHaveBeenCalled();
       expect(createResourceService).not.toHaveBeenCalled();
     }
@@ -1208,7 +1208,7 @@ describe('GitLab routes', () => {
 
     // Without the code every failure reads the same, and a person cannot tell
     // a bad token from a server they cannot reach.
-    expect(response.body.code).toBe('INVALID_TOKEN');
+    expect(response.body.details?.reason).toBe('INVALID_TOKEN');
     expect(store.setAccount).not.toHaveBeenCalled();
   });
 
@@ -1385,9 +1385,9 @@ describe('GitLab routes', () => {
     const app = appWith({ store, onAccountRemoved });
 
     await request(app).delete('/api/source-control/gitlab/auth').query({ instance: origin })
-      .expect(400, { error: 'accountId is required' });
+      .expect(400).expect(({ body }) => { if (body.detail !== 'accountId is required') throw new Error(`unexpected detail ${body.detail}`); });
     await request(app).delete('/api/source-control/gitlab/auth').query({ instance: origin, accountId: ` ${account.id} ` })
-      .expect(400, { error: 'accountId is required' });
+      .expect(400).expect(({ body }) => { if (body.detail !== 'accountId is required') throw new Error(`unexpected detail ${body.detail}`); });
     expect(store.removeAccount).not.toHaveBeenCalled();
     expect(onAccountRemoved).not.toHaveBeenCalled();
 
@@ -1509,7 +1509,7 @@ describe('GitLab routes', () => {
       .mockImplementation(async () => userResponse());
     const app = appWith({ store, execFile, fetch });
 
-    const blip = await request(app).get('/api/source-control/gitlab/auth/status').query({ instance: origin }).expect(200);
+    await request(app).get('/api/source-control/gitlab/auth/status').query({ instance: origin }).expect(200);
     expect(store.setCliActive).not.toHaveBeenCalledWith(origin, false);
 
     const recovered = await request(app).get('/api/source-control/gitlab/auth/status').query({ instance: origin }).expect(200);

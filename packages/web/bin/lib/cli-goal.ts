@@ -1,6 +1,6 @@
 import { TunnelCliError, EXIT_CODE } from './cli-errors.js';
 
-export interface GoalBudgetInput {
+interface GoalBudgetInput {
   goal?: unknown;
   goalTokenBudget?: unknown;
 }

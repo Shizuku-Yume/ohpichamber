@@ -79,7 +79,7 @@ type DirectoryGitState = NonNullable<ReturnType<ReturnType<typeof useGitStore.ge
 const onBranch = (current: string): DirectoryGitState => ({
   isGitRepo: true,
   repoUnreadable: null,
-  status: { current, tracking: null, ahead: 0, behind: 0, files: [], isClean: true },
+  status: { current, tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true },
   branches: null,
   log: null,
   identity: null,

@@ -16,6 +16,9 @@ import {
 
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { archiveSessions } from '@/sync/session-archive';
+import { deleteSessions } from '@/sync/session-lifecycle';
+import { updateSessionTitle } from '@/sync/session-metadata-actions';
 import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { formatSessionWorktreeBadge } from '@/sync/session-worktree-contract';
 import { useDirectoryStore as useAppDirectoryStore } from '@/stores/useDirectoryStore';
@@ -42,7 +45,7 @@ import { useSessionMarkdownExport } from '@/components/session/sidebar/sessions/
 import { HeaderContextUsage } from './HeaderContextUsage';
 import { HeaderProjectControls } from './HeaderProjectControls';
 import { HeaderTerminalAction } from './HeaderTerminalAction';
-import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, startDesktopWindowDrag } from '@/lib/desktop';
+import { canUseElectronDesktopIPC, getDesktopMacosMajorVersion, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, startDesktopWindowDrag } from '@/lib/desktop';
 import { Icon } from "@/components/icon/Icon";
 import { getInlineStartSide, useI18n } from '@/lib/i18n';
 import { useShallow } from 'zustand/react/shallow';
@@ -147,8 +150,8 @@ export const Header: React.FC = () => {
       return null;
     }
 
-    const injected = (window as unknown as { __OHPICHAMBER_MACOS_MAJOR__?: unknown }).__OHPICHAMBER_MACOS_MAJOR__;
-    if (typeof injected === 'number' && Number.isFinite(injected) && injected > 0) {
+    const injected = getDesktopMacosMajorVersion();
+    if (injected > 0) {
       return injected;
     }
 
@@ -266,11 +269,11 @@ export const Header: React.FC = () => {
     return null;
   })();
 
-  const worktreePath = useSessionUIStore((state) => {
+  const worktreePath = useSessionWorktreeStore((state) => {
     if (!currentSessionId) return '';
     return state.worktreeMetadata.get(currentSessionId)?.path ?? '';
   });
-  const currentSessionWorktreeBranch = useSessionUIStore((state) => {
+  const currentSessionWorktreeBranch = useSessionWorktreeStore((state) => {
     if (!currentSessionId) return null;
     return state.worktreeMetadata.get(currentSessionId)?.branch?.trim() ?? null;
   });
@@ -321,7 +324,7 @@ export const Header: React.FC = () => {
     return worktreeDirectory || sessionDirectory || draftDirectory;
   }, [draftDirectory, sessionDirectory, worktreeDirectory]);
 
-  const catalogWorktreeBranch = useSessionUIStore((state) => {
+  const catalogWorktreeBranch = useSessionWorktreeStore((state) => {
     const candidateDirectory = normalize(worktreeDirectory || sessionDirectory || '');
     if (!candidateDirectory) {
       return null;
@@ -356,9 +359,6 @@ export const Header: React.FC = () => {
     const trimmedTitle = currentSession?.title?.trim();
     return trimmedTitle && trimmedTitle.length > 0 ? trimmedTitle : 'Untitled Session';
   }, [activeProjectLabel, currentSession?.title, currentSessionId]);
-  const updateSessionTitle = useSessionUIStore((state) => state.updateSessionTitle);
-  const archiveSessions = useSessionUIStore((state) => state.archiveSessions);
-  const deleteSessions = useSessionUIStore((state) => state.deleteSessions);
   const [isRenamingHeaderSession, setIsRenamingHeaderSession] = React.useState(false);
   const [isHeaderSessionMenuOpen, setIsHeaderSessionMenuOpen] = React.useState(false);
   const pendingHeaderRenameRef = React.useRef<string | null>(null);
@@ -409,7 +409,7 @@ export const Header: React.FC = () => {
       await updateSessionTitle(currentSessionId, title);
     }
     setIsRenamingHeaderSession(false);
-  }, [currentSession?.title, currentSessionId, headerSessionTitleDraft, updateSessionTitle]);
+  }, [currentSession?.title, currentSessionId, headerSessionTitleDraft]);
 
   React.useEffect(() => {
     if (!isRenamingHeaderSession) return;
@@ -438,7 +438,7 @@ export const Header: React.FC = () => {
       return;
     }
     toast.success(t('sessions.sidebar.session.archive.success'), archiveUndoToastOptions(archivedIds, reopenId, t));
-  }, [archiveSessions, deleteSessions, t]);
+  }, [t]);
 
   const confirmHeaderDelete = React.useCallback(async () => {
     if (!pendingDeleteSessionId) return;

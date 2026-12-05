@@ -63,7 +63,15 @@ describe('guest file operation directory scope', () => {
   });
 
   test('keeps a refused operation observable instead of inventing success', async () => {
-    respond(Response.json({ error: 'NOT_GRANTED', message: 'Files grant required' }, { status: 400 }));
+    respond(Response.json({
+      type: 'urn:ohpichamber:problem:FORBIDDEN',
+      title: 'Host operation failed',
+      status: 400,
+      detail: 'Files grant required',
+      code: 'FORBIDDEN',
+      retryable: false,
+      details: { reason: 'NOT_GRANTED' },
+    }, { status: 400 }));
 
     await expect(guestFileOperation('guest-a', { op: 'list', path: '.' }, '/project'))
       .resolves.toEqual({ ok: false, code: 'NOT_GRANTED', message: 'Files grant required' });

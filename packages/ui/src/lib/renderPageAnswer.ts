@@ -1,9 +1,6 @@
-import { z } from 'zod';
-
 import type { JsonValue } from '@ohpichamber/agent-contract';
+import { readHostError } from './hostProblem';
 import { runtimeFetch } from './runtime-fetch';
-
-const errorSchema = z.object({ error: z.string().min(1) }).catch({ error: '' });
 
 export async function answerRenderedPage(input: {
     sessionId: string;
@@ -15,6 +12,5 @@ export async function answerRenderedPage(input: {
         body: JSON.stringify(input),
     });
     if (response.ok) return;
-    const payload = errorSchema.parse(await response.json().catch(() => null));
-    throw new Error(payload.error || `The answer was not delivered (${response.status})`);
+    throw await readHostError(response);
 }

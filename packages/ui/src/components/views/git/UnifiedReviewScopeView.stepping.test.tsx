@@ -43,7 +43,7 @@ const PR: ChangeRequest = {
   ...IDENTITY, id: 'team/project#17', number: 17, project: PROJECT, title: 'PR 17',
   url: 'https://github.com/team/project/pull/17', state: 'open', draft: false, base: 'main', head: 'feature-17', headSha: 'head-17',
 };
-const STATUS: GitStatus = { current: 'feature-17', tracking: null, ahead: 0, behind: 0, files: [], isClean: true };
+const STATUS: GitStatus = { current: 'feature-17', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true };
 const FILES = ['src/first.ts', 'src/second.ts'];
 const PATCH = FILES.map((path) => [
   `diff --git a/${path} b/${path}`,

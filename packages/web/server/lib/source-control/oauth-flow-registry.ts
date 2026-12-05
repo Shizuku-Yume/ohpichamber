@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { isSourceControlFiniteNumber } from './input-guards.js';
+import { isFiniteNumber } from '../shared/guards.js';
 
 const DEFAULT_TTL_MS = 10 * 60 * 1000;
 const MAX_TTL_MS = 15 * 60 * 1000;
@@ -81,7 +81,7 @@ export function createOAuthFlowRegistry({
     }
 
     let providerTtlMs = defaultTtlMs;
-    if (isSourceControlFiniteNumber(expiresIn) && expiresIn > 0) {
+    if (isFiniteNumber(expiresIn) && expiresIn > 0) {
       providerTtlMs = expiresIn * 1000;
     }
     const expiresAt = timestamp + Math.max(1, Math.min(providerTtlMs, maxTtlMs));

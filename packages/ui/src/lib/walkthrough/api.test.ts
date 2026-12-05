@@ -1,25 +1,41 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
+
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 // A server older than this client does not answer 404-with-JSON: unmatched
 // `/api/*` reaches the OpenCode proxy, and OpenCode serves its embedded web UI
 // for any unknown path — HTML, status 200. These tests pin that the panel gets
 // an actionable code instead of a JSON parser error.
 
-let nextResponse: Response = new Response('{}', { headers: { 'Content-Type': 'application/json' } });
-let requests: Array<{
+// The mock saw the caller's `directory` init option; the real transport drops it
+// (a leftover of the removed spaces plumbing), so the seam sees the wire shape
+// instead: query parameters ride in the URL, the directory in the body.
+type SeenRequestOptions = { query?: Record<string, string>; body?: string; method?: string; directory?: string };
+type SeenRequest = {
   path: string;
-  options: { query?: Record<string, string>; body?: string; method?: string; directory?: string };
-}> = [];
+  options: SeenRequestOptions;
+};
 
-mock.module('@/lib/runtime-fetch', () => ({
-  runtimeFetch: mock(async (
-    path: string,
-    options: { query?: Record<string, string>; body?: string; method?: string; directory?: string } = {},
-  ) => {
-    requests.push({ path, options });
-    return nextResponse;
-  }),
-}));
+let nextResponse: Response = new Response('{}', { headers: { 'Content-Type': 'application/json' } });
+let requests: SeenRequest[] = [];
+
+const transportHandler = async (url: string, init?: RequestInit): Promise<Response> => {
+  const parsed = new URL(url, 'http://walkthrough.test');
+  const query: Record<string, string> = {};
+  parsed.searchParams.forEach((value, key) => {
+    query[key] = value;
+  });
+  const bodyText = typeof init?.body === 'string' ? init.body : undefined;
+  const options: SeenRequestOptions = {
+    body: bodyText,
+    method: init?.method,
+  };
+  if (parsed.search) options.query = query;
+  requests.push({ path: parsed.pathname, options });
+  return nextResponse;
+};
+
+installFakeRuntimeFetch(transportHandler);
 
 const {
   cancelWalkthroughGeneration,
@@ -70,6 +86,8 @@ const html = (status: number) =>
 
 describe('walkthrough api', () => {
   beforeEach(() => {
+    resetFakeRuntimeFetch();
+    installFakeRuntimeFetch(transportHandler);
     nextResponse = new Response('{}', { headers: { 'Content-Type': 'application/json' } });
     requests = [];
   });
@@ -103,9 +121,17 @@ describe('walkthrough api', () => {
   });
 
   test('keeps a server-side failure rather than blaming the server version', async () => {
-    nextResponse = new Response(JSON.stringify({ error: 'model exploded', code: 'output-exhausted' }), {
+    nextResponse = new Response(JSON.stringify({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
       status: 500,
-      headers: { 'Content-Type': 'application/json' },
+      detail: 'model exploded',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+      details: { reason: 'output-exhausted' },
+    }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/problem+json' },
     });
 
     const error = await generateWalkthrough('/repo', TARGET).catch((caught: unknown) => caught);
@@ -120,7 +146,7 @@ describe('walkthrough api', () => {
     const error = await fetchWalkthrough('/repo', TARGET).catch((caught: unknown) => caught);
 
     expect((error as InstanceType<typeof WalkthroughError>).code).toBe(undefined);
-    expect((error as Error).message).toBe('Failed to load walkthrough');
+    expect((error as Error).message).toBe('The server could not complete the request. Try again in a moment.');
   });
 
   test('JSON that does not parse is reported without the parser wording', async () => {
@@ -176,14 +202,18 @@ describe('walkthrough api', () => {
     });
   });
 
-  // The directory rides only in the body, which the transport does not read,
-  // so a walkthrough of a space's repository would run on the host.
-  test('names the directory to the transport when generating and cancelling', async () => {
+  // The directory rides only in the body: since the spaces plumbing was removed,
+  // the transport drops the init `directory` option entirely, so the body is the
+  // only place the server learns which repository the walkthrough is for.
+  test('names the directory in the body when generating and cancelling', async () => {
     await generateWalkthrough('/spaces/a1b2c3d4e5f6/repo', TARGET);
     nextResponse = new Response('{}', { headers: { 'Content-Type': 'application/json' } });
     await cancelWalkthroughGeneration('/spaces/a1b2c3d4e5f6/repo', TARGET);
 
-    expect(requests.map((request) => request.options.directory)).toEqual([
+    expect(requests.map((request) => {
+      const body = JSON.parse(request.options.body ?? '{}') as { directory?: string };
+      return body.directory;
+    })).toEqual([
       '/spaces/a1b2c3d4e5f6/repo',
       '/spaces/a1b2c3d4e5f6/repo',
     ]);

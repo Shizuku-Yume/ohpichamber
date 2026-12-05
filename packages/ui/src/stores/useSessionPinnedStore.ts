@@ -1,96 +1,37 @@
 import { create } from 'zustand';
-import { z } from 'zod';
 import type { Session } from '@ohpichamber/agent-contract';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import { normalizePath } from '@/lib/pathNormalization';
-import { getPinnedSessionKey, isSessionPinned, isSessionPinnedInMetadata } from '@/lib/sessionPins';
+import { getPinnedSessionKey, isSessionPinnedInMetadata } from '@/lib/sessionPins';
 import { resolveGlobalSessionDirectory } from './globalSessionStructure';
 import { useGlobalSessionsStore } from './useGlobalSessionsStore';
-import { getDeferredSafeStorage } from './utils/safeStorage';
 
-export { getPinnedSessionKey, isSessionPinned };
-
-type SessionPinnedTarget = { directory: string; sessionId: string };
-
-type LegacyPin = { key: string; runtimeKey: string; directory: string; sessionId: string };
+export { getPinnedSessionKey, isSessionPinned } from '@/lib/sessionPins';
 
 type SessionPinnedStore = {
-  ids: Set<string>;
-  touchedAt?: Record<string, number>;
-  setIds?: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
-  toggle: (target: SessionPinnedTarget) => void;
-  clearPinnedSession: (runtimeKey: string, directory: string, sessionId: string) => void;
+  pendingPins: ReadonlyMap<string, boolean>;
 };
 
-const STORAGE_KEY = 'oc.sessions.pinned.v2';
-const LEGACY_STORAGE_KEY = 'oc.sessions.pinned';
+export const useSessionPinnedStore = create<SessionPinnedStore>(() => ({
+  pendingPins: new Map(),
+}));
 
-const storage = getDeferredSafeStorage();
-
-const pinKeySchema = z.tuple([z.string(), z.string(), z.string()]);
-
-const parsePinnedSessionKey = (key: string): LegacyPin | null => {
-  try {
-    const parsed = pinKeySchema.safeParse(JSON.parse(key));
-    if (!parsed.success) return null;
-    const [runtimeKey, directory, sessionId] = parsed.data;
-    const normalizedDirectory = normalizePath(directory);
-    if (!runtimeKey || !normalizedDirectory || normalizedDirectory !== directory || !sessionId) return null;
-    return { key, runtimeKey, directory: normalizedDirectory, sessionId };
-  } catch {
-    return null;
-  }
-};
-
-const legacyStorageSchema = z.object({ version: z.literal(2), sessions: z.record(z.string(), z.number()) });
-
-const readLegacyPins = (): Map<string, LegacyPin> => {
-  storage.removeItem(LEGACY_STORAGE_KEY);
-  const raw = storage.getItem(STORAGE_KEY);
-  if (raw === null) return new Map();
-  try {
-    const parsed = legacyStorageSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) return new Map();
-    const pins = Object.keys(parsed.data.sessions).flatMap((key) => {
-      const pin = parsePinnedSessionKey(key);
-      return pin ? [[key, pin] as const] : [];
-    });
-    return new Map(pins);
-  } catch {
-    storage.removeItem(STORAGE_KEY);
-    return new Map();
-  }
-};
-
-const pendingPins = new Map<string, boolean>();
-const pinnedBySession = new WeakMap<Session, boolean>();
-
-const isPinnedInMetadata = (session: Session): boolean => {
-  const cached = pinnedBySession.get(session);
-  if (cached !== undefined) return cached;
-  const pinned = isSessionPinnedInMetadata(session);
-  pinnedBySession.set(session, pinned);
-  return pinned;
-};
-
-const derivePinnedIds = (): Set<string> => {
-  const runtimeKey = getRuntimeKey();
+const derivePinnedIds = (
+  activeSessions: readonly Session[],
+  archivedSessions: readonly Session[],
+  entityById: ReadonlyMap<string, Session>,
+  pendingPins: ReadonlyMap<string, boolean>,
+  runtimeKey: string,
+): Set<string> => {
   const ids = new Set<string>();
-  let globalSessions: Session[] = [];
-  try {
-    globalSessions = useGlobalSessionsStore.getState()?.activeSessions ?? [];
-  } catch {
-    // useGlobalSessionsStore is in TDZ during circular module evaluation
-  }
-  for (const session of globalSessions) {
+  const fold = (session: Session): void => {
     const directory = resolveGlobalSessionDirectory(session);
-    if (!directory || !isPinnedInMetadata(session)) continue;
+    if (!directory || !isSessionPinnedInMetadata(session)) return;
     const key = getPinnedSessionKey(runtimeKey, directory, session.sessionId);
     if (key) ids.add(key);
-  }
-  for (const pin of readLegacyPins().values()) {
-    if (pin.runtimeKey === runtimeKey) ids.add(pin.key);
-  }
+  };
+  for (const session of activeSessions) fold(session);
+  for (const session of archivedSessions) fold(session);
+  for (const session of entityById.values()) fold(session);
   for (const [key, pinned] of pendingPins) {
     if (pinned) ids.add(key);
     else ids.delete(key);
@@ -102,72 +43,60 @@ const sameIds = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean
   left.size === right.size && [...left].every((key) => right.has(key))
 );
 
-export const useSessionPinnedStore = create<SessionPinnedStore>((set, get) => ({
-  ids: derivePinnedIds(),
-  setIds: (next) => {
-    const current = get().ids;
-    const resolved = typeof next === 'function' ? next(current) : next;
-    if (resolved === current) return;
-    set({ ids: resolved });
-  },
-  toggle: (target) => {
-    const key = getPinnedSessionKey(getRuntimeKey(), target.directory, target.sessionId);
-    if (!key) return;
-    const ids = new Set(get().ids);
-    if (ids.has(key)) {
-      ids.delete(key);
-      setPendingPin(key, false);
-    } else {
-      ids.add(key);
-      setPendingPin(key, true);
-    }
-    set({ ids });
-  },
-  clearPinnedSession: (runtimeKey, directory, sessionId) => {
-    const key = getPinnedSessionKey(runtimeKey, directory, sessionId);
-    if (!key) return;
-    pendingPins.delete(key);
-    forgetLegacyPins([key]);
-    const ids = new Set(get().ids);
-    ids.delete(key);
-    set({ ids });
-  },
-}));
+let cacheActive: readonly Session[] | null = null;
+let cacheArchived: readonly Session[] | null = null;
+let cacheEntities: ReadonlyMap<string, Session> | null = null;
+let cachePending: ReadonlyMap<string, boolean> | null = null;
+let cacheRuntimeKey = '';
+let cacheIds: Set<string> = new Set();
 
-useSessionPinnedStore.subscribe((state) => {
-  if (state.ids.size === 0 && pendingPins.size > 0) {
-    pendingPins.clear();
+const pinnedIdsFor = (pendingPins: ReadonlyMap<string, boolean>): Set<string> => {
+  const state = useGlobalSessionsStore.getState();
+  const runtimeKey = getRuntimeKey();
+  if (
+    cacheActive !== state.activeSessions
+    || cacheArchived !== state.archivedSessions
+    || cacheEntities !== state.entityById
+    || cachePending !== pendingPins
+    || cacheRuntimeKey !== runtimeKey
+  ) {
+    const next = derivePinnedIds(state.activeSessions, state.archivedSessions, state.entityById, pendingPins, runtimeKey);
+    cacheIds = cacheActive !== null && sameIds(next, cacheIds) ? cacheIds : next;
+    cacheActive = state.activeSessions;
+    cacheArchived = state.archivedSessions;
+    cacheEntities = state.entityById;
+    cachePending = pendingPins;
+    cacheRuntimeKey = runtimeKey;
   }
-});
-
-const publishPinnedIds = (): void => {
-  const next = derivePinnedIds();
-  if (!sameIds(next, useSessionPinnedStore.getState().ids)) {
-    useSessionPinnedStore.setState({ ids: next });
-  }
+  return cacheIds;
 };
 
-useGlobalSessionsStore.subscribe((state, previous) => {
-  if (state.activeSessions !== previous.activeSessions) publishPinnedIds();
-});
-publishPinnedIds();
+export const readPinnedSessionIds = (): Set<string> => pinnedIdsFor(useSessionPinnedStore.getState().pendingPins);
+
+export const usePinnedSessionIds = (): Set<string> => {
+  const pendingPins = useSessionPinnedStore((state) => state.pendingPins);
+  return useGlobalSessionsStore(() => pinnedIdsFor(pendingPins));
+};
 
 export const setPendingPin = (key: string, pinned: boolean | null): void => {
+  const pendingPins = new Map(useSessionPinnedStore.getState().pendingPins);
   if (pinned === null) pendingPins.delete(key);
   else pendingPins.set(key, pinned);
-  publishPinnedIds();
+  useSessionPinnedStore.setState({ pendingPins });
 };
 
-export const getLegacyPins = (runtimeKey: string): LegacyPin[] => (
-  [...readLegacyPins().values()].filter((pin) => pin.runtimeKey === runtimeKey)
-);
+export const clearPinnedSession = (runtimeKey: string, directory: string, sessionId: string): void => {
+  const key = getPinnedSessionKey(runtimeKey, directory, sessionId);
+  if (!key) return;
+  setPendingPin(key, null);
+};
 
-export const forgetLegacyPins = (keys: readonly string[]): void => {
-  const current = readLegacyPins();
-  let changed = false;
-  for (const key of keys) changed = current.delete(key) || changed;
-  if (!changed) return;
-  if (current.size === 0) storage.removeItem(STORAGE_KEY);
-  else storage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, sessions: Object.fromEntries([...current.keys()].map((key) => [key, 0])) }));
-  publishPinnedIds();
+export const resetSessionPinsForRuntimeSwitch = (): void => {
+  cacheActive = null;
+  cacheArchived = null;
+  cacheEntities = null;
+  cachePending = null;
+  cacheRuntimeKey = '';
+  cacheIds = new Set();
+  useSessionPinnedStore.setState({ pendingPins: new Map() });
 };

@@ -4,7 +4,7 @@ import { CanonicalApiError, canonicalClient } from '@/api/canonicalClient';
 import { sessionsInTree, useBackgroundShellsStore, type EndedShell, type TrackedShell } from '@/sync/background-shells';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { normalizePath } from '@/lib/pathNormalization';
 import { guestProject, guestProjectDirectories } from './workspace';
@@ -100,7 +100,7 @@ export const observeGuestShells = (scope: GuestShellsScope, listener: (snapshot:
   let observer = observers.get(key);
   if (!observer) {
     const listeners = new Set<(snapshot: GuestRunningShellsSnapshot) => void>();
-    const current: Observer = { listeners, snapshot: readGuestShells(scope), dispose: () => {} };
+    const current: Observer = { listeners, snapshot: readGuestShells(scope), dispose: () => { } };
     let queued = false;
     let disposed = false;
     let serialized = JSON.stringify(current.snapshot);
@@ -126,7 +126,7 @@ export const observeGuestShells = (scope: GuestShellsScope, listener: (snapshot:
       unsubs.push(useProjectsStore.subscribe((state, previous) => {
         if (state.projects !== previous.projects || state.hasServerSnapshot !== previous.hasServerSnapshot) update();
       }));
-      unsubs.push(useSessionUIStore.subscribe((state, previous) => {
+      unsubs.push(useSessionWorktreeStore.subscribe((state, previous) => {
         if (state.availableWorktreesByProject !== previous.availableWorktreesByProject) update();
       }));
     }

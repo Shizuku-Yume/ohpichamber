@@ -51,9 +51,6 @@ mock.module('@/stores/useAgentsStore', () => ({
 }));
 mock.module('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 mock.module('@/lib/device', () => ({ useDeviceInfo: () => ({ isMobile: false }) }));
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: <R,>(selector: (state: { isMobile: boolean }) => R): R => selector({ isMobile: false }),
-}));
 mock.module('@/lib/modelEfforts', () => ({ resolveEffortForModelSelection: () => 'picked-effort' }));
 mock.module('@/components/ui/dialog', () => ({
   Dialog: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? <div>{children}</div> : null),
@@ -87,6 +84,9 @@ document.body.append(host);
 const root = createRoot(host);
 const confirmed: TodoSendExecution[] = [];
 
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
+
 const render = (projectDirectory: string) => act(async () => {
   root.render(
     <TodoSendDialog
@@ -112,6 +112,8 @@ const send = () => act(async () => {
 beforeEach(async () => {
   pending = [];
   confirmed.length = 0;
+  resetUIStore();
+  useUIStore.setState({ isMobile: false });
   await act(async () => root.render(null));
 });
 

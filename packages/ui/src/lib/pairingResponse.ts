@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { readHostProblem } from '@/lib/hostProblem';
 
 const pairingTokenSchema = z.object({ clientToken: z.string().trim().min(1) });
-const rejectedPairingSchema = z.object({ error: z.literal('Invalid or expired pairing session') });
+
+const REJECTED_PAIRING_DETAIL = 'Invalid or expired pairing session';
 
 type PairingResponse =
   | { kind: 'success'; token: string }
@@ -10,13 +12,14 @@ type PairingResponse =
   | { kind: 'invalid-response' };
 
 export const readPairingResponse = async (response: Response): Promise<PairingResponse> => {
-  const body = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 400 && rejectedPairingSchema.safeParse(body).success) {
+    const problem = await readHostProblem(response);
+    if (response.status === 400 && problem?.detail === REJECTED_PAIRING_DETAIL) {
       return { kind: 'rejected' };
     }
     return { kind: 'http-error', status: response.status };
   }
+  const body = await response.json().catch(() => null);
   const parsed = pairingTokenSchema.safeParse(body);
   return parsed.success
     ? { kind: 'success', token: parsed.data.clientToken }

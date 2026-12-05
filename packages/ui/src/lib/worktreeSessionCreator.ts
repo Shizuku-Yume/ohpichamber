@@ -1,6 +1,7 @@
 
 import { toast } from '@/components/ui';
 import { useSessionUIStore, type NewSessionDraftState } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { selectAgentsForDirectory, useAgentsStore } from '@/stores/useAgentsStore';
@@ -31,6 +32,7 @@ import { resolveCreatedWorktreeStartDirectory } from '@/lib/worktrees/worktreeSt
 import { projectPathForCheckoutFolder } from '@/lib/worktrees/worktreePaths';
 import { normalizePath } from '@/lib/pathNormalization';
 import { resolveProjectForDirectory } from '@/lib/projectResolution';
+import { createSessionWithDraftLifecycle } from '@/sync/draft-materialize';
 
 const waitForWorktreeBootstrapIfEnabled = async (project: ProjectRef, directory: string): Promise<void> => {
   if (await getWorktreeSetupWaitEnabled(project)) {
@@ -45,7 +47,7 @@ export const resolveProjectRef = (directory: string): ProjectRef | null => {
 
   let project: (typeof projects)[number] | null = null;
   let matchedWorktreePathLength = -1;
-  for (const [projectPath, worktrees] of useSessionUIStore.getState().availableWorktreesByProject) {
+  for (const [projectPath, worktrees] of useSessionWorktreeStore.getState().availableWorktreesByProject) {
     for (const worktree of worktrees) {
       const worktreePath = normalizePath(worktree.path);
       if (!worktreePath) continue;
@@ -152,7 +154,7 @@ const initializeSessionForWorktree = (sessionId: string, startDirectory: string,
   const sessionStore = useSessionUIStore.getState();
   const configState = useConfigStore.getState();
   sessionStore.setSessionDirectory(sessionId, startDirectory);
-  sessionStore.setWorktreeMetadata(sessionId, metadata, startDirectory);
+  useSessionWorktreeStore.getState().setWorktreeMetadata(sessionId, metadata, startDirectory);
   applyDefaultAgentAndModelSelection(sessionId, configState);
   useDirectoryStore.getState().setDirectory(startDirectory, { showOverlay: false });
 };
@@ -228,7 +230,7 @@ const createInstantWorktreeDraft = async (options?: {
     const sessionStore = useSessionUIStore.getState();
     if (previousDraft.open) {
       sessionStore.overrideNewSessionDraftTarget({
-        projectId: projectRef.id,
+        selectedProjectId: projectRef.id,
         directoryOverride: previousDraft.directoryOverride ?? projectRef.path,
         pendingWorktreeRequestId: pendingRequestId,
         preserveDirectoryOverride: true,
@@ -256,7 +258,7 @@ const createInstantWorktreeDraft = async (options?: {
 
     resolvePendingDraftWorktreeRequest(pendingRequestId, metadata.path);
     useSessionUIStore.getState().overrideNewSessionDraftTarget({
-      projectId: projectRef.id,
+      selectedProjectId: projectRef.id,
       directoryOverride: metadata.path,
       pendingWorktreeRequestId: null,
       bootstrapPendingDirectory: metadata.path,
@@ -368,9 +370,8 @@ export async function createWorktreeSessionForNewBranch(
 
       await waitForWorktreeBootstrapIfEnabled(projectRef, metadata.path);
 
-      const sessionStore = useSessionUIStore.getState();
       const startDirectory = await resolveCreatedWorktreeStartDirectory(projectRef, metadata);
-      const session = await sessionStore.createSession(undefined, startDirectory, undefined, selection
+      const session = await createSessionWithDraftLifecycle(undefined, startDirectory, undefined, undefined, selection
         ? { model: { providerId: selection.providerId, modelId: selection.modelId }, variant: selection.variant || undefined }
         : undefined);
       if (!session) {

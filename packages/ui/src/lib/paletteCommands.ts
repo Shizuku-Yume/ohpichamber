@@ -8,12 +8,13 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { isSessionPinned } from '@/lib/sessionPins';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
-import { setSessionWorkState } from '@/sync/session-actions';
+import { setSessionWorkState } from '@/sync/session-metadata-actions';
 import { toggleSessionPin } from '@/sync/session-pins';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { readPinnedSessionIds } from '@/stores/useSessionPinnedStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
 
@@ -74,7 +75,7 @@ export const pinCurrentSession = (t: Translate): PaletteCommand => () => {
   const sessionId = useSessionUIStore.getState().currentSessionId;
   const directory = useDirectoryStore.getState().currentDirectory;
   if (!sessionId || !directory) return false;
-  const failedKey = isSessionPinned(useSessionPinnedStore.getState().ids, directory, sessionId)
+  const failedKey = isSessionPinned(readPinnedSessionIds(), directory, sessionId)
     ? 'sessions.sidebar.session.pin.unpinFailed'
     : 'sessions.sidebar.session.pin.pinFailed';
   void toggleSessionPin({ directory, sessionId }).catch(() => toast.error(t(failedKey)));
@@ -103,8 +104,8 @@ export const toggleWorkCurrentSession = (t: Translate): PaletteCommand => () => 
   const directory = resolveGlobalSessionDirectory(session) ?? useDirectoryStore.getState().currentDirectory;
   if (!directory || isChatDirectoryPath(directory)) return false;
   if (!useSessionDisplayStore.getState().pinnedInWork) {
-    if (isSessionPinned(useSessionPinnedStore.getState().ids, directory, sessionId)) return false;
-    if (useSessionUIStore.getState().worktreeMetadata.get(sessionId)?.pinnedAt !== undefined) return false;
+    if (isSessionPinned(readPinnedSessionIds(), directory, sessionId)) return false;
+    if (useSessionWorktreeStore.getState().worktreeMetadata.get(sessionId)?.pinnedAt !== undefined) return false;
   }
   const next = isSessionInWork(session) ? 'done' : 'open';
   void setSessionWorkState(sessionId, directory, next)

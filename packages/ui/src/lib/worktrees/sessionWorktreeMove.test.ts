@@ -94,7 +94,7 @@ type SessionUIState = {
 
 type SessionUIStatePatch = Partial<SessionUIState> | ((state: SessionUIState) => Partial<SessionUIState>);
 
-const sessionUIState: SessionUIState = {
+const sessionWorktreeState: SessionUIState = {
   availableWorktrees: [],
   availableWorktreesByProject: new Map<string, WorktreeMetadata[]>(),
   worktreeMetadata: new Map<string, WorktreeMetadata | null>(),
@@ -105,8 +105,8 @@ const sessionUIState: SessionUIState = {
   },
 };
 
-let moveSessionImplementation: MoveSessionImplementation = async () => {};
-let refreshImplementation: RefreshImplementation = async () => {};
+let moveSessionImplementation: MoveSessionImplementation = async () => { };
+let refreshImplementation: RefreshImplementation = async () => { };
 let latestMetadataResult: WorktreeMetadata;
 let isGitRepositoryImplementation = async (directory: string): Promise<boolean> => {
   void directory;
@@ -115,9 +115,9 @@ let isGitRepositoryImplementation = async (directory: string): Promise<boolean> 
 let getGitStatusImplementation = async (directory: string): Promise<GitStatusResult> => {
   void directory;
   return {
-  current: 'feature',
-  isClean: true,
-  files: [],
+    current: 'feature',
+    isClean: true,
+    files: [],
   };
 };
 let moveToWorktreeImplementation: MoveToWorktreeImplementation = async (sessionId, request) => ({
@@ -134,7 +134,9 @@ let projectFolderInRepository = '';
 const projectFoldersByPath = new Map<string, string>();
 let directoryInsideCheckout = true;
 
+const actualComponentsUi = await import('@/components/ui');
 mock.module('@/components/ui', () => ({
+  ...actualComponentsUi,
   toast: {
     success: (message: string) => {
       toastSuccesses.push(message);
@@ -148,7 +150,9 @@ mock.module('@/components/ui', () => ({
   },
 }));
 
+const actualGitApi = await import('@/lib/gitApi');
 mock.module('@/lib/gitApi', () => ({
+  ...actualGitApi,
   checkIsGitRepository: (directory: string) => isGitRepositoryImplementation(directory),
   getGitStatus: (directory: string) => getGitStatusImplementation(directory),
   deleteRemoteBranch: mock(),
@@ -175,7 +179,9 @@ mock.module('@/lib/gitApi', () => ({
 
 let readSession: (sessionId: string) => Promise<SessionSnapshot>;
 
+const actualOhpichamberConfig = await import('@/lib/ohpichamberConfig');
 mock.module('@/lib/ohpichamberConfig', () => ({
+  ...actualOhpichamberConfig,
   getWorktreeCreateCommand: async () => '',
   substituteCommandVariables: (command: string) => command,
   // A removal resolves the project's teardown first; nothing is configured
@@ -185,7 +191,9 @@ mock.module('@/lib/ohpichamberConfig', () => ({
   updateProjectSetup: async () => true,
 }));
 
+const actualWorktreeSessionCreator = await import('@/lib/worktreeSessionCreator');
 mock.module('@/lib/worktreeSessionCreator', () => ({
+  ...actualWorktreeSessionCreator,
   resolveProjectRef: mock((directory: string) => resolveProjectRefImplementation(directory)),
   resolveFolderProjectRef: mock((directory: string) => Promise.resolve(resolveProjectRefImplementation(directory))),
 }));
@@ -217,23 +225,29 @@ mock.module('@/lib/worktrees/worktreeBootstrap', () => ({
   startWorktreeBootstrapWatcher: mock(),
 }));
 
+const actualWorktreeStatus = await import('@/lib/worktrees/worktreeStatus');
 mock.module('@/lib/worktrees/worktreeStatus', () => ({
+  ...actualWorktreeStatus,
   invalidateResolvedProjectRootCache: mock(),
   resolveProjectRoot: (directory: string) => Promise.resolve(directory),
 }));
 
+const actualDirectoryStore = await import('@/stores/useDirectoryStore');
 mock.module('@/stores/useDirectoryStore', () => ({
-  useDirectoryStore: { getState: () => ({ currentDirectory: null, setDirectory: () => {} }) },
+  ...actualDirectoryStore,
+  useDirectoryStore: { getState: () => ({ currentDirectory: null, setDirectory: () => { } }) },
 }));
 
+const actualGlobalSessionsStore = await import('@/stores/useGlobalSessionsStore');
 mock.module('@/stores/useGlobalSessionsStore', () => ({
+  ...actualGlobalSessionsStore,
   refreshGlobalSessionsForDirectories: (directories: string[]) => {
     refreshCalls.push(directories);
     return refreshImplementation(directories);
   },
 }));
 
-// Mirrors session-actions: every child store is scanned, because a session's
+// Mirrors session-action-deps: every child store is scanned, because a session's
 // live status can be reported by a directory other than its own, and "no store
 // covers this session" is 'unknown', never 'idle' — a populated store map says
 // nothing about a session none of its stores holds.
@@ -248,32 +262,48 @@ const getSessionLiveActivity = (sessionId: string): 'unknown' | 'idle' | 'active
   return 'unknown';
 };
 
-mock.module('@/sync/session-actions', () => ({
+const actualSessionLifecycle = await import('@/sync/session-lifecycle');
+mock.module('@/sync/session-lifecycle', () => ({
+  ...actualSessionLifecycle,
   moveSessionToDirectory: (session: Session, sourceDirectory: string, destinationDirectory: string) => {
     moveCalls.push({ sessionId: session.sessionId, sourceDirectory, destinationDirectory });
     return moveSessionImplementation(session, sourceDirectory, destinationDirectory);
   },
+}));
+const actualSessionActionDeps = await import('@/sync/session-action-deps');
+mock.module('@/sync/session-action-deps', () => ({
+  ...actualSessionActionDeps,
   getSessionLiveActivity,
   isSessionBusyNow: (sessionId: string) => getSessionLiveActivity(sessionId) === 'active',
 }));
 
+const actualSessionUIStoreModule = await import('@/sync/session-ui-store');
 mock.module('@/sync/session-ui-store', () => ({
+  ...actualSessionUIStoreModule,
   useSessionUIStore: {
-    getState: () => sessionUIState,
+    getState: () => sessionWorktreeState,
     setState: (patch: SessionUIStatePatch) => {
-      const next = patch instanceof Function ? patch(sessionUIState) : patch;
-      Object.assign(sessionUIState, next);
+      const next = patch instanceof Function ? patch(sessionWorktreeState) : patch;
+      Object.assign(sessionWorktreeState, next);
     },
   },
 }));
 
+const actualSessionWorktreeStore = await import('@/sync/session-worktree-store');
 mock.module('@/sync/session-worktree-store', () => ({
+  ...actualSessionWorktreeStore,
   useSessionWorktreeStore: {
-    setState: mock(),
+    getState: () => sessionWorktreeState,
+    setState: (patch: SessionUIStatePatch) => {
+      const next = patch instanceof Function ? patch(sessionWorktreeState) : patch;
+      Object.assign(sessionWorktreeState, next);
+    },
   },
 }));
 
+const actualSyncRefs = await import('@/sync/sync-refs');
 mock.module('@/sync/sync-refs', () => ({
+  ...actualSyncRefs,
   getDirectoryState: (directory: string) => directoryStates.get(directory),
 }));
 
@@ -364,12 +394,12 @@ describe('moveSessionTreeToExistingWorktree', () => {
     toastWarnings.length = 0;
     directoryStates.clear();
     storedMetadata.clear();
-    sessionUIState.worktreeMetadata = new Map();
-    sessionUIState.availableWorktreesByProject = new Map();
+    sessionWorktreeState.worktreeMetadata = new Map();
+    sessionWorktreeState.availableWorktreesByProject = new Map();
     latestMetadataResult = makeWorktreeMetadata({ label: 'Latest destination' });
-    sessionUIState.availableWorktrees = [latestMetadataResult];
-    moveSessionImplementation = async () => {};
-    refreshImplementation = async () => {};
+    sessionWorktreeState.availableWorktrees = [latestMetadataResult];
+    moveSessionImplementation = async () => { };
+    refreshImplementation = async () => { };
     isGitRepositoryImplementation = async () => true;
     getGitStatusImplementation = async () => ({
       current: 'feature',
@@ -388,7 +418,7 @@ describe('moveSessionTreeToExistingWorktree', () => {
     projectFolderInRepository = '';
     projectFoldersByPath.clear();
     directoryInsideCheckout = true;
-    console.warn = () => {};
+    console.warn = () => { };
   });
 
   afterEach(() => {
@@ -784,7 +814,7 @@ describe('moveWorktreeSessionsThenRemove', () => {
     directoryStates.clear();
     resolveProjectRefImplementation = () => ({ id: 'project-1', path: projectDirectory });
     moveSessionImplementation = async () => { moved = true; };
-    refreshImplementation = async () => {};
+    refreshImplementation = async () => { };
     serverMember = (session) => ({ ...session, workspaceId: moved ? 'destination-workspace' : 'source-workspace' });
     readSession = async (sessionId) => {
       readIds.push(sessionId);

@@ -190,7 +190,7 @@ export const useOpenInAppsStore = create<OpenInAppsState>()((set, get) => ({
     window.addEventListener('ohpichamber:app-ready', appReadyHandler);
     window.addEventListener('ohpichamber:installed-apps-updated', updateHandler);
 
-    const appReady = (window as unknown as { __ohpichamberAppReady?: boolean }).__ohpichamberAppReady;
+    const appReady = window.__ohpichamberAppReady;
     if (appReady) {
       void loadInstalledApps();
     }

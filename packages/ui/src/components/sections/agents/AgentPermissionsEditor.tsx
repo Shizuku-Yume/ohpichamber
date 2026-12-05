@@ -350,7 +350,10 @@ export const AgentPermissionsEditor: React.FC<AgentPermissionsEditorProps> = ({
                     ? t(TOOL_DESC_KEYS[knownId])
                     : tool.description || getToolOneLineDescription(tool.name);
                   const description = rawDesc ? sanitizeDescription(rawDesc) : '';
-                  const showInlineId = displayTitle.toLowerCase() !== tool.name.toLowerCase();
+                  const capitalizedEcho = displayTitle.length === tool.name.length
+                    && displayTitle[0]?.toLowerCase() === tool.name[0]?.toLowerCase()
+                    && displayTitle.slice(1) === tool.name.slice(1);
+                  const showInlineId = !capitalizedEcho;
 
                   return (
                     <SettingsCheckboxRow

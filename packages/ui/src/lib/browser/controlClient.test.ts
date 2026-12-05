@@ -1,3 +1,5 @@
+import { installFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
+
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 type RequestContext = { directory: string | null; sessionId: string | null };
@@ -9,17 +11,16 @@ const claims: string[] = [];
 let grantClaims = true;
 let listener: Listener | null = null;
 
-mock.module('@/lib/runtime-fetch', () => ({
-  runtimeFetch: mock(async (path: string, init?: { body?: string }) => {
-    const body = JSON.parse(init?.body ?? '{}');
-    if (path.endsWith('/claim')) {
-      claims.push(body.requestId);
-      return { ok: true, status: 200, json: async () => ({ granted: grantClaims }) };
-    }
-    posted.push(body);
-    return { ok: true, status: 200 };
-  }),
-}));
+installFakeRuntimeFetch(async (path, init) => {
+  const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}');
+  if (path.endsWith('/claim')) {
+    claims.push(body.requestId);
+    return new Response(JSON.stringify({ granted: grantClaims }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  posted.push(body);
+  return new Response('', { status: 200 });
+});
+
 mock.module('@/lib/ohpichamberEvents', () => ({
   subscribeOhpichamberEvents: (handler: Listener) => {
     listener = handler;
@@ -494,7 +495,7 @@ describe('tabs that have not loaded their page yet', () => {
 
   /** A sleeping tab whose view mounts a moment after it is woken, as in the app. */
   const sleepingTab = (tabId: string, ran: string[], woken: string[]) => {
-    let release = () => {};
+    let release = () => { };
     release = registerSleepingBrowserTab({
       tabId,
       directory: REPO,
@@ -573,7 +574,7 @@ describe('tabs that have not loaded their page yet', () => {
       directory: REPO,
       ownerSessionId: null,
       describe: () => ({ title: '', url: '' }),
-      wake: () => {},
+      wake: () => { },
     }));
 
     emit('browser.click', { selector: 'button', tabId: 'stuck' });

@@ -692,7 +692,6 @@ describe('project-config loop reconciliation', () => {
       expect(adopted.execution.prompt).toBe('Loop prompt for daily-digest');
       expect(adopted.loopFile).toBe('/repo/.agents/loops/daily-digest.md');
 
-      const state = adopted.state;
       await runtime.updateScheduledTaskState('project-test', adopted.id, {
         nextRunAt: 123456,
         lastRunAt: 111,

@@ -39,10 +39,16 @@ describe('native Host model metadata routes', () => {
     [new Error('unavailable'), 502],
     [null, 502],
   ])('classifies metadata failure %s as %s', async (error, status) => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => { });
     vi.spyOn(modelsMetadata, 'getModelsMetadata').mockRejectedValue(error);
     const response = await request(createApp().app).get('/api/ohpichamber/models-metadata').expect(status);
-    expect(response.body).toEqual({ error: 'Failed to retrieve model metadata' });
+    expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(response.body.code).toBe('OPERATION_FAILED');
+    expect(response.body.status).toBe(status);
+    expect(response.body.detail).toBe('Failed to retrieve model metadata');
+    expect(response.body.title).toBe('Host operation failed');
+    expect(response.body.retryable).toBe(true);
+    expect(response.body.error).toBeUndefined();
   });
 });
 
@@ -79,7 +85,10 @@ describe('OhPiChamber release notes route', () => {
   it('rejects versions that are not releases', async () => {
     const { app } = createApp();
 
-    await request(app).get('/api/ohpichamber/release-notes?version=latest').expect(400);
+    const badVersion = await request(app).get('/api/ohpichamber/release-notes?version=latest').expect(400);
+    expect(badVersion.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(badVersion.body.code).toBe('INVALID_REQUEST');
+    expect(badVersion.body.detail).toBe('version and since must be OhPiChamber versions');
     await request(app).get('/api/ohpichamber/release-notes?version=1.2.3&since=latest').expect(400);
   });
 });

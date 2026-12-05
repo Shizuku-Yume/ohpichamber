@@ -1,6 +1,6 @@
 
 import { z } from 'zod';
-import type { setWorktreeTaskTitle as setWorktreeTaskTitleDefault } from '../git/service.js';
+import type { setWorktreeTaskTitle as setWorktreeTaskTitleDefault } from '../git/worktree-metadata.js';
 import type { SessionMetadata } from './session-metadata-store.js';
 
 const TITLE_MAX_LENGTH = 120;
@@ -84,9 +84,9 @@ export const createWorkNamer = ({
     if (!branch) {
       throw createError(
         `This worktree's branch \`${placeholder}\` is a placeholder OhPiChamber generated, and it is not pushed.`
-          + ' Call work.name again with both title and branch: the branch named after the task, following the naming'
-          + " the repository's other branches use (`git branch -a`); with none, `<type>/<short-kebab-case>` with the"
-          + ' conventional commit types, such as `fix/login-timeout`. No tool or app prefix. Nothing was named yet.',
+        + ' Call work.name again with both title and branch: the branch named after the task, following the naming'
+        + " the repository's other branches use (`git branch -a`); with none, `<type>/<short-kebab-case>` with the"
+        + ' conventional commit types, such as `fix/login-timeout`. No tool or app prefix. Nothing was named yet.',
         400,
       );
     }
@@ -119,8 +119,10 @@ export const createWorkNamer = ({
     }
 
     const branchKept = asText(rawBranch) ? BRANCH_KEPT : {};
-    return { task: 'session', sessionId: session.id, title: asText(session.title), named: false,
-      reason: 'Tasks in the main checkout or a plain folder use their session titles. Nothing needs naming here.', ...branchKept };
+    return {
+      task: 'session', sessionId: session.id, title: asText(session.title), named: false,
+      reason: 'Tasks in the main checkout or a plain folder use their session titles. Nothing needs naming here.', ...branchKept
+    };
   };
 
   const carryToWorktree = async ({ sessionId, worktree }: { sessionId: string; worktree: string }) => {

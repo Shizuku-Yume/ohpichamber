@@ -25,7 +25,7 @@ interface SyncActionsProps {
   onSync: (remote: GitRemote) => void;
   onPublish: () => void;
   onChooseSyncTargets: () => void;
-  currentBranch?: string;
+  currentBranch?: string | null;
   hasTracking?: boolean;
   onRemoveRemote?: (remote: GitRemote) => void;
   disabled: boolean;
@@ -80,10 +80,10 @@ export const SyncActions: React.FC<SyncActionsProps> = ({
   const tooltipLabel = detached ? t('gitView.publish.detached') : publish ? publishLabel : blocksRebaseSync
     ? t('gitView.sync.commitOrStashTooltip')
     : trackingRemote
-    ? hasKnownSyncWork
-      ? t('gitView.sync.syncChangesTooltip', { ahead: aheadCount, behind: behindCount })
-      : t('gitView.sync.syncChanges')
-    : t('gitView.sync.noRemoteTooltip');
+      ? hasKnownSyncWork
+        ? t('gitView.sync.syncChangesTooltip', { ahead: aheadCount, behind: behindCount })
+        : t('gitView.sync.syncChanges')
+      : t('gitView.sync.noRemoteTooltip');
 
   const handleSync = () => {
     if (publish) { onPublish(); return; }

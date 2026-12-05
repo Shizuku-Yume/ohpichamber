@@ -5,7 +5,7 @@ import { copyFile, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import * as nativeFs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import { tmpdir } from 'node:os';
-import { execFileSync, spawn, spawn as nodeSpawn } from 'node:child_process';
+import { execFileSync, spawn as nodeSpawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,6 +58,10 @@ const createMockResponse = () => {
       return this;
     },
     setHeader(name, value) {
+      headers.set(name.toLowerCase(), value);
+      return this;
+    },
+    header(name, value) {
       headers.set(name.toLowerCase(), value);
       return this;
     },
@@ -368,6 +372,7 @@ const createStreamingResponse = () => {
 // File bytes as `fs/promises` hands them to the raw route: an open handle that streams a span.
 const openBytes = (bytes) => vi.fn(async () => ({
   createReadStream: ({ start, end }) => Readable.from([bytes.subarray(start, end + 1)]),
+  close: async () => { },
 }));
 
 const callRaw = async (handler, query) => {
@@ -402,7 +407,7 @@ describe('fs clone', () => {
     for (const unverifiedConfirmed of [undefined, false, 'true']) {
       const res = await callClone(handler, { remoteUrl: 'https://example.com/repo.git', destinationPath: '/new/repo', unverifiedConfirmed });
       expect(res.statusCode).toBe(409);
-      expect(res.body.code).toBe('GIT_NETWORK_OPERATION_REQUIRED');
+      expect(res.body.details.reason).toBe('GIT_NETWORK_OPERATION_REQUIRED');
     }
     expect(stat).not.toHaveBeenCalled();
     expect(cloneRepository).not.toHaveBeenCalled();
@@ -503,12 +508,12 @@ describe('fs clone', () => {
     });
 
     expect(res.statusCode).toBe(409);
-    expect(res.body).toEqual({ error: 'Destination path already exists' });
+    expect(res.body).toMatchObject({ code: 'CONFLICT', detail: 'Destination path already exists' });
     expect(cloneRepository).not.toHaveBeenCalled();
     expect(spawn).not.toHaveBeenCalled();
   });
 
-  it('redacts clone failures and does not log or spawn from the route', async () => {
+  it('redacts clone failures in the response and server log, and does not spawn from the route', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => { });
     const remoteUrl = 'https://user:secret@example.com/team/repository.git';
     const destinationPath = '/private/work/repository';
@@ -521,9 +526,13 @@ describe('fs clone', () => {
     const res = await callClone(handler, { remoteUrl, destinationPath });
 
     expect(res.statusCode).toBe(500);
-    expect(res.body.error).not.toContain('secret');
-    expect(res.body.error).not.toContain(destinationPath);
-    expect(error).not.toHaveBeenCalled();
+    expect(res.body).toMatchObject({ code: 'OPERATION_FAILED', detail: 'Failed to clone repository.' });
+    expect(JSON.stringify(res.body)).not.toContain('secret');
+    expect(JSON.stringify(res.body)).not.toContain(destinationPath);
+    expect(error).toHaveBeenCalled();
+    const logged = error.mock.calls.map((call) => String(call[1])).join('\n');
+    expect(logged).not.toContain('secret');
+    expect(logged).not.toContain(destinationPath);
     expect(spawn).not.toHaveBeenCalled();
     error.mockRestore();
   });
@@ -543,7 +552,7 @@ describe('fs clone', () => {
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'Repository URL is invalid' });
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Repository URL is invalid' });
   });
 });
 
@@ -578,7 +587,7 @@ describe('fs write', () => {
       }, directory, path);
       const res = await callWrite(handler, { path: file, content: 'edited', mustExist: true });
       expect(res.statusCode).toBe(409);
-      expect(res.body.error).toBe(`File no longer exists at ${file}. It may have been renamed or deleted outside the app.`);
+      expect(res.body.detail).toBe(`File no longer exists at ${file}. It may have been renamed or deleted outside the app.`);
       await expect(nativeFs.lstat(file)).rejects.toMatchObject({ code: 'ENOENT' });
       expect(await nativeFs.readFile(moved, 'utf8')).toBe('original');
       expect(await nativeFs.readdir(directory)).toEqual(['renamed.txt']);
@@ -676,7 +685,7 @@ describe('fs write', () => {
     const res = await callWrite(handler, { path: '/repo/link.txt', content: 'new' });
 
     expect(res.statusCode).toBe(403);
-    expect(res.body).toEqual({ error: 'Access denied' });
+    expect(res.body).toMatchObject({ code: 'FORBIDDEN', detail: 'Access denied' });
     expect(fsPromises.writeFile).not.toHaveBeenCalled();
     expect(fsPromises.rename).not.toHaveBeenCalled();
   });
@@ -879,7 +888,7 @@ describe('fs rename', () => {
     await registerRename(fsPromises)({ body: { oldPath: '/repo/a.txt', newPath: '/repo/b.txt' } }, res);
 
     expect(res.statusCode).toBe(409);
-    expect(res.body).toEqual({ error: 'Destination path already exists', reason: 'already-exists' });
+    expect(res.body).toMatchObject({ code: 'CONFLICT', detail: 'Destination path already exists', details: { reason: 'already-exists' } });
     expect(fsPromises.rename).not.toHaveBeenCalled();
   });
 
@@ -904,7 +913,7 @@ describe('fs rename', () => {
     await registerRename(fsPromises)({ body: { oldPath: '/repo/a.txt', newPath: '/repo/b.txt' } }, res);
 
     expect(res.statusCode).toBe(404);
-    expect(res.body.reason).toBe('not-found');
+    expect(res.body.details.reason).toBe('not-found');
     expect(fsPromises.rename).not.toHaveBeenCalled();
   });
 });
@@ -950,7 +959,7 @@ describe('fs upload', () => {
     const res = await callUpload(handler);
 
     expect(res.statusCode).toBe(409);
-    expect(res.body).toEqual({ error: 'File already exists', reason: 'already-exists' });
+    expect(res.body).toMatchObject({ code: 'CONFLICT', detail: 'File already exists', details: { reason: 'already-exists' } });
     expect(fsPromises.open).not.toHaveBeenCalled();
   });
 
@@ -985,7 +994,7 @@ describe('fs upload', () => {
     const res = await callUpload(handler);
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'Specified path is a directory' });
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Specified path is a directory' });
     expect(fsPromises.open).not.toHaveBeenCalled();
   });
 
@@ -999,7 +1008,7 @@ describe('fs upload', () => {
     const res = await callUpload(handler, { path: '/repo/link/file.bin' });
 
     expect(res.statusCode).toBe(403);
-    expect(res.body).toEqual({ error: 'Access denied', reason: 'outside-workspace' });
+    expect(res.body).toMatchObject({ code: 'FORBIDDEN', detail: 'Access denied', details: { reason: 'outside-workspace' } });
     expect(fsPromises.open).not.toHaveBeenCalled();
   });
 
@@ -1013,7 +1022,7 @@ describe('fs upload', () => {
     const res = await callUpload(handler);
 
     expect(res.statusCode).toBe(403);
-    expect(res.body).toEqual({ error: 'Access denied', reason: 'outside-workspace' });
+    expect(res.body).toMatchObject({ code: 'FORBIDDEN', detail: 'Access denied', details: { reason: 'outside-workspace' } });
     expect(fsPromises.open).not.toHaveBeenCalled();
   });
 
@@ -1035,10 +1044,10 @@ describe('fs upload', () => {
       });
 
       expect(res.statusCode).toBe(413);
-      expect(res.body).toEqual({
-        error: 'File exceeds maximum size of 5 bytes',
-        reason: 'too-large',
-        maxBytes: 5,
+      expect(res.body).toMatchObject({
+        code: 'PAYLOAD_TOO_LARGE',
+        detail: 'File exceeds maximum size of 5 bytes',
+        details: { reason: 'too-large', maxBytes: 5 },
       });
       expect(write).toHaveBeenCalledWith(Buffer.from('123'), 0, 3, null);
       expect(fsPromises.link).not.toHaveBeenCalled();
@@ -1060,10 +1069,10 @@ describe('fs upload', () => {
       const res = await callUpload(handler, { body: Buffer.from('123456') });
 
       expect(res.statusCode).toBe(413);
-      expect(res.body).toEqual({
-        error: 'File exceeds maximum size of 5 bytes',
-        reason: 'too-large',
-        maxBytes: 5,
+      expect(res.body).toMatchObject({
+        code: 'PAYLOAD_TOO_LARGE',
+        detail: 'File exceeds maximum size of 5 bytes',
+        details: { reason: 'too-large', maxBytes: 5 },
       });
       expect(fsPromises.open).not.toHaveBeenCalled();
     } finally {
@@ -1087,7 +1096,7 @@ describe('fs upload', () => {
     const res = await callUpload(handler);
 
     expect(res.statusCode).toBe(409);
-    expect(res.body).toEqual({ error: 'File already exists', reason: 'already-exists' });
+    expect(res.body).toMatchObject({ code: 'CONFLICT', detail: 'File already exists', details: { reason: 'already-exists' } });
     expect(fsPromises.unlink).toHaveBeenCalledWith(expect.stringMatching(/^\/repo\/file\.bin\.upload-/));
   });
 });
@@ -1138,7 +1147,7 @@ describe('fs rename on a real disk', () => {
     const res = await rename('src/a.ts', 'lib/a.ts');
 
     expect(res.statusCode).toBe(409);
-    expect(res.body).toEqual({ error: 'Destination path already exists', reason: 'already-exists' });
+    expect(res.body).toMatchObject({ code: 'CONFLICT', detail: 'Destination path already exists', details: { reason: 'already-exists' } });
     expect(await nativeFs.readFile(path.join(repo, 'lib/a.ts'), 'utf8')).toBe('keep me');
     expect(await nativeFs.readFile(path.join(repo, 'src/a.ts'), 'utf8')).toBe('source');
   });
@@ -1149,7 +1158,7 @@ describe('fs rename on a real disk', () => {
     const res = await rename('src/nested', 'lib/nested');
 
     expect(res.statusCode).toBe(409);
-    expect(res.body.reason).toBe('already-exists');
+    expect(res.body.details.reason).toBe('already-exists');
     expect((await nativeFs.stat(path.join(repo, 'src/nested'))).isDirectory()).toBe(true);
   });
 
@@ -1157,7 +1166,7 @@ describe('fs rename on a real disk', () => {
     const res = await rename('src', 'src/nested/src');
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'Cannot move a folder into itself' });
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Cannot move a folder into itself' });
     expect(await nativeFs.readFile(path.join(repo, 'src/a.ts'), 'utf8')).toBe('source');
   });
 });
@@ -1340,8 +1349,8 @@ describe('fs read', () => {
       });
 
       expect(res.statusCode).toBe(500);
-      expect(res.body).toEqual({ error: 'Invalid package' });
-      expect(logError).toHaveBeenCalledWith('Failed to stat file:', error);
+      expect(res.body).toMatchObject({ code: 'INTERNAL_ERROR', detail: 'Failed to stat file.' });
+      expect(logError).toHaveBeenCalledWith('Failed to stat file:', expect.stringContaining('Invalid package'));
     } finally {
       logError.mockRestore();
     }
@@ -1356,7 +1365,7 @@ describe('fs read', () => {
     });
 
     expect(res.statusCode).toBe(403);
-    expect(res.body).toEqual({ error: 'Access to file denied', reason: 'os-permission' });
+    expect(res.body).toMatchObject({ code: 'FORBIDDEN', detail: 'Access to file denied', details: { reason: 'os-permission' } });
   });
 
   it.each(['realpath', 'stat', 'workspace'].flatMap((operation) =>
@@ -1373,23 +1382,23 @@ describe('fs read', () => {
       const res = await callRead(handler, { path: '/repo/app.asar', optional: 'true' });
 
       expect(res.statusCode).toBe(500);
-      expect(res.body).toEqual({ error: 'Unexpected failure' });
-      expect(logError).toHaveBeenCalledWith('Failed to stat file:', error);
+      expect(res.body).toMatchObject({ code: 'INTERNAL_ERROR', detail: 'Failed to stat file.' });
+      expect(logError).toHaveBeenCalledWith('Failed to stat file:', expect.stringContaining('Unexpected failure'));
     } finally {
       logError.mockRestore();
     }
   });
 
   it.each([
-    ['ENOENT', 404, { error: 'File not found' }],
-    ['EACCES', 403, { error: 'Access to file denied', reason: 'os-permission' }],
+    ['ENOENT', 404, { code: 'NOT_FOUND', detail: 'File not found' }],
+    ['EACCES', 403, { code: 'FORBIDDEN', detail: 'Access to file denied', details: { reason: 'os-permission' } }],
   ])('reports %s for outside files instead of requiring a grant', async (code, status, body) => {
     const handler = registerRead({
       realpath: async () => { throw Object.assign(new Error(code), { code }); },
     });
     const res = await callRead(handler, { path: '/tmp/plan.txt', allowOutsideWorkspace: 'true' });
     expect(res.statusCode).toBe(status);
-    expect(res.body).toEqual(body);
+    expect(res.body).toMatchObject(body);
   });
 
   it('rejects outside workspace mkdir without a trusted directory grant', async () => {
@@ -1401,7 +1410,7 @@ describe('fs read', () => {
     const res = await callMkdir(handler, { path: '/tmp/staging', allowOutsideWorkspace: true });
 
     expect(res.statusCode).toBe(403);
-    expect(res.body).toEqual({ error: 'Outside workspace directory creation requires a grant' });
+    expect(res.body).toMatchObject({ code: 'FORBIDDEN', detail: 'Outside workspace directory creation requires a grant.' });
     expect(fsPromises.mkdir).not.toHaveBeenCalled();
   });
 
@@ -1453,7 +1462,7 @@ describe('fs read', () => {
     const res = await callRead(handler, { path: '/outside/shared/file.txt' });
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'Path is outside of active workspace' });
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Path is outside of active workspace' });
     expect(fsPromises.readFile).not.toHaveBeenCalled();
     warn.mockRestore();
   });
@@ -1503,7 +1512,7 @@ describe('fs read', () => {
     const res = await callRead(handler, { path: '/repo/sub/../../etc/passwd' });
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'Path is outside of active workspace' });
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Path is outside of active workspace' });
     expect(fsPromises.readFile).not.toHaveBeenCalled();
     warn.mockRestore();
   });
@@ -1532,7 +1541,7 @@ describe('fs reveal', () => {
     const res = await callReveal(handler, { path: '/repo/file.txt' });
 
     expect(res.statusCode).toBe(500);
-    expect(res.body).toEqual({ error: 'Failed to launch file browser' });
+    expect(res.body).toMatchObject({ code: 'INTERNAL_ERROR', detail: 'Failed to reveal path.' });
     expect(spawn).toHaveBeenCalledWith(command, args, { windowsHide: true, stdio: 'ignore', detached: true });
     expect(child.unref).not.toHaveBeenCalled();
     error.mockRestore();
@@ -1600,8 +1609,8 @@ describe('fs reveal', () => {
     const res = await callReveal(handler, { path: '/repo/file.txt' });
 
     expect(res.statusCode).toBe(500);
-    expect(res.body).toEqual({ error: 'Failed to launch file browser' });
-    expect(error).toHaveBeenCalledWith('Failed to reveal path:', expect.objectContaining({ cause: spawnError }));
+    expect(res.body).toMatchObject({ code: 'INTERNAL_ERROR', detail: 'Failed to reveal path.' });
+    expect(error).toHaveBeenCalledWith('Failed to reveal path:', 'Failed to launch file browser');
     error.mockRestore();
   });
 });
@@ -1901,15 +1910,7 @@ describe('fs exec command timeout', () => {
   });
 });
 
-describe('fs exec git-read cache', () => {
-  beforeEach(() => {
-    delete process.env.OHPICHAMBER_GIT_READ_CACHE_TTL_MS;
-  });
-
-  afterEach(() => {
-    delete process.env.OHPICHAMBER_GIT_READ_CACHE_TTL_MS;
-  });
-
+describe('fs exec input validation', () => {
   it('rejects background command execution', async () => {
     const { spawn } = createSpawn();
     const handler = registerExec({ spawn });
@@ -1917,7 +1918,7 @@ describe('fs exec git-read cache', () => {
     const res = await callExec(handler, { commands: ['id'], cwd: '/repo', background: true });
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'Background command execution is not allowed' });
+    expect(res.body).toMatchObject({ detail: 'Background command execution is not allowed' });
     expect(spawn).not.toHaveBeenCalled();
   });
 
@@ -1929,12 +1930,75 @@ describe('fs exec git-read cache', () => {
     const res = await callExec(handler, { commands: ['id'], cwd: '/' });
 
     expect(res.statusCode).toBe(403);
-    expect(res.body).toEqual({ error: 'Path is outside of active workspace' });
+    expect(res.body).toMatchObject({ detail: 'Path is outside of active workspace' });
     expect(spawn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
+});
 
-  it('caches an allowlisted git rev-parse across identical requests', async () => {
+describe('fs route input parsing', () => {
+  it('answers a malformed exec body with a 400 problem carrying the zod issue path', async () => {
+    const { spawn } = createSpawn();
+    const handler = registerExec({ spawn });
+
+    const res = createMockResponse();
+    await handler.post({ body: { cwd: 42, commands: 'not-an-array' } }, res);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      code: 'INVALID_REQUEST',
+      status: 400,
+    });
+    expect(res.body.details.path).toBe('commands');
+    expect(res.body.detail).toEqual(expect.any(String));
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('answers a malformed write body with the zod issue path for the missing field', async () => {
+    const handler = registerWrite({ readFile: vi.fn(async () => 'x') });
+
+    const res = createMockResponse();
+    await handler({ body: { content: 'text' } }, res);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(res.body.details.path).toBe('path');
+  });
+
+  it('answers an unexpected async route failure with a problem body and logs redacted text server-side only', async () => {
+    const password = 'pw123-secret';
+    const failure = Object.assign(new Error(`mkdir failed for https://user:${password}@example.com/repository`), { code: 'EIO' });
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const handler = registerMkdir({
+        realpath: async (targetPath) => targetPath,
+        mkdir: async () => { throw failure; },
+      });
+
+      const res = createMockResponse();
+      await handler({ body: { path: '/repo/newdir' } }, res);
+
+      expect(res.statusCode).toBe(500);
+      expect(res.body).toMatchObject({
+        type: 'urn:ohpichamber:problem:INTERNAL_ERROR',
+        code: 'INTERNAL_ERROR',
+        detail: 'Failed to create directory.',
+      });
+      expect(JSON.stringify(res.body)).not.toContain(password);
+      expect(JSON.stringify(res.body)).not.toContain('example.com');
+      expect(logError).toHaveBeenCalled();
+      const logged = logError.mock.calls.map((call) => String(call[1])).join('\n');
+      expect(logged).toContain('example.com');
+      expect(logged).not.toContain(password);
+    } finally {
+      logError.mockRestore();
+    }
+  });
+});
+
+describe('fs exec never caches user commands', () => {
+  it('re-runs an allowlisted git rev-parse on every request instead of serving a cached read', async () => {
     const command = 'git rev-parse --absolute-git-dir --git-common-dir';
     const { spawn, calls } = createSpawn({ stdoutByCommand: { [command]: '/repo/.git\n.git\n' } });
     const handler = registerExec({ spawn });
@@ -1945,204 +2009,59 @@ describe('fs exec git-read cache', () => {
     expect(first.body.results[0].stdout).toBe('/repo/.git\n.git');
     expect(second.body.results[0].stdout).toBe('/repo/.git\n.git');
     expect(second.body.success).toBe(true);
-    // Spawned once; the second request is served from cache.
-    expect(calls.length).toBe(1);
-  });
-
-  it('reuses complete git reads when their output fits different job budgets', async () => {
-    const command = 'git rev-parse --show-toplevel';
-    const { spawn, calls } = createSpawn({ stdoutByCommand: { summary: 'note', [command]: '/repo\n' } });
-    const routes = registerExec({ spawn });
-    const batch = { commands: ['summary', command], cwd: '/repo' };
-
-    const first = await callExec(routes, batch);
-    const second = await callExec(routes, { commands: [command], cwd: '/repo' });
-    const third = await callExec(routes, batch);
-
-    expect(first.body.results[1].stdout).toBe('/repo');
-    expect(second.body.results[0]).toEqual(first.body.results[1]);
-    expect(third.body.results[1]).toEqual(first.body.results[1]);
-    expect(calls).toEqual(['summary', command, 'summary']);
-  });
-
-  it('dedupes concurrent git reads only within the same output budget', async () => {
-    const command = 'git rev-parse --absolute-git-dir --git-common-dir';
-    const pending = [];
-    const { spawn, calls } = createSpawn({
-      stdoutByCommand: { report: 'x'.repeat(1_048_575), [command]: '/repo/.git\n.git\n' },
-      scheduleClose(close, name) {
-        if (name === command) pending.push(close);
-        else queueMicrotask(close);
-      },
-    });
-    const handler = registerExec({ spawn });
-
-    const first = callExec(handler, { commands: [command], cwd: '/repo' });
-    const second = callExec(handler, { commands: [command], cwd: '/repo' });
-    const limited = callExec(handler, { commands: ['report', command], cwd: '/repo' });
-
-    await new Promise(setImmediate);
-    const readsStarted = calls.filter((call) => call === command).length;
-    for (const close of pending) close();
-    const [firstRes, secondRes, limitedRes] = await Promise.all([first, second, limited]);
-
-    expect(firstRes.body.results[0].stdout).toBe('/repo/.git\n.git');
-    expect(secondRes.body.results[0].stdout).toBe('/repo/.git\n.git');
-    expect(limitedRes.body.results[1]).toMatchObject({ stdout: '/', outputTruncated: true });
-    expect(readsStarted).toBe(2);
-  });
-
-  it('keeps the newer git read when an older overlapping read finishes last', async () => {
-    const command = 'git rev-parse --absolute-git-dir';
-    const pending = [];
-    const stdoutByCommand = { summary: 'note', [command]: '/old/.git\n' };
-    const { spawn, calls } = createSpawn({
-      stdoutByCommand,
-      scheduleClose(close, name) {
-        if (name === command) pending.push(close);
-        else queueMicrotask(close);
-      },
-    });
-    const routes = registerExec({ spawn });
-
-    const older = callExec(routes, { commands: [command], cwd: '/repo' });
-    await new Promise(setImmediate);
-    const newer = callExec(routes, { commands: ['summary', command], cwd: '/repo' });
-    await new Promise(setImmediate);
-    expect(pending.length).toBe(2);
-    stdoutByCommand[command] = '/new/.git\n';
-    pending[1]();
-    await newer;
-    stdoutByCommand[command] = '/old/.git\n';
-    pending[0]();
-    await older;
-
-    const next = await callExec(routes, { commands: [command], cwd: '/repo' });
-
-    expect(next.body.results[0].stdout).toBe('/new/.git');
-    expect(calls.filter((call) => call === command).length).toBe(2);
-  });
-
-  it('keeps incomplete git-read output separate from complete cached results', async () => {
-    const command = 'git rev-parse --show-toplevel';
-    const { spawn, calls } = createSpawn({
-      stdoutByCommand: {
-        report: 'x'.repeat(1_048_575),
-        [command]: '/repo\n',
-      }
-    });
-    const routes = registerExec({ spawn });
-    const batch = { commands: ['report', command], cwd: '/repo' };
-    const single = { commands: [command], cwd: '/repo' };
-
-    const limited = await callExec(routes, batch);
-    const complete = await callExec(routes, single);
-    const limitedAgain = await callExec(routes, batch);
-    const cached = await callExec(routes, single);
-
-    expect(limited.body.results[1]).toMatchObject({ stdout: '/', outputTruncated: true });
-    expect(complete.body.results[0].stdout).toBe('/repo');
-    expect(limitedAgain.body.results[1]).toEqual(limited.body.results[1]);
-    expect(cached.body.results[0]).toEqual(complete.body.results[0]);
-    expect(calls.filter((call) => call === command)).toHaveLength(3);
-  });
-
-  it('returns the current request command for normalized cache hits', async () => {
-    const firstCommand = 'git   rev-parse   --absolute-git-dir';
-    const secondCommand = 'git rev-parse --absolute-git-dir';
-    const { spawn, calls } = createSpawn({ stdoutByCommand: { [firstCommand]: '/repo/.git\n' } });
-    const handler = registerExec({ spawn });
-
-    const first = await callExec(handler, { commands: [firstCommand], cwd: '/repo' });
-    const second = await callExec(handler, { commands: [secondCommand], cwd: '/repo' });
-
-    expect(first.body.results[0].command).toBe(firstCommand);
-    expect(second.body.results[0].command).toBe(secondCommand);
-    expect(calls.length).toBe(1);
-  });
-
-  it('keys the cache by working directory', async () => {
-    const command = 'git rev-parse --absolute-git-dir';
-    const { spawn, calls } = createSpawn({ stdoutByCommand: { [command]: '/x/.git\n' } });
-    const handler = registerExec({ spawn });
-
-    await callExec(handler, { commands: [command], cwd: '/repo/a' });
-    await callExec(handler, { commands: [command], cwd: '/repo/b' });
-
+    // Both requests spawn: a user command is never answered from the git-read cache.
     expect(calls.length).toBe(2);
   });
 
-  it('never caches non-allowlisted commands', async () => {
-    const command = 'git status';
-    const { spawn, calls } = createSpawn({ stdoutByCommand: { [command]: 'clean\n' } });
-    const handler = registerExec({ spawn });
-
-    await callExec(handler, { commands: [command], cwd: '/repo' });
-    await callExec(handler, { commands: [command], cwd: '/repo' });
-
-    expect(calls.length).toBe(2);
-  });
-
-  it('does not cache failed git-read results', async () => {
-    const command = 'git rev-parse --absolute-git-dir';
-    const { spawn, calls } = createSpawn({ stdoutByCommand: {}, exitCode: 128 });
-    const handler = registerExec({ spawn });
-
-    await callExec(handler, { commands: [command], cwd: '/repo/not-a-repo' });
-    await callExec(handler, { commands: [command], cwd: '/repo/not-a-repo' });
-
-    expect(calls.length).toBe(2);
-  });
-
-  it('disables caching when TTL is 0', async () => {
-    process.env.OHPICHAMBER_GIT_READ_CACHE_TTL_MS = '0';
-    const command = 'git rev-parse --absolute-git-dir';
-    const { spawn, calls } = createSpawn({ stdoutByCommand: { [command]: '/repo/.git\n' } });
-    const handler = registerExec({ spawn });
-
-    await callExec(handler, { commands: [command], cwd: '/repo' });
-    await callExec(handler, { commands: [command], cwd: '/repo' });
-
-    expect(calls.length).toBe(2);
-  });
-
-  it('re-runs once a cached entry ages past the TTL', async () => {
-    vi.useFakeTimers();
+  it('returns the new HEAD when git rev-parse HEAD runs again after a commit in a real repository', async () => {
+    const repo = await mkdtemp(path.join(tmpdir(), 'oc-exec-rev-parse-'));
     try {
-      const command = 'git rev-parse --absolute-git-dir';
-      const { spawn, calls } = createSpawn({ stdoutByCommand: { [command]: '/repo/.git\n' } });
-      const handler = registerExec({ spawn }); // default 30s TTL
+      execFileSync('git', ['init', '-q'], { cwd: repo });
+      execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repo });
+      execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repo });
+      await nativeFs.writeFile(path.join(repo, 'file.txt'), 'one');
+      execFileSync('git', ['add', 'file.txt'], { cwd: repo });
+      execFileSync('git', ['commit', '-q', '-m', 'first'], { cwd: repo });
 
-      await callExec(handler, { commands: [command], cwd: '/repo' });
-      vi.advanceTimersByTime(31_000);
-      await callExec(handler, { commands: [command], cwd: '/repo' });
+      const { spawn } = await import('node:child_process');
+      const { app, getRoute } = createRouteRegistry();
+      registerFsRoutes(app, {
+        os: { homedir: () => '/home/user' },
+        path,
+        fsPromises: nativeFs,
+        spawn,
+        crypto: { randomUUID: (() => { let n = 0; return () => `job-${n++}`; })() },
+        normalizeDirectoryPath: (p) => p,
+        resolveProjectDirectory: async () => ({ directory: repo }),
+        buildAugmentedPath: () => process.env.PATH || '/usr/bin',
+        resolveGitBinaryForSpawn: () => 'git',
+        ohpichamberUserConfigRoot: path.join(repo, '.config'),
+      });
+      const post = getRoute('POST', '/api/fs/exec');
+      const run = async () => {
+        const res = createMockResponse();
+        await post({ body: { commands: ['git rev-parse HEAD'], cwd: repo } }, res);
+        return parseExecResponse(res);
+      };
 
-      // Stale entry is not served; a fresh subprocess fires.
-      expect(calls.length).toBe(2);
+      const first = await run();
+      expect(first.body.results[0].success).toBe(true);
+      const firstSha = first.body.results[0].stdout.trim();
+      expect(firstSha).toMatch(/^[0-9a-f]{40}$/);
+
+      await nativeFs.writeFile(path.join(repo, 'file.txt'), 'two');
+      execFileSync('git', ['add', 'file.txt'], { cwd: repo });
+      execFileSync('git', ['commit', '-q', '-m', 'second'], { cwd: repo });
+
+      const second = await run();
+      expect(second.body.results[0].success).toBe(true);
+      const secondSha = second.body.results[0].stdout.trim();
+      expect(secondSha).toMatch(/^[0-9a-f]{40}$/);
+      expect(secondSha).not.toBe(firstSha);
+      expect(secondSha).toBe(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim());
     } finally {
-      vi.useRealTimers();
+      await rm(repo, { recursive: true, force: true });
     }
-  });
-
-  it('bounds the cache by evicting the least-recently-used entry past the count cap', async () => {
-    const command = 'git rev-parse --absolute-git-dir';
-    const { spawn, calls } = createSpawn(); // exit 0, empty stdout — still cacheable
-    const handler = registerExec({ spawn });
-
-    // Fill to the 500-entry ceiling with distinct working directories.
-    for (let i = 0; i < 500; i += 1) {
-      await callExec(handler, { commands: [command], cwd: `/repo/worktree-${i}` });
-    }
-    const afterFill = calls.length;
-    expect(afterFill).toBe(500);
-
-    // One more distinct dir evicts the oldest entry (/repo/worktree-0).
-    await callExec(handler, { commands: [command], cwd: '/repo/worktree-overflow' });
-    // Evicted entry must re-run; a surviving entry must still be served.
-    await callExec(handler, { commands: [command], cwd: '/repo/worktree-0' });   // evicted -> spawns
-    await callExec(handler, { commands: [command], cwd: '/repo/worktree-499' }); // cached  -> no spawn
-
-    expect(calls.length).toBe(afterFill + 2);
   });
 });
 
@@ -2423,7 +2342,7 @@ describe('fs list symlink path space (issue 2627)', () => {
       const res = await callList(handler, { path: '/workspace/protected' });
 
       expect(res.statusCode).toBe(403);
-      expect(res.body).toEqual({ error: 'Access to directory denied', reason: 'os-permission' });
+      expect(res.body).toMatchObject({ code: 'FORBIDDEN', detail: 'Access to directory denied', details: { reason: 'os-permission' } });
     });
   }
 });
@@ -2593,7 +2512,8 @@ describe('fs git-dirs', () => {
     const res = await callGitDirs(handler, {});
 
     expect(res.statusCode).toBe(400);
-    expect(res.body.error).toBe('Path is required');
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST' });
+    expect(res.body.details.path).toBe('path');
   });
 
   it('returns 400 when the path is not a directory', async () => {
@@ -2606,7 +2526,7 @@ describe('fs git-dirs', () => {
     const res = await callGitDirs(handler, { path: '/workspace/file.txt' });
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'Specified path is not a directory', reason: 'not-directory' });
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Specified path is not a directory', details: { reason: 'not-directory' } });
   });
 
   it('returns 404 when the directory does not exist', async () => {
@@ -2618,7 +2538,7 @@ describe('fs git-dirs', () => {
     const res = await callGitDirs(handler, { path: '/workspace/missing' });
 
     expect(res.statusCode).toBe(404);
-    expect(res.body).toEqual({ error: 'Directory not found', reason: 'not-found' });
+    expect(res.body).toMatchObject({ code: 'NOT_FOUND', detail: 'Directory not found', details: { reason: 'not-found' } });
   });
 
   for (const code of ['EACCES', 'EPERM']) {
@@ -2632,7 +2552,7 @@ describe('fs git-dirs', () => {
       const res = await callGitDirs(handler, { path: '/workspace' });
 
       expect(res.statusCode).toBe(403);
-      expect(res.body).toEqual({ error: 'Access to directory denied', reason: 'os-permission' });
+      expect(res.body).toMatchObject({ code: 'FORBIDDEN', detail: 'Access to directory denied', details: { reason: 'os-permission' } });
     });
   }
 
@@ -2721,7 +2641,7 @@ describe('fs stat directory scope (issue 3019)', () => {
     const res = await callStat(handler, { query: { path: '/repo-b/src/index.ts', optional: 'true' } });
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'Path is outside of active workspace' });
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Path is outside of active workspace' });
   });
 
   it('accepts the same stat when the session directory rides the x-ohpichamber-directory header', async () => {
@@ -2757,11 +2677,16 @@ describe('fs stat directory error handling', () => {
         fileURLToPath(new URL('../git/redaction.ts', import.meta.url)),
         fileURLToPath(new URL('../git/git-launch.ts', import.meta.url)),
         fileURLToPath(new URL('../shared/object-guards.ts', import.meta.url)),
+        fileURLToPath(new URL('../shared/kill-process-tree.ts', import.meta.url)),
+        fileURLToPath(new URL('../shared/http-problem.ts', import.meta.url)),
         fileURLToPath(new URL('../path-realpath-cache.ts', import.meta.url)),
         ...['index', 'probe-process', 'while-reachable'].map((name) => fileURLToPath(new URL(`../directory-reachability/${name}.ts`, import.meta.url))),
       ], { cwd: directory, stdio: 'pipe' });
       await copyFile(new URL('../shared/guards.ts', import.meta.url), path.join(directory, 'shared/guards.js'));
-      await symlink(fileURLToPath(new URL('../../../../../node_modules', import.meta.url)), path.join(directory, 'node_modules'), 'junction');
+      const rootNodeModules = fileURLToPath(new URL('../../../../../node_modules', import.meta.url));
+      await mkdir(path.join(directory, 'node_modules', '@ohpichamber'), { recursive: true });
+      await symlink(path.join(rootNodeModules, 'zod'), path.join(directory, 'node_modules', 'zod'), 'junction');
+      await symlink(fileURLToPath(new URL('../../../../../packages/agent-contract', import.meta.url)), path.join(directory, 'node_modules', '@ohpichamber', 'agent-contract'), 'junction');
       expect(() => execFileSync('node', [
         '--input-type=module',
         '--eval',
@@ -2834,23 +2759,23 @@ describe('fs stat directory error handling', () => {
 
     const missing = await callStat(handler, { headers: { 'x-ohpichamber-directory': '/repo-b' }, query: { path: '/repo-b', directory: 'true' } });
     expect(missing.statusCode).toBe(404);
-    expect(missing.body).toEqual({ error: 'Directory not found', reason: 'not-found' });
+    expect(missing.body).toMatchObject({ code: 'NOT_FOUND', detail: 'Directory not found', details: { reason: 'not-found' } });
 
     const notDir = await callStat(handler, { headers: { 'x-ohpichamber-directory': '/repo-b' }, query: { path: '/repo-b/file.txt/child', directory: 'true' } });
     expect(notDir.statusCode).toBe(400);
-    expect(notDir.body).toEqual({ error: 'Specified path is not a directory', reason: 'not-directory' });
+    expect(notDir.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Specified path is not a directory', details: { reason: 'not-directory' } });
 
     const denied = await callStat(handler, { headers: { 'x-ohpichamber-directory': '/repo-b' }, query: { path: '/repo-b/protected', directory: 'true' } });
     expect(denied.statusCode).toBe(403);
-    expect(denied.body).toEqual({ error: 'Access to directory denied', reason: 'os-permission' });
+    expect(denied.body).toMatchObject({ code: 'FORBIDDEN', detail: 'Access to directory denied', details: { reason: 'os-permission' } });
 
     const file = await callStat(handler, { query: { path: '/repo-b/file.txt' } });
     expect(file.statusCode).toBe(400);
-    expect(file.body.reason).toBe('not-directory');
+    expect(file.body.details.reason).toBe('not-directory');
 
     const failure = await callStat(handler, { query: { path: '/repo-b/failure' } });
     expect(failure.statusCode).toBe(500);
-    expect(failure.body).toEqual({ error: 'Failed to stat directory' });
+    expect(failure.body).toMatchObject({ code: 'INTERNAL_ERROR', detail: 'Failed to stat directory.' });
     expect(readdir).not.toHaveBeenCalled();
   });
 
@@ -2964,7 +2889,7 @@ describe('fs managed chats root', () => {
     const failed = createMockResponse();
     await home(undefined, failed);
     expect(failed.statusCode).toBe(500);
-    expect(failed.body).toEqual({ error: 'permission denied' });
+    expect(failed.body).toMatchObject({ code: 'INTERNAL_ERROR', detail: 'Failed to resolve home directory.' });
     inaccessible = false;
     const recovered = createMockResponse();
     await home(undefined, recovered);
@@ -3055,7 +2980,7 @@ describe('fs managed chats root', () => {
     await mkdir({ body: { path: '/etc/passwd-holder' } }, res);
 
     expect(res.statusCode).toBe(400);
-    expect(res.body).toEqual({ error: 'Path is outside of active workspace' });
+    expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Path is outside of active workspace' });
   });
 });
 
@@ -3587,7 +3512,7 @@ describe('GET /api/fs/search', () => {
       const ask = await register();
       const response = await ask({ directory: outside, query: 'needle' });
       expect(response.statusCode).toBe(400);
-      expect(response.body).toEqual({ error: 'Path is outside of active workspace' });
+      expect(response.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'Path is outside of active workspace' });
       // A symlink that leaves the workspace is refused on its canonical target.
       const escapeLink = `${repo}-escape`;
       await nativeFs.symlink(outside, escapeLink);
@@ -3617,7 +3542,7 @@ describe('GET /api/fs/search', () => {
     const ask = await register({ fsPromises });
     const response = await ask({ query: 'needle' });
     expect(response.statusCode).toBe(403);
-    expect(response.body).toEqual({ error: 'Access to directory denied', reason: 'os-permission' });
+    expect(response.body).toMatchObject({ code: 'FORBIDDEN', detail: 'Access to directory denied', details: { reason: 'os-permission' } });
   });
 
   it('returns directories when the client asks for them', async () => {
@@ -3725,20 +3650,20 @@ describe.skipIf(!findInFilesRipgrep)('GET /api/fs/find-in-files', () => {
     expect((await ask({ query: '   ' })).statusCode).toBe(400);
     const invalid = await ask({ query: '(', regex: 'true' });
     expect(invalid.statusCode).toBe(400);
-    expect(invalid.body).toEqual({ error: 'unclosed group', reason: 'invalid-pattern' });
+    expect(invalid.body).toMatchObject({ code: 'INVALID_REQUEST', detail: 'unclosed group', details: { reason: 'invalid-pattern' } });
   });
 
   it('answers 501 when no ripgrep can be found', async () => {
     const ask = await register({ resolveRipgrepBinary: async () => null });
     const res = await ask({ query: 'needle' });
     expect(res.statusCode).toBe(501);
-    expect(res.body.reason).toBe('search-unavailable');
+    expect(res.body.details.reason).toBe('search-unavailable');
   });
 
   it('requires an active workspace', async () => {
     const ask = await register({ resolveProjectDirectory: async () => ({ directory: null, error: 'No workspace' }) });
     const res = await ask({ query: 'needle' });
     expect(res.statusCode).toBe(400);
-    expect(res.body.error).toBe('No workspace');
+    expect(res.body.detail).toBe('No workspace');
   });
 });

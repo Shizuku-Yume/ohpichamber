@@ -7,7 +7,7 @@ import * as worktreeCreate from '@/lib/worktrees/worktreeCreate';
 import * as worktreeBootstrap from '@/lib/worktrees/worktreeBootstrap';
 import * as worktreeStatus from '@/lib/worktrees/worktreeStatus';
 import * as config from '@/lib/ohpichamberConfig';
-import * as sessionActions from '@/sync/session-actions';
+import * as sessionActions from '@/sync/session-send-actions';
 import { useProjectsStore } from './useProjectsStore';
 import { useGlobalSessionsStore } from './useGlobalSessionsStore';
 import { getMultiRunMembership } from '@/lib/multirun/identity';
@@ -16,6 +16,7 @@ import { dispatchRunPrompt, registerMultiRunSession, useMultiRunStore } from './
 import * as messageLoader from '@/sync/session-message-loader';
 import * as syncRefs from '@/sync/sync-refs';
 import { ChildStoreManager } from '@/sync/child-store';
+import { createSyncActionDeps, installSyncActionDepsForTests } from '@/sync/sync-runtime-registry';
 
 const spies: Array<{ mockRestore(): void }> = [];
 afterEach(() => { for (const spy of spies.splice(0)) spy.mockRestore(); });
@@ -33,7 +34,7 @@ function fixture(input: { rejectFirst?: boolean; isolate?: boolean; wait?: boole
   const deleted: string[] = [];
   const published: Session[] = [];
   const dispatched: Parameters<typeof sessionActions.sendMessage>[0][] = [];
-  let onDispatch = () => {};
+  let onDispatch = () => { };
   const order: string[] = [];
   const worktrees: Parameters<typeof worktreeCreate.createWorktreeWithDefaults>[1][] = [];
   spies.push(spyOn(runtime, 'getRuntimeKey').mockImplementation(() => runtimeKey));
@@ -41,6 +42,9 @@ function fixture(input: { rejectFirst?: boolean; isolate?: boolean; wait?: boole
   const loader = new messageLoader.SessionMessageLoader(manager, { client: canonicalClient, runtimeKey });
   const observed: string[] = [];
   spies.push(spyOn(syncRefs, 'getSyncChildStores').mockReturnValue(manager));
+  const deps = createSyncActionDeps({ runtimeKey, childStores: manager, messageLoader: null, getDirectory: () => '/repo' });
+  const releaseDeps = installSyncActionDepsForTests(deps);
+  spies.push({ mockRestore: releaseDeps });
   spies.push(spyOn(messageLoader, 'getImperativeSessionMessageLoader').mockReturnValue(loader));
   spies.push(spyOn(loader, 'ensure').mockImplementation(async (target) => { observed.push(target.sessionId); }));
   spies.push(spyOn(loader, 'getSnapshot').mockReturnValue({ ...messageLoader.EMPTY_SESSION_MESSAGE_LOAD_STATE, status: 'ready', resolved: true }));
@@ -57,7 +61,17 @@ function fixture(input: { rejectFirst?: boolean; isolate?: boolean; wait?: boole
     worktrees.push(args);
     return { name: args.preferredName ?? 'lane', path: `/worktrees/${worktrees.length}`, branch: 'lane', label: 'lane', projectDirectory: '/repo' };
   }));
-  spies.push(spyOn(useGlobalSessionsStore.getState(), 'upsertSession').mockImplementation((session) => { published.push(session); }));
+  // Zustand copies state properties forward on every set(), so a spy planted on
+  // one state object leaks into later objects and mockRestore cannot reach
+  // them: restore by re-pinning the captured original onto the live object.
+  const originalUpsertSession = useGlobalSessionsStore.getState().upsertSession;
+  const upsertSpy = spyOn(useGlobalSessionsStore.getState(), 'upsertSession').mockImplementation((session) => { published.push(session); });
+  spies.push({
+    mockRestore: () => {
+      upsertSpy.mockRestore();
+      Object.defineProperty(useGlobalSessionsStore.getState(), 'upsertSession', { configurable: true, writable: true, value: originalUpsertSession });
+    },
+  });
   spies.push(spyOn(sessionActions, 'sendMessage').mockImplementation(async (request) => {
     expect(observed).toContain(request.sessionId);
     dispatched.push(request);
@@ -100,7 +114,7 @@ function fixture(input: { rejectFirst?: boolean; isolate?: boolean; wait?: boole
   return { deleted, published, dispatched, order, worktrees, waitForDispatch, observed, manager, loader };
 }
 
-const laneInput = () => ({ runtimeKey: runtime.getRuntimeKey(), assertCurrent: () => {}, sessionId: 'lane', workspaceId: 'workspace', directory: '/repo', prompt: '/review "two words"\n tail  ', providerId: 'captured', modelId: 'model', variant: 'high', reasoningEffort: 'medium' });
+const laneInput = () => ({ runtimeKey: runtime.getRuntimeKey(), assertCurrent: () => { }, sessionId: 'lane', workspaceId: 'workspace', directory: '/repo', prompt: '/review "two words"\n tail  ', providerId: 'captured', modelId: 'model', variant: 'high', reasoningEffort: 'medium' });
 
 describe('lane native expansion delivery', () => {
   for (const kind of ['command', 'template', 'text'] as const) test(`uses one authoritative ${kind} expansion`, async () => {

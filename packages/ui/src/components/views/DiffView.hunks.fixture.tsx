@@ -132,7 +132,7 @@ export async function exerciseDiffHunkActions(snapshotCase?: 'cold' | 'cached' |
       }).join('')).join('');
   };
   const file = { path: 'file.txt', index: 'M', working_dir: 'M', insertions: 3, deletions: 3, isNew: false };
-  const status: GitStatus = { current: 'feature', tracking: null, ahead: 0, behind: 0, files: [file], isClean: false, diffStats: { staged: {}, working: { 'file.txt': { insertions: 3, deletions: 3 } } } };
+  const status: GitStatus = { current: 'feature', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [file], isClean: false, diffStats: { staged: {}, working: { 'file.txt': { insertions: 3, deletions: 3 } } } };
   const base = createWebAPIs();
   const apis = {
     ...base, git: {
@@ -329,7 +329,7 @@ export async function exerciseTrailingContextExpansion(layout: 'inline' | 'side-
       }).join('');
   };
   const file = { path: 'file.txt', index: 'M', working_dir: 'M', insertions: 1, deletions: 1, isNew: false };
-  const status: GitStatus = { current: 'feature', tracking: null, ahead: 0, behind: 0, files: [file], isClean: false, diffStats: { staged: {}, working: { 'file.txt': { insertions: 1, deletions: 1 } } } };
+  const status: GitStatus = { current: 'feature', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [file], isClean: false, diffStats: { staged: {}, working: { 'file.txt': { insertions: 1, deletions: 1 } } } };
   const base = createWebAPIs();
   const apis = {
     ...base, git: {
@@ -456,7 +456,7 @@ export async function exerciseMobileComparisonContextExpansion() {
       default: return pendingFetch(input);
     }
   }, pendingFetch);
-  const status: GitStatus = { current: 'feature', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, diffStats: { staged: {}, working: {} } };
+  const status: GitStatus = { current: 'feature', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true, diffStats: { staged: {}, working: {} } };
   useGitStore.getState().setActiveDirectory('/repo');
   const previous = useGitStore.getState().getDirectoryState('/repo');
   if (!previous) throw new Error('Missing repository state');
@@ -540,7 +540,7 @@ export async function exerciseHiddenWhitespace() {
   const edited = '@@ -28,7 +28,7 @@\n line27\n line28\n line29\n-line30\n+changed30\n line31\n line32\n line33\n';
   let patch = header + reindented + edited;
   const file = { path: 'file.txt', index: 'M', working_dir: 'M', insertions: 4, deletions: 4, isNew: false };
-  const status: GitStatus = { current: 'feature', tracking: null, ahead: 0, behind: 0, files: [file], isClean: false, diffStats: { staged: {}, working: { 'file.txt': { insertions: 4, deletions: 4 } } } };
+  const status: GitStatus = { current: 'feature', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [file], isClean: false, diffStats: { staged: {}, working: { 'file.txt': { insertions: 4, deletions: 4 } } } };
   const base = createWebAPIs();
   const apis = {
     ...base, git: {

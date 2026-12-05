@@ -39,12 +39,31 @@ function createResponse() {
       this.statusCode = code;
       return this;
     },
+    header() {
+      return this;
+    },
+    type() {
+      return this;
+    },
     json(payload) {
       this.body = payload;
       return this;
     },
   };
 }
+
+const expectProblem = (body, status, code, detail, reason) => {
+  const expected = {
+    type: `urn:ohpichamber:problem:${code}`,
+    title: status >= 500 ? 'Host operation failed' : 'Host request failed',
+    status,
+    detail,
+    code,
+    retryable: status >= 500,
+  };
+  if (reason !== undefined) expected.details = { reason };
+  expect(body).toEqual(expected);
+};
 
 async function openTerminalSocket(socketUrl) {
   const socket = new WebSocket(socketUrl);
@@ -102,6 +121,12 @@ function createHttpTestApp() {
           this.statusCode = code;
           return this;
         },
+        header() {
+          return this;
+        },
+        type() {
+          return this;
+        },
         json(payload) {
           this.body = payload;
           return this;
@@ -142,9 +167,9 @@ function createHttpTestApp() {
 
 function createRuntime(server, overrides = {}) {
   const app = overrides.app ?? {
-    post() {},
-    get() {},
-    delete() {},
+    post() { },
+    get() { },
+    delete() { },
   };
 
   return createTerminalRuntime({
@@ -158,7 +183,7 @@ function createRuntime(server, overrides = {}) {
     searchPathFor: () => null,
     isExecutable: () => false,
     isRequestOriginAllowed: async () => true,
-    rejectWebSocketUpgrade() {},
+    rejectWebSocketUpgrade() { },
     shutdownProcesses: async terminals => { for (const terminal of terminals) terminal.process.kill('SIGKILL'); },
     TERMINAL_INPUT_WS_HEARTBEAT_INTERVAL_MS: 30_000,
     TERMINAL_INPUT_WS_REBIND_WINDOW_MS: 1_000,
@@ -225,7 +250,7 @@ describe('terminal runtime', () => {
     ['1.10.0', 'bun-pty'],
     ['2.0.0', 'bun-pty'],
   ])('selects %s Bun terminals through %s before caching the provider', async (version, expectedBackend) => {
-    const spawn = () => {};
+    const spawn = () => { };
     const importPty = vi.fn(async () => ({ spawn }));
     const provider = await loadTerminalPtyProvider(version, importPty);
     expect(provider).toEqual({ backend: expectedBackend, spawn });
@@ -233,7 +258,7 @@ describe('terminal runtime', () => {
   });
 
   it('uses node-pty when bun-pty cannot import on a supported Bun', async () => {
-    const spawn = () => {};
+    const spawn = () => { };
     const importPty = vi.fn(async (name) => {
       if (name === 'bun-pty') throw new Error('Native backend unavailable');
       return { spawn };
@@ -333,8 +358,8 @@ describe('terminal runtime', () => {
       post(route, ...handlers) {
         postRoutes.set(route, handlers.at(-1));
       },
-      get() {},
-      delete() {},
+      get() { },
+      delete() { },
     };
     const server = new EventEmitter();
     const runtime = createRuntime(server, {
@@ -357,7 +382,7 @@ describe('terminal runtime', () => {
       await createRoute({ body: { cwd: '/tmp/not-a-directory' } }, res);
 
       expect(res.statusCode).toBe(400);
-      expect(res.body).toEqual({ error: 'Invalid working directory' });
+      expectProblem(res.body, 400, 'INVALID_REQUEST', 'Invalid working directory');
     } finally {
       await runtime.shutdown();
     }
@@ -385,7 +410,7 @@ describe('terminal runtime', () => {
       const recreated = createResponse();
       await create({ body: { sessionId: 'worktree-terminal-2', cwd: '/repo/.worktrees/feature' } }, recreated);
       expect(recreated.statusCode).toBe(400);
-      expect(recreated.body).toEqual({ error: 'Invalid working directory', code: 'TERMINAL_CWD_MISSING' });
+      expectProblem(recreated.body, 400, 'INVALID_REQUEST', 'Invalid working directory', 'TERMINAL_CWD_MISSING');
 
       const restarted = createResponse();
       await harness.routes.post.get('/api/terminal/:sessionId/restart')(
@@ -393,7 +418,7 @@ describe('terminal runtime', () => {
         restarted,
       );
       expect(restarted.statusCode).toBe(400);
-      expect(restarted.body).toEqual({ error: 'Invalid working directory', code: 'TERMINAL_CWD_MISSING' });
+      expectProblem(restarted.body, 400, 'INVALID_REQUEST', 'Invalid working directory', 'TERMINAL_CWD_MISSING');
     } finally { await harness.runtime.shutdown(); }
   });
 
@@ -571,7 +596,7 @@ describe('terminal runtime', () => {
         const response = createResponse();
         await harness.routes.post.get('/api/terminal/create')({ body: { cwd: '/repo', shell } }, response);
         expect(response.statusCode).toBe(400);
-        expect(response.body).toEqual({ error });
+        expectProblem(response.body, 400, 'INVALID_REQUEST', error);
       }
       expect(harness.processes).toHaveLength(0);
     } finally { await harness.runtime.shutdown(); }
@@ -596,7 +621,7 @@ describe('terminal runtime', () => {
         const response = createResponse();
         await harness.routes.post.get('/api/terminal/create')({ body: { cwd: '/repo', shell: 'sh', loginShell } }, response);
         expect(response.statusCode).toBe(400);
-        expect(response.body).toEqual({ error });
+        expectProblem(response.body, 400, 'INVALID_REQUEST', error);
       }
       expect(harness.processes).toHaveLength(0);
     } finally { await harness.runtime.shutdown(); }
@@ -620,7 +645,7 @@ describe('terminal runtime', () => {
       await harness.routes.post.get('/api/terminal/:sessionId/restart')({ params: { sessionId: 'term-1' }, body: { shell: 'fish' } }, restarted);
 
       expect(restarted.statusCode).toBe(400);
-      expect(restarted.body.error).toBe('Terminal shell "fish" is not available');
+      expect(restarted.body.detail).toBe('Terminal shell "fish" is not available');
       expect(harness.processes).toHaveLength(1);
       expect(harness.processes[0].killed).toBe(false);
     } finally { await harness.runtime.shutdown(); }
@@ -643,7 +668,7 @@ describe('terminal runtime', () => {
       const conflicting = createResponse();
       await create({ body: { sessionId: 'term-shared', cwd: '/other' } }, conflicting);
       expect(conflicting.statusCode).toBe(400);
-      expect(conflicting.body.error).toBe('Terminal session belongs to a different working directory');
+      expect(conflicting.body.detail).toBe('Terminal session belongs to a different working directory');
       expect(harness.processes).toHaveLength(1);
     } finally { await harness.runtime.shutdown(); }
   });
@@ -661,7 +686,7 @@ describe('terminal runtime', () => {
 
       expect(first.statusCode).toBe(200);
       expect(conflicting.statusCode).toBe(400);
-      expect(conflicting.body.error).toBe('Terminal session is already being created with a different shell');
+      expect(conflicting.body.detail).toBe('Terminal session is already being created with a different shell');
       expect(harness.processes).toHaveLength(1);
     } finally { await harness.runtime.shutdown(); }
   });
@@ -679,7 +704,7 @@ describe('terminal runtime', () => {
 
       expect(first.statusCode).toBe(200);
       expect(conflicting.statusCode).toBe(400);
-      expect(conflicting.body.error).toBe('Terminal session is already being created with a different login mode');
+      expect(conflicting.body.detail).toBe('Terminal session is already being created with a different login mode');
       expect(harness.processes).toHaveLength(1);
     } finally { await harness.runtime.shutdown(); }
   });
@@ -855,7 +880,7 @@ describe('terminal runtime', () => {
           pid: 99123,
           killed: false,
           writes: [],
-          write(value) { this.writes.push(value); }, resize() {}, kill() { this.killed = true; },
+          write(value) { this.writes.push(value); }, resize() { }, kill() { this.killed = true; },
           onData(handler) { data.add(handler); return { dispose: () => data.delete(handler) }; },
           onExit(handler) { exits.add(handler); return { dispose: () => exits.delete(handler) }; },
           emitData(value) { for (const handler of data) handler(value); },
@@ -1055,11 +1080,13 @@ describe('terminal runtime', () => {
     let emitData;
     const runtime = createRuntime(server, {
       app,
-      loadPtyProvider: async () => ({ backend: 'fake-pty', spawn: async () => ({
-        pid: 42, write() {}, resize() {}, kill() {},
-        onData(handler) { emitData = handler; return { dispose() {} }; },
-        onExit() { return { dispose() {} }; },
-      }) }),
+      loadPtyProvider: async () => ({
+        backend: 'fake-pty', spawn: async () => ({
+          pid: 42, write() { }, resize() { }, kill() { },
+          onData(handler) { emitData = handler; return { dispose() { } }; },
+          onExit() { return { dispose() { } }; },
+        })
+      }),
       fs: { promises: { stat: async () => ({ isDirectory: () => true }) } },
       searchPathFor: () => '/bin/sh', isExecutable: () => true,
     });
@@ -1234,7 +1261,7 @@ describe('terminal runtime', () => {
         const response = createResponse();
         await harness.routes.post.get('/api/terminal/create')({ body }, response);
         expect(response.statusCode).toBe(400);
-        expect(response.body).toEqual({ error });
+        expectProblem(response.body, 400, 'INVALID_REQUEST', error);
       }
       expect(harness.processes).toHaveLength(0);
     } finally { await harness.runtime.shutdown(); }
@@ -1249,14 +1276,14 @@ describe('terminal runtime', () => {
       const modeMismatch = createResponse();
       await create({ body: { sessionId: 'term-shared', cwd: '/repo', mode: 'command', command: 'printf ready' } }, modeMismatch);
       expect(modeMismatch.statusCode).toBe(400);
-      expect(modeMismatch.body).toEqual({ error: 'Terminal session is already running with a different mode' });
+      expectProblem(modeMismatch.body, 400, 'INVALID_REQUEST', 'Terminal session is already running with a different mode');
 
       await create({ body: { sessionId: 'term-command', cwd: '/repo', mode: 'command', command: 'printf ready' } }, createResponse());
 
       const commandMismatch = createResponse();
       await create({ body: { sessionId: 'term-command', cwd: '/repo', mode: 'command', command: 'printf other' } }, commandMismatch);
       expect(commandMismatch.statusCode).toBe(400);
-      expect(commandMismatch.body).toEqual({ error: 'Terminal session is already running with a different command' });
+      expectProblem(commandMismatch.body, 400, 'INVALID_REQUEST', 'Terminal session is already running with a different command');
     } finally { await harness.runtime.shutdown(); }
   });
 
@@ -1278,9 +1305,9 @@ describe('terminal runtime', () => {
 
       expect(first.statusCode).toBe(200);
       expect(conflictingMode.statusCode).toBe(400);
-      expect(conflictingMode.body).toEqual({ error: 'Terminal session is already being created with a different mode' });
+      expectProblem(conflictingMode.body, 400, 'INVALID_REQUEST', 'Terminal session is already being created with a different mode');
       expect(conflictingCommand.statusCode).toBe(400);
-      expect(conflictingCommand.body).toEqual({ error: 'Terminal session is already being created with a different command' });
+      expectProblem(conflictingCommand.body, 400, 'INVALID_REQUEST', 'Terminal session is already being created with a different command');
       expect(harness.processes).toHaveLength(1);
     } finally { await harness.runtime.shutdown(); }
   });
@@ -1294,11 +1321,11 @@ describe('terminal runtime', () => {
         backend: 'fake-pty',
         spawn: async () => ({
           pid: 42,
-          write() {},
-          resize() {},
-          kill() {},
-          onData() { return { dispose() {} }; },
-          onExit() { return { dispose() {} }; },
+          write() { },
+          resize() { },
+          kill() { },
+          onData() { return { dispose() { } }; },
+          onExit() { return { dispose() { } }; },
         }),
       }),
       terminalTerminationGraceMs: 10,
@@ -1326,7 +1353,7 @@ describe('terminal runtime', () => {
           body: JSON.stringify(body),
         });
         expect(response.status).toBe(400);
-        expect(await response.json()).toEqual({ error });
+        expectProblem(await response.json(), 400, 'INVALID_REQUEST', error);
       }
 
       const created = await fetch(`${base}/api/terminal/create`, {
@@ -1446,7 +1473,7 @@ describe('terminal runtime', () => {
       }, mismatch);
 
       expect(mismatch.statusCode).toBe(400);
-      expect(mismatch.body).toEqual({ error: 'Terminal session is already running with a different purpose' });
+      expectProblem(mismatch.body, 400, 'INVALID_REQUEST', 'Terminal session is already running with a different purpose');
     } finally { await harness.runtime.shutdown(); }
   });
 
@@ -1462,9 +1489,9 @@ describe('terminal runtime', () => {
           const exitHandlers = new Set();
           return {
             pid: 404,
-            write() {},
-            resize() {},
-            kill() {},
+            write() { },
+            resize() { },
+            kill() { },
             onData(handler) { dataHandlers.add(handler); return { dispose: () => dataHandlers.delete(handler) }; },
             onExit(handler) {
               exitHandlers.add(handler);
@@ -1546,7 +1573,7 @@ describe('terminal runtime', () => {
       expect(closed.statusCode).toBe(200);
       expect(closed.body).toEqual({ success: true });
       expect(created.statusCode).toBe(400);
-      expect(created.body).toEqual({ error: 'Terminal session was closed during creation' });
+      expectProblem(created.body, 400, 'INVALID_REQUEST', 'Terminal session was closed during creation');
 
       const listed = createResponse();
       harness.routes.get.get('/api/terminal/sessions')({ query: {} }, listed);
@@ -1573,7 +1600,7 @@ describe('terminal runtime', () => {
       await harness.routes.post.get('/api/terminal/:sessionId/restart')({ params: { sessionId: 'action-tab' }, body: {} }, restarted);
 
       expect(restarted.statusCode).toBe(400);
-      expect(restarted.body).toEqual({ error: 'Command-mode terminal sessions cannot be restarted' });
+      expectProblem(restarted.body, 400, 'INVALID_REQUEST', 'Command-mode terminal sessions cannot be restarted');
       expect(harness.processes).toHaveLength(1);
       expect(harness.processes[0].killed).toBe(false);
     } finally { await harness.runtime.shutdown(); }
@@ -1714,7 +1741,10 @@ describe('terminal runtime', () => {
 
       const read = harness.runtime.readTerminal('colored');
       expect(read.text).toBe('link\nerror: failed\ndone\nmarker-7f3a\n');
-      expect(read.text).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
+      expect([...read.text].some((ch) => {
+        const code = ch.codePointAt(0);
+        return code <= 8 || (code >= 11 && code <= 31) || (code >= 127 && code <= 159);
+      })).toBe(false);
 
       // The cap applies to the plain text: 18 bytes of it hold the last two lines.
       const capped = harness.runtime.readTerminal('colored', { maxBytes: 18 });

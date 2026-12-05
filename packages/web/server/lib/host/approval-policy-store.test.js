@@ -6,7 +6,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   openApprovalPolicyStore,
-  ensureApprovalPolicySchema,
   ApprovalPolicySchemaTooNewError,
   CURRENT_APPROVAL_POLICY_SCHEMA_VERSION,
 } from './approval-policy-store.js';
@@ -109,7 +108,7 @@ describe('approval policy database permissions and sidecars', () => {
     const root = makeRoot();
     fs.chmodSync(root, 0o755);
     const filePath = path.join(root, 'host-approval-policies.sqlite');
-    let seed = new DatabaseSync(filePath);
+    const seed = new DatabaseSync(filePath);
     try {
       seed.exec("PRAGMA journal_mode = WAL; CREATE TABLE records (id INTEGER PRIMARY KEY, value TEXT); INSERT INTO records(value) VALUES ('durable');");
       fs.chmodSync(filePath, 0o644);

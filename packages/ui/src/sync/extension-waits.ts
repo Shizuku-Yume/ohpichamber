@@ -31,13 +31,21 @@ export const extensionWaitsUpdatedEventSchema = z.object({
 
 export type ExtensionWaitsUpdatedEvent = z.infer<typeof extensionWaitsUpdatedEventSchema>;
 
+export type HydrateStatus = 'idle' | 'loading' | 'ready' | 'error';
+
 type ExtensionWaitsState = {
   bySession: ReadonlyMap<string, readonly ExtensionWait[]>;
+  status: HydrateStatus;
 };
 
 const NONE: ReadonlyMap<string, readonly ExtensionWait[]> = new Map();
 
-export const useExtensionWaitsStore = create<ExtensionWaitsState>(() => ({ bySession: NONE }));
+export const useExtensionWaitsStore = create<ExtensionWaitsState>(() => ({ bySession: NONE, status: 'idle' }));
+
+export const setExtensionWaitsStatus = (status: HydrateStatus): void => {
+  if (useExtensionWaitsStore.getState().status === status) return;
+  useExtensionWaitsStore.setState({ status });
+};
 
 const appliedRevisions = new Map<string, number>();
 let snapshotRevision = -1;
@@ -98,4 +106,5 @@ export const resetExtensionWaitsForRuntimeSwitch = (): void => {
   appliedRevisions.clear();
   snapshotRevision = -1;
   publish(new Map());
+  useExtensionWaitsStore.setState({ status: 'idle' });
 };

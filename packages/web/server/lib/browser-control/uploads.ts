@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { BrowserControlApp } from './http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 
 export interface UploadFile {
   name: string;
@@ -103,7 +104,7 @@ export const registerUploadRoute = (app: Pick<BrowserControlApp, 'get'>, { store
   app.get('/api/browser-control/uploads/:token/:index', (req, res) => {
     const file = store.get(String(req.params.token || ''), Number(req.params.index));
     if (!file) {
-      res.status(404).json({ error: 'No such upload, or it expired' });
+      problem(res, 404, 'NOT_FOUND', 'No such upload, or it expired');
       return;
     }
     res.setHeader('Content-Type', 'application/octet-stream');

@@ -80,7 +80,7 @@ export const resolveForwardedNotificationRuntimeKey = ({ runtimeKey, hostWindowI
 };
 
 export const normalizeNotificationInput = (raw) => {
-  const input = notificationInput.catch({}).parse(raw);
+  const input = /** @type {Record<string, unknown>} */ (notificationInput.parse(raw));
   const payload = notificationInput.safeParse(input.payload);
   return payload.success ? { ...input, ...payload.data } : input;
 };

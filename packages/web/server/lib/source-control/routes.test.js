@@ -119,15 +119,15 @@ describe('source-control provider registry', () => {
       provider: 'github', instance: 'github.com', accountId: 'github#1', primaryRemote: 'origin',
     } };
     const json = vi.fn();
-    const status = vi.fn(() => ({ json }));
+    const status = vi.fn(() => ({ json, type: vi.fn(() => ({ json })) }));
     const handler = handlers.get('/api/source-control/binding/provider');
-    await handler({ body: input }, { json, status });
+    await handler({ body: input }, { json, status, header: vi.fn(), type: vi.fn(() => ({ json })) });
     expect(json).toHaveBeenLastCalledWith(current);
-    await handler({ body: input }, { json, status });
+    await handler({ body: input }, { json, status, header: vi.fn(), type: vi.fn(() => ({ json })) });
     expect(mutateProvider).toHaveBeenCalledTimes(2);
     expect(mutateProvider).toHaveBeenLastCalledWith(input);
     expect(status).toHaveBeenCalledWith(httpStatus);
-    expect(json).toHaveBeenLastCalledWith(expect.objectContaining({ code }));
+    expect(json).toHaveBeenLastCalledWith(expect.objectContaining({ details: expect.objectContaining({ reason: code }) }));
   });
   it('registers GitHub aliases and GitLab canonical routes', () => {
     const paths = [];
@@ -193,14 +193,15 @@ describe('source-control provider registry', () => {
       } },
     });
     const json = vi.fn();
-    const status = vi.fn(() => ({ json }));
+    const status = vi.fn(() => ({ json, type: vi.fn(() => ({ json })) }));
 
-    await handlers.get(route)({ body: { directory: '/repo' } }, { json, status });
+    await handlers.get(route)({ body: { directory: '/repo' } }, { json, status, header: vi.fn(), type: vi.fn(() => ({ json })) });
 
     expect(committed).toHaveBeenCalledOnce();
     expect(status).toHaveBeenCalledWith(500);
     expect(json).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      code: 'SOURCE_CONTROL_TRANSPORT_CONFIG_PARTIAL', committed: true,
+      detail: 'The repository binding was saved, but its Git configuration could not be updated. Git in a terminal still uses the previous credentials; retry to apply it.',
+      details: { reason: 'SOURCE_CONTROL_TRANSPORT_CONFIG_PARTIAL', committed: true },
     }));
   });
 

@@ -1,15 +1,8 @@
-
 import type { ReadingPlayback } from './readingAudioFocus';
 
 const isLinuxDesktopOs = (): boolean => navigator.platform.toLowerCase().startsWith('linux')
   && !/Android/i.test(navigator.userAgent);
 
-declare global {
-  interface Window {
-    SpeechRecognition: { new(): SpeechRecognition };
-    webkitSpeechRecognition: { new(): SpeechRecognition };
-  }
-}
 
 type SpeechResultCallback = (text: string, isFinal: boolean) => void;
 type SpeechEndCallback = () => void;
@@ -77,7 +70,7 @@ class BrowserVoiceService {
       isSpeaking: this.isSpeaking,
       currentLang: this.currentLang
     });
-    
+
     if (this.conversationMode && this.onResultCallback && !this.isSpeaking) {
       try {
         console.log('[BrowserVoiceService] Resuming listening...');
@@ -160,7 +153,7 @@ class BrowserVoiceService {
     this.recognition.onaudiostart = () => {
       console.log('[BrowserVoiceService] Audio recording started');
     };
-    
+
     this.recognition.onsoundstart = () => {
       console.log('[BrowserVoiceService] Sound detected');
     };
@@ -210,7 +203,7 @@ class BrowserVoiceService {
 
     this.recognition.onend = () => {
       this.isListening = false;
-      
+
       if (this.restartOnEnd && this.recognition && !this.isSpeaking) {
         try {
           this.recognition.start();
@@ -239,7 +232,7 @@ class BrowserVoiceService {
 
   stopListening(): void {
     this.restartOnEnd = false;
-    
+
     if (this.recognition) {
       try {
         this.recognition.stop();
@@ -248,7 +241,7 @@ class BrowserVoiceService {
       }
       this.recognition = null;
     }
-    
+
     this.isListening = false;
   }
 
@@ -262,7 +255,7 @@ class BrowserVoiceService {
 
   async resumeAudioContext(): Promise<void> {
     if (!this.audioContext) {
-      this.audioContext = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
     }
     if (this.audioContext.state === 'suspended') {
       await this.audioContext.resume();
@@ -336,7 +329,7 @@ class BrowserVoiceService {
     utterance.volume = options?.volume ?? 1;
 
     let selectedVoice: SpeechSynthesisVoice | null = null;
-    
+
     if (options?.voiceName) {
       selectedVoice = voices.find(v => v.name === options.voiceName) || null;
       if (selectedVoice) {
@@ -345,7 +338,7 @@ class BrowserVoiceService {
         console.warn(`[BrowserVoiceService] Selected voice "${options.voiceName}" not found, falling back to language match`);
       }
     }
-    
+
     if (!selectedVoice) {
       selectedVoice = this.findBestVoice(voices, lang);
       if (selectedVoice) {
@@ -434,9 +427,9 @@ class BrowserVoiceService {
         resolve(window.speechSynthesis.getVoices());
         window.speechSynthesis.onvoiceschanged = null;
       };
-      
+
       window.speechSynthesis.onvoiceschanged = handleVoicesChanged;
-      
+
       setTimeout(() => {
         resolve(window.speechSynthesis.getVoices());
         window.speechSynthesis.onvoiceschanged = null;
@@ -446,16 +439,16 @@ class BrowserVoiceService {
 
   private findBestVoice(voices: SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice | null {
     let voice = voices.find(v => v.lang === lang);
-    
+
     if (!voice) {
       const langCode = lang.split('-')[0];
       voice = voices.find(v => v.lang.startsWith(langCode));
     }
-    
+
     if (!voice) {
       voice = voices.find(v => v.lang.startsWith(lang.split('-')[0]) && v.localService);
     }
-    
+
     return voice || null;
   }
 
@@ -476,22 +469,22 @@ class BrowserVoiceService {
   private getErrorMessage(error: string): string {
     const isMobileDevice = this.isMobileDevice();
     const isIOS = this.isIOSSafari();
-    
+
     const errorMessages: Record<string, string> = {
       'no-speech': 'No speech detected',
       'aborted': 'Speech recognition aborted',
       'audio-capture': 'No microphone found',
       'network': 'Network error - check connection',
-      'not-allowed': isMobileDevice 
-        ? 'Microphone permission denied. Check Settings > Safari > Microphone' 
+      'not-allowed': isMobileDevice
+        ? 'Microphone permission denied. Check Settings > Safari > Microphone'
         : 'Microphone permission denied',
-      'service-not-allowed': isIOS 
-        ? 'Speech recognition requires a user gesture. Please tap the microphone button again.' 
+      'service-not-allowed': isIOS
+        ? 'Speech recognition requires a user gesture. Please tap the microphone button again.'
         : 'Speech recognition service not allowed',
       'bad-grammar': 'Grammar error',
       'language-not-supported': 'Language not supported',
     };
-    
+
     return errorMessages[error] || `Speech recognition error: ${error}`;
   }
 }

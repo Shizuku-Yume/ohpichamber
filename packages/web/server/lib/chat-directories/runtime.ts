@@ -6,7 +6,7 @@ import { RuntimeSessionSchema, SessionSchema, SessionSnapshotSchema, ProblemCode
 import { safeParseCanonicalEvent } from '../event-stream/validated-event.js';
 import type { CanonicalEvent, RuntimeSession, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { canonicalDirectoryPath } from '../fs/canonical-path.js';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { createGlobalMessageStreamHub } from '../event-stream/global-hub.js';
 
 export interface ChatDirectoryCleanupOptions<Owner> {

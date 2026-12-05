@@ -33,7 +33,7 @@ const PR: ChangeRequest = {
   url: 'https://github.com/team/project/pull/17', state: 'open', draft: false, base: 'main', head: 'feature-17',
 };
 
-const STATUS: GitStatus = { current: 'feature-17', tracking: null, ahead: 0, behind: 0, files: [], isClean: true };
+const STATUS: GitStatus = { current: 'feature-17', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true };
 
 // B-1/B-2: on a directory that is not a repository, the panel must not ask the
 // binding route (422) or the walkthrough route (500 → 422 after the server fix).
@@ -130,7 +130,7 @@ test('a pull request walkthrough on a host without change-request diffs says so 
     }
     // As the server refuses a host without the diff read.
     if (url.pathname.startsWith('/api/walkthrough/')) {
-      return Response.json({ error: 'This source control provider does not offer change request walkthroughs', code: 'UNSUPPORTED_WALKTHROUGH_PROVIDER' }, { status: 422 });
+      return Response.json({ type: 'urn:ohpichamber:problem:UNPROCESSABLE_CONTENT', title: 'Host request failed', status: 422, detail: 'This source control provider does not offer change request walkthroughs', code: 'UNPROCESSABLE_CONTENT', retryable: false, details: { reason: 'UNSUPPORTED_WALKTHROUGH_PROVIDER' } }, { status: 422 });
     }
     // Git, status and the rest stay unanswered: the pull request scope does not wait on them.
     return new Promise<Response>(() => {});

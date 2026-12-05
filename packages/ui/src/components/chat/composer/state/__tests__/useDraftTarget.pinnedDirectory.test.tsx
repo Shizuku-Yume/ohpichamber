@@ -36,11 +36,12 @@ describe('useDraftTarget with a pinned draft directory', () => {
     const { createWebAPIs } = await import('../../../../../../../web/src/api/index');
     const { useProjectsStore } = await import('@/stores/useProjectsStore');
     const { useSessionUIStore } = await import('@/sync/session-ui-store');
+    const { useSessionWorktreeStore } = await import('@/sync/session-worktree-store');
     const { useDraftTarget } = await import('../useDraftTarget');
 
     useProjectsStore.setState({ projects: [PLAIN, OTHER], activeProjectId: PLAIN.id });
+    useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
     useSessionUIStore.setState({
-      availableWorktreesByProject: new Map(),
       newSessionDraft: {
         draftId: 1,
         open: true,

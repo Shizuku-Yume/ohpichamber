@@ -64,7 +64,7 @@ describe('source-control auth storage', () => {
   });
 
   it('reads a version 2 GitLab-only file without rewriting it, and moves to version 3 with the first GitHub Enterprise credential', async () => {
-    const { directory, filePath, store } = await makeStore();
+    const { filePath, store } = await makeStore();
     const origin = 'https://gitlab.example.com';
     await fs.writeFile(filePath, JSON.stringify({
       version: 2,

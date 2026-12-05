@@ -31,14 +31,15 @@ export const requestControlAction = async (port: number, action: string, input: 
   if (timeoutMs) requestOptions.timeoutMs = timeoutMs;
   const { response, body } = await requestJson(port, '/api/ohpichamber/control', requestOptions);
   if (response?.ok) return body;
-  const isPartial = body?.partial === true;
-  const partialSessionId = isPartial ? asNonEmptyString(body?.sessionId) : null;
-  const partialDirectory = isPartial ? asNonEmptyString(body?.directory) : null;
-  const partialSubject = body?.partialAction === 'goal-configured' ? 'Goal on session' : 'Forked session';
+  const details = body?.details;
+  const isPartial = details?.partial === true;
+  const partialSessionId = isPartial ? asNonEmptyString(details?.sessionId) : null;
+  const partialDirectory = isPartial ? asNonEmptyString(details?.directory) : null;
+  const partialSubject = details?.partialAction === 'goal-configured' ? 'Goal on session' : 'Forked session';
   let partial = partialSessionId
     ? ` ${partialSubject} ${partialSessionId} remains available${partialDirectory ? ` in ${partialDirectory}` : ''}.`
     : '';
-  if (isPartial && body?.partialAction === 'worktree-created' && partialDirectory) {
+  if (isPartial && details?.partialAction === 'worktree-created' && partialDirectory) {
     const retry = ['ohpichamber session create', '--directory', shellQuote(partialDirectory), '--port', String(port)];
     const valueKeys: (keyof ControlInput)[] = ['prompt', 'title', 'model', 'agent', 'variant', 'timeout'];
     for (const key of valueKeys) {
@@ -51,7 +52,7 @@ export const requestControlAction = async (port: number, action: string, input: 
     if (input?.goalTokenBudget != null) retry.push('--goal-token-budget', String(input.goalTokenBudget));
     partial = ` A worktree remains at ${partialDirectory}. Retry without --worktree: ${retry.join(' ')}`;
   }
-  const message = `${asNonEmptyString(body?.error) || `Failed to execute ${action}`}${partial}`;
+  const message = `${asNonEmptyString(body?.detail) || `Failed to execute ${action}`}${partial}`;
   const status = Number(response?.status);
   throw new TunnelCliError(message, status === 400 || status === 404 ? EXIT_CODE.USAGE_ERROR : EXIT_CODE.GENERAL_ERROR);
 };

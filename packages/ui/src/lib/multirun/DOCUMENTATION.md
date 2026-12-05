@@ -92,8 +92,9 @@ destroy the work. `keep.keepRunMember` therefore, for every member other than
 the kept one:
 
 1. revalidates membership against the server record;
-2. snapshots its worktree (`snapshotGitWorktree`, see the git service
-   DOCUMENTATION) into `refs/ohpichamber/runs/<group>/<session>`: tracked,
+2. snapshots its worktree (`snapshotGitWorktree`, backed by `snapshotWorktree`
+   in the git module's `worktree-snapshot.ts` — see the git module DOCUMENTATION)
+   into `refs/ohpichamber/runs/<group>/<session>`: tracked,
    staged, unstaged and untracked-but-not-ignored files, with the real index,
    HEAD and branch untouched;
 3. archives its chat;

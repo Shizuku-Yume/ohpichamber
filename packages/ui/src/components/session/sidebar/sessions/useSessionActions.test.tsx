@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Session } from '@ohpichamber/agent-contract';
-import { useSessionUIStore } from '@/sync/session-ui-store';
 import { I18nProvider } from '@/lib/i18n';
 import type { DeleteSessionConfirmState } from '../shell/ConfirmDialogs';
 import { useSessionActions } from './useSessionActions';
@@ -88,14 +87,16 @@ describe('explicit session row behavior', () => {
   test('executes the immutable descendant snapshot captured when confirmation opens', async () => {
     const dom = installHookTestDom();
     const root = createRoot(dom.container);
-    const original = useSessionUIStore.getState();
     const archivedCalls: string[][] = [];
-    useSessionUIStore.setState({
-      archiveSessions: async (ids) => {
+    const subtreeStore = {
+      archiveSession: async () => true,
+      archiveSessions: async (ids: string[]) => {
         archivedCalls.push(ids);
         return { archivedIds: ids, failedIds: [] };
       },
-    });
+      deleteSession: async () => true,
+      deleteSessions: async (ids: string[]) => ({ deletedIds: ids, failedIds: [] }),
+    };
     const descendants = ['child-a', 'child-b'];
     type ConfirmationCapture = {
       actions?: ReturnType<typeof useSessionActions>;
@@ -122,6 +123,7 @@ describe('explicit session row behavior', () => {
         editingOccurrenceKey: 'project:session:root',
         editTitle,
         setEditTitle,
+        subtreeStore,
       });
       return null;
     };
@@ -133,7 +135,6 @@ describe('explicit session row behavior', () => {
       expect(archivedCalls).toEqual([['root', 'child-a', 'child-b']]);
     } finally {
       await act(async () => root.unmount());
-      useSessionUIStore.setState({ archiveSessions: original.archiveSessions });
       dom.restore();
     }
   });

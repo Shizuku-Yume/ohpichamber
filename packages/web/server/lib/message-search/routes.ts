@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { MessageSearchRouteRuntime } from './contracts.js';
 import type { Response } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 
 type MessageResult = NonNullable<Awaited<ReturnType<MessageSearchRouteRuntime['search']>>>;
 type SessionResult = NonNullable<Awaited<ReturnType<MessageSearchRouteRuntime['searchSessions']>>>;
@@ -8,8 +9,7 @@ type RouteBody = Awaited<ReturnType<MessageSearchRouteRuntime['status']>>
   | MessageResult
   | SessionResult
   | (Omit<Extract<MessageResult, { status: 'ok' }>, 'next'> & { next: string | null })
-  | (Omit<Extract<SessionResult, { status: 'ok' }>, 'next'> & { next: string | null })
-  | { error: unknown };
+  | (Omit<Extract<SessionResult, { status: 'ok' }>, 'next'> & { next: string | null });
 
 type RouteResponse = Response<RouteBody>;
 
@@ -72,7 +72,7 @@ export const registerMessageSearchRoutes = (app: MessageSearchApp, { messageSear
     try {
       return res.json(await messageSearchRuntime.status());
     } catch (error) {
-      return res.status(500).json({ error: (hasMessage(error) ? error.message : undefined) || 'Could not read the search index status' });
+      return problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Could not read the search index status'), { title: 'Host operation failed' });
     }
   });
 
@@ -81,7 +81,7 @@ export const registerMessageSearchRoutes = (app: MessageSearchApp, { messageSear
       await messageSearchRuntime.deleteIndex();
       return res.json(await messageSearchRuntime.status());
     } catch (error) {
-      return res.status(500).json({ error: (hasMessage(error) ? error.message : undefined) || 'Could not delete the search index' });
+      return problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Could not delete the search index'), { title: 'Host operation failed' });
     }
   });
 
@@ -100,27 +100,27 @@ export const registerMessageSearchRoutes = (app: MessageSearchApp, { messageSear
         limit: query.limit,
         order: query.order,
       });
-      if (!result) return res.status(503).json({ error: 'Message search is off on this server' });
+      if (!result) return problem(res, 503, 'OPERATION_FAILED', 'Message search is off on this server', { title: 'Host operation failed' });
       if (result.status === 'query-too-short') return res.json(result);
       return res.json({
         ...result,
         next: result.next ? `${result.next.createdAt}:${result.next.id}` : null,
       });
     } catch (error) {
-      return res.status(500).json({ error: (hasMessage(error) ? error.message : undefined) || 'Search failed' });
+      return problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Search failed'), { title: 'Host operation failed' });
     }
   });
 
   app.get('/api/ohpichamber/message-search/sessions', async (req, res) => {
     const parsed = groupedQuerySchema.safeParse(req.query);
     if (!parsed.success || !Object.prototype.hasOwnProperty.call(req.query, 'q')) {
-      return res.status(400).json({ error: 'Invalid message search parameters' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Invalid message search parameters');
     }
     const query = parsed.data;
     const excluded = directoriesFrom(query.exclude);
-    if (excluded.length > 200) return res.status(400).json({ error: 'Too many excluded sessions' });
+    if (excluded.length > 200) return problem(res, 400, 'INVALID_REQUEST', 'Too many excluded sessions');
     const before = query.before ? parseSessionBefore(query.before) : null;
-    if (query.before && !before) return res.status(400).json({ error: 'Invalid message search cursor' });
+    if (query.before && !before) return problem(res, 400, 'INVALID_REQUEST', 'Invalid message search cursor');
     try {
       const result = await messageSearchRuntime.searchSessions({
         query: query.q,
@@ -132,11 +132,11 @@ export const registerMessageSearchRoutes = (app: MessageSearchApp, { messageSear
         limit: query.limit ?? 20,
         exclude: excluded,
       });
-      if (!result) return res.status(503).json({ error: 'Message search is off on this server' });
+      if (!result) return problem(res, 503, 'OPERATION_FAILED', 'Message search is off on this server', { title: 'Host operation failed' });
       if (result.status === 'query-too-short') return res.json(result);
       return res.json({ ...result, next: result.next ? `${result.next.createdAt}:${result.next.sessionId}` : null });
     } catch (error) {
-      return res.status(500).json({ error: (hasMessage(error) ? error.message : undefined) || 'Search failed' });
+      return problem(res, 500, 'OPERATION_FAILED', String((hasMessage(error) && error.message) || 'Search failed'), { title: 'Host operation failed' });
     }
   });
 };

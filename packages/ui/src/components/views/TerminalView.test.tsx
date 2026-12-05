@@ -56,19 +56,21 @@ const sessionUiState: SessionUiState = {
 
 const useSessionUIStoreMock = <T,>(selector: (state: typeof sessionUiState) => T): T => selector(sessionUiState);
 
-const uiState = {
-  terminalCloseOnExit: true,
-  terminalFontSize: 14,
-  terminalShell: 'zsh',
-  terminalLoginShells: ['zsh'],
-  showTerminalQuickKeysOnDesktop: false,
-  openContextPreview,
-};
 
-const useUiStoreMock = Object.assign(
-  <T,>(selector: (state: typeof uiState) => T): T => selector(uiState),
-  { getState: () => uiState },
-);
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
+
+const resetUIStoreWithDefaults = (): void => {
+  resetUIStore();
+  useUIStore.setState({
+    terminalCloseOnExit: true,
+    terminalFontSize: 14,
+    terminalShell: 'zsh',
+    terminalLoginShells: ['zsh'],
+    showTerminalQuickKeysOnDesktop: false,
+    openContextPreview,
+  });
+};
 
 mock.module('@/sync/session-ui-store', () => ({ useSessionUIStore: useSessionUIStoreMock }));
 mock.module('@/hooks/useEffectiveDirectory', () => ({ useEffectiveDirectory: () => effectiveDirectory }));
@@ -111,7 +113,6 @@ mock.module('@/lib/device', () => ({
   useDeviceInfo: () => deviceInfo,
   useTabletLayout: () => ({ enabled: false, roomyForPanels: false }),
 }));
-mock.module('@/stores/useUIStore', () => ({ useUIStore: useUiStoreMock }));
 mock.module('@/stores/useInlineCommentDraftStore', () => ({ useInlineCommentDraftStore: () => ({ addDraft: () => undefined }) }));
 mock.module('@/components/terminal/TerminalViewport', () => ({
   TerminalViewport: React.forwardRef(function TerminalViewportMock(
@@ -203,7 +204,7 @@ describe('TerminalView project action tab indicator', () => {
   let root: Root;
 
   beforeEach(() => {
-    uiState.terminalCloseOnExit = true;
+    resetUIStoreWithDefaults();
     effectiveDirectory = '/repo';
     viewportAutoResize = true;
     viewportResizes.clear();

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import express from 'express';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { SOURCE_CONTROL_OUTBOUND_PATH, createSourceControlForge, OHPICHAMBER_HOST_CALLBACK_URL } from 'ohpichamber-sdk';
 import { startFakeForge } from '../../../../sdk/examples/source-control-provider/fake-forge.ts';
@@ -180,7 +180,7 @@ describe('an extension as a Git host, end to end', () => {
     expect(approved.status).toBe(200);
     const listed = (await request('GET', '/api/source-control/providers')).body.providers;
     expect(listed.map(({ id }) => id)).toEqual(['github', 'gitlab', 'gitea', 'gerrit', 'forgejo', PROVIDER]);
-    expect(listed.at(-1)).toMatchObject({ label: 'Teahouse', extension: { guestId: GUEST, name: 'Teahouse Git host', version: '1.0.0' } });
+    expect(listed.at(-1)).toMatchObject({ label: 'Teahouse', extension: { guestId: GUEST, name: 'Teahouse Git host', version: '1.1.0' } });
     expect(changes).toBe(1);
   });
 
@@ -277,7 +277,7 @@ describe('an extension as a Git host, end to end', () => {
     expect(replayed).toMatchObject({ status: 200, body: { status: 'succeeded', replayed: true, target: { number: 3 } } });
     expect(forge.writes.length).toBe(writes + 1);
     const conflict = await mutate('/pr/create', 'create-docs', { head: 'docs', base: 'main' }, { title: 'Other docs' });
-    expect(conflict).toMatchObject({ status: 409, body: { code: 'SOURCE_CONTROL_MUTATION_CONFLICT' } });
+    expect(conflict).toMatchObject({ status: 409, body: { code: 'CONFLICT', details: { reason: 'SOURCE_CONTROL_MUTATION_CONFLICT' } } });
     expect(forge.writes.length).toBe(writes + 1);
   });
 
@@ -286,7 +286,7 @@ describe('an extension as a Git host, end to end', () => {
     failNextComplete = true;
     const crashed = await mutate('/pr/create', 'create-feature', { head: 'feature', base: 'docs' }, { title: 'Feature on docs' });
     expect(crashed.status).toBe(409);
-    expect(crashed.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(crashed.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(forge.writes.length).toBe(writes + 1);
     const recovered = await mutate('/pr/create', 'create-feature', { head: 'feature', base: 'docs' }, { title: 'Feature on docs' });
     expect(recovered).toMatchObject({ status: 200, body: { status: 'succeeded', replayed: true, target: { number: 4 } } });
@@ -302,7 +302,7 @@ describe('an extension as a Git host, end to end', () => {
 
     failNextComplete = true;
     const crashed = await mutate('/pr/update', 'update-docs-again', { number: 3 }, { title: 'Docs, final' });
-    expect(crashed.body.code).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
+    expect(crashed.body.details?.reason).toBe('SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN');
     expect(forge.writes.length).toBe(writes + 2);
     const recovered = await mutate('/pr/update', 'update-docs-again', { number: 3 }, { title: 'Docs, final' });
     expect(recovered).toMatchObject({ status: 200, body: { status: 'succeeded', replayed: true, target: { number: 3 } } });
@@ -352,7 +352,7 @@ describe('an extension as a Git host, end to end', () => {
 
   it('a paused extension serves nothing, and enabling it again restores everything', async () => {
     expect((await request('PUT', `/api/guests/${GUEST}/enabled`, { enabled: false })).status).toBe(200);
-    expect(await read('/issues/list')).toMatchObject({ status: 404, body: { code: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } });
+    expect(await read('/issues/list')).toMatchObject({ status: 404, body: { code: 'NOT_FOUND', details: { reason: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } } });
     await expect(shell.validateReadContext(readContext())).rejects.toMatchObject({ code: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE', status: 422 });
     expect((await request('GET', '/api/source-control/providers')).body.providers.map(({ id }) => id)).not.toContain(PROVIDER);
     expect((await request('PUT', `/api/guests/${GUEST}/enabled`, { enabled: true })).status).toBe(200);

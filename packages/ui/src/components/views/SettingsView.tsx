@@ -63,7 +63,7 @@ import {
   SettingsBadge,
 } from '@/components/sections/shared/SettingsSection';
 import { useDeviceInfo } from '@/lib/device';
-import { isDesktopLocalOriginActive, isDesktopShell, isWebRuntime } from '@/lib/desktop';
+import { isDesktopLocalOriginActive, isDesktopPlatform, isDesktopShell, isWebRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import { Icon } from "@/components/icon/Icon";
 import { McpIcon } from '@/components/icons/McpIcon';
@@ -230,13 +230,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
     return isDesktopShell() && isDesktopLocalOriginActive();
   }, []);
   const isMac = React.useMemo(() => {
-    return isDesktopShell() && window.__OHPICHAMBER_PLATFORM__ === 'darwin';
+    return isDesktopShell() && isDesktopPlatform('darwin');
   }, []);
   const isWindows = React.useMemo(() => {
-    return isDesktopShell() && window.__OHPICHAMBER_PLATFORM__ === 'win32';
+    return isDesktopShell() && isDesktopPlatform('win32');
   }, []);
   const isLinux = React.useMemo(() => {
-    return isDesktopShell() && window.__OHPICHAMBER_PLATFORM__ === 'linux';
+    return isDesktopShell() && isDesktopPlatform('linux');
   }, []);
 
 

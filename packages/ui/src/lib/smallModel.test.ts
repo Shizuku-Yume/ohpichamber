@@ -1,19 +1,23 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { canonicalClient } from '@/api/canonicalClient';
 import { ChildStoreManager } from '@/sync/child-store';
-import { registerSessionDirectory, setSyncRefs } from '@/sync/sync-refs';
+import { registerSessionDirectory } from '@/sync/sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from '@/sync/sync-runtime-registry';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { invalidateSettingsCache } from './persistence';
-import { switchRuntimeEndpoint } from './runtime-switch';
+import { getRuntimeKey, switchRuntimeEndpoint } from './runtime-switch';
 import { summarizeSelectionForNotes } from './smallModel';
 
 let stores: ChildStoreManager;
 let restorers: Array<() => void>;
+let releaseActionDeps: (() => void) | null = null;
 beforeEach(() => {
   switchRuntimeEndpoint({ apiBaseUrl: 'https://notes.test', runtimeKey: `notes-${crypto.randomUUID()}` });
   invalidateSettingsCache();
   stores = new ChildStoreManager();
-  setSyncRefs(stores, '/composer');
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: stores, messageLoader: null, getDirectory: () => '/composer' });
+  deps.defaultDirectory = '/composer';
+  releaseActionDeps = installSyncActionDepsForTests(deps);
   registerSessionDirectory('source-session', '/source');
   const store = stores.ensureChild('/source', { bootstrap: false });
   store.setState({ message: { 'source-session': [{ messageId: 'source-answer', sessionId: 'source-session', turnId: 'source-turn', role: 'assistant', createdAt: 1, providerId: 'source', modelId: 'source-model', parts: [{ type: 'text', partId: 'source-text', content: 'Answer' }] }] } });
@@ -26,7 +30,7 @@ beforeEach(() => {
   const fetcher = spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({}));
   restorers = [() => workspace.mockRestore(), () => models.mockRestore(), () => fetcher.mockRestore()];
 });
-afterEach(() => { for (const restore of restorers.reverse()) restore(); stores.disposeAll(); invalidateSettingsCache(); });
+afterEach(() => { for (const restore of restorers.reverse()) restore(); releaseActionDeps?.(); releaseActionDeps = null; stores.disposeAll(); invalidateSettingsCache(); });
 
 describe('canonical note summaries', () => {
   const selectedText = 'Useful source context. '.repeat(30);

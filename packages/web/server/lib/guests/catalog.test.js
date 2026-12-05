@@ -260,9 +260,11 @@ describe('page-less packages', () => {
     try {
       await fs.mkdir(path.join(dir, 'panel'));
       await fs.writeFile(path.join(dir, 'panel/index.html'), '<p>Panel</p>');
-      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.0.0', ohpichamber: {
-        apiVersion: 1, contributes: { panel: { id: 'board', name: 'Board', icon: 'window', entry: 'panel/index.html' }, page: { entry: 'panel/page.html', title: 'Tasks' } },
-      } }));
+      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
+        version: '1.0.0', ohpichamber: {
+          apiVersion: 1, contributes: { panel: { id: 'board', name: 'Board', icon: 'window', entry: 'panel/index.html' }, page: { entry: 'panel/page.html', title: 'Tasks' } },
+        }
+      }));
       expect(await inspectGuestPackage(dir)).toMatchObject({ ok: false, code: 'invalid-manifest' });
       await fs.writeFile(path.join(dir, 'panel/page.html'), '<script src="page.js"></script>');
       expect(await inspectGuestPackage(dir)).toMatchObject({ ok: false, code: 'missing-build' });
@@ -292,9 +294,11 @@ describe('page-less packages', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-page-only-'));
     directories.push(dir);
     try {
-      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.0.0', ohpichamber: {
-        apiVersion: 1, contributes: { panel: { id: 'kitchen', name: 'Kitchen', icon: 'restaurant' }, page: { entry: 'page/index.html', title: 'Kitchen' } },
-      } }));
+      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
+        version: '1.0.0', ohpichamber: {
+          apiVersion: 1, contributes: { panel: { id: 'kitchen', name: 'Kitchen', icon: 'restaurant' }, page: { entry: 'page/index.html', title: 'Kitchen' } },
+        }
+      }));
       await fs.mkdir(path.join(dir, 'page'));
       await fs.writeFile(path.join(dir, 'page/index.html'), '<script src="main.js"></script>');
       await fs.writeFile(path.join(dir, 'page/main.js'), 'console.log("page")');
@@ -311,12 +315,14 @@ describe('page-less packages', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-status-'));
     directories.push(dir);
     try {
-      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.0.0', ohpichamber: {
-        apiVersion: 1, contributes: {
-          panel: { id: 'git-graph', name: 'Git graph', icon: 'git-commit' },
-          statusSection: { entry: 'status/index.html', title: 'Recent commits', height: 160, defaultExpanded: false, requiresProject: true },
-        },
-      } }));
+      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
+        version: '1.0.0', ohpichamber: {
+          apiVersion: 1, contributes: {
+            panel: { id: 'git-graph', name: 'Git graph', icon: 'git-commit' },
+            statusSection: { entry: 'status/index.html', title: 'Recent commits', height: 160, defaultExpanded: false, requiresProject: true },
+          },
+        }
+      }));
       expect(await inspectGuestPackage(dir)).toMatchObject({ ok: false, code: 'invalid-manifest' });
       await fs.mkdir(path.join(dir, 'status'));
       await fs.writeFile(path.join(dir, 'status/index.html'), '<script src="main.js"></script>');
@@ -325,7 +331,7 @@ describe('page-less packages', () => {
       const inspected = await inspectGuestPackage(dir);
       expect(inspected.ok).toBe(true);
       const row = toPublicGuest(inspected.guest);
-       expect(row).toMatchObject({ statusEntry: 'status/index.html', statusTitle: 'Recent commits', statusHeight: 160, statusDefaultExpanded: false, statusRequiresProject: true });
+      expect(row).toMatchObject({ statusEntry: 'status/index.html', statusTitle: 'Recent commits', statusHeight: 160, statusDefaultExpanded: false, statusRequiresProject: true });
       expect(row).not.toHaveProperty('entry');
     } finally { await fs.rm(dir, { recursive: true, force: true }); }
   });
@@ -336,9 +342,11 @@ describe('page-less packages', () => {
     try {
       const editor = { id: 'canvas', title: 'Excalidraw', match: ['*.excalidraw'], entry: 'editor/index.html' };
       const sheets = { id: 'sheets', title: 'Sheets', match: ['*.xlsx'], entry: 'editor/index.html', content: 'binary' };
-      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.0.0', ohpichamber: {
-        apiVersion: 1, contributes: { panel: { id: 'excalidraw', name: 'Excalidraw', icon: 'pencil-ruler-2' }, fileEditors: [editor, sheets] },
-      } }));
+      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
+        version: '1.0.0', ohpichamber: {
+          apiVersion: 1, contributes: { panel: { id: 'excalidraw', name: 'Excalidraw', icon: 'pencil-ruler-2' }, fileEditors: [editor, sheets] },
+        }
+      }));
       expect(await inspectGuestPackage(dir)).toMatchObject({ ok: false, code: 'invalid-manifest' });
       await fs.mkdir(path.join(dir, 'editor'));
       await fs.writeFile(path.join(dir, 'editor/index.html'), '<script src="main.js"></script>');
@@ -517,41 +525,6 @@ describe('links on the public row', () => {
   });
 });
 
-describe('an OpenCode plugin in the package', () => {
-  const writePluginGuest = async (root, plugin) => {
-    await fs.mkdir(root, { recursive: true });
-    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({
-      name: '@ohpichamber/teapot', version: '1.0.0',
-      ohpichamber: { apiVersion: 1, contributes: { panel: { id: 'teapot', name: 'Teapot', icon: 'cup' }, opencodePlugin: 'plugin' } },
-    }));
-    if (plugin) {
-      await fs.mkdir(path.join(root, 'plugin'), { recursive: true });
-      await fs.writeFile(path.join(root, 'plugin', 'package.json'), JSON.stringify(plugin));
-      await fs.writeFile(path.join(root, 'plugin', 'index.js'), 'export default { id: "teapot", setup: async () => {} }');
-    }
-  };
-
-  test('the install refuses a missing folder and lists a good one on the row', async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-plugin-'));
-    directories.push(dir);
-    const root = path.join(dir, 'teapot');
-    await writePluginGuest(root, null);
-    expect(await inspectGuestPackage(root)).toEqual({ ok: false, code: 'invalid-opencode-plugin' });
-    await writePluginGuest(root, { name: 'teapot-plugin', version: '1.0.0', type: 'module' });
-    const inspected = await inspectGuestPackage(root);
-    expect(inspected.ok).toBe(true);
-    if (inspected.ok) {
-      expect(inspected.guest.opencodePlugin).toBe('plugin');
-      const row = toPublicGuest({ ...inspected.guest, source: 'path', path: root, capabilityGrants: [] });
-      expect(row.opencodePlugin).toBe(true);
-      expect(row.capabilities).toEqual({ requested: ['opencodePlugin'], granted: [] });
-      // The plugin folder stays on the server: the row says only that there is one.
-      expect(JSON.stringify(row)).not.toContain(path.join(root, 'plugin'));
-    }
-    await fs.rm(dir, { recursive: true, force: true });
-  });
-});
-
 describe('provider logos in the package', () => {
   const writeLogoGuest = async (root, files) => {
     await fs.rm(root, { recursive: true, force: true });
@@ -700,13 +673,15 @@ describe('session events', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-session-events-'));
     directories.push(dir);
     try {
-      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.0.0', ohpichamber: {
-        apiVersion: 1, contributes: {
-          panel: { id: 'journal', name: 'Journal', icon: 'book' },
-          service: { entry: 'service/main.js', runtime: 'host' },
-          sessionEvents: { events: ['turn-finished', 'question-asked'], content: true },
-        },
-      } }));
+      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
+        version: '1.0.0', ohpichamber: {
+          apiVersion: 1, contributes: {
+            panel: { id: 'journal', name: 'Journal', icon: 'book' },
+            service: { entry: 'service/main.js', runtime: 'host' },
+            sessionEvents: { events: ['turn-finished', 'question-asked'], content: true },
+          },
+        }
+      }));
       await fs.mkdir(path.join(dir, 'service'));
       await fs.writeFile(path.join(dir, 'service/main.js'), 'console.log("service")');
       const inspected = await inspectGuestPackage(dir);
@@ -728,13 +703,15 @@ describe('usage providers', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-quota-'));
     directories.push(dir);
     try {
-      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.0.0', ohpichamber: {
-        apiVersion: 1, contributes: {
-          panel: { id: 'teapot-usage', name: 'Teapot Usage', icon: 'cup' },
-          service: { entry: 'service/main.js', runtime: 'host', provides: ['quota'] },
-          quota: { providers: ['teapot', 'openrouter'] },
-        },
-      } }));
+      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
+        version: '1.0.0', ohpichamber: {
+          apiVersion: 1, contributes: {
+            panel: { id: 'teapot-usage', name: 'Teapot Usage', icon: 'cup' },
+            service: { entry: 'service/main.js', runtime: 'host', provides: ['quota'] },
+            quota: { providers: ['teapot', 'openrouter'] },
+          },
+        }
+      }));
       await fs.mkdir(path.join(dir, 'service'));
       await fs.writeFile(path.join(dir, 'service/main.js'), 'console.log("service")');
       const inspected = await inspectGuestPackage(dir);
@@ -756,13 +733,15 @@ describe('notification channels', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-channel-'));
     directories.push(dir);
     try {
-      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({ version: '1.0.0', ohpichamber: {
-        apiVersion: 1, contributes: {
-          panel: { id: 'slack-bridge', name: 'Slack Bridge', icon: 'notification-3' },
-          service: { entry: 'service/main.js', runtime: 'host', provides: ['notifications'] },
-          notifications: { label: 'Slack', instances: { kind: 'fixed', origin: 'https://slack.com' }, token: { header: 'authorization', scheme: 'bearer', scopes: ['chat:write'] } },
-        },
-      } }));
+      await fs.writeFile(path.join(dir, 'package.json'), JSON.stringify({
+        version: '1.0.0', ohpichamber: {
+          apiVersion: 1, contributes: {
+            panel: { id: 'slack-bridge', name: 'Slack Bridge', icon: 'notification-3' },
+            service: { entry: 'service/main.js', runtime: 'host', provides: ['notifications'] },
+            notifications: { label: 'Slack', instances: { kind: 'fixed', origin: 'https://slack.com' }, token: { header: 'authorization', scheme: 'bearer', scopes: ['chat:write'] } },
+          },
+        }
+      }));
       await fs.mkdir(path.join(dir, 'service'));
       await fs.writeFile(path.join(dir, 'service/main.js'), 'console.log("service")');
       const inspected = await inspectGuestPackage(dir);

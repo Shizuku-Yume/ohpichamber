@@ -66,7 +66,7 @@ const apis = {
   git: {
     ...base.git,
     checkIsGitRepository: async () => true,
-    getGitStatus: async () => ({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true }),
+    getGitStatus: async () => ({ current: 'main', tracking: null, unborn: false, aheadBase: null, ahead: 0, behind: 0, files: [], isClean: true }),
   },
   sourceControl: {
     ...base.sourceControl,

@@ -2,7 +2,7 @@
 // `issue-<IDENTIFIER>-<slug>`. The tracker refactor must keep it byte-identical.
 // Setup copied from NewWorktreeDialog.behavior.test.tsx.
 import React, { act } from 'react';
-import { describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 // React detects input-event support when its DOM renderer is first imported.
@@ -23,12 +23,10 @@ const project = { id: 'project-a', path: '/workspace/project-a' };
 
 const projectStoreState = { getActiveProject: () => project };
 const githubAuthState = { status: { connected: true }, hasChecked: true };
-const uiState = { isMobile: false };
 const gitState = { fetchBranches: async () => undefined };
 
 const selectProjectState = <T,>(selector: (state: typeof projectStoreState) => T): T => selector(projectStoreState);
 const selectSourceControlAuthEntry = () => githubAuthState;
-const selectUIState = <T,>(selector: (state: typeof uiState) => T): T => selector(uiState);
 const selectGitState = <T,>(selector: (state: typeof gitState) => T): T => selector(gitState);
 
 const passthrough = ({ children }: React.PropsWithChildren) => <div>{children}</div>;
@@ -37,7 +35,7 @@ const actualDialog = await import('@/components/ui/dialog');
 const actualDropdownMenu = await import('@/components/ui/dropdown-menu');
 const actualCommand = await import('@/components/ui/command');
 const actualSessionUIStore = await import('@/sync/session-ui-store');
-const actualSessionActions = await import('@/sync/session-actions');
+const actualSessionLifecycle = await import('@/sync/session-lifecycle');
 const actualWorktreeManager = await import('@/lib/worktrees/worktreeManager');
 const actualBranchNameGenerator = await import('@/lib/git/branchNameGenerator');
 
@@ -104,7 +102,7 @@ mock.module('@/lib/utils', () => ({ cn: (...values: Array<string | false | null 
 
 const actualProjectsStore = await import('@/stores/useProjectsStore');
 const actualSourceControlAuthStore = await import('@/stores/useSourceControlAuthStore');
-const actualUIStore = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
 const actualGitStore = await import('@/stores/useGitStore');
 
 mock.module('@/stores/useProjectsStore', () => ({
@@ -115,19 +113,14 @@ mock.module('@/stores/useSourceControlAuthStore', () => ({
   ...actualSourceControlAuthStore,
   useSourceControlAuthEntry: selectSourceControlAuthEntry,
 }));
-mock.module('@/stores/useUIStore', () => ({
-  ...actualUIStore,
-  useUIStore: selectUIState,
-}));
 mock.module('@/sync/session-ui-store', () => ({
   ...actualSessionUIStore,
   materializeOpenDraftSession: async () => null,
   useSessionUIStore: actualSessionUIStore.useSessionUIStore,
 }));
-mock.module('@/sync/session-actions', () => ({
-  ...actualSessionActions,
+mock.module('@/sync/session-lifecycle', () => ({
+  ...actualSessionLifecycle,
   createSession: async () => null,
-  updateSessionTitle: async () => undefined,
 }));
 mock.module('@/hooks/useRuntimeAPIs', () => ({
   useRuntimeAPIs: () => ({ sourceControl: {}, git: null }),
@@ -231,6 +224,10 @@ const installDom = () => {
   };
 };
 
+
+beforeEach(() => {
+  resetUIStore();
+});
 
 describe('NewWorktreeDialog from a Linear issue', () => {
   test('names the branch issue-IDENTIFIER-slug and shows the identifier', async () => {

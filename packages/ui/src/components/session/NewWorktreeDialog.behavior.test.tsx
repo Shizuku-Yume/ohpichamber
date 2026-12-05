@@ -23,7 +23,6 @@ let confirmReference: ReferenceConfirm | null = null;
 
 const projectStoreState = { getActiveProject: () => project };
 const githubAuthState = { status: { connected: true }, hasChecked: true };
-const uiState = { isMobile: false };
 const gitState = {
   fetchBranches: async () => undefined,
   directories: new Map([[project.path, { isGitRepo: true }]]),
@@ -34,7 +33,6 @@ let lastCreateNames: { branchName?: string; worktreeName?: string } | undefined;
 
 const selectProjectState = <T,>(selector: (state: typeof projectStoreState) => T): T => selector(projectStoreState);
 const selectSourceControlAuthEntry = () => githubAuthState;
-const selectUIState = <T,>(selector: (state: typeof uiState) => T): T => selector(uiState);
 const selectGitState = <T,>(selector: (state: typeof gitState) => T): T => selector(gitState);
 
 const passthrough = ({ children }: React.PropsWithChildren) => <div>{children}</div>;
@@ -43,7 +41,8 @@ const actualDialog = await import('@/components/ui/dialog');
 const actualDropdownMenu = await import('@/components/ui/dropdown-menu');
 const actualCommand = await import('@/components/ui/command');
 const actualSessionUIStore = await import('@/sync/session-ui-store');
-const actualSessionActions = await import('@/sync/session-actions');
+const actualSessionWorktreeStore = await import('@/sync/session-worktree-store');
+const actualSessionLifecycle = await import('@/sync/session-lifecycle');
 const actualWorktreeManager = await import('@/lib/worktrees/worktreeManager');
 const actualBranchNameGenerator = await import('@/lib/git/branchNameGenerator');
 
@@ -113,7 +112,7 @@ mock.module('@/lib/utils', () => ({ cn: (...values: Array<string | false | null 
 
 const actualProjectsStore = await import('@/stores/useProjectsStore');
 const actualSourceControlAuthStore = await import('@/stores/useSourceControlAuthStore');
-const actualUIStore = await import('@/stores/useUIStore');
+const { useUIStore } = await import('@/stores/useUIStore');
 const actualGitStore = await import('@/stores/useGitStore');
 
 mock.module('@/stores/useProjectsStore', () => ({
@@ -124,19 +123,14 @@ mock.module('@/stores/useSourceControlAuthStore', () => ({
   ...actualSourceControlAuthStore,
   useSourceControlAuthEntry: selectSourceControlAuthEntry,
 }));
-mock.module('@/stores/useUIStore', () => ({
-  ...actualUIStore,
-  useUIStore: selectUIState,
-}));
 mock.module('@/sync/session-ui-store', () => ({
   ...actualSessionUIStore,
   materializeOpenDraftSession: async () => null,
   useSessionUIStore: actualSessionUIStore.useSessionUIStore,
 }));
-mock.module('@/sync/session-actions', () => ({
-  ...actualSessionActions,
+mock.module('@/sync/session-lifecycle', () => ({
+  ...actualSessionLifecycle,
   createSession: async () => null,
-  updateSessionTitle: async () => undefined,
 }));
 mock.module('@/hooks/useRuntimeAPIs', () => ({
   useRuntimeAPIs: () => ({ sourceControl: {}, git: null, linear: null }),
@@ -153,12 +147,14 @@ mock.module('@/lib/worktrees/worktreeManager', () => ({
   ...actualWorktreeManager,
   validateWorktreeCreate: async (_directory: string, names: { branchName: string; worktreeName: string }) => { validatedNames.push({ branchName: names.branchName, worktreeName: names.worktreeName }); return { ok: true, errors: [] }; },
 }));
-mock.module('@/lib/worktrees/worktreeCreate', () => ({ createWorktreeWithDefaults: async (_project: { id: string; path: string }, args: { setupCommands?: string[]; branchName?: string; worktreeName?: string }) => {
-  worktreeCreations += 1;
-  lastSetupCommands = args.setupCommands;
-  lastCreateNames = { branchName: args.branchName, worktreeName: args.worktreeName };
-  return null;
-} }));
+mock.module('@/lib/worktrees/worktreeCreate', () => ({
+  createWorktreeWithDefaults: async (_project: { id: string; path: string }, args: { setupCommands?: string[]; branchName?: string; worktreeName?: string }) => {
+    worktreeCreations += 1;
+    lastSetupCommands = args.setupCommands;
+    lastCreateNames = { branchName: args.branchName, worktreeName: args.worktreeName };
+    return null;
+  }
+}));
 mock.module('@/lib/worktrees/worktreeBootstrap', () => ({ waitForWorktreeBootstrap: async () => undefined }));
 mock.module('@/lib/ohpichamberConfig', () => ({
   getWorktreeCreateCommand: async () => '',
@@ -262,7 +258,7 @@ describe('NewWorktreeDialog behavior', () => {
     test(`${isMobile ? 'mobile' : 'desktop'} Enter in branch search does not create a worktree`, async () => {
       const dom = installDom();
       const root = createRoot(dom.container);
-      uiState.isMobile = isMobile;
+      useUIStore.setState({ isMobile });
       worktreeCreations = 0;
       try {
         await act(async () => root.render(<I18nProvider><NewWorktreeDialog open onOpenChange={() => undefined} /></I18nProvider>));
@@ -277,7 +273,7 @@ describe('NewWorktreeDialog behavior', () => {
         expect(worktreeCreations).toBe(0);
       } finally {
         await act(async () => root.unmount());
-        uiState.isMobile = false;
+        useUIStore.setState({ isMobile: false });
         confirmReference = null;
         dom.restore();
       }
@@ -286,14 +282,14 @@ describe('NewWorktreeDialog behavior', () => {
       test(`${isMobile ? 'mobile' : 'desktop'} Enter in ${placeholder} creates once without reaching global shortcuts`, async () => {
         const dom = installDom();
         const root = createRoot(dom.container);
-        uiState.isMobile = isMobile;
+        useUIStore.setState({ isMobile });
         worktreeCreations = 0;
         let globalEnters = 0;
         const globalShortcut = (event: KeyboardEvent) => { if (event.key === 'Enter') globalEnters += 1; };
         window.addEventListener('keydown', globalShortcut);
         try {
           await act(async () => root.render(<I18nProvider><NewWorktreeDialog open onOpenChange={() => undefined} /></I18nProvider>));
-            const input = dom.container.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`);
+          const input = dom.container.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`);
           if (!input) throw new Error('Missing worktree form field');
           const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
           if (!setValue) throw new Error('Missing input value setter');
@@ -323,7 +319,7 @@ describe('NewWorktreeDialog behavior', () => {
         } finally {
           window.removeEventListener('keydown', globalShortcut);
           await act(async () => root.unmount());
-          uiState.isMobile = false;
+          useUIStore.setState({ isMobile: false });
           confirmReference = null;
           dom.restore();
         }
@@ -331,58 +327,58 @@ describe('NewWorktreeDialog behavior', () => {
     }
   }
   for (const discussion of [false, true]) {
-  test(`opens on "PR or issue" with its initial ${discussion ? 'discussion' : 'issue'} already chosen`, async () => {
-    const dom = installDom();
-    const root = createRoot(dom.container);
-    try {
-      await act(async () => root.render(
-        <I18nProvider>
-          <NewWorktreeDialog
-            open
-            onOpenChange={() => undefined}
-            initialSelection={{
-              source: 'repository',
-              includeDiff: false,
-              reference: {
-                ...(discussion ? {
-                  kind: 'discussion' as const,
-                  answered: null,
-                  upvotes: 0,
-                  locked: false,
-                  category: { name: 'General', emoji: null, answerable: true },
-                } : { kind: 'issue' as const }),
-                number: 7,
-                title: 'Started from the board',
-                url: 'https://github.com/acme/project/issues/7',
-                body: '',
-                bodyTruncated: false,
-                createdAt: null,
-                updatedAt: null,
-                author: null,
-                labels: [],
-                commentCount: 0,
-                sourceRepo: { owner: 'acme', repo: 'project', source: 'origin' },
-                provider: 'github',
-                state: 'open',
-              },
-            }}
-          />
-        </I18nProvider>,
-      ));
-      const branchInput = dom.container.querySelector<HTMLInputElement>('input[placeholder="feature/my-awesome-feature"]');
-      expect(branchInput?.value).toBe(`${discussion ? 'discussion' : 'issue'}-7-draft-name`);
-      expect(dom.container.textContent).toContain('Started from the board');
-    } finally {
-      await act(async () => root.unmount());
-      dom.restore();
-    }
-  });
+    test(`opens on "PR or issue" with its initial ${discussion ? 'discussion' : 'issue'} already chosen`, async () => {
+      const dom = installDom();
+      const root = createRoot(dom.container);
+      try {
+        await act(async () => root.render(
+          <I18nProvider>
+            <NewWorktreeDialog
+              open
+              onOpenChange={() => undefined}
+              initialSelection={{
+                source: 'repository',
+                includeDiff: false,
+                reference: {
+                  ...(discussion ? {
+                    kind: 'discussion' as const,
+                    answered: null,
+                    upvotes: 0,
+                    locked: false,
+                    category: { name: 'General', emoji: null, answerable: true },
+                  } : { kind: 'issue' as const }),
+                  number: 7,
+                  title: 'Started from the board',
+                  url: 'https://github.com/acme/project/issues/7',
+                  body: '',
+                  bodyTruncated: false,
+                  createdAt: null,
+                  updatedAt: null,
+                  author: null,
+                  labels: [],
+                  commentCount: 0,
+                  sourceRepo: { owner: 'acme', repo: 'project', source: 'origin' },
+                  provider: 'github',
+                  state: 'open',
+                },
+              }}
+            />
+          </I18nProvider>,
+        ));
+        const branchInput = dom.container.querySelector<HTMLInputElement>('input[placeholder="feature/my-awesome-feature"]');
+        expect(branchInput?.value).toBe(`${discussion ? 'discussion' : 'issue'}-7-draft-name`);
+        expect(dom.container.textContent).toContain('Started from the board');
+      } finally {
+        await act(async () => root.unmount());
+        dom.restore();
+      }
+    });
   }
 
   test('preserves selected issue values when available worktree names change', async () => {
     const dom = installDom();
     const root = createRoot(dom.container);
-    actualSessionUIStore.useSessionUIStore.setState({ availableWorktreesByProject: new Map() });
+    actualSessionWorktreeStore.useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
 
     try {
       await act(async () => root.render(
@@ -427,7 +423,7 @@ describe('NewWorktreeDialog behavior', () => {
 
       // SAFETY: Test minimal worktree metadata stub for availableWorktreesByProject
       const worktreeStub = { name: 'newly-created-worktree' } as import('@/types/worktree').WorktreeMetadata;
-      await act(async () => actualSessionUIStore.useSessionUIStore.setState({
+      await act(async () => actualSessionWorktreeStore.useSessionWorktreeStore.setState({
         availableWorktreesByProject: new Map([
           [project.path, [worktreeStub]],
         ]),
@@ -449,7 +445,7 @@ describe('NewWorktreeDialog behavior', () => {
       expect(dom.container.textContent).not.toContain('Keep the selected issue');
     } finally {
       await act(async () => root.unmount());
-      actualSessionUIStore.useSessionUIStore.setState({ availableWorktreesByProject: new Map() });
+      actualSessionWorktreeStore.useSessionWorktreeStore.setState({ availableWorktreesByProject: new Map() });
       confirmReference = null;
       dom.restore();
     }

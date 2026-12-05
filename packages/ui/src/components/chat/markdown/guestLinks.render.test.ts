@@ -25,8 +25,8 @@ Object.assign(globalThis, {
 });
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 Object.defineProperty(globalThis, 'customElements', { configurable: true, value: browser.customElements });
-const state = { codeBlockLineWrap: false, tableCellWrap: true, copyMessagesAsPlainText: false, mermaidRenderingMode: 'svg', setCodeBlockLineWrap: () => undefined, setTableCellWrap: () => undefined, openContextFile: () => undefined, openContextFileAtLine: () => undefined };
-mock.module('@/stores/useUIStore', () => ({ useUIStore: Object.assign((select: (value: typeof state) => never) => select(state), { getState: () => state, subscribe: () => () => undefined }), normalizeContextPanelDirectoryKey: (value: string) => value }));
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
 mock.module('@/lib/router/openSessionFromRoute', () => ({ openSession: async () => undefined, openSessionLink: async () => undefined }));
 mock.module('@/hooks/useEffectiveDirectory', () => ({ useEffectiveDirectory: () => '/project', resolveEffectiveDirectory: () => '/project' }));
 // Its hooks pull in the session side panel and the stores behind it; these tests draw no tracker chips.
@@ -78,7 +78,13 @@ beforeAll(async () => {
   root = createRoot(host);
 });
 afterAll(async () => { await act(() => root?.unmount()); await browser.happyDOM.abort(); globalThis.fetch = originalFetch; });
-beforeEach(() => { claims.length = 0; opened.length = 0; builtIn = false; });
+beforeEach(() => {
+  resetUIStore();
+  useUIStore.setState({ codeBlockLineWrap: false, copyMessagesAsPlainText: false });
+  claims.length = 0;
+  opened.length = 0;
+  builtIn = false;
+});
 
 type Options = { guestLinks?: readonly GuestLinkRule[] | null; allowRawHtml?: boolean; purpose?: 'copy'; disableLinkSafety?: boolean };
 const render = async (content: string, options: Options = {}) => {

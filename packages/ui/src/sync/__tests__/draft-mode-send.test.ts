@@ -11,9 +11,10 @@ import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSelectionStore } from '@/sync/selection-store';
 import { ChildStoreManager } from '../child-store';
-import { setActionRefs } from '../session-actions';
-import { setSyncRefs } from '../sync-refs';
+import { createSyncActionDeps, installSyncActionDepsForTests } from '../sync-runtime-registry';
 import { useSessionUIStore } from '../session-ui-store';
+import { submitSessionMessage } from '../draft-submit';
+import { useSessionWorktreeStore } from '../session-worktree-store';
 import { nativeSnapshot } from '../session-message-loader-test-fixtures';
 
 const originalRuntime = getRuntimeKey();
@@ -25,6 +26,7 @@ const originalGlobal = useGlobalSessionsStore.getState();
 const originalProjects = useProjectsStore.getState();
 const originalSelection = useSelectionStore.getState();
 let manager: ChildStoreManager;
+let releaseActionDeps: (() => void) | null = null;
 let runtimeNumber = 0;
 let failMode = false;
 const events: string[] = [];
@@ -61,11 +63,15 @@ beforeEach(async () => {
     useSessionUIStore.setState({
         currentSessionId: null, currentSessionDirectory: null, materializedDraftSessionId: null,
         newSessionDraft: { draftId: 0, open: false, directoryOverride: null, parentID: null, target: 'chat' },
-        availableWorktreesByProject: new Map(), availableWorktrees: [], worktreeMetadata: new Map(), error: null,
+        error: null,
+    });
+    useSessionWorktreeStore.setState({
+        availableWorktreesByProject: new Map(), availableWorktrees: [], worktreeMetadata: new Map(),
     });
     manager = new ChildStoreManager();
-    setSyncRefs(manager, '/repo');
-    setActionRefs(manager, () => '/repo');
+    const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => '/repo' });
+    deps.defaultDirectory = '/repo';
+    releaseActionDeps = installSyncActionDepsForTests(deps);
     spyOn(useConfigStore.getState(), 'activateDirectory').mockResolvedValue(undefined);
     spyOn(useConfigStore.getState(), 'applyDefaultModelAgentSelection').mockImplementation(() => undefined);
     spyOn(hostFilesystem, 'getFilesystemHomeInfo').mockResolvedValue({ home: '/home/test' });
@@ -103,6 +109,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+    releaseActionDeps?.();
+    releaseActionDeps = null;
     manager.disposeAll();
     mock.restore();
     useSessionUIStore.setState(originalUI);
@@ -118,8 +126,8 @@ const openDraft = () => {
     useSessionUIStore.getState().openNewSessionDraft({ target: 'project', directoryOverride: '/repo', selectedProjectId: 'project-1' });
 };
 
-type SendOptions = NonNullable<Parameters<ReturnType<typeof useSessionUIStore.getState>['sendMessage']>[9]>;
-const send = (options?: SendOptions) => useSessionUIStore.getState().sendMessage('Ship it', 'provider', 'model', null, undefined, undefined, undefined, undefined, 'normal', options);
+type SendOptions = NonNullable<Parameters<typeof submitSessionMessage>[9]>;
+const send = (options?: SendOptions) => submitSessionMessage('Ship it', 'provider', 'model', null, undefined, undefined, undefined, undefined, 'normal', options);
 
 describe('draft mode application', () => {
     test('Plan is applied after the session exists and before the prompt', async () => {

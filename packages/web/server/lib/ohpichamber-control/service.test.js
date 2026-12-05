@@ -8,7 +8,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { SessionJournal } from '../../../../agent-service/src/projection/journal.ts';
 import { createOhPiChamberControlService } from './service.js';
 import { registerOhPiChamberControlRoutes } from './routes.js';
-import { createPrWatchRuntime, parsePullRequestUrl } from '../pr-watch/runtime.js';
+import { createPrWatchRuntime } from '../pr-watch/runtime.js';
+import { parsePullRequestUrl } from '../pr-watch/wake-events.js';
 import { trackedItemKey } from '../tracked-items/items.js';
 import { createUploadStore } from '../browser-control/uploads.js';
 
@@ -107,6 +108,19 @@ describe('OhPiChamber control service canonical consumers', () => {
     await expect(createHarness().control.execute('usage.read', {}, undefined, { contextSessionId: 'session-1' })).rejects.toMatchObject({ statusCode: 503 });
   });
 
+  it('carries the notification failure detail and status into the control error', async () => {
+    const { control } = createHarness({}, {
+      notifyUser: async () => ({ status: 429, problem: { detail: 'too many notifications' } }),
+    });
+    await expect(control.execute('notify.send', { body: 'tick' }, undefined, { contextSessionId: 'session-1' }))
+      .rejects.toMatchObject({ statusCode: 429, message: 'too many notifications' });
+    const disabled = createHarness({}, { notifyUser: async () => ({ status: 403, problem: { detail: 'The notify tool is turned off in OhPiChamber settings' } }) });
+    await expect(disabled.control.execute('notify.send', { body: 'tick' }, undefined, { contextSessionId: 'session-1' }))
+      .rejects.toMatchObject({ statusCode: 403, message: 'The notify tool is turned off in OhPiChamber settings' });
+    const delivered = createHarness({}, { notifyUser: async () => ({ status: 200, body: { delivered: true } }) });
+    expect(await delivered.control.execute('notify.send', { body: 'tick' }, undefined, { contextSessionId: 'session-1' })).toEqual({ delivered: true });
+  });
+
   it('tracks and marks done using Canonical eligibility and queued Host metadata patches', async () => {
     const patches = [];
     const { control, sessionService } = createHarness({}, {
@@ -148,7 +162,7 @@ describe('OhPiChamber control service canonical consumers', () => {
     const { control, sessionService } = createHarness(settings, {
       now: () => 100,
       isWorktreePinned: async () => true,
-      updateSessionMetadata: async (id, decide, options) => { patches.push(decide({ ohpichamber: { pinned: { at: 1 } } })); return { changed: true }; },
+      updateSessionMetadata: async (id, decide) => { patches.push(decide({ ohpichamber: { pinned: { at: 1 } } })); return { changed: true }; },
     });
     sessionService.open = async () => ({ session: { sessionId: 'session-1', rootSessionId: 'session-1' } });
     sessionService.getMetadata = async () => ({ metadata: { ohpichamber: { pinned: { at: 1 } } } });

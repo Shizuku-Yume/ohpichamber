@@ -66,7 +66,14 @@ globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: Request
     }
     if (url.pathname.endsWith('/notes') && init?.method === 'POST') {
       await noteCreateGate;
-      if (noteCreateFails) return Response.json({ error: 'offline' }, { status: 503 });
+      if (noteCreateFails) return Response.json({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+        title: 'Host operation failed',
+        status: 503,
+        detail: 'offline',
+        code: 'OPERATION_FAILED',
+        retryable: true,
+      }, { status: 503 });
       const { body } = z.object({ body: z.string() }).parse(JSON.parse(String(init.body)));
       const created = { ...peerNote, id: `note-${serverContext.notes.length + 1}`, body };
       serverContext = { ...serverContext, notes: [...serverContext.notes, created] };
@@ -80,10 +87,24 @@ globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: Request
       return Response.json({ note: saved });
     }
     reads += 1;
-    if (readFailed) return Response.json({ error: 'offline' }, { status: 503 });
+    if (readFailed) return Response.json({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+        title: 'Host operation failed',
+        status: 503,
+        detail: 'offline',
+        code: 'OPERATION_FAILED',
+        retryable: true,
+      }, { status: 503 });
     return readContext();
   }
-  return Response.json({ error: 'Unavailable in this fixture' }, { status: 503 });
+  return Response.json({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      status: 503,
+      detail: 'Unavailable in this fixture',
+      code: 'OPERATION_FAILED',
+      retryable: true,
+    }, { status: 503 });
 }, originalFetch);
 
 const { createRoot } = await import('react-dom/client');

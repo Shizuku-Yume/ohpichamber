@@ -6,6 +6,7 @@ import { detectTextLanguage, languageOfLocale, pickVoiceForLanguage } from './la
 import { listCustomServerVoices } from './voices.js';
 import { describeVoiceKeys, readVoiceKey, updateVoiceKeys, voiceKeysPatchSchema } from './voice-keys.js';
 import { isRecord } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 import type { Application, Request } from '../shared/http-contracts.js';
 import type { SayTtsCapability } from './capability-runtime.js';
 import type { TTSSelectionOptions, TTSService } from './service.js';
@@ -83,69 +84,69 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
     try {
       res.json(updateVoiceKeys(voiceKeysPatchSchema.parse(req.body)));
     } catch {
-      res.status(400).json({ error: 'Invalid transcription key request' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Invalid transcription key request');
     }
   });
 
   app.post('/api/voice/token', async (req, res) => {
     try {
       const selection = await selectionFor(req);
-      if (!await ttsService.isAvailable(selection)) return res.status(503).json({ allowed: false, error: 'Voice service unavailable' });
+      if (!await ttsService.isAvailable(selection)) return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Voice service unavailable', { title: 'Host operation failed', details: { allowed: false } });
       return res.json({ allowed: true, provider: 'openai', message: 'OpenAI TTS is available' });
     } catch {
-      return res.status(503).json({ allowed: false, error: 'Voice service unavailable' });
+      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Voice service unavailable', { title: 'Host operation failed', details: { allowed: false } });
     }
   });
 
   app.post('/api/tts/speak', async (req, res) => {
     if (!req.is('application/json')) {
-      return res.status(415).json({ error: 'Send the speech request as JSON' });
+      return problem(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send the speech request as JSON');
     }
     try {
       const { text, voice = 'nova', model = 'gpt-4o-mini-tts', speed = 0.9, instructions, baseURL } = speakBodySchema.parse(bodyOf(req.body));
-      if (!text || !text.trim()) return res.status(400).json({ error: 'Text is required' });
+      if (!text || !text.trim()) return problem(res, 400, 'INVALID_REQUEST', 'Text is required');
       const requested = normalizeCustomOpenAIBaseURL(baseURL);
-      if (requested.error) return res.status(400).json({ error: requested.error });
+      if (requested.error) return problem(res, 400, 'INVALID_REQUEST', requested.error);
       const selection = await selectionFor(req);
       const normalized = normalizeSelectedOpenAIBaseURL(selection.baseURL ?? undefined);
-      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return res.status(503).json({ error: 'Selected TTS provider unavailable' });
-      if (requested.value && selection.providerId !== undefined && requested.value !== normalized.value) return res.status(400).json({ error: 'TTS endpoint must match the selected provider' });
+      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Selected TTS provider unavailable', { title: 'Host operation failed' });
+      if (requested.value && selection.providerId !== undefined && requested.value !== normalized.value) return problem(res, 400, 'INVALID_REQUEST', 'TTS endpoint must match the selected provider');
       const result = await ttsService.generateSpeechStream({ ...selection, text: text.trim(), voice, model, speed, instructions, baseURL: normalized.value ?? requested.value });
       res.setHeader('Content-Type', result.contentType);
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Content-Length', result.buffer.length);
       return res.send(result.buffer);
     } catch {
-      if (!res.headersSent) return res.status(503).json({ error: 'TTS service unavailable' });
+      if (!res.headersSent) return problem(res, 503, 'SERVICE_UNAVAILABLE', 'TTS service unavailable', { title: 'Host operation failed' });
       return undefined;
     }
   });
 
   app.post('/api/tts/voices', async (req, res) => {
     if (!req.is('application/json')) {
-      return res.status(415).json({ error: 'Send the voice list request as JSON' });
+      return problem(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send the voice list request as JSON');
     }
     try {
       const { baseURL } = voicesBodySchema.parse(bodyOf(req.body));
       const requested = normalizeCustomOpenAIBaseURL(baseURL);
       if (requested.error) {
-        return res.status(400).json({ error: requested.error, code: 'invalid_base_url' });
+        return problem(res, 400, 'INVALID_REQUEST', requested.error, { details: { reason: 'invalid_base_url' } });
       }
-      if (!requested.value) return res.status(400).json({ error: 'A custom server URL is required', code: 'invalid_base_url' });
+      if (!requested.value) return problem(res, 400, 'INVALID_REQUEST', 'A custom server URL is required', { details: { reason: 'invalid_base_url' } });
       const selection = await selectionFor(req);
       const normalized = normalizeSelectedOpenAIBaseURL(selection.baseURL ?? undefined);
-      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return res.status(503).json({ error: 'Selected TTS provider unavailable', code: 'upstream_error' });
-      if (selection.providerId !== undefined && requested.value !== normalized.value) return res.status(400).json({ error: 'TTS endpoint must match the selected provider', code: 'invalid_base_url' });
+      if (normalized.error || (selection.providerId !== undefined && !normalized.value)) return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Selected TTS provider unavailable', { title: 'Host operation failed', details: { reason: 'upstream_error' } });
+      if (selection.providerId !== undefined && requested.value !== normalized.value) return problem(res, 400, 'INVALID_REQUEST', 'TTS endpoint must match the selected provider', { details: { reason: 'invalid_base_url' } });
       const apiKey = await ttsService.resolveSpeechKey(selection) ?? undefined;
       const result = await listCustomServerVoices(requested.value, apiKey);
-      if (result.code) return res.status(502).json({ code: result.code });
+      if (result.code) return problem(res, 502, 'OPERATION_FAILED', 'The voice list could not be read from the custom server', { title: 'Host operation failed', details: { reason: result.code } });
       return res.json({ voices: result.voices });
     } catch (error) {
       const failure = z.object({ code: z.string().optional(), status: z.number().optional() }).safeParse(error);
       if (!res.headersSent && failure.success && failure.data.code === 'CREDENTIAL_UNAVAILABLE' && failure.data.status === 422) {
-        return res.status(422).json({ code: 'credential_unavailable', error: 'The selected provider credential is unavailable' });
+        return problem(res, 422, 'UNPROCESSABLE_CONTENT', 'The selected provider credential is unavailable', { details: { reason: 'credential_unavailable' } });
       }
-      if (!res.headersSent) return res.status(503).json({ code: 'upstream_error', error: 'TTS service unavailable' });
+      if (!res.headersSent) return problem(res, 503, 'SERVICE_UNAVAILABLE', 'TTS service unavailable', { title: 'Host operation failed', details: { reason: 'upstream_error' } });
       return undefined;
     }
   });
@@ -155,7 +156,7 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
       const { text, threshold = 200, maxLength = 500, mode = 'tts' } = summarizeBodySchema.parse(bodyOf(req.body));
 
       if (!text || !text.trim()) {
-        return res.status(400).json({ error: 'Text is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Text is required');
       }
 
       const result = await summarizeText({
@@ -180,7 +181,7 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
       const selection = await selectionFor(req);
       return res.json({ available: await ttsService.isAvailable(selection), voices: ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse', 'marin', 'cedar'] });
     } catch {
-      return res.status(503).json({ error: 'TTS service unavailable' });
+      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'TTS service unavailable', { title: 'Host operation failed' });
     }
   });
 
@@ -190,18 +191,18 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
 
   app.post('/api/tts/say/speak', async (req, res) => {
     if (!req.is('application/json')) {
-      return res.status(415).json({ error: 'Send the speech request as JSON' });
+      return problem(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send the speech request as JSON');
     }
     try {
       const { text, rate = 200, language, languageSample, voice: requestedVoice } = sayBodySchema.parse(bodyOf(req.body));
       let voice = requestedVoice?.trim() ? requestedVoice.trim() : 'Samantha';
 
       if (!text || !text.trim()) {
-        return res.status(400).json({ error: 'Text is required' });
+        return problem(res, 400, 'INVALID_REQUEST', 'Text is required');
       }
 
       if (process.platform !== 'darwin') {
-        return res.status(503).json({ error: 'macOS say command not available on this platform' });
+        return problem(res, 503, 'SERVICE_UNAVAILABLE', 'macOS say command not available on this platform', { title: 'Host operation failed' });
       }
 
       let resolvedLanguage: string | null = null;
@@ -244,9 +245,7 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
       res.send(audioBuffer);
     } catch (error) {
       console.error('[TTS-Say] Error:', error);
-      res.status(500).json({
-        error: error instanceof Error ? error.message : 'Say command failed',
-      });
+      return problem(res, 500, 'OPERATION_FAILED', error instanceof Error ? error.message : 'Say command failed', { title: 'Host operation failed' });
     }
   });
 
@@ -266,11 +265,11 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
         const apiKey = (authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : undefined) || readVoiceKey('stt');
 
         if (!req.body || !Buffer.isBuffer(req.body) || req.body.length === 0) {
-          return res.status(400).json({ error: 'Audio data is required' });
+          return problem(res, 400, 'INVALID_REQUEST', 'Audio data is required');
         }
 
         if (!baseURL) {
-          return res.status(400).json({ error: 'X-Base-URL header is required' });
+          return problem(res, 400, 'INVALID_REQUEST', 'X-Base-URL header is required');
         }
 
         console.log('[STT] Transcribing audio:', {
@@ -296,9 +295,7 @@ export function registerTtsRoutes(app: Application, { sayTTSCapability, ttsServi
       } catch (error) {
         console.error('[STT] Error:', error);
         if (!res.headersSent) {
-          res.status(500).json({
-            error: error instanceof Error ? error.message : 'Transcription failed',
-          });
+          problem(res, 500, 'OPERATION_FAILED', error instanceof Error ? error.message : 'Transcription failed', { title: 'Host operation failed' });
         }
       }
     },

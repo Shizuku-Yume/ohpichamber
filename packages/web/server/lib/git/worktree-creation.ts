@@ -10,6 +10,26 @@ import type { GitRouteDependencies } from './routes.js';
 import { createWithPlannedRemote, hydrateFollowingPlannedRemotes } from './planned-remotes.js';
 import type { RepositoryAuthority, SourceRequest } from './network-execution-contracts.js';
 import type { PlannedRemote, WorktreeCreateInput, WorktreeServerOptions } from './service-contracts.js';
+import { getRepositoryRemoteUrls } from './repository-reads.js';
+import { validateWorktreeCreate } from './worktree-create-validation.js';
+import { createWorktree } from './worktree-create.js';
+import { markGeneratedBranchName, seedBranchTaskTitle } from './worktree-metadata.js';
+
+export interface WorktreeCreationLibraries {
+  getRepositoryRemoteUrls: typeof getRepositoryRemoteUrls;
+  validateWorktreeCreate: typeof validateWorktreeCreate;
+  createWorktree: typeof createWorktree;
+  markGeneratedBranchName: typeof markGeneratedBranchName;
+  seedBranchTaskTitle: typeof seedBranchTaskTitle;
+}
+
+const defaultWorktreeCreationLibraries: WorktreeCreationLibraries = {
+  getRepositoryRemoteUrls,
+  validateWorktreeCreate,
+  createWorktree,
+  markGeneratedBranchName,
+  seedBranchTaskTitle,
+};
 
 type HydrateCheckoutInput = Parameters<NonNullable<WorktreeServerOptions['hydrateCheckout']>>[0];
 export interface WorktreeCreationInput extends WorktreeCreateInput {
@@ -24,11 +44,9 @@ type ResolvedChangeRequestSource = SourceControlChangeRequestSource & {
   requestedRemoteName: string;
   remoteUrl?: string;
 };
-type GitLibraries = Pick<typeof import('./index.js'), 'getRepositoryRemoteUrls' | 'validateWorktreeCreate'
-  | 'createWorktree' | 'markGeneratedBranchName' | 'seedBranchTaskTitle'>;
 type OptionalDependency<Key extends keyof GitRouteDependencies> = GitRouteDependencies[Key];
 interface WorktreeCreationOptions {
-  getGitLibraries(): Promise<GitLibraries>;
+  getGitLibraries?: () => Promise<WorktreeCreationLibraries>;
   networkOperations: OptionalDependency<'networkOperations'>;
   getSourceControlBinding: ((directory: string, plannedRemote?: PlannedRemote) => Promise<BindingRead>) | undefined;
   contributorProvenance: OptionalDependency<'contributorProvenance'>;
@@ -52,6 +70,20 @@ export class WorktreeCreationError extends Error {
     Object.assign(this, details);
   }
 }
+
+const WORKTREE_CREATION_PROBLEM_DETAILS = {
+  INVALID_CONTRIBUTOR_WORKTREE: 'Invalid contributor worktree request',
+  CONTRIBUTOR_REMOTE_COLLISION: 'Contributor remote name is already used by a different endpoint',
+  CONTRIBUTOR_MANAGED_TRANSFER_REQUIRED: 'Contributor worktree transfer requires managed credentials',
+  AUTHENTICATION_REQUIRED: 'The contributor credential is unavailable',
+  RUNTIME_UNSUPPORTED: 'Contributor worktrees are unavailable',
+  INVALID_REQUEST: 'The worktree creation request is invalid',
+  UNKNOWN: 'The worktree could not be created.',
+} satisfies Record<string, string>;
+
+export const worktreeCreationProblemDetail = (code: string) =>
+  Object.entries(WORKTREE_CREATION_PROBLEM_DETAILS).find(([key]) => key === code)?.[1]
+  || 'The worktree could not be created.';
 
 export const hasClientContributorAuthority = (body: WorktreeCreationInput | null | undefined) => body?.contributorFork !== undefined
   || body?.changeRequestTransfer !== undefined || body?.contributorTransferComplete !== undefined
@@ -111,7 +143,7 @@ const hasErrorFields = (value: unknown): value is { code?: unknown; remoteName?:
   value !== null && value !== undefined;
 
 export const createWorktreeCreation = ({
-  getGitLibraries,
+  getGitLibraries = async () => defaultWorktreeCreationLibraries,
   networkOperations,
   getSourceControlBinding,
   contributorProvenance,
@@ -143,7 +175,6 @@ export const createWorktreeCreation = ({
   };
 
   const transferChangeRequestHead = async (directory: string, input: WorktreeCreationInput, sourceRequest: SourceRequest) => {
-    const { validateWorktreeCreate } = await getGitLibraries();
     if (!(resolveChangeRequestSource instanceof Function)
       || !(createHttpsCredentialReference instanceof Function)
       || !(resolveSourceControlAccount instanceof Function)
@@ -158,6 +189,7 @@ export const createWorktreeCreation = ({
       existingBranch: destinationRef.slice('refs/'.length),
       setUpstream: false,
     };
+    const { validateWorktreeCreate } = await getGitLibraries();
     const validation = await validateWorktreeCreate(directory, transferInput);
     if (!validation.ok && !validation.errors.every((entry) => entry.code === 'contributor_transfer_unavailable')) {
       const collision = validation.errors.find((entry) => entry.code === 'remote_name_collision');

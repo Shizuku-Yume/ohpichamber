@@ -10,12 +10,11 @@ import { ChildStoreManager } from "./child-store"
 import { replaceGlobalSessionStatusById } from "./global-session-status"
 import { nativeClient, nativeMessage, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { SessionMessageLoader, setImperativeSessionMessageLoader } from "./session-message-loader"
-import { setActionRefs, setOptimisticRefs } from "./session-actions"
 import { stopCurrentOperation } from "./prompt-take-back"
 import { useInputStore } from "./input-store"
 import { useInlineCommentDraftStore } from "@/stores/useInlineCommentDraftStore"
 import { useSessionUIStore } from "./session-ui-store"
-import { setSyncRefs } from "./sync-refs"
+import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from "./sync-runtime-registry"
 import { selectUnansweredPrompt } from "./unanswered-prompt"
 
 const originalRuntime = getRuntimeKey()
@@ -26,6 +25,8 @@ const originalGlobal = useGlobalSessionsStore.getState()
 const originalInput = useInputStore.getState()
 const directory = "/native/take-back"
 let manager: ChildStoreManager
+let testDeps: SyncActionDeps
+let releaseActionDeps: (() => void) | null
 
 function session(sessionId = "session-a", changes: Partial<Session> = {}): Session {
   return { ...nativeSnapshot(sessionId, []).session, title: "Before", metadata: {}, metadataRevision: "1", archiveRevision: "0", ...changes }
@@ -70,14 +71,17 @@ beforeEach(() => {
   useInputStore.setState({ pendingComposerRestore: null, attachedFiles: [], attachmentDrafts: new Map(), attachmentDraftKey: null })
   useInlineCommentDraftStore.setState({ drafts: {} })
   manager = new ChildStoreManager()
-  setActionRefs(manager, () => directory)
-  setSyncRefs(manager, directory)
+  testDeps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => directory })
+  testDeps.defaultDirectory = directory
+  releaseActionDeps = installSyncActionDepsForTests(testDeps)
   setImperativeSessionMessageLoader(null)
 })
 
 afterEach(() => {
   mock.restore()
   setImperativeSessionMessageLoader(null)
+  releaseActionDeps?.()
+  releaseActionDeps = null
   manager.disposeAll()
   replaceGlobalSessionStatusById(new Map())
   resetWorkspaceDirectories()
@@ -166,11 +170,9 @@ describe("stopCurrentOperation prompt take-back", () => {
       client: nativeClient(),
     })
     setImperativeSessionMessageLoader(loader)
-    setOptimisticRefs(
-      (input) => loader.optimisticAdd({ ...input, directory: input.directory || directory }),
-      (input) => loader.optimisticRemove({ ...input, directory: input.directory || directory }),
-      (input) => loader.optimisticConfirm({ ...input, directory: input.directory || directory }),
-    )
+    testDeps.optimisticAdd = (input) => loader.optimisticAdd({ ...input, directory: input.directory || directory })
+    testDeps.optimisticRemove = (input) => loader.optimisticRemove({ ...input, directory: input.directory || directory })
+    testDeps.optimisticConfirm = (input) => loader.optimisticConfirm({ ...input, directory: input.directory || directory })
     store.setState({
       snapshot: { "session-a": live },
       message: { "session-a": [echoMessage] },

@@ -28,3 +28,4 @@ export * from './websearch.ts';
 export * from './settings.ts';
 export * from './modelSelector.ts';
 export * from './turn-diff.ts';
+export * from './host-git.ts';

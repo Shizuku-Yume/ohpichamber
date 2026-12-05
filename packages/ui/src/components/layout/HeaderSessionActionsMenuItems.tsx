@@ -17,7 +17,8 @@ import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useGlobalSyncStore } from '@/sync/global-sync-store';
 import { isRestorableOnItsOwn } from '@/sync/session-restore-rule';
-import { useSessionUIStore } from '@/sync/session-ui-store';
+import { unarchiveSession } from '@/sync/session-archive';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 type HeaderSessionActionsMenuItemsProps = {
   sessionId: string;
@@ -47,9 +48,8 @@ export function HeaderSessionActionsMenuItems({
     return !entry || isRestorableOnItsOwn(entry, state.entityById);
   });
   const activeSessions = useGlobalSessionsStore((state) => state.activeSessions);
-  const unarchiveSession = useSessionUIStore((state) => state.unarchiveSession);
-  const availableWorktreesByProject = useSessionUIStore((state) => state.availableWorktreesByProject);
-  const worktreeMetadata = useSessionUIStore((state) => state.worktreeMetadata);
+  const availableWorktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
+  const worktreeMetadata = useSessionWorktreeStore((state) => state.worktreeMetadata);
   const sessionWorkEnabled = useUIStore((state) => state.sessionWorkEnabled);
   const pinnedInWork = useSessionDisplayStore((state) => state.pinnedInWork);
   const projects = useProjectsStore((state) => state.projects);
@@ -95,7 +95,7 @@ export function HeaderSessionActionsMenuItems({
         toggle: () => { void toggleSessionWork(session.sessionId, directory, workSessionsInWork, t); },
       } : pinBlocksWork ? 'blocked-by-pin' : null}
       projectId={placement.projectId}
-      currentWorktree={useSessionUIStore.getState().getWorktreeMetadata(session.sessionId) ?? null}
+      currentWorktree={useSessionWorktreeStore.getState().getWorktreeMetadata(session.sessionId) ?? null}
       descendants={[]}
       startWorktreeLoad={startWorktreeLoad}
       folders={placement.folderOwnerKey ? { ownerKey: placement.folderOwnerKey, projectId: placement.projectId } : null}

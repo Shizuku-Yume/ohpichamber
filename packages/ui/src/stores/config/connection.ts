@@ -9,6 +9,7 @@ import { fromDirectoryKey, resolveConfigDirectory, toDirectoryKey } from "./dire
 import { resolveProjectForSessionDirectory } from "@/lib/projectResolution";
 import { useProjectsStore } from "@/stores/useProjectsStore";
 import { useSessionUIStore } from "@/sync/session-ui-store";
+import { useSessionWorktreeStore } from "@/sync/session-worktree-store";
 import { resolveProjectDirectory } from "./worktreeProjects";
 import { getFallbackProjectDirectory } from "./projectDefaults";
 import { hydrateConfigCatalogFromCache } from "./catalogHydration";
@@ -175,7 +176,7 @@ export const createConfigConnection: ConfigSlice<"probeConnection" | "checkConne
 
                 // Catalog owners preserve their last valid workspace snapshot on failure.
                 const initialDirectory = hostFilesystem.getDirectory() ?? useDirectoryStore.getState().currentDirectory ?? fromDirectoryKey(get().activeDirectoryKey);
-                const resolvedProject = resolveProjectForSessionDirectory(useProjectsStore.getState().projects, useSessionUIStore.getState().availableWorktreesByProject, initialDirectory ?? null);
+                const resolvedProject = resolveProjectForSessionDirectory(useProjectsStore.getState().projects, useSessionWorktreeStore.getState().availableWorktreesByProject, initialDirectory ?? null);
                 const resolvedInitialDirectory = resolvedProject || resolveProjectDirectory(initialDirectory) ? resolveConfigDirectory(initialDirectory) : null;
                 const configDirectory = resolvedInitialDirectory ?? getFallbackProjectDirectory();
                 if (!configDirectory) {

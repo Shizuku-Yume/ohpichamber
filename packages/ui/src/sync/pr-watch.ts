@@ -1,3 +1,4 @@
+import type { HydrateStatus } from './extension-waits';
 import { create } from 'zustand';
 import { z } from 'zod';
 
@@ -29,11 +30,17 @@ export type PrWatchUpdatedEvent = z.infer<typeof prWatchUpdatedEventSchema>;
 
 type PrWatchState = {
   bySession: ReadonlyMap<string, readonly PrWatch[]>;
+  status: HydrateStatus;
 };
 
 const NONE: ReadonlyMap<string, readonly PrWatch[]> = new Map();
 
-export const usePrWatchStore = create<PrWatchState>(() => ({ bySession: NONE }));
+export const usePrWatchStore = create<PrWatchState>(() => ({ bySession: NONE, status: 'idle' }));
+
+export const setPrWatchStatus = (status: HydrateStatus): void => {
+  if (usePrWatchStore.getState().status === status) return;
+  usePrWatchStore.setState({ status });
+};
 
 const appliedRevisions = new Map<string, number>();
 let snapshotRevision = -1;
@@ -101,4 +108,5 @@ export const resetPrWatchesForRuntimeSwitch = (): void => {
   appliedRevisions.clear();
   snapshotRevision = -1;
   publish(new Map());
+  usePrWatchStore.setState({ status: 'idle' });
 };

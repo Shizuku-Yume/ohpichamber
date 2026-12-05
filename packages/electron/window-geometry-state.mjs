@@ -44,8 +44,7 @@ export const createWindowGeometryState = ({
       return;
     }
 
-    let timer;
-    timer = setTimeoutFn(() => {
+    const timer = setTimeoutFn(() => {
       void run(timer);
     }, delayMs);
     timers.set(key, timer);

@@ -1,7 +1,7 @@
 import type { Session } from '@ohpichamber/agent-contract';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { unarchiveSession } from './session-actions';
+import { unarchiveSession } from './session-archive';
 
 type ResumeDependencies = {
   runtimeKey: () => string;

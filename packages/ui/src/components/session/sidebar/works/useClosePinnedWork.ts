@@ -7,7 +7,7 @@ import { getSessionWork, isSessionInWork } from '@/lib/sessionWorkMetadata';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { setSessionWorkState } from '@/sync/session-actions';
+import { setSessionWorkState } from '@/sync/session-metadata-actions';
 import type { SidebarWorkRef } from './sidebarWorks';
 
 const attempted = new Set<string>();

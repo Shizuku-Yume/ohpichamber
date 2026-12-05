@@ -15,7 +15,7 @@ import {
   useSessionRetentionRunStore,
 } from '@/sync/session-retention';
 import { useUIStore } from '@/stores/useUIStore';
-import { useSessionPinnedStore } from '@/stores/useSessionPinnedStore';
+import { usePinnedSessionIds } from '@/stores/useSessionPinnedStore';
 
 const EMPTY_SESSIONS: Session[] = [];
 const ACTIVE_USE_WINDOW_MS = 10 * 60_000;
@@ -46,7 +46,7 @@ export const useSessionAutoCleanup = ({ autoRun = true, enabled = true }: Cleanu
   // The same rule the real pass uses, so the preview and the run agree.
   const workKeeps = inWorkKeepsSessions({ sessionWorkEnabled, sessionRetentionIncludeInWork: includeInWork });
   // Pin changes must refresh the Settings preview of what cleanup would take.
-  const pinnedIds = useSessionPinnedStore((state) => state.ids);
+  const pinnedIds = usePinnedSessionIds();
   const lastActivityAtRef = React.useRef(document.visibilityState === 'hidden' ? 0 : Date.now());
   const [activityTick, setActivityTick] = React.useState(0);
   const watchActivity = enabled && autoRun;

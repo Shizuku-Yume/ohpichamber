@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createUnregisteredScheduledWorktreeBridge, fillScheduledWorktreeBridge } from './worktree-bridge.js';
-import { deleteBranch, isGitRepository, removeWorktree } from '../git/service.js';
+import { deleteBranch } from '../git/branches.js';
+import { isGitRepository } from '../git/repository-probe.js';
+import { removeWorktree } from '../git/worktree-removal.js';
 import { createScheduledTasksRuntime } from './runtime.js';
 
 const dependencies = (overrides = {}) => ({

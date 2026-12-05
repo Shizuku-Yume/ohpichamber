@@ -70,7 +70,7 @@ const EditorStatus = ({ error, children }: { error?: boolean; children: React.Re
 );
 
 const hydrationRequirements = (operation: GitNetworkOperation | undefined): GitCheckoutHydrationRequirement[] => {
-  if (!operation || operation.target.operation !== 'checkout-hydration') return [];
+  if (!operation || operation.target.operation !== 'checkout-hydration' || !operation.target.requirements) return [];
   const entries = [...operation.target.requirements];
   const discovered = [
     ...(operation.hydration?.submodules ?? []).map((item) => ({ kind: 'submodule' as const, item })),
@@ -196,7 +196,7 @@ export const AuxiliaryBindingSettings: React.FC<SourceControlBindingSettingsProp
   const repositoryAuthor = useGitIdentity(directory);
   const latest = recovery.entry?.reads.at(-1)?.operation;
   const requirements = latest?.target.operation === 'checkout-hydration'
-    && latest.target.remote.name === parentRemote ? hydrationRequirements(latest) : [];
+    && latest.target.remote?.name === parentRemote ? hydrationRequirements(latest) : [];
   const selected = requirements.find((entry) => JSON.stringify([entry.kind, entry.path, entry.endpoint.fingerprint]) === selectedRequirement);
   const read = binding.read;
   const remote = read?.repository.remotes.find((entry) => entry.name === parentRemote);

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { withSourceControlFileLock } from '../source-control/file-lock.js';
-import { hasSourceControlErrorCode } from '../source-control/input-guards.js';
+import { hasNumericCode } from '../shared/guards.js';
 import { belongsToRepository, listRecordedWorktrees } from './integrate-checkouts.js';
 import { isInside, listIntegrateProjects, moveSessionsOut, onIntegrateSessionsReady, type IntegrateSessionsMove } from './integrate-sessions.js';
 import type { IntegrateCheckouts, IntegrateCheckout, IntegrateConflictFields } from './integrate-checkouts.js';
@@ -31,6 +31,7 @@ interface IntegrationDependencies {
   checkouts: IntegrateCheckouts;
   readDetails(checkout: string): Promise<IntegrateConflictDetails>;
   normalizePath<Value>(value: Value, fieldName: string): string;
+  mutationQueue: { withMutationQueue<Result>(directory: string, task: () => Promise<Result>): Promise<Result> };
 }
 
 const NO_DETAILS: IntegrateConflictDetails = { statusPorcelain: '', unmergedFiles: [], diff: '', currentPatchMeta: '', currentPatch: '' };
@@ -74,7 +75,7 @@ const toState = ({ path: tempWorktreePath, record }: IntegrateCheckout) => ({
   finish: record.finish,
 });
 
-export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts, readDetails, normalizePath }: IntegrationDependencies) => {
+export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts, readDetails, normalizePath, mutationQueue }: IntegrationDependencies) => {
   const missedReads = new Map<string, Set<string> | null>();
 
   const rememberOffline = (key: string, entries: IntegrateCheckout[]) => {
@@ -107,7 +108,7 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
     try {
       return await withSourceControlFileLock(lock, operation);
     } catch (error) {
-      if (hasSourceControlErrorCode(error) && error.code === 'SOURCE_CONTROL_LOCK_BUSY') return { kind: 'busy' as const };
+      if (hasNumericCode(error) && error.code === 'SOURCE_CONTROL_LOCK_BUSY') return { kind: 'busy' as const };
       throw error;
     }
   };
@@ -136,7 +137,7 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
     const targetSha = await publisher.readBranchTip(plan.repoRoot, plan.targetBranch);
     const tmpDir = await checkouts.create(plan.repoRoot, targetSha);
     try {
-      await publisher.fastForwardToUpstream(tmpDir, plan.targetBranch);
+      await publisher.fastForwardToUpstream(plan.repoRoot, tmpDir, plan.targetBranch);
       const pickBase = await publisher.readHead(tmpDir);
       if (stdoutText(await runGit(tmpDir, ['status', '--porcelain']))) {
         throw new Error('Target branch has local changes; abort integration and retry');
@@ -145,7 +146,7 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
       const remaining = [...plan.commits];
       while (remaining.length > 0) {
         const sha = remaining[0] ?? '';
-        const pick = await runGit(tmpDir, ['cherry-pick', sha]);
+        const pick = await mutationQueue.withMutationQueue(plan.repoRoot, () => runGit(tmpDir, ['cherry-pick', sha]));
         if (pick.success) {
           remaining.shift();
           continue;
@@ -238,13 +239,13 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
       },
     );
     const held = (error?: Error): IntegrateSessionsMove => {
-      if (hasSourceControlErrorCode(error) && error.code === DIRECTORY_UNREACHABLE) throw error;
+      if (hasNumericCode(error) && error.code === DIRECTORY_UNREACHABLE) throw error;
       console.warn(`Sessions are still in the temporary checkout ${tmpDir}:`, error?.message ?? 'they did not stop or move in time');
       return { moved: 0, remaining: 1, destination: null };
     };
     const left = await moveOut([tmpDir, record.repoRoot]).catch(held);
     if (left.remaining > 0) return toConflict(entry, 'sessionsHeld');
-    if (outcome === 'aborted') await runGit(tmpDir, ['cherry-pick', '--abort']);
+    if (outcome === 'aborted') await mutationQueue.withMutationQueue(record.repoRoot, () => runGit(tmpDir, ['cherry-pick', '--abort']));
     const removed = outcome === 'published' && !await isPublished(tmpDir, record.targetBranch)
       ? await checkouts.release(record.repoRoot, tmpDir)
       : await checkouts.remove(record.repoRoot, tmpDir);
@@ -349,6 +350,7 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
     const skippedCommits = [...record.skippedCommits];
     const readCherryPickHead = async () =>
       stdoutText(await runGit(tmpDir, ['rev-parse', '--verify', '--quiet', 'CHERRY_PICK_HEAD']));
+    const runPick = (args: string[]) => mutationQueue.withMutationQueue(repoRoot, () => runGit(tmpDir, args));
     const stop = async (remainingCommits: string[], message?: string) => {
       const fields: IntegrateConflictFields = {
         repoRoot, sourceBranch, targetBranch, targetSha, pickBase, commits, skippedCommits, remainingCommits, message,
@@ -362,7 +364,7 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
       return stop(remainingCommits, (await readUnmerged(tmpDir)).length > 0 ? message : stderrText(failed) || 'Cherry-pick failed');
     };
     const pickOrSkipEmpty = async (args: string[]) => {
-      const pick = await runGit(tmpDir, ['cherry-pick', ...args]);
+      const pick = await runPick(['cherry-pick', ...args]);
       const picking = pick.success ? '' : await readCherryPickHead();
       if (!picking) {
         return pick;
@@ -371,7 +373,7 @@ export const createIntegration = ({ runGit, runGitOrThrow, publisher, checkouts,
       if (!status.success || stdoutText(status)) {
         return pick;
       }
-      const skip = await runGit(tmpDir, ['cherry-pick', '--skip']);
+      const skip = await runPick(['cherry-pick', '--skip']);
       if (skip.success) {
         skippedCommits.push(picking);
       }

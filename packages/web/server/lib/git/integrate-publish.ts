@@ -4,19 +4,20 @@ interface IntegratePublisherDependencies {
   runGit(cwd: string, args: string[]): Promise<GitCommandResult>;
   listWorktrees(repoRoot: string): Promise<WorktreeEntry[]>;
   pathExists(target: string): Promise<boolean>;
+  withMutationQueue<Result>(directory: string, task: () => Promise<Result>): Promise<Result>;
 }
 
 export interface IntegratePublisher {
   readHead(tmpDir: string): Promise<string>;
   readBranchTip(repoRoot: string, targetBranch: string): Promise<string>;
   findBranchCheckout(repoRoot: string, targetBranch: string): Promise<string | null>;
-  fastForwardToUpstream(tmpDir: string, targetBranch: string): Promise<void>;
+  fastForwardToUpstream(repoRoot: string, tmpDir: string, targetBranch: string): Promise<void>;
   publish(input: { repoRoot: string; targetBranch: string; targetSha: string; tmpDir: string; result: string }): Promise<void>;
 }
 
 const errorText = (result: GitCommandResult) => (result.stderr || result.message || '').trim();
 
-export const createIntegratePublisher = ({ runGit, listWorktrees, pathExists }: IntegratePublisherDependencies): IntegratePublisher => {
+export const createIntegratePublisher = ({ runGit, listWorktrees, pathExists, withMutationQueue }: IntegratePublisherDependencies): IntegratePublisher => {
   const runOrThrow = async (cwd: string, args: string[], failure: string) => {
     const result = await runGit(cwd, args);
     if (!result.success) {
@@ -54,38 +55,40 @@ export const createIntegratePublisher = ({ runGit, listWorktrees, pathExists }: 
     return holder;
   };
 
-  const fastForwardToUpstream = async (tmpDir: string, targetBranch: string) => {
-    const upstream = await runGit(tmpDir, ['rev-parse', '--verify', '--quiet', `${targetBranch}@{upstream}`]);
-    if (!upstream.success) {
-      return;
-    }
-    const ff = await runGit(tmpDir, ['merge', '--ff-only', upstream.stdout.trim()]);
-    if (!ff.success) {
-      throw new Error(errorText(ff) || 'Fast-forward failed');
-    }
-  };
+  const fastForwardToUpstream = async (repoRoot: string, tmpDir: string, targetBranch: string) =>
+    withMutationQueue(repoRoot, async () => {
+      const upstream = await runGit(tmpDir, ['rev-parse', '--verify', '--quiet', `${targetBranch}@{upstream}`]);
+      if (!upstream.success) {
+        return;
+      }
+      const ff = await runGit(tmpDir, ['merge', '--ff-only', upstream.stdout.trim()]);
+      if (!ff.success) {
+        throw new Error(errorText(ff) || 'Fast-forward failed');
+      }
+    });
 
-  const publish = async ({ repoRoot, targetBranch, targetSha, tmpDir, result }: { repoRoot: string; targetBranch: string; targetSha: string; tmpDir: string; result: string }) => {
-    if (await readBranchTip(repoRoot, targetBranch) !== targetSha) {
-      throw new Error(`Branch ${targetBranch} moved while its commits were being integrated, so nothing was published. The integrated commits are in ${tmpDir}. Abort and start again.`);
-    }
-    const holder = await findBranchCheckout(repoRoot, targetBranch);
-    const before = holder ? await runGit(holder, ['status', '--porcelain']) : null;
-    const published = holder
-      ? await runGit(holder, ['merge', '--ff-only', '--no-squash', '--no-autostash', '--no-overwrite-ignore', result])
-      : await runGit(tmpDir, ['fetch', '--no-tags', '--no-prune', '.', `${result}:refs/heads/${targetBranch}`]);
-    if (await readBranchTip(repoRoot, targetBranch) === result) {
-      return;
-    }
-    const reason = errorText(published);
-    if (!holder) {
-      throw new Error(`Could not update ${targetBranch}. ${reason}`);
-    }
-    const after = await runGit(holder, ['status', '--porcelain']);
-    throw new Error(after.stdout === before?.stdout
-      ? `Could not update ${targetBranch} in its checkout at ${holder}. Nothing there was changed. ${reason}`
-      : `Updating ${targetBranch} stopped partway: files in its checkout at ${holder} changed but the branch did not move. Try again to finish. ${reason}`);
-  };
+  const publish = async ({ repoRoot, targetBranch, targetSha, tmpDir, result }: { repoRoot: string; targetBranch: string; targetSha: string; tmpDir: string; result: string }) =>
+    withMutationQueue(repoRoot, async () => {
+      if (await readBranchTip(repoRoot, targetBranch) !== targetSha) {
+        throw new Error(`Branch ${targetBranch} moved while its commits were being integrated, so nothing was published. The integrated commits are in ${tmpDir}. Abort and start again.`);
+      }
+      const holder = await findBranchCheckout(repoRoot, targetBranch);
+      const before = holder ? await runGit(holder, ['status', '--porcelain']) : null;
+      const published = holder
+        ? await runGit(holder, ['merge', '--ff-only', '--no-squash', '--no-autostash', '--no-overwrite-ignore', result])
+        : await runGit(tmpDir, ['fetch', '--no-tags', '--no-prune', '.', `${result}:refs/heads/${targetBranch}`]);
+      if (await readBranchTip(repoRoot, targetBranch) === result) {
+        return;
+      }
+      const reason = errorText(published);
+      if (!holder) {
+        throw new Error(`Could not update ${targetBranch}. ${reason}`);
+      }
+      const after = await runGit(holder, ['status', '--porcelain']);
+      throw new Error(after.stdout === before?.stdout
+        ? `Could not update ${targetBranch} in its checkout at ${holder}. Nothing there was changed. ${reason}`
+        : `Updating ${targetBranch} stopped partway: files in its checkout at ${holder} changed but the branch did not move. Try again to finish. ${reason}`);
+    });
 
   return { readHead, readBranchTip, findBranchCheckout, fastForwardToUpstream, publish };
 };

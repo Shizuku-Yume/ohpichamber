@@ -11,7 +11,9 @@ This package owns the browser build, Vite plugins, development launchers and web
   unconverted `.js` modules (outside `JAVASCRIPT_ENTRIES` in
   `scripts/check-server-types.mjs`) are rejected.
 - `lint:server` enforces TypeScript, anti-slop, and OhPiChamber rules on all
-  server/CLI `.ts` modules via `check-server-types.mjs --lint`.
+  server/CLI `.ts` modules via `check-server-types.mjs --lint`. The package
+  `lint` script also runs oxlint over `server/`, `bin/` and `scripts/`, covering
+  the `.js` entries and test files.
 - `build:server` emits JavaScript, declarations and inline-source maps into
   `build/{server,bin}`. The UI build owns `dist` and cannot erase server output.
   `build` and `prepack` run the server build; development and tests read sources.

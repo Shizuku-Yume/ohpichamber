@@ -1,7 +1,5 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { AgentServiceReadySchema, ApprovalReplySchema, CounterSchema, EntityIdSchema, HistoryPageRequestSchema, JsonObjectSchema, ProblemDetailsSchema, PromptReceiptResultSchema, PromptRequestSchema, QuestionReplySchema, SessionBranchRequestSchema, SessionCacheWarmingUpdateRequestSchema, SessionTitleRequestSchema, MCPConfigureRequestSchema, MCPApplyRequestSchema, MCPReconnectRequestSchema, MCPOAuthRequestSchema, SkillsApplyRequestSchema, SkillExpandRequestSchema, SessionControlRequestSchema, SessionControlAckSchema, TurnDiffSchema, type TurnDiff } from '@ohpichamber/agent-contract';
@@ -24,8 +22,7 @@ import type {
   SessionRecapListResponse, SubagentListResponse, SubagentTranscriptResponse, SubagentTreeCostResponse,
   SessionToolsCatalog,
 } from '@ohpichamber/agent-contract';
-import { HostStreamingPromptRequestSchema, WorkerBootstrapSchema, WorkerOperationSchema } from '../protocol.ts';
-import type { WorkerBootstrap, WorkerInfo } from '../protocol.ts';
+import { HostStreamingPromptRequestSchema, WorkerBootstrapSchema, WorkerOperationSchema, type WorkerBootstrap, type WorkerInfo } from '../protocol.ts';
 import { ProjectionError } from '../projection/journal.ts';
 import { RequestError, readBody, identity } from './service-http.ts';
 import { SessionRegistry, type NativeEntryResult, type SessionForkResult, type SessionList } from '../sessions/registry.ts';
@@ -33,6 +30,8 @@ import type { ApprovalPolicyCommit, ApprovalPolicyLoad } from '../interaction/ma
 import { SessionReferenceError } from '../sessions/references.ts';
 import { sessionSurfaceRoute } from '../sessions/routes.ts';
 import { WorkerOperationError, WorkerRegistry, type RegisteredWorkerInfo, type WorkerDiagnostic, type WorkerCapacityPolicy, type WorktreeLeaseAcquireResult } from './workers.ts';
+import { watchCallerStop } from './stop-escalation.ts';
+import { probeWorkerReadiness } from './readiness-probe.ts';
 import { deliverSessionStream } from './event-stream.ts';
 import { CatalogCoordinator, CatalogCoordinatorError, type CatalogAdmission, type CatalogBootstrap } from './catalog.ts';
 import { WorkspaceCatalogs } from './workspaces.ts';
@@ -171,7 +170,7 @@ export class AgentService {
         onSubagent: (...args) => {
           void this.sessions.onSubagent(...args).catch(error => {
             this.options.onDiagnostic?.({ level: 'error', rootSessionId: args[0], workerGeneration: args[1], message: `Subagent lifecycle update failed; stopping the worker (${typeof error} ${error instanceof Error ? `${error.name}::${error.message}::${String(error.stack).slice(0, 300)}` : JSON.stringify(error)?.slice(0, 300) ?? String(error)})` });
-            void this.workers.stop(args[0]).catch(() => { });
+            watchCallerStop(this.workers.stop(args[0]), this.options.onDiagnostic, args[0], args[1], 'a subagent lifecycle failure');
           });
         },
       },
@@ -210,9 +209,7 @@ export class AgentService {
     this.sessions = new SessionRegistry(
       options.stateDirectory,
       this.workers,
-      options.approvalPolicyCommit,
-      options.approvalPolicyLoad,
-      options.permissionAuthority,
+      options.approvalPolicyCommit, options.approvalPolicyLoad, options.permissionAuthority,
       sessionIds => this.sessionWarming.clear(sessionIds),
       // A completed /btw branch rekeys the session inside its worker. The
       // catalog and warming owners live outside the registry, so they follow
@@ -221,6 +218,7 @@ export class AgentService {
         this.catalog.rekey(previousSessionId, sessionId);
         await this.sessionWarming.rekey(previousSessionId, sessionId);
       },
+      options.onDiagnostic,
     );
     this.webSearch = new WebSearchCoordinator(this.workspaceCatalogs, this.workers);
     this.workspaceRoutes = new WorkspaceRoutes(this.workspaceCatalogs, this.workers, this.catalog,
@@ -281,7 +279,7 @@ export class AgentService {
           const code = error instanceof WorkerOperationError || error instanceof CatalogCoordinatorError ? error.code : 'SERVICE_UNAVAILABLE';
           this.sessions.registrationFailed(bootstrap.rootSessionId, generation, cause);
           this.options.onDiagnostic?.({ level: 'error', rootSessionId: bootstrap.rootSessionId, workerGeneration: generation, message: `Catalog registration failed (${code}): ${cause}` });
-          await this.workers.stopGeneration(bootstrap.rootSessionId, generation).catch(() => { });
+          watchCallerStop(this.workers.stopGeneration(bootstrap.rootSessionId, generation), this.options.onDiagnostic, bootstrap.rootSessionId, generation, 'a catalog registration failure');
         });
         return result;
       } catch (error) {
@@ -382,27 +380,10 @@ export class AgentService {
     });
     const address = ListeningAddressSchema.parse(server.address());
     process.stdout.write(`${JSON.stringify({ type: 'agent-service.listening', port: address.port })}\n`);
-    let profile: string | undefined;
     try {
-      profile = await mkdtemp(join(tmpdir(), 'ohpichamber-agent-ready-'));
-      const cwd = join(profile, 'workspace');
-      const agentDirectory = join(profile, 'agent');
-      const sessionsDirectory = join(profile, 'sessions');
-      await Promise.all([cwd, agentDirectory, sessionsDirectory].map(path => mkdir(path, { mode: 0o700 })));
-      const rootSessionId = randomUUID();
-      await this.workers.start({
-        rootSessionId, projectId: randomUUID(), workspaceId: randomUUID(), cwd, agentDirectory, sessionsDirectory,
-        env: { HOME: profile, XDG_CONFIG_HOME: join(profile, 'config'), XDG_DATA_HOME: join(profile, 'data') },
-      });
-      if (!await this.workers.stop(rootSessionId, { cooperativeGraceMs: process.platform === 'win32' ? 1_000 : 0 })) throw new Error('SDK readiness disposal failed');
+      await probeWorkerReadiness(this.workers);
       if (!this.closing) this.ready = true;
     } catch (error) { await this.stop(); throw error; }
-    finally {
-      // The probe writes HOME-scoped caches (.bun/install) the readiness rm
-      // must tolerate asynchronously, so removal cannot throw startup or
-      // shutdown off its path even when a lingering process still holds files.
-      if (profile) await rm(profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
-    }
   }
   async stop(): Promise<void> {
     if (this.stopping) return this.stopping;

@@ -1,3 +1,4 @@
+import type { QueuedContextPart } from '@/stores/messageQueueHydration';
 import type { FileResourceExpandResult } from '@ohpichamber/agent-contract';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import type { useI18n } from '@/lib/i18n';
@@ -17,7 +18,7 @@ import type { useComposerDraftText } from './useComposerDraftText';
 import type { useComposerAttachmentWork } from './useComposerAttachmentWork';
 import type { useComposerLargePasteState } from './useComposerLargePasteState';
 import type { ComposerSendHandlers } from './composerSendHandlers';
-import type { QueuedContextPart, QueuedMessage } from '@/stores/messageQueueStore';
+import type { QueuedMessage } from '@/stores/messageQueueStore';
 import type { SyntheticContextPart } from '@/sync/input-store';
 import type { ComposerReference } from '../../composer/composerReferences';
 import type { SessionReference } from '../../composer/sessionReferences';
@@ -29,7 +30,8 @@ import { selectBuiltinCommandsForDirectory } from '@/stores/useCommandsStore';
 import { useCommandsStore } from '@/stores/useCommandsStore';
 import { selectAvailableSkillsForDirectory } from '@/stores/useSkillsStore';
 import { useSkillsStore } from '@/stores/useSkillsStore';
-import { expandCanonicalSkills, useSessionUIStore } from '@/sync/session-ui-store';
+import { expandCanonicalSkills } from '@/sync/session-send-path';
+import { submitSessionMessage } from '@/sync/draft-submit';
 import { expandWorkspaceSkillNames } from '@/api/fileResourceExpansion';
 import { expandNativeFileResource } from '@/api/fileResourceExpansion';
 import { ROOT_SELECTION_AGENT } from '@/sync/selection-store';
@@ -504,7 +506,7 @@ export function useComposerQueueActions({
             });
             const delivery = sessionPhase !== 'idle' ? 'steer' as const : undefined;
             try {
-                await useSessionUIStore.getState().sendMessage(
+                await submitSessionMessage(
                     message.text,
                     sendConfig.providerID,
                     sendConfig.modelID,

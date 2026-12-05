@@ -10,7 +10,10 @@ import { createProjectDirectoryRuntime } from '../projects/project-directory-run
 import { createHostSessionState } from '../host/session-state.js';
 import { history as historyFixture, runtimeSession, snapshot as snapshotFixture } from '../event-stream/canonical-test-fixtures.js';
 import { createSessionMetadataStore, mergeMetadataPatch } from './session-metadata-store.js';
-import * as routes from './routes.js';
+import * as routeRegistrations from './routes.js';
+import * as canonicalSessionService from './canonical-session-service.js';
+
+const routes = { ...routeRegistrations, ...canonicalSessionService };
 import { createSessionWorktreeMover } from './worktree-move.js';
 
 
@@ -294,7 +297,7 @@ describe('canonical session route contracts', () => {
       });
       const service = {
         getState: () => ({ phase: 'ready' }),
-        request: async (pathname, init = {}) => {
+        request: async (pathname) => {
           calls.push(pathname);
           if (pathname.endsWith('/reopen')) return Response.json(runtime('ses_admitted'));
           if (pathname.endsWith('/runs')) return Response.json({ type: `urn:ohpichamber:problem:${problem.code}`, title: 'Refused', ...problem, retryable: problem.status >= 500 }, { status: problem.status });
@@ -398,7 +401,6 @@ describe('canonical session route contracts', () => {
 
 
   it('re-admits the workspace through the scope owner even for a root confirmed live', async () => {
-    const admissions = [];
     const scopeResolvers = { host: 0, admitting: 0 };
     const runtime = id => ({
       sessionId: id, rootSessionId: id, projectId: 'proj_1', workspaceId: 'ws_1', displayPath: 'app',
@@ -526,7 +528,6 @@ describe('canonical session route contracts', () => {
     db.prepare('INSERT INTO host_session_admissions (admission_id, workspace_id, operation, root_session_id) VALUES (?, ?, ?, ?)')
       .run(crypto.randomUUID(), 'ws_1', 'reopen', orphanId);
     db.close();
-    let workerLive = false;
     const runtime = id => ({
       sessionId: id, rootSessionId: id, projectId: 'proj_1', workspaceId: 'ws_1', displayPath: 'app',
       createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
@@ -535,7 +536,7 @@ describe('canonical session route contracts', () => {
       getState: () => ({ phase: 'ready' }),
       request: async (pathname, init = {}) => {
         const id = decodeURIComponent(pathname.split('/').at(-2));
-        if (pathname.endsWith('/reopen')) { workerLive = true; return Response.json(runtime(id)); }
+        if (pathname.endsWith('/reopen')) return Response.json(runtime(id));
         if (pathname.endsWith('/runs')) {
           const body = JSON.parse(init.body);
           return Response.json({ run: { runId: body.runId, sessionId: id, status: 'running', origin: 'host', createdAt: 1 } });
@@ -751,7 +752,7 @@ describe('canonical session route contracts', () => {
     });
 
     it('appends to the links already on the record and announces the merged metadata', async () => {
-      const { app, sessionMetadataStore } = createApp({ routes });
+      const { sessionMetadataStore } = createApp({ routes });
       const broadcastGlobalUiEvent = vi.fn();
       // Rebuild with the broadcast spy so the fallback writer announces.
       const built = createApp({ routes, sessionMetadataStore, broadcastGlobalUiEvent });
@@ -799,7 +800,7 @@ describe('canonical session route contracts', () => {
     });
 
     it('applies a batch in one write', async () => {
-      const { app, sessionMetadataStore } = createApp({ routes });
+      const { sessionMetadataStore } = createApp({ routes });
       const broadcastGlobalUiEvent = vi.fn();
       const built = createApp({ routes, sessionMetadataStore, broadcastGlobalUiEvent });
       const second = { id: 'acme/app#8', number: 8, title: 'Second', url: 'https://github.com/acme/app/issues/8', kind: 'issue', linkedAt: 9 };
@@ -814,7 +815,7 @@ describe('canonical session route contracts', () => {
     });
 
     it('rejects an invalid entry with 400 and writes nothing', async () => {
-      const { app, sessionMetadataStore } = createApp({ routes });
+      const { sessionMetadataStore } = createApp({ routes });
       const broadcastGlobalUiEvent = vi.fn();
       const built = createApp({ routes, sessionMetadataStore, broadcastGlobalUiEvent });
       sessionMetadataStore.entries.set('ses_admitted', { ohpichamber: { linked_issues: [agentEntry] } });
@@ -838,7 +839,7 @@ describe('canonical session route contracts', () => {
     });
 
     it('writes nothing when the operation changes no entry', async () => {
-      const { app, sessionMetadataStore } = createApp({ routes });
+      const { sessionMetadataStore } = createApp({ routes });
       const broadcastGlobalUiEvent = vi.fn();
       const built = createApp({ routes, sessionMetadataStore, broadcastGlobalUiEvent });
       await request(built.app)
@@ -1030,7 +1031,7 @@ describe('canonical session route contracts', () => {
       registerCanonicalSessionRoutes(router, sessionService);
       app.use('/api/agent/v1/sessions', router);
 
-      const createRes = await request(app)
+      await request(app)
         .post('/api/agent/v1/sessions')
         .send({
           projectId: 'proj_1',
@@ -1188,7 +1189,7 @@ describe('canonical session route contracts', () => {
     const calls = [];
     try {
       await state.initialize();
-      const { createOhPiChamberSessionService } = await import('./routes.js');
+      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
       const correlationId = 'c9a3e264-9721-4f9e-a81d-8f2e604f3219';
       const accepted = {
         status: 'accepted',
@@ -1292,7 +1293,6 @@ describe('canonical session route contracts', () => {
     const correlationId = 'c9a3e264-9721-4f9e-a81d-8f2e604f3219';
     for (const [operation, route] of [['send', 'runs'], ['steer', 'steer'], ['followUp', 'follow-up']]) {
       const dispatched = [];
-      const live = operation !== 'send';
       const runtime = id => ({
         sessionId: id, rootSessionId: id, projectId: 'proj_1', workspaceId: 'ws_1', displayPath: 'app',
         createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
@@ -1349,7 +1349,7 @@ describe('canonical session route contracts', () => {
 
 describe('canonical session list persistence', () => {
   const createService = async (state, sessions) => {
-    const { createOhPiChamberSessionService } = await import('./routes.js');
+    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
     const directory = path.dirname(state.databasePath);
     const workspace = await state.agentScopeStore.ensureWorkspace({ hostProjectId: 'project', projectId: 'project', workspaceId: 'workspace', projectDirectory: directory, workspaceDirectory: directory, agentDirectory: directory, name: 'Project' });
     return createOhPiChamberSessionService({
@@ -1375,7 +1375,7 @@ describe('canonical session list persistence', () => {
     const calls = [];
     try {
       await state.initialize();
-      const { createOhPiChamberSessionService } = await import('./routes.js');
+      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
       const service = createOhPiChamberSessionService({
         service: {
           getState: () => ({ phase: 'ready' }),
@@ -1411,7 +1411,7 @@ describe('canonical session list persistence', () => {
     const calls = [];
     try {
       await state.initialize();
-      const { createOhPiChamberSessionService } = await import('./routes.js');
+      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
       const service = createOhPiChamberSessionService({
         service: {
           getState: () => ({ phase: 'ready' }),
@@ -1498,7 +1498,7 @@ describe('canonical session list persistence', () => {
       });
       await state.archiveStore.archive(['ses_archived'], 1700);
       await state.sessionMetadataStore.setSessionMetadata('ses_archived', { notes: 'Archived worktree task' });
-      const binding = await state.agentScopeStore.createWorktreeArchive({
+      await state.agentScopeStore.createWorktreeArchive({
         hostProjectId: 'project', archiveId: 'arc_1', archiveRef: 'refs/ohpichamber/archive/arc_1',
         snapshotCommit: 'a'.repeat(40), anchorWorkspaceId: anchor.workspaceId, claimId: 'claim_1',
         claimGeneration: 'gen_1', branchName: 'feature', branchOid: null,
@@ -1507,7 +1507,7 @@ describe('canonical session list persistence', () => {
       await state.agentScopeStore.setWorktreeArchivePhase({ hostProjectId: 'project', archiveId: 'arc_1' }, 'claim_1', 2, 'removal_pending');
       await state.agentScopeStore.finishWorktreeArchive({ hostProjectId: 'project', archiveId: 'arc_1' }, 'claim_1');
 
-      const { createOhPiChamberSessionService } = await import('./routes.js');
+      const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
       const service = createOhPiChamberSessionService({
         service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({ items: [], errors: [] }) },
         agentScopeStore: state.agentScopeStore,
@@ -1557,7 +1557,7 @@ describe('worktree archive/delete session-event publication', () => {
     });
     const archivedEvents = [];
     const deletedEvents = [];
-    const { createOhPiChamberSessionService } = await import('./routes.js');
+    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
     const service = createOhPiChamberSessionService({
       service: {
         getState: () => ({ phase: 'ready' }),
@@ -1719,7 +1719,8 @@ describe('POST /api/agent/v1/sessions/:sessionId/move-to-worktree', () => {
   const scope = () => ({ ...validScope('ses_1'), cwd: testWorkspaceDirectory, agentDirectory: testAgentDirectory });
   const buildApp = async (overrides = {}) => {
     const express = (await import('express')).default;
-    const { createOhPiChamberSessionService, registerCanonicalSessionRoutes } = await import('./routes.js');
+    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
+    const { registerCanonicalSessionRoutes } = await import('./routes.js');
     const service = createOhPiChamberSessionService({
       service: { getState: () => ({ phase: 'ready' }), request: async () => Response.json({}) },
       resolveWorkspaceScope: async () => null,
@@ -1792,7 +1793,7 @@ describe('POST /api/agent/v1/sessions/:sessionId/move-to-worktree', () => {
 describe('session.moveToWorktree', () => {
   const scope = (sessionId, overrides = {}) => ({ ...validScope(sessionId), ...overrides });
   const createMoveService = async (overrides = {}) => {
-    const { createOhPiChamberSessionService } = await import('./routes.js');
+    const { createOhPiChamberSessionService } = await import('./canonical-session-service.js');
     const calls = [];
     const scopes = new Map();
     const service = createOhPiChamberSessionService({
@@ -1927,7 +1928,6 @@ describe('session.moveToWorktree', () => {
 describe('speculative session preparation', () => {
   let prepDataDir;
   let prepState;
-  let prepWorkspace;
 
   beforeAll(async () => {
     prepDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'routes-prep-'));
@@ -1936,7 +1936,7 @@ describe('speculative session preparation', () => {
     const appDir = path.join(prepDataDir, 'app');
     const agentDir = path.join(appDir, '.agents');
     fs.mkdirSync(agentDir, { recursive: true });
-    prepWorkspace = await prepState.agentScopeStore.ensureWorkspace({
+    await prepState.agentScopeStore.ensureWorkspace({
       hostProjectId: 'proj_prep',
       projectId: 'proj_prep',
       workspaceId: 'ws_prep',

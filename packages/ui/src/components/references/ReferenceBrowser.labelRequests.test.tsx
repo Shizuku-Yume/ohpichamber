@@ -65,7 +65,7 @@ beforeEach(() => {
   const realFetch = globalThis.fetch;
   globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost');
-    if (url.pathname === '/api/git/status') return Response.json({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true });
+    if (url.pathname === '/api/git/status') return Response.json({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, unborn: false, aheadBase: null });
     if (url.pathname === '/api/git/projects') {
       const request: { directories: string[] } = JSON.parse(String(init?.body));
       return Response.json({ projects: request.directories.map((directory) => ({ directory, isGitRepository: true })) });

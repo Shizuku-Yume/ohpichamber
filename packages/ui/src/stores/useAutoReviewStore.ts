@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { z } from 'zod';
+import { readHostError } from '@/lib/hostProblem';
 import { runtimeFetch, type RuntimeFetchOptions } from '@/lib/runtime-fetch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
@@ -21,7 +22,6 @@ export type AutoReviewRun = z.infer<typeof runSchema>;
 
 const snapshotSchema = z.object({ revision: z.number(), runs: z.array(runSchema) });
 const mutationSchema = z.object({ revision: z.number(), run: runSchema.nullable() });
-const errorBodySchema = z.object({ error: z.string() });
 
 export const autoReviewUpdatedEventSchema = z.object({
   type: z.literal('ohpichamber:auto-review.updated'),
@@ -50,10 +50,10 @@ type AutoReviewStartInput = {
 
 const requestJson = async <T,>(schema: z.ZodType<T>, path: string, init?: RuntimeFetchOptions): Promise<T> => {
   const response = await runtimeFetch(path, init);
-  const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(errorBodySchema.safeParse(body).data?.error ?? `Auto-review request failed (${response.status})`);
+    throw await readHostError(response);
   }
+  const body: unknown = await response.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) throw new Error('Invalid auto-review response');
   return parsed.data;
@@ -63,9 +63,12 @@ const runPath = (originalSessionID: string) => `/api/auto-review/runs/${encodeUR
 
 const appliedRevisions = new Map<string, number>();
 let snapshotRevision = -1;
+let hydrateInFlight: Promise<void> | null = null;
+let hydrateGeneration = 0;
 
 interface AutoReviewState {
   runs: Record<string, AutoReviewRun>;
+  status: 'idle' | 'loading' | 'ready' | 'error';
   hydrate: () => Promise<void>;
   applyUpdate: (update: AutoReviewUpdatedEvent['properties'], expectedRuntimeKey: string) => void;
   startRun: (input: AutoReviewStartInput) => Promise<void>;
@@ -118,8 +121,31 @@ export const useAutoReviewStore = create<AutoReviewState>()((set, get) => {
 
   return {
     runs: {},
+    status: 'idle',
 
-    hydrate: () => readSnapshot(),
+    hydrate: () => {
+      if (hydrateInFlight) return hydrateInFlight;
+      const runtimeKey = getRuntimeKey();
+      const generation = hydrateGeneration;
+      const current = () => runtimeKey === getRuntimeKey() && generation === hydrateGeneration;
+      set({ status: 'loading' });
+      const pending = (async () => {
+        try {
+          await readSnapshot();
+          if (current()) set({ status: 'ready' });
+        } catch (error) {
+          if (current()) set({ status: 'error' });
+          throw error;
+        }
+      })();
+      hydrateInFlight = pending;
+      const clear = () => {
+        if (hydrateInFlight === pending) hydrateInFlight = null;
+      };
+      pending.then(clear, clear);
+      return pending;
+    },
+
     applyUpdate: (update, expectedRuntimeKey) => {
       if (expectedRuntimeKey !== getRuntimeKey()) return;
       applyRun(update.revision, update.originalSessionID, update.run);
@@ -161,7 +187,9 @@ export const useAutoReviewStore = create<AutoReviewState>()((set, get) => {
     resetForRuntimeSwitch: () => {
       appliedRevisions.clear();
       snapshotRevision = -1;
-      set({ runs: {} });
+      hydrateGeneration += 1;
+      hydrateInFlight = null;
+      set({ runs: {}, status: 'idle' });
     },
   };
 });

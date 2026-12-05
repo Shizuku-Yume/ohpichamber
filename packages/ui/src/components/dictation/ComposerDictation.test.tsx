@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
+import { resetUIStore } from '@/stores/test-support/uiStore';
 import type { UseDictationOptions, DictationStatus } from '@/hooks/useDictation';
 
 const settings = { dictationEnabled: true, dictationAutoSend: true };
@@ -15,7 +17,7 @@ mock.module('@/hooks/useDictation', () => ({
         const [status, setStatus] = React.useState<DictationStatus>('idle');
         return {
             status, partialTranscript: '', duration: 0, error: null, errorReason: null,
-            subscribeLevel: () => () => {},
+            subscribeLevel: () => () => { },
             startDictation: async () => { starts.push(id); setStatus('recording'); },
             confirmDictation: async () => {
                 setStatus('uploading');
@@ -25,16 +27,15 @@ mock.module('@/hooks/useDictation', () => ({
             cancelDictation: async () => { setStatus('idle'); },
             retryFailedDictation: async () => null,
             acceptPartialTranscript: () => null,
-            discardFailedDictation: () => {},
+            discardFailedDictation: () => { },
         };
     },
 }));
 mock.module('@/stores/useConfigStore', () => ({ useConfigStore: (select: (state: typeof settings) => unknown) => select(settings) }));
-mock.module('@/stores/useUIStore', () => ({ useUIStore: (select: (state: { shortcutOverrides: object }) => unknown) => select({ shortcutOverrides: {} }) }));
 mock.module('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }), isRightToLeft: () => false }));
 mock.module('@/contexts/useThemeSystem', () => ({ useThemeSystem: () => ({ currentTheme: { colors: { surface: {}, status: {} } } }) }));
 mock.module('@/lib/utils', () => ({ cn: (...values: unknown[]) => values.filter(Boolean).join(' ') }));
-mock.module('@/lib/runtime-fetch', () => ({ runtimeFetch: async () => Response.json({}) }));
+installFakeRuntimeFetch(async () => Response.json({}));
 mock.module('@/lib/dictation/use-dictation-audio-source', () => ({ isDictationCaptureSupported: () => true }));
 mock.module('@/hooks/useDurationTicker', () => ({ useWaitingBlink: () => '' }));
 mock.module('@/components/dictation/DictationWaveform', () => ({ DictationWaveform: () => null }));
@@ -65,6 +66,9 @@ const Composer = ({ session }: { session: string }) => (
 );
 
 beforeEach(async () => {
+    resetFakeRuntimeFetch();
+    resetUIStore();
+    installFakeRuntimeFetch(async () => Response.json({}));
     dom = new Window();
     Object.assign(globalThis, {
         window: dom, document: dom.document, IS_REACT_ACT_ENVIRONMENT: true,

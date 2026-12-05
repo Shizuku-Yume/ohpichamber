@@ -3,6 +3,10 @@ import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import type { GitComparisonSource } from './useGitComparison';
 
+const hostProblem = (status: number, code: string, detail: string): Response => Response.json({
+  type: `urn:ohpichamber:problem:${code}`, title: 'Host request failed', status, detail, code, retryable: status >= 500,
+}, { status });
+
 test.each(['github', 'ext-source-control-provider'])('comparison reads preserve scope, report failures, retry, and stop while hidden: %s', async (provider) => {
   const PR_CONTEXT = {
     provider, instance: 'https://forge.example', accountId: 'account-7', repositoryId: 'repo-1',
@@ -81,7 +85,7 @@ test.each(['github', 'ext-source-control-provider'])('comparison reads preserve 
     revision = '2';
     await render();
     expect(current().files?.map((file) => file.path)).toEqual(['a.ts']);
-    await finish(2, Response.json({ error: 'snapshot failed' }, { status: 500 }));
+    await finish(2, hostProblem(500, 'OPERATION_FAILED', 'snapshot failed'));
     expect(current().files).toBeNull();
     expect(current().error).toBe('snapshot failed');
     let retry: Promise<void> | undefined;
@@ -159,7 +163,7 @@ test.each(['github', 'ext-source-control-provider'])('comparison reads preserve 
     expect((await current().fetchDiff('pr.ts')).diff).toContain('+updated');
 
     await act(async () => { retry = current().refresh(); });
-    await finish(11, Response.json({ error: 'GitHub unavailable' }, { status: 503 }));
+    await finish(11, hostProblem(503, 'OPERATION_FAILED', 'GitHub unavailable'));
     await retry;
     expect(current().files).toBeNull();
     expect(current().error).toBe('GitHub unavailable');

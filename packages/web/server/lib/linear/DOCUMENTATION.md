@@ -24,11 +24,11 @@ Implementation files are `.ts` (relative imports retain `.js` specifiers):
 
 ## Public routes
 
-Shared UI uses `/api/tracker/linear/*` (`../trackers/DOCUMENTATION.md`). The legacy routes below share the same backing functions; `POST /api/linear/auth/start`, `PUT /api/linear/mapping`, `POST /api/linear/issues/update`, and `POST /api/linear/session-status` use a `16kb` JSON parser. List/get/states/update/mapping/session-status return `200 { connected: false }` when disconnected.
+Shared UI uses `/api/tracker/linear/*` (`../trackers/DOCUMENTATION.md`). The legacy routes below share the same backing functions; `POST /api/linear/auth/start`, `PUT /api/linear/mapping`, `POST /api/linear/issues/update`, and `POST /api/linear/session-status` use a `16kb` JSON parser. List/get/states/update/mapping/session-status return `200 { connected: false }` when disconnected. Error responses use the shared Host problem shape (`application/problem+json` from `../shared/http-problem.ts`): `400`/`404` carry `code: 'INVALID_REQUEST'`/`'NOT_FOUND'` with title `Host request failed`, `500` carries `code: 'OPERATION_FAILED'` with title `Host operation failed`; the user-facing message is `detail`, and route machine codes (such as `LINEAR_BROKER_NOT_CONFIGURED`, `LINEAR_CLIENT_ID_MISSING`, `LINEAR_USER_ERROR`) move to `details.reason`.
 
 - `GET /linear/oauth/callback`: direct redirect fallback when `OHPICHAMBER_LINEAR_REDIRECT_URI` / `linearRedirectUri` is configured instead of a broker.
 - `GET /api/linear/auth/status`: returns `{ connected, user, organization, scope, workspaces }` (never tokens) plus `signIn: { reason: 'broker-url-missing', setting: 'OHPICHAMBER_LINEAR_BROKER_URL', settingsKey: 'linearBrokerUrl' }` when sign-in is unconfigured. Drops only a 401 workspace; identity refresh preserves `authorizedAt`.
-- `POST /api/linear/auth/start`: returns `{ authorizationUrl, expiresIn, scope }`. Accepts `origin: "desktop"` for deep-link return and uses `prompt=consent`. Returns `400` with `LINEAR_BROKER_NOT_CONFIGURED` or `LINEAR_CLIENT_ID_MISSING` when unconfigured.
+- `POST /api/linear/auth/start`: returns `{ authorizationUrl, expiresIn, scope }`. Accepts `origin: "desktop"` for deep-link return and uses `prompt=consent`. Returns `400` with `details.reason` `LINEAR_BROKER_NOT_CONFIGURED` or `LINEAR_CLIENT_ID_MISSING` when unconfigured.
 - `POST /api/linear/auth/activate`: `{ organizationId }` switches the current workspace (`400` if missing, `404` if unknown).
 - `DELETE /api/linear/auth`: revokes the current workspace refresh token when present and removes only that workspace; other workspaces and mappings remain.
 - `GET /api/linear/issues/list?query=&cursor=&status=&assignee=&teamId=&priority=`: omitted `status` returns incomplete states (`open`). Accepts `all`, `backlog`, `todo`, `started` (excluding `In Review`), `inReview`, `completed`, `canceled` (excluding `Duplicate`), and `duplicate`; `assignee` (`any`|`me`), `teamId`, `priority` (`all`|`none`|`urgent`|`high`|`medium`|`low`). An identifier or Linear URL fetches that issue directly regardless of state or filters.
@@ -82,5 +82,5 @@ Starting a session or worktree from an issue uses the Linear team's mapped proje
 ## Notes on preserved runtime behavior
 
 - `readStoredLinearMapping` and `mergeLinearMappingView` keep direct own/object lookup behavior without normalizing `constructor`-like workspace or team ids.
-- `registerLinearRoutes` surfaces caught non-user errors via `error.message` without fallback masking.
+- `registerLinearRoutes` surfaces caught non-user errors via `error.message` as the problem `detail` without fallback masking.
 - `status-runtime.ts` passes session ids directly to `postLinearSessionStatus` for validation and keeps alias order and abort handling intact.

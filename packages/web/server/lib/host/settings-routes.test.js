@@ -87,8 +87,14 @@ describe('Host settings routes', () => {
       const readResponse = await request(readFailure.app).get('/api/config/settings').expect(500);
       const writeResponse = await request(writeFailure.app).put('/api/config/settings').send({}).expect(500);
 
-      expect(readResponse.body).toEqual({ error: 'Failed to read settings' });
-      expect(writeResponse.body).toEqual({ error: 'Failed to save settings' });
+      expect(readResponse.body).toMatchObject({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host operation failed',
+        status: 500, detail: 'Failed to read settings', code: 'OPERATION_FAILED', retryable: true,
+      });
+      expect(writeResponse.body).toMatchObject({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED', title: 'Host operation failed',
+        status: 500, detail: 'Failed to save settings', code: 'OPERATION_FAILED', retryable: true,
+      });
     } finally {
       consoleError.mockRestore();
     }

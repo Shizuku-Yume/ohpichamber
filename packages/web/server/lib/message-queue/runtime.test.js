@@ -243,7 +243,6 @@ describe('canonical queue runtime', () => {
     });
     await runtime.append(scope, randomUUID(), { expectedRevision: '0', content: 'receipt first', request: { input: { text: 'receipt first', attachments: [], context: [] }, options } });
     await runtime.dispatch(scope).catch(() => undefined);
-    const state = await runtime.getState(scope);
     const privateScope = { sessionId: SESSION, projectId: PROJECT, workspaceId: WORKSPACE };
     const pending = await store.pendingDeliveries(privateScope);
     assert.equal(pending[0].phase, 'submitting');

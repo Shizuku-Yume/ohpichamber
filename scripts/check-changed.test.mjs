@@ -88,17 +88,17 @@ test('message catalogs, declarations, tests and files outside packages have no s
 test('an oversized server file may grow when it converts from JavaScript to TypeScript, and only then', () => {
   const converted = (file, basePath, baseLines) => ({ file, basePath, baseLines, currentLines: baseLines + 120 });
   assert.deepEqual(findOversizedGrowth([
-    converted('packages/web/server/lib/git/service.ts', 'packages/web/server/lib/git/service.js', 7626),
+    converted('packages/web/server/lib/git/legacy.ts', 'packages/web/server/lib/git/legacy.js', 7626),
     converted('packages/web/bin/lib/commands.ts', 'packages/web/bin/lib/commands.js', 900),
     converted('packages/web/server/lib/server-frame/core-routes.ts', 'packages/web/server/lib/opencode/core-routes.js', 1156),
   ]), []);
   assert.deepEqual(findOversizedGrowth([
     converted('packages/web/server/lib/git/routes.ts', 'packages/web/server/lib/git/routes.js', 750),
-    converted('packages/web/server/lib/git/service.ts', 'packages/web/server/lib/git/service.ts', 7626),
-    converted('packages/web/server/lib/git/moved.ts', 'packages/web/server/lib/git/service.js', 7626),
+    converted('packages/web/server/lib/git/legacy.ts', 'packages/web/server/lib/git/legacy.ts', 7626),
+    converted('packages/web/server/lib/git/moved.ts', 'packages/web/server/lib/git/legacy.js', 7626),
     converted('packages/ui/src/big.ts', 'packages/ui/src/big.js', 900),
   ]).map(({ file }) => file), [
-    'packages/web/server/lib/git/routes.ts', 'packages/web/server/lib/git/service.ts',
+    'packages/web/server/lib/git/routes.ts', 'packages/web/server/lib/git/legacy.ts',
     'packages/web/server/lib/git/moved.ts', 'packages/ui/src/big.ts',
   ]);
 });

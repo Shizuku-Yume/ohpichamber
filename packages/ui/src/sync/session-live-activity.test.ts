@@ -1,31 +1,38 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { Session } from "@ohpichamber/agent-contract"
 import { ChildStoreManager } from "./child-store"
-import { getSessionLiveActivity, setActionRefs } from "./session-actions"
-import { setSyncRefs } from "./sync-refs"
+import { getSessionLiveActivity } from "./session-action-deps"
+import { createSyncActionDeps, installSyncActionDepsForTests } from "./sync-runtime-registry"
 import { useSessionUIStore } from "./session-ui-store"
+import { useSessionWorktreeStore } from "./session-worktree-store"
 import { useGlobalSessionsStore } from "../stores/useGlobalSessionsStore"
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from "../stores/globalSessions"
 import { applyGlobalSessionStatusSnapshot, replaceGlobalSessionStatusById } from "./global-session-status"
 import { nativeSnapshot } from "./session-message-loader-test-fixtures"
+import { getRuntimeKey } from "@/lib/runtime-switch"
 
 const session: Session = {
   ...nativeSnapshot("activity-session", []).session,
   title: "Activity", metadata: {}, metadataRevision: "0", archiveRevision: "0",
 }
 let manager: ChildStoreManager
+let releaseActionDeps: (() => void) | null
 
 beforeEach(() => {
   manager = new ChildStoreManager()
-  setActionRefs(manager, () => "/repo")
-  setSyncRefs(manager, "/repo")
+  const deps = createSyncActionDeps({ runtimeKey: getRuntimeKey(), childStores: manager, messageLoader: null, getDirectory: () => "/repo" })
+  deps.defaultDirectory = "/repo"
+  releaseActionDeps = installSyncActionDepsForTests(deps)
   resetWorkspaceDirectories()
   registerWorkspaceDirectory(session.workspaceId, "/tree")
   replaceGlobalSessionStatusById(new Map())
-  useSessionUIStore.setState({ currentSessionId: null, currentSessionDirectory: null, worktreeMetadata: new Map() })
+  useSessionUIStore.setState({ currentSessionId: null, currentSessionDirectory: null })
+  useSessionWorktreeStore.setState({ worktreeMetadata: new Map() })
   useGlobalSessionsStore.getState().applySnapshot([session], [])
 })
 afterEach(() => {
+  releaseActionDeps?.()
+  releaseActionDeps = null
   manager.disposeAll()
   useGlobalSessionsStore.getState().resetForRuntimeSwitch()
   resetWorkspaceDirectories()

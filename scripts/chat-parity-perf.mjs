@@ -218,7 +218,7 @@ const main = async () => {
     stopping = true
     while (cleanups.length > 0) {
       const fn = cleanups.pop()
-      try { await fn() } catch { }
+      try { await fn() } catch { void 0 }
     }
   }
   const onSignal = async (code) => {

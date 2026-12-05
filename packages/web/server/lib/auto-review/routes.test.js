@@ -42,6 +42,57 @@ describe('registerAutoReviewRoutes', () => {
     registerAutoReviewRoutes(app, runtime);
 
     const res = await request(app).post('/api/auto-review/runs').send({}).expect(409);
-    expect(res.body).toEqual({ error: 'Already running' });
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      code: 'CONFLICT',
+      status: 409,
+      detail: 'Already running',
+    });
+  });
+
+  it('answers a control failure without a status as a 500 problem with the fixed route sentence', async () => {
+    const app = express();
+    app.use(express.json());
+    const runtime = {
+      load: async () => {
+        throw new Error('disk gone');
+      },
+      snapshot: () => ({ revision: 1, runs: [] }),
+    };
+    registerAutoReviewRoutes(app, runtime);
+
+    const res = await request(app).get('/api/auto-review').expect(500);
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body).toMatchObject({
+      type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+      title: 'Host operation failed',
+      code: 'OPERATION_FAILED',
+      status: 500,
+      detail: 'Failed to load auto-reviews',
+      retryable: true,
+    });
+    expect(JSON.stringify(res.body)).not.toContain('disk gone');
+  });
+
+  it('answers a control failure without a message as a problem with the route fallback sentence', async () => {
+    const app = express();
+    app.use(express.json());
+    const runtime = {
+      load: async () => { },
+      snapshot: () => ({ revision: 1, runs: [] }),
+      startRun: async () => { },
+      removeRun: async () => {
+        throw Object.assign(new Error(''), { status: 422 });
+      },
+    };
+    registerAutoReviewRoutes(app, runtime);
+
+    const res = await request(app).delete('/api/auto-review/runs/ses_1').expect(422);
+    expect(res.body).toMatchObject({
+      code: 'UNPROCESSABLE_CONTENT',
+      status: 422,
+      detail: 'Failed to stop the auto-review',
+    });
   });
 });

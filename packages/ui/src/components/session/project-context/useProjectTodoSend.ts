@@ -11,6 +11,8 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useInputStore } from '@/sync/input-store';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { createSessionWithDraftLifecycle } from '@/sync/draft-materialize';
+import { submitSessionMessage } from '@/sync/draft-submit';
 import { resolveExecutionForDirectory, type TodoSendExecution } from '../todoSendExecution';
 
 type PendingSendTarget = {
@@ -32,8 +34,6 @@ export const useProjectTodoSend = (options: {
   const [sendingTodoId, setSendingTodoId] = React.useState<string | null>(null);
 
   const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
-  const createSession = useSessionUIStore((state) => state.createSession);
-  const sendMessage = useSessionUIStore((state) => state.sendMessage);
   const setCurrentSession = useSessionUIStore((state) => state.setCurrentSession);
   const setPendingInputText = useInputStore((state) => state.setPendingInputText);
   const setSessionSwitcherOpen = useUIStore((state) => state.setSessionSwitcherOpen);
@@ -117,7 +117,7 @@ export const useProjectTodoSend = (options: {
           directoryHint = created.directory;
           execution = await resolveExecutionForDirectory(created.directory, dialogExecution);
         } else {
-          const session = await createSession(undefined, projectRef.path, undefined, {
+          const session = await createSessionWithDraftLifecycle(undefined, projectRef.path, undefined, undefined, {
             model: { providerId: execution.providerID, modelId: execution.modelID },
             variant: execution.variant || undefined,
           });
@@ -156,7 +156,7 @@ export const useProjectTodoSend = (options: {
         }
 
         setCurrentSession(sessionId, directoryHint);
-        await sendMessage(
+        await submitSessionMessage(
           visiblePrompt,
           execution.providerID,
           execution.modelID,
@@ -186,7 +186,7 @@ export const useProjectTodoSend = (options: {
         setSendingTodoId(null);
       }
     },
-    [canCreateWorktree, createSession, onActionComplete, pendingSendTarget, projectRef, routeToChat, sendMessage, setCurrentSession, t]
+    [canCreateWorktree, onActionComplete, pendingSendTarget, projectRef, routeToChat, setCurrentSession, t]
   );
 
   const closeDialog = React.useCallback(() => {

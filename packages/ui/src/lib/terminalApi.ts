@@ -9,6 +9,7 @@ import { clearRuntimeUrlAuthToken, hasSameOriginTunnelSession, refreshRuntimeUrl
 import { isTerminalShell } from './terminalShell';
 import { getClientPlatform } from './platform';
 import { z } from 'zod';
+import { readHostError } from './hostProblem';
 
 type ClientMessage =
   | { t: 'hello' | 'ping'; v: 3 }
@@ -151,11 +152,9 @@ export const terminalSnapshotSize = (event: Pick<TerminalStreamEvent, 'cols' | '
 export const isTerminalCwdMissingError = (error: unknown): boolean =>
   error instanceof TerminalRequestError && error.code === TERMINAL_CWD_MISSING_CODE;
 
-const terminalErrorBodySchema = z.object({ error: z.string().optional(), code: z.string().optional() });
-
-const responseError = async (response: Response, fallback: string): Promise<Error> => {
-  const body = terminalErrorBodySchema.safeParse(await response.json().catch(() => null)).data;
-  return new TerminalRequestError(body?.error ?? fallback, body?.code ?? null);
+const responseError = async (response: Response): Promise<Error> => {
+  const hostError = await readHostError(response);
+  return new TerminalRequestError(hostError.message, hostError.reason ?? null);
 };
 
 const trimProjection = (value: string): string => {
@@ -672,7 +671,7 @@ function transportFor(): TerminalTransport {
 
 export async function createTerminalSession(options: CreateTerminalOptions): Promise<TerminalSession> {
   const response = await runtimeFetch('/api/terminal/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(options), directory: options.cwd });
-  if (!response.ok) throw await responseError(response, 'Failed to create terminal session');
+  if (!response.ok) throw await responseError(response);
   const payload: unknown = await response.json().catch(() => null);
   const parsed = terminalSessionSchema.safeParse(payload).data;
   if (!parsed) throw new Error('Failed to create terminal session');
@@ -680,7 +679,7 @@ export async function createTerminalSession(options: CreateTerminalOptions): Pro
 }
 export async function listTerminalSessions(cwd: string): Promise<TerminalServerSession[]> {
   const response = await runtimeFetch(`/api/terminal/sessions?cwd=${encodeURIComponent(cwd)}`, { directory: cwd });
-  if (!response.ok) throw await responseError(response, 'Failed to list terminal sessions');
+  if (!response.ok) throw await responseError(response);
   const payload: unknown = await response.json().catch(() => null);
   const rawSessions = terminalSessionListSchema.safeParse(payload).data?.sessions;
   if (!Array.isArray(rawSessions)) throw new Error('Failed to list terminal sessions');
@@ -699,7 +698,7 @@ export async function touchTerminalSessions(sessionIds: string[], directory?: st
 }
 export async function listTerminalShells(): Promise<TerminalShellOption[]> {
   const response = await runtimeFetch('/api/terminal/shells');
-  if (!response.ok) throw await responseError(response, 'Failed to list terminal shells');
+  if (!response.ok) throw await responseError(response);
   const payload = await response.json().catch(() => []);
   return Array.isArray(payload)
     ? payload.filter((entry): entry is TerminalShellOption => (
@@ -719,7 +718,7 @@ async function command(path: string, method: string, body?: unknown, directory?:
     options.body = JSON.stringify(body);
   }
   const response = await runtimeFetch(path, options);
-  if (!response.ok) throw await responseError(response, 'Terminal command failed');
+  if (!response.ok) throw await responseError(response);
   return response;
 }
 export async function resizeTerminal(sessionId: string, cols: number, rows: number, directory?: string | null): Promise<void> {

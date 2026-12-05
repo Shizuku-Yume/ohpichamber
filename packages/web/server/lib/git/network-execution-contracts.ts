@@ -11,7 +11,7 @@ import type { createGitNetworkOperationStore } from './network-operation-storage
 import type { createSourceControlAuditStore } from '../source-control/audit-storage.js';
 import type { createBindingService } from '../source-control/binding-service.js';
 import type { ProviderReadContext } from '../source-control/provider-contract.js';
-import type { inspectContributorCheckoutActions } from './service.js';
+import type { inspectContributorCheckoutActions } from './worktree-populate.js';
 import type { PostCheckoutHookAction } from './service-contracts.js';
 import type {
   AuxiliaryGrant, EndpointDisplay, HydrationRequirement,
@@ -227,6 +227,7 @@ export type NetworkOperationsOptions = Omit<PlannerOptions, 'resolveRef' | 'reso
   applyGitIdentity?: (directory: string, id: string) => Promise<void>;
   bindClonedRepository?: ReturnType<typeof createBindingService>['bindClonedRepository'];
   inspectMergeState?: (directory: string) => Promise<boolean>;
+  mutationQueue?: <Result>(directory: string, task: () => Promise<Result>) => Promise<Result>;
   enumerateManagedConfigKeys?: (plan: TransportPlan, controls: ExecutionControls, deadline: number, env: NodeJS.ProcessEnv) => Promise<string[]>;
   resolveChangeRequestSource?: (input: SourceRequest) => Promise<ResolvedChangeRequestSource>;
   validateGitAuxiliaryContext?: ReturnType<typeof createBindingService>['validateGitAuxiliaryContext'];

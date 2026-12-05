@@ -4,6 +4,21 @@ import { verifyWindowsAgentLinks } from 'ohpichamber/scripts/windows-agent-links
 import { withoutInjectedEnv } from 'ohpichamber/server/lib/injected-env.js';
 
 const CODING_AGENT = '@oh-my-pi/pi-coding-agent';
+/**
+ * The runtime layout `resolveAgentRuntime` hands to the Host: the pinned Bun
+ * binary, the agent-service entrypoint and the versioned OMP CLI payload.
+ * @typedef {object} AgentRuntimeResolution
+ * @property {string} bunPath
+ * @property {string} entrypoint
+ * @property {string} root
+ * @property {unknown} manifest
+ * @property {string} source
+ * @property {string | undefined} [bunVersion]
+ * @property {string | undefined} [ompVersion]
+ * @property {{ root: string, entrypoint: string, id: string, version: string | undefined }} [cli]
+ * @property {string} [path]
+ * @property {Record<string, string | undefined>} [env]
+ */
 
 export function readBundledAgentRuntime(resourcesDirectory, platform = process.platform) {
   const root = path.resolve(resourcesDirectory, 'agent-runtime');
@@ -76,6 +91,7 @@ async function copyOmpCliPayload(cliRoot, target) {
           const real = await fs.promises.realpath(file);
           if (!positions.has(real)) positions.set(real, path.join(target, path.relative(cliRoot, file)));
         } catch {
+          void 0;
         }
       } else if (entry.isDirectory()) {
         await planPositions(file);
@@ -203,6 +219,7 @@ export async function materializeOmpRuntimeCopy(runtime, copyRoot, { platform = 
     try {
       await fs.promises.rm(path.join(versionsRoot, obsolete.name), { recursive: true, force: true });
     } catch {
+      void 0;
     }
   }
   return {
@@ -215,13 +232,20 @@ export async function materializeOmpRuntimeCopy(runtime, copyRoot, { platform = 
 }
 
 
+/**
+ * @param {string} resourcesDirectory
+ * @param {object} [options]
+ * @param {NodeJS.Platform} [options.platform]
+ * @param {NodeJS.ProcessEnv} [options.env]
+ * @returns {AgentRuntimeResolution}
+ */
 export function resolveAgentRuntime(resourcesDirectory, {
   platform = process.platform, env = withoutInjectedEnv(process.env),
 } = {}) {
   const bundled = readBundledAgentRuntime(resourcesDirectory, platform);
   const envBun = env.OHPICHAMBER_BUN?.trim();
   const envEntrypoint = env.OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT?.trim();
-  const isBundledDefault = Boolean(envBun) && path.resolve(envBun) === path.resolve(bundled.bunPath);
+  const isBundledDefault = envBun !== undefined && envBun !== '' && path.resolve(envBun) === path.resolve(bundled.bunPath);
   if (!envBun || isBundledDefault) return bundled;
   return {
     ...bundled,

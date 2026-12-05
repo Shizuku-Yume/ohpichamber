@@ -1,5 +1,6 @@
 import { createServer } from 'node:net';
 import { z } from 'zod';
+import { problem } from '../shared/http-problem.js';
 import type { Application, RequestHandler } from '../shared/http-contracts.js';
 
 export const FREE_PORT_PATH = '/api/system/free-port';
@@ -39,12 +40,12 @@ export const registerFreePortRoute = ({ app, requireAuth }: FreePortRouteDepende
     try {
       const port = await allocateLoopbackPort();
       if (!Number.isFinite(port) || port <= 0) {
-        return res.status(500).json({ error: 'Failed to allocate port' });
+        return problem(res, 500, 'OPERATION_FAILED', 'Failed to allocate port', { title: 'Host operation failed' });
       }
       return res.json({ port });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to allocate port';
-      return res.status(500).json({ error: message });
+      console.error('Failed to allocate a loopback port:', error);
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to allocate port', { title: 'Host operation failed' });
     }
   });
 };

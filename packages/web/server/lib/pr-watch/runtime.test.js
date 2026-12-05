@@ -1,14 +1,16 @@
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import { createHostSessionState } from '../host/session-state.js';
 import { runtimeSession, snapshot as snapshotFixture } from '../event-stream/canonical-test-fixtures.js';
 
 import { trackedItemKey } from '../tracked-items/items.js';
-import { changesBetween, createPrWatchRuntime, parsePullRequestUrl } from './runtime.js';
+import { createPrWatchRuntime } from './runtime.js';
+import { changesBetween, parsePullRequestUrl } from './wake-events.js';
 
 const SESSION = 'ses_agent';
 const DIRECTORY = '/repo';
@@ -31,8 +33,6 @@ const makeDataDir = async () => {
   temporaryDirectories.push(directory);
   return directory;
 };
-
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 const pull = (extra = {}) => ({
   owner: 'acme', repo: 'app', number: 7, state: 'open', title: 'Fix it', headSha: 'a1',
@@ -499,6 +499,43 @@ describe('createPrWatchRuntime', () => {
     expect(sessionService.sends[0].payload.input.context[0].text).toContain('Pull request #7: a check failed (lint)');
   });
 
+  it('logs when the wake details read for the message do not persist, and still delivers the wake', async () => {
+    const dataDir = await makeDataDir();
+    const warnings = [];
+    const realWarn = console.warn;
+    console.warn = (...args) => { warnings.push(args.map((part) => String(part)).join(' ')); };
+    try {
+      const { tracked, readers, move } = createTracked(async ({ details }) => ({
+        status: 'ok',
+        pulls: [details ? pull({ failedChecks: ['lint'], recentActivity: [] }) : pull()],
+      }));
+      const { runtime, sessionService } = await createRuntime({ dataDir });
+      runtime.attach({ trackedItems: tracked, readers });
+      await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+      // Only the write carrying the failed-check names fails; the wake itself still reaches the session.
+      const rename = fsSync.promises.rename.bind(fsSync.promises);
+      let failed = false;
+      vi.spyOn(fsSync.promises, 'rename').mockImplementation(async (from, to) => {
+        const content = await fs.readFile(from, 'utf8').catch(() => '');
+        if (!failed && String(from).includes('pr-watch.json') && content.includes('lint')) {
+          failed = true;
+          throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+        }
+        return rename(from, to);
+      });
+      try {
+        move(pull({ checks: { state: 'failure' } }));
+        expect(await until(() => warnings.some((line) => line.includes('the wake details stay in memory')))).toBe(true);
+      } finally {
+        vi.mocked(fsSync.promises.rename).mockRestore();
+      }
+      expect(await until(() => sessionService.sends.length === 1)).toBe(true);
+    } finally {
+      console.warn = realWarn;
+    }
+  });
+
   it('wakes without the details when they cannot be read', async () => {
     const { tracked, readers, move } = createTracked(async ({ details }) => {
       if (details) throw new Error('rate limited');
@@ -523,6 +560,48 @@ describe('createPrWatchRuntime', () => {
     move(pull({ checks: { state: 'failure' } }));
     expect(await until(() => sessionService.sends.length === 1)).toBe(true);
     expect(sessionService.sends[0].steered).toBe(true);
+  });
+
+  it('logs when the reset of the wake command key does not persist while the session stays busy', async () => {
+    const dataDir = await makeDataDir();
+    const warnings = [];
+    const realWarn = console.warn;
+    console.warn = (...args) => { warnings.push(args.map((part) => String(part)).join(' ')); };
+    try {
+      const { tracked, readers, move } = createTracked();
+      const { runtime, sessionService } = await createRuntime({ dataDir });
+      runtime.attach({ trackedItems: tracked, readers });
+      await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+      sessionService.sessions.get(SESSION).runtimeStatus = 'running';
+      // The run the steer would attach to is already gone, so the wake rearms for a later pass.
+      sessionService.steer = async () => {
+        throw Object.assign(new Error('run not found'), { statusCode: 404, code: 'RUN_NOT_FOUND' });
+      };
+
+      // The wake carries a fresh command key once armed; the reset after the failed steer writes
+      // `commandKey: null` again. Fail exactly that rewrite so it stays in memory only.
+      const rename = fsSync.promises.rename.bind(fsSync.promises);
+      let armed = false;
+      vi.spyOn(fsSync.promises, 'rename').mockImplementation(async (from, to) => {
+        if (String(from).includes('pr-watch.json')) {
+          const content = await fs.readFile(from, 'utf8').catch(() => '');
+          const key = /"commandKey":"([^"]+)"/.exec(content)?.[1];
+          if (key) armed = true;
+          if (armed && !key && content.includes('"wake"')) {
+            throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+          }
+        }
+        return rename(from, to);
+      });
+      try {
+        move(pull({ checks: { state: 'failure' } }));
+        expect(await until(() => warnings.some((line) => line.includes('the reset of the wake command key stays in memory')), 4_000)).toBe(true);
+      } finally {
+        vi.mocked(fsSync.promises.rename).mockRestore();
+      }
+    } finally {
+      console.warn = realWarn;
+    }
   });
 
   it('ends quietly on a merge when the merged worktree is about to be archived', async () => {
@@ -637,6 +716,33 @@ describe('createPrWatchRuntime', () => {
     await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
     emit({ type: 'session.deleted', deletedSessionIds: [SESSION] });
     expect(await until(() => runtime.snapshot().watches.length === 0)).toBe(true);
+  });
+
+  it('logs when the watch of a deleted session cannot be dropped durably, keeping exactly one warning per failure', async () => {
+    const dataDir = await makeDataDir();
+    const warnings = [];
+    const realWarn = console.warn;
+    console.warn = (...args) => { warnings.push(args.map((part) => String(part)).join(' ')); };
+    try {
+      const { tracked, readers } = createTracked();
+      const { runtime, emit } = await createRuntime({ dataDir });
+      runtime.attach({ trackedItems: tracked, readers });
+      await runtime.watch({ sessionID: SESSION, directory: DIRECTORY, url: URL_7 });
+
+      // The drop persist fails: the in-memory delete never reaches the disk.
+      vi.spyOn(fsSync.promises, 'rename').mockRejectedValue(Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }));
+      try {
+        emit({ type: 'session.deleted', deletedSessionIds: [SESSION] });
+        expect(await until(() => warnings.some((line) => line.includes('the watch of the deleted session could not be removed')))).toBe(true);
+      } finally {
+        vi.mocked(fsSync.promises.rename).mockRestore();
+      }
+      const persistWarnings = warnings.filter((line) => line.includes('persist'));
+      expect(persistWarnings.filter((line) => line.includes('failed to persist watches'))).toEqual([]);
+      await runtime.flush();
+    } finally {
+      console.warn = realWarn;
+    }
   });
 
   it('releases observation leases, unsubscribes hub listeners, and ignores events after stop()', async () => {

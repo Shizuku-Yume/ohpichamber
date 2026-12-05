@@ -27,7 +27,7 @@ interface ContextState {
     sessionAgentModelSelections: Map<string, Map<string, { providerId: string; modelId: string }>>;
 
     sessionAgentModelVariantSelections: Map<string, Map<string, Map<string, string | null>>>;
- 
+
     currentAgentContext: Map<string, string>;
 
     sessionContextUsage: Map<string, ContextUsage>;
@@ -55,8 +55,6 @@ interface ContextActions {
     updateSessionContextUsage: (sessionId: string, contextLimit: number, outputLimit: number, messages: Map<string, { info: Message; parts: Part[] }[]>) => void;
 
     initializeSessionContextUsage: (sessionId: string, contextLimit: number, outputLimit: number, messages: Map<string, { info: Message; parts: Part[] }[]>) => void;
-
-    pollForTokenUpdates: (sessionId: string, messageId: string, messages: Map<string, { info: Message; parts: Part[] }[]>, maxAttempts?: number) => void;
 
     getCurrentAgent: (sessionId: string) => string | undefined;
 
@@ -197,7 +195,7 @@ export const useContextStore = create<ContextStore>()(
                     if (!modelMap) return undefined;
                     return modelMap.get(modelRefKey(providerId, modelId));
                 },
- 
+
                 getContextUsage: (sessionId: string, contextLimit: number, outputLimit: number, messages: Map<string, { info: Message; parts: Part[] }[]>) => {
                     if (!sessionId) return null;
 
@@ -222,18 +220,18 @@ export const useContextStore = create<ContextStore>()(
                         const runUpdate = () => {
                             set((state) => {
                                 const existing = state.sessionContextUsage.get(sessionId) as ContextUsage | undefined;
-                        if (
-                            existing &&
-                            existing.totalTokens === usage.totalTokens &&
-                            existing.percentage === usage.percentage &&
-                            existing.contextLimit === usage.contextLimit &&
-                            (existing.outputLimit ?? 0) === (usage.outputLimit ?? 0) &&
-                            (existing.normalizedOutput ?? 0) === (usage.normalizedOutput ?? 0) &&
-                            existing.thresholdLimit === usage.thresholdLimit &&
-                            existing.lastMessageId === usage.lastMessageId
-                        ) {
-                            return state;
-                        }
+                                if (
+                                    existing &&
+                                    existing.totalTokens === usage.totalTokens &&
+                                    existing.percentage === usage.percentage &&
+                                    existing.contextLimit === usage.contextLimit &&
+                                    (existing.outputLimit ?? 0) === (usage.outputLimit ?? 0) &&
+                                    (existing.normalizedOutput ?? 0) === (usage.normalizedOutput ?? 0) &&
+                                    existing.thresholdLimit === usage.thresholdLimit &&
+                                    existing.lastMessageId === usage.lastMessageId
+                                ) {
+                                    return state;
+                                }
 
                                 const newContextUsage = new Map(state.sessionContextUsage);
                                 newContextUsage.set(sessionId, usage);
@@ -335,32 +333,6 @@ export const useContextStore = create<ContextStore>()(
                     if (!existingUsage || existingUsage.totalTokens === 0) {
                         get().updateSessionContextUsage(sessionId, contextLimit, outputLimit, messages);
                     }
-                },
-
-                pollForTokenUpdates: (sessionId: string, messageId: string, messages: Map<string, { info: Message; parts: Part[] }[]>, maxAttempts: number = 10) => {
-                    let attempts = 0;
-
-                    const poll = () => {
-                        attempts++;
-                        const sessionMessages = messages.get(sessionId) || [];
-                        const message = sessionMessages.find(m => m.info.messageId === messageId);
-
-                        if (message && message.info.role === 'assistant') {
-                            const totalTokens = extractTokensFromMessage(message);
-
-                            if (totalTokens > 0) {
-
-                                get().updateSessionContextUsage(sessionId, 0, 0, messages);
-                                return;
-                            }
-                        }
-
-                        if (attempts < maxAttempts) {
-                            setTimeout(poll, 1000);
-                        }
-                    };
-
-                    setTimeout(poll, 2000);
                 },
 
                 getCurrentAgent: (sessionId: string) => {
@@ -479,7 +451,7 @@ export const useContextStore = create<ContextStore>()(
                             agentModelVariantSelections.set(sessionId, agentMap);
                         });
                     }
- 
+
                     const agentEditModes = new Map();
                     if (persistedState?.sessionAgentEditModes) {
                         persistedState.sessionAgentEditModes.forEach(([sessionId, agentArray]: [string, any[]]) => {

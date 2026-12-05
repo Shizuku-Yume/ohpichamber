@@ -283,11 +283,6 @@ export interface ConfigStore {
     getCurrentModel: () => ProviderModel | undefined;
     getModelMetadata: (providerId: string, modelId: string) => ModelMetadata | undefined;
 }
-declare global {
-    interface Window {
-        __zustand_config_store__?: UseBoundStore<StoreApi<ConfigStore>>;
-    }
-}
 export type ConfigStoreWithPersist = UseBoundStore<StoreApi<ConfigStore>> & {
     persist: {
         hasHydrated: () => boolean;

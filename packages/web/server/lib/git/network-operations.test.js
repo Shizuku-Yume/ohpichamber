@@ -4149,6 +4149,46 @@ process.exit(safe ? 0 : 1);
     expect(setupValue.calls).toHaveLength(6);
   });
 
+  it('probes the rebase state with the managed environment so a foreign-owned checkout still classifies as conflict', async () => {
+    const state = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-pull-probe-env-'));
+    temporaryDirectories.push(state);
+    const gitDirectory = path.join(state, 'gitdir');
+    await fs.mkdir(path.join(gitDirectory, 'rebase-merge'), { recursive: true });
+    const trustedConfig = path.join(state, 'trusted-config');
+    const setupValue = setup({
+      trustedDirectoriesConfig: vi.fn(async () => trustedConfig),
+      spawnResponder: ({ args, options }) => {
+        if (args.includes('rebase')) {
+          // A rebase stopped mid-application whose output lost every English
+          // conflict hint: only the on-disk sequencer state can classify it.
+          return { code: 1, stderr: 'rebase stopped\n' };
+        }
+        const probe = args.includes('--git-path') || args.includes('--diff-filter=U');
+        if (probe && options.env.GIT_CONFIG_GLOBAL !== trustedConfig) {
+          return { code: 128, stderr: "fatal: detected dubious ownership in repository at '/repository'\n" };
+        }
+        if (args.includes('--git-path')) return { code: 0, stdout: `${path.join(gitDirectory, args.at(-1))}\n` };
+        if (args.includes('--diff-filter=U')) return { code: 0, stdout: 'conflicted.txt\0' };
+        return undefined;
+      },
+    });
+    const plan = await setupValue.service.plan(request('pull'));
+
+    const result = await setupValue.service.execute(plan.operationId);
+
+    expect(result, JSON.stringify(result)).toMatchObject({
+      state: 'conflicted',
+      error: { code: 'CONFLICT', message: expect.stringContaining('conflicts') },
+    });
+    const rebaseCall = setupValue.calls.find((call) => call.args.includes('rebase'));
+    const probeCalls = setupValue.calls.filter((call) => call.args.includes('--git-path') || call.args.includes('--diff-filter=U'));
+    expect(probeCalls.length).toBeGreaterThan(0);
+    expect(rebaseCall.options.env.GIT_CONFIG_GLOBAL).toBe(trustedConfig);
+    for (const probeCall of probeCalls) {
+      expect(probeCall.options.env.GIT_CONFIG_GLOBAL).toBe(trustedConfig);
+    }
+  });
+
   it('honors cancellation between sync steps without starting the next process', async () => {
     const setupValue = setup({ spawnResults: [{ code: 0 }] });
     setupValue.credentialBroker.issue.mockImplementationOnce(() => ({

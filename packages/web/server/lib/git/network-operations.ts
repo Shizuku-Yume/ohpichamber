@@ -1603,6 +1603,15 @@ export function createNetworkOperations({
     return cleanupFailed;
   };
 
+  const probeRebaseConflictOutcome = async (directory: string, cause: unknown, integrationEnv: NodeJS.ProcessEnv | undefined) => {
+    try {
+      return await probePullRebaseConflict({ directory, error: cause, integrationEnv: integrationEnv ?? inheritedEnv, runGit: run });
+    } catch (probeFailure) {
+      console.warn('Git pull rebase conflict probe failed; classifying by the rebase output alone:', probeFailure instanceof Error ? probeFailure.message : probeFailure);
+      return false;
+    }
+  };
+
   const prepareLfsPublication = async (plan: ExistingPlan, controls: ExecutionControls, deadline: number) => {
     if (plan.transportMode !== 'managed' || plan.target.operation !== 'push') return false;
     let root: string | undefined;
@@ -1855,7 +1864,7 @@ export function createNetworkOperations({
       } else if (plan.target.operation === 'push' && plan.target.forceWithLease && isLeaseConflict(output)) {
         result = terminal('conflicted', 'CONFLICT', 'Push force lease no longer matches the remote ref');
       } else if (plan.target.operation === 'pull' && mergeStarted
-        && await probePullRebaseConflict({ directory: plan.directory, error: cause, inheritedEnv, runGit: run }).catch(() => false)) {
+        && await probeRebaseConflictOutcome(plan.directory, cause, integrationContext?.env)) {
         result = terminal('conflicted', 'CONFLICT', 'Pull left conflicts in the local repository; resolve them and continue the rebase');
       } else if (mergeStarted && (error.cancelled || error.timedOut || controls.isCancellationRequested())) {
         let mergeInProgress = false;
@@ -1900,6 +1909,7 @@ export function createNetworkOperations({
     let activeStep = 'fetch';
     let context: LeasedTransportContext | undefined;
     let mergeStarted = false;
+    let pullIntegrationEnv: NodeJS.ProcessEnv | undefined;
     let hydration: CheckoutHydration | undefined;
     let lfsUploaded = false;
     const step = (name: string, status: string, error?: PublicFailure) => {
@@ -1955,6 +1965,7 @@ export function createNetworkOperations({
       const blockedPull = phaseError(controls, deadline);
       if (blockedPull) throw blockedPull;
       const integrationContext = await localIntegrationContext(plan.directory, controls, deadline);
+      pullIntegrationEnv = integrationContext.env;
       await revalidate(fetchPlan, controls, deadline);
       await revalidatePullHead(headPlan, controls, deadline);
       const fetchedSha = String(await awaitPhase(
@@ -2025,7 +2036,7 @@ export function createNetworkOperations({
         secrets: [...(context?.secrets ?? []), plan.directory],
       }).error(cause));
       if (activeStep === 'pull' && mergeStarted
-        && await probePullRebaseConflict({ directory: plan.directory, error: cause, inheritedEnv, runGit: run }).catch(() => false)) {
+        && await probeRebaseConflictOutcome(plan.directory, cause, pullIntegrationEnv)) {
         const publicFailure = publicError('CONFLICT', 'Sync pull left conflicts in the local repository; resolve them and continue the rebase');
         step('pull', 'conflicted', publicFailure);
         return completion('conflicted', publicFailure);

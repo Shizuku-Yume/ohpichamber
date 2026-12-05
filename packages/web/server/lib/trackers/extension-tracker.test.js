@@ -400,6 +400,20 @@ describe('reading and writing through an extension tracker', () => {
     expect((await h.tracker.list()).items).toHaveLength(1);
   });
 
+  it('a provider refusal at a server-failure status keeps its text off the wire and logs it redacted once', async () => {
+    const h = await harness();
+    await connect(h);
+    const secret = 'https://user:secret@internal.example.com/token';
+    h.answers['items.list'] = () => ({ ok: false, error: { message: `upstream broke at ${secret}`, status: 503, code: 'UPSTREAM_DOWN' } });
+    await expect(h.tracker.list()).rejects.toMatchObject({ status: 503, code: 'UPSTREAM_DOWN', message: 'YouTrack could not answer: the provider is unavailable' });
+    expect(h.warnings).toHaveLength(1);
+    expect(h.warnings[0]).not.toContain('secret');
+    expect(h.warnings[0]).not.toContain('user:secret@');
+    h.answers['items.list'] = () => ({ ok: false, error: { message: 'state is unknown', status: 400, code: 'BAD_STATE' } });
+    await expect(h.tracker.list()).rejects.toMatchObject({ status: 400, code: 'BAD_STATE', message: 'state is unknown' });
+    expect(h.warnings).toHaveLength(1);
+  });
+
   it('a paused, removed or unapproved extension is refused before anything is sent and the set is reconciled', async () => {
     const h = await harness();
     await connect(h);

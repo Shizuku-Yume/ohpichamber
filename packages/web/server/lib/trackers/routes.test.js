@@ -102,11 +102,14 @@ describe('tracker routes', () => {
     const upstream = await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(500);
     expect(upstream.body).toEqual(problemBody(500, 'OPERATION_FAILED', 'Failed to start authorization'));
     expect(upstream.text).not.toContain('Linear token');
-    expect(logged).toHaveBeenCalledTimes(1);
     tracker.auth.start.mockRejectedValueOnce(new TrackerRouteError(503, 'TRACKER_UNAVAILABLE', 'Not now'));
     const unavailable = await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(503);
-    expect(unavailable.body).toEqual(problemBody(503, 'SERVICE_UNAVAILABLE', 'Not now', 'TRACKER_UNAVAILABLE'));
-    // A route error at a server-failure status keeps its message for the client but is still logged once.
+    expect(unavailable.body).toEqual(problemBody(503, 'SERVICE_UNAVAILABLE', 'Failed to start authorization', 'TRACKER_UNAVAILABLE'));
+    expect(unavailable.text).not.toContain('Not now');
+    expect(logged).toHaveBeenCalledTimes(2);
+    tracker.auth.start.mockRejectedValueOnce(new TrackerRouteError(400, 'OAUTH_DENIED', 'Not now'));
+    const refused = await request(app).post('/api/tracker/fake/auth/start').send({ origin: 'web' }).expect(400);
+    expect(refused.body).toEqual(problemBody(400, 'INVALID_REQUEST', 'Not now', 'OAUTH_DENIED'));
     expect(logged).toHaveBeenCalledTimes(2);
   });
 

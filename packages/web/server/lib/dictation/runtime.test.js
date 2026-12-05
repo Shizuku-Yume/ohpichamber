@@ -156,6 +156,58 @@ describe('dictation runtime boundaries', () => {
     }));
   });
 
+  it('keeps upstream download text out of the 503 detail and logs it redacted once', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const secret = 'https://user:secret@downloads.example.com/model.tar.bz2';
+      const { routes } = setup({
+        synthesizeSpeech: async () => ({
+          error: `The TTS model download failed`,
+          retryable: true,
+          reasonCode: 'model_download_failed',
+          upstream: secret,
+        }),
+        shutdown: () => { },
+      });
+      const speak = routes.get('/api/dictation/tts/speak');
+      const res = response();
+      await speak({ body: { text: 'hello' } }, res);
+      expect(res.status).toHaveBeenCalledWith(503);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+        detail: 'The TTS model download failed',
+        code: 'SERVICE_UNAVAILABLE',
+        status: 503,
+        details: { reason: 'model_download_failed' },
+      }));
+      expect(JSON.stringify(res.json.mock.calls[0][0])).not.toContain('downloads.example.com');
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const logged = errorSpy.mock.calls[0].map((part) => String(part)).join(' ');
+      expect(logged).not.toContain('user:secret@');
+
+      const verbose = response();
+      const verboseService = setup({
+        synthesizeSpeech: async () => ({
+          error: `Failed to download TTS model: connect ECONNREFUSED 10.0.0.9:443 ${secret}`,
+          retryable: true,
+          reasonCode: 'model_download_failed',
+        }),
+        shutdown: () => { },
+      });
+      errorSpy.mockClear();
+      await verboseService.routes.get('/api/dictation/tts/speak')({ body: { text: 'hello' } }, verbose);
+      expect(verbose.json).toHaveBeenCalledWith(expect.objectContaining({
+        detail: 'The TTS model download failed',
+      }));
+      expect(JSON.stringify(verbose.json.mock.calls[0][0])).not.toContain('10.0.0.9');
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const verboseLogged = errorSpy.mock.calls[0].map((part) => String(part)).join(' ');
+      expect(verboseLogged).toContain('ECONNREFUSED');
+      expect(verboseLogged).not.toContain('user:secret@');
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
   it('reads status with unchecked query values without downloading models', async () => {
     const { routes } = setup();
     const res = response();

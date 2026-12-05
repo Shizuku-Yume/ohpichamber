@@ -15,6 +15,7 @@ import {
 } from 'ohpichamber-sdk';
 import { trackerProviderSchemasV1 as schemas } from 'ohpichamber-sdk/schemas';
 
+import { redactGitText } from '../git/redaction.js';
 import { GuestOAuthError } from '../guests/oauth.js';
 import { proxyGuestServiceRequest } from '../guests/service.js';
 import { extensionProviderId, isProviderUsername } from '../source-control/provider-id.js';
@@ -209,6 +210,10 @@ export function createExtensionTracker({
           if (!grant.outbound.some((request) => request.status === 401)) throw malformed('a 401 the server did not give');
           throw callError(message, { status, code, kind: 'invalid-token' });
         }
+        if (Number.isInteger(status) && Number(status) >= 500) {
+          warn(`[trackers] ${id}: the provider refused ${method} at ${String(status)}: ${redactGitText(message)}`);
+          throw callError(`${label} could not answer: the provider is unavailable`, { status, code });
+        }
         throw callError(message, { status, code });
       }
       const data = schemas.data[method].safeParse(envelope.data.data);
@@ -234,7 +239,7 @@ export function createExtensionTracker({
     try {
       tokens = await oauth.refresh({ tokenUrl: credential.target.tokenUrl, refreshToken: credential.refreshToken, client });
     } catch (error) {
-      warn(`[trackers] ${id}: the access token could not be renewed: ${hasErrorFields(error) ? error.message ?? error : error}`);
+      warn(`[trackers] ${id}: the access token could not be renewed: ${redactGitText(hasErrorFields(error) ? error.message ?? error : error)}`);
       return account;
     }
     const renewed: TrackerCredential = { kind: 'oauth', accessToken: tokens.accessToken, refreshToken: tokens.refreshToken ?? credential.refreshToken, expiresAt: tokens.expiresAt, target: credential.target };

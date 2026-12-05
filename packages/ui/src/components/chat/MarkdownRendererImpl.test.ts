@@ -23,8 +23,10 @@ Object.assign(globalThis, {
 });
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
 Object.defineProperty(globalThis, 'customElements', { configurable: true, value: browser.customElements });
-const state = { codeBlockLineWrap: false, tableCellWrap: true, copyMessagesAsPlainText: false, mermaidRenderingMode: 'svg', isImagePreviewOpen: false, setImagePreviewOpen: (open: boolean) => { state.isImagePreviewOpen = open; }, setCodeBlockLineWrap: () => undefined, setTableCellWrap: () => undefined, openContextFile: (_directory: string, _path: string) => undefined, openContextFileAtLine: (_directory: string, _path: string, _line: number, _column: number) => undefined };
-mock.module('@/stores/useUIStore', () => ({ useUIStore: Object.assign((select: (value: typeof state) => never) => select(state), { getState: () => state, subscribe: () => () => undefined }) }));
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
+resetUIStore();
+useUIStore.setState({ codeBlockLineWrap: false, copyMessagesAsPlainText: false });
 mock.module('@/lib/router/openSessionFromRoute', () => ({ openSessionLink: async () => undefined }));
 mock.module('@/hooks/useEffectiveDirectory', () => ({ ...actualEffectiveDirectory, useEffectiveDirectory: () => '/project' }));
 const openedLinks: string[] = [];
@@ -34,6 +36,14 @@ mock.module('@/lib/url', () => ({
   openExternalUrl: async (href: string) => { openedLinks.push(href); return true; },
 }));
 let currentTheme = getDefaultTheme(false);
+
+const state = {
+  get isImagePreviewOpen() { return useUIStore.getState().isImagePreviewOpen; },
+  set copyMessagesAsPlainText(value: boolean) { useUIStore.setState({ copyMessagesAsPlainText: value }); },
+  set mermaidRenderingMode(value: 'svg' | 'ascii') { useUIStore.setState({ mermaidRenderingMode: value }); },
+  set codeBlockLineWrap(value: boolean) { useUIStore.setState({ codeBlockLineWrap: value }); },
+  set tableCellWrap(value: boolean) { useUIStore.setState({ tableCellWrap: value }); },
+};
 
 let Renderer: typeof import('./MarkdownRendererImpl');
 let getMarkdownProcessingOptions: typeof GetProcessingOptions;
@@ -193,7 +203,9 @@ test('processing options cache line-break policies separately and keep each stab
 });
 
 test('file navigation respects disabling, stream settlement and selection-ending clicks', async () => {
-  const open = spyOn(state, 'openContextFile');
+  const calls: [string, string][] = [];
+  useUIStore.setState({ openContextFile: (directory: string, filePath: string) => { calls.push([directory, filePath]); } });
+  const open = { mock: { calls } };
   const content = '[file](/outside/report.ts) and `/outside/inline.ts`\n\n```text\n/outside/code.ts\n```';
   const draw = (enabled: boolean, settled: boolean) => act(() => root.render(React.createElement(I18nProvider, null,
     React.createElement(Renderer.MarkdownContent, { content, directory: '/project', enableFileReferences: enabled, settled }))));
@@ -221,12 +233,14 @@ test('file navigation respects disabling, stream settlement and selection-ending
     expect(open.mock.calls).toEqual([['/project', '/outside/report.ts']]);
   } finally {
     document.getSelection()?.removeAllRanges();
-    open.mockRestore();
+    useUIStore.setState({ openContextFile: useUIStore.getInitialState().openContextFile });
   }
 });
 
 test('on the phone a file link also opens the files drawer (#5486)', async () => {
-  const open = spyOn(state, 'openContextFile');
+  const calls: [string, string][] = [];
+  useUIStore.setState({ openContextFile: (directory: string, filePath: string) => { calls.push([directory, filePath]); } });
+  const open = { mock: { calls } };
   const { DedicatedMobileAppProvider } = await import('@/apps/mobileAppContext');
   let filesOpened = 0;
   const actions: MobileAppActions = { openChanges: () => undefined, openFiles: () => { filesOpened += 1; }, openPlan: () => undefined, openSourceBoard: () => undefined, openReceivedPage: () => undefined };
@@ -237,7 +251,7 @@ test('on the phone a file link also opens the files drawer (#5486)', async () =>
     expect(open.mock.calls).toEqual([['/project', '/project/README.md']]);
     expect(filesOpened).toBe(1);
   } finally {
-    open.mockRestore();
+    useUIStore.setState({ openContextFile: useUIStore.getInitialState().openContextFile });
   }
 });
 
@@ -412,9 +426,11 @@ test('Mermaid preserves the view across themes and restores controls and ASCII c
   expect(svg?.getAttribute('viewBox')).toBe('1 2 30 40');
 
   const write = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
-  state.mermaidRenderingMode = 'ascii';
   try {
-    await act(() => root.render(null));
+    await act(() => {
+      state.mermaidRenderingMode = 'ascii';
+      root.render(null);
+    });
     await render(content);
     const ascii = host.querySelector('[data-streamdown="mermaid-scroll"] > pre');
     expect(ascii?.textContent).toContain('Start');
@@ -425,7 +441,7 @@ test('Mermaid preserves the view across themes and restores controls and ASCII c
     expect(host.querySelector('[data-streamdown="mermaid-block"]')?.getAttribute('data-mermaid-render')).toBe('ascii');
   } finally {
     write.mockRestore();
-    state.mermaidRenderingMode = 'svg';
+    act(() => { state.mermaidRenderingMode = 'svg'; });
     currentTheme = getDefaultTheme(false);
   }
 });
@@ -559,10 +575,10 @@ test('native copy uses the selected Markdown and current plain-text setting', as
   copy();
   expect(copied.get('text/plain')).toBe('**chosen**');
   expect(copied.get('text/html')).toContain('<strong>chosen</strong>');
-  state.copyMessagesAsPlainText = true;
+  act(() => { state.copyMessagesAsPlainText = true; });
   copy();
   expect(copied.get('text/plain')).toBe('chosen');
-  state.copyMessagesAsPlainText = false;
+  act(() => { state.copyMessagesAsPlainText = false; });
   selection?.removeAllRanges();
 });
 
@@ -575,7 +591,7 @@ test('ordinary code copy and desktop menu use raw selected source under both pro
   const write = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
   try {
     for (const plain of [false, true]) {
-      state.copyMessagesAsPlainText = plain;
+      act(() => { state.copyMessagesAsPlainText = plain; });
       const copied = new Map<string, string>();
       const event = new Event('copy', { bubbles: true, cancelable: true });
       Object.defineProperty(event, 'clipboardData', { value: { setData: (type: string, text: string) => copied.set(type, text) } });
@@ -587,7 +603,7 @@ test('ordinary code copy and desktop menu use raw selected source under both pro
       expect(menu.defaultPrevented).toBe(true);
       expect(write.mock.calls.at(-1)).toEqual(['alpha\nbeta\n']);
     }
-  } finally { write.mockRestore(); state.copyMessagesAsPlainText = false; document.getSelection()?.removeAllRanges(); }
+  } finally { write.mockRestore(); act(() => { state.copyMessagesAsPlainText = false; }); document.getSelection()?.removeAllRanges(); }
 });
 
 test('mixed rich copy clips code at both ends and preserves full middle source', async () => {
@@ -627,13 +643,13 @@ test('desktop prose menu follows the copy setting and prevents the menu fallback
   const write = spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
   try {
     for (const plain of [false, true]) {
-      state.copyMessagesAsPlainText = plain;
+      act(() => { state.copyMessagesAsPlainText = plain; });
       const menu = new Event('ohpichamber:copy', { cancelable: true });
       window.dispatchEvent(menu);
       expect(menu.defaultPrevented).toBe(true);
       expect(write.mock.calls.at(-1)).toEqual([plain ? 'menu' : '**menu**']);
     }
-  } finally { write.mockRestore(); state.copyMessagesAsPlainText = false; document.getSelection()?.removeAllRanges(); }
+  } finally { write.mockRestore(); act(() => { state.copyMessagesAsPlainText = false; }); document.getSelection()?.removeAllRanges(); }
 });
 
 test('wrap settings update the actual Markdown root without replacing content', async () => {
@@ -642,15 +658,19 @@ test('wrap settings update the actual Markdown root without replacing content', 
   const markdown = host.querySelector('[data-markdown-content]');
   expect(markdown?.hasAttribute('dir')).toBe(false);
   expect(markdown?.getAttribute('data-code-wrap')).toBe('false');
-  state.codeBlockLineWrap = true;
-  state.tableCellWrap = false;
-  await act(() => root.render(React.createElement(I18nProvider, null, React.createElement(Renderer.MarkdownContent, { content: 'same source', enableFileReferences: false }))));
+  await act(() => {
+    state.codeBlockLineWrap = true;
+    state.tableCellWrap = false;
+    root.render(React.createElement(I18nProvider, null, React.createElement(Renderer.MarkdownContent, { content: 'same source', enableFileReferences: false })));
+  });
   expect(host.querySelector('[data-markdown-content]')?.getAttribute('data-code-wrap')).toBe('true');
   expect(host.querySelector('[data-markdown-content]')?.getAttribute('data-table-wrap')).toBe('false');
   // The wrappers differ in this fixture; subsequent same-source changes retain identity.
   const stable = host.querySelector('p');
-  state.codeBlockLineWrap = false;
-  await act(() => root.render(React.createElement(I18nProvider, null, React.createElement(Renderer.MarkdownContent, { content: 'same source', enableFileReferences: false }))));
+  await act(() => {
+    state.codeBlockLineWrap = false;
+    root.render(React.createElement(I18nProvider, null, React.createElement(Renderer.MarkdownContent, { content: 'same source', enableFileReferences: false })));
+  });
   expect(host.querySelector('p') === stable).toBe(true);
   expect(paragraph?.textContent).toBe('same source');
   state.tableCellWrap = true;
@@ -742,7 +762,7 @@ test('native rich selection normalization keeps safe original media and ordinary
   const range = document.createRange(); range.selectNode(paragraph);
   document.getSelection()?.removeAllRanges(); document.getSelection()?.addRange(range);
   for (const plain of [false, true]) {
-    state.copyMessagesAsPlainText = plain;
+    act(() => { state.copyMessagesAsPlainText = plain; });
     const copied = new Map<string, string>();
     const event = new Event('copy', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'clipboardData', { value: { setData: (type: string, text: string) => copied.set(type, text) } });
@@ -752,7 +772,7 @@ test('native rich selection normalization keeps safe original media and ordinary
     expect(copied.get('text/html')).toContain('tracking=keep');
     expect(copied.get('text/plain')).not.toContain('NATIVE_SECRET');
   }
-  state.copyMessagesAsPlainText = false;
+  act(() => { state.copyMessagesAsPlainText = false; });
   document.getSelection()?.removeAllRanges();
 });
 

@@ -1,4 +1,5 @@
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { readHostProblem } from '@/lib/hostProblem';
 import { z } from 'zod';
 
 import { guestUpdateSchema, parseInstalledGuestJson } from './parse.ts';
@@ -14,16 +15,12 @@ export type UpdateGuestErrorCode =
   | 'clone-auth-failed'
   | 'invalid-manifest'
   | 'missing-build'
-  | 'invalid-opencode-plugin'
   | 'host-too-old'
   | 'swap-failed'
   | 'not-found'
   | 'failed';
 
-const updateErrorSchema = z.object({
-  error: z.enum(['not-git', 'clone-failed', 'clone-auth-failed', 'invalid-manifest', 'missing-build', 'invalid-opencode-plugin', 'host-too-old', 'swap-failed', 'not-found']),
-  required: z.string().trim().min(1).max(64).optional(),
-});
+const updateErrorCodeSchema = z.enum(['not-git', 'clone-failed', 'clone-auth-failed', 'invalid-manifest', 'missing-build', 'host-too-old', 'swap-failed', 'not-found']);
 
 type CheckGuestUpdatesResult =
   | { ok: true; updates: Record<string, GuestUpdate> }
@@ -51,17 +48,18 @@ export const checkGuestUpdates = async (force: boolean): Promise<CheckGuestUpdat
 };
 
 const readUpdateError = async (response: Response): Promise<{ code: UpdateGuestErrorCode; required?: string }> => {
-  try {
-    const parsed = updateErrorSchema.safeParse(JSON.parse(await response.text()));
-    if (!parsed.success) {
-      return { code: 'failed' };
-    }
-    return parsed.data.required
-      ? { code: parsed.data.error, required: parsed.data.required }
-      : { code: parsed.data.error };
-  } catch {
+  const problem = await readHostProblem(response);
+  if (!problem) {
     return { code: 'failed' };
   }
+  const machineCode = updateErrorCodeSchema.safeParse(problem.details?.reason);
+  if (!machineCode.success) {
+    return { code: 'failed' };
+  }
+  const required = z.string().trim().min(1).max(64).safeParse(problem.details?.required);
+  return required.success
+    ? { code: machineCode.data, required: required.data }
+    : { code: machineCode.data };
 };
 
 export const updateGuest = async (id: string): Promise<UpdateGuestResult> => {

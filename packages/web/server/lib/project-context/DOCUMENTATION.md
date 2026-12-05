@@ -95,6 +95,8 @@ Every `.md` file in `.ohpichamber/plans` (or team-configured `plansDir` in `<rep
 
 `server-frame/core-routes.ts` only enables `express.json` for an allowlist of `/api` prefixes, so `routes.ts` attaches its own `express.json({ limit: '1mb' })` middleware (`routes.http.test.js` mounts routes on a bare Express app to guard this). `projectId` must match `/^[a-zA-Z0-9._:-]+$/` (`400` on validation failure, `500` on malformed JSON or I/O errors).
 
+Every error response is `application/problem+json` in the shared Host problem shape (`../shared/http-problem.ts`): `{ type, title, status, detail, code, retryable, details? }` — never a bare `{ error }` body. Route input rejections (`Body must be an object`, `todos must be an array of todo items`, `text must be a string`, and friends) answer `400 INVALID_REQUEST` with the validation sentence verbatim in `detail`. Missing notes and plans answer `404 NOT_FOUND`. Runtime mutation refusals keep their `status` (400/404/409) with the refusal sentence verbatim in `detail` and a matching code (`INVALID_REQUEST`/`NOT_FOUND`/`CONFLICT`); messages reading `is required`/`unsupported characters` without a status answer `400` verbatim. Everything else is an unexpected failure: the real error goes to the server log with `console.error` and the response is `500 OPERATION_FAILED` with a fixed category sentence (for example `Failed to read project context`) and title `Host operation failed` — raw exception text (for example a malformed-file path) never enters the body.
+
 ## Invariants
 
 - Plan file identity includes its folder (`personal` vs `shared`).

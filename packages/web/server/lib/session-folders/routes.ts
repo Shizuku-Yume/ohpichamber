@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { isRecord as isObjectRecord, isString } from '../shared/guards.js';
 import { createLegacyMetadataConversion } from '../host/metadata-conversion.js';
 import { controlErrorFields } from '../ohpichamber-control/error.js';
+import { problem } from '../shared/http-problem.js';
+import type { Response } from '../shared/http-contracts.js';
 import { applyFolderChanges, folderChangesBodySchema } from './folder-changes.js';
 import type {
   FolderChange,
@@ -56,6 +58,14 @@ const errorMessageOf = (cause: Parameters<typeof controlErrorFields>[0]): string
 const errorCodeOf = (cause: Parameters<typeof controlErrorFields>[0]): string | undefined => {
   const code = controlErrorFields(cause)?.code;
   return isString(code) ? code : undefined;
+};
+
+const folderFailure = (res: Response, cause: Parameters<typeof controlErrorFields>[0], fallback: string): Response => {
+  const reason = errorCodeOf(cause);
+  return problem(res, 500, 'OPERATION_FAILED', errorMessageOf(cause) ?? fallback, {
+    title: 'Host operation failed',
+    details: reason ? { reason } : undefined,
+  });
 };
 
 const mergeTombstones = (
@@ -308,27 +318,27 @@ export const registerSessionFoldersRoutes = (
       const state = await store.get();
       if (!state) return res.json({ ...EMPTY_SNAPSHOT, exists: false });
       return res.json({ ...state.snapshot, revision: state.revision, exists: true, errors: state.errors, conversion: state.conversion });
-    } catch (error) { return res.status(500).json({ error: errorMessageOf(error) ?? 'Failed to read session folders', code: errorCodeOf(error) }); }
+    } catch (error) { return folderFailure(res, error, 'Failed to read session folders'); }
   });
   app.patch('/api/session-folders', async (req, res) => {
     const request = folderChangesBodySchema.safeParse(req.body);
-    if (!request.success) return res.status(400).json({ error: 'Invalid session folder changes' });
+    if (!request.success) return problem(res, 400, 'INVALID_REQUEST', 'Invalid session folder changes');
     const serialized = JSON.stringify(request.data);
-    if (Buffer.byteLength(serialized, 'utf8') > MAX_BODY_BYTES) return res.status(413).json({ error: 'Payload too large' });
+    if (Buffer.byteLength(serialized, 'utf8') > MAX_BODY_BYTES) return problem(res, 413, 'PAYLOAD_TOO_LARGE', 'Payload too large');
     try {
       const state = await store.applyChanges(request.data.changes);
       return res.json({ ...state.snapshot, revision: state.revision, exists: true });
-    } catch (error) { return res.status(500).json({ error: errorMessageOf(error) ?? 'Failed to write session folders', code: errorCodeOf(error) }); }
+    } catch (error) { return folderFailure(res, error, 'Failed to write session folders'); }
   });
   app.post('/api/session-folders', async (req, res) => {
     const request = SnapshotRequestSchema.safeParse(req.body);
-    if (!request.success) return res.status(400).json({ error: 'Invalid session folders payload' });
+    if (!request.success) return problem(res, 400, 'INVALID_REQUEST', 'Invalid session folders payload');
     const serialized = JSON.stringify(request.data);
-    if (Buffer.byteLength(serialized, 'utf8') > MAX_BODY_BYTES) return res.status(413).json({ error: 'Payload too large' });
+    if (Buffer.byteLength(serialized, 'utf8') > MAX_BODY_BYTES) return problem(res, 413, 'PAYLOAD_TOO_LARGE', 'Payload too large');
     const snapshot = SnapshotSchema.safeParse(request.data);
-    if (!snapshot.success) return res.status(400).json({ error: 'updatedAt must be a positive finite number' });
+    if (!snapshot.success) return problem(res, 400, 'INVALID_REQUEST', 'updatedAt must be a positive finite number');
     try { const state = await store.save(snapshot.data); return res.json({ success: true, revision: state.revision }); }
-    catch (error) { return res.status(500).json({ error: errorMessageOf(error) ?? 'Failed to write session folders', code: errorCodeOf(error) }); }
+    catch (error) { return folderFailure(res, error, 'Failed to write session folders'); }
   });
   return store;
 };

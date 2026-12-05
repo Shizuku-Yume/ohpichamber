@@ -20,6 +20,8 @@ const createResponse = () => {
   const result = { status: 200, body: undefined, headers: {} };
   const response = {
     setHeader: (name, value) => { result.headers[name] = value; },
+    header(name, value) { result.headers[name] = value; return response; },
+    type() { return response; },
     status(code) { result.status = code; return response; },
     json(body) { result.body = body; return response; },
   };
@@ -103,7 +105,8 @@ describe('behavior rules routes', () => {
       const put = context.handlers.get('PUT /api/behavior/agents-md');
       const result = await invoke(put, { query: { scope: 'global' }, body: { content: 'mine', expectedContent: null } });
       expect(result.status).toBe(409);
-      expect(result.body.code).toBe('AGENTS_MD_CONFLICT');
+      expect(result.body.code).toBe('CONFLICT');
+      expect(result.body.details).toEqual({ reason: 'AGENTS_MD_CONFLICT' });
       expect(await readFile(context.globalFile, 'utf8')).toBe('changed elsewhere');
     } finally {
       await context.cleanup();

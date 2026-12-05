@@ -112,8 +112,10 @@ describe('instance alias routes', () => {
     });
     const call = async (route, req) => {
       const json = vi.fn();
-      const status = vi.fn(() => ({ json }));
-      await handlers.get(route)(req, { json, status });
+      const type = vi.fn(() => ({ json }));
+      const status = vi.fn(() => ({ json, type }));
+      const header = vi.fn();
+      await handlers.get(route)(req, { json, status, type, header });
       return { status: status.mock.calls[0]?.[0] ?? 200, body: json.mock.calls[0]?.[0] };
     };
     return {
@@ -139,7 +141,7 @@ describe('instance alias routes', () => {
     const routes = mount();
     for (const instance of ['https://gitlab.com', 'https://unknown.internal.net']) {
       await expect(routes.setAliases({ provider: 'gitlab', instance, aliases: ['a.example.com'] }))
-        .resolves.toMatchObject({ status: 404, body: { code: 'SOURCE_CONTROL_INSTANCE_UNKNOWN' } });
+        .resolves.toMatchObject({ status: 404, body: { code: 'NOT_FOUND', details: { reason: 'SOURCE_CONTROL_INSTANCE_UNKNOWN' } } });
     }
   });
 
@@ -147,11 +149,11 @@ describe('instance alias routes', () => {
     const routes = mount();
     for (const alias of ['other.internal.net', 'github.com', 'code.internal.net']) {
       await expect(routes.setAliases({ provider: 'gitlab', instance: 'https://code.internal.net', aliases: [alias] }))
-        .resolves.toMatchObject({ status: 409, body: { code: 'INSTANCE_ALIAS_TAKEN' } });
+        .resolves.toMatchObject({ status: 409, body: { code: 'CONFLICT', details: { reason: 'INSTANCE_ALIAS_TAKEN' } } });
     }
     await routes.setAliases({ provider: 'gitlab', instance: 'https://other.internal.net', aliases: ['mirror.internal.net'] });
     await expect(routes.setAliases({ provider: 'gitlab', instance: 'https://code.internal.net', aliases: ['mirror.internal.net'] }))
-      .resolves.toMatchObject({ status: 409, body: { code: 'INSTANCE_ALIAS_TAKEN', alias: 'https://mirror.internal.net' } });
+      .resolves.toMatchObject({ status: 409, body: { code: 'CONFLICT', details: { reason: 'INSTANCE_ALIAS_TAKEN', alias: 'https://mirror.internal.net' } } });
     // Its own aliases are no conflict when it saves them again.
     await expect(routes.setAliases({ provider: 'gitlab', instance: 'https://other.internal.net', aliases: ['mirror.internal.net'] }))
       .resolves.toMatchObject({ status: 200 });
@@ -160,7 +162,7 @@ describe('instance alias routes', () => {
   it('refuses an address that is not one', async () => {
     const routes = mount();
     await expect(routes.setAliases({ provider: 'gitlab', instance: 'https://code.internal.net', aliases: ['http://plain.example.com'] }))
-      .resolves.toMatchObject({ status: 400, body: { code: 'INVALID_INSTANCE_ALIAS', alias: 'http://plain.example.com' } });
+      .resolves.toMatchObject({ status: 400, body: { code: 'INVALID_REQUEST', details: { reason: 'INVALID_INSTANCE_ALIAS', alias: 'http://plain.example.com' } } });
   });
 
   it('still lists instances when the alias file cannot be read', async () => {

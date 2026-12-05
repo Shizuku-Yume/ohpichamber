@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from '../shared/json-values.js';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 
 export interface WorktreeArchiveOwnerKey {
   hostProjectId: string;

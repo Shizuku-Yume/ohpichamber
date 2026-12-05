@@ -4,12 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  createWorktree,
-  ensureWorktreeLongpaths,
-  getWorktreeBootstrapStatus,
-  populateWorktreeWithLockRecovery,
-} from './service.js';
+import { createWorktree } from './worktree-create.js';
+import { getWorktreeBootstrapStatus } from './worktree-bootstrap-status.js';
+import { ensureWorktreeLongpaths, populateWorktreeWithLockRecovery } from './worktree-populate.js';
 import { createWorktreeBootstrapStore } from './worktree-bootstrap-storage.js';
 
 // ---------------------------------------------------------------------------

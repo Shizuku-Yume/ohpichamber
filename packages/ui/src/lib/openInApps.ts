@@ -1,4 +1,5 @@
 import type { IconName } from '@/components/icon/icons';
+import { getDesktopPlatform } from '@/lib/desktop';
 
 export type OpenInApp = {
   id: string;
@@ -48,7 +49,7 @@ export const getPlatformOpenInApp = (app: OpenInApp): OpenInApp => {
     return app;
   }
 
-  const platform = window.__OHPICHAMBER_PLATFORM__;
+  const platform = getDesktopPlatform();
   if (app.id === 'finder') {
     if (platform === 'win32') {
       return { ...app, label: 'Explorer', appName: 'File Explorer', icon: 'folder' };

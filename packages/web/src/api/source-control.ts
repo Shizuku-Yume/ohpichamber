@@ -84,6 +84,7 @@ import type {
 import { SourceControlInstanceAliasError, SourceControlInstanceOtherProviderError } from '@ohpichamber/ui/lib/api/types';
 import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
 import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
+import { readHostError, type HostRequestError } from '@ohpichamber/ui/lib/hostProblem';
 import { parseBindingResponse, resolveBindingReadiness } from '../../server/lib/source-control/binding-contract.js';
 import { isExtensionProviderId, isProviderUserId } from '../../server/lib/source-control/provider-id.js';
 import type { SourceControlProviderDescriptor } from '@ohpichamber/ui/lib/source-control/providers/descriptor';
@@ -96,24 +97,17 @@ import { parseReviewerStates } from './review-state';
 import { isBooleanValue, isNonEmptyString, isNumberValue, isPositiveSafeInteger, isStringValue, type BoundaryScalar } from './boundary-guards';
 import { createItemWrites, writeFlags } from './source-control-item-writes';
 
-interface ErrorResponse {
-  error?: string;
-  code?: string;
-
-  provider?: string;
-}
-
 class SourceControlRequestError extends Error {
   constructor(message: string, readonly code?: string) {
     super(message);
   }
 }
 
-interface SourceControlInstancesResponse extends ErrorResponse {
+interface SourceControlInstancesResponse {
   instances: SourceControlIdentity[];
 }
 
-interface RepositoryContextDTO extends ErrorResponse {
+interface RepositoryContextDTO {
   supported?: boolean;
   repositoryId: string;
   configRevision: string;
@@ -121,7 +115,7 @@ interface RepositoryContextDTO extends ErrorResponse {
   remotes: SourceControlRepositoryRemote[];
 }
 
-interface RepositoryBindingDTO extends ErrorResponse {
+interface RepositoryBindingDTO {
   repository: RepositoryContextDTO;
   revision: number;
   binding: SourceControlRepositoryBinding | null;
@@ -179,7 +173,7 @@ interface UpdateBody extends MutationBody<SourceControlExistingMutationTarget> {
   body?: string;
 }
 
-export interface MutationReceiptDTO extends ErrorResponse {
+export interface MutationReceiptDTO {
   status: string;
   actor: { provider: string; instance: string; providerAccountId: string };
   target: {
@@ -341,14 +335,19 @@ const parseRepositoryBinding = (payload: RepositoryBindingDTO): SourceControlBin
   return { status: parsedBinding.state, repository, revision: payload.revision, binding: parsedBinding };
 };
 
-const repositoryRequest = async <TResult extends ErrorResponse>(fetch: SourceControlFetch, path: string, directory: string): Promise<TResult> => {
+const sourceControlRequestError = (hostError: HostRequestError): SourceControlRequestError => new SourceControlRequestError(hostError.message, hostError.reason);
+
+const throwSourceControlRequest = async (response: Response): Promise<never> => {
+  throw sourceControlRequestError(await readHostError(response));
+};
+
+const repositoryRequest = async <TResult>(fetch: SourceControlFetch, path: string, directory: string): Promise<TResult> => {
   const response = await fetch(path, {
     query: new URLSearchParams({ directory }),
     headers: { Accept: 'application/json' },
   });
-  const payload: TResult = await response.json();
-  if (!response.ok) throw new SourceControlRequestError(payload.error || response.statusText || 'Source control repository request failed', payload.code);
-  return payload;
+  if (!response.ok) await throwSourceControlRequest(response);
+  return await response.json() as TResult;
 };
 
 export const configureWebTransportBinding = async (
@@ -360,8 +359,8 @@ export const configureWebTransportBinding = async (
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(intent),
   });
+  if (!response.ok) await throwSourceControlRequest(response);
   const payload: RepositoryBindingDTO = await response.json();
-  if (!response.ok) throw new SourceControlRequestError(payload.error || 'Git transport configuration failed', payload.code);
   return { status: 'configured', binding: parseRepositoryBinding(payload) };
 };
 
@@ -374,8 +373,8 @@ export const removeWebTransportBinding = async (
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(intent),
   });
+  if (!response.ok) await throwSourceControlRequest(response);
   const payload: RepositoryBindingDTO = await response.json();
-  if (!response.ok) throw new SourceControlRequestError(payload.error || 'Git transport removal failed', payload.code);
   return { status: 'removed', binding: parseRepositoryBinding(payload) };
 };
 
@@ -388,12 +387,12 @@ export const configureWebAuxiliaryBinding = async (
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(intent),
   });
+  if (!response.ok) await throwSourceControlRequest(response);
   const payload: RepositoryBindingDTO = await response.json();
-  if (!response.ok) throw new SourceControlRequestError(payload.error || 'Git auxiliary transport configuration failed', payload.code);
   return { status: 'configured', binding: parseRepositoryBinding(payload) };
 };
 
-const request = async <TResult extends ErrorResponse | null>(
+const request = async <TResult>(
   fetch: SourceControlFetch,
   identity: SourceControlIdentity,
   path: string,
@@ -409,15 +408,15 @@ const request = async <TResult extends ErrorResponse | null>(
     ]),
     headers: { Accept: 'application/json', ...init.headers },
   });
-  const payload: TResult = await response.json();
   if (!response.ok) {
-    const message = payload?.error || response.statusText || 'Source control request failed';
-    if (payload?.code === 'SOURCE_CONTROL_INSTANCE_OTHER_PROVIDER' && isNonEmptyString(payload.provider)) {
-      throw new SourceControlInstanceOtherProviderError(message, payload.provider);
+    const hostError = await readHostError(response);
+    const ownerProvider = hostError.problem.details?.provider;
+    if (hostError.reason === 'SOURCE_CONTROL_INSTANCE_OTHER_PROVIDER' && typeof ownerProvider === 'string' && ownerProvider.length > 0) {
+      throw new SourceControlInstanceOtherProviderError(hostError.message, ownerProvider);
     }
-    throw new SourceControlRequestError(message, payload?.code);
+    throw sourceControlRequestError(hostError);
   }
-  return payload;
+  return await response.json() as TResult;
 };
 
 const boundReadQuery = (context: SourceControlReadContext): URLSearchParams => {
@@ -441,7 +440,7 @@ const parseIncompleteProjectIds = (ids: PageResult<never>['incompleteProjectIds'
   return [...ids];
 };
 
-export const post = <TResult extends ErrorResponse>(
+export const post = <TResult>(
   fetch: SourceControlFetch,
   identity: SourceControlIdentity,
   path: string,
@@ -626,7 +625,7 @@ const parseReviewMutationResult = (result: MutationResultDTO): SourceControlRevi
   return { commented: result.commented };
 };
 
-interface RepositoryChoicesDTO extends ErrorResponse {
+interface RepositoryChoicesDTO {
   connected?: boolean;
   items?: Array<{ name?: string; color?: string; id?: string; login?: string; avatarUrl?: string }>;
 }
@@ -1219,10 +1218,8 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       });
+      if (!response.ok) await throwSourceControlRequest(response);
       const payload: RepositoryBindingDTO = await response.json();
-      if (!response.ok) {
-        throw new SourceControlRequestError(payload.error || response.statusText || 'Source control binding reset failed', payload.code);
-      }
       return parseRepositoryBinding(payload);
     },
     repositoryProviderBindingMutate: async (input) => {
@@ -1231,10 +1228,8 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify(input),
       });
+      if (!response.ok) await throwSourceControlRequest(response);
       const payload: RepositoryBindingDTO = await response.json();
-      if (!response.ok) {
-        throw new SourceControlRequestError(payload.error || response.statusText || 'Source control binding request failed', payload.code);
-      }
       return parseRepositoryBinding(payload);
     },
     providers: async () => {
@@ -1244,12 +1239,12 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
     },
     authInstances: async () => {
       const response = await fetch('/api/source-control/instances', { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw await readHostError(response);
       const payload: SourceControlInstancesResponse = await response.json();
-      if (!response.ok) throw new Error(payload.error || response.statusText || 'Failed to list source control instances');
       return payload.instances.map(normalizeIdentity);
     },
     capabilities: async (identity): Promise<SourceControlCapabilities> => {
-      const payload = await request<SourceControlCapabilities & ErrorResponse>(fetch, identity, '/capabilities');
+      const payload = await request<SourceControlCapabilities>(fetch, identity, '/capabilities');
       return {
         identity: normalizeIdentity(payload.identity),
         authentication: payload.authentication,
@@ -1267,10 +1262,10 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
     },
     authStatus: async (identity) => {
       const normalized = normalizeIdentity(identity);
-      return parseProviderAuthStatus(await request<ProviderAuthStatusDTO & ErrorResponse>(fetch, normalized, '/auth/status'), normalized);
+      return parseProviderAuthStatus(await request<ProviderAuthStatusDTO>(fetch, normalized, '/auth/status'), normalized);
     },
     authStart: async (identity): Promise<SourceControlDeviceFlowStart> => {
-      const payload = await request<DeviceFlowStartDTO & ErrorResponse>(fetch, identity, '/auth/start', {
+      const payload = await request<DeviceFlowStartDTO>(fetch, identity, '/auth/start', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
       });
       const result: SourceControlDeviceFlowStart = {
@@ -1285,9 +1280,9 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
       return result;
     },
     authComplete: async (identity, flowId): Promise<SourceControlDeviceFlowComplete> => {
-      let payload: DeviceFlowCompleteDTO & ErrorResponse;
+      let payload: DeviceFlowCompleteDTO;
       try {
-        payload = await post<DeviceFlowCompleteDTO & ErrorResponse>(fetch, identity, '/auth/complete', { flowId });
+        payload = await post<DeviceFlowCompleteDTO>(fetch, identity, '/auth/complete', { flowId });
       } catch (error) {
         if (error instanceof SourceControlRequestError && error.code === 'SOURCE_CONTROL_OAUTH_FLOW_UNAVAILABLE') {
           return { status: 'error', code: 'expired', message: error.message };
@@ -1314,8 +1309,8 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
     },
     authSetToken: async (identity, token, tokenOptions) => {
       const normalized = normalizeIdentity(identity);
-      await post<ErrorResponse>(fetch, normalized, '/auth/token', tokenOptions?.username ? { token, username: tokenOptions.username } : { token });
-      return parseProviderAuthStatus(await request<ProviderAuthStatusDTO & ErrorResponse>(fetch, normalized, '/auth/status'), normalized);
+      await post<Record<string, never>>(fetch, normalized, '/auth/token', tokenOptions?.username ? { token, username: tokenOptions.username } : { token });
+      return parseProviderAuthStatus(await request<ProviderAuthStatusDTO>(fetch, normalized, '/auth/status'), normalized);
     },
     authSetSshUrl: async (identity, sshUrl) => {
       const normalized = normalizeIdentity(identity);
@@ -1332,14 +1327,16 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ provider: normalized.provider, instance: normalized.instance, aliases }),
       });
-      const payload: { aliases?: BoundaryScalar[]; alias?: BoundaryScalar } & ErrorResponse = await response.json();
       if (!response.ok) {
-        const message = payload.error || response.statusText || 'Failed to save instance aliases';
-        if ((payload.code === 'INVALID_INSTANCE_ALIAS' || payload.code === 'INSTANCE_ALIAS_TAKEN') && isNonEmptyString(payload.alias)) {
-          throw new SourceControlInstanceAliasError(message, payload.code === 'INSTANCE_ALIAS_TAKEN' ? 'taken' : 'invalid', payload.alias);
+        const hostError = await readHostError(response);
+        const reason = hostError.reason;
+        const alias = hostError.problem.details?.alias;
+        if ((reason === 'INVALID_INSTANCE_ALIAS' || reason === 'INSTANCE_ALIAS_TAKEN') && typeof alias === 'string' && alias.length > 0) {
+          throw new SourceControlInstanceAliasError(hostError.message, reason === 'INSTANCE_ALIAS_TAKEN' ? 'taken' : 'invalid', alias);
         }
-        throw new SourceControlRequestError(message, payload.code);
+        throw sourceControlRequestError(hostError);
       }
+      const payload: { aliases?: BoundaryScalar[] } = await response.json();
       if (!Array.isArray(payload.aliases) || !payload.aliases.every(isNonEmptyString)) {
         throw new Error('Source control response contained invalid instance aliases');
       }
@@ -1358,7 +1355,7 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
     },
     authActivate: async (identity, accountId) => {
       const normalized = normalizeIdentity(identity);
-      return parseProviderAuthStatus(await post<ProviderAuthStatusDTO & ErrorResponse>(fetch, normalized, '/auth/activate', { accountId }), normalized);
+      return parseProviderAuthStatus(await post<ProviderAuthStatusDTO>(fetch, normalized, '/auth/activate', { accountId }), normalized);
     },
     authSetCliDisabled: async (identity, disabled) => {
       const normalized = normalizeIdentity(identity);
@@ -1371,7 +1368,7 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
       const query = boundReadQuery(context);
       query.set('branch', branch);
       if (requestOptions?.force) query.set('force', 'true');
-      const payload = await request<ChangeRequestStatus & ErrorResponse>(fetch, normalized, '/pr/status', {}, query);
+      const payload = await request<ChangeRequestStatus>(fetch, normalized, '/pr/status', {}, query);
       return parseSourceChangeRequestStatus(payload, normalized, branch);
     },
     changeRequestCreate: async (payload: CreateChangeRequestInput) => {
@@ -1577,7 +1574,7 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
       const query = 'item' in scope
         ? new URLSearchParams({ scope: 'item', owner: scope.item.owner, repo: scope.item.repo, number: String(scope.item.number) })
         : new URLSearchParams({ scope: 'lists' });
-      await request<ErrorResponse>(fetch, identity, '/read-cache/refresh', { method: 'POST' }, query);
+      await request<Record<string, never>>(fetch, identity, '/read-cache/refresh', { method: 'POST' }, query);
     },
     referenceLabels: async (context, project) => parseLabelChoices(await readRepositoryChoices(fetch, context, project, '/references/labels')),
     referenceReviewers: async (context, project, role) => parseReviewerChoices(await readRepositoryChoices(fetch, context, project, '/references/reviewers', role)),
@@ -1636,7 +1633,7 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
       if (listOptions?.state) query.set('state', listOptions.state);
       if (listOptions?.people) query.set('people', listOptions.people);
       for (const label of listOptions?.labels ?? []) query.append('label', label);
-      const payload = await request<PageResult<ChangeRequest> & ErrorResponse>(fetch, normalized, '/pulls/list', {}, query);
+      const payload = await request<PageResult<ChangeRequest>>(fetch, normalized, '/pulls/list', {}, query);
       if (!payload || !Array.isArray(payload.items)) throw new Error('Source control response contained invalid change requests');
       return parsePage(payload, payload.items.map((item) => parseSourceChangeRequest(item, normalized)));
     },
@@ -1653,7 +1650,7 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
         query.set('owner', contextOptions.project.owner);
         query.set('repo', contextOptions.project.name);
       }
-      const payload = await request<ChangeRequestContext & ErrorResponse>(fetch, normalized, '/pulls/context', {}, query);
+      const payload = await request<ChangeRequestContext>(fetch, normalized, '/pulls/context', {}, query);
       const result: ChangeRequestContext = {
         identity: normalized,
         project: payload.project ? parseSourceProject(payload.project, normalized) : null,
@@ -1708,7 +1705,7 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
       if (listOptions?.state) query.set('state', listOptions.state);
       if (listOptions?.people) query.set('people', listOptions.people);
       for (const label of listOptions?.labels ?? []) query.append('label', label);
-      const payload = await request<PageResult<Issue> & ErrorResponse>(fetch, normalized, '/issues/list', {}, query);
+      const payload = await request<PageResult<Issue>>(fetch, normalized, '/issues/list', {}, query);
       if (!payload || !Array.isArray(payload.items)) throw new Error('Source control response contained invalid issues');
       return parsePage(payload, payload.items.map((item) => parseSourceIssue(item, normalized)));
     },
@@ -1722,7 +1719,7 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
         query.set('repo', projectSelector.name);
       }
 
-      const payload = await request<(Issue & ErrorResponse) | null>(fetch, normalized, '/issues/get', {}, query);
+      const payload = await request<(Issue) | null>(fetch, normalized, '/issues/get', {}, query);
       return payload === null ? null : parseSourceIssue(payload, normalized);
     },
     issueComments: async (context, number, projectSelector): Promise<IssueComment[]> => {
@@ -1733,14 +1730,14 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
         query.set('owner', projectSelector.owner);
         query.set('repo', projectSelector.name);
       }
-      const payload = await request<IssueComment[] & ErrorResponse>(fetch, normalized, '/issues/comments', {}, query);
+      const payload = await request<IssueComment[]>(fetch, normalized, '/issues/comments', {}, query);
       if (!Array.isArray(payload)) throw new Error('Source control response contained invalid comments');
       return payload.map((comment) => parseSourceComment(comment, normalized));
     },
     projectUpstream: async (context): Promise<ProjectUpstream> => {
       const normalized = normalizeIdentity(context);
       const query = boundReadQuery(context);
-      const payload = await request<ProjectUpstream & ErrorResponse>(fetch, normalized, '/repo/upstream', {}, query);
+      const payload = await request<ProjectUpstream>(fetch, normalized, '/repo/upstream', {}, query);
       if (!payload || !hasMatchingIdentity(payload.identity, normalized) || !isBooleanValue(payload.isFork)
         || (payload.upstream !== null && payload.upstream === undefined)
         || payload.isFork !== Boolean(payload.upstream)) {
@@ -1753,7 +1750,7 @@ export const createWebSourceControlAPI = (options: WebSourceControlAPIOptions = 
       const query = boundReadQuery(context);
       query.set('owner', owner);
       query.set('repo', project);
-      const payload = await request<BranchesDTO & ErrorResponse>(fetch, normalized, '/repo/branches', {}, query);
+      const payload = await request<BranchesDTO>(fetch, normalized, '/repo/branches', {}, query);
       return parseBranches(payload);
     },
     references: (context, referenceOptions) => fetchRepositoryReferences(fetch, context, referenceOptions),

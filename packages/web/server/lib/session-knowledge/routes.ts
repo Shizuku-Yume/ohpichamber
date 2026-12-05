@@ -1,7 +1,9 @@
 import express from 'express';
 import { z } from 'zod';
 import { controlErrorFields } from '../ohpichamber-control/error.js';
+import { isString } from '../shared/guards.js';
 import type { Application } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 import type { KnowledgePinKind, SessionKnowledgeRuntime } from './runtime.js';
 import type { KnowledgeSummary, SessionPins } from './contracts.js';
 
@@ -52,12 +54,13 @@ export const registerSessionKnowledgeRoutes = (
 
   app.post('/api/session-knowledge/pin', parseJsonBody, async (req, res) => {
     const request = PinRequestSchema.safeParse(req.body);
-    if (!request.success) return res.status(400).json({ error: 'Body must name a session, directory, pin kind and pinned state' });
+    if (!request.success) return problem(res, 400, 'INVALID_REQUEST', 'Body must name a session, directory, pin kind and pinned state');
     const { sessionId, directory, id, kind, pinned } = request.data;
     try {
       return res.json({ pins: await sessionKnowledgeRuntime.setPin(sessionId, directory, kind, id, pinned) });
     } catch (error) {
-      return res.status(500).json({ error: controlErrorFields(error)?.message ?? 'Unable to update pin' });
+      const message = controlErrorFields(error)?.message;
+      return problem(res, 500, 'OPERATION_FAILED', isString(message) && message ? message : 'Unable to update pin', { title: 'Host operation failed' });
     }
   });
 };

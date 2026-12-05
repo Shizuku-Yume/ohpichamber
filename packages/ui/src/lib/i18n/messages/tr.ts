@@ -33,7 +33,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -181,7 +180,6 @@ export const dict = {
   ...sharePagesI18n.tr,
   ...receivedPagesI18n.tr,
   ...usageToolI18n.tr,
-  ...externalOpenCodePluginI18n.tr,
   ...ohpichamberToolsLayoutI18n.tr,
   ...ohpichamberToolOutputI18n.tr,
   ...agentStatusI18n.tr,
@@ -6615,7 +6613,7 @@ export const dict = {
   "settings.extensions.request.noResponse": "HTTP yanıtı alınamadı. Bu örnekle bağlantıyı kontrol edin.",
   "settings.extensions.request.invalidResponse": "Beklenmeyen sunucu yanıtı (HTTP {status}).",
   "settings.page.extensions.title": "Konuk Uzantıları",
-  "settings.page.extensions.description": "Klasörden, ZIP’ten veya git URL’sinden yüklenen uzantılar — paneller, ekleme menüleri, entegrasyonlar ve yerel servisler. OpenCode eklentileri değil.",
+  "settings.page.extensions.description": "Bir klasörden, ZIP’ten ya da git URL’sinden uzantılar — paneller, ekleme menüleri, entegrasyonlar ve yerel servisler.",
   "settings.extensions.section.installed": "Yüklü",
   "settings.extensions.empty": "Yüklü uzantı yok.",
   "settings.extensions.unsupported": "Konuk uzantılar OhPiChamber web ve masaüstünde çalışır. Mobil henüz onları yüklemez.",
@@ -7752,7 +7750,6 @@ export const dict = {
   "integrationsCatalog.action.installNamed": "{name} kur",
   "integrationsCatalog.detail.info": "Bilgi",
   "integrationsCatalog.group.mcp": "MCP sunucusu",
-  "integrationsCatalog.group.plugin": "OpenCode eklentileri",
   "integrationsCatalog.group.skills": "Beceriler",
   "integrationsCatalog.detail.dataNote": "Bağlandıktan sonra ajan bu hizmeti sizin hesabınızla çağırabilir. Neler istediği ve ne geri geldiğinin tümü oturumun bir parçası olur. Entegrasyonu istediğiniz zaman buradan veya Ayarlar'dan kaldırabilirsiniz.",
   "integrationsCatalog.detail.skillNote": "Beceri kataloğu sayfasından kurulur; güncellemeler de oradan yönetilir.",
@@ -7789,7 +7786,6 @@ export const dict = {
   "integrationsCatalog.status.token": "Token",
   "integrationsCatalog.status.noAuth": "Oturumsuz",
   "integrationsCatalog.status.oauth": "OAuth",
-  "integrationsCatalog.status.plugin": "OpenCode eklentisi",
   "integrationsCatalog.status.skill": "Beceri",
   "integrationsCatalog.action.install": "Kur",
   "integrationsCatalog.action.installing": "Kuruluyor…",
@@ -7820,13 +7816,7 @@ export const dict = {
   "integrationsCatalog.uninstall.success": "{name} kaldırıldı",
   "integrationsCatalog.uninstall.failed": "{name} kaldırılamadı",
   "integrationsCatalog.uninstall.mcpDetail": "MCP sunucusu silinemedi",
-  "integrationsCatalog.uninstall.pluginDetail": "{spec} eklentisi silinemedi",
   "integrationsCatalog.uninstall.skillDetail": "{name} becerisi silinemedi",
-  "integrationsCatalog.plugin.confirm.title": "{name} eklentisi kurulsun mu?",
-  "integrationsCatalog.plugin.confirm.description": "OpenCode eklentileri, oturumunuzun yapabildikleriyle OpenCode içinde çalışan koddur. Npm'den {spec} olarak kurulur ve tüm projelerinize uygulanır.",
-  "integrationsCatalog.plugin.confirm.license": "Lisans: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "Lisans belirtilmemiş",
-  "integrationsCatalog.plugin.confirm.cancel": "İptal",
   "integrationsCatalog.input.region": "Bölge",
   "integrationsCatalog.input.site": "Site",
   "integrationsCatalog.input.org": "Kuruluş",

@@ -34,7 +34,7 @@ const postResourceSuffixes = [
   '/pr/merge',
   '/pr/ready',
 ];
-const retiredResource = { error: 'Legacy GitHub repository API is retired', code: 'SOURCE_CONTROL_CONTEXT_REQUIRED' };
+const retiredResourceBody = (body) => { if (body.detail !== 'Legacy GitHub repository API is retired' || body.details?.reason !== 'SOURCE_CONTROL_CONTEXT_REQUIRED') throw new Error(`unexpected retired body ${JSON.stringify(body)}`); };
 
 /** A real express app that also records the paths each route was registered under. */
 function recordingApp() {
@@ -87,19 +87,19 @@ describe('GitHub source-control route aliases', () => {
     expect(legacyAccounts.body).toEqual(canonicalAccounts.body);
     expect(legacyAccounts.body).toMatchObject({ provider: 'github', instance: 'github.com' });
     for (const prefix of ['/api/github', '/api/source-control/github']) {
-      await request(app).post(`${prefix}/auth/complete`).send({}).expect(400, { error: 'flowId is required' });
-      await request(app).delete(`${prefix}/auth`).expect(400, { error: 'accountId is required' });
+      await request(app).post(`${prefix}/auth/complete`).send({}).expect(400).expect(({ body }) => { if (body.detail !== 'flowId is required') throw new Error(`unexpected detail ${body.detail}`); });
+      await request(app).delete(`${prefix}/auth`).expect(400).expect(({ body }) => { if (body.detail !== 'accountId is required') throw new Error(`unexpected detail ${body.detail}`); });
     }
 
     for (const suffix of getResourceSuffixes) {
-      await request(app).get(`/api/github${suffix}`).expect(410, retiredResource);
+      await request(app).get(`/api/github${suffix}`).expect(410).expect(({ body }) => retiredResourceBody(body));
     }
     for (const suffix of postResourceSuffixes) {
-      await request(app).post(`/api/github${suffix}`).expect(410, retiredResource);
+      await request(app).post(`/api/github${suffix}`).expect(410).expect(({ body }) => retiredResourceBody(body));
     }
     for (const prefix of ['/api/github', '/api/source-control/github']) {
-      await request(app).get(`${prefix}/me`).expect(410, {
-        error: 'GitHub account user route is retired', code: 'SOURCE_CONTROL_ACCOUNT_CONTEXT_REQUIRED',
+      await request(app).get(`${prefix}/me`).expect(410).expect(({ body }) => {
+        if (body.detail !== 'GitHub account user route is retired' || body.details?.reason !== 'SOURCE_CONTROL_ACCOUNT_CONTEXT_REQUIRED') throw new Error(`unexpected retired body ${JSON.stringify(body)}`);
       });
     }
   });

@@ -5,6 +5,7 @@ import {
   WebAuthnError,
 } from '@simplewebauthn/browser';
 import { runtimeFetch } from './runtime-fetch';
+import { readHostProblem } from './hostProblem';
 
 const PASSKEY_AUTH_OPTIONS_ENDPOINT = '/auth/passkey/authenticate/options';
 const PASSKEY_AUTH_VERIFY_ENDPOINT = '/auth/passkey/authenticate/verify';
@@ -56,16 +57,8 @@ const postJson = async (url: string, body?: unknown): Promise<Response> => runti
 });
 
 const getPasskeyErrorMessage = async (response: Response, fallback: string): Promise<string> => {
-  try {
-    const payload = await response.json();
-    if (payload && typeof payload.error === 'string' && payload.error.trim()) {
-      return payload.error;
-    }
-  } catch {
-    // Ignore malformed error payloads and fall back to the provided message.
-  }
-
-  return fallback;
+  const problem = await readHostProblem(response);
+  return problem?.detail ?? fallback;
 };
 
 export const isPasskeyCeremonyAbort = (error: unknown): boolean => (

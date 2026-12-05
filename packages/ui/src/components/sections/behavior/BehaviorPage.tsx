@@ -23,6 +23,7 @@ import {
   type ResponseStylePreset,
 } from '@/lib/responseStyle';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { readHostProblem } from '@/lib/hostProblem';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
 import {
   useAutosave,
@@ -58,12 +59,9 @@ const agentsMdResponseSchema = z.object({
   path: z.string().min(1).optional(),
 });
 
-const apiErrorSchema = z.object({ error: z.string().optional() });
-
 const readApiError = async (response: Response, fallback: string) => {
-  const parsed = apiErrorSchema.safeParse(await response.json().catch(() => null));
-  const message = parsed.success ? parsed.data.error : undefined;
-  return message && message.trim() ? message : fallback;
+  const problem = await readHostProblem(response);
+  return problem && problem.detail.trim() ? problem.detail : fallback;
 };
 
 const normalizeAgentsMdContent = (content: string) => (

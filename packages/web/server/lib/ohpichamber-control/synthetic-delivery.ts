@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 
 import { controlErrorFields } from './error.js';
 import type { PromptRequest } from '@ohpichamber/agent-contract';
-import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/routes.js';
+import type { createOhPiChamberSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
 import type { SyntheticMessage } from '../workflows/contracts.js';
 
 const KEEP_SESSION_MODEL: PromptRequest['options'] = { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null };

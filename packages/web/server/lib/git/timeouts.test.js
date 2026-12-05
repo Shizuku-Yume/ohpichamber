@@ -4,13 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import {
-  continueRebase,
-  createWorktree,
-  getRemotes,
-  initializeRepository,
-  rebase,
-} from './service.js';
+import { createWorktree } from './worktree-create.js';
+import { continueRebase, rebase } from './sequencer.js';
+import { getRemotes } from './branches.js';
+import { initializeRepository } from './repository-probe.js';
 
 const tempDirs = [];
 

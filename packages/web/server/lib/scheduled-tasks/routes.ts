@@ -1,8 +1,10 @@
+import { z } from 'zod';
 import { asNonEmptyString } from '../shared/guards.js';
 import { randomUUID } from 'node:crypto';
-import { controlErrorFields } from '../ohpichamber-control/error.js';
-import type { ControlErrorFields } from '../ohpichamber-control/error.js';
+import { controlErrorFields, type ControlErrorFields } from '../ohpichamber-control/error.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 import type { JsonValue } from '../shared/json-values.js';
+import { JsonValueSchema, type JsonObject as ContractJsonObject } from '@ohpichamber/agent-contract';
 import type { Application, Request, Response } from '../shared/http-contracts.js';
 import type { createScheduledTasksRuntime } from './runtime.js';
 import type { createProjectConfigRuntime } from '../projects/project-config.js';
@@ -28,16 +30,30 @@ interface TaskRequestBody {
   enabled?: JsonValue;
 }
 
-interface ScheduledTaskFailure {
-  error: ControlErrorFields['message'];
-  task?: ControlErrorFields['task'];
-  busy?: ControlErrorFields['busy'];
-}
-
 const isStatusCode = (value: unknown): value is number => Number.isInteger(value);
 const isTaskBody = (value: unknown): value is TaskRequestBody => Boolean(value) && typeof value === 'object';
 const parseProjectID = (req: Request) => asNonEmptyString(req?.params?.projectId);
 const parseTaskID = (req: Request) => asNonEmptyString(req?.params?.taskId);
+
+const controlErrorDetails = (fields: ControlErrorFields): ContractJsonObject | undefined => {
+  const details: ContractJsonObject = {};
+  const busy = fields.busy === 'running' || fields.busy === 'queued' ? fields.busy : undefined;
+  if (busy) details.busy = busy;
+  const task = JsonValueSchema.safeParse(fields.task);
+  if (task.success && task.data !== undefined) details.task = task.data;
+  return Object.keys(details).length > 0 ? details : undefined;
+};
+
+const respondControlError = (res: Response, fields: ControlErrorFields): Response => {
+  // SAFETY: callers only invoke this after isStatusCode(fields.statusCode) confirms an integer status code.
+  const status = fields.statusCode as number;
+  const parsedMessage = z.string().trim().min(1).safeParse(fields.message);
+  const message = parsedMessage.success ? parsedMessage.data : 'The scheduled task request was refused';
+  return problem(res, status, problemCodeForStatus(status), message, { details: controlErrorDetails(fields) });
+};
+
+const failOperation = (res: Response, detail: string): Response =>
+  problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
 
 export const registerScheduledTaskRoutes = (app: Application, dependencies: ScheduledTaskRouteDependencies) => {
   const {
@@ -50,7 +66,7 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
   app.get('/api/projects/:projectId/scheduled-tasks', async (req, res) => {
     const projectID = parseProjectID(req);
     if (!projectID) {
-      return res.status(400).json({ error: 'projectId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
     }
 
     try {
@@ -58,51 +74,49 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
       return res.json({ tasks });
     } catch (error) {
       const fields = controlErrorFields(error);
-      if (isStatusCode(fields?.statusCode)) return res.status(fields.statusCode).json({ error: fields.message });
+      if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
       console.error('[ScheduledTasks] failed to load tasks:', error);
-      return res.status(500).json({ error: 'Failed to load scheduled tasks' });
+      return failOperation(res, 'Failed to load scheduled tasks');
     }
   });
 
   app.put('/api/projects/:projectId/scheduled-tasks', async (req, res) => {
     const projectID = parseProjectID(req);
     if (!projectID) {
-      return res.status(400).json({ error: 'projectId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
     }
 
     const taskInput = isTaskBody(req.body) ? req.body.task : null;
     if (!isTaskBody(taskInput)) {
-      return res.status(400).json({ error: 'task payload is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'task payload is required');
     }
 
     try {
       return res.json(await scheduledTaskService.upsert(projectID, taskInput));
     } catch (error) {
       const fields = controlErrorFields(error);
-      if (isStatusCode(fields?.statusCode)) return res.status(fields.statusCode).json({ error: fields.message });
-      const message = error instanceof Error ? error.message : 'Failed to save scheduled task';
-      const statusCode = message.toLowerCase().includes('required') || message.toLowerCase().includes('invalid')
-        ? 400
-        : 500;
-      if (statusCode === 500) {
-        console.error('[ScheduledTasks] failed to save task:', error);
+      if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
+      const message = error instanceof Error ? error.message : '';
+      if (message.toLowerCase().includes('required') || message.toLowerCase().includes('invalid')) {
+        return problem(res, 400, 'INVALID_REQUEST', message);
       }
-      return res.status(statusCode).json({ error: message });
+      console.error('[ScheduledTasks] failed to save task:', error);
+      return failOperation(res, 'Failed to save scheduled task');
     }
   });
 
   app.post('/api/projects/:projectId/scheduled-tasks/targets/eligible', async (req, res) => {
     const projectID = parseProjectID(req);
     if (!projectID) {
-      return res.status(400).json({ error: 'projectId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
     }
     const body: TaskRequestBody | undefined = req.body == null ? undefined : Object(req.body);
     const candidates = req.body && Array.isArray(body?.candidates) ? body.candidates : null;
     if (!candidates || candidates.length > 500) {
-      return res.status(400).json({ error: 'candidates must be an array of at most 500 entries' });
+      return problem(res, 400, 'INVALID_REQUEST', 'candidates must be an array of at most 500 entries');
     }
     if (!scheduledTasksRuntime?.listEligibleTargets) {
-      return res.status(503).json({ error: 'Eligible target resolution is unavailable' });
+      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Eligible target resolution is unavailable');
     }
 
     try {
@@ -110,9 +124,9 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
       return res.json({ eligible });
     } catch (error) {
       const fields = controlErrorFields(error);
-      if (isStatusCode(fields?.statusCode)) return res.status(fields.statusCode).json({ error: fields.message });
+      if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
       console.error('[ScheduledTasks] failed to resolve eligible targets:', error);
-      return res.status(500).json({ error: 'Failed to resolve eligible targets' });
+      return failOperation(res, 'Failed to resolve eligible targets');
     }
   });
 
@@ -120,51 +134,51 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     const projectID = parseProjectID(req);
     const taskID = parseTaskID(req);
     if (!projectID) {
-      return res.status(400).json({ error: 'projectId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
     }
     if (!taskID) {
-      return res.status(400).json({ error: 'taskId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'taskId is required');
     }
 
     try {
       return res.json({ tasks: await scheduledTaskService.remove(projectID, taskID) });
     } catch (error) {
       const fields = controlErrorFields(error);
-      if (isStatusCode(fields?.statusCode)) return res.status(fields.statusCode).json({ error: fields.message });
+      if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
       console.error('[ScheduledTasks] failed to delete task:', error);
-      return res.status(500).json({ error: 'Failed to delete scheduled task' });
+      return failOperation(res, 'Failed to delete scheduled task');
     }
   });
 
   app.patch('/api/projects/:projectId/scheduled-tasks/:taskId/loop-file', async (req, res) => {
     const projectID = parseProjectID(req);
     const taskID = parseTaskID(req);
-    if (!projectID) return res.status(400).json({ error: 'projectId is required' });
-    if (!taskID) return res.status(400).json({ error: 'taskId is required' });
+    if (!projectID) return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
+    if (!taskID) return problem(res, 400, 'INVALID_REQUEST', 'taskId is required');
     try {
       const body: TaskRequestBody | undefined = req.body == null ? undefined : Object(req.body);
       const task = await scheduledTaskService.setLoopEnabled(projectID, taskID, body?.enabled);
       return res.json({ task });
     } catch (error) {
       const fields = controlErrorFields(error);
-      if (isStatusCode(fields?.statusCode)) return res.status(fields.statusCode).json({ error: fields.message });
+      if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
       console.error('[ScheduledTasks] failed to update loop file:', error);
-      return res.status(500).json({ error: 'Failed to update loop file' });
+      return failOperation(res, 'Failed to update loop file');
     }
   });
 
   app.delete('/api/projects/:projectId/scheduled-tasks/:taskId/loop-file', async (req, res) => {
     const projectID = parseProjectID(req);
     const taskID = parseTaskID(req);
-    if (!projectID) return res.status(400).json({ error: 'projectId is required' });
-    if (!taskID) return res.status(400).json({ error: 'taskId is required' });
+    if (!projectID) return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
+    if (!taskID) return problem(res, 400, 'INVALID_REQUEST', 'taskId is required');
     try {
       return res.json({ tasks: await scheduledTaskService.removeLoopFile(projectID, taskID) });
     } catch (error) {
       const fields = controlErrorFields(error);
-      if (isStatusCode(fields?.statusCode)) return res.status(fields.statusCode).json({ error: fields.message });
+      if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
       console.error('[ScheduledTasks] failed to delete loop file:', error);
-      return res.status(500).json({ error: 'Failed to delete loop file' });
+      return failOperation(res, 'Failed to delete loop file');
     }
   });
 
@@ -172,27 +186,19 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
     const projectID = parseProjectID(req);
     const taskID = parseTaskID(req);
     if (!projectID) {
-      return res.status(400).json({ error: 'projectId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'projectId is required');
     }
     if (!taskID) {
-      return res.status(400).json({ error: 'taskId is required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'taskId is required');
     }
 
     try {
       return res.json({ ok: true, ...await scheduledTaskService.run(projectID, taskID) });
     } catch (error) {
       const fields = controlErrorFields(error);
-      if (isStatusCode(fields?.statusCode)) {
-        const response = res.status(fields.statusCode);
-        const failure: ScheduledTaskFailure = {
-          error: fields.message,
-        };
-        if (fields.task) failure.task = fields.task;
-        if (fields.busy) failure.busy = fields.busy;
-        return response.json(failure);
-      }
+      if (isStatusCode(fields?.statusCode)) return respondControlError(res, fields);
       console.error('[ScheduledTasks] failed to run task:', error);
-      return res.status(500).json({ error: 'Failed to run scheduled task' });
+      return failOperation(res, 'Failed to run scheduled task');
     }
   });
 
@@ -201,7 +207,7 @@ export const registerScheduledTaskRoutes = (app: Application, dependencies: Sche
       return res.json(await scheduledTaskService.status());
     } catch (error) {
       console.error('[ScheduledTasks] failed to resolve scheduled task status:', error);
-      return res.status(500).json({ error: 'Failed to resolve scheduled task status' });
+      return failOperation(res, 'Failed to resolve scheduled task status');
     }
   });
 

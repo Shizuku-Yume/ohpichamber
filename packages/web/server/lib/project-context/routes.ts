@@ -1,6 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import type { Application, Response } from '../shared/http-contracts.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 import type { createProjectContextRuntime } from './runtime.js';
 import type { NoteInput, TodoInput } from './contracts.js';
 import { isNoteSource } from './contracts.js';
@@ -30,22 +31,23 @@ const routeErrorInput = z.unknown().transform((error) => ({
 }));
 
 type RouteError = z.infer<typeof routeErrorInput>;
-
 const isValidationError = (error: RouteError) => {
   const message = error.cause ? error.cause.message : '';
   return message.includes('is required') || message.includes('unsupported characters');
 };
 
 const respondWithError = (res: Response, error: RouteError, fallbackMessage: string) => {
-  const message = error.cause ? error.cause.message : fallbackMessage;
   if (error.status !== undefined) {
-    return res.status(error.status).json({ error: message });
+    const causeMessage = error.cause ? error.cause.message : '';
+    return problem(res, error.status, problemCodeForStatus(error.status), causeMessage.trim() ? causeMessage : fallbackMessage);
   }
-  if (isValidationError(error)) {
-    return res.status(400).json({ error: message });
+  if (isValidationError(error) && error.cause) {
+    return problem(res, 400, 'INVALID_REQUEST', error.cause.message);
   }
-  return res.status(500).json({ error: message || fallbackMessage });
+  console.error('[project-context] unexpected failure:', error.cause ?? fallbackMessage);
+  return problem(res, 500, 'OPERATION_FAILED', fallbackMessage, { title: 'Host operation failed' });
 };
+
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
@@ -74,13 +76,13 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
   app.put<unknown, { projectId: string }>('/api/project-context/:projectId/todos', parseJsonBody, async (req, res) => {
     const body = req.body;
     if (!isObjectRecord(body)) {
-      return res.status(400).json({ error: 'Body must be an object' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Body must be an object');
     }
     if (!isTodoList(body.todos)) {
-      return res.status(400).json({ error: 'todos must be an array of todo items' });
+      return problem(res, 400, 'INVALID_REQUEST', 'todos must be an array of todo items');
     }
     if (body.store !== undefined && !NOTES_TODOS_STORE_TOKEN.test(`${body.store}`)) {
-      return res.status(400).json({ error: 'store must be the notesTodosStore token of a read' });
+      return problem(res, 400, 'INVALID_REQUEST', 'store must be the notesTodosStore token of a read');
     }
 
     try {
@@ -94,11 +96,11 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
     const body = req.body;
     const text = todoTextInput.safeParse(isObjectRecord(body) ? body.text : undefined);
     if (!text.success) {
-      return res.status(400).json({ error: 'text must be a string' });
+      return problem(res, 400, 'INVALID_REQUEST', 'text must be a string');
     }
     const id = optionalTextInput.safeParse(isObjectRecord(body) ? body.id : undefined);
     if (!id.success) {
-      return res.status(400).json({ error: 'id must be a string' });
+      return problem(res, 400, 'INVALID_REQUEST', 'id must be a string');
     }
     try {
       const { context } = await projectContextRuntime.createTodo(req.params.projectId, {
@@ -115,14 +117,14 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
 
   app.patch<unknown, { projectId: string; todoId: string }>('/api/project-context/:projectId/todos/:todoId', parseJsonBody, async (req, res) => {
     const body = req.body;
-    if (!isObjectRecord(body)) return res.status(400).json({ error: 'Body must be an object' });
+    if (!isObjectRecord(body)) return problem(res, 400, 'INVALID_REQUEST', 'Body must be an object');
     const text = optionalTextInput.safeParse(body.text);
     if (!text.success) {
-      return res.status(400).json({ error: 'text must be a string' });
+      return problem(res, 400, 'INVALID_REQUEST', 'text must be a string');
     }
     const completed = optionalCompletedInput.safeParse(body.completed);
     if (!completed.success) {
-      return res.status(400).json({ error: 'completed must be a boolean' });
+      return problem(res, 400, 'INVALID_REQUEST', 'completed must be a boolean');
     }
     try {
       return res.json(await projectContextRuntime.updateTodo(req.params.projectId, req.params.todoId, {
@@ -147,16 +149,16 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
   app.post<unknown, { projectId: string }>('/api/project-context/:projectId/notes', parseJsonBody, async (req, res) => {
     const body = req.body;
     if (!isObjectRecord(body)) {
-      return res.status(400).json({ error: 'Body must be an object' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Body must be an object');
     }
     if (!isString(body.body)) {
-      return res.status(400).json({ error: 'body must be a string' });
+      return problem(res, 400, 'INVALID_REQUEST', 'body must be a string');
     }
     if (body.source !== undefined && !isNoteSource(body.source)) {
-      return res.status(400).json({ error: 'source must be manual, selection, or agent' });
+      return problem(res, 400, 'INVALID_REQUEST', 'source must be manual, selection, or agent');
     }
     if (body.origin !== undefined && !isObjectRecord(body.origin)) {
-      return res.status(400).json({ error: 'origin must be an object' });
+      return problem(res, 400, 'INVALID_REQUEST', 'origin must be an object');
     }
 
     try {
@@ -175,13 +177,13 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
   app.patch<unknown, { projectId: string; noteId: string }>('/api/project-context/:projectId/notes/:noteId', parseJsonBody, async (req, res) => {
     const body = req.body;
     if (!isObjectRecord(body)) {
-      return res.status(400).json({ error: 'Body must be an object' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Body must be an object');
     }
     if (body.body !== undefined && !isString(body.body)) {
-      return res.status(400).json({ error: 'body must be a string' });
+      return problem(res, 400, 'INVALID_REQUEST', 'body must be a string');
     }
     if (body.pinned !== undefined && !isBoolean(body.pinned)) {
-      return res.status(400).json({ error: 'pinned must be a boolean' });
+      return problem(res, 400, 'INVALID_REQUEST', 'pinned must be a boolean');
     }
 
     try {
@@ -190,7 +192,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
       if (body.pinned !== undefined) patch.pinned = body.pinned;
       const result = await projectContextRuntime.updateNote(req.params.projectId, req.params.noteId, patch);
       if (!result) {
-        return res.status(404).json({ error: 'Note not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Note not found');
       }
       return res.json(result);
     } catch (error) {
@@ -205,7 +207,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
         req.params.noteId,
       );
       if (!deleted) {
-        return res.status(404).json({ error: 'Note not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Note not found');
       }
       return res.json(context);
     } catch (error) {
@@ -216,7 +218,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
   app.patch<unknown, { projectId: string; planId: string }>('/api/project-context/:projectId/plans/:planId', parseJsonBody, async (req, res) => {
     const body = req.body;
     if (!isObjectRecord(body) || !isBoolean(body.pinned)) {
-      return res.status(400).json({ error: 'pinned must be a boolean' });
+      return problem(res, 400, 'INVALID_REQUEST', 'pinned must be a boolean');
     }
 
     try {
@@ -226,7 +228,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
         body.pinned,
       );
       if (!result) {
-        return res.status(404).json({ error: 'Plan not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Plan not found');
       }
       return res.json(result);
     } catch (error) {
@@ -238,7 +240,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
     try {
       const plan = await projectContextRuntime.readPlan(req.params.projectId, req.params.planId);
       if (!plan) {
-        return res.status(404).json({ error: 'Plan not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Plan not found');
       }
       return res.json(plan);
     } catch (error) {
@@ -249,10 +251,10 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
   app.put<unknown, { projectId: string; planId: string }>('/api/project-context/:projectId/plans/:planId', parseJsonBody, async (req, res) => {
     const body = req.body;
     if (!isObjectRecord(body)) {
-      return res.status(400).json({ error: 'Body must be an object' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Body must be an object');
     }
     if (!isString(body.raw)) {
-      return res.status(400).json({ error: 'raw must be a string' });
+      return problem(res, 400, 'INVALID_REQUEST', 'raw must be a string');
     }
 
     try {
@@ -262,7 +264,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
         { raw: body.raw },
       );
       if (!result) {
-        return res.status(404).json({ error: 'Plan not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Plan not found');
       }
       return res.json(result);
     } catch (error) {
@@ -273,13 +275,13 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
   app.post<unknown, { projectId: string }>('/api/project-context/:projectId/plans', parseJsonBody, async (req, res) => {
     const body = req.body;
     if (!isObjectRecord(body)) {
-      return res.status(400).json({ error: 'Body must be an object' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Body must be an object');
     }
     if (!isString(body.body)) {
-      return res.status(400).json({ error: 'body must be a string' });
+      return problem(res, 400, 'INVALID_REQUEST', 'body must be a string');
     }
     if (body.title !== undefined && !isString(body.title)) {
-      return res.status(400).json({ error: 'title must be a string' });
+      return problem(res, 400, 'INVALID_REQUEST', 'title must be a string');
     }
 
     try {
@@ -296,14 +298,14 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
   app.put<unknown, { projectId: string; planId: string }>('/api/project-context/:projectId/plans/:planId/session', parseJsonBody, async (req, res) => {
     const sessionId = sessionIdInput.safeParse(isObjectRecord(req.body) ? req.body.sessionId : undefined);
     if (!sessionId.success) {
-      return res.status(400).json({ error: 'sessionId must be a string or null' });
+      return problem(res, 400, 'INVALID_REQUEST', 'sessionId must be a string or null');
     }
     try {
       const result = await projectContextRuntime.setPlanSession(req.params.projectId, req.params.planId, {
         sessionId: sessionId.data,
       });
       if (!result?.plan) {
-        return res.status(404).json({ error: 'Plan not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Plan not found');
       }
       return res.json(result);
     } catch (error) {
@@ -317,7 +319,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
       try {
         const result = await projectContextRuntime[method](req.params.projectId, req.params.planId);
         if (!result) {
-          return res.status(404).json({ error: 'Plan not found' });
+          return problem(res, 404, 'NOT_FOUND', 'Plan not found');
         }
         return res.json(result);
       } catch (error) {
@@ -333,7 +335,7 @@ export const registerProjectContextRoutes = (app: Application, dependencies: Pro
         req.params.planId,
       );
       if (!deleted) {
-        return res.status(404).json({ error: 'Plan not found' });
+        return problem(res, 404, 'NOT_FOUND', 'Plan not found');
       }
       return res.json(context);
     } catch (error) {

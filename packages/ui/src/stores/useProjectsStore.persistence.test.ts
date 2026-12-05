@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import type { DesktopSettings } from '@/lib/desktop';
 import { createProjectIdFromPath } from '@/lib/projectId';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 /**
  * A project the server cannot see yet answers 404 for its workspace and its
@@ -50,15 +51,15 @@ const refreshCalls: string[][] = [];
 let refreshed = Promise.withResolvers<void>();
 let iconResponse: () => Response = () => new Response('{}', { status: 200 });
 
-mock.module('@/lib/runtime-fetch', () => ({
-  runtimeFetch: async (path: string) => {
-    if (path.includes('/icon/discover')) {
-      iconCalls.push(path);
-      return iconResponse();
-    }
-    return new Response('{}', { status: 200 });
-  },
-}));
+const iconTransport = async (path: string): Promise<Response> => {
+  if (path.includes('/icon/discover')) {
+    iconCalls.push(path);
+    return iconResponse();
+  }
+  return new Response('{}', { status: 200 });
+};
+
+installFakeRuntimeFetch(iconTransport);
 
 mock.module('@/sync/session-ui-store', () => ({
   useSessionUIStore: {
@@ -102,6 +103,8 @@ mock.module('@/stores/useGlobalSessionsStore', () => ({
 const { useProjectsStore } = await import('./useProjectsStore');
 
 const reset = () => {
+  resetFakeRuntimeFetch();
+  installFakeRuntimeFetch(iconTransport);
   persistMode = 'ok';
   persistCalls = 0;
   failWrite = 0;
@@ -227,10 +230,28 @@ describe('useProjectsStore persistence ordering', () => {
   });
 
   test('a real icon discovery failure stays a failure', async () => {
-    iconResponse = () => Response.json({ error: 'Project not found' }, { status: 404 });
+    iconResponse = () => Response.json({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      title: 'Host request failed',
+      status: 404,
+      detail: 'Project not found',
+      code: 'NOT_FOUND',
+      retryable: false,
+    }, { status: 404 });
 
     const result = await useProjectsStore.getState().discoverProjectIcon('x');
 
     expect(result).toEqual({ status: 'failed', error: 'Project not found' });
+  });
+
+  test('a non-problem icon discovery failure falls back to the parser message', async () => {
+    iconResponse = () => new Response('<html>proxy error</html>', { status: 502 });
+
+    const result = await useProjectsStore.getState().discoverProjectIcon('x');
+
+    expect(result?.status).toBe('failed');
+    if (result?.status !== 'failed') throw new Error('expected a failed discovery result');
+    expect(typeof result.error === 'string' && result.error.length > 0).toBe(true);
+    expect(result.error).not.toBe('Project not found');
   });
 });

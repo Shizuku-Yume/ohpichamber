@@ -40,9 +40,14 @@ const createHarness = (dataDir, { persist = 'ok', unlinkFails = false } = {}) =>
       body: undefined,
       setHeader(name, value) { headers.set(name.toLowerCase(), value); },
       status(code) { this.statusCode = code; return this; },
+      type(contentType) { headers.set('content-type', contentType); return this; },
       json(payload) { this.body = payload; return this; },
       send(payload) { this.body = payload; return this; },
-      header: (name) => headers.get(name.toLowerCase()),
+      header(name, value) {
+        if (value === undefined) return headers.get(name.toLowerCase());
+        headers.set(name.toLowerCase(), value);
+        return this;
+      },
     };
     await routes.get(`${method} /api/provider/:providerId/logo`)({ params: { providerId }, body, query }, res);
     return res;
@@ -74,11 +79,14 @@ describe('provider logo routes', () => {
 
     const gif = await harness.call('PUT', { body: { dataUrl: dataUrl('image/gif', 'GIF89a') } });
     expect(gif.statusCode).toBe(400);
-    expect(gif.body.error).toBe('Logo must be PNG, JPEG, WebP or SVG');
+    expect(gif.body.detail).toBe('Logo must be PNG, JPEG, WebP or SVG');
+    expect(gif.body.code).toBe('INVALID_REQUEST');
+    expect(gif.body.status).toBe(400);
+    expect(gif.header('content-type')).toBe('application/problem+json');
 
     const large = await harness.call('PUT', { body: { dataUrl: dataUrl('image/png', Buffer.alloc(PROVIDER_LOGO_MAX_BYTES + 1)) } });
     expect(large.statusCode).toBe(400);
-    expect(large.body.error).toBe('Logo exceeds size limit (1 MB)');
+    expect(large.body.detail).toBe('Logo exceeds size limit (1 MB)');
 
     const notDataUrl = await harness.call('PUT', { body: { dataUrl: 'https://example.com/logo.png' } });
     expect(notDataUrl.statusCode).toBe(400);

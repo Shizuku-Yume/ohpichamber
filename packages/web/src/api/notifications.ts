@@ -1,4 +1,5 @@
 import type { NotificationPayload, NotificationsAPI } from '@ohpichamber/ui/lib/api/types';
+import { getDesktopBridge } from '@ohpichamber/ui/lib/desktop';
 import { navigateFromNotification } from '@ohpichamber/ui/lib/router/notificationNavigation';
 
 const SW_READY_TIMEOUT_MS = 1500;
@@ -250,7 +251,7 @@ const notifyWithDesktop = async (payload?: NotificationPayload): Promise<boolean
     return null;
   }
 
-  const desktop = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
+  const desktop = getDesktopBridge();
   if (!desktop?.invoke) {
     return null;
   }
@@ -282,7 +283,7 @@ export const createWebNotificationsAPI = (): NotificationsAPI => ({
   },
   canNotify: () => {
     if (typeof window !== 'undefined') {
-      const desktop = (window as unknown as { __OHPICHAMBER_DESKTOP__?: DesktopBridgeGlobal }).__OHPICHAMBER_DESKTOP__;
+      const desktop = getDesktopBridge();
       if (desktop?.invoke) {
         return true;
       }
@@ -290,6 +291,3 @@ export const createWebNotificationsAPI = (): NotificationsAPI => ({
     return typeof Notification !== 'undefined' ? Notification.permission === 'granted' : false;
   },
 });
-type DesktopBridgeGlobal = {
-  invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
-};

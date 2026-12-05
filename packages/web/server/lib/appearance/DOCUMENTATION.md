@@ -11,6 +11,24 @@ This module owns server-side appearance state: custom themes, theme folder watch
 
 - Theme import publishes by writing a random temp file in the themes directory and hard-linking it into place (`fs.link`), so readers never see a partial file; a collision with different content is a `409` conflict and identical content reuses the existing file.
 
+## Error contract
+
+Every error response from this module's project-icon, provider-logo, and
+theme-catalog routes is `application/problem+json` in the shared Host problem
+shape (`../shared/http-problem.ts`, built on the agent-contract
+`HostProblemDetails`): `{ type, title, status, detail, code, retryable,
+details? }`. The human sentence the user sees travels in `detail`; machine
+context travels in `details`. Code mapping: bad input (missing or malformed
+`projectId`/`providerId`, data-url parse failures, empty or oversized or
+wrong-format uploads) is `400 INVALID_REQUEST`; a missing project, icon, or
+logo is `404 NOT_FOUND`; a discovered favicon format the route cannot serve is
+`415 UNSUPPORTED_MEDIA_TYPE`; an operation that ran and failed (reading,
+uploading, removing, or discovering an icon or logo; reaching or unpacking the
+theme catalog) is `500`/`502 OPERATION_FAILED` with title `Host operation
+failed`. An invalid theme-catalog request body is `400 INVALID_REQUEST` with a
+fixed sentence in `detail`. File-serving success paths (`GET` icon/logo) are
+unchanged and answer image bytes, never problem JSON.
+
 ## Modules
 
 - `theme-runtime.ts`: custom theme JSON validation and loading. Reads check required color roles for non-empty strings while preserving original colors and extra fields (stricter literal-color validation runs on import, not disk load, so hand-authored themes still load). A file that stops loading (half-written save, syntax error, oversized or unreadable) keeps serving the last version loaded by this process; a file that never loaded is skipped, and a deleted file drops its theme immediately.

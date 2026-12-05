@@ -1,4 +1,5 @@
 import { flushDeferredStorage } from './utils/safeStorage';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import type { Agent, ImageModel } from '@ohpichamber/agent-contract';
 import type { DesktopSettings } from '@/lib/desktop';
@@ -207,12 +208,8 @@ mock.module('@/contexts/runtimeAPIRegistry', () => ({
   getRegisteredRuntimeAPIs: mock(() => null),
 }));
 
-const runtimeFetchModule = await import('@/lib/runtime-fetch');
-mock.module('@/lib/runtime-fetch', () => ({
-  ...runtimeFetchModule,
-  runtimeFetch: mock(async () => new Response(JSON.stringify({}), {
-    headers: { 'Content-Type': 'application/json' },
-  })),
+installFakeRuntimeFetch(async () => new Response(JSON.stringify({}), {
+  headers: { 'Content-Type': 'application/json' },
 }));
 
 mock.module('@/lib/persistence', () => ({
@@ -310,6 +307,10 @@ const refreshComposerCatalog = async (directory = DIRECTORY): Promise<boolean> =
 
 describe('useConfigStore provider persistence', () => {
   beforeEach(async () => {
+    resetFakeRuntimeFetch();
+    installFakeRuntimeFetch(async () => new Response(JSON.stringify({}), {
+      headers: { 'Content-Type': 'application/json' },
+    }));
     switchRuntimeEndpoint({ apiBaseUrl: 'https://config-tests.example', runtimeKey: `config-test-${++testRuntime}` });
     await settle();
     flushDeferredStorage();
@@ -1794,11 +1795,13 @@ describe('useConfigStore provider persistence', () => {
   });
 
   test('rejects a persisted config snapshot belonging to another runtime', async () => {
-    seedConfig(JSON.stringify({ state: {
-      configRuntimeKey: 'some-other-instance',
-      settingsDefaultModel: 'foreign/model',
-      providers: [provider('foreign')],
-    }, version: 0 }));
+    seedConfig(JSON.stringify({
+      state: {
+        configRuntimeKey: 'some-other-instance',
+        settingsDefaultModel: 'foreign/model',
+        providers: [provider('foreign')],
+      }, version: 0
+    }));
     await useConfigStore.persist.rehydrate();
     expect(useConfigStore.getState().settingsDefaultModel).toBeUndefined();
     expect(useConfigStore.getState().providers).toEqual([]);

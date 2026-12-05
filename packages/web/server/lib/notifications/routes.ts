@@ -6,6 +6,7 @@ import type { createPushRuntime } from './push-runtime.js';
 import type { createSessionRuntime } from '../host/session-runtime.js';
 import type { Application, Request, Response } from '../shared/http-contracts.js';
 import { isString } from '../shared/guards.js';
+import { parseBody, problem } from '../shared/http-problem.js';
 
 interface NativePushStatusResponse {
   available: boolean;
@@ -116,7 +117,7 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
 
   app.get('/api/push/native-status', async (_req, res) => {
     if (!isCallable(resolveApnsStatus)) {
-      return res.status(404).json({ error: 'Native push status is unavailable' });
+      return problem(res, 404, 'NOT_FOUND', 'Native push status is unavailable');
     }
     try {
       const status = await resolveApnsStatus();
@@ -131,7 +132,7 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
       return res.json(payload);
     } catch (error) {
       console.warn('[Push] Failed to read native push status:', hasErrorMessage(error) ? error.message ?? error : error);
-      return res.status(500).json({ error: 'Failed to read native push status' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to read native push status', { title: 'Host operation failed' });
     }
   });
 
@@ -142,7 +143,7 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
       res.json({ publicKey: keys.publicKey });
     } catch (error) {
       console.warn('[Push] Failed to load VAPID key:', error);
-      res.status(500).json({ error: 'Failed to load push key' });
+      problem(res, 500, 'OPERATION_FAILED', 'Failed to load push key', { title: 'Host operation failed' });
     }
   });
 
@@ -154,15 +155,15 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
       ? await uiAuthController.ensureSessionToken(req, res)
       : getUiSessionTokenFromRequest(req);
     if (!uiToken) {
-      return res.status(401).json({ error: 'UI session missing' });
+      return problem(res, 401, 'UNAUTHORIZED', 'UI session missing');
     }
 
-    const parsed = pushSubscribeBodySchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: 'Invalid body' });
+    const parsed = parseBody(pushSubscribeBodySchema, req, res);
+    if (!parsed) {
+      return;
     }
 
-    const { endpoint, keys } = parsed.data;
+    const { endpoint, keys } = parsed;
 
     const body = isJsonObject(req.body) ? req.body : {};
     const origin = isString(body.origin) ? body.origin.trim() : '';
@@ -192,15 +193,15 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
       ? await uiAuthController.ensureSessionToken(req, res)
       : getUiSessionTokenFromRequest(req);
     if (!uiToken) {
-      return res.status(401).json({ error: 'UI session missing' });
+      return problem(res, 401, 'UNAUTHORIZED', 'UI session missing');
     }
 
-    const parsed = pushUnsubscribeBodySchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: 'Invalid body' });
+    const parsed = parseBody(pushUnsubscribeBodySchema, req, res);
+    if (!parsed) {
+      return;
     }
 
-    await removePushSubscription(uiToken, parsed.data.endpoint);
+    await removePushSubscription(uiToken, parsed.endpoint);
     return res.json({ ok: true });
   });
 
@@ -211,13 +212,13 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
       ? await uiAuthController.ensureSessionToken(req, res)
       : getUiSessionTokenFromRequest(req);
     if (!uiToken) {
-      return res.status(401).json({ error: 'UI session missing' });
+      return problem(res, 401, 'UNAUTHORIZED', 'UI session missing');
     }
 
     const body = isJsonObject(req.body) ? req.body : {};
     const deviceToken = isString(body.token) ? body.token.trim() : '';
     if (!deviceToken) {
-      return res.status(400).json({ error: 'Invalid body' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Invalid body');
     }
 
     if (await isLocalOnlyPushRequest(req, uiToken)) {
@@ -237,7 +238,7 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
       ? await uiAuthController.ensureSessionToken(req, res)
       : getUiSessionTokenFromRequest(req);
     if (!uiToken) {
-      return res.status(401).json({ error: 'UI session missing' });
+      return problem(res, 401, 'UNAUTHORIZED', 'UI session missing');
     }
     res.setHeader('Cache-Control', 'no-store');
     return res.json({ localOnly: await isLocalOnlyPushRequest(req, uiToken) });
@@ -248,13 +249,13 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
       ? await uiAuthController.ensureSessionToken(req, res)
       : getUiSessionTokenFromRequest(req);
     if (!uiToken) {
-      return res.status(401).json({ error: 'UI session missing' });
+      return problem(res, 401, 'UNAUTHORIZED', 'UI session missing');
     }
 
     const body = isJsonObject(req.body) ? req.body : {};
     const deviceToken = isString(body.token) ? body.token.trim() : '';
     if (!deviceToken) {
-      return res.status(400).json({ error: 'Invalid body' });
+      return problem(res, 400, 'INVALID_REQUEST', 'Invalid body');
     }
 
     if (removeApnsToken) {
@@ -268,7 +269,7 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
       ? await uiAuthController.ensureSessionToken(req, res)
       : getUiSessionTokenFromRequest(req);
     if (!uiToken) {
-      return res.status(401).json({ error: 'UI session missing' });
+      return problem(res, 401, 'UNAUTHORIZED', 'UI session missing');
     }
 
     const body = isJsonObject(req.body) ? req.body : {};
@@ -280,7 +281,7 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
   app.get('/api/push/visibility', (req, res) => {
     const uiToken = getUiSessionTokenFromRequest(req);
     if (!uiToken) {
-      return res.status(401).json({ error: 'UI session missing' });
+      return problem(res, 401, 'UNAUTHORIZED', 'UI session missing');
     }
 
     return res.json({
@@ -384,9 +385,8 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
     const state = getSessionState(sessionId);
 
     if (!state) {
-      return res.status(404).json({
-        error: 'Session not found or no state available',
-        sessionId,
+      return problem(res, 404, 'NOT_FOUND', 'Session not found or no state available', {
+        details: { sessionId },
       });
     }
 

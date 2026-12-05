@@ -15,6 +15,7 @@ import { getArchivedScopeKey } from '@/lib/sessionFolders/folderScopes';
 import { useSessionFoldersStore } from './useSessionFoldersStore';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeApiBaseUrl } from '@/lib/runtime-switch';
+import { hostProblemMessage } from '@/lib/hostProblem';
 
 const pickAutoColor = (projects: ProjectEntry[]): string => {
   const colorKeys = PROJECT_COLORS.map((c) => c.key);
@@ -92,7 +93,7 @@ const ACTIVE_PROJECT_STORAGE_KEY = 'activeProjectId';
 
 const getLocalRuntimeOrigin = (): string => {
   if (typeof window === 'undefined') return '';
-  const value = (window as typeof window & { __OHPICHAMBER_LOCAL_ORIGIN__?: string }).__OHPICHAMBER_LOCAL_ORIGIN__;
+  const value = window.__OHPICHAMBER_LOCAL_ORIGIN__;
   return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
 };
 
@@ -721,8 +722,7 @@ export const useProjectsStore = create<ProjectsStore>()(
         });
 
         if (!response.ok) {
-          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-          return { ok: false, error: payload?.error || 'Failed to upload project icon' };
+          return { ok: false, error: await hostProblemMessage(response) };
         }
 
         const payload = (await response.json().catch(() => null)) as { settings?: DesktopSettings } | null;
@@ -747,8 +747,7 @@ export const useProjectsStore = create<ProjectsStore>()(
         });
 
         if (!response.ok) {
-          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-          return { ok: false, error: payload?.error || 'Failed to remove project icon' };
+          return { ok: false, error: await hostProblemMessage(response) };
         }
 
         const payload = (await response.json().catch(() => null)) as { settings?: DesktopSettings } | null;
@@ -774,16 +773,15 @@ export const useProjectsStore = create<ProjectsStore>()(
           body: JSON.stringify({ force: options?.force === true }),
         });
 
+        if (!response.ok) {
+          return { status: 'failed', error: await hostProblemMessage(response) };
+        }
+
         const payload = (await response.json().catch(() => null)) as {
-          error?: string;
           skipped?: boolean;
           reason?: string;
           settings?: DesktopSettings;
         } | null;
-
-        if (!response.ok) {
-          return { status: 'failed', error: payload?.error || 'Failed to discover project icon' };
-        }
 
         if (payload?.settings) {
           get().synchronizeFromSettings(payload.settings, { adoptActiveProject: false });

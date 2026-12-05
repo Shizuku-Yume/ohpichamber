@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { createBrowserControlBroker } from './broker.js';
 import type { BrowserControlApp, BrowserControlHandler } from './http-contracts.js';
 import type { PreferredBrowserClient } from './preferred-client.js';
+import { problem } from '../shared/http-problem.js';
 import { isString } from '../shared/guards.js';
 
 const activeBodySchema = z.object({
@@ -27,12 +28,12 @@ export function registerBrowserControlRoutes(app: Pick<BrowserControlApp, 'post'
   app.post('/api/browser-control/active', express.json({ limit: '4kb' }), (req, res) => {
     const body = activeBodySchema.safeParse(req.body);
     if (!body.success) {
-      res.status(400).json({ error: 'connectionId is required' });
+      problem(res, 400, 'INVALID_REQUEST', 'connectionId is required');
       return;
     }
     const preferredConnectionId = preferredClient.markActive(body.data.connectionId, body.data.previousConnectionId);
     if (!preferredConnectionId) {
-      res.status(409).json({ error: 'No open connection with that id can drive a page' });
+      problem(res, 409, 'CONFLICT', 'No open connection with that id can drive a page');
       return;
     }
     res.json({ preferredConnectionId });
@@ -42,7 +43,7 @@ export function registerBrowserControlRoutes(app: Pick<BrowserControlApp, 'post'
     const body: unknown = req.body;
     const requestId = isResultBody(body) && isString(body.requestId) ? body.requestId.trim() : '';
     if (!requestId) {
-      res.status(400).json({ error: 'requestId is required' });
+      problem(res, 400, 'INVALID_REQUEST', 'requestId is required');
       return;
     }
     res.json({ granted: broker.claim(requestId) });
@@ -51,13 +52,13 @@ export function registerBrowserControlRoutes(app: Pick<BrowserControlApp, 'post'
   app.post('/api/browser-control/result', express.json({ limit: '2mb' }), (req, res) => {
     const body: unknown = req.body;
     if (!isResultBody(body)) {
-      res.status(400).json({ error: 'A JSON body is required' });
+      problem(res, 400, 'INVALID_REQUEST', 'A JSON body is required');
       return;
     }
 
     const requestId = isString(body.requestId) ? body.requestId.trim() : '';
     if (!requestId) {
-      res.status(400).json({ error: 'requestId is required' });
+      problem(res, 400, 'INVALID_REQUEST', 'requestId is required');
       return;
     }
 

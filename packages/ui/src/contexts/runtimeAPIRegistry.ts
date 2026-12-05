@@ -15,6 +15,5 @@ export const getRegisteredRuntimeAPIs = (): RuntimeAPIs | null => {
     return null;
   }
 
-  return (window as typeof window & { __OHPICHAMBER_RUNTIME_APIS__?: RuntimeAPIs })
-    .__OHPICHAMBER_RUNTIME_APIS__ ?? null;
+  return window.__OHPICHAMBER_RUNTIME_APIS__ ?? null;
 };

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { directoryReachability, directoryUnreachableError } from '../directory-reachability/index.js';
-import { completeWorktreeCheckoutHydration, getWorktreeBootstrapGateStatus, getWorktreeBootstrapStatus } from './service.js';
+import { completeWorktreeCheckoutHydration, getWorktreeBootstrapGateStatus, getWorktreeBootstrapStatus } from './worktree-bootstrap-status.js';
 import { createWorktreeBootstrapStore } from './worktree-bootstrap-storage.js';
 
 const directories = [];

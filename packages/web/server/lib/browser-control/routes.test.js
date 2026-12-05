@@ -28,7 +28,7 @@ const createApp = ({ listeners = 1 } = {}) => {
 
   const preferredClient = createPreferredBrowserClient({
     getClients: () => [{ ohpichamberConnectionId: 'desktop', ohpichamberBrowserCapable: true }],
-    broadcast: () => {},
+    broadcast: () => { },
   });
 
   const app = express();
@@ -50,12 +50,26 @@ describe('browser control active route', () => {
 
   it('refuses a connection that is not open', async () => {
     const { app } = createApp();
-    await request(app).post('/api/browser-control/active').send({ connectionId: 'gone' }).expect(409);
+    await request(app).post('/api/browser-control/active').send({ connectionId: 'gone' }).expect(409, {
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'No open connection with that id can drive a page',
+      code: 'CONFLICT',
+      retryable: false,
+    });
   });
 
   it('rejects a body with no connection id', async () => {
     const { app } = createApp();
-    await request(app).post('/api/browser-control/active').send({}).expect(400);
+    await request(app).post('/api/browser-control/active').send({}).expect(400, {
+      type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+      title: 'Host request failed',
+      status: 400,
+      detail: 'connectionId is required',
+      code: 'INVALID_REQUEST',
+      retryable: false,
+    });
   });
 });
 
@@ -123,6 +137,13 @@ describe('browser control result route', () => {
     await request(app)
       .post('/api/browser-control/result')
       .send({ ok: true })
-      .expect(400);
+      .expect(400, {
+        type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+        title: 'Host request failed',
+        status: 400,
+        detail: 'requestId is required',
+        code: 'INVALID_REQUEST',
+        retryable: false,
+      });
   });
 });

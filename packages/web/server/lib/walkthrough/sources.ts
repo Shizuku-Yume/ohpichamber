@@ -1,4 +1,6 @@
-import { getDiff, getRangeDiff, getCommitDiff, getUntrackedDiffs, listUntrackedPaths } from '../git/service.js';
+import { getDiff, getUntrackedDiffs, listUntrackedPaths } from '../git/diff.js';
+import { getRangeDiff } from '../git/diff-range.js';
+import { getCommitDiff } from '../git/commit.js';
 import assert from 'node:assert/strict';
 import { isString } from '../shared/guards.js';
 import { joinProjectPath } from '../source-control/project-path.js';
@@ -22,9 +24,14 @@ export interface SourceRequest {
   source?: unknown;
 }
 
-interface SourceDependencies {
+export interface SourceDependencies {
   getPullRequestDiff?: WalkthroughRouteService['getPullRequestDiff'] | undefined;
   readContext?: ReadContext | undefined;
+  getDiff?: typeof getDiff | undefined;
+  getRangeDiff?: typeof getRangeDiff | undefined;
+  getCommitDiff?: typeof getCommitDiff | undefined;
+  getUntrackedDiffs?: typeof getUntrackedDiffs | undefined;
+  listUntrackedPaths?: typeof listUntrackedPaths | undefined;
 }
 
 const isSourceInput = (value: unknown): value is SourceInput => Boolean(value) && typeof value === 'object';
@@ -132,26 +139,33 @@ export function sourceKey(source: WalkthroughSource) {
   return source.revision ? `${pr}@${source.revision}` : pr;
 }
 
-const untrackedSections = async (directory: string) => {
-  const untracked = await listUntrackedPaths(directory);
+const untrackedSections = async (directory: string, deps: SourceDependencies) => {
+  const readUntrackedPaths = deps.listUntrackedPaths ?? listUntrackedPaths;
+  const readUntrackedDiffs = deps.getUntrackedDiffs ?? getUntrackedDiffs;
+  const untracked = await readUntrackedPaths(directory);
   if (untracked.length === 0) return [];
 
-  const patches = await getUntrackedDiffs(directory, untracked);
+  const patches = await readUntrackedDiffs(directory, untracked);
   return patches.filter((patch) => patch.trim());
 };
 
-export async function loadSourceSections(directory: string, source: WalkthroughSource, { getPullRequestDiff, readContext }: SourceDependencies = {}) {
+export async function loadSourceSections(directory: string, source: WalkthroughSource, deps: SourceDependencies = {}) {
+  const { getPullRequestDiff, readContext } = deps;
+  const readDiff = deps.getDiff ?? getDiff;
+  const readRangeDiff = deps.getRangeDiff ?? getRangeDiff;
+  const readCommitDiff = deps.getCommitDiff ?? getCommitDiff;
+
   if (source.kind === 'working-tree') {
     const sections: DiffSection[] = [];
 
     if (source.scope === 'all' || source.scope === 'staged') {
-      const patch = await getDiff(directory, { staged: true });
+      const patch = await readDiff(directory, { staged: true });
       if (patch && patch.trim()) sections.push({ scope: 'staged', patch });
     }
 
     if (source.scope === 'all' || source.scope === 'working') {
-      const patch = await getDiff(directory, { staged: false });
-      const untracked = await untrackedSections(directory);
+      const patch = await readDiff(directory, { staged: false });
+      const untracked = await untrackedSections(directory, deps);
       const combined = [patch, ...untracked].filter((value) => value && value.trim()).join('\n');
       if (combined.trim()) sections.push({ scope: 'working', patch: combined });
     }
@@ -160,7 +174,7 @@ export async function loadSourceSections(directory: string, source: WalkthroughS
   }
 
   if (source.kind === 'branch') {
-    const patch = await getRangeDiff(directory, { base: source.baseRef, head: source.headRef, includeWorkingTree: true });
+    const patch = await readRangeDiff(directory, { base: source.baseRef, head: source.headRef, includeWorkingTree: true });
     return {
       sections: patch && patch.trim() ? [{ scope: 'branch', patch }] : [],
       meta: { baseRef: source.baseRef, headRef: source.headRef },
@@ -168,7 +182,7 @@ export async function loadSourceSections(directory: string, source: WalkthroughS
   }
 
   if (source.kind === 'commit') {
-    const patch = await getCommitDiff(directory, { hash: source.hash });
+    const patch = await readCommitDiff(directory, { hash: source.hash });
     return {
       sections: patch.trim() ? [{ scope: 'commit', patch }] : [],
       meta: { hash: source.hash },

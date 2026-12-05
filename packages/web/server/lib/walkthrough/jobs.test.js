@@ -6,20 +6,6 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 const TEMP_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'walkthrough-jobs-'));
 process.env.OHPICHAMBER_DATA_DIR = TEMP_DATA_DIR;
 
-// Mocking git rather than this module's own source loading: fewer of our own
-// seams faked means the test exercises the real digest and prompt path.
-vi.mock('../git/service.js', () => ({
-  getRepositoryRoot: vi.fn(async () => '/repo'),
-  isOutsideGitRepository: vi.fn(async () => false),
-  getDiff: vi.fn(),
-  getRangeDiff: vi.fn(),
-  getUntrackedDiffs: vi.fn(async () => []),
-  listUntrackedPaths: vi.fn(async () => []),
-}));
-vi.mock('../small-model/index.js', () => ({
-  describeSmallModel: vi.fn(),
-  generateSmallModelText: vi.fn(),
-}));
 const {
   generateWalkthrough,
   getWalkthrough,
@@ -29,8 +15,29 @@ const {
   getGenerationStage,
   __testing: walkthroughTesting,
 } = await import('./index.js');
-const { describeSmallModel, generateSmallModelText } = await import('../small-model/index.js');
-const { getDiff } = await import('../git/service.js');
+
+// The git and small-model readers are the walkthrough's dependencies: the
+// tests hand in fakes through the same object the routes fill in production,
+// so the exercised path is the real digest and prompt pipeline.
+const getRepositoryRoot = vi.fn(async () => '/repo');
+const isOutsideGitRepository = vi.fn(async () => false);
+const getDiff = vi.fn();
+const getUntrackedDiffs = vi.fn(async () => []);
+const listUntrackedPaths = vi.fn(async () => []);
+const getRangeDiff = vi.fn();
+const describeSmallModel = vi.fn();
+const generateSmallModelText = vi.fn();
+
+const deps = {
+  getRepositoryRoot,
+  isOutsideGitRepository,
+  getDiff,
+  getUntrackedDiffs,
+  listUntrackedPaths,
+  getRangeDiff,
+  describeSmallModel,
+  generateSmallModelText,
+};
 
 // bun's vitest shim has no `vi.waitFor`.
 const waitFor = async (predicate, { timeout = 2_000, interval = 5 } = {}) => {
@@ -89,7 +96,7 @@ describe('generation jobs', () => {
 
   afterEach(async () => {
     if (isGenerating('/repo', 'working-tree:all')) {
-      await cancelWalkthroughGeneration({ directory: '/repo', source: SOURCE }).catch(() => { });
+      await cancelWalkthroughGeneration({ directory: '/repo', source: SOURCE }, deps).catch(() => { });
     }
   });
 
@@ -100,7 +107,7 @@ describe('generation jobs', () => {
   it('resolves the model on the composer provider and model it was given', async () => {
     generateSmallModelText.mockResolvedValue({ text: RESPONSE });
 
-    await generateWalkthrough({ directory: '/repo', workspaceId: 'workspace-1', source: SOURCE, providerID: 'anthropic', modelID: 'claude-opus-5' });
+    await generateWalkthrough({ directory: '/repo', workspaceId: 'workspace-1', source: SOURCE, providerID: 'anthropic', modelID: 'claude-opus-5' }, deps);
 
     expect(describeSmallModel.mock.calls.at(-1)[0]).toMatchObject({ workspaceId: 'workspace-1', preferredProviderID: 'anthropic', preferredModelID: 'claude-opus-5' });
     expect(generateSmallModelText.mock.calls.at(-1)[0]).toMatchObject({ workspaceId: 'workspace-1' });
@@ -117,11 +124,11 @@ describe('generation jobs', () => {
       structuredOutput: true,
     });
 
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, force: true });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, force: true }, deps);
     // The role is the walkthrough's own native model role; no Host-side copy.
     expect(describeSmallModel.mock.calls.at(-1)[0]).toMatchObject({ role: 'slow', overrideModel: undefined });
 
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, force: true, model: 'openai/gpt-5.6' });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, force: true, model: 'openai/gpt-5.6' }, deps);
     expect(describeSmallModel.mock.calls.at(-1)[0]).toMatchObject({ role: 'slow', overrideModel: 'openai/gpt-5.6' });
   });
 
@@ -131,11 +138,11 @@ describe('generation jobs', () => {
       release = () => resolve({ text: RESPONSE });
     }));
 
-    const first = generateWalkthrough({ directory: '/repo', source: SOURCE });
+    const first = generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     // Let the first call reach the model before the second arrives, which is
     // what a refresh-then-press-again actually looks like.
     await waitFor(() => generateSmallModelText.mock.calls.length === 1);
-    const second = generateWalkthrough({ directory: '/repo', source: SOURCE });
+    const second = generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
 
     release();
     const [a, b] = await Promise.all([first, second]);
@@ -151,7 +158,7 @@ describe('generation jobs', () => {
       release = () => resolve({ text: RESPONSE });
     }));
 
-    const running = generateWalkthrough({ directory: '/repo', source: SOURCE });
+    const running = generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     await waitFor(() => isGenerating('/repo', 'working-tree:all'));
 
     release();
@@ -165,17 +172,17 @@ describe('generation jobs', () => {
       signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
     }));
 
-    const running = generateWalkthrough({ directory: '/repo', source: SOURCE });
+    const running = generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     await waitFor(() => isGenerating('/repo', 'working-tree:all'));
 
-    expect(await cancelWalkthroughGeneration({ directory: '/repo', source: SOURCE }))
+    expect(await cancelWalkthroughGeneration({ directory: '/repo', source: SOURCE }, deps))
       .toEqual({ cancelled: true });
     await expect(running).rejects.toThrow();
     expect(isGenerating('/repo', 'working-tree:all')).toBe(false);
   });
 
   it('reports nothing to cancel when no job is running', async () => {
-    expect(await cancelWalkthroughGeneration({ directory: '/repo', source: SOURCE }))
+    expect(await cancelWalkthroughGeneration({ directory: '/repo', source: SOURCE }, deps))
       .toEqual({ cancelled: false });
   });
 
@@ -194,7 +201,7 @@ describe('generation jobs', () => {
     });
     generateSmallModelText.mockResolvedValue({ text: RESPONSE });
 
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
 
     expect(generateSmallModelText.mock.calls.at(-1)[0].maxOutputTokens).toBe(96_000);
   });
@@ -202,10 +209,10 @@ describe('generation jobs', () => {
   it('serves the cache once the job has finished, without calling the model again', async () => {
     generateSmallModelText.mockResolvedValue({ text: RESPONSE });
 
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     generateSmallModelText.mockClear();
 
-    const second = await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    const second = await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
 
     expect(second.fromCache).toBe(true);
     expect(generateSmallModelText).not.toHaveBeenCalled();
@@ -213,7 +220,7 @@ describe('generation jobs', () => {
 
   it('passes shallowly checked cache metadata through and keeps malformed anchor failures', async () => {
     generateSmallModelText.mockResolvedValue({ text: RESPONSE });
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     const entries = path.join(TEMP_DATA_DIR, 'walkthroughs', 'entries');
     const file = path.join(entries, fs.readdirSync(entries)[0]);
     const entry = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -221,14 +228,14 @@ describe('generation jobs', () => {
     entry.language = { unchecked: true };
     entry.generatedAt = ['timestamp'];
     fs.writeFileSync(file, JSON.stringify(entry));
-    expect(await getWalkthrough({ directory: '/repo', source: SOURCE })).toMatchObject({
+    expect(await getWalkthrough({ directory: '/repo', source: SOURCE }, deps)).toMatchObject({
       model: 37, language: { unchecked: true }, generatedAt: ['timestamp'],
     });
     const uncheckedIds = [null, 7, { hunk: 'fake' }];
     fs.writeFileSync(file, JSON.stringify({
       ...entry, walkthrough: { chapters: [{ stops: [{ hunkIds: uncheckedIds }] }] },
     }));
-    expect(await getWalkthrough({ directory: '/repo', source: SOURCE })).toMatchObject({
+    expect(await getWalkthrough({ directory: '/repo', source: SOURCE }, deps)).toMatchObject({
       isStale: true, missingHunkIds: uncheckedIds, staleStopIds: [undefined],
     });
     for (const [chapters, message] of [
@@ -238,7 +245,7 @@ describe('generation jobs', () => {
       [[{ stops: [{ hunkIds: 'h1' }] }], 'stop.hunkIds.filter is not a function'],
     ]) {
       fs.writeFileSync(file, JSON.stringify({ ...entry, walkthrough: { chapters } }));
-      await expect(getWalkthrough({ directory: '/repo', source: SOURCE })).rejects.toThrow(message);
+      await expect(getWalkthrough({ directory: '/repo', source: SOURCE }, deps)).rejects.toThrow(message);
     }
   });
 
@@ -259,16 +266,16 @@ describe('generation jobs', () => {
       return { text: RESPONSE };
     });
 
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     describeSmallModel.mockResolvedValueOnce(otherModel);
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, model: 'openai/gpt-5.6' });
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, model: 'openai/gpt-5.6' }, deps);
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
     expect(sentPrompts.some((prompt) => prompt.includes('A previous walkthrough'))).toBe(false);
 
     getDiff.mockImplementation(async (_dir, options) => (
       options?.staged ? '' : PATCH.replace('const added = true;', 'const added = false;')
     ));
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
     expect(sentPrompts.at(-1)).toContain('A previous walkthrough');
   });
 
@@ -276,7 +283,7 @@ describe('generation jobs', () => {
     generateSmallModelText.mockResolvedValue({ text: RESPONSE });
     const readWalkthroughInstructions = vi.fn(async () => '  Point out every new dependency.  ');
 
-    await generateWalkthrough({ directory: '/repo', source: SOURCE }, { readWalkthroughInstructions });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, { ...deps, readWalkthroughInstructions });
 
     expect(readWalkthroughInstructions).toHaveBeenCalledWith('/repo');
     expect(generateSmallModelText.mock.calls.at(-1)[0].system).toContain('<preferences>\nPoint out every new dependency.\n</preferences>');
@@ -286,17 +293,18 @@ describe('generation jobs', () => {
     generateSmallModelText.mockResolvedValue({ text: RESPONSE });
     const readWalkthroughInstructions = vi.fn(async () => { throw new Error('magic-prompts.json is not valid JSON'); });
 
-    await expect(generateWalkthrough({ directory: '/repo', source: SOURCE }, { readWalkthroughInstructions }))
+    await expect(generateWalkthrough({ directory: '/repo', source: SOURCE }, { ...deps, readWalkthroughInstructions }))
       .rejects.toMatchObject({ code: 'instructions-unreadable' });
     expect(generateSmallModelText).not.toHaveBeenCalled();
 
-    const read = await getWalkthrough({ directory: '/repo', source: SOURCE }, { readWalkthroughInstructions });
+    const read = await getWalkthrough({ directory: '/repo', source: SOURCE }, { ...deps, readWalkthroughInstructions });
     expect(read.readiness).toMatchObject({ ready: true });
   });
 
   it('isolates PR jobs, stages, cancellation, and cache results by bound read context', async () => {
     const secondContext = { ...PR_CONTEXT, accountId: 'github.com#8' };
     const getPullRequestDiff = vi.fn(async () => ({ patch: PATCH, meta: {} }));
+    const prDeps = { ...deps, getPullRequestDiff };
     const releases = [];
     generateSmallModelText.mockImplementation(({ signal }) => new Promise((resolve, reject) => {
       releases.push(() => resolve({ text: RESPONSE }));
@@ -305,17 +313,17 @@ describe('generation jobs', () => {
 
     const first = generateWalkthrough(
       { directory: '/repo', source: PR_SOURCE, readContext: PR_CONTEXT },
-      { getPullRequestDiff },
+      prDeps,
     );
     await waitFor(() => getGenerationStage('/repo', 'pr:22', PR_CONTEXT) === 'asking');
     const second = generateWalkthrough(
       { directory: '/repo', source: PR_SOURCE, readContext: secondContext },
-      { getPullRequestDiff },
+      prDeps,
     );
     await waitFor(() => generateSmallModelText.mock.calls.length === 2);
 
     expect(getGenerationStage('/repo', 'pr:22', secondContext)).toBe('asking');
-    expect(await cancelWalkthroughGeneration({ directory: '/repo', source: PR_SOURCE, readContext: PR_CONTEXT }))
+    expect(await cancelWalkthroughGeneration({ directory: '/repo', source: PR_SOURCE, readContext: PR_CONTEXT }, prDeps))
       .toMatchObject({ cancelled: true, readContext: PR_CONTEXT });
     await expect(first).rejects.toThrow('aborted');
     expect(getGenerationStage('/repo', 'pr:22', secondContext)).toBe('asking');
@@ -328,20 +336,20 @@ describe('generation jobs', () => {
     generateSmallModelText.mockClear();
     const cached = await generateWalkthrough(
       { directory: '/repo', source: PR_SOURCE, readContext: secondContext },
-      { getPullRequestDiff },
+      prDeps,
     );
     expect(cached).toMatchObject({ fromCache: true, readContext: secondContext });
     expect(generateSmallModelText).not.toHaveBeenCalled();
 
     const read = await getWalkthrough(
       { directory: '/repo', source: PR_SOURCE, readContext: secondContext },
-      { getPullRequestDiff },
+      prDeps,
     );
     expect(read).toMatchObject({ walkthrough: { title: 'Change' }, readContext: secondContext });
 
     await generateWalkthrough(
       { directory: '/repo', source: PR_SOURCE, readContext: PR_CONTEXT },
-      { getPullRequestDiff },
+      prDeps,
     );
     expect(generateSmallModelText).toHaveBeenCalledTimes(1);
   });
@@ -357,21 +365,19 @@ describe('non-repository directories', () => {
   const gitRefusal = () => Object.assign(new Error('fatal: Kein Git-Repository (oder eines der Elternverzeichnisse): .git'), { exitCode: 128 });
 
   it('reports a directory outside any repository as a typed precondition without reading the message', async () => {
-    const { getRepositoryRoot, isOutsideGitRepository } = await import('../git/service.js');
     getRepositoryRoot.mockRejectedValueOnce(gitRefusal());
     isOutsideGitRepository.mockResolvedValueOnce(true);
 
-    await expect(getWalkthrough({ directory: '/not-a-repo', workspaceId: 'workspace-1', source: SOURCE }))
+    await expect(getWalkthrough({ directory: '/not-a-repo', workspaceId: 'workspace-1', source: SOURCE }, deps))
       .rejects.toMatchObject({ code: 'UNSUPPORTED_SOURCE_CONTROL_REPOSITORY', reason: 'not-a-git-repository' });
   });
 
   it('does the same for every entrypoint that keys work by repository root', async () => {
-    const { getRepositoryRoot, isOutsideGitRepository } = await import('../git/service.js');
     for (const run of [
-      () => getWalkthrough({ directory: '/not-a-repo', workspaceId: 'workspace-1', source: SOURCE }),
-      () => generateWalkthrough({ directory: '/not-a-repo', workspaceId: 'workspace-1', source: SOURCE }),
-      () => cancelWalkthroughGeneration({ directory: '/not-a-repo', source: SOURCE }),
-      () => getRepositoryRootFor('/not-a-repo', SOURCE),
+      () => getWalkthrough({ directory: '/not-a-repo', workspaceId: 'workspace-1', source: SOURCE }, deps),
+      () => generateWalkthrough({ directory: '/not-a-repo', workspaceId: 'workspace-1', source: SOURCE }, deps),
+      () => cancelWalkthroughGeneration({ directory: '/not-a-repo', source: SOURCE }, deps),
+      () => getRepositoryRootFor('/not-a-repo', SOURCE, undefined, deps),
     ]) {
       getRepositoryRoot.mockRejectedValueOnce(gitRefusal());
       isOutsideGitRepository.mockResolvedValueOnce(true);
@@ -380,19 +386,17 @@ describe('non-repository directories', () => {
   });
 
   it('leaves a repository it cannot read as the failure Git reported', async () => {
-    const { getRepositoryRoot, isOutsideGitRepository } = await import('../git/service.js');
     const unreadable = Object.assign(new Error('Permission denied'), { code: 'GIT_REPOSITORY_UNREADABLE' });
     getRepositoryRoot.mockRejectedValueOnce(unreadable);
     // A repository Git found but refused: there is a `.git` entry, so this is
     // the repository's own failure, not a directory outside one.
     isOutsideGitRepository.mockResolvedValueOnce(false);
 
-    await expect(getWalkthrough({ directory: '/repo', workspaceId: 'workspace-1', source: SOURCE }))
+    await expect(getWalkthrough({ directory: '/repo', workspaceId: 'workspace-1', source: SOURCE }, deps))
       .rejects.toBe(unreadable);
   });
 
   it('leaves an unclassified Git failure alone even when the wording looked like a refusal', async () => {
-    const { getRepositoryRoot, isOutsideGitRepository } = await import('../git/service.js');
     // A reworded diagnostic must not be the classification, in either direction:
     // text that happens to read like the old message does not make a failure a
     // "outside a repository" case when the probe declines to claim it.
@@ -400,7 +404,7 @@ describe('non-repository directories', () => {
     getRepositoryRoot.mockRejectedValueOnce(failure);
     isOutsideGitRepository.mockResolvedValueOnce(false);
 
-    await expect(getWalkthrough({ directory: '/repo', workspaceId: 'workspace-1', source: SOURCE }))
+    await expect(getWalkthrough({ directory: '/repo', workspaceId: 'workspace-1', source: SOURCE }, deps))
       .rejects.toBe(failure);
   });
 });
@@ -474,7 +478,7 @@ describe('generation stages', () => {
       release = () => resolve({ text: RESPONSE });
     }));
 
-    const running = generateWalkthrough({ directory: '/repo', source: SOURCE });
+    const running = generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     await waitFor(() => getGenerationStage('/repo', 'working-tree:all') === 'asking');
 
     release();
@@ -493,7 +497,7 @@ describe('generation stages', () => {
       return { text: RESPONSE };
     });
 
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
 
     expect(seen).toEqual(['asking', 'retrying']);
   });
@@ -524,14 +528,14 @@ describe('schema refusal memory', () => {
       return { text: RESPONSE };
     });
 
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     expect(sentSchema).toEqual([true, false]);
 
     // A different diff, so the cache cannot answer instead.
     getDiff.mockImplementation(async (_dir, options) => (
       options?.staged ? '' : PATCH.replace('const added = true;', 'const added = false;')
     ));
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
 
     expect(sentSchema).toEqual([true, false, false]);
   });
@@ -553,12 +557,12 @@ describe('schema refusal memory', () => {
       structuredOutput: null,
     });
 
-    await expect(generateWalkthrough({ directory: '/repo', source: SOURCE })).rejects.toMatchObject({
+    await expect(generateWalkthrough({ directory: '/repo', source: SOURCE }, deps)).rejects.toMatchObject({
       statusCode: 409,
       code: 'context-too-small',
     });
     refuse = false;
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     expect(sentSchema).toEqual([true, true]);
   });
 
@@ -572,7 +576,7 @@ describe('schema refusal memory', () => {
       structuredOutput: null,
     });
 
-    const { readiness } = await getWalkthrough({ directory: '/repo', source: SOURCE });
+    const { readiness } = await getWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     expect(readiness).toMatchObject({ ready: false, reason: 'context-too-small' });
     expect(readiness.availableChars).toBeLessThan(readiness.requiredChars);
   });
@@ -599,10 +603,10 @@ describe('schema refusal memory', () => {
       structuredOutput: null,
     });
 
-    await expect(generateWalkthrough({ directory: '/repo', source: SOURCE })).rejects.toMatchObject(failure);
+    await expect(generateWalkthrough({ directory: '/repo', source: SOURCE }, deps)).rejects.toMatchObject(failure);
     expect(sentSchema).toEqual(sentWhileFailing);
     failing = false;
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     expect(sentSchema.at(-1)).toBe(true);
   });
 
@@ -623,9 +627,9 @@ describe('schema refusal memory', () => {
       structuredOutput: null,
     });
 
-    await expect(generateWalkthrough({ directory: '/repo', source: SOURCE })).rejects.toMatchObject({ code: 'structured-output-unsupported' });
+    await expect(generateWalkthrough({ directory: '/repo', source: SOURCE }, deps)).rejects.toMatchObject({ code: 'structured-output-unsupported' });
     text = RESPONSE;
-    await generateWalkthrough({ directory: '/repo', source: SOURCE });
+    await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     expect(sentSchema).toEqual([true, false, true]);
   });
 });

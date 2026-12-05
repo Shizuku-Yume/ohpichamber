@@ -26,13 +26,6 @@ const getApnsEnvironment = (): 'sandbox' | 'production' | undefined => {
  */
 export const PUSH_KEY_PATTERN = /^[A-Za-z0-9+/]{43}=$/;
 
-declare global {
-  interface Window {
-    Capacitor?: { getPlatform?: () => string };
-    __OHPICHAMBER_APNS_ENV__?: string;
-    __OHPICHAMBER_PUSH_KEY__?: string;
-  }
-}
 
 interface PushKeyPlugin {
   get(): Promise<{ key: string }>;

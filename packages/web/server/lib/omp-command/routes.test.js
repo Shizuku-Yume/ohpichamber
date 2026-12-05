@@ -215,7 +215,7 @@ describe('omp-command route failure surfaces', () => {
     const app = buildApp(buildContext);
     const response = await request(app).post(OMP_COMMAND_INSTALL_PATH).send({});
     expect(response.status).toBe(503);
-    expect(response.body.error).toContain('runtime copy');
+    expect(response.body.detail).toContain('runtime copy');
     // No launcher was rendered into the unstable packaged paths.
     const launcherPath = path.join(homeDir, '.local', 'bin', process.platform === 'win32' ? 'omp.cmd' : 'omp');
     expect(fs.existsSync(launcherPath)).toBe(false);

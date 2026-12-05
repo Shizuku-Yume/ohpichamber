@@ -7,6 +7,7 @@ import {
   getDesktopMiniChatGlobalShortcut,
   getDesktopMinimizeToTray,
   isDesktopLocalOriginActive,
+  isDesktopPlatform,
   isDesktopShell,
   restartDesktopApp,
   setDesktopKeepAwake,
@@ -38,15 +39,9 @@ const SettingsErrorLine: React.FC<{ message: string | null }> = ({ message }) =>
 export const DesktopAppSettings: React.FC = () => {
   const { t } = useI18n();
   const isLocalDesktop = isDesktopShell() && isDesktopLocalOriginActive();
-  const isMacDesktop = isLocalDesktop
-    && typeof window !== 'undefined'
-    && window.__OHPICHAMBER_PLATFORM__ === 'darwin';
-  const isLinuxDesktop = isLocalDesktop
-    && typeof window !== 'undefined'
-    && window.__OHPICHAMBER_PLATFORM__ === 'linux';
-  const dockBadgeSupported = isDesktopShell()
-    && typeof window !== 'undefined'
-    && window.__OHPICHAMBER_PLATFORM__ === 'darwin';
+  const isMacDesktop = isLocalDesktop && isDesktopPlatform('darwin');
+  const isLinuxDesktop = isLocalDesktop && isDesktopPlatform('linux');
+  const dockBadgeSupported = isDesktopShell() && isDesktopPlatform('darwin');
   const dockBadgeEnabled = useUIStore((state) => state.dockBadgeEnabled);
   const setDockBadgeEnabled = useUIStore((state) => state.setDockBadgeEnabled);
   const [isLoading, setIsLoading] = React.useState(true);

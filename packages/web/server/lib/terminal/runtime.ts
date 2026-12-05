@@ -14,6 +14,7 @@ import { stripAppImageArgv0Leak, stripAppImageLauncherEnv, resolvePosixPtyLaunch
 import { shutdownTerminalProcesses } from './shutdown.js';
 import { bunVersionRunsBunPty } from './bun-pty-support.js';
 import { isString as isText, isBoolean, isStrictString } from '../shared/guards.js';
+import { problem } from '../shared/http-problem.js';
 import type { Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { Stats } from 'node:fs';
@@ -90,11 +91,6 @@ export interface TerminalRequestFields extends TerminalAppearanceInput {
   mode?: unknown;
   command?: unknown;
   purpose?: unknown;
-}
-
-interface TerminalErrorBody {
-  error: unknown;
-  code?: string;
 }
 
 interface TerminalSpawnOptions extends Pick<TerminalShellLaunchOptions, 'mode' | 'command'> {
@@ -609,11 +605,7 @@ export function createTerminalRuntime({
     if (!stats?.isDirectory()) throw invalidWorkingDirectory();
     return cwd;
   };
-  const errorBody = (error: { message?: unknown; code?: unknown } | undefined, fallback: string) => {
-    const body: TerminalErrorBody = { error: error?.message || fallback };
-    if (isText(error?.code)) body.code = error.code;
-    return body;
-  };
+  const terminalProblemDetails = (error: { message?: unknown; code?: unknown } | undefined) => isText(error?.code) ? { reason: error.code } : undefined;
 
   const applyAppearance = (session: TerminalSession, { themeMode, terminalBackground, terminalForeground }: TerminalAppearanceInput) => {
     const previous = [session.themeMode, session.terminalBackground, session.terminalForeground];
@@ -773,7 +765,7 @@ export function createTerminalRuntime({
       const shells = await shellResolver.list();
       res.json(shells.map(({ id, name, supportsLogin }) => ({ id, name, supportsLogin })));
     } catch (error) {
-      res.status(500).json({ error: (hasErrorFields(error) && error.message) || 'Failed to list terminal shells' });
+      problem(res, 500, 'OPERATION_FAILED', String((hasErrorFields(error) && error.message) || 'Failed to list terminal shells'), { title: 'Host operation failed' });
     }
   });
   const listTerminals = ({ directory }: { directory?: string | undefined } = {}): TerminalListing[] => {
@@ -860,14 +852,14 @@ export function createTerminalRuntime({
     }
     catch (error) {
       const failure = hasErrorFields(error) ? error : undefined;
-      res.status(failure?.message === 'Maximum terminal sessions reached' ? 429 : 400).json(errorBody(failure, 'Failed to create terminal session'));
+      problem(res, failure?.message === 'Maximum terminal sessions reached' ? 429 : 400, 'INVALID_REQUEST', String(failure?.message || 'Failed to create terminal session'), { details: terminalProblemDetails(failure) });
     }
   });
   app.post('/api/terminal/:sessionId/resize', (req, res) => {
     const session = req.params.sessionId === undefined ? undefined : sessions.get(req.params.sessionId);
-    if (!session) return res.status(404).json({ error: 'Terminal session not found' });
+    if (!session) return problem(res, 404, 'NOT_FOUND', 'Terminal session not found');
     const { cols, rows } = hasRequestFields(req.body) ? req.body : {};
-    if (!validateSize(cols, 1000) || !validateSize(rows, 500)) return res.status(400).json({ error: 'Invalid terminal dimensions' });
+    if (!validateSize(cols, 1000) || !validateSize(rows, 500)) return problem(res, 400, 'INVALID_REQUEST', 'Invalid terminal dimensions');
     try {
       if (cols !== session.cols || rows !== session.rows) {
         flushOutput(session);
@@ -878,18 +870,18 @@ export function createTerminalRuntime({
       }
       res.json({ success: true, cols: session.cols, rows: session.rows, orderedResize: true });
     }
-    catch (error) { res.status(500).json({ error: (hasErrorFields(error) && error.message) || 'Failed to resize terminal' }); }
+    catch (error) { problem(res, 500, 'OPERATION_FAILED', String((hasErrorFields(error) && error.message) || 'Failed to resize terminal'), { title: 'Host operation failed' }); }
   });
   app.post('/api/terminal/:sessionId/appearance', (req, res) => {
     const session = req.params.sessionId === undefined ? undefined : sessions.get(req.params.sessionId);
-    if (!session) return res.status(404).json({ error: 'Terminal session not found' });
+    if (!session) return problem(res, 404, 'NOT_FOUND', 'Terminal session not found');
     applyAppearance(session, hasRequestFields(req.body) ? req.body : {});
     res.json({ success: true });
   });
   app.post('/api/terminal/:sessionId/restart', async (req, res) => {
     const session = req.params.sessionId === undefined ? undefined : sessions.get(req.params.sessionId);
-    if (!session) return res.status(404).json({ error: 'Terminal session not found' });
-    if ((session.mode ?? INTERACTIVE_TERMINAL_MODE) === COMMAND_TERMINAL_MODE) return res.status(400).json({ error: 'Command-mode terminal sessions cannot be restarted' });
+    if (!session) return problem(res, 404, 'NOT_FOUND', 'Terminal session not found');
+    if ((session.mode ?? INTERACTIVE_TERMINAL_MODE) === COMMAND_TERMINAL_MODE) return problem(res, 400, 'INVALID_REQUEST', 'Command-mode terminal sessions cannot be restarted');
     const body = hasRequestFields(req.body) ? req.body : undefined;
     const requestedCwd = body?.cwd ?? session.cwd;
     const cols = body?.cols ?? session.cols;
@@ -923,7 +915,7 @@ export function createTerminalRuntime({
     try {
       await restart;
       res.json({ sessionId: session.id, cols, rows, status: session.status });
-    } catch (error) { res.status(400).json(errorBody(hasErrorFields(error) ? error : undefined, 'Failed to restart terminal')); }
+    } catch (error) { const failure = hasErrorFields(error) ? error : undefined; problem(res, 400, 'INVALID_REQUEST', String(failure?.message || 'Failed to restart terminal'), { details: terminalProblemDetails(failure) }); }
     finally { if (pendingSessionRestarts.get(session.id) === restart) pendingSessionRestarts.delete(session.id); }
   });
   const closeTerminal = async (sessionId: string | undefined): Promise<boolean> => {
@@ -946,7 +938,7 @@ export function createTerminalRuntime({
     await terminateProcess(session.process);
     return true;
   };
-  app.delete('/api/terminal/:sessionId', async (req, res) => (await closeTerminal(req.params.sessionId) ? res.json({ success: true }) : res.status(404).json({ error: 'Terminal session not found' })));
+  app.delete('/api/terminal/:sessionId', async (req, res) => (await closeTerminal(req.params.sessionId) ? res.json({ success: true }) : problem(res, 404, 'NOT_FOUND', 'Terminal session not found')));
   app.post('/api/terminal/force-kill', (req, res) => {
     const { sessionId, cwd } = hasRequestFields(req.body) ? req.body : {}; let killedCount = 0;
     const killedSessionIds = [];

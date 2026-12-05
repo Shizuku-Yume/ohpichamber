@@ -2,9 +2,10 @@ import { EnvironmentPatchError, isProjectId, parseProjectPatch, parseUserPatch }
 import type { EnvironmentStore } from './store.js';
 import type { EnvironmentRuntime } from './runtime.js';
 import type { Response } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 
 type ProjectView = ReturnType<EnvironmentStore['describeProject']> & { status: ReturnType<EnvironmentRuntime['projectStatus']> };
-type EnvironmentResponseBody = ReturnType<EnvironmentStore['describeUser']> | ProjectView | { error: string };
+type EnvironmentResponseBody = ReturnType<EnvironmentStore['describeUser']> | ProjectView;
 type EnvironmentResponse = Response<EnvironmentResponseBody>;
 type EnvironmentRequest = { params: { projectId: string }; body: unknown };
 type EnvironmentHandler = (req: EnvironmentRequest, res: EnvironmentResponse) =>
@@ -21,8 +22,8 @@ export const registerEnvironmentRoutes = (app: EnvironmentRouteApp, { store, run
   listProjects: () => Promise<{ id: string; path: string }[]>;
 }) => {
   const respondWithError = (res: EnvironmentResponse, cause: unknown, fallback: string) => {
-    if (cause instanceof EnvironmentPatchError) return res.status(400).json({ error: cause.message });
-    return res.status(500).json({ error: cause instanceof Error ? cause.message : fallback });
+    if (cause instanceof EnvironmentPatchError) return problem(res, 400, 'INVALID_REQUEST', cause.message);
+    return problem(res, 500, 'OPERATION_FAILED', cause instanceof Error ? cause.message : fallback, { title: 'Host operation failed' });
   };
 
   const projectView = (projectId: string) => ({
@@ -33,7 +34,7 @@ export const registerEnvironmentRoutes = (app: EnvironmentRouteApp, { store, run
   const requireProjectId = (req: EnvironmentRequest, res: EnvironmentResponse) => {
     const { projectId } = req.params;
     if (isProjectId(projectId)) return projectId;
-    res.status(400).json({ error: 'Invalid project id' });
+    problem(res, 400, 'INVALID_REQUEST', 'Invalid project id');
     return null;
   };
 
@@ -80,7 +81,7 @@ export const registerEnvironmentRoutes = (app: EnvironmentRouteApp, { store, run
     if (!projectId) return undefined;
     try {
       const project = (await listProjects()).find((entry) => entry.id === projectId);
-      if (!project) return res.status(404).json({ error: 'Project not found' });
+      if (!project) return problem(res, 404, 'NOT_FOUND', 'Project not found');
       await runtime.reloadProject(projectId, project.path);
       return res.json(projectView(projectId));
     } catch (error) {

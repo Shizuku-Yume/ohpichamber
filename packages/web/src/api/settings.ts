@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { SettingsAPI, SettingsLoadResult, SettingsPayload } from '@ohpichamber/ui/lib/api/types';
 import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
 import { SETTINGS_SURFACE_QUERY, getSettingsSurface } from '@ohpichamber/ui/lib/settings/surface';
@@ -44,8 +45,9 @@ export const createWebSettingsAPI = (): SettingsAPI => ({
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText }));
-      throw new Error(error.error || 'Failed to save settings');
+      const body = z.object({ detail: z.string() }).safeParse(await response.json().catch(() => null));
+      const detail = body.success ? body.data.detail : '';
+      throw new Error(detail || response.statusText || 'Failed to save settings');
     }
 
     const payload = sanitizePayload(await response.json());

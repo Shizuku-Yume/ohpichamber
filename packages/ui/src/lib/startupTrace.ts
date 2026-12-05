@@ -1,16 +1,3 @@
-type StartupTraceEvent = {
-  t: number;
-  name: string;
-  data?: Record<string, unknown>;
-};
-
-declare global {
-  interface Window {
-    __OHPICHAMBER_STARTUP_TRACE__?: StartupTraceEvent[];
-    __OHPICHAMBER_STARTUP_TRACE_START__?: number;
-  }
-}
-
 const MAX_STARTUP_TRACE_EVENTS = 500;
 
 const enabled = () => {
@@ -63,8 +50,7 @@ const getStartupTraceSummary = () => {
 };
 
 if (typeof window !== 'undefined') {
-  (window as typeof window & { __OHPICHAMBER_STARTUP_TRACE_SUMMARY__?: typeof getStartupTraceSummary })
-    .__OHPICHAMBER_STARTUP_TRACE_SUMMARY__ = getStartupTraceSummary;
+  window.__OHPICHAMBER_STARTUP_TRACE_SUMMARY__ = getStartupTraceSummary;
 }
 
 export const measureStartupTrace = async <T>(

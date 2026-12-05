@@ -11,7 +11,7 @@ import type { createGitNetworkOperationStore } from './network-operation-storage
 import type { createSourceControlAuditStore } from '../source-control/audit-storage.js';
 import type { createBindingService } from '../source-control/binding-service.js';
 import type { ProviderReadContext } from '../source-control/provider-contract.js';
-import type { inspectContributorCheckoutActions } from './service.js';
+import type { inspectContributorCheckoutActions } from './worktree-populate.js';
 import type { PostCheckoutHookAction } from './service-contracts.js';
 import type {
   AuxiliaryGrant, EndpointDisplay, HydrationRequirement,

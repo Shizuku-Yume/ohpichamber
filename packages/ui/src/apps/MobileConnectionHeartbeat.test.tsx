@@ -1,3 +1,5 @@
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
+
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
@@ -19,11 +21,13 @@ mock.module('@capacitor/app', () => ({
   },
 }));
 
-mock.module('@/lib/runtime-fetch', () => ({
-  runtimeFetch: (_input: string, init: { signal: AbortSignal }) => new Promise<Response>((resolve) => {
-    pings.push({ signal: init.signal, answer: (ok) => resolve(new Response('', { status: ok ? 200 : 503 })) });
-  }),
-}));
+const installPingTransport = () => installFakeRuntimeFetch((_url, init) => {
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  pings.push({ signal: init?.signal as AbortSignal, answer: (ok) => resolve(new Response('', { status: ok ? 200 : 503 })) });
+  return promise;
+});
+
+installPingTransport();
 
 const { I18nProvider } = await import('@/lib/i18n');
 const { MobileConnectionHeartbeat } = await import('./MobileConnectionHeartbeat');
@@ -83,8 +87,11 @@ const mount = async () => {
   await flush();
 };
 
+resetFakeRuntimeFetch();
+
 beforeEach(() => {
   appListeners.clear();
+  installPingTransport();
   pings = [];
   const dom = new Window({ url: 'http://localhost' });
   installFakeTimers(dom);

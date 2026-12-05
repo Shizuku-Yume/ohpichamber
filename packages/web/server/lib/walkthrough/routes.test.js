@@ -147,7 +147,7 @@ describe('walkthrough routes', () => {
       ? await fetch(`${base}/api/walkthrough?${new URLSearchParams({ directory: '/outside', source: JSON.stringify(SOURCE) })}`)
       : await fetch(`${base}/api/walkthrough/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ directory: '/outside', source: SOURCE }) });
     expect(response.status).toBe(403);
-    expect(await response.json()).toMatchObject({ code: 'UNAUTHORIZED' });
+    expect(await response.json()).toMatchObject({ code: 'FORBIDDEN', details: { reason: 'UNAUTHORIZED' } });
     expect(resolveWorkspaceDirectory).toHaveBeenCalledWith('/outside');
     expect(getWalkthroughService).not.toHaveBeenCalled();
   });
@@ -191,7 +191,7 @@ describe('walkthrough routes', () => {
   it('refuses a named revision on a provider that keeps none, before reading', async () => {
     const response = await prDiff({ kind: 'pr', number: 42, revision: 'c'.repeat(40) });
     expect(response.status).toBe(400);
-    expect((await response.json()).code).toBe('INVALID_SOURCE_CONTROL_READ_CONTEXT');
+    expect((await response.json()).details).toEqual({ reason: 'INVALID_SOURCE_CONTROL_READ_CONTEXT' });
     expect(lastArgs).toBeUndefined();
   });
 
@@ -246,7 +246,7 @@ describe('walkthrough routes', () => {
     expect((await request({ status: 'M' })).status).toBe(400);
     const huge = await request({ path: 'huge.bin', status: 'M' });
     expect(huge.status).toBe(413);
-    expect(await huge.json()).toMatchObject({ code: 'file-too-large' });
+    expect(await huge.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE', details: { reason: 'file-too-large' } });
   });
 
   it('reads no pull request file without a validated binding context', async () => {
@@ -319,7 +319,7 @@ describe('walkthrough routes', () => {
     expect(validateReadContext).not.toHaveBeenCalled();
   });
 
-  it('keeps unchecked error fields and omits non-finite budgets', async () => {
+  it('replaces a non-string error message with the fixed detail sentence and omits non-finite budgets', async () => {
     getWalkthroughService.mockRejectedValueOnce(Object.assign(Object.create({
       statusCode: 409,
       code: 'constructor',
@@ -328,7 +328,15 @@ describe('walkthrough routes', () => {
     const response = await fetch(`${base}/api/walkthrough?directory=/repo`);
 
     expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ error: 23, code: 'constructor', requiredChars: 0 });
+    expect(await response.json()).toEqual({
+      type: 'urn:ohpichamber:problem:CONFLICT',
+      title: 'Host request failed',
+      status: 409,
+      detail: 'Failed to load walkthrough',
+      code: 'CONFLICT',
+      retryable: false,
+      details: { reason: 'constructor', requiredChars: 0 },
+    });
   });
 
   it.each([null, false, 17, 'failure'])('logs the original thrown value of %j', async (cause) => {
@@ -338,7 +346,14 @@ describe('walkthrough routes', () => {
       const response = await fetch(`${base}/api/walkthrough?directory=/repo`);
 
       expect(response.status).toBe(500);
-      expect(await response.json()).toEqual({ error: 'Failed to load walkthrough' });
+      expect(await response.json()).toEqual({
+        type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+        title: 'Host operation failed',
+        status: 500,
+        detail: 'Failed to load walkthrough',
+        code: 'OPERATION_FAILED',
+        retryable: true,
+      });
       expect(log).toHaveBeenCalledWith('Failed to load walkthrough:', cause);
     } finally {
       log.mockRestore();
@@ -484,7 +499,7 @@ describe('walkthrough routes', () => {
 
     expect(response.status).toBe(422);
     expect(response.status).not.toBe(500);
-    expect(await response.json()).toMatchObject({ code: 'UNSUPPORTED_SOURCE_CONTROL_REPOSITORY' });
+    expect(await response.json()).toMatchObject({ code: 'UNPROCESSABLE_CONTENT', details: { reason: 'UNSUPPORTED_SOURCE_CONTROL_REPOSITORY' } });
   });
 
   it('rejects a validated context from a provider it cannot read', async () => {
@@ -496,7 +511,7 @@ describe('walkthrough routes', () => {
     });
 
     expect(response.status).toBe(422);
-    expect(await response.json()).toMatchObject({ code: 'UNSUPPORTED_WALKTHROUGH_PROVIDER' });
+    expect(await response.json()).toMatchObject({ code: 'UNPROCESSABLE_CONTENT', details: { reason: 'UNSUPPORTED_WALKTHROUGH_PROVIDER' } });
     expect(getWalkthroughService).not.toHaveBeenCalled();
   });
 });

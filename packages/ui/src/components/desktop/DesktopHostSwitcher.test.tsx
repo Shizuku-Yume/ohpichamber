@@ -15,9 +15,14 @@ Object.assign(globalThis, {
   getComputedStyle: dom.getComputedStyle.bind(dom),
 });
 
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: (select: (state: unknown) => unknown) => select({ setSettingsDialogOpen() {}, setSettingsPage() {} }),
-}));
+const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
+resetUIStore();
+useUIStore.setState({
+  setSettingsDialogOpen() {},
+  setSettingsPage() {},
+});
+
 mock.module('@/stores/useConfigStore', () => ({
   useConfigStore: (select: (state: unknown) => unknown) => select({ isConnected: true }),
 }));

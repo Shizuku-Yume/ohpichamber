@@ -1,22 +1,18 @@
 import express from 'express';
 import { OHPICHAMBER_PROJECT_ACTIONS_ACTIONS } from './actions.js';
 import { asControlError } from './error.js';
+import type { JsonObject as ContractJsonObject } from '@ohpichamber/agent-contract';
 import type { JsonValue } from '../shared/json-values.js';
 import { parseJsonObject } from '../shared/json-values.js';
 import { isString } from '../shared/object-guards.js';
 import type { Application } from '../shared/http-contracts.js';
+import { problem, problemCodeForStatus } from '../shared/http-problem.js';
 import type { ControlInput, ControlOptions } from './contracts.js';
 import type { createLaterPages } from './later-pages.js';
 import type { PageAnswerInput } from './render-page.js';
 import type { SecretAnswerInput } from './secret-request.js';
 
-export interface ControlErrorPayload {
-  error: string;
-  partial?: true;
-  partialAction?: JsonValue;
-  sessionId?: JsonValue;
-  directory?: JsonValue;
-}
+export type ControlProblemDetails = ContractJsonObject;
 
 export interface ControlRouteService {
   execute: (
@@ -40,6 +36,7 @@ export interface OhPiChamberControlRoutesDependencies {
 const AGENT_TOOL_ONLY_ACTIONS = new Map<string, string>([
   ...OHPICHAMBER_PROJECT_ACTIONS_ACTIONS.map((action): [string, string] => [action, 'ohpichamber_actions']),
 ]);
+
 export const registerOhPiChamberControlRoutes = (
   app: Application,
   { controlService, laterPages = null }: OhPiChamberControlRoutesDependencies,
@@ -56,21 +53,25 @@ export const registerOhPiChamberControlRoutes = (
       const action = isString(body.action) ? body.action : '';
       const agentTool = AGENT_TOOL_ONLY_ACTIONS.get(action);
       if (agentTool) {
-        return res.status(403).json({ error: `${action} is available only to agents through the ${agentTool} tool` });
+        return problem(res, 403, 'FORBIDDEN', `${action} is available only to agents through the ${agentTool} tool`);
       }
       const input: ControlInput = parseJsonObject(body.input) ?? {};
       const data = await controlService.execute(action, input, body.contextDirectory, { signal: controller.signal });
       return res.json(data);
     } catch (error) {
       const controlError = asControlError(error, 'OhPiChamber control action failed');
-      const payload: ControlErrorPayload = { error: controlError.message };
+      const details: ContractJsonObject = {};
       if (controlError.partial === true) {
-        payload.partial = true;
-        if (controlError.partialAction !== undefined) payload.partialAction = controlError.partialAction;
-        if (controlError.sessionId !== undefined) payload.sessionId = controlError.sessionId;
-        if (controlError.directory !== undefined) payload.directory = controlError.directory;
+        details.partial = true;
+        if (controlError.partialAction !== undefined) details.partialAction = controlError.partialAction;
+        if (controlError.sessionId !== undefined) details.sessionId = controlError.sessionId;
+        if (controlError.directory !== undefined) details.directory = controlError.directory;
       }
-      return res.status(Number(controlError.statusCode) || 500).json(payload);
+      const status = Number(controlError.statusCode) || 500;
+      const options: Parameters<typeof problem>[4] = {};
+      if (status >= 500) options.title = 'Host operation failed';
+      if (Object.keys(details).length > 0) options.details = details;
+      return problem(res, status, problemCodeForStatus(status), controlError.message, options);
     } finally {
       req.off('aborted', abortOnDisconnect);
       res.off('close', abortOnDisconnect);
@@ -82,18 +83,20 @@ export const registerOhPiChamberControlRoutes = (
       return res.json(await controlService.answerPage(parseJsonObject(req.body ?? {}) ?? {}));
     } catch (error) {
       const controlError = asControlError(error, 'Could not deliver the answer');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      const status = Number(controlError.statusCode) || 500;
+      return problem(res, status, problemCodeForStatus(status), controlError.message, status >= 500 ? { title: 'Host operation failed' } : undefined);
     }
   });
 
   app.get('/api/ohpichamber/render/later', async (_req, res) => {
-    if (!laterPages) return res.status(503).json({ error: 'This server cannot keep pages open for a later answer' });
+    if (!laterPages) return problem(res, 503, problemCodeForStatus(503), 'This server cannot keep pages open for a later answer', { title: 'Host operation failed' });
     try {
       await laterPages.load();
       return res.json(laterPages.snapshot());
     } catch (error) {
       const controlError = asControlError(error, 'Could not read the pages');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      const status = Number(controlError.statusCode) || 500;
+      return problem(res, status, problemCodeForStatus(status), controlError.message, status >= 500 ? { title: 'Host operation failed' } : undefined);
     }
   });
 
@@ -103,14 +106,15 @@ export const registerOhPiChamberControlRoutes = (
       return res.json(controlService.secretFields(parseJsonObject(req.query ?? {}) ?? {}));
     } catch (error) {
       const controlError = asControlError(error, 'Could not read the secret card');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      const status = Number(controlError.statusCode) || 500;
+      return problem(res, status, problemCodeForStatus(status), controlError.message, status >= 500 ? { title: 'Host operation failed' } : undefined);
     }
   });
 
   const parseSecretAnswer = express.json({ limit: '512kb' });
   app.post('/api/ohpichamber/secret/answer', (req, res, next) => {
     parseSecretAnswer(req, res, (error) => {
-      if (error) return res.status(400).json({ error: 'The secret answer must be valid JSON within 512kb' });
+      if (error) return problem(res, 400, 'INVALID_REQUEST', 'The secret answer must be valid JSON within 512kb');
       return next();
     });
   }, async (req, res) => {
@@ -118,7 +122,8 @@ export const registerOhPiChamberControlRoutes = (
       return res.json(await controlService.answerSecret(parseJsonObject(req.body ?? {}) ?? {}));
     } catch (error) {
       const controlError = asControlError(error, 'Could not save the secret');
-      return res.status(controlError.statusCode).json({ error: controlError.message });
+      const status = Number(controlError.statusCode) || 500;
+      return problem(res, status, problemCodeForStatus(status), controlError.message, status >= 500 ? { title: 'Host operation failed' } : undefined);
     }
   });
 };

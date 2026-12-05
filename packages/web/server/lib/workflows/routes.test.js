@@ -24,7 +24,14 @@ describe('workflow routes', () => {
   it.each(['constructor', 'toString', '__proto__', 'unknown'])('rejects the action %s', async (action) => {
     const response = await setup({}).post(`/api/ohpichamber/workflows/wf_test/${action}`);
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: `Unknown workflow action: ${action}` });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      title: 'Host request failed',
+      status: 404,
+      detail: `Unknown workflow action: ${action}`,
+      code: 'NOT_FOUND',
+      retryable: false,
+    });
   });
 
   it('keeps session queries ahead of directory queries and supports repeated directories', async () => {
@@ -65,6 +72,13 @@ describe('workflow routes', () => {
     const approve = vi.fn().mockRejectedValue(new OhPiChamberControlError('No such run', 404));
     const response = await setup({ approve }).post('/api/ohpichamber/workflows/wf_test/approve');
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ error: 'No such run' });
+    expect(response.body).toEqual({
+      type: 'urn:ohpichamber:problem:NOT_FOUND',
+      title: 'Host request failed',
+      status: 404,
+      detail: 'No such run',
+      code: 'NOT_FOUND',
+      retryable: false,
+    });
   });
 });

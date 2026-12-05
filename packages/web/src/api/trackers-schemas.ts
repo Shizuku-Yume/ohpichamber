@@ -21,17 +21,15 @@ import type {
   TrackerWorkflowState,
 } from '@ohpichamber/ui/lib/api/types';
 import type { TrackerConnectInfo } from '@ohpichamber/ui/lib/trackers/types';
+import { readHostError, readHostProblem } from '@ohpichamber/ui/lib/hostProblem';
 
 export type TrackerFetch = (input: string, init?: RuntimeFetchOptions) => Promise<Response>;
 
 export type TrackerRequest = { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: string };
 
-const errorSchema = z.object({ error: z.string() });
-
-
 export const failureOf = async (response: Response, fallback: string): Promise<Error> => {
-  const failure = errorSchema.safeParse(await response.json().catch(() => null));
-  return new Error((failure.success && failure.data.error.trim()) || response.statusText || fallback);
+  const hostError = await readHostError(response);
+  return new Error(hostError.message || response.statusText || fallback);
 };
 
 
@@ -188,15 +186,12 @@ export const authStatusSchema: z.ZodType<TrackerAuthStatus> = z.union([
 ]);
 
 const CONNECT_FAILURES = ['UNSUPPORTED', 'INSTANCE_REQUIRED', 'INSTANCE_MISMATCH', 'UNSUPPORTED_INSTANCE', 'TOKEN_REQUIRED', 'TOKEN_REFUSED', 'USERNAME_REQUIRED', 'USERNAME_INVALID', 'CLIENT_MISSING', 'CONNECT_SUPERSEDED', 'TRACKER_UNAVAILABLE'] as const satisfies readonly TrackerConnectFailureCode[];
-const connectFailureSchema = z.object({ error: z.string().optional(), code: z.string().optional() });
-
-
 export const connectResultOf = async (response: Response): Promise<TrackerConnectResult> => {
   if (response.ok) return { ok: true };
-  const failure = connectFailureSchema.safeParse(await response.json().catch(() => null));
-  if (!failure.success) return { ok: false, code: 'failed', message: null };
-  const known = z.enum(CONNECT_FAILURES).safeParse(failure.data.code);
-  return { ok: false, code: known.success ? known.data : 'failed', message: failure.data.error?.trim() || null };
+  const problem = await readHostProblem(response);
+  if (!problem) return { ok: false, code: 'failed', message: null };
+  const known = z.enum(CONNECT_FAILURES).safeParse(problem.details?.reason);
+  return { ok: false, code: known.success ? known.data : 'failed', message: problem.detail.trim() || null };
 };
 
 export const authStartSchema: z.ZodType<TrackerAuthStart> = z.object({

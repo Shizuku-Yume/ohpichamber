@@ -8,6 +8,7 @@ import {
   type HostRequestErrorCode,
 } from 'ohpichamber-sdk';
 
+import { readHostProblem } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
@@ -21,25 +22,20 @@ const successSchema = z.object({
   result: z.object({ text: z.string().max(GUEST_GENERATE_TEXT_MAX) }),
 });
 
-const failureSchema = z.object({
-  error: z.string().min(1),
-  message: z.string().min(1).optional(),
-});
-
 const failed = (code: HostRequestErrorCode, message: string): GuestGenerateProxyResult => ({ ok: false, code, message });
 
 const FAILED_MESSAGE = 'Text generation failed.';
 
 const parseGuestGenerateResponse = async (response: Response): Promise<GuestGenerateProxyResult> => {
-  const body = await response.json().catch(() => null);
   if (!response.ok) {
-    const parsed = failureSchema.safeParse(body);
-    if (!parsed.success) {
+    const problem = await readHostProblem(response);
+    if (!problem) {
       return failed('HOST_REJECTED', FAILED_MESSAGE);
     }
-    return failed(resolveHostRequestErrorCode(parsed.data.error), parsed.data.message ?? parsed.data.error);
+    const reason = typeof problem.details?.reason === 'string' ? problem.details.reason : undefined;
+    return failed(resolveHostRequestErrorCode(reason), problem.detail);
   }
-  const parsed = successSchema.safeParse(body);
+  const parsed = successSchema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) {
     return failed('HOST_REJECTED', FAILED_MESSAGE);
   }

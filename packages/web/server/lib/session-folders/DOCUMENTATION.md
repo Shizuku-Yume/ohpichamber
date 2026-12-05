@@ -20,6 +20,7 @@ which the Host stores like a session id.
 - `GET /api/session-folders` returns the stored snapshot with `exists: true`, or `{ exists: false }` when nothing is stored. A corrupt scope is reported in `errors` (`METADATA_CORRUPT`) and never replaces other scopes with an empty map.
 - `PATCH /api/session-folders` takes `{ changes: [...] }` (1–1,000 changes), applies them in order under the write queue, persists when anything changed, and returns `{ snapshot, revision }`.
 - `POST /api/session-folders` handles whole-copy writes for legacy clients; current clients use it only against servers without `PATCH`.
+- Failures answer the Host problem shape (`application/problem+json`): 400 `INVALID_REQUEST` for malformed snapshots or changes, 413 `PAYLOAD_TOO_LARGE` past 4 MB, 500 `OPERATION_FAILED` for storage failures with the metadata error code in `details.reason`.
 - Committed writes emit `ohpichamber:session-folders-changed` with `updatedAt` on the OhPiChamber control stream (`packages/ui/src/lib/ohpichamberEvents.ts`). Clients read on mount, on local changes, and on stream reconnect (`handleSessionFoldersStreamReady`).
 ## Invariants
 

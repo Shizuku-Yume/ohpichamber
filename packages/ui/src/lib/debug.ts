@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import type { Message, Part, StepSummaryPart } from '@ohpichamber/agent-contract';
+import type { Message } from '@ohpichamber/agent-contract';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { getRememberedSessionDirectory } from '@/sync/session-selection';
+import { hasElectronRuntime } from '@/lib/desktop';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { canonicalClient } from '@/api/canonicalClient';
@@ -24,6 +25,16 @@ import { getAttachedSessionDirectory } from '@/sync/session-worktree-contract';
 import { useStreamingStore } from '@/sync/streaming';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
+import {
+  getLastAssistantMessage,
+  truncateString,
+  truncateMessages,
+  checkLastMessage,
+  findEmptyMessages,
+  showRetryHelp,
+  analyzeMessageCompletionConsistency,
+  checkCompletionStatus,
+} from '@/lib/debugMessages';
 
 const DebugLocationSchema = z.object({ directory: z.string().optional(), worktree: z.string().optional() });
 const DebugHostHealthSchema = z.object({
@@ -34,13 +45,13 @@ const DebugHostHealthSchema = z.object({
 });
 type DebugHostHealthReport =
   | {
-      status: number;
-      ok: boolean;
-      hostStatus: string | null;
-      version: string | null;
-      runtime: string | null;
-      agentService: z.infer<typeof DebugHostHealthSchema>['agentService'] | null;
-    }
+    status: number;
+    ok: boolean;
+    hostStatus: string | null;
+    version: string | null;
+    runtime: string | null;
+    agentService: z.infer<typeof DebugHostHealthSchema>['agentService'] | null;
+  }
   | { error: string };
 
 type SessionDirectoryReport = {
@@ -62,19 +73,6 @@ type SessionDirectoryReport = {
   };
 };
 
-type CompletionStatusReport = {
-  messageId: string;
-  supported: false;
-  unsupportedReason: string;
-  completed: null;
-  status: null;
-  hasCompletedFlag: null;
-  hasStopReason: null;
-  messageIsComplete: null;
-  stepSummaries: StepSummaryPart[];
-  raw: Message;
-};
-
 type AppStatusReport = {
   runtime: { platform: string | null; isDesktop: boolean; hasRuntimeApis: boolean; desktopServerOrigin: string | null };
   location: { href: string | null; origin: string | null } | null;
@@ -92,139 +90,13 @@ type AppStatusReport = {
   currentSessionDirectoryResolution: SessionDirectoryReport | null;
 };
 
-interface DebugMessageInfo {
-  messageId: string;
-  role: string;
-  timestamp: number;
-  partsCount: number;
-  parts: Array<{
-    id: string;
-    type: string;
-    text?: string;
-    textLength?: number;
-    tool?: string;
-    state?: string;
-    isStepMarker?: boolean;
-  }>;
-  isEmpty: boolean;
-  isEmptyResponse: boolean;
-  raw: Message;
-}
-
 export const debugUtils = {
 
-  getLastAssistantMessage(): DebugMessageInfo | null {
-    const state = useSessionUIStore.getState();
-    const currentSessionId = state.currentSessionId;
+  getLastAssistantMessage,
 
-    if (!currentSessionId) {
-      console.log('[ERROR] No active session');
-      return null;
-    }
+  truncateString,
 
-    const messages = getSyncMessages(currentSessionId);
-    if (!messages || messages.length === 0) {
-      console.log('[ERROR] No messages in current session');
-      return null;
-    }
-
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const msg = messages[i];
-      if (msg.role === 'assistant') {
-        const msgParts = getSyncParts(msg.messageId);
-        const parts = msgParts.map((part) => {
-          const info: DebugMessageInfo['parts'][number] = {
-            id: part.partId,
-            type: part.type,
-          };
-
-          if (part.type === 'text') {
-            info.text = part.content;
-            info.textLength = part.content.length;
-          } else if (part.type === 'tool_call' || part.type === 'tool_result') {
-            info.tool = part.toolName;
-            info.state = part.type === 'tool_call' ? part.status : part.isError ? 'failed' : 'completed';
-          } else if (part.type === 'step_summary') {
-            info.isStepMarker = true;
-          }
-
-          return info;
-        });
-
-        const hasText = parts.some((p) => p.type === 'text' && p.text && p.text.trim().length > 0);
-        const hasTools = parts.some((p) => p.type === 'tool_call' || p.type === 'tool_result');
-        const hasStepMarkers = parts.some((p) => p.type === 'step_summary');
-        const isEmpty = parts.length === 0;
-        const isEmptyResponse = !hasText && !hasTools && (!isEmpty || hasStepMarkers);
-
-        const info: DebugMessageInfo = {
-          messageId: msg.messageId,
-          role: msg.role,
-          timestamp: msg.createdAt,
-          partsCount: parts.length,
-          parts,
-          isEmpty,
-          isEmptyResponse,
-          raw: msg,
-        };
-
-        console.log('[INSPECT] Last Assistant Message:', info);
-        console.log('[SUMMARY] Summary:', {
-          messageId: info.messageId,
-          partsCount: info.partsCount,
-          isEmpty: info.isEmpty,
-          isEmptyResponse: info.isEmptyResponse,
-          hasText,
-          hasTools,
-          hasStepMarkers,
-          onlyStepMarkers: hasStepMarkers && !hasText && !hasTools,
-        });
-
-        if (info.isEmpty) {
-          console.warn('[WARNING] Message has NO parts!');
-        }
-
-        if (info.isEmptyResponse) {
-          console.warn('[WARNING] Message has parts but NO meaningful content (empty text, no tools)!');
-
-          if (hasStepMarkers && !hasText && !hasTools) {
-            console.warn('[CRITICAL] EMPTY RESPONSE: Only step summaries, no actual content!');
-            console.log('Recommendation: Send a follow-up message or try a different model');
-          }
-        }
-
-        return info;
-      }
-    }
-
-    console.log('[ERROR] No assistant messages found in current session');
-    return null;
-  },
-
-  truncateString(value: string | undefined, maxLength: number = 80): string | undefined {
-    if (!value || typeof value !== 'string') return value;
-    if (value.length <= maxLength) return value;
-    return value.substring(0, maxLength) + '…';
-  },
-
-  truncateMessages(messages: Message[]): Message[] {
-    return messages.map((msg) => ({
-      ...msg,
-      parts: getSyncParts(msg.messageId).map((part): Part => {
-        if (part.type === 'text' || part.type === 'reasoning') {
-          return { ...part, content: this.truncateString(part.content) ?? '' };
-        }
-        if (part.type === 'tool_result') {
-          return {
-            ...part,
-            output: typeof part.output === 'string' ? this.truncateString(part.output) : part.output,
-            error: this.truncateString(part.error),
-          };
-        }
-        return part;
-      }),
-    }));
-  },
+  truncateMessages,
 
   getCachedMessageCount(sessionId: string, directory?: string) {
     const state = getDirectoryState(directory);
@@ -248,7 +120,7 @@ export const debugUtils = {
       console.log(`[${idx}] ${msg.role} - ${msg.messageId} - ${msgParts.length} parts`);
     });
 
-    return truncate ? this.truncateMessages(messages) : messages;
+    return truncate ? truncateMessages(messages) : messages;
   },
 
   async getAppStatus(): Promise<AppStatusReport> {
@@ -291,7 +163,7 @@ export const debugUtils = {
     })();
 
     const runtimeApis = getRegisteredRuntimeAPIs();
-    const isDesktopRuntime = typeof window !== 'undefined' && Boolean((window as { __OHPICHAMBER_ELECTRON__?: unknown }).__OHPICHAMBER_ELECTRON__);
+    const isDesktopRuntime = hasElectronRuntime();
 
     const safeJson = async (resp: Response) => {
       try {
@@ -386,9 +258,9 @@ export const debugUtils = {
       },
       location: typeof window !== 'undefined'
         ? {
-            href: window.location?.href ?? null,
-            origin: window.location?.origin ?? null,
-          }
+          href: window.location?.href ?? null,
+          origin: window.location?.origin ?? null,
+        }
         : null,
       directories: {
         currentDirectory,
@@ -552,30 +424,7 @@ export const debugUtils = {
     return { ...result, report } as const;
   },
 
-   checkLastMessage() {
-    const info = this.getLastAssistantMessage();
-    if (!info) return false;
-
-    const isProblematic = info.isEmpty || info.isEmptyResponse;
-
-    if (isProblematic) {
-      console.error('[ALERT] PROBLEMATIC MESSAGE DETECTED!');
-      console.log('Details:', {
-        messageId: info.messageId,
-        isEmpty: info.isEmpty,
-        isEmptyResponse: info.isEmptyResponse,
-        partsCount: info.partsCount,
-      });
-
-      if (info.parts.length > 0) {
-        console.log('Parts:', info.parts);
-      }
-    } else {
-      console.log('[OK] Last message looks good!');
-    }
-
-    return isProblematic;
-  },
+  checkLastMessage,
 
   getStreamingState() {
     const sessionState = useSessionUIStore.getState();
@@ -595,191 +444,13 @@ export const debugUtils = {
     };
   },
 
-  findEmptyMessages(): Message[] {
-    const state = useSessionUIStore.getState();
-    const currentSessionId = state.currentSessionId;
+  findEmptyMessages,
 
-    if (!currentSessionId) {
-      console.log('[ERROR] No active session');
-      return [];
-    }
+  showRetryHelp,
 
-    const messages = getSyncMessages(currentSessionId);
-    const emptyMessages = messages
-      .filter((msg) => msg.role === 'assistant')
-      .filter((msg) => {
-        const parts = getSyncParts(msg.messageId);
-        const hasTextContent = parts.some(
-          (p) => p.type === 'text' && p.content.trim().length > 0
-        );
-        const hasTools = parts.some((p) => p.type === 'tool_call' || p.type === 'tool_result');
+  analyzeMessageCompletionConsistency,
 
-        return parts.length === 0 || (!hasTextContent && !hasTools);
-      });
-
-    console.log(`[INSPECT] Found ${emptyMessages.length} empty assistant messages`);
-
-    emptyMessages.forEach((msg, idx) => {
-      const parts = getSyncParts(msg.messageId);
-      console.log(`[${idx}] Empty message:`, {
-        messageId: msg.messageId,
-        partsCount: parts.length,
-        provider: msg.providerId,
-        model: msg.modelId,
-        timestamp: msg.createdAt,
-      });
-    });
-
-    return emptyMessages;
-  },
-
-   showRetryHelp() {
-     console.log('[DEBUG] How to handle empty Claude responses:\n');
-     console.log('1. Check the last message:');
-    console.log('   __opencodeDebug.getLastAssistantMessage()\n');
-    console.log('2. Find all empty messages in session:');
-    console.log('   __opencodeDebug.findEmptyMessages()\n');
-    console.log('3. To retry, you can:');
-    console.log('   - Edit your last user message and resend');
-    console.log('   - Send a follow-up message like "Please provide the response"');
-    console.log('   - Try a different model (OpenAI models tend to be more reliable)\n');
-    console.log('[TIP] Empty responses are usually due to:');
-    console.log('   - Model rate limits');
-    console.log('   - Context length issues');
-    console.log('   - Model refusing to respond to certain prompts');
-    console.log('   - API errors from provider');
-  },
-
-  analyzeMessageCompletionConsistency(options: {
-    includeNonAssistant?: boolean;
-    verbose?: boolean;
-    maxTableRows?: number;
-  } = {}) {
-    const { includeNonAssistant = false, verbose = true, maxTableRows = 25 } = options;
-    const state = useSessionUIStore.getState();
-    const currentSessionId = state.currentSessionId;
-
-    if (!currentSessionId) {
-      console.log('[ERROR] No active session');
-      return { summary: null, rows: [] };
-    }
-
-    const messages = getSyncMessages(currentSessionId);
-    const targetMessages = includeNonAssistant
-      ? messages
-      : messages.filter((msg) => msg.role === 'assistant');
-
-    // Canonical messages have creation timestamps, but no completion or part
-    // timestamps. Missing timing support must not be reported as a failed turn.
-    const unsupportedReason = 'Canonical messages do not expose completion or part timestamps.';
-    const summary = {
-      totalMessages: messages.length,
-      analyzedMessages: targetMessages.length,
-      supported: false,
-      unsupportedReason,
-      completedMissing: null,
-      completedBeforeTool: null,
-      completedBeforeReasoning: null,
-      runningToolsWhenCompleted: null,
-      reasoningOpenWhenCompleted: null,
-      withTools: 0,
-      withReasoning: 0,
-    };
-
-    const rows = targetMessages.map((message, index) => {
-      const parts = getSyncParts(message.messageId);
-      const hasTools = parts.some((part) => part.type === 'tool_call' || part.type === 'tool_result');
-      const hasReasoning = parts.some((part) => part.type === 'reasoning');
-      if (hasTools) summary.withTools += 1;
-      if (hasReasoning) summary.withReasoning += 1;
-      return {
-        index,
-        messageId: message.messageId,
-        role: message.role,
-        supported: false,
-        unsupportedReason,
-        completedAt: null,
-        latestToolTimestamp: null,
-        latestReasoningTimestamp: null,
-        latestPartTimestamp: null,
-        completed_missing: null,
-        completed_before_tool: null,
-        completed_before_reasoning: null,
-        running_tools_when_completed: null,
-        reasoning_open_when_completed: null,
-        has_tools: hasTools,
-        has_reasoning: hasReasoning,
-      };
-    });
-
-    if (verbose) {
-      console.table(rows.slice(0, maxTableRows));
-      if (rows.length > maxTableRows) {
-        console.log(`Displayed first ${maxTableRows} rows out of ${rows.length}.`);
-      }
-      console.log('[SUMMARY] Message completion timing:', summary);
-    }
-
-    return { summary, rows };
-  },
-
-  checkCompletionStatus(): CompletionStatusReport | null {
-    const state = useSessionUIStore.getState();
-    const currentSessionId = state.currentSessionId;
-
-    if (!currentSessionId) {
-      console.log('[ERROR] No active session');
-      return null;
-    }
-
-    const messages = getSyncMessages(currentSessionId);
-    const assistantMessages = messages.filter(m => m.role === 'assistant');
-
-    if (assistantMessages.length === 0) {
-      console.log('[ERROR] No assistant messages');
-      return null;
-    }
-
-    const lastMessage = assistantMessages[assistantMessages.length - 1];
-    const lastParts = getSyncParts(lastMessage.messageId);
-    const stepSummaries = lastParts.filter((p) => p.type === 'step_summary');
-    const unsupportedReason = 'Canonical messages do not expose completion timestamps, status, or stop reasons.';
-    const completedAt = null;
-    const messageStatus = null;
-    const hasCompletedFlag = null;
-    const hasStopReason = null;
-    const messageIsComplete = null;
-
-    const streamingState = useStreamingStore.getState();
-    const streamingMessageId = streamingState.streamingMessageIds.get(lastMessage.sessionId) ?? null;
-    const lifecycle = streamingState.messageStreamStates.get(lastMessage.messageId);
-    const isStreamingCandidate = lastMessage.messageId === streamingMessageId;
-
-    console.log('[SUMMARY] Completion Status:');
-    console.log('Message ID:', lastMessage.messageId);
-    console.log('Completion diagnostics unsupported:', unsupportedReason);
-    console.log('status:', messageStatus);
-    console.log('hasCompletedFlag:', hasCompletedFlag);
-    console.log('hasStopReason:', hasStopReason);
-    console.log('messageIsComplete:', messageIsComplete);
-    console.log('lifecycle phase:', lifecycle?.phase);
-    console.log('isStreamingCandidate:', isStreamingCandidate);
-    console.log('streamingMessageId:', streamingMessageId);
-    console.log('Step summaries:', stepSummaries);
-
-    return {
-      messageId: lastMessage.messageId,
-      supported: false,
-      unsupportedReason,
-      completed: completedAt,
-      status: messageStatus,
-      hasCompletedFlag,
-      hasStopReason,
-      messageIsComplete,
-      stepSummaries,
-      raw: lastMessage,
-    };
-  },
+  checkCompletionStatus,
 };
 
 if (typeof window !== 'undefined') {

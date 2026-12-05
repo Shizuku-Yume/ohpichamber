@@ -78,10 +78,12 @@ mapping layer.
 ## Modules
 
 - `cli-options.ts`: CLI and environment option parsing for server startup.
+- `env-flags.ts`: process environment feature detection owned by the frame — `isEnvFlagEnabled`/`isEnvFlagDisabled` coercion, desktop-notification detection (`OHPICHAMBER_DESKTOP_NOTIFY`, desktop runtime, or the `ohpichamber-server` binary argv), plan-mode experiment flags, and the API compression skip precedence (explicit skip flag beats enable override, enable override beats the desktop-runtime default).
 - `cli-entry-runtime.ts`: direct-execution detection, option parsing, and server bootstrap.
 - `bootstrap-runtime.ts`: `createBootstrapRuntime` wiring base routes, `uiAuthController`, canonical host routes, `/api` directory gate, notifications, TTS, and ohpichamber routes.
 - `api-auth-gate.ts`: `isRouteGatedApiRequest` and `createApiAuthGate` middleware.
-- `core-routes.ts`: `isRequestAuthorized`, `registerServerStatusRoutes`, `registerAuthAndAccessRoutes`, `registerSettingsUtilityRoutes`, and `registerCommonRequestMiddleware`.
+- `core-routes.ts`: `isRequestAuthorized`, `registerServerStatusRoutes`, `registerAuthAndAccessRoutes`, and `registerCommonRequestMiddleware`.
+- `settings-utility-routes.ts`: `registerSettingsUtilityRoutes` (theme import/list/delete plus the theme catalog), registered by `feature-routes-runtime.ts`.
 - `free-port-route.ts`: `registerFreePortRoute` (`GET /api/system/free-port`).
 - `health-route.ts`: `registerHealthRoute` (`/health` allowlist vs local diagnostics snapshot).
 - `server-utils-runtime.ts`: `createServerUtilsRuntime` exporting `buildAugmentedPath`, `searchPathFor`, and `isExecutable`.
@@ -117,3 +119,13 @@ mapping layer.
 
 - `startup-pipeline-runtime.ts` binds the listener and publishes `activePort` (`tunnelRuntimeContext.setActivePort`) before calling `onListenerReady` and `startAgentService()`.
 - `shutdown-runtime.ts` shares one `shutdownPromise` across signals, `POST /api/system/shutdown`, and embedded `stop()`. Guest admission closes synchronously first, followed by best-effort cleanup: `stopExecCommands` (active `/api/fs/exec` process groups), relay reconciliation timer, guest surface runtime, realtime proxy, relay service, dictation runtime, [chat-directory cleanup](../chat-directories/DOCUMENTATION.md), session services/runtimes, global event hub, all guest services, terminal runtime, and message-stream WS runtime. It then closes the HTTP server and tracked sockets (`trackServerConnections`), closes `hostAgentRuntime` and `hostSessionState`, disposes `uiAuthController`, and stops any active tunnel.
+
+## Error contract
+
+Error responses from `core-routes.ts` and `free-port-route.ts` use the shared `application/problem+json` Host problem shape (`../shared/http-problem.ts`): `{ type, title, status, detail, code, retryable, details? }` with fixed sentences in `detail` and machine markers in `details`. Notable mappings:
+
+- Auth/scope refusals answer `403 FORBIDDEN` with the refusal sentence verbatim (`Local diagnostics require a loopback connection`, `Shutdown requires authentication`, `Client tokens cannot create remote clients`, dev-shutdown disabled/origin refusals). The tunnel-scope auth refusals (`POST /auth/session`, passkey login/setup/management, `POST /api/auth/reset`) carry `details.reason: 'tunnel_locked'` — the machine flag formerly sent as top-level `tunnelLocked: true`; no UI or mobile client reads it from these POST bodies (the tunnel-lock state clients render comes from the `GET /auth/session` 401 data payload, which is not an error response and keeps its shape).
+- Pairing redemption failures keep the shared sentence `Invalid or expired pairing session` in `detail`: `400 INVALID_REQUEST` for a bad/expired/used session, `429 OPERATION_FAILED` (there is no 429-specific problem code; `retryable` stays `false` because the status is under 500) with `details.retryAfter` mirroring the `Retry-After` header. `packages/ui/src/lib/pairingResponse.ts` detects rejection as `status === 400` plus that exact problem `detail`; every other failure stays a generic `http-error`. The 404s on pairing cancel and client revocation answer `404 NOT_FOUND`.
+- Unexpected failures answer `500 OPERATION_FAILED` with the `Host operation failed` title and a fixed category sentence (`Diagnostics unavailable`, `The session status could not be loaded`, `Failed to allocate port`, `Failed to load custom themes`, `The theme could not be saved/deleted`); the caught error is logged, never serialized.
+- Theme import/export storage errors (`ThemeImportStorageError`) map by status: `400 INVALID_REQUEST` (`The imported theme is invalid`), `409 CONFLICT`, `413 PAYLOAD_TOO_LARGE`, each carrying the storage machine code (`invalid`/`size`/`conflict`) in `details.reason`; the UI import branches on `response.status` alone, so behavior is unchanged.
+- The `/api/behavior` content-length pre-check answers `413 PAYLOAD_TOO_LARGE` with the size sentence verbatim, and the probe-url input refusal answers `400 INVALID_REQUEST`. The probe's `200` `{ ok: false, error }` payload is a successful probe reporting an unreachable target — a data contract, not an error response — and keeps its shape.

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, type PropsWithChildren } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
+import { installFakeRuntimeFetch, resetFakeRuntimeFetch } from '@/lib/test-runtime-fetch';
 
 const dom = new Window();
 Object.assign(globalThis, {
@@ -10,6 +11,8 @@ Object.assign(globalThis, {
     HTMLElement: dom.HTMLElement,
     IS_REACT_ACT_ENVIRONMENT: true,
 });
+
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
 
 const state = {
     voiceProvider: 'openai-compatible',
@@ -42,7 +45,6 @@ mock.module('@/lib/i18n', () => ({
 mock.module('@/hooks/useLocalTTS', () => ({ useLocalTTS: () => ({}) }));
 mock.module('@/lib/voice/browserVoiceService', () => ({ browserVoiceService: { waitForVoices: async () => [] } }));
 mock.module('@/stores/useSmallModelStore', () => ({ useSmallModelStore: () => ({}), selectSmallModelAvailability: () => false }));
-mock.module('@/stores/useUIStore', () => ({ useUIStore: () => ({}) }));
 mock.module('@/components/sections/shared/SettingsInlineLink', () => ({ SettingsInlineLink: () => null }));
 mock.module('@/components/ui', () => ({ toast: { error: () => { } } }));
 mock.module('@/components/icon/Icon', () => ({ Icon: ({ name }: { name: string }) => <span data-icon={name} /> }));
@@ -86,16 +88,13 @@ const deferred = <T,>() => {
 };
 let response = deferred<Response>();
 const requests: Array<{ path: string; method?: string }> = [];
-const runtimeFetchModule = await import('@/lib/runtime-fetch');
-mock.module('@/lib/runtime-fetch', () => ({
-    ...runtimeFetchModule,
-    runtimeFetch: (path: string, options?: RequestInit) => {
-        if (options?.method !== 'POST') return Promise.resolve(Response.json({ available: true }));
-        if (path === '/api/tts/voices') return Promise.resolve(Response.json({ voices: ['test-voice'] }));
-        requests.push({ path, method: options.method });
-        return response.promise;
-    },
-}));
+const fakeRuntimeFetchHandler = (path: string, options?: RequestInit): Promise<Response> => {
+    if (options?.method !== 'POST') return Promise.resolve(Response.json({ available: true }));
+    if (path.split('?')[0] === '/api/tts/voices') return Promise.resolve(Response.json({ voices: ['test-voice'] }));
+    requests.push({ path: path.split('?')[0], method: options.method });
+    return response.promise;
+};
+installFakeRuntimeFetch(fakeRuntimeFetchHandler);
 
 const { VoiceSettings } = await import('./VoiceSettings');
 const { stopActiveReading } = await import('@/lib/voice/activeReading');
@@ -121,7 +120,11 @@ const clickPreview = () => act(async () => { previewButton().click(); });
 const focus = (value: FocusEvent['state']) => act(async () => { handler({ id: owner, state: value }); });
 const respond = () => act(async () => { response.resolve(new Response(new Blob(['audio']))); });
 
+
 beforeEach(async () => {
+    resetFakeRuntimeFetch();
+    installFakeRuntimeFetch(fakeRuntimeFetchHandler);
+    resetUIStore();
     response = deferred<Response>();
     requests.length = 0;
     players = [];

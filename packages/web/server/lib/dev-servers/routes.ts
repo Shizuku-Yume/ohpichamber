@@ -3,6 +3,8 @@ import type { spawn as nodeSpawn, ChildProcess } from 'node:child_process';
 import type { IncomingMessage } from 'node:http';
 import type { DevServerExclusions, DevServerListener } from './parse.js';
 import type { DevServerPageProbe, DevServerPageProber } from './page-probe.js';
+import type { Response as DevServerResponse } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 
 import { createDevServerPageProber } from './page-probe.js';
 
@@ -44,11 +46,6 @@ export interface DevServerRouteOptions {
 }
 
 type DevServerWithPage = DevServer & { page?: DevServerPageProbe };
-
-interface DevServerResponse {
-  status: (code: number) => DevServerResponse;
-  json: (body: { servers: DevServerWithPage[] } | { error: unknown; reason?: ScanFailure['reason'] }) => void;
-}
 
 export interface DevServerRouteApp {
   get: (path: string, handler: (req: IncomingMessage, res: DevServerResponse) => Promise<void>) => void;
@@ -167,19 +164,19 @@ export function registerDevServerRoutes(app: DevServerRouteApp, {
       const ownPorts = getOwnPorts();
       const result = await scanner.discover({ ownPorts });
       if (!result.ok) {
-        res.status(503).json({ error: 'Port discovery is unavailable', reason: result.reason });
+        problem(res, 503, 'SERVICE_UNAVAILABLE', 'Port discovery is unavailable', { details: { reason: result.reason } });
         return;
       }
       const pages = await pageProber.describe(result.servers);
-      res.json({
-        servers: result.servers.map((server) => {
-          const page = pages.get(server.port);
-          return page === undefined ? server : { ...server, page };
-        }),
+      const servers: DevServerWithPage[] = result.servers.map((server) => {
+        const page = pages.get(server.port);
+        return page === undefined ? server : { ...server, page };
       });
+      res.json({ servers });
     } catch (error) {
       const message = canReadErrorMessage(error) ? error.message : undefined;
-      res.status(500).json({ error: message || 'Port discovery failed' });
+      const detail = message ? String(message) : 'Port discovery failed';
+      problem(res, 500, 'OPERATION_FAILED', detail, { title: 'Host operation failed' });
     }
   });
 }

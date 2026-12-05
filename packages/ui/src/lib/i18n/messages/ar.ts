@@ -34,7 +34,6 @@ import { imageToolI18n } from './image-tool.i18n';
 import { sharePagesI18n } from './share-pages.i18n';
 import { receivedPagesI18n } from './received-pages.i18n';
 import { usageToolI18n } from './usage-tool.i18n';
-import { externalOpenCodePluginI18n } from './external-opencode-plugin.i18n';
 import { ohpichamberToolsLayoutI18n } from './ohpichamber-tools-layout.i18n';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 import { agentStatusI18n } from './agent-status.i18n';
@@ -3891,7 +3890,6 @@ export const dict: Record<I18nKey, string> = {
   ...sharePagesI18n.ar,
   ...receivedPagesI18n.ar,
   ...usageToolI18n.ar,
-  ...externalOpenCodePluginI18n.ar,
   ...ohpichamberToolsLayoutI18n.ar,
   ...ohpichamberToolOutputI18n.ar,
   ...agentStatusI18n.ar,
@@ -6720,7 +6718,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.extensions.request.noResponse": "لم تصل أي استجابة HTTP. تحقق من الاتصال بهذه النسخة.",
   "settings.extensions.request.invalidResponse": "استجابة غير متوقعة من الخادم (HTTP {status}).",
   "settings.page.extensions.title": "إضافات الضيف",
-  "settings.page.extensions.description": "إضافات من مجلد أو ملف ZIP أو URL لـ git — لوحات وقوائم إرفاق وتكاملات وخدمات محلية. ليست مكوّنات OpenCode الإضافية.",
+  "settings.page.extensions.description": "إضافات من مجلد أو ملف ZIP أو URL لـ git — لوحات وقوائم إرفاق وتكاملات وخدمات محلية.",
   "settings.extensions.section.installed": "المثبتة",
   "settings.extensions.empty": "لم تُحمَّل أي إضافات.",
   "settings.extensions.unsupported": "تعمل الإضافات الضيفة على OhPiChamber للويب وسطح المكتب. لا يحمّلها VS Code والجوال بعد.",
@@ -7835,7 +7833,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.action.installNamed": "تثبيت {name}",
   "integrationsCatalog.detail.info": "معلومات",
   "integrationsCatalog.group.mcp": "خادم MCP",
-  "integrationsCatalog.group.plugin": "إضافات OpenCode",
   "integrationsCatalog.group.skills": "المهارات",
   "integrationsCatalog.group.extension": "إضافات OhPiChamber",
   "integrationsCatalog.detail.dataNote": "بعد الربط، يمكن للوكيل استدعاء هذه الخدمة بحسابك. ما يطلبه وما يعود يصبح جزءًا من الجلسة. يمكنك إزالة التكامل من هنا أو من الإعدادات في أي وقت.",
@@ -7874,7 +7871,6 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.status.noAuth": "دون تسجيل دخول",
   "integrationsCatalog.status.oauth": "OAuth",
   "integrationsCatalog.status.extension": "إضافة",
-  "integrationsCatalog.status.plugin": "إضافة OpenCode",
   "integrationsCatalog.status.skill": "مهارة",
   "integrationsCatalog.action.install": "تثبيت",
   "integrationsCatalog.action.installing": "جارٍ التثبيت…",
@@ -7905,14 +7901,8 @@ export const dict: Record<I18nKey, string> = {
   "integrationsCatalog.uninstall.success": "تمت إزالة {name}",
   "integrationsCatalog.uninstall.failed": "تعذّرت إزالة {name}",
   "integrationsCatalog.uninstall.mcpDetail": "تعذّر حذف خادم MCP",
-  "integrationsCatalog.uninstall.pluginDetail": "تعذّر حذف الإضافة {spec}",
   "integrationsCatalog.uninstall.skillDetail": "تعذّر حذف المهارة {name}",
   "integrationsCatalog.uninstall.extensionDetail": "تعذّر حذف الإضافة {name}",
-  "integrationsCatalog.plugin.confirm.title": "تثبيت إضافة {name}؟",
-  "integrationsCatalog.plugin.confirm.description": "إضافات OpenCode كود يعمل داخل OpenCode بقدر ما تستطيع جلستك فعله. تُثبَّت من npm باسم {spec} وتنطبق على جميع مشاريعك.",
-  "integrationsCatalog.plugin.confirm.license": "الترخيص: {license}",
-  "integrationsCatalog.plugin.confirm.unlicensed": "لا ترخيص مذكور",
-  "integrationsCatalog.plugin.confirm.cancel": "إلغاء",
   "integrationsCatalog.input.region": "المنطقة",
   "integrationsCatalog.input.site": "الموقع",
   "integrationsCatalog.input.org": "المؤسسة",

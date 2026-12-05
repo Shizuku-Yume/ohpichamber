@@ -29,7 +29,6 @@ import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { resolveMcpDirectory, selectMcpServersForDirectory, useMcpConfigStore, type McpMutationResult } from '@/stores/useMcpConfigStore';
 import { getMcpServerStatus, useMcpStore, type McpServerRuntimeState } from '@/stores/useMcpStore';
-import { usePluginsStore } from '@/stores/usePluginsStore';
 import { useSkillsStore, type DiscoveredSkill } from '@/stores/useSkillsStore';
 import { useGuestsStore } from '@/lib/guests/store';
 import { installGuest, uninstallGuest } from '@/lib/guests/install';
@@ -48,26 +47,22 @@ import {
   catalogComponentName,
   catalogEntryHasAllInputs,
   catalogMcpComponent,
-  catalogPluginPackageName,
   interpolateCatalogTokens,
   type CatalogCategory,
   type CatalogComponent,
   type CatalogEntry,
   type CatalogMcpComponent,
-  type CatalogPluginComponent,
   type CatalogSkillComponent,
 } from '@/lib/integrations-catalog/registry';
 
 const catalogComponentKey = (component: CatalogComponent): string => {
   if (component.kind === 'skill') return `skill:${component.subpath}`;
-  if (component.kind === 'plugin') return `plugin:${component.spec}`;
   if (component.kind === 'extension') return `extension:${component.guestId}`;
   return 'mcp';
 };
 
 const catalogComponentHref = (component: CatalogComponent): string | null => {
   if (component.kind === 'skill') return `https://github.com/${component.source}/tree/HEAD/${component.subpath}`;
-  if (component.kind === 'plugin') return `https://www.npmjs.com/package/${catalogPluginPackageName(component.spec)}`;
   if (component.kind === 'extension') return component.gitUrl;
   return null;
 };
@@ -85,9 +80,7 @@ const mcpStatusOf = (state: McpServerRuntimeState | undefined): 'connected' | 'f
 const mcpAuthRequired = (state: McpServerRuntimeState | undefined): boolean =>
   state?.probe?.status === 'failed' && state.probe.error.code === 'MCP_AUTH_REQUIRED';
 
-type ConfirmRequest =
-  | { kind: 'plugin-install'; entry: CatalogEntry; component?: CatalogComponent }
-  | { kind: 'uninstall'; entry: CatalogEntry };
+type ConfirmRequest = { kind: 'uninstall'; entry: CatalogEntry };
 
 
 // Stable empty references: a selector returning a fresh [] or {} on every
@@ -189,12 +182,10 @@ function SectionHeading({ title, count }: { title: string; count?: number }): Re
 
 const COMPONENT_ICON = {
   mcp: 'server',
-  plugin: 'puzzle',
   skill: 'box-3',
   extension: 'apps',
 } satisfies Record<CatalogComponent['kind'], IconName>;
 const componentKindLabelKey = (component: CatalogComponent): I18nKey => {
-  if (component.kind === 'plugin') return 'integrationsCatalog.status.plugin';
   if (component.kind === 'skill') return 'integrationsCatalog.status.skill';
   if (component.kind === 'extension') return 'integrationsCatalog.status.extension';
   if (component.local) return 'integrationsCatalog.status.local';
@@ -228,10 +219,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
   const setSelectedMcp = useMcpConfigStore((state) => state.setSelectedMcp);
   const refreshMcpStatus = useMcpStore((state) => state.refresh);
   const mcpStatuses = useMcpStore((state) => open ? state.getStatusForDirectory(settingsDirectory) : EMPTY_MCP_STATUSES);
-  const pluginCatalog = usePluginsStore((state) => open ? state.catalog : null);
-  const loadPlugins = usePluginsStore((state) => state.loadPlugins);
-  const installPlugin = usePluginsStore((state) => state.installPlugin);
-  const uninstallPlugin = usePluginsStore((state) => state.uninstallPlugin);
   const skills = useSkillsStore((state) => open ? state.skills : EMPTY_SKILLS);
   const loadSkills = useSkillsStore((state) => state.loadSkills);
   const guests = useGuestsStore((state) => open ? state.guests : EMPTY_GUESTS);
@@ -268,11 +255,10 @@ export function IntegrationsCatalogView(): React.ReactNode {
   React.useEffect(() => {
     if (!open) return;
     void loadMcpConfigs({ directory: settingsDirectory });
-    void loadPlugins({ directory: currentDirectory });
     void loadSkills();
     void loadGuestCatalog();
     void refreshMcpStatus({ directory: settingsDirectory });
-  }, [open, loadMcpConfigs, loadPlugins, loadSkills, refreshMcpStatus, currentDirectory, settingsDirectory]);
+  }, [open, loadMcpConfigs, loadSkills, refreshMcpStatus, currentDirectory, settingsDirectory]);
 
   React.useEffect(() => {
     if (!open) {
@@ -313,13 +299,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
       return value === '' ? [] : [{ envName: input.envName, value }];
     }), [readEnvValue]);
 
-  // installedMcp is replaced by runtime-aware isMcpInstalled
-  const installedPluginNames = React.useMemo(
-    () => new Set((pluginCatalog?.plugins ?? [])
-      .filter((plugin) => plugin.target.kind === 'package')
-      .map((plugin) => plugin.target.name)),
-    [pluginCatalog],
-  );
   const catalogSkillKeys = React.useMemo(
     () => new Set(skills.flatMap((skill) => skill.readOnly || !skill.authoredSkillId
       ? []
@@ -338,8 +317,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
     const state = mcpStatuses[entry.id];
     return mcpStatusOf(state) === 'connected' || state?.probe?.status === 'connected' || mcpAuthRequired(state);
   }, [mcpServers, mcpStatuses]);
-  const isPluginInstalled = React.useCallback((component: CatalogPluginComponent): boolean =>
-    installedPluginNames.has(catalogPluginPackageName(component.spec)), [installedPluginNames]);
   const isSkillInstalled = React.useCallback((component: CatalogSkillComponent): boolean =>
     catalogSkillKeys.has(catalogSkillKey(component.skillDir, skillReportedName(component))), [catalogSkillKeys]);
   const isExtensionInstalled = React.useCallback((guestId: string): boolean =>
@@ -347,10 +324,9 @@ export function IntegrationsCatalogView(): React.ReactNode {
 
   const isComponentInstalled = React.useCallback((entry: CatalogEntry, component: CatalogComponent): boolean => {
     if (component.kind === 'mcp') return isMcpInstalled(entry);
-    if (component.kind === 'plugin') return isPluginInstalled(component);
     if (component.kind === 'extension') return isExtensionInstalled(component.guestId);
     return isSkillInstalled(component);
-  }, [isExtensionInstalled, isMcpInstalled, isPluginInstalled, isSkillInstalled]);
+  }, [isExtensionInstalled, isMcpInstalled, isSkillInstalled]);
 
   const isEntryInstalled = React.useCallback((entry: CatalogEntry): boolean =>
     isComponentInstalled(entry, catalogMcpComponent(entry) ?? entry.components[0]), [isComponentInstalled]);
@@ -385,12 +361,9 @@ export function IntegrationsCatalogView(): React.ReactNode {
   }, [isEntryInstalled, mcpServers, mcpStatuses, t]);
   const openInSettings = React.useCallback((entry: CatalogEntry) => {
     const mcp = catalogMcpComponent(entry);
-    const plugin = entry.components.find((component): component is CatalogPluginComponent => component.kind === 'plugin');
     if (mcp) {
       setSettingsPage('mcp');
       setSelectedMcp(entry.id);
-    } else if (plugin) {
-      setSettingsPage('plugins');
     } else {
       setSettingsPage('skills.catalog');
     }
@@ -401,8 +374,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
     if (component.kind === 'mcp') {
       setSettingsPage('mcp');
       setSelectedMcp(entry.id);
-    } else if (component.kind === 'plugin') {
-      setSettingsPage('plugins');
     } else if (component.kind === 'skill') {
       const reported = skillReportedName(component);
       const installed = skills.find((candidate) =>
@@ -595,16 +566,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
           }
           await useMcpStore.getState().refresh({ directory: settingsDirectory, silent: true });
           if (component.auth === 'oauth') setSelectedId(entry.id);
-        } else if (component.kind === 'plugin') {
-          if (isPluginInstalled(component)) continue;
-          allAlreadyInstalled = false;
-          try {
-            const result = await installPlugin({ kind: 'package', spec: component.spec });
-            if (result.status === 'failed') failed = true;
-          } catch (failure) {
-            failed = true;
-            errorDetail = failure instanceof Error ? failure.message : String(failure);
-          }
         } else if (component.kind === 'extension') {
           if (isExtensionInstalled(component.guestId)) continue;
           allAlreadyInstalled = false;
@@ -639,7 +600,7 @@ export function IntegrationsCatalogView(): React.ReactNode {
     } finally {
       setBusyId(null);
     }
-  }, [attachMcpToken, createMcp, hasSelectedProject, installPlugin, isExtensionInstalled, isMcpInstalled, isPluginInstalled, isSkillInstalled, mcpServers, readFilledEnvValues, readInput, readToken, setSettingsDialogOpen, setSettingsPage, settingsDirectory, t, updateMcp, writeMcpEnvCredentials]);
+  }, [attachMcpToken, createMcp, hasSelectedProject, isExtensionInstalled, isMcpInstalled, isSkillInstalled, mcpServers, readFilledEnvValues, readInput, readToken, setSettingsDialogOpen, setSettingsPage, settingsDirectory, t, updateMcp, writeMcpEnvCredentials]);
   /** One Uninstall pass: removes the MCP server, the plugin entries, and the installed skills. */
   const uninstallEntry = React.useCallback(async (entry: CatalogEntry) => {
     setBusyId(entry.id);
@@ -657,15 +618,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
         void refreshMcpStatus({ directory: settingsDirectory, silent: true });
       }
       for (const component of entry.components) {
-        if (component.kind === 'plugin' && isPluginInstalled(component)) {
-          try {
-            const result = await uninstallPlugin({ kind: 'package', name: catalogPluginPackageName(component.spec) });
-            if (result.status === 'failed') failed = true;
-          } catch {
-            failed = true;
-            errorDetail = t('integrationsCatalog.uninstall.pluginDetail', { spec: component.spec });
-          }
-        }
         if (component.kind === 'extension' && isExtensionInstalled(component.guestId)) {
           const result = await uninstallGuest(component.guestId);
           if (!result.ok) {
@@ -701,7 +653,7 @@ export function IntegrationsCatalogView(): React.ReactNode {
     } finally {
       setBusyId(null);
     }
-  }, [currentDirectory, deleteMcp, isExtensionInstalled, isMcpInstalled, isPluginInstalled, refreshMcpStatus, settingsDirectory, skills, t, uninstallPlugin]);
+  }, [currentDirectory, deleteMcp, isExtensionInstalled, isMcpInstalled, refreshMcpStatus, settingsDirectory, skills, t]);
 
   const canInstallEntry = (entry: CatalogEntry): boolean => {
     const mcp = catalogMcpComponent(entry);
@@ -735,10 +687,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
   const requestInstall = (entry: CatalogEntry) => {
     if (!canInstallEntry(entry)) {
       showEntry(entry.id);
-      return;
-    }
-    if (entry.components.some((component) => component.kind === 'plugin')) {
-      setConfirm({ kind: 'plugin-install', entry });
       return;
     }
     promptInstall(entry);
@@ -1099,9 +1047,7 @@ export function IntegrationsCatalogView(): React.ReactNode {
         : component.local?.command.join(' ') ?? null
       : component.kind === 'skill'
         ? `${component.source} · ${component.subpath}`
-        : component.kind === 'plugin'
-          ? [component.spec, component.license].filter(Boolean).join(' · ')
-          : component.gitUrl;
+        : component.gitUrl;
 
     return (
       <div key={catalogComponentKey(component)} className="flex items-center gap-3 py-3">
@@ -1146,8 +1092,7 @@ export function IntegrationsCatalogView(): React.ReactNode {
               className="me-1"
               disabled={busyId === entry.id}
               onClick={() => {
-                if (component.kind === 'plugin') setConfirm({ kind: 'plugin-install', entry, component });
-                else if (component.kind === 'skill') configureComponent(entry, component);
+                if (component.kind === 'skill') configureComponent(entry, component);
                 else promptInstall(entry, component);
               }}
             >
@@ -1263,7 +1208,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
 
           {renderComponentGroup(entry, 'mcp', 'integrationsCatalog.group.mcp')}
           {renderComponentGroup(entry, 'skill', 'integrationsCatalog.group.skills')}
-          {renderComponentGroup(entry, 'plugin', 'integrationsCatalog.group.plugin')}
           {renderComponentGroup(entry, 'extension', 'integrationsCatalog.group.extension')}
 
           <section className="flex flex-col gap-3">
@@ -1327,49 +1271,20 @@ export function IntegrationsCatalogView(): React.ReactNode {
       {confirm ? (
         <Dialog open onOpenChange={(next) => { if (!next) setConfirm(null); }}>
           <DialogContent className="max-w-md">
-            {confirm.kind === 'plugin-install' ? (
-              <>
-                <DialogHeader>
-                  <DialogTitle>{t('integrationsCatalog.plugin.confirm.title', { name: confirm.entry.name })}</DialogTitle>
-                  <DialogDescription>
-                    {t('integrationsCatalog.plugin.confirm.description', { spec: confirm.entry.components.find((component): component is CatalogPluginComponent => component.kind === 'plugin')?.spec ?? '' })}
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <Button variant="ghost" size="sm" onClick={() => setConfirm(null)}>
-                    {t('integrationsCatalog.plugin.confirm.cancel')}
-                  </Button>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    disabled={busyId === confirm.entry.id}
-                    onClick={() => {
-                      setConfirm(null);
-                      promptInstall(confirm.entry, confirm.component);
-                    }}
-                  >
-                    {t('integrationsCatalog.action.install')}
-                  </Button>
-                </DialogFooter>
-              </>
-            ) : (
-              <>
-                <DialogHeader>
-                  <DialogTitle>{t('integrationsCatalog.uninstall.title', { name: confirm.entry.name })}</DialogTitle>
-                  <DialogDescription>
-                    {t('integrationsCatalog.uninstall.description', { name: confirm.entry.name })}
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <Button variant="ghost" size="sm" onClick={() => setConfirm(null)}>
-                    {t('integrationsCatalog.plugin.confirm.cancel')}
-                  </Button>
-                  <Button variant="destructive" size="sm" disabled={busyId === confirm.entry.id} onClick={() => void uninstallEntry(confirm.entry)}>
-                    {t('integrationsCatalog.uninstall.confirm')}
-                  </Button>
-                </DialogFooter>
-              </>
-            )}
+            <DialogHeader>
+              <DialogTitle>{t('integrationsCatalog.uninstall.title', { name: confirm.entry.name })}</DialogTitle>
+              <DialogDescription>
+                {t('integrationsCatalog.uninstall.description', { name: confirm.entry.name })}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="ghost" size="sm" onClick={() => setConfirm(null)}>
+                {t('settings.common.actions.cancel')}
+              </Button>
+              <Button variant="destructive" size="sm" disabled={busyId === confirm.entry.id} onClick={() => void uninstallEntry(confirm.entry)}>
+                {t('integrationsCatalog.uninstall.confirm')}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       ) : null}

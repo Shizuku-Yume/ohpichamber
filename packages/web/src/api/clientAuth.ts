@@ -9,6 +9,7 @@ import type {
   RelayHostStatus,
 } from '@ohpichamber/ui/lib/api/types';
 import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
+import { throwHostError } from '@ohpichamber/ui/lib/hostProblem';
 import { z } from 'zod';
 
 const jsonOrNull = async <T>(response: Response): Promise<T | null> => {
@@ -19,8 +20,11 @@ const relayHostStatusSchema = z.object({ identityConflict: z.boolean() });
 
 const requestRelayHostStatus = async (path: string, method: 'GET' | 'POST'): Promise<RelayHostStatus> => {
   const response = await runtimeFetch(path, { method, headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    await throwHostError(response);
+  }
   const payload = relayHostStatusSchema.safeParse(await response.json().catch(() => null));
-  if (!response.ok || !payload.success) {
+  if (!payload.success) {
     throw new Error(response.statusText || 'Failed to read relay status');
   }
   return { identityConflict: payload.data.identityConflict };
@@ -36,9 +40,12 @@ export const createWebClientAuthAPI = (): ClientAuthAPI => ({
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
-    const payload = await jsonOrNull<{ clients?: RemoteClientRecord[]; error?: string }>(response);
-    if (!response.ok || !payload) {
-      throw new Error(payload?.error || response.statusText || 'Failed to load remote clients');
+    if (!response.ok) {
+      await throwHostError(response);
+    }
+    const payload = await jsonOrNull<{ clients?: RemoteClientRecord[] }>(response);
+    if (!payload) {
+      throw new Error(response.statusText || 'Failed to load remote clients');
     }
     return Array.isArray(payload.clients) ? payload.clients : [];
   },
@@ -49,9 +56,12 @@ export const createWebClientAuthAPI = (): ClientAuthAPI => ({
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ label: input.label ?? '' }),
     });
-    const payload = await jsonOrNull<RemoteClientCreateResult & { error?: string }>(response);
-    if (!response.ok || !payload?.client || typeof payload.token !== 'string') {
-      throw new Error(payload?.error || response.statusText || 'Failed to create remote client token');
+    if (!response.ok) {
+      await throwHostError(response);
+    }
+    const payload = await jsonOrNull<RemoteClientCreateResult>(response);
+    if (!payload?.client || typeof payload.token !== 'string') {
+      throw new Error(response.statusText || 'Failed to create remote client token');
     }
     return payload;
   },
@@ -68,9 +78,12 @@ export const createWebClientAuthAPI = (): ClientAuthAPI => ({
         ...(typeof input.includeDirect === 'boolean' ? { includeDirect: input.includeDirect } : {}),
       }),
     });
-    const payload = await jsonOrNull<PairingSessionCreateResult & { error?: string }>(response);
-    if (!response.ok || typeof payload?.pairing?.secret !== 'string' || !payload?.server) {
-      throw new Error(payload?.error || response.statusText || 'Failed to create pairing session');
+    if (!response.ok) {
+      await throwHostError(response);
+    }
+    const payload = await jsonOrNull<PairingSessionCreateResult>(response);
+    if (typeof payload?.pairing?.secret !== 'string' || !payload?.server) {
+      throw new Error(response.statusText || 'Failed to create pairing session');
     }
     return payload;
   },
@@ -80,9 +93,12 @@ export const createWebClientAuthAPI = (): ClientAuthAPI => ({
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
-    const payload = await jsonOrNull<{ pending?: PendingPairingRecord[]; error?: string }>(response);
-    if (!response.ok || !payload) {
-      throw new Error(payload?.error || response.statusText || 'Failed to load pending pairings');
+    if (!response.ok) {
+      await throwHostError(response);
+    }
+    const payload = await jsonOrNull<{ pending?: PendingPairingRecord[] }>(response);
+    if (!payload) {
+      throw new Error(response.statusText || 'Failed to load pending pairings');
     }
     return Array.isArray(payload.pending) ? payload.pending : [];
   },
@@ -92,9 +108,12 @@ export const createWebClientAuthAPI = (): ClientAuthAPI => ({
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
-    const payload = await jsonOrNull<{ local?: string | null; lan?: string | null; relayAvailable?: boolean; error?: string }>(response);
-    if (!response.ok || !payload) {
-      throw new Error(payload?.error || response.statusText || 'Failed to load pairing transports');
+    if (!response.ok) {
+      await throwHostError(response);
+    }
+    const payload = await jsonOrNull<{ local?: string | null; lan?: string | null; relayAvailable?: boolean }>(response);
+    if (!payload) {
+      throw new Error(response.statusText || 'Failed to load pairing transports');
     }
     return { local: payload.local ?? null, lan: payload.lan ?? null, relayAvailable: payload.relayAvailable === true };
   },
@@ -104,9 +123,12 @@ export const createWebClientAuthAPI = (): ClientAuthAPI => ({
       method: 'DELETE',
       headers: { Accept: 'application/json' },
     });
-    const payload = await jsonOrNull<{ cancelled?: boolean; error?: string }>(response);
-    if (!response.ok || !payload) {
-      throw new Error(payload?.error || response.statusText || 'Failed to cancel pairing');
+    if (!response.ok) {
+      await throwHostError(response);
+    }
+    const payload = await jsonOrNull<{ cancelled?: boolean }>(response);
+    if (!payload) {
+      throw new Error(response.statusText || 'Failed to cancel pairing');
     }
     return { cancelled: payload.cancelled === true };
   },
@@ -116,9 +138,12 @@ export const createWebClientAuthAPI = (): ClientAuthAPI => ({
       method: 'DELETE',
       headers: { Accept: 'application/json' },
     });
-    const payload = await jsonOrNull<RemoteClientRevokeResult & { error?: string }>(response);
-    if (!response.ok || !payload) {
-      throw new Error(payload?.error || response.statusText || 'Failed to revoke remote client');
+    if (!response.ok) {
+      await throwHostError(response);
+    }
+    const payload = await jsonOrNull<RemoteClientRevokeResult>(response);
+    if (!payload) {
+      throw new Error(response.statusText || 'Failed to revoke remote client');
     }
     return payload;
   },
@@ -128,9 +153,12 @@ export const createWebClientAuthAPI = (): ClientAuthAPI => ({
       method: 'DELETE',
       headers: { Accept: 'application/json' },
     });
-    const payload = await jsonOrNull<RemoteClientPurgeRevokedResult & { error?: string }>(response);
-    if (!response.ok || !payload) {
-      throw new Error(payload?.error || response.statusText || 'Failed to clear revoked clients');
+    if (!response.ok) {
+      await throwHostError(response);
+    }
+    const payload = await jsonOrNull<RemoteClientPurgeRevokedResult>(response);
+    if (!payload) {
+      throw new Error(response.statusText || 'Failed to clear revoked clients');
     }
     return payload;
   },

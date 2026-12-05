@@ -6,6 +6,7 @@ import type nodeCrypto from 'node:crypto';
 import { z } from 'zod';
 import { EntityIdSchema, HistoryPageSchema, SessionSnapshotSchema, type HistoryPage, type Message, type SessionSnapshot } from '@ohpichamber/agent-contract';
 import type { Application } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 import { isRecord, isString } from '../shared/object-guards.js';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -358,14 +359,14 @@ export const registerMarkdownImageGrantRoutes = (app: Application, dependencies:
     const sessionId = isString(req.params.sessionId) ? req.params.sessionId.trim() : '';
     const parsedBody = grantRequestBodySchema.safeParse(req.body);
     if (!EntityIdSchema.safeParse(sessionId).success || !parsedBody.success) {
-      return res.status(400).json({ error: 'sessionId, messageId, and 1-12 sources are required' });
+      return problem(res, 400, 'INVALID_REQUEST', 'sessionId, messageId, and 1-12 sources are required');
     }
     const { messageId, sources } = parsedBody.data;
     try {
       const scope = await resolveSessionScope(sessionId);
-      if (!scope?.cwd || !scope?.workspaceId) return res.status(403).json({ error: 'Session scope unavailable' });
+      if (!scope?.cwd || !scope?.workspaceId) return problem(res, 403, 'FORBIDDEN', 'Session scope unavailable');
       const message = await fetchMessage({ sessionId, messageId, sessionService });
-      if (!message) return res.status(404).json({ error: 'Assistant message not found' });
+      if (!message) return problem(res, 404, 'NOT_FOUND', 'Assistant message not found');
       const referenced = markdownImageSources(message);
       const results: ImageGrantPrepareResult[] = [];
       for (const [sourceIndex, source] of sources.entries()) {
@@ -388,7 +389,7 @@ export const registerMarkdownImageGrantRoutes = (app: Application, dependencies:
       }
       return res.json({ results });
     } catch {
-      return res.status(503).json({ error: 'Failed to prepare session images' });
+      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Failed to prepare session images', { title: 'Host operation failed' });
     }
   });
   app.get(`${route}/:grantId/raw`, async (req, res) => {
@@ -396,19 +397,19 @@ export const registerMarkdownImageGrantRoutes = (app: Application, dependencies:
     const grant = grants.get(grantId);
     if (!grant || grant.expiresAt <= now() || grant.sessionId !== req.params.sessionId) {
       if (grant && grant.expiresAt <= now()) grants.delete(grantId);
-      return res.status(404).json({ error: 'Image grant unavailable' });
+      return problem(res, 404, 'NOT_FOUND', 'Image grant unavailable');
     }
     try {
       const scope = await resolveSessionScope(grant.sessionId);
       if (!scope || scope.workspaceId !== grant.workspaceId || scope.rootSessionId !== grant.rootSessionId || scope.cwd !== grant.cwd) {
-        return res.status(403).json({ error: 'Session scope changed' });
+        return problem(res, 403, 'FORBIDDEN', 'Session scope changed');
       }
       const inspected = await inspectImage({ source: grant.source, directory: scope.cwd, approvedTempRoot, fsPromises, path });
-      if (inspected.status !== 'ready' || inspected.path !== grant.path) return res.status(404).json({ error: 'Image unavailable' });
+      if (inspected.status !== 'ready' || inspected.path !== grant.path) return problem(res, 404, 'NOT_FOUND', 'Image unavailable');
       const handle = await fsPromises.open(grant.path, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
       try {
         const stats = await handle.stat();
-        if (!stats.isFile() || stats.size > MAX_IMAGE_BYTES) return res.status(404).json({ error: 'Image unavailable' });
+        if (!stats.isFile() || stats.size > MAX_IMAGE_BYTES) return problem(res, 404, 'NOT_FOUND', 'Image unavailable');
         const buffer = Buffer.alloc(stats.size + 1);
         let length = 0;
         while (length < buffer.length) {
@@ -417,12 +418,12 @@ export const registerMarkdownImageGrantRoutes = (app: Application, dependencies:
           length += read.bytesRead;
         }
         const bytes = buffer.subarray(0, length);
-        if (length > stats.size || !hasImageSignature(bytes)) return res.status(404).json({ error: 'Image unavailable' });
+        if (length > stats.size || !hasImageSignature(bytes)) return problem(res, 404, 'NOT_FOUND', 'Image unavailable');
         const header = bytes.subarray(0, 12).toString('ascii');
         const mime = bytes[0] === 0x89 ? 'image/png' : bytes[0] === 0xff ? 'image/jpeg' : header.startsWith('GIF') ? 'image/gif' : 'image/webp';
         res.set({ 'Content-Type': mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
         return res.send(bytes);
       } finally { await handle.close(); }
-    } catch { return res.status(503).json({ error: 'Image unavailable' }); }
+    } catch { return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Image unavailable', { title: 'Host operation failed' }); }
   });
 };

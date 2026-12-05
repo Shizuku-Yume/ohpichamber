@@ -6,6 +6,17 @@ import { isString } from '../shared/object-guards.js';
 import { createUiAuth } from '../ui-auth/ui-auth.js';
 import { createBootstrapRuntime } from './bootstrap-runtime.js';
 import { registerAuthAndAccessRoutes, registerCommonRequestMiddleware, registerServerStatusRoutes } from './core-routes.js';
+
+const expectProblem = (response, status, code, detail) => {
+  expect(response.status).toBe(status);
+  expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+  expect(response.body.type).toBe(`urn:ohpichamber:problem:${code}`);
+  expect(response.body.code).toBe(code);
+  expect(response.body.status).toBe(status);
+  expect(response.body.detail).toBe(detail);
+  expect(response.body.error).toBeUndefined();
+};
+
 const disposers = [];
 
 describe('core-routes', () => {
@@ -632,7 +643,7 @@ describe('core-routes', () => {
     await request(app)
       .post('/api/client-auth/pairing/redeem')
       .send({ pairingId: 'pair_2', secret: 'wrong' })
-      .expect(400, { error: 'Invalid or expired pairing session' });
+      .expect(400).then((problemResponse) => expectProblem(problemResponse, 400, 'INVALID_REQUEST', 'Invalid or expired pairing session'));
   });
 
   it('removes the push registrations of the device record a pairing replaces before answering', async () => {
@@ -668,14 +679,15 @@ describe('core-routes', () => {
         .post('/api/client-auth/pairing/redeem')
         .set('X-Forwarded-For', `203.0.113.${index}`)
         .send({ pairingId: 'pair_rate', secret: `wrong-${index}` })
-        .expect(400, { error: 'Invalid or expired pairing session' });
+        .expect(400).then((problemResponse) => expectProblem(problemResponse, 400, 'INVALID_REQUEST', 'Invalid or expired pairing session'));
     }
 
     const locked = await request(app)
       .post('/api/client-auth/pairing/redeem')
       .set('X-Forwarded-For', '203.0.113.10')
       .send({ pairingId: 'pair_rate', secret: 'wrong-locked' })
-      .expect(429, { error: 'Invalid or expired pairing session' });
+      .expect(429);
+    expectProblem(locked, 429, 'OPERATION_FAILED', 'Invalid or expired pairing session');
     expect(locked.headers['retry-after']).toBe('300');
     expect(dependencies.clientPairingRuntime.redeemPairingSession).toHaveBeenCalledTimes(10);
 
@@ -684,7 +696,7 @@ describe('core-routes', () => {
       .post('/api/client-auth/pairing/redeem')
       .set('X-Forwarded-For', '203.0.113.10')
       .send({ pairingId: 'pair_rate', secret: 'wrong-after-reset' })
-      .expect(400, { error: 'Invalid or expired pairing session' });
+      .expect(400).then((problemResponse) => expectProblem(problemResponse, 400, 'INVALID_REQUEST', 'Invalid or expired pairing session'));
     expect(dependencies.clientPairingRuntime.redeemPairingSession).toHaveBeenCalledTimes(11);
   });
 
@@ -844,7 +856,7 @@ describe('core-routes', () => {
       // network caller gains nothing from the missing controller either.
       const { app, dependencies } = createDevShutdownApp();
 
-      await postDevShutdown(app, '203.0.113.10').expect(403, { error: 'Shutdown requires authentication' });
+      await postDevShutdown(app, '203.0.113.10').expect(403).then((problemResponse) => expectProblem(problemResponse, 403, 'FORBIDDEN', 'Shutdown requires authentication'));
 
       expect(dependencies.gracefulShutdown).not.toHaveBeenCalled();
       expect(dependencies.process.kill).not.toHaveBeenCalled();
@@ -857,7 +869,7 @@ describe('core-routes', () => {
       // one-shot kill primitive must stay closed rather than guess.
       const { app, dependencies } = createDevShutdownApp();
 
-      await postDevShutdown(app).expect(403, { error: 'Shutdown requires authentication' });
+      await postDevShutdown(app).expect(403).then((problemResponse) => expectProblem(problemResponse, 403, 'FORBIDDEN', 'Shutdown requires authentication'));
 
       expect(dependencies.gracefulShutdown).not.toHaveBeenCalled();
       expect(dependencies.process.kill).not.toHaveBeenCalled();
@@ -884,7 +896,7 @@ describe('core-routes', () => {
       const { app, dependencies } = createDevShutdownApp();
       dependencies.process.env.OHPICHAMBER_DEV_SHUTDOWN = '';
 
-      await postDevShutdown(app).expect(403, { ok: false, error: 'Dev shutdown is disabled' });
+      await postDevShutdown(app).expect(403).then((problemResponse) => expectProblem(problemResponse, 403, 'FORBIDDEN', 'Dev shutdown is disabled'));
 
       expect(dependencies.gracefulShutdown).not.toHaveBeenCalled();
     });
@@ -1088,8 +1100,7 @@ describe('client auth routes', () => {
     expect(listed.body.clients).toEqual([other.body.client]);
 
     const denied = await request(app).delete(`/api/client-auth/clients/${current.body.client.id}`);
-    expect(denied.status).toBe(403);
-    expect(denied.body.revoked).toBe(false);
+    expectProblem(denied, 403, 'FORBIDDEN', 'Client tokens can only revoke themselves');
 
     const deniedPurge = await request(app).delete('/api/client-auth/clients');
     expect(deniedPurge.status).toBe(403);
@@ -1153,7 +1164,7 @@ describe('client auth routes', () => {
       .post('/api/client-auth/clients')
       .send({ label: 'Another phone' });
     expect(denied.status).toBe(403);
-    expect(denied.body.error).toBe('Client tokens cannot create remote clients');
+    expectProblem(denied, 403, 'FORBIDDEN', 'Client tokens cannot create remote clients');
 
     authContext = { type: 'client', clientId: desktop.body.client.id, client: desktop.body.client };
     const created = await request(app)

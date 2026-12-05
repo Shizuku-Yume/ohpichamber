@@ -41,7 +41,7 @@ type LinearJson = {
   authorizationUrl?: string;
   expiresIn?: number;
   removed?: boolean;
-  error?: string;
+  detail?: string;
   issues?: LinearIssueSummary[];
   cursor?: string | null;
   hasMore?: boolean;
@@ -64,8 +64,8 @@ async function readLinearJson(response: Response): Promise<LinearJson | null> {
 }
 
 function readErrorMessage(payload: LinearJson | null, fallback: string): string {
-  const error = payload?.error?.trim();
-  return error || fallback;
+  const detail = payload?.detail?.trim();
+  return detail || fallback;
 }
 
 function readFiniteNumber(value: number | null | undefined): number | null {

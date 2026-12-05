@@ -4,6 +4,7 @@ import express from 'express';
 import { z } from 'zod';
 
 import type { Application, QueryValue, Response } from '../shared/http-contracts.js';
+import { problem } from '../shared/http-problem.js';
 import { isRecord } from '../shared/object-guards.js';
 import { toPublicGuest, type InstalledGuest } from './catalog.js';
 import { resolveGuestFolders } from './files.js';
@@ -53,7 +54,7 @@ export const registerGuestAvailabilityRoutes = (app: Application, { persistPath,
   const answerGuest = async (res: Response, id: string) => {
     const next = await loadGuest(id);
     if (!next) {
-      return res.status(404).json({ error: 'not-found' });
+      return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
     }
     return res.json({ guest: toPublicGuest(next) });
   };
@@ -62,11 +63,11 @@ export const registerGuestAvailabilityRoutes = (app: Application, { persistPath,
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const parsed = enabledBodySchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The extension enabled request is invalid.', { details: { reason: 'invalid-request' } });
       }
       await setGuestEnabled(guest.id, persistPath, parsed.data.enabled);
       if (parsed.data.enabled) {
@@ -77,7 +78,7 @@ export const registerGuestAvailabilityRoutes = (app: Application, { persistPath,
       return await answerGuest(res, guest.id);
     } catch (error) {
       console.error('Failed to update guest enabled state:', error);
-      return res.status(500).json({ error: 'Failed to update guest enabled state' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to update guest enabled state', { title: 'Host operation failed' });
     }
   });
 
@@ -85,18 +86,18 @@ export const registerGuestAvailabilityRoutes = (app: Application, { persistPath,
     try {
       const guest = await loadGuest(req.params.id);
       if (!guest) {
-        return res.status(404).json({ error: 'not-found' });
+        return problem(res, 404, 'NOT_FOUND', 'The extension is not installed.', { details: { reason: 'not-found' } });
       }
       const folders = readGuestFolders(isRecord(req.body) ? req.body.folders : undefined);
       if (!folders) {
-        return res.status(400).json({ error: 'invalid-request' });
+        return problem(res, 400, 'INVALID_REQUEST', 'The extension folders request is invalid.', { details: { reason: 'invalid-request' } });
       }
       await setGuestFolders(guest.id, persistPath, folders);
       announce();
       return await answerGuest(res, guest.id);
     } catch (error) {
       console.error('Failed to update guest folders:', error);
-      return res.status(500).json({ error: 'Failed to update guest folders' });
+      return problem(res, 500, 'OPERATION_FAILED', 'Failed to update guest folders', { title: 'Host operation failed' });
     }
   });
 };

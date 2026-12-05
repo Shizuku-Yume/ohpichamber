@@ -1,6 +1,7 @@
 import { getRuntimeExtraHeadersSync, refreshLocalRuntimeUrlAuthToken, refreshRuntimeUrlAuthToken, setRuntimeBearerToken, setRuntimeExtraHeaders } from '@ohpichamber/ui/lib/runtime-auth';
 import { installRuntimeFetchBridge } from '@ohpichamber/ui/lib/runtime-fetch';
 import { getRuntimeKey, initializeRuntimeEndpoint, subscribeRuntimeEndpointChanged } from '@ohpichamber/ui/lib/runtime-switch';
+import { invokeDesktop } from '@ohpichamber/ui/lib/desktop';
 import { warmDesktopHostStatuses } from '@ohpichamber/ui/lib/desktopHostStatus';
 import { restoreDesktopRelayRuntime } from '@ohpichamber/ui/lib/desktopRelayRestore';
 import { getInjectedBootOutcome } from '@ohpichamber/ui/lib/desktopBoot';
@@ -18,21 +19,6 @@ const sameOrigin = (left: string, right: string): boolean => {
     return false;
   }
 };
-
-declare global {
-  interface Window {
-    __OHPICHAMBER_API_BASE_URL__?: string;
-    __OHPICHAMBER_CLIENT_TOKEN__?: string;
-    __OHPICHAMBER_RUNTIME_HEADERS__?: Record<string, string>;
-    __OHPICHAMBER_LOCAL_ORIGIN__?: string;
-    __OHPICHAMBER_RELAY_HOST_ID__?: string;
-    __OHPICHAMBER_EXPLICIT_RUNTIME__?: boolean;
-    /** The Electron preload bridge, present only in the desktop renderer. */
-    __OHPICHAMBER_DESKTOP__?: {
-      invoke?: (cmd: string, args?: Record<string, string>) => Promise<void>;
-    };
-  }
-}
 
 type RuntimeBootstrapConfig = {
   apiBaseUrl: string;
@@ -78,9 +64,8 @@ export const createConfiguredWebAPIs = () => {
   // the report is a no-op there.
   const reportWindowRuntimeKey = (runtimeKey: string): void => {
     const key = runtimeKey.trim();
-    const invoke = window.__OHPICHAMBER_DESKTOP__?.invoke;
-    if (!key || !invoke) return;
-    void invoke('desktop_set_window_runtime_key', { runtimeKey: key }).catch(() => {});
+    if (!key) return;
+    void invokeDesktop('desktop_set_window_runtime_key', { runtimeKey: key }).catch(() => {});
   };
   reportWindowRuntimeKey(getRuntimeKey());
   subscribeRuntimeEndpointChanged((detail) => reportWindowRuntimeKey(detail.runtimeKey));

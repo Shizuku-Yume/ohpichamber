@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { registerOpenRouterModelInfoRoute } from '../host/openrouter-model-info.js';
+import { problem } from '../shared/http-problem.js';
 import type { Application } from '../shared/http-contracts.js';
 
 interface OhPiChamberRouteDependencies {
@@ -21,12 +22,12 @@ export const registerOhPiChamberRoutes = (app: Application, dependencies: OhPiCh
     const version = String(req.query.version ?? '');
     const since = req.query.since === undefined ? undefined : String(req.query.since);
     if (!isVersion(version) || (since !== undefined && !isVersion(since))) {
-      return res.status(400).json({ error: 'version and since must be OhPiChamber versions' });
+      return problem(res, 400, 'INVALID_REQUEST', 'version and since must be OhPiChamber versions');
     }
     const { compareVersions } = await import('../version-order.js');
     const releases = await fetchReleaseNotes(version, since, compareVersions);
     if (!releases) {
-      return res.status(503).json({ error: 'Release notes are unavailable' });
+      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Release notes are unavailable');
     }
     res.json({ releases });
   });
@@ -49,7 +50,7 @@ export const registerOhPiChamberRoutes = (app: Application, dependencies: OhPiCh
     } catch (error) {
       console.warn('Failed to fetch models.dev metadata via server:', error);
       const statusCode = MetadataTimeoutSchema.safeParse(error).success ? 504 : 502;
-      res.status(statusCode).json({ error: 'Failed to retrieve model metadata' });
+      problem(res, statusCode, 'OPERATION_FAILED', 'Failed to retrieve model metadata', { title: 'Host operation failed' });
     }
   });
 

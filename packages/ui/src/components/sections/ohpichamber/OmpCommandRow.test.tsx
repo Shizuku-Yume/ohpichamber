@@ -47,7 +47,16 @@ type SerializedState = {
   runtimeVersion: string;
 };
 
-const jsonResponse = (body: SerializedState | { readonly error: string } | { readonly unexpected: true }, status = 200) =>
+const problemResponse = (detail: string, status: number) => Response.json({
+  type: 'urn:ohpichamber:problem:OPERATION_FAILED',
+  title: 'Host operation failed',
+  status,
+  detail,
+  code: 'OPERATION_FAILED',
+  retryable: status >= 500,
+}, { status });
+
+const jsonResponse = (body: SerializedState | { readonly unexpected: true }, status = 200) =>
   Response.json(body, { status });
 
 const settle = async () => {
@@ -93,7 +102,7 @@ describe('OmpCommandRow', () => {
       if (url.includes('/api/ohpichamber/omp-command/state')) {
         return jsonResponse(stateBody);
       }
-      return jsonResponse({ error: 'not found' }, 404);
+      return problemResponse('not found', 404);
     });
   });
 
@@ -159,7 +168,7 @@ describe('OmpCommandRow', () => {
 
   test('a failed install surfaces the server error through the error toast instead of crashing', async () => {
     const serverMessage = 'The OMP runtime copy at /x is missing or incomplete; wait for the app to finish preparing it before installing the omp command.';
-    installResponder = () => jsonResponse({ error: serverMessage }, 503);
+    installResponder = () => problemResponse(serverMessage, 503);
     const errorSpy = spyOn(uiModule.toast, 'error').mockImplementation(() => 'error');
     try {
       await render();

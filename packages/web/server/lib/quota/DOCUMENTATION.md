@@ -107,6 +107,8 @@ Registered in `packages/web/server/lib/quota/providers/index.ts` and dispatchabl
 - `GET /api/quota/:providerId`: dispatches `ext-*` IDs through `readExtensionQuotaProvider` (404 if unknown, 503 if unavailable); for built-in providers, resolves workspace credential selection and calls `fetchQuotaForProvider`. A known provider with no selected credential returns HTTP 200 with `ok: false`, `configured: false`, `usage: null`, and no `error`. A configured provider whose credential resolution or provider request fails returns `configured: true` with a sanitized `error`. Unsupported providers, scope failures, and catalog/service failures return HTTP 503.
 - `POST /api/quota/:providerId/gift-reset/use`: supported only for `zai-coding-plan` (other IDs return 404). Accepts `{ recordId, resetType }` (`FIVE_HOUR` | `WEEK`) with workspace context in body and activates the reset via `useZaiGiftReset`.
 
+Every error response from these routes is `application/problem+json` in the shared Host problem shape (`../shared/http-problem.ts`): `{ type, title, status, detail, code, retryable, details? }` — never a bare `{ error }` body. The `detail` is a fixed sentence written for the user (for example `Quota provider catalog unavailable` or `Invalid gift reset request`); unexpected exception text stays in the server log. An unsupported gift-reset provider answers `404 NOT_FOUND` with the machine code in `details.reason: 'UNSUPPORTED_PROVIDER'`, and a failed activation answers `502 OPERATION_FAILED` with the fixed sentence `Failed to activate gift reset`.
+
 ## Response contract
 Provider modules return standardized results via shared helpers:
 - Required fields: `providerId`, `providerName`, `ok`, `configured`, `usage`, `fetchedAt`.

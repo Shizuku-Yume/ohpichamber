@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { ImageGrantRequestError, type PreparedMarkdownImage } from '../../markdown/markdownImageAssets';
+import { HostRequestError } from '@/lib/hostProblem';
 import { inlineRenderPageImages, prepareRenderPageImages, renderPageImageSources } from './renderPageImages';
 
 const PAGE = [
@@ -79,11 +80,20 @@ describe('inlineRenderPageImages', () => {
 describe('prepareRenderPageImages', () => {
     const sources = Array.from({ length: 19 }, (_, index) => `/tmp/${index}.png`);
     const request = { sources, directory: '/repo', sessionId: 'ses_1', messageId: 'msg_1', callId: 'call_1', signal: new AbortController().signal };
+
+    const grantRefusal = (status: number) => new HostRequestError({
+        type: 'urn:ohpichamber:problem:INVALID_REQUEST',
+        title: 'Host request failed',
+        status,
+        detail: `Unable to prepare images (${status})`,
+        code: 'INVALID_REQUEST',
+        retryable: status >= 500,
+    });
     const serverAnswering = (firstStatus: number) => {
         const calls: Array<{ sources: readonly string[]; callId?: string }> = [];
         const prepare = async (input: { sources: readonly string[]; callId?: string }) => {
             calls.push({ sources: input.sources, callId: input.callId });
-            if (calls.length === 1) throw new ImageGrantRequestError(firstStatus);
+            if (calls.length === 1) throw new ImageGrantRequestError(grantRefusal(firstStatus));
             return new Map<string, PreparedMarkdownImage>(input.sources.map((source) => [source, { status: 'ready', path: source }]));
         };
         return { calls, prepare };

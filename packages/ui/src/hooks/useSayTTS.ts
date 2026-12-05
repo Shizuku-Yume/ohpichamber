@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { throwHostError } from '@/lib/hostProblem';
 import type { ReadingPlayback } from '@/lib/voice/readingAudioFocus';
 
 interface SayTTSStatusCache {
@@ -89,7 +90,7 @@ let sharedAudioContext: AudioContext | null = null;
 
 function getAudioContext(): AudioContext {
   if (!sharedAudioContext) {
-    sharedAudioContext = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    sharedAudioContext = new (window.AudioContext || window.webkitAudioContext)();
   }
   return sharedAudioContext;
 }
@@ -196,8 +197,7 @@ export function useSayTTS(options: UseSayTTSOptions = {}): UseSayTTSReturn {
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
-        throw new Error(errorData.error || `HTTP ${response.status}`);
+        await throwHostError(response);
       }
 
       const audioBlob = await response.blob();

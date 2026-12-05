@@ -30,7 +30,15 @@ describe('Guest canonical generation scope', () => {
     expect(await guestGenerate('guest-a', { prompt: 'Summarize this' }, '/project', { providerID: 'selected-provider', modelID: 'selected-model' })).toEqual({ ok: true, result: { text: 'Summary' } });
   });
   test('grant denial is observable and never becomes successful empty text', async () => {
-    const fetcher = spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ error: 'NOT_GRANTED', message: 'Model grant required' }, { status: 400 }));
+    const fetcher = spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({
+      type: 'urn:ohpichamber:problem:FORBIDDEN',
+      title: 'Host operation failed',
+      status: 400,
+      detail: 'Model grant required',
+      code: 'FORBIDDEN',
+      retryable: false,
+      details: { reason: 'NOT_GRANTED' },
+    }, { status: 400 }));
     restorers.push(() => fetcher.mockRestore());
     expect(await guestGenerate('guest-a', { prompt: 'Summarize this' }, '/project', { providerID: null, modelID: null })).toEqual({ ok: false, code: 'NOT_GRANTED', message: 'Model grant required' });
   });

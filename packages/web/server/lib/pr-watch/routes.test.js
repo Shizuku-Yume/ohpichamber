@@ -26,12 +26,18 @@ describe('registerPrWatchRoutes', () => {
     const app = express();
     const runtime = {
       load: async () => {
-        throw Object.assign(new Error('Failed to load'), { status: 500 });
+        throw Object.assign(new Error('disk exploded at /secret/path'), { status: 500 });
       },
     };
     registerPrWatchRoutes(app, runtime);
 
     const res = await request(app).get('/api/pr-watch').expect(500);
-    expect(res.body).toEqual({ error: 'Failed to load' });
+    expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(res.body.code).toBe('OPERATION_FAILED');
+    expect(res.body.status).toBe(500);
+    expect(res.body.detail).toBe('Failed to load pull request watches');
+    expect(res.body.detail).not.toContain('disk exploded');
+    expect(res.body.title).toBe('Host operation failed');
+    expect(res.body.error).toBeUndefined();
   });
 });

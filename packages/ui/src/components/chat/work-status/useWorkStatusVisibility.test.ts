@@ -1,6 +1,8 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { useUIStore } from '@/stores/useUIStore';
+import { resetUIStore } from '@/stores/test-support/uiStore';
 type PanelState = {
   isOpen: boolean;
   expanded?: boolean;
@@ -12,26 +14,22 @@ type PanelState = {
   };
 };
 
-let panelByDirectory: Record<string, PanelState> = {};
-let panelEnabled = true;
 let effectiveDirectory: string | undefined = '/repo';
 type ZoneSizes = { left?: number; right?: number; bottom?: number };
-let contextZoneSizes: ZoneSizes = {};
 
-mock.module('@/stores/useUIStore', () => ({
-  useUIStore: (selector: (state: unknown) => unknown) =>
-    selector({
-      contextPanelByDirectory: panelByDirectory,
-      contextSurfaceZones: {},
-      contextZoneSizes,
-      contextEditorVisible: true,
-      contextEditorTreeVisible: true,
-      contextEditorTreeWidth: 260,
-      isSidebarOpen: false,
-      workStatusPanelEnabled: panelEnabled,
-    }),
-  normalizeContextPanelDirectoryKey: (value: string) => value,
-}));
+const setVisibilityState = (panelByDirectory: Record<string, PanelState>, extras: { contextZoneSizes?: ZoneSizes; panelEnabled?: boolean } = {}) => {
+  useUIStore.setState({
+    contextPanelByDirectory: panelByDirectory as never,
+    contextSurfaceZones: {},
+    contextZoneSizes: extras.contextZoneSizes ?? {},
+    contextEditorVisible: true,
+    contextEditorTreeVisible: true,
+    contextEditorTreeWidth: 260,
+    isSidebarOpen: false,
+    workStatusPanelEnabled: extras.panelEnabled ?? true,
+  });
+};
+
 mock.module('@/hooks/useEffectiveDirectory', () => ({
   useEffectiveDirectory: () => effectiveDirectory,
 }));
@@ -148,9 +146,7 @@ const renderVisibility = (args: Args, rowWidth: number) => {
 };
 
 beforeEach(() => {
-  contextZoneSizes = {};
-  panelByDirectory = {};
-  panelEnabled = true;
+  resetUIStore();
   effectiveDirectory = '/repo';
   observed = [];
   notify = null;
@@ -244,9 +240,9 @@ describe('useWorkStatusVisibility', () => {
     // Measurement continues so the panel can come back in the same commit that
     // reveals it. Stopping cost a frame: closing the context panel widened the
     // chat, and only then did the panel reappear and narrow it again.
-    panelByDirectory = {
+    setVisibilityState({
       '/repo': { isOpen: true, tabs: [{ id: 'tab-1', mode: 'git' }], activeTabId: 'tab-1' },
-    };
+    });
     const { result, rowNode, teardown } = renderVisibility(
       { isMobile: false },
       REQUIRED,
@@ -259,7 +255,7 @@ describe('useWorkStatusVisibility', () => {
   test('keeps reporting room for the column while the context panel covers it', () => {
     // The right slot keeps the card's column on this, so closing the context
     // panel narrows the slot straight to the card instead of to nothing first.
-    panelByDirectory['/repo'] = { isOpen: true, tabs: [{ id: 'tab-1', mode: 'git' }], activeTabId: 'tab-1' };
+    setVisibilityState({ '/repo': { isOpen: true, tabs: [{ id: 'tab-1', mode: 'git' }], activeTabId: 'tab-1' } });
     const { result, teardown } = renderVisibility({ isMobile: false }, REQUIRED);
     expect(result.fits).toBe(false);
     expect(result.roomy).toBe(true);
@@ -286,9 +282,9 @@ describe('useWorkStatusVisibility', () => {
     // A Chat session carries no repository, so the panel describes no
     // directory. The context panel is still keyed by the directory the app is
     // on, and looking it up under the chat's empty one answered "closed".
-    panelByDirectory = {
+    setVisibilityState({
       '/repo': { isOpen: true, tabs: [{ id: 'tab-1', mode: 'git' }], activeTabId: 'tab-1' },
-    };
+    });
     const { result, teardown } = renderVisibility({ isMobile: false }, REQUIRED);
     expect(result.visible).toBe(false);
     teardown();
@@ -296,7 +292,7 @@ describe('useWorkStatusVisibility', () => {
 
   test('ignores an open context panel that has no resolvable tab', () => {
     // ContextPanel renders nothing in that state, so it displaces nothing.
-    panelByDirectory = { '/repo': { isOpen: true, tabs: [], activeTabId: null } };
+    setVisibilityState({ '/repo': { isOpen: true, tabs: [], activeTabId: null } });
     const { result, teardown } = renderVisibility(
       { isMobile: false },
       REQUIRED,
@@ -346,7 +342,7 @@ describe('useWorkStatusVisibility', () => {
     // The header offers the panel as an overlay when layout refuses it, so it
     // needs the two answers apart: whether the user wants it, and whether
     // there is room for it.
-    panelEnabled = false;
+    setVisibilityState({}, { panelEnabled: false });
     const { result, teardown } = renderVisibility(
       { isMobile: false },
       REQUIRED * 2,
@@ -368,11 +364,13 @@ describe('useWorkStatusVisibility', () => {
   });
 
   test('shows work status beside an open right context panel when width affords both', () => {
-    panelByDirectory['/repo'] = {
-      isOpen: true,
-      tabs: [{ id: 'tab-1', mode: 'subagents' }],
-      activeTabId: 'tab-1',
-    };
+    setVisibilityState({
+      '/repo': {
+        isOpen: true,
+        tabs: [{ id: 'tab-1', mode: 'subagents' }],
+        activeTabId: 'tab-1',
+      },
+    });
     const { result, teardown } = renderVisibility({ isMobile: false }, REQUIRED + 640);
     expect(result.roomy).toBe(true);
     expect(result.roomyBesidePanel).toBe(true);
@@ -382,12 +380,14 @@ describe('useWorkStatusVisibility', () => {
   });
 
   test('hides work status beside an expanded right context panel even on wide screens', () => {
-    panelByDirectory['/repo'] = {
-      isOpen: true,
-      expanded: true,
-      tabs: [{ id: 'tab-1', mode: 'subagents' }],
-      activeTabId: 'tab-1',
-    };
+    setVisibilityState({
+      '/repo': {
+        isOpen: true,
+        expanded: true,
+        tabs: [{ id: 'tab-1', mode: 'subagents' }],
+        activeTabId: 'tab-1',
+      },
+    });
     const { result, teardown } = renderVisibility({ isMobile: false }, REQUIRED + 640);
     expect(result.roomy).toBe(true);
     expect(result.roomyBesidePanel).toBe(false);
@@ -397,12 +397,13 @@ describe('useWorkStatusVisibility', () => {
   });
 
   test('respects custom right zone width when deciding besidePanel fit', () => {
-    contextZoneSizes = { right: 420 };
-    panelByDirectory['/repo'] = {
-      isOpen: true,
-      tabs: [{ id: 'tab-1', mode: 'git' }],
-      activeTabId: 'tab-1',
-    };
+    setVisibilityState({
+      '/repo': {
+        isOpen: true,
+        tabs: [{ id: 'tab-1', mode: 'git' }],
+        activeTabId: 'tab-1',
+      },
+    }, { contextZoneSizes: { right: 420 } });
     const fitsSmaller = renderVisibility({ isMobile: false }, REQUIRED + 420);
     expect(fitsSmaller.result.roomyBesidePanel).toBe(true);
     expect(fitsSmaller.result.visible).toBe(true);

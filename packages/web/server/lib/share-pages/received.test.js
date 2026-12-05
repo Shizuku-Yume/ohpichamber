@@ -170,7 +170,7 @@ describe('received page routes', () => {
     expect(sealedAnswer).toMatchObject({ v: 1, data: { schema: 'b' }, summary: 'Schema B' });
 
     const again = await request(app).post(`${BASE}/${id}/answer`).send({ data: 1, summary: 'Twice' }).expect(409);
-    expect(again.body.error).toMatch(/already sent/);
+    expect(again.body.detail).toMatch(/already sent/);
     expect(author.relay.calls.filter(([name]) => name === 'answer')).toHaveLength(1);
 
     // On disk, owner-only; the PIN is not kept, the link key is.
@@ -203,7 +203,7 @@ describe('received page routes', () => {
     await request(app).post(`${BASE}/${id}/answer`).send({ data: 1, summary: 'x' }).expect(409);
 
     const foreign = await request(app).post(BASE).send({ url: author.link.replace(PUBLIC_SHARE_ORIGIN, 'https://evil.test') }).expect(400);
-    expect(foreign.body.code).toBe('link_not_allowed');
+    expect(foreign.body.details).toEqual({ reason: 'link_not_allowed' });
     await request(app).get(`${BASE}/rp_${'0'.repeat(32)}`).expect(404);
   });
 
@@ -233,7 +233,7 @@ describe('received page routes', () => {
     const id = (await request(app).post(BASE).send({ url: author.link }).expect(200)).body.receivedId;
     await request(app).post(`${BASE}/${id}/status`).expect(200);
     author.relay.status = async () => { throw new Error('The relay answered 503'); };
-    expect((await request(app).post(`${BASE}/${id}/status`).expect(502)).body.error).toMatch(/503/);
+    expect((await request(app).post(`${BASE}/${id}/status`).expect(502)).body.detail).toMatch(/503/);
     expect((await request(app).get(`${BASE}/${id}`).expect(200)).body).toMatchObject({ status: 'open', kind: 'questionnaire' });
   });
 });

@@ -7,6 +7,7 @@ import {
   type HostRequestErrorCode,
 } from 'ohpichamber-sdk';
 
+import { readHostProblem } from '@/lib/hostProblem';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
 import type { GuestRequestProxyResult } from './oauth';
@@ -14,11 +15,6 @@ import type { GuestRequestProxyResult } from './oauth';
 const requestResultSchema = z.object({
   status: z.number().int().min(100).max(599),
   body: z.string(),
-});
-
-const requestFailureSchema = z.object({
-  error: z.string().min(1),
-  message: z.string().min(1).optional(),
 });
 
 const serviceStatusSchema = z.object({
@@ -33,18 +29,15 @@ const requestFailed = (
 const parseGuestServiceProxyResponse = async (
   response: Response,
 ): Promise<GuestRequestProxyResult> => {
-  const body = await response.json().catch(() => null);
   if (!response.ok) {
-    const parsed = requestFailureSchema.safeParse(body);
-    if (!parsed.success) {
+    const problem = await readHostProblem(response);
+    if (!problem) {
       return requestFailed('HOST_REJECTED', 'Request failed.');
     }
-    return requestFailed(
-      resolveHostRequestErrorCode(parsed.data.error),
-      parsed.data.message ?? parsed.data.error,
-    );
+    const reason = typeof problem.details?.reason === 'string' ? problem.details.reason : undefined;
+    return requestFailed(resolveHostRequestErrorCode(reason), problem.detail);
   }
-  const parsed = requestResultSchema.safeParse(body);
+  const parsed = requestResultSchema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) {
     return requestFailed('HOST_REJECTED', 'Request failed.');
   }

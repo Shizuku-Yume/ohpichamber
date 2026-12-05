@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { runtimeFetch } from '@/lib/runtime-fetch';
+import { readHostError } from '@/lib/hostProblem';
 import { useRuntimeObjectUrl, type RuntimeObjectUrl } from '@/lib/runtimeObjectUrl';
 
 const CUSTOM_PROVIDER_LOGO_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'] as const;
@@ -46,12 +47,6 @@ const readAsDataUrl = (file: File, mime: string): Promise<string> => new Promise
   reader.readAsDataURL(file);
 });
 
-const errorOf = async (response: Response): Promise<Error> => {
-  const payload: unknown = await response.json().catch(() => null);
-  const message = z.object({ error: z.string() }).safeParse(payload).data?.error;
-  return new Error(message ?? `HTTP ${response.status}`);
-};
-
 export const uploadProviderLogo = async (providerId: string, file: File): Promise<CustomProviderLogo> => {
   const mime = logoMimeOf(file);
   if (!mime) throw new Error('Logo must be PNG, JPEG, WebP or SVG');
@@ -60,14 +55,14 @@ export const uploadProviderLogo = async (providerId: string, file: File): Promis
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ dataUrl: await readAsDataUrl(file, mime) }),
   });
-  if (!response.ok) throw await errorOf(response);
+  if (!response.ok) throw await readHostError(response);
   const parsed = z.object({ logo: customProviderLogoSchema }).safeParse(await response.json().catch(() => null));
   if (!parsed.success) throw new Error('Unexpected response');
   return parsed.data.logo;
 };
 export const removeProviderLogo = async (providerId: string): Promise<void> => {
   const response = await runtimeFetch(logoPath(providerId), { method: 'DELETE', headers: { Accept: 'application/json' } });
-  if (!response.ok) throw await errorOf(response);
+  if (!response.ok) throw await readHostError(response);
 };
 
 /**

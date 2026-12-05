@@ -68,6 +68,7 @@ spyOn(i18nModule, 'useI18n').mockImplementation((() => ({ t: (key: string) => ke
 
 const { useConfigStore } = await import('@/stores/useConfigStore');
 const { useUIStore } = await import('@/stores/useUIStore');
+const { resetUIStore } = await import('@/stores/test-support/uiStore');
 const { useInputStore } = await import('@/sync/input-store');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
 const { useSelectionStore } = await import('@/sync/selection-store');
@@ -159,6 +160,8 @@ beforeEach(() => {
   sends.length = 0;
   savedSelections.length = 0;
   createdSessions.length = 0;
+  resetUIStore();
+  useUIStore.setState({ setSessionSwitcherOpen: () => undefined });
 });
 
 afterEach(() => {

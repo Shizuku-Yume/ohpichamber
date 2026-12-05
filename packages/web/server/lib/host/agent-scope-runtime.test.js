@@ -9,7 +9,7 @@ import { createHostSessionState } from './session-state.js';
 import { createHostAgentScopeRuntime, probeRepositoryPrimaryRoot, resolveDefaultAgentDirectory } from './agent-scope-runtime.js';
 import { createSettingsNormalizationRuntime } from '../settings/settings-normalization-runtime.js';
 import { createProjectDirectoryRuntime } from '../projects/project-directory-runtime.js';
-import { getWorktrees } from '../git/service.js';
+import { getWorktrees } from '../git/worktree-observation.js';
 import { registerCanonicalHostRoutes } from './canonical-routes.js';
 import { registerWalkthroughRoutes } from '../walkthrough/routes.js';
 import { SessionReferences } from '../../../../agent-service/src/sessions/references.ts';
@@ -21,7 +21,7 @@ const normalization = createSettingsNormalizationRuntime({
     of: (value) => {
       try { return fs.realpathSync(value); } catch { return value; }
     },
-    refresh: async () => {},
+    refresh: async () => { },
   },
 });
 const fixture = async ({ managedChats = false } = {}) => {

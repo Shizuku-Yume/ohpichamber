@@ -19,6 +19,8 @@ bun run type-check
 bun run lint
 ```
 
+After a merge or pull, run `bun install` before any check: its postinstall rebuilds the `dist/` of `packages/agent-contract`, `packages/agent-service` and `packages/sdk`, which every other package imports.
+
 Real-provider checks configure the provider through the app inside the isolated run, or use a read-only copy of `~/.omp/agent/models.yml` and `~/.omp/agent/agent.db` in `<isolated-HOME>/.omp/agent/`; never modify `~/.omp/agent`.
 
 Data isolation: `~/.config/ohpichamber` (web/CLI host data) and `~/.config/OhPiChamber` (Electron userData) are the maintainer's real product data directories and must NEVER be touched by dev or test runs. Every real-path, dev or test run sets `HOME`, `OPENCHAMBER_DATA_DIR`, and `OPENCHAMBER_DESKTOP_USER_DATA_DIR` to a throwaway directory under `/tmp` or the task's evidence directory; never run the Host on the default data directory.

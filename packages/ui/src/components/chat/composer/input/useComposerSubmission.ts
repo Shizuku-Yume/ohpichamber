@@ -59,8 +59,6 @@ import { getRuntimeKey } from '@/lib/runtime-switch';
 import { useBtwStore } from '@/stores/useBtwStore';
 import { toast } from '@/components/ui';
 import { withComposerReferences, composerReferenceKey, toContextReference } from '../../composer/composerReferences';
-import { runGuestCommand } from '@/lib/guests/run-command';
-import { routeGuestSlashCommand } from '../../composer/submit/guestCommands';
 import { useAuthSessionStore } from '@/lib/runtime-auth-expiry';
 import { filterMissingInlineAttachments } from '../../composer/attachments/inlineMentionAttachments';
 import { buildOutgoingMessage, expandCommentSnippets } from '../../composer/submit/buildOutgoingMessage';
@@ -88,7 +86,7 @@ type Dependencies = {
     sessionLifecycle: Pick<ReturnType<typeof useComposerSessionLifecycle>, 'sessionPhase' | 'autoReviewRunning'>;
     queueState: Pick<ReturnType<typeof useComposerQueueState>, 'messageQueueTarget'>;
     selection: Pick<ReturnType<typeof useComposerSelection>, 'currentProviderId' | 'currentModelId' | 'currentAgentName' | 'currentVariant' | 'mailboxTarget' | 'configuredReasoningEffort' | 'persistedThinkingLevel' | 'reasoningEffortForModel'>;
-    language: Pick<ReturnType<typeof useComposerLanguage>, 'readSessionMentionsBeforeSend' | 'guestCommands' | 'availableSkills' | 'linkedReferences' | 'referenceLinksIn' | 'sessionMentionsIn' | 'loadCommands'>;
+    language: Pick<ReturnType<typeof useComposerLanguage>, 'readSessionMentionsBeforeSend' | 'availableSkills' | 'linkedReferences' | 'referenceLinksIn' | 'sessionMentionsIn' | 'loadCommands'>;
     preferences: Pick<ReturnType<typeof useComposerPreferences>, 'isMobile'>;
     expansion: Pick<ReturnType<typeof useComposerExpansion>, 'setExpandedInput'>;
     runtime: Pick<ReturnType<typeof useComposerRuntime>, 'runtimeFiles'>;
@@ -130,7 +128,7 @@ export function useComposerSubmission({
         currentProviderId, currentModelId, currentVariant,
         mailboxTarget, configuredReasoningEffort, persistedThinkingLevel, reasoningEffortForModel } = selection;
     const {
-        readSessionMentionsBeforeSend, guestCommands, linkedReferences, referenceLinksIn,
+        readSessionMentionsBeforeSend, linkedReferences, referenceLinksIn,
         sessionMentionsIn, loadCommands } = language;
     const { isMobile } = preferences;
     const { setExpandedInput } = expansion;
@@ -240,35 +238,6 @@ export function useComposerSubmission({
             if (!inputSnapshot.message) return;
             restoreDraft(chatDraftIdentity, inputSnapshot.message, confirmedMentionsSnapshot);
         };
-
-        // An extension command never reaches the model: the extension turns
-        // `/name args` into a chip, which lands through the same pending slot
-        // a guest panel's `attach` uses. Nothing else in the composer moves.
-        const guestRoute = !isBtwActive && inputSnapshot.hasContent
-            ? routeGuestSlashCommand(inputSnapshot.message, inputMode, guestCommands)
-            : null;
-        if (guestRoute) {
-            setMessage('');
-            confirmedMentionsRef.current.clear();
-            persistDraftImmediately(chatDraftIdentity, '');
-            messageHistory.reset();
-            const outcome = await runGuestCommand(guestRoute);
-            if (outcome.ok) {
-                if (outcome.item) {
-                    useInputStore.getState().setPendingGuestIssue(outcome.item);
-                } else {
-                    // Nothing matched: give the command back so the user can fix the argument.
-                    restoreComposerText();
-                    toast.info(t('chat.chatInput.toast.guestCommandNothing', { name: guestRoute.entry.guestName }));
-                }
-                return;
-            }
-            restoreComposerText();
-            toast.error(outcome.reason === 'error'
-                ? t('chat.chatInput.toast.guestCommandFailed', { command: guestRoute.entry.command.name, reason: outcome.message })
-                : t('chat.chatInput.toast.guestCommandUnavailable', { name: guestRoute.entry.guestName }));
-            return;
-        }
 
         const providerIdToSend = currentProviderId;
         const modelIdToSend = currentModelId;

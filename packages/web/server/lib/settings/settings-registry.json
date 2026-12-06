@@ -442,12 +442,6 @@
         "kind": "boolean"
       }
     },
-    "browserProvider": {
-      "scope": "instance",
-      "validate": {
-        "kind": "nonEmptyTrimmedString"
-      }
-    },
     "agentNotifyToolEnabled": {
       "scope": "instance",
       "validate": {

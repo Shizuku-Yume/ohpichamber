@@ -10,10 +10,9 @@ import { getContextFileSizeLimitMessage } from '@/lib/contextFileOpenGuard';
 import { type FileNode } from './fileViewTypes';
 import { getAncestorPaths } from './fileViewPaths';
 import { isDirectoryReadError } from './fileViewEntries';
-import { isMarkdownFile, opensInFileCanvas, isJsonFile, isHtmlFile } from './fileViewKinds';
+import { isMarkdownFile, isJsonFile, isHtmlFile } from './fileViewKinds';
 import { type useFileDirectory } from './useFileDirectory';
 import { type useFileSaving, type useFileDraft } from './useFileSaving';
-import { type useFileCanvasState } from './useFileCanvas';
 import { type useFileCloseState } from './useFileClosing';
 import { type useFileDiagram, type useFileViewModes } from './useFilePreviewModes';
 import { type useFileDocument } from './useFileDocument';
@@ -24,8 +23,7 @@ import { type useFileTabs } from './useFileTabs';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useI18n } from '@/lib/i18n';
 
-export function useFileOpening({ canvasState, closeState, diagram, draft, fileDirectory, fileDocument, fileSaving, layout, scope, search, tabs, viewModes, isMobile, runtime, t, visible }: {
-  canvasState: Pick<ReturnType<typeof useFileCanvasState>, 'setCanvasDirty'>;
+export function useFileOpening({ closeState, diagram, draft, fileDirectory, fileDocument, fileSaving, layout, scope, search, tabs, viewModes, isMobile, runtime, t, visible }: {
   closeState: Pick<ReturnType<typeof useFileCloseState>, 'pendingSelectFileRef' | 'setConfirmDiscardOpen' | 'skipDirtyOnceRef'>;
   diagram: Pick<ReturnType<typeof useFileDiagram>, 'diagramSavedXmlRef' | 'diagramXmlRef'>;
   draft: Pick<ReturnType<typeof useFileDraft>, 'setDraftContent'>;
@@ -36,13 +34,12 @@ export function useFileOpening({ canvasState, closeState, diagram, draft, fileDi
   scope: Pick<ReturnType<typeof useFileScope>, 'fileScopeRef' | 'root' | 'treeActive'>;
   search: Pick<ReturnType<typeof useFileSearch>, 'searchQuery' | 'setSearchQuery'>;
   tabs: Pick<ReturnType<typeof useFileTabs>, 'expandPaths' | 'selectedFile' | 'setSelectedPath'>;
-  viewModes: Pick<ReturnType<typeof useFileViewModes>, 'canvasViewModeByPathRef' | 'drawioViewModeByPathRef' | 'htmlViewModeByPathRef' | 'mdViewModeByPathRef' | 'mermaidViewModeByPathRef' | 'setTextViewMode' | 'svgViewModeByPathRef' | 'tableViewModeByPathRef' | 'textViewModeByPathRef'>;
+  viewModes: Pick<ReturnType<typeof useFileViewModes>, 'drawioViewModeByPathRef' | 'htmlViewModeByPathRef' | 'mdViewModeByPathRef' | 'mermaidViewModeByPathRef' | 'setTextViewMode' | 'svgViewModeByPathRef' | 'tableViewModeByPathRef' | 'textViewModeByPathRef'>;
   isMobile: boolean;
   runtime: ReturnType<typeof useRuntimeAPIs>['runtime'];
   t: ReturnType<typeof useI18n>['t'];
   visible: boolean;
 }) {
-  const { setCanvasDirty } = canvasState;
   const { pendingSelectFileRef, setConfirmDiscardOpen, skipDirtyOnceRef } = closeState;
   const { diagramSavedXmlRef, diagramXmlRef } = diagram;
   const { setDraftContent } = draft;
@@ -53,7 +50,7 @@ export function useFileOpening({ canvasState, closeState, diagram, draft, fileDi
   const { fileScopeRef, root, treeActive } = scope;
   const { searchQuery, setSearchQuery } = search;
   const { expandPaths, selectedFile, setSelectedPath } = tabs;
-  const { canvasViewModeByPathRef, drawioViewModeByPathRef, htmlViewModeByPathRef, mdViewModeByPathRef, mermaidViewModeByPathRef, setTextViewMode, svgViewModeByPathRef, tableViewModeByPathRef, textViewModeByPathRef } = viewModes;
+  const { drawioViewModeByPathRef, htmlViewModeByPathRef, mdViewModeByPathRef, mermaidViewModeByPathRef, setTextViewMode, svgViewModeByPathRef, tableViewModeByPathRef, textViewModeByPathRef } = viewModes;
 
   const loadSelectedFile = React.useCallback(async (node: FileNode) => {
     const loadId = activeFileLoadIdRef.current + 1;
@@ -154,8 +151,7 @@ export function useFileOpening({ canvasState, closeState, diagram, draft, fileDi
         const editorContent = applyLoadedTextContent(content);
         const hasOwnPreviewMode = isMarkdownFile(node.path) || isHtmlFile(node.path)
           || isJsonFile(node.path) || isDrawioFile(node.path) || isSvgFile(node.path)
-          || isMermaidFile(node.path) || isDelimitedTableFile(node.path)
-          || opensInFileCanvas(node.path);
+          || isMermaidFile(node.path) || isDelimitedTableFile(node.path);
         setTextViewMode(hasOwnPreviewMode ? 'edit' : initialFileTextMode(editorContent, textViewModeByPathRef.current[node.path]));
         setLoadedFilePath(node.path);
         void readFileStat(node.path)
@@ -262,13 +258,12 @@ export function useFileOpening({ canvasState, closeState, diagram, draft, fileDi
     setFileContent('');
     diagramXmlRef.current = '';
     diagramSavedXmlRef.current = '';
-    setCanvasDirty(false);
     setDraftContent('');
     setLoadedFilePath(null);
     if (isMobile) {
       setShowMobilePageContent(true);
     }
-  }, [diagramSavedXmlRef, diagramXmlRef, ensurePathVisible, isDirty, isMobile, pendingSelectFileRef, root, setCanvasDirty, setConfirmDiscardOpen, setDesktopImageSrc, setDraftContent, setFileContent, setFileError, setLoadedFilePath, setSelectedPath, setShowMobilePageContent, skipDirtyOnceRef]);
+  }, [diagramSavedXmlRef, diagramXmlRef, ensurePathVisible, isDirty, isMobile, pendingSelectFileRef, root, setConfirmDiscardOpen, setDesktopImageSrc, setDraftContent, setFileContent, setFileError, setLoadedFilePath, setSelectedPath, setShowMobilePageContent, skipDirtyOnceRef]);
 
   React.useEffect(() => {
     if (!selectedFile?.path) {
@@ -287,14 +282,13 @@ export function useFileOpening({ canvasState, closeState, diagram, draft, fileDi
     mermaidViewModeByPathRef.current = rebaseMovedPathKeys(mermaidViewModeByPathRef.current, from, to);
     tableViewModeByPathRef.current = rebaseMovedPathKeys(tableViewModeByPathRef.current, from, to);
     drawioViewModeByPathRef.current = rebaseMovedPathKeys(drawioViewModeByPathRef.current, from, to);
-    canvasViewModeByPathRef.current = rebaseMovedPathKeys(canvasViewModeByPathRef.current, from, to);
     const pending = pendingPathMoveRef.current;
     const heldPath = pending?.to ?? loadedFilePathRef.current;
     const movedPath = heldPath ? rebaseMovedPath(heldPath, from, to) : null;
     if (heldPath && movedPath) {
       setPendingPathMove({ from: pending?.from ?? heldPath, to: movedPath });
     }
-  }), [canvasViewModeByPathRef, drawioViewModeByPathRef, htmlViewModeByPathRef, loadedFilePathRef, mdViewModeByPathRef, mermaidViewModeByPathRef, pendingPathMoveRef, setPendingPathMove, svgViewModeByPathRef, tableViewModeByPathRef, textViewModeByPathRef]);
+  }), [drawioViewModeByPathRef, htmlViewModeByPathRef, loadedFilePathRef, mdViewModeByPathRef, mermaidViewModeByPathRef, pendingPathMoveRef, setPendingPathMove, svgViewModeByPathRef, tableViewModeByPathRef, textViewModeByPathRef]);
 
   React.useEffect(() => {
     const pendingMove = pendingPathMoveRef.current;

@@ -12,7 +12,6 @@ type FooterSheetActionsParams = {
     contextPinPending: boolean | undefined;
     contextPinned: boolean | undefined;
     currentProjectRef: unknown;
-    extraActions: Array<{ id: string; label: string; icon: React.ReactNode; onSelect: () => void }> | undefined;
     handleForkClick: () => void;
     handleForkFromHere: () => void;
     handleSaveAsPlanClick: () => void;
@@ -37,7 +36,6 @@ export const useFooterSheetActions = ({
     contextPinPending,
     contextPinned,
     currentProjectRef,
-    extraActions,
     handleForkClick,
     handleForkFromHere,
     handleSaveAsPlanClick,
@@ -157,11 +155,6 @@ export const useFooterSheetActions = ({
                 onSelect: () => { handleForkClick(); },
             });
         }
-        if (!isMiniChatSurface) {
-            for (const extra of extraActions ?? []) {
-                actions.push({ id: extra.id, label: extra.label, icon: extra.icon, onSelect: extra.onSelect });
-            }
-        }
         return actions;
-    }, [assistantPlanText, canUseProjectPlanActions, contextPinPending, contextPinned, currentProjectRef, extraActions, handleForkClick, handleForkFromHere, handleSaveAsPlanClick, hasCopyableText, isFooterTTSPlaying, isMiniChatSurface, isReviewSessionView, onCopyFooter, onCopyLink, onSelectMessages, onToggleContextPin, playFooterTTS, reviewTransferAction, shareTurnAsImage, showMessageTTSButtons, stopFooterTTS, t]);
+    }, [assistantPlanText, canUseProjectPlanActions, contextPinPending, contextPinned, currentProjectRef, handleForkClick, handleForkFromHere, handleSaveAsPlanClick, hasCopyableText, isFooterTTSPlaying, isMiniChatSurface, isReviewSessionView, onCopyFooter, onCopyLink, onSelectMessages, onToggleContextPin, playFooterTTS, reviewTransferAction, shareTurnAsImage, showMessageTTSButtons, stopFooterTTS, t]);
 };

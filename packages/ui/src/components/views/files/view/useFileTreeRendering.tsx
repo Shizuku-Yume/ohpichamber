@@ -17,10 +17,9 @@ import { type useFileScope } from './useFileScope';
 import { type useFileTabs } from './useFileTabs';
 import { type useFileUploads } from './useFileUploads';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
-import { useGuestActions } from '@/hooks/useGuestSurfaces';
 import { useI18n } from '@/lib/i18n';
 
-export function useFileTreeRendering({ externalActions, fileDirectory, fileOpening, operations, scope, tabs, uploads, alwaysShowActions, files, guestActions, isBrowserClient, isMobile, t }: {
+export function useFileTreeRendering({ externalActions, fileDirectory, fileOpening, operations, scope, tabs, uploads, alwaysShowActions, files, isBrowserClient, isMobile, t }: {
   externalActions: Pick<ReturnType<typeof useFileExternalActions>, 'canReveal' | 'handleRevealPath'>;
   fileDirectory: Pick<ReturnType<typeof useFileDirectory>, 'childrenByDir' | 'loadDirectory' | 'loadErrorsByDir' | 'loadedDirsRef' | 'refreshDirectory'>;
   fileOpening: Pick<ReturnType<typeof useFileOpening>, 'handleSelectFile'>;
@@ -30,7 +29,6 @@ export function useFileTreeRendering({ externalActions, fileDirectory, fileOpeni
   uploads: Pick<ReturnType<typeof useFileUploads>, 'canUpload' | 'isUploading' | 'pickFiles'>;
   alwaysShowActions: boolean;
   files: ReturnType<typeof useRuntimeAPIs>['files'];
-  guestActions: ReturnType<typeof useGuestActions>;
   isBrowserClient: boolean;
   isMobile: boolean;
   t: ReturnType<typeof useI18n>['t'];
@@ -88,7 +86,6 @@ export function useFileTreeRendering({ externalActions, fileDirectory, fileOpeni
       return (
         <li key={node.path}>
           <FileRow
-            guestActions={guestActions}
             node={node}
             root={root}
             isExpanded={isExpanded}

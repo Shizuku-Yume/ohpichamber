@@ -22,7 +22,6 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 import { Icon } from '@/components/icon/Icon';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useDeviceInfo } from '@/lib/device';
@@ -48,10 +47,6 @@ import { useRepositoryReferenceProvider } from '@/components/references/referenc
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSubagentsSurfaceShown } from '@/components/chat/work-status/useSubagentRows';
-import { useGuestSurfaces } from '@/hooks/useGuestSurfaces';
-import { useGuestBadgeStore } from '@/lib/guests/badge-store';
-import { useGuestListeningStore } from '@/lib/guests/microphone';
-import { isPluginContextPanelMode, pluginIdFromMode } from '@/lib/surfaces/modes';
 import { useWorkflowsSurfaceShown } from '@/lib/workflows/panel';
 import { ContextRailSurfacesDialog } from './ContextRailSurfacesDialog';
 import { useContextPanelDetach } from './useContextPanelDetach';
@@ -73,13 +68,11 @@ const EMPTY_TABS: never[] = [];
 type RailItemProps = {
   surface: ContextSurfaceDescriptor;
   isActive: boolean;
-  showActivityDot: boolean;
   label: string;
   description: string;
   badgeCount?: number | null;
   badgeAriaLabel?: string | null;
   badgeDescription?: string | null;
-  listening?: boolean;
   orderNumber?: number | null;
   showOrderNumber?: boolean;
   onSelect: (surface: ContextSurfaceDescriptor) => void;
@@ -88,13 +81,11 @@ type RailItemProps = {
 const ContextPanelRailItem: React.FC<RailItemProps> = ({
   surface,
   isActive,
-  showActivityDot,
   label,
   description,
   badgeCount,
   badgeAriaLabel,
   badgeDescription,
-  listening = false,
   orderNumber,
   showOrderNumber,
   onSelect,
@@ -135,11 +126,7 @@ const ContextPanelRailItem: React.FC<RailItemProps> = ({
                     : 'text-muted-foreground hover:bg-interactive-hover hover:text-foreground',
                 )}
               >
-                <GuestIcon
-                  icon={surface.icon}
-                  iconSrc={surface.iconSrc}
-                  className="h-[17px] w-[17px]"
-                />
+                <Icon name={surface.icon} className="h-[17px] w-[17px]" />
                 {showOrderNumber && orderNumber != null ? (
                   <span
                     aria-hidden="true"
@@ -147,17 +134,7 @@ const ContextPanelRailItem: React.FC<RailItemProps> = ({
                   >
                     {orderNumber === 10 ? '0' : orderNumber}
                   </span>
-                ) : listening ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-e-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--status-error)]"
-                  />
                 ) : hasBadge ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-e-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--status-info)]"
-                  />
-                ) : showActivityDot ? (
                   <span
                     aria-hidden="true"
                     className="absolute inset-e-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--status-info)]"
@@ -283,10 +260,6 @@ export const ContextPanelRail: React.FC = () => {
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
   );
 
-  const guestSurfaces = useGuestSurfaces();
-  const guestBadges = useGuestBadgeStore((state) => state.countByGuest);
-  const guestListening = useGuestListeningStore((state) => state.captureCountByGuest);
-  const clearGuestBadge = useGuestBadgeStore((state) => state.clearBadge);
   const tabs = panelState?.tabs ?? EMPTY_TABS;
   // Every zone shown, not only the right one: a surface moved off the right
   // keeps its rail highlight wherever it lives.
@@ -309,9 +282,8 @@ export const ContextPanelRail: React.FC = () => {
       workflowsShown,
       subagentsShown,
       receivedPagesShown,
-      extras: guestSurfaces,
     });
-  }, [contextRailHiddenSurfaces, contextRailOrder, guestSurfaces, receivedPagesShown, screenWidth, sourceControlConnected, subagentsShown, tabs, workflowsShown]);
+  }, [contextRailHiddenSurfaces, contextRailOrder, receivedPagesShown, screenWidth, sourceControlConnected, subagentsShown, tabs, workflowsShown]);
   // A surface whose integration disconnected closes rather than lingering as
   // an active panel with no rail icon.
   React.useEffect(() => {
@@ -333,7 +305,7 @@ export const ContextPanelRail: React.FC = () => {
     zoneGestureRef.current?.cancel();
     zoneGestureRef.current = startZoneDragGesture({
       mode: surface.mode,
-      label: surface.label ?? t(changeRequestCopy(surface.labelKey, changeRequestTerm)),
+      label: t(changeRequestCopy(surface.labelKey, changeRequestTerm)),
       from: zoneOfMode(useUIStore.getState().contextSurfaceZones, surface.mode),
     }, (point) => point.x < railLeft - 16);
   }, [changeRequestTerm, surfaces, t]);
@@ -354,7 +326,7 @@ export const ContextPanelRail: React.FC = () => {
       return;
     }
 
-    const ordered = sortContextSurfaces(useUIStore.getState().contextRailOrder, guestSurfaces);
+    const ordered = sortContextSurfaces(useUIStore.getState().contextRailOrder);
     const groupOf = (id: string | number) => {
       const surface = ordered.find((entry) => entry.id === id);
       return surface ? contextSurfaceGroup(surface) : null;
@@ -370,7 +342,7 @@ export const ContextPanelRail: React.FC = () => {
     }
 
     setContextRailOrder(arrayMove(orderedIds, fromIndex, toIndex));
-  }, [directoryKey, guestSurfaces, setContextRailOrder]);
+  }, [directoryKey, setContextRailOrder]);
 
   const groups = React.useMemo(() => {
     const runs: ContextSurfaceDescriptor[][] = [];
@@ -419,48 +391,31 @@ export const ContextPanelRail: React.FC = () => {
                 <SortableContext items={group.map((surface) => surface.id)} strategy={verticalListSortingStrategy}>
                   {group.map((surface) => {
                     orderNumber += 1;
-                    const label = surface.label ?? t(changeRequestCopy(surface.labelKey, changeRequestTerm));
-                    const gitChangedCount = surface.id === 'git' && !workStatusPanelVisible ? changedFilesCount : 0;
-                    const guestBadgeCount = isPluginContextPanelMode(surface.mode) && !shownModes.has(surface.mode)
-                      ? guestBadges[pluginIdFromMode(surface.mode)] ?? 0
-                      : 0;
-                    const badgeCount = gitChangedCount > 0 ? gitChangedCount : guestBadgeCount > 0 ? guestBadgeCount : null;
-                    const isGuestBadge = badgeCount !== null && gitChangedCount === 0;
-                    const listening = isPluginContextPanelMode(surface.mode) && (guestListening[pluginIdFromMode(surface.mode)] ?? 0) > 0;
+                    const label = t(changeRequestCopy(surface.labelKey, changeRequestTerm));
+                    const badgeCount = surface.id === 'git' && !workStatusPanelVisible && changedFilesCount > 0 ? changedFilesCount : null;
                     return (
                       <ContextPanelRailItem
                         key={surface.id}
                         surface={surface}
                         isActive={shownModes.has(surface.mode)}
-                        showActivityDot={false}
                         label={label}
                         description={t(changeRequestCopy(surface.descriptionKey, changeRequestTerm))}
                         badgeCount={badgeCount}
-                        listening={listening}
-                        badgeAriaLabel={listening
-                          ? t('contextRail.surface.plugin.listeningAria', { label })
-                          : badgeCount !== null
-                            ? t(
-                              isGuestBadge
-                                ? (badgeCount === 1 ? 'contextRail.surface.plugin.badgeAriaSingle' : 'contextRail.surface.plugin.badgeAriaPlural')
-                                : (badgeCount === 1 ? 'contextRail.surface.git.changesCountAriaSingle' : 'contextRail.surface.git.changesCountAriaPlural'),
-                              { label, count: badgeCount },
-                            )
-                            : null}
-                        badgeDescription={listening
-                          ? t('contextRail.surface.plugin.listeningTooltip')
-                          : badgeCount !== null
-                            ? t(
-                              isGuestBadge
-                                ? (badgeCount === 1 ? 'contextRail.surface.plugin.badgeTooltipSingle' : 'contextRail.surface.plugin.badgeTooltipPlural')
-                                : (badgeCount === 1 ? 'contextRail.surface.git.changesCountTooltipSingle' : 'contextRail.surface.git.changesCountTooltipPlural'),
-                              { count: badgeCount },
-                            )
-                            : null}
+                        badgeAriaLabel={badgeCount !== null
+                          ? t(
+                            badgeCount === 1 ? 'contextRail.surface.git.changesCountAriaSingle' : 'contextRail.surface.git.changesCountAriaPlural',
+                            { label, count: badgeCount },
+                          )
+                          : null}
+                        badgeDescription={badgeCount !== null
+                          ? t(
+                            badgeCount === 1 ? 'contextRail.surface.git.changesCountTooltipSingle' : 'contextRail.surface.git.changesCountTooltipPlural',
+                            { count: badgeCount },
+                          )
+                          : null}
                         orderNumber={orderNumber}
                         showOrderNumber={revealNumbers}
                         onSelect={(selected) => {
-                          if (isPluginContextPanelMode(selected.mode)) clearGuestBadge(pluginIdFromMode(selected.mode));
                           openContextSurface(directoryKey, selected.mode);
                         }}
                       />

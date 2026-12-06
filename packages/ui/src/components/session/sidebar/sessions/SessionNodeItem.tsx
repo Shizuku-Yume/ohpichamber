@@ -11,11 +11,6 @@ import { cn } from '@/lib/utils';
 import { isSessionPinned } from '@/lib/sessionPins';
 import { getSessionGoal } from '@/lib/sessionGoalMetadata';
 import { getCurrentSessionAssist } from '@/lib/sessionAssistMetadata';
-import { openGuestSurface } from '@/lib/guests/open-surface';
-import { openGuestUrl } from '@/lib/guests/open-url';
-import type { RowGuestMark } from '@/lib/guests/marks';
-import { pluginModeFromId } from '@/lib/surfaces/modes';
-import { resolveEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { getSessionActivityTime } from '@/sync/session-ordering';
 import { streamPerfCount } from '@/stores/utils/streamDebug';
 import { useUIStore } from '@/stores/useUIStore';
@@ -26,7 +21,6 @@ import { listedChildren } from '../listedChildren';
 import { isPinnedZoneRowKey, sessionExpansionKey } from '../sessionSidebarRowModel';
 import { formatSessionCompactDateLabel, formatSessionDateLabel } from '../utils';
 import { DirectoryActionIndicator } from './DirectoryActionIndicator';
-import { GuestRowMarks } from './GuestRowMarks';
 import { SessionLeadToggle, SessionTreeChevron } from './SessionRowChevrons';
 import { SessionRowActions } from './SessionRowActions';
 import { SessionRowPrBadge } from './SessionRowPrBadge';
@@ -107,7 +101,6 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
     isActive,
     sessionDirectory,
     sessionProjectId,
-    projectRootDirectory,
     trackerDirectory,
     selectionScopeKey,
     hasFolderMutationAuthority,
@@ -120,8 +113,7 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
     branchPrIconColor,
     primaryRef,
     moreRefCount,
-    guestMarks,
-  } = useSessionRowContext({ node, projectId, secondaryMeta, renderContext, archivedBucket, sessionDirectory, sessionProjectId, projectRootDirectory });
+  } = useSessionRowContext({ node, projectId, secondaryMeta, renderContext });
 
   const sessionRowKey = rowKey ?? session.sessionId;
   const isEditing = editingId === session.sessionId && editingRowKey === sessionRowKey;
@@ -297,15 +289,6 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
     />
   ) : null;
 
-  const openGuestMark = (mark: RowGuestMark) => {
-    if (!mark.panel) {
-      if (mark.url) void openGuestUrl(mark.url, resolveEffectiveDirectory() ?? null, true);
-      return;
-    }
-    handleSessionSelect(session.sessionId, sessionDirectory);
-    openGuestSurface({ mode: pluginModeFromId(mark.guestId), directory: sessionDirectory, supported: true });
-  };
-
   const rowBody = (
     <SessionTimelineRowBody
       compact={!isTwoLineRow}
@@ -332,9 +315,6 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
       prBadge={timelinePrBadge}
       zombieIndicator={isTimelineRow ? streamingIndicator : null}
       goal={goalMark}
-      marks={guestMarks.length > 0 ? <>
-        {guestMarks.length > 0 ? <GuestRowMarks marks={guestMarks} onOpen={openGuestMark} /> : null}
-      </> : null}
       badges={badgesAtRowEnd ? null : rowBadges}
       endBadges={badgesAtRowEnd ? rowBadges : null}
       doneHint={showDoneHint ? <DoneHintMark /> : null}
@@ -419,10 +399,9 @@ function SessionNodeItemComponent(props: SessionNodeItemProps): React.ReactNode 
                     compactUpdatedLabel={sessionCompactUpdatedLabel}
                     projectLabel={tooltipProjectLabel}
                     branchLabel={tooltipBranchLabel}
-                                branchPrIconColor={branchPrIconColor}
+                    branchPrIconColor={branchPrIconColor}
                     refLines={refLines}
                     trackerDirectory={trackerDirectory}
-                    guestMarks={guestMarks}
                     recap={currentRecap}
                   />
                 </TooltipContent>

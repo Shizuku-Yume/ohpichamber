@@ -223,13 +223,12 @@ describe("linking items through the server", () => {
     author: "someone",
     linkedAt: 1,
   }
-  const guestEntry: LinkedIssue = {
-    id: "guest:linear:ENG-1",
-    providerId: "linear",
+  const externalEntry: LinkedIssue = {
+    id: "external:linear:ENG-1",
     identifier: "ENG-1",
     title: "Spec",
     url: "https://linear.app/ohpichamber/issue/ENG-1",
-    kind: "guest",
+    kind: "external",
     thread: "issue",
     linkedAt: 2,
   }
@@ -238,14 +237,14 @@ describe("linking items through the server", () => {
     const store = seed()
     // The metadata is what the server answered, not a list the client computed
     // from its own read.
-    const metadata = { ohpichamber: { linked_issues: [issue, guestEntry] } }
+    const metadata = { ohpichamber: { linked_issues: [issue, externalEntry] } }
     const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ metadata }))
 
-    const updated = await setLinkedIssue("session-a", directory, guestEntry, true)
+    const updated = await setLinkedIssue("session-a", directory, externalEntry, true)
 
     const calls = fetch.mock.calls.filter(([input]) => String(input).includes("/sessions/session-a/links"))
     expect(calls).toHaveLength(1)
-    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ entries: [guestEntry], linked: true })
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ entries: [externalEntry], linked: true })
     expect(updated.metadata).toEqual(metadata)
     expect(useGlobalSessionsStore.getState().entityById.get("session-a")?.metadata).toEqual(metadata)
     expect(store.getState().session[0]?.metadata).toEqual(metadata)
@@ -253,14 +252,14 @@ describe("linking items through the server", () => {
 
   test("adds every item of a batch in one request", async () => {
     seed()
-    const metadata = { ohpichamber: { linked_issues: [issue, guestEntry] } }
+    const metadata = { ohpichamber: { linked_issues: [issue, externalEntry] } }
     const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ metadata }))
 
-    await addLinkedIssues("session-a", directory, [issue, guestEntry])
+    await addLinkedIssues("session-a", directory, [issue, externalEntry])
 
     const calls = fetch.mock.calls.filter(([input]) => String(input).includes("/sessions/session-a/links"))
     expect(calls).toHaveLength(1)
-    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ entries: [issue, guestEntry], linked: true })
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ entries: [issue, externalEntry], linked: true })
   })
 
   test("rejects when the server cannot serve the route, like the callers' catch expects", async () => {

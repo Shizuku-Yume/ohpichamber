@@ -2,8 +2,7 @@ import React from 'react';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import type { ProviderResult, QuotaProviderId } from '@/types';
-import type { QuotaProviderMeta } from '@/lib/quota';
-import { fetchExtensionQuotaProviders, isExtensionQuotaProviderId, quotaProviderIds, quotaProviderList, sameExtensionQuotaProviders, type ExtensionQuotaProvider } from '@/lib/quota/extensionProviders';
+import { QUOTA_PROVIDERS, type QuotaProviderMeta } from '@/lib/quota/providers';
 import { getDesktopWindowVisibility, isDesktopShell, type DesktopSettings } from '@/lib/desktop';
 import { isCapacitorApp } from '@/lib/platform';
 import { getDefaultModels } from '@/lib/quota/model-families';
@@ -18,8 +17,7 @@ const QUOTA_REFRESH_INTERVAL_MS = 3 * 60 * 1000;
 const QUOTA_OPEN_FRESHNESS_MS = 15 * 1000;
 let quotaGeneration = 0;
 let inFlightRuntimeLoad: Promise<void> | null = null;
-let inFlightExtensionLoad: Promise<void> | null = null;
-let extensionLoadAgain = false;
+
 const quotaRequests = new Map<string, { controller: AbortController; promise: Promise<boolean> }>();
 const quotaRequestKey = (workspaceId: string, providerId: QuotaProviderId) => `${workspaceId}\0${providerId}`;
 let configuredProvidersRequest: Promise<{ providers: ReadonlySet<string>; nativeToLogical: Record<string, string> } | null> | null = null;
@@ -40,7 +38,7 @@ interface QuotaSettingsState {
 
 interface QuotaStore extends QuotaSettingsState {
   results: ProviderResult[];
-  extensionProviders: ExtensionQuotaProvider[];
+
   /**
    * How far the instance's usage read has got. `unknown` is not "no providers
    * configured": the settings and the provider list have not been read yet, so
@@ -60,7 +58,7 @@ interface QuotaStore extends QuotaSettingsState {
   refreshErrors: Partial<Record<QuotaProviderId, string>>;
 
   loadSettings: () => Promise<void>;
-  loadExtensionProviders: () => Promise<void>;
+
   fetchAllQuotas: () => Promise<void>;
   fetchQuotas: (providerIds: QuotaProviderId[], options?: { invalidate?: boolean }) => Promise<boolean>;
   fetchProviderQuota: (providerId: QuotaProviderId, invalidate?: boolean) => Promise<boolean>;
@@ -76,67 +74,38 @@ interface QuotaStore extends QuotaSettingsState {
   refreshProviderAfterChange: (providerId: string) => Promise<void>;
 }
 
+const QUOTA_PROVIDER_IDS: QuotaProviderId[] = QUOTA_PROVIDERS.map((provider) => provider.id);
+
 const resolveDropdownProviderIds = (saved: readonly string[] | null, known: readonly QuotaProviderId[]): QuotaProviderId[] => (
   saved === null
     ? [...known]
     : saved.filter((entry): entry is QuotaProviderId => known.some((id) => id === entry))
 );
 
-const parseSettings = (data: DesktopSettings, extensionProviders: readonly ExtensionQuotaProvider[]): QuotaSettingsState => {
+const parseSettings = (data: DesktopSettings): QuotaSettingsState => {
   const displayMode = data.usageDisplayMode === 'remaining' ? 'remaining' : 'usage';
   const savedDropdownProviderIds = data.usageDropdownProviders ?? null;
 
   return {
     displayMode,
     savedDropdownProviderIds,
-    dropdownProviderIds: resolveDropdownProviderIds(savedDropdownProviderIds, quotaProviderIds(extensionProviders)),
+    dropdownProviderIds: resolveDropdownProviderIds(savedDropdownProviderIds, QUOTA_PROVIDER_IDS),
     selectedModels: data.usageSelectedModels ?? {},
     expandedFamilies: data.usageExpandedFamilies ?? {},
   };
 };
 
-const defaultQuotaSettings = (extensionProviders: readonly ExtensionQuotaProvider[] = []): QuotaSettingsState => ({
+const defaultQuotaSettings = (): QuotaSettingsState => ({
   displayMode: 'usage',
   savedDropdownProviderIds: null,
-  dropdownProviderIds: quotaProviderIds(extensionProviders),
+  dropdownProviderIds: [...QUOTA_PROVIDER_IDS],
   selectedModels: {},
   expandedFamilies: {},
 });
 
-const loadSettingsFromRuntime = async (extensionProviders: readonly ExtensionQuotaProvider[]): Promise<QuotaSettingsState> => {
+const loadSettingsFromRuntime = async (): Promise<QuotaSettingsState> => {
   const settings = await loadDesktopSettings();
-  return settings ? parseSettings(settings, extensionProviders) : defaultQuotaSettings(extensionProviders);
-};
-
-const applyExtensionProviders = (next: ExtensionQuotaProvider[]): void => {
-  const state = useQuotaStore.getState();
-  if (sameExtensionQuotaProviders(state.extensionProviders, next)) return;
-  const gone = state.extensionProviders.map((previous) => previous.id).filter((id) => !next.some((entry) => entry.id === id));
-  const isGone = (id: string): boolean => gone.some((goneId) => goneId === id);
-  const replaced = state.extensionProviders
-    .filter((previous) => next.some((entry) => entry.id === previous.id && !sameExtensionQuotaProviders([previous], [entry])))
-    .map((previous) => previous.id);
-  const stale = [...gone, ...replaced];
-  const isStale = (id: string): boolean => stale.some((staleId) => staleId === id);
-  for (const id of stale) {
-    quotaRequests.get(id)?.controller.abort();
-    quotaRequests.delete(id);
-  }
-  useQuotaStore.setState((current) => {
-    const refreshErrors = { ...current.refreshErrors };
-    for (const id of stale) delete refreshErrors[id];
-    return {
-      extensionProviders: next,
-      dropdownProviderIds: resolveDropdownProviderIds(current.savedDropdownProviderIds, quotaProviderIds(next)),
-      results: stale.length > 0 ? current.results.filter((result) => !isStale(result.providerId)) : current.results,
-      refreshErrors,
-      isFetchingProvider: Object.fromEntries(Object.entries(current.isFetchingProvider).filter(([id]) => !isGone(id))),
-      isLoading: quotaRequests.size > 0,
-    };
-  });
-  const { results, loadedRuntimeKey, fetchQuotas } = useQuotaStore.getState();
-  const arrived = next.map((entry) => entry.id).filter((id) => !results.some((result) => result.providerId === id) && !quotaRequests.has(id));
-  if (arrived.length > 0 && (loadedRuntimeKey !== null || results.length > 0)) void fetchQuotas(arrived);
+  return settings ? parseSettings(settings) : defaultQuotaSettings();
 };
 
 /** Overlapping loads share one list read, as they share one request per provider. */
@@ -159,7 +128,7 @@ const recordNotConfigured = (set: (update: (state: QuotaStore) => Partial<QuotaS
     return {
       results: [
         ...state.results.filter((entry) => !absent.has(entry.providerId)),
-        ...quotaProviderList(state.extensionProviders).filter((provider) => absent.has(provider.id)).map((provider) => ({
+        ...QUOTA_PROVIDERS.filter((provider) => absent.has(provider.id)).map((provider) => ({
           providerId: provider.id, providerName: provider.name, ok: false, configured: false, error: 'Not configured', usage: null, fetchedAt,
         })),
       ],
@@ -174,7 +143,6 @@ export const useQuotaStore = create<QuotaStore>()(
   devtools(
     (set, get) => ({
       results: [],
-      extensionProviders: [],
       phase: 'unknown',
       loadedRuntimeKey: null,
       loadedWorkspaceId: null,
@@ -189,38 +157,13 @@ export const useQuotaStore = create<QuotaStore>()(
       loadSettings: async () => {
         const generation = quotaGeneration;
         try {
-          const settings = await loadSettingsFromRuntime(get().extensionProviders);
+          const settings = await loadSettingsFromRuntime();
           if (generation !== quotaGeneration) return;
-          set({ ...settings, dropdownProviderIds: resolveDropdownProviderIds(settings.savedDropdownProviderIds, quotaProviderIds(get().extensionProviders)) });
+          set({ ...settings, dropdownProviderIds: resolveDropdownProviderIds(settings.savedDropdownProviderIds, QUOTA_PROVIDER_IDS) });
         } catch (error) {
           console.warn('Failed to load usage settings:', error);
           if (generation === quotaGeneration && get().phase === 'unknown') set({ phase: 'error' });
         }
-      },
-
-      loadExtensionProviders: async () => {
-        if (inFlightExtensionLoad) {
-          extensionLoadAgain = true;
-          return inFlightExtensionLoad;
-        }
-        const generation = quotaGeneration;
-        inFlightExtensionLoad = (async () => {
-          try {
-            const next = await fetchExtensionQuotaProviders();
-            if (generation !== quotaGeneration) return;
-            applyExtensionProviders(next);
-          } catch (error) {
-            if (generation === quotaGeneration) console.warn('Failed to load extension usage providers:', error);
-          }
-        })().finally(() => {
-          if (generation !== quotaGeneration) return;
-          inFlightExtensionLoad = null;
-          if (extensionLoadAgain) {
-            extensionLoadAgain = false;
-            void get().loadExtensionProviders();
-          }
-        });
-        return inFlightExtensionLoad;
       },
 
       fetchQuotas: async (providerIds, { invalidate = false } = {}) => {
@@ -255,7 +198,7 @@ export const useQuotaStore = create<QuotaStore>()(
       },
 
       fetchAllQuotas: async () => {
-        await get().fetchQuotas(quotaProviderIds(get().extensionProviders));
+        await get().fetchQuotas(QUOTA_PROVIDER_IDS);
       },
 
       fetchProviderQuota: async (providerId, invalidate = false) => {
@@ -335,7 +278,7 @@ export const useQuotaStore = create<QuotaStore>()(
         }
 
         inFlightRuntimeLoad = (async () => {
-          if (get().loadedRuntimeKey !== runtimeKey) await Promise.all([get().loadSettings(), get().loadExtensionProviders()]);
+          if (get().loadedRuntimeKey !== runtimeKey) await get().loadSettings();
           if (generation !== quotaGeneration) return;
           if (visibleOnly && !hasVisibleQuotaReadout()) {
             lastVisibleRefreshAt = null;
@@ -344,7 +287,7 @@ export const useQuotaStore = create<QuotaStore>()(
           }
           if (!useConfigStore.getState().isInitialized) return;
           const { dropdownProviderIds, fetchQuotas } = get();
-          const requestedIds = allProviders ? quotaProviderIds(get().extensionProviders) : dropdownProviderIds;
+          const requestedIds = allProviders ? QUOTA_PROVIDER_IDS : dropdownProviderIds;
           const providerIds = missingProvidersOnly
             ? requestedIds.filter(providerId => !get().results.some(result => result.providerId === providerId))
             : requestedIds;
@@ -377,8 +320,6 @@ export const useQuotaStore = create<QuotaStore>()(
         for (const request of quotaRequests.values()) request.controller.abort();
         quotaRequests.clear();
         inFlightRuntimeLoad = null;
-        inFlightExtensionLoad = null;
-        extensionLoadAgain = false;
         lastVisibleRefreshAt = null;
         lastVisibleRefreshIncludedAll = false;
         if (quotaAutoRefreshInterval !== null) window.clearInterval(quotaAutoRefreshInterval);
@@ -387,7 +328,6 @@ export const useQuotaStore = create<QuotaStore>()(
         set({
           ...defaultQuotaSettings(),
           phase: 'unknown',
-          extensionProviders: [],
           results: [],
           loadedRuntimeKey: null,
           loadedWorkspaceId: null,
@@ -407,8 +347,6 @@ export const useQuotaStore = create<QuotaStore>()(
         for (const request of quotaRequests.values()) request.controller.abort();
         quotaRequests.clear();
         inFlightRuntimeLoad = null;
-        inFlightExtensionLoad = null;
-        extensionLoadAgain = false;
         lastVisibleRefreshAt = null;
         lastVisibleRefreshIncludedAll = false;
         set({ results: [], phase: 'unknown', loadedRuntimeKey: null, loadedWorkspaceId: null, nativeToLogical: {}, isLoading: false, isFetchingProvider: {}, lastUpdated: null, refreshErrors: {}, error: null });
@@ -420,24 +358,17 @@ export const useQuotaStore = create<QuotaStore>()(
         configuredProvidersRequest = null;
         configuredProvidersWorkspaceId = null;
         if (!hasVisibleQuotaReadout()) return;
-        const { dropdownProviderIds, results, extensionProviders } = get();
-        const known = quotaProviderIds(extensionProviders).find((id) => id === providerId);
+        const known = QUOTA_PROVIDER_IDS.find((id) => id === providerId);
         if (!known) return;
-        if (!isExtensionQuotaProviderId(known)) {
-          await get().fetchProviderQuota(known, true);
-          return;
-        }
-        const shown = dropdownProviderIds.includes(known) || results.some((entry) => entry.providerId === known);
-        if (!shown) return;
         await get().fetchProviderQuota(known, true);
       },
 
       setDisplayMode: (mode) => set({ displayMode: mode }),
       setProviderInDropdown: (providerId, shown) => {
-        const { savedDropdownProviderIds, dropdownProviderIds, extensionProviders } = get();
+        const { savedDropdownProviderIds, dropdownProviderIds } = get();
         const base: readonly string[] = savedDropdownProviderIds ?? dropdownProviderIds;
         const next = shown ? [...new Set([...base, providerId])] : base.filter((id) => id !== providerId);
-        set({ savedDropdownProviderIds: next, dropdownProviderIds: resolveDropdownProviderIds(next, quotaProviderIds(extensionProviders)) });
+        set({ savedDropdownProviderIds: next, dropdownProviderIds: resolveDropdownProviderIds(next, QUOTA_PROVIDER_IDS) });
         return next;
       },
 
@@ -578,10 +509,7 @@ export const useQuotaAutoRefresh = (visible = true, allProviders = false) => {
   }, [visible, allProviders, isInitialized, nativeVisible]);
 };
 
-export const useQuotaProviders = (): QuotaProviderMeta[] => {
-  const extensionProviders = useQuotaStore((state) => state.extensionProviders);
-  return React.useMemo(() => quotaProviderList(extensionProviders), [extensionProviders]);
-};
+export const useQuotaProviders = (): QuotaProviderMeta[] => QUOTA_PROVIDERS;
 
 // Quota results are workspace-scoped. Track readiness as one scope: a catalog
 // that is still initializing, or a directory switch whose catalog has not

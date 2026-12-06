@@ -7,7 +7,6 @@ import { SyncProvider } from '@/sync/sync-context';
 import { I18nProvider } from '@/lib/i18n';
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
 import { getDefaultTheme } from '@/lib/theme/themes';
-import { useGuestsStore } from '@/lib/guests/store';
 
 const { default: ToolPart } = await import('./ToolPart');
 
@@ -71,7 +70,6 @@ test('native edit results show performed diffs without treating write input as a
   const root = createRoot(container);
 
   try {
-    useGuestsStore.setState({ status: 'ready', guests: [], runtimeKey: 'test' });
     const call: ToolCallPart = {
       type: 'tool_call', partId: 'edit-call', toolCallId: 'edit', toolName: 'edit',
       input: { path: 'src/example.ts', edits: [{ op: 'update', diff: '@@\n-old\n+new' }] }, status: 'completed',

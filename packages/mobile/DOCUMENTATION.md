@@ -13,7 +13,7 @@
 
 JS connection/auth/header-storage/routing mechanics live in [packages/ui/src/apps/DOCUMENTATION.md](../ui/src/apps/DOCUMENTATION.md).
 
-- **Tablet & foldable layout (`useTabletLayout`)**: short side `>= 600px` enables tablet layout (sidebar + anchored popovers). Width `>= 1000px` (landscape) shows sidebar + workspace + chat; `>= 900px` shows side panels one at a time with phone composer; narrower tablets/square foldables keep guest sidebar + full-cover workspace drawer. Android `configChanges` resizes WebView on fold; short-side calculation adds soft-keyboard height back so typing on an unfolded foldable stays in tablet mode.
+- **Tablet & foldable layout (`useTabletLayout`)**: short side `>= 600px` enables tablet layout (sidebar + anchored popovers). Width `>= 1000px` (landscape) shows sidebar + workspace + chat; `>= 900px` shows side panels one at a time with phone composer; narrower tablets/square foldables keep the sessions sidebar + full-cover workspace drawer. Android `configChanges` resizes WebView on fold; short-side calculation adds soft-keyboard height back so typing on an unfolded foldable stays in tablet mode.
 - **Additional headers & media**: proxy headers persist in native secure storage scoped to the entered address (`Authorization` reserved for client token; custom-header requests refuse redirects). Files media previews and prepared chat images buffer via header-aware HTTP up to 10 MiB / 30 s; HTML previews and inline Markdown video use browser URLs and can fail behind header-protected proxies.
 - **Terminal clipboard & touch**: touch drag scrolls; long-press drag selects text. Paste uses web Clipboard API on iOS (system Paste bubble) and `ClipboardTextPlugin.java` on Android (`navigator.clipboard.readText()` fails with no prompt).
 - **Downloads**: iOS uses Web Share API; Android uses `FileSharePlugin.java` (cache dir + `FileProvider`) via `packages/ui/src/lib/nativeFileShare.ts`.
@@ -48,7 +48,7 @@ Capacitor only (`lib/mobileWorkspaceTabs.ts` omits `preview` on hosted mobile be
 
 ## Native WebSocket transport
 
-Capacitor runs `MobileApp` against `/api/agent/v1` with no embedded Host or OMP Agent Service; `loadGuestCatalog` (`packages/ui/src/lib/guests/load-catalog.ts`) marks mobile `unsupported` so Guest extensions stay disabled.
+Capacitor runs `MobileApp` against `/api/agent/v1` with no embedded Host or OMP Agent Service.
 
 - Passwordless native connections bootstrap a signed Host bearer via `POST /auth/session` into per-instance secure storage before switching runtimes (`SameSite=Strict` cookies cannot cross Capacitor's origin; Host rejects if password/client-only auth is enabled; anonymous canonical access stays forbidden).
 - `RuntimeWebSocket` plugins (`native-websocket.ts`, `runtime-socket.ts`, `openRuntimeWebSocket`) run only for Capacitor connections with custom headers after private-relay selection (browser WebSockets cannot attach proxy headers; SSE stays in fetch for stream/cancel/reconnect support and needs CORS preflights).

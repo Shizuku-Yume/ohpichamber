@@ -4,8 +4,7 @@ import type { SourceControlProviderDescriptor } from '@/lib/source-control/provi
 import { formatChangeRequestReference } from '@/lib/source-control/providers/terminology';
 
 type ReferenceLinkChipSource =
-    | { kind: 'change-request' | 'repository-issue' | 'repository-discussion'; provider?: string; number: number; title: string }
-    | { kind: 'guest'; id: string; title: string };
+    | { kind: 'change-request' | 'repository-issue' | 'repository-discussion'; provider?: string; number: number; title: string };
 
 export type ReferenceLinkChip = { label: string; title: string; icon: IconName };
 
@@ -21,7 +20,6 @@ export const referenceLinkChip = (
             case 'change-request': return formatChangeRequestReference(descriptorOf(reference.provider ?? LEGACY_PROVIDER), reference.number);
             case 'repository-issue':
             case 'repository-discussion': return `${descriptorOf(reference.provider ?? LEGACY_PROVIDER).terminology.issuePrefix}${reference.number}`;
-            case 'guest': return reference.id;
         }
     })();
     const icon: IconName = reference.kind === 'change-request' ? 'git-pull-request' : 'record-circle';

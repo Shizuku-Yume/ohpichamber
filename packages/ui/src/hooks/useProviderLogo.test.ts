@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { providerLogoIds, useProviderLogo } from './useProviderLogo';
+import { useProviderLogo } from './useProviderLogo';
 
 // Bun does not transform the Vite asset glob, so every provider resolves through the
 // remote fallback URL here. Local asset resolution is covered by the Vite smoke check.
@@ -36,16 +36,6 @@ function LogoSource({ providerId }: { providerId: string }) {
 const renderLogoSrc = (providerId: string) =>
     renderToStaticMarkup(createElement(LogoSource, { providerId }));
 
-describe('provider logo aliases', () => {
-    test('maps rotating exe.dev proxy provider IDs to the local exe.dev logo', () => {
-        expect(providerLogoIds('exe-proxy-123')[1]).toBe('exe-dev');
-    });
-
-    test('aliases the copilot provider id to the bundled github-copilot logo', () => {
-        expect(providerLogoIds('copilot')[1]).toBe('github-copilot');
-    });
-});
-
 describe('provider logo lookup order', () => {
     for (const [id, target, remote = target] of expected) {
         test(id + ' uses ' + target + ' across case and spacing variants', () => {
@@ -55,13 +45,6 @@ describe('provider logo lookup order', () => {
             }
         });
     }
-
-    test('brand aliases stay out of the extension logo lookup', () => {
-        for (const [id, target] of expected) {
-            expect(providerLogoIds(id)).not.toContain(target);
-        }
-        expect(providerLogoIds('GLM')).toEqual(['GLM', 'glm']);
-    });
 
     test('keeps existing aliases', () => {
         expect(renderLogoSrc('copilot')).toBe('https://models.dev/logos/github-copilot.svg');

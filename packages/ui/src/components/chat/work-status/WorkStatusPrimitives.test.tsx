@@ -26,20 +26,20 @@ test('saved expansion overrides a section default and keeps below-title actions 
   const previous = useUIStore.getState().workStatusExpandedSections;
 
   try {
-    await act(async () => useUIStore.setState({ workStatusExpandedSections: { extension: false } }));
+    await act(async () => useUIStore.setState({ workStatusExpandedSections: { extra: false } }));
     await act(async () => root.render(
       <WorkStatusCollapsibleSection
-        id="extension"
-        title="Extension"
+        id="extra"
+        title="Extra"
         defaultExpanded
         actionLayout="below"
-        action={<button type="button">Guest action</button>}
+        action={<button type="button">Extra action</button>}
       >
         <span>Frame body</span>
       </WorkStatusCollapsibleSection>,
     ));
 
-    expect(container.textContent).toContain('Guest action');
+    expect(container.textContent).toContain('Extra action');
     expect(container.textContent).not.toContain('Frame body');
     expect(container.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false');
 

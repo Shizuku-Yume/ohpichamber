@@ -6,19 +6,19 @@ An assistant reply can carry fenced `openui-lang` blocks. This module owns the c
 
 ## Invariants
 
-- Only an assistant reply on screen draws interactive blocks (`MarkdownRenderer` sets `uiBlocks` for the `assistant` variant). Copies keep the source; image exports draw built-in blocks with the captured Markdown theme and keep unavailable extension source. Export roots do not mount a theme service. User messages, reasoning, tool output, and document previews show the fence as code.
-- `catalog.ts` is the single source for the parser, validation, and agent component signatures. Extension components (`contributes.blocks`) cannot claim a built-in name or one already claimed by an earlier extension. After changing the catalog, run `bun run --cwd packages/ui ui-blocks:generate`; `guidance.test.ts` fails while the worker copy is stale.
+- Only an assistant reply on screen draws interactive blocks (`MarkdownRenderer` sets `uiBlocks` for the `assistant` variant). Copies keep the source; image exports draw the blocks with the captured Markdown theme. Export roots do not mount a theme service. User messages, reasoning, tool output, and document previews show the fence as code.
+- `catalog.ts` is the single source for the parser, validation, and agent component signatures. After changing the catalog, run `bun run --cwd packages/ui ui-blocks:generate`; `guidance.test.ts` fails while the worker copy is stale.
 - A finished block with any parser error, undefined or unused name, `$state`/query/mutation, or no `Stack` root draws only its source and diagnostic reasons, except a reply block with no fields, Buttons, or expressions (and not cut short) renders its sound parts with the lost-part notice beneath it. A block never drops parts silently.
 - While streaming, a node renders the last props that parsed against its schema; nodes that have never parsed draw nothing.
 - Fields and Buttons are active only once a block is finished inside a settled assistant reply or a waiting `ohpichamber_render` page; elsewhere they render disabled.
 - A waiting page takes one answer: pressing a button submits immediately and freezes the block.
 - In a reply block, presses select choices rather than sending immediately. Each card with a unique title is one decision named by that title; elsewhere buttons sharing a `value` form a decision (buttons without a `value` form one group). Each decision takes a button, the card's note alone, or both. Once every decision has an answer, or the user presses "Send chosen", all answers submit together and the block freezes. Answered cards without fields fold with their answer and a Change toggle; narrow cards put the title on its own row.
-- A reply block with fields and no Button gets a "Send" button and Sent / Not sent status line; it stays disabled until a field has a value and disappears after send. On a failed send, clearing every field disables Send and hides "Not sent" until a value is entered (blocks with an answering extension frame keep the line). Blocks with any Button send through those buttons alone.
+- A reply block with fields and no Button gets a "Send" button and Sent / Not sent status line; it stays disabled until a field has a value and disappears after send. On a failed send, clearing every field disables Send and hides "Not sent" until a value is entered. Blocks with any Button send through those buttons alone.
 - A primary button marks the agent's recommendation and stays tinted until its decision is answered, when only the chosen button carries the tint and check.
 - `@openuidev/lang-core` is a dependency of `packages/ui` only and must stay out of `packages/web`'s dependencies.
 - `UiBlock` also runs standalone inside shared pages (`../../../share-document/DOCUMENTATION.md`) where stores, runtime APIs, and Markdown rendering are replaced by shims; new imports under `uiBlocks/` enter shared-page bundles and may require shims there.
 - Finished trees must pass runtime schemas even when accepted by the parser: object-literal elements, partial nodes, and chart series whose value count differs from labels remain invalid.
-- Submissions are claimed synchronously before React state updates so extension frames cannot double-submit within one render; only a failed send releases the claim, and answers arriving via session sync freeze the mounted block.
+- Submissions are claimed synchronously before React state updates so a press cannot double-submit within one render; only a failed send releases the claim, and answers arriving via session sync freeze the mounted block.
 - Card notes sit outside button `Row`s so the row moves as one unit. A `Tabs` content container stays mounted even without a selected tab so an injected Send remains reachable.
 - Missing chart points break lines and omit bars; isolated points still draw a dot. Chart focus and pinned labels clear when streaming edits or tab changes shrink data, and pointer exit debounces briefly to prevent hover flicker across lines.
 - Kit theme variables apply at the root before paint and update with theme changes.
@@ -28,11 +28,7 @@ An assistant reply can carry fenced `openui-lang` blocks. This module owns the c
 
 ### Why image exports draw an inert block
 
-Detached exports use `UiBlock` without a session provider; nested Markdown inherits the `image` purpose, theme, and syntax highlighting. Animations pause so progress bars render at full size. Extension frames have no offscreen snapshot, so exports keep their source and notice beside sound built-in parts; failed chunks fall back to source and retry without page reloads ([on-demand imports](../../../lib/DOCUMENTATION.md#on-demand-imports)).
-
-### Why an extension's component is a frame in the block
-
-Active extensions add components to `parseUiBlock` (`contributes.blocks`), and the server formats their signatures into `ohpichamber.extensions` so `lang-core` stays out of `packages/web`. `ExtensionBlockFrame` mounts each call inside the extension's sandboxed frame once the block is finished and first scrolled into view (`IntersectionObserver`); once mounted it stays mounted, and remembered heights restore the frame's geometry across virtualization remounts. When an extension is absent, its component is unknown and the reply renders remaining sound parts with an unavailability notice. Mobile surfaces (hosted mobile web and Capacitor) mark the guest catalog unsupported, so extension components never resolve there and draw as unknown.
+Detached exports use `UiBlock` without a session provider; nested Markdown inherits the `image` purpose, theme, and syntax highlighting. Animations pause so progress bars render at full size. Failed chunks fall back to source and retry without page reloads ([on-demand imports](../../../lib/DOCUMENTATION.md#on-demand-imports)).
 
 ### Why OpenUI's language and only `lang-core`
 
@@ -104,9 +100,9 @@ Blocks with errors show parser reasons with a collapsed "Source" disclosure inst
 
 Positional binding requires a first argument on `Card` (pass `""` for untitled cards). Guidance states child-list and tone rules once and uses only valid block examples so agents learn the exact grammar `lang-core` accepts.
 
-### Why loaded renderers, parsers, and frame heights stay cached
+### Why the renderer loads lazily
 
-`UiBlock` and `ExtensionBlockFrame` load lazily on first use, and extension parsers cache by catalog across streaming re-parses. Remembered frame heights restore virtualized frame geometry before load, with zero inline padding overriding `.oc-box`. Blocks resolve their directory independently because they also render on pages without reply Markdown context, and embedded rules keep card tables unframed and badges fixed-width inside flex columns.
+`UiBlock` loads lazily on first use. Blocks resolve their directory independently because they also render on pages without reply Markdown context, and embedded rules keep card tables unframed and badges fixed-width inside flex columns.
 
 ### Why numeric rendering, axes, charts, and answer summaries behave consistently
 

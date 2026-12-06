@@ -64,7 +64,6 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'isUsageStatsPageOpen'
   | 'isSourceBoardOpen'
   | 'isOverviewOpen'
-  | 'openGuestPageId'
   | 'worktreesPageProjectId'
   | 'isSettingsDialogOpen'
   | 'isNewWorktreeDialogOpen'
@@ -177,7 +176,6 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'agentWebToolEnabled'
   | 'messageSearchEnabled'
   | 'messageSearchReasoningEnabled'
-  | 'browserProvider'
   | 'agentKnowledgeToolEnabled'
   | 'agentNotifyToolEnabled'
   | 'agentUsageToolEnabled'
@@ -279,7 +277,6 @@ export const createInitialUIState = (): Pick<UIStore,
   isUsageStatsPageOpen: false,
   isSourceBoardOpen: false,
   isOverviewOpen: false,
-  openGuestPageId: null,
   worktreesPageProjectId: null,
   isSettingsDialogOpen: false,
   isNewWorktreeDialogOpen: false,
@@ -397,7 +394,6 @@ export const createInitialUIState = (): Pick<UIStore,
   agentWebToolEnabled: true,
   messageSearchEnabled: false,
   messageSearchReasoningEnabled: false,
-  browserProvider: 'builtin',
   agentKnowledgeToolEnabled: true,
   agentNotifyToolEnabled: false,
   agentUsageToolEnabled: false,

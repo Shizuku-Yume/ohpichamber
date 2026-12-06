@@ -1,10 +1,6 @@
 import { connectMobileWorkspaceOpener } from '@/lib/mobileWorkspaceTabs';
-import { PluginPane } from '@/components/layout/PluginPane';
 import { flushSync } from 'react-dom';
-import { useGuestPages } from '@/hooks/useGuestSurfaces';
 import type { MobileChangesCommitRequest } from './mobileChangesCommitRequest';
-import { pluginModeFromId } from '@/lib/surfaces/modes';
-import { GuestHosts } from '@/components/layout/GuestHosts';
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -152,13 +148,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
   >(null);
   const pendingChangesDiff = changesRequest && 'diff' in changesRequest ? changesRequest.diff : null;
   const pendingChangesCommit = changesRequest && 'commit' in changesRequest ? changesRequest.commit : null;
-  const openGuestPageId = useUIStore((state) => state.openGuestPageId);
-  const guestPages = useGuestPages();
-  const guestPage = guestPages.find((guest) => guest.id === openGuestPageId) ?? null;
-  const closeGuestPage = React.useCallback(() => useUIStore.getState().setOpenGuestPage(null), []);
-  React.useEffect(() => {
-    if (openGuestPageId && !guestPage) closeGuestPage();
-  }, [closeGuestPage, guestPage, openGuestPageId]);
   const showCapacitorOnlyFeatures = React.useMemo(() => isCapacitorMobileApp(), []);
 
   const closeSurface = React.useCallback(() => {
@@ -264,7 +253,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
   }, []);
 
   React.useEffect(() => connectMobileWorkspaceOpener((request) => {
-    useUIStore.getState().setOpenGuestPage(null);
     if (request.tab === 'changes' && request.commit) {
       setChangesRequest({ commit: { scope: 'commit', directory: request.commit.directory } });
     }
@@ -322,7 +310,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
     }),
     [openChangesSurface, openFilesSurface, openSettingsSurface, openSurface],
   );
-
   useMobileDeepLinkHandlers({
     isTabletLayout,
     setSidebarOpen,
@@ -335,7 +322,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
     openChangesSurface,
     openSettingsSurface,
     closeSurface,
-    closeGuestPage,
     closeWorkspace,
   });
 
@@ -366,10 +352,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
       setOpenPlan(null);
       return true;
     }
-    if (guestPage) {
-      closeGuestPage();
-      return true;
-    }
     if (activeSurface === 'settings' && settingsBackRef.current?.()) {
       return true;
     }
@@ -388,11 +370,11 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
       return true;
     }
     return false;
-  }, [activeSurface, closeGuestPage, closeSurface, closeWorkspace, guestPage, openPlan, openReceivedPage, sessionsSheetOpen, workspaceOpen, settingsBackRef, previewBackRef]);
+  }, [activeSurface, closeSurface, closeWorkspace, openPlan, openReceivedPage, sessionsSheetOpen, workspaceOpen, settingsBackRef, previewBackRef]);
 
   useAndroidParentSessionBack(handleNativeBack, parentSessionBackRef);
 
-  useMobileWebBackButton(handleNativeBack, Boolean(openPlan || openReceivedPage || guestPage || activeSurface || workspaceOpen || sessionsSheetOpen));
+  useMobileWebBackButton(handleNativeBack, Boolean(openPlan || openReceivedPage || activeSurface || workspaceOpen || sessionsSheetOpen));
 
   // Tablets pack the app-level pages (settings, instances, a plan) into a
   // centered dialog instead of covering the whole screen.
@@ -633,26 +615,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
             </ErrorBoundary>
           </MobileFullscreenSurface>
         ) : null}
-
-        {guestPage ? (
-          <MobileFullscreenSurface
-            open
-            variant={surfaceVariant}
-            dialogAlign="app"
-            onClose={closeGuestPage}
-            ariaLabel={guestPage.pageTitle ?? guestPage.name}
-            title={guestPage.pageTitle ?? guestPage.name}
-            disableEscapeDismiss
-          >
-            <ErrorBoundary>
-              <React.Suspense fallback={null}>
-                <PluginPane key={guestPage.id} mode={pluginModeFromId(guestPage.id)} surface="page" />
-              </React.Suspense>
-            </ErrorBoundary>
-          </MobileFullscreenSurface>
-        ) : null}
-
-        <ErrorBoundary><GuestHosts /></ErrorBoundary>
 
         {activeSurface === 'instances' && showCapacitorOnlyFeatures ? (
           <MobileFullscreenSurface

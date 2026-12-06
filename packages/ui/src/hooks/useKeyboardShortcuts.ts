@@ -28,9 +28,6 @@ import {
   type ShortcutActionId,
 } from '@/lib/shortcuts';
 import { ShortcutRegistry } from '@/lib/shortcuts/registry';
-import { enabledGuestSurfaces } from '@/lib/guests/surfaces';
-import { getRuntimeUrlResolver } from '@/lib/runtime-url';
-import { useGuestsStore } from '@/lib/guests/store';
 import { getVisibleContextRailSurfaces } from '@/lib/surfaces/registry';
 import { isSubagentsSurfaceShown } from '@/components/chat/work-status/useSubagentRows';
 import { getAllSyncSessions } from '@/sync/sync-refs';
@@ -494,7 +491,6 @@ export const useKeyboardShortcuts = () => {
             screenWidth: window.innerWidth,
             tabs: panel?.tabs ?? [],
             sourceControlConnected: Object.values(useSourceControlAuthStore.getState().entries).some((entry) => entry.status?.status === 'connected'),
-            extras: enabledGuestSurfaces(useGuestsStore.getState().guests, getRuntimeUrlResolver().authenticatedAsset),
           });
           const target = visibleSurfaces[switchSurfaceDigit - 1];
           if (target) {

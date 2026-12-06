@@ -34,7 +34,6 @@ import { useDefaultDiffViewMode } from '../../useDefaultDiffViewMode';
 import { OhPiChamberToolOutput } from '../OhPiChamberToolOutput';
 import { toToolView } from '../toolView';
 import { hasOhPiChamberView, parseOhPiChamberEnvelope } from '../ohPiChamberToolEnvelope';
-import type { GuestToolRule } from '@/lib/guests/tool-presentation';
 import { capToolOutputText, coerceToText, renderWebSearchOutput } from '../../toolRenderers';
 import {
     extractFirstChangedLineFromDiff,
@@ -104,7 +103,6 @@ interface ToolExpandedContentProps {
     currentDirectory: string;
     isExpanded: boolean;
     onShowPopup?: (content: ToolPopupContent) => void;
-    presentation: GuestToolRule | null;
     resultContent: NativeResultContent;
     fileChanges: ToolFileChange[];
     toolName: string;
@@ -121,7 +119,6 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
     currentDirectory,
     isExpanded,
     onShowPopup,
-    presentation,
     resultContent,
     fileChanges,
     toolName,
@@ -365,18 +362,6 @@ export const ToolExpandedContent: React.FC<ToolExpandedContentProps> = React.mem
     );
 
     const renderResultContent = () => {
-        if (presentation?.output && presentation.output !== 'auto' && hasStringOutput && outputString.trim()) {
-            return renderScrollableBlock(
-                <ToolScrollableTextOutput
-                    output={outputString}
-                    toolName={toolName}
-                    input={input}
-                    presentation={presentation}
-                    onShowPopup={onShowPopup}
-                />,
-                { className: 'p-1' },
-            );
-        }
 
         if (isQuestionTool(toolName)) return renderQuestionContent();
 

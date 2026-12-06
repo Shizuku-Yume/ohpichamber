@@ -18,7 +18,7 @@ describe('getDefaultModels', () => {
       'gpt-5.2-codex',
     ];
 
-    expect(getDefaultModels('ext-custom', models)).toEqual([
+    expect(getDefaultModels('openrouter', models)).toEqual([
       'gemini-3.8-flash',
       'gemini-3-1-pro',
       'claude-sonnet-5-5-low',
@@ -26,9 +26,9 @@ describe('getDefaultModels', () => {
   });
 
   test('matches model names behind a provider/model prefix generically', () => {
-    expect(getDefaultModels('ext-custom', ['vendor/gemini-3.8-flash'])).toEqual(['vendor/gemini-3.8-flash']);
-    expect(getDefaultModels('ext-custom', ['vendor/claude-sonnet-4-6'])).toEqual(['vendor/claude-sonnet-4-6']);
-    expect(getDefaultModels('ext-custom', ['vendor/gemini-2.5-flash'])).toEqual([]);
+    expect(getDefaultModels('openrouter', ['vendor/gemini-3.8-flash'])).toEqual(['vendor/gemini-3.8-flash']);
+    expect(getDefaultModels('openrouter', ['vendor/claude-sonnet-4-6'])).toEqual(['vendor/claude-sonnet-4-6']);
+    expect(getDefaultModels('openrouter', ['vendor/gemini-2.5-flash'])).toEqual([]);
   });
 });
 

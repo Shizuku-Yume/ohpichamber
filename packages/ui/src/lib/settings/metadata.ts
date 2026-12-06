@@ -31,8 +31,7 @@ export type SettingsPageSlug =
   | 'voice'
   | 'tunnel'
   | 'about'
-  | 'integrations'
-  | 'extensions';
+  | 'integrations';
 
 type SettingsPageGroup =
   | 'general'
@@ -242,15 +241,7 @@ export const SETTINGS_PAGE_METADATA: readonly SettingsPageMeta[] = [
   { slug: 'voice', title: 'Voice', group: 'general', kind: 'single', keywords: ['tts', 'speech', 'voice'] },
   { slug: 'tunnel', title: 'External Tunnel', group: 'projects', kind: 'single', keywords: ['tunnel', 'external', 'cloudflare', 'tailscale', 'qr', 'remote', 'mobile', 'share'] },
   { slug: 'about', title: 'About', group: 'general', kind: 'single', keywords: ['about', 'version', 'updates', 'release', 'changelog'] },
-  { slug: 'integrations', title: 'Integrations', group: 'general', kind: 'single', keywords: ['integration', 'connect', 'oauth', 'github', 'extension', 'claude', 'plugin'] },
-  {
-    slug: 'extensions',
-    title: 'Guest Extensions',
-    group: 'general',
-    kind: 'single',
-    keywords: ['extension', 'extensions', 'guest', 'panel', 'rail', 'folder', 'zip', 'git', 'url'],
-    isAvailable: (ctx) => !ctx.isMobile,
-  },
+  { slug: 'integrations', title: 'Integrations', group: 'general', kind: 'single', keywords: ['integration', 'connect', 'oauth', 'github', 'plugin'] },
 ] as const;
 
 const LEGACY_SIDEBAR_SECTION_TO_SETTINGS_SLUG: Record<SidebarSection, SettingsPageSlug> = {
@@ -344,8 +335,6 @@ export function getSettingsNavIcon(slug: SettingsPageSlug): IconName | null {
 
     case 'integrations':
       return 'plug';
-    case 'extensions':
-      return 'puzzle';
 
     case 'usage':
       return 'bar-chart-2';

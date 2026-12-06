@@ -118,7 +118,7 @@ memoization avoids reapplying attributes during streamed updates.
 ### Why optional dialogs mount on first open
 
 Closed lazy components still load their chunks; gating dialog bodies behind a
-first-open flag defers diff/Shiki/guest bundles until opened while keeping them
+first-open flag defers diff/Shiki bundles until opened while keeping them
 mounted for exit animations.
 
 ### Why mobile composer state outlives the editor node

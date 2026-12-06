@@ -11,8 +11,7 @@ import { WorkStatusMcpSection } from './WorkStatusMcpSection';
 import { WorkStatusPinnedSection } from './WorkStatusPinnedSection';
 import { WorkStatusContextSection } from './WorkStatusContextSection';
 import { useSessionRecordDemand } from '@/sync/use-sync';
-import { WorkStatusExtensionSection } from './WorkStatusExtensionSection';
-import { isExtensionSectionId, isWorkStatusSectionVisible, type WorkStatusSectionId } from './sections';
+import { isWorkStatusSectionVisible, type WorkStatusSectionId } from './sections';
 import type { WorkStatusSectionLayout } from './useWorkStatusSectionLayout';
 
 export const WorkStatusSectionList: React.FC<{
@@ -22,7 +21,7 @@ export const WorkStatusSectionList: React.FC<{
   layout: WorkStatusSectionLayout;
   visible?: boolean;
 }> = ({ sessionId, directory, repositoryEnabled, layout, visible = true }) => {
-  const { extensionSections, sectionOrder, hiddenSections } = layout;
+  const { sectionOrder, hiddenSections } = layout;
   const sectionVisible = (id: Parameters<typeof isWorkStatusSectionVisible>[1]) => isWorkStatusSectionVisible(hiddenSections, id);
   useSessionRecordDemand(sessionId, visible && sectionVisible('contextSources'));
 
@@ -47,10 +46,6 @@ export const WorkStatusSectionList: React.FC<{
     >
       {(primary) => sectionOrder.map((id) => {
         if (!sectionVisible(id)) return null;
-        if (isExtensionSectionId(id)) {
-          const guest = extensionSections.byId.get(id);
-          return guest ? <WorkStatusExtensionSection key={id} guest={guest} directory={directory} /> : null;
-        }
         return <React.Fragment key={id}>{id === 'session' || id === 'repository' ? primary[id] : secondarySections[id]}</React.Fragment>;
       })}
     </WorkStatusPrimaryGroup>

@@ -394,8 +394,6 @@ export const SETTINGS_REGISTRY = {
  agentUsageToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('agentUsageToolEnabled', (v) => useUIStore.getState().setAgentUsageToolEnabled(v)) }),
  agentSecretToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('agentSecretToolEnabled', (v) => useUIStore.getState().setAgentSecretToolEnabled(v)) }),
  agentWebToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('agentWebToolEnabled', (v) => useUIStore.getState().setAgentWebToolEnabled(v)) }),
- // `builtin` or an installed extension id; the server falls back to `builtin` when that extension cannot serve.
- browserProvider: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseNonEmptyString, validate: validateNonEmptyTrimmedString(), ui: uiStore('browserProvider', (v) => useUIStore.getState().setBrowserProvider(v)) }),
  agentNotifyToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('agentNotifyToolEnabled', (v) => useUIStore.getState().setAgentNotifyToolEnabled(v)) }),
  // Server-owned: whether this build has agent workflows (`OHPICHAMBER_WORKFLOWS_ENABLE`).
  agentWorkflowFeatureAvailable: field({

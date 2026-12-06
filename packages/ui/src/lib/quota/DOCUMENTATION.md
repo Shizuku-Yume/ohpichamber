@@ -7,13 +7,12 @@ This module owns usage-provider parsing, bounded quota reads, model-family defau
 ## Invariants
 
 - An unknown authenticated-provider inventory triggers reads of every provider because unknown does not prove absence. Deadlines cover response bodies and transports that ignore abort, preventing one preliminary inventory from blocking every quota result.
-- Extension-provider lists are accepted whole or fail whole so malformed data cannot silently hide a provider. Supported names and icons match manifest parsing, and built-ins precede extension entries in server order.
 - Gemini defaults recognize launch IDs and dotted or hyphenated minor versions, while earlier generations and embedding aliases stay out. Anthropic reports only models with plan limits, so every reported model remains enabled by default.
 - Narrow reset and usage labels retain the full value in tooltips. Missing grant type stays omitted on the wire so the server applies its `GLOBAL` default.
 - Spending amounts cross the wire as structured values and are formatted as money and labels in the active locale. An amount the server could not read stays visibly unknown; it never becomes zero.
 - Credit-metered windows carry structured `credits: { used, limit, remaining? }`; UI formatting chooses used or provider-reported remaining from the display mode, subtracting only when no provider remaining exists. Compact surfaces shorten every count from a thousand up while full figures stay in expanded usage surfaces and tooltips.
 - An authoritatively empty provider selection is a completed read, not an unanswered one: it marks quota ready and refreshes `lastUpdated`, because the Android widget uses that timestamp to acknowledge manual refresh. Missing-provider continuation does not fabricate that timestamp.
-- Both compact selectors take OpenRouter's cap keys and fallback row from `openRouterSpendSelection` in `windowKeys.ts`, so a cap whose spent amount is unknown still ranks ahead of the monthly total. It returns null for every other provider: the quota SDK lets an extension name a window `monthly_total`, and that window keeps the generic selection. No surface finds that row by its translated label or provider name.
+- Both compact selectors take OpenRouter's cap keys and fallback row from `openRouterSpendSelection` in `windowKeys.ts`, so a cap whose spent amount is unknown still ranks ahead of the monthly total. It returns null for every other provider: a non-OpenRouter window named `monthly_total` keeps the generic selection. No surface finds that row by its translated label or provider name.
 
 ## Decisions
 

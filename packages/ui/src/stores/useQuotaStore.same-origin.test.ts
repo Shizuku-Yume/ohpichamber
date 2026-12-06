@@ -27,17 +27,18 @@ test('Electron dev loads usage through its same-origin proxy before Settings ope
     if (pathname === '/api/config/settings') {
       return Response.json({ usageDropdownProviders: ['codex'] });
     }
-    if (pathname === '/api/quota/extensions') {
-      return Response.json({ extensions: [] });
-    }
     if (pathname === '/api/quota/providers') return Response.json({ providers: ['codex'] });
     if (pathname === '/api/quota/codex') {
       return Response.json({
         providerId: 'codex', providerName: 'Codex', ok: true, configured: true, fetchedAt: 123,
-        usage: { windows: { '5h': {
-          usedPercent: 42, remainingPercent: 58, windowSeconds: 18000,
-          resetAfterSeconds: 100, resetAt: 1000, resetAtFormatted: null, resetAfterFormatted: null,
-        } } },
+        usage: {
+          windows: {
+            '5h': {
+              usedPercent: 42, remainingPercent: 58, windowSeconds: 18000,
+              resetAfterSeconds: 100, resetAt: 1000, resetAtFormatted: null, resetAfterFormatted: null,
+            }
+          }
+        },
       });
     }
     throw new Error(`Unexpected request: ${path}`);
@@ -56,7 +57,7 @@ test('Electron dev loads usage through its same-origin proxy before Settings ope
 
     // Every read carries the workspace the Host resolves its credential catalog through.
     expect(requests).toEqual([
-      '/api/config/settings?surface=desktop', '/api/quota/extensions',
+      '/api/config/settings?surface=desktop',
       '/api/quota/providers?workspaceId=ws_same_origin', '/api/quota/codex?workspaceId=ws_same_origin',
     ]);
     expect(getRuntimeKey()).toBe('local');
@@ -65,7 +66,7 @@ test('Electron dev loads usage through its same-origin proxy before Settings ope
     expect(useQuotaStore.getState().results[0]?.usage?.windows['5h'].remainingPercent).toBe(58);
 
     await useQuotaStore.getState().ensureLoadedForRuntime();
-    expect(requests).toHaveLength(4);
+    expect(requests).toHaveLength(3);
   } finally {
     useQuotaStore.getState().resetForRuntimeSwitch();
     useConfigStore.setState({ isInitialized: previousInitialized, workspaceId: previousWorkspaceId });

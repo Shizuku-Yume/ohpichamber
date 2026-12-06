@@ -62,7 +62,6 @@ Counts are executed cases, including parameterized cases. Each experiment ran on
 | `state/promptHistorySearchRoute.test.ts` | 1 | 1 | 0 | 0 |
 | `submit/__tests__/buildOutgoingMessage.test.ts` | 46 | 44 | 0 | 2 |
 | `submit/__tests__/forkCommand.test.ts` | 5 | 5 | 0 | 0 |
-| `submit/__tests__/guestCommands.test.ts` | 3 | 3 | 0 | 0 |
 | `submit/__tests__/slashCommands.test.ts` | 25 | 25 | 0 | 0 |
 | `ui/ComposerActionButtons.test.tsx` | 11 | 11 | 0 | 0 |
 | `ui/DraftTargetSelectors.test.tsx` | 3 | 3 | 0 | 0 |
@@ -93,7 +92,6 @@ Counts are executed cases, including parameterized cases. Each experiment ran on
 ## Still waits on real time
 
 - state/__tests__/useComposerDraft.fork.test.ts: persists a replay even when its text equals the outgoing source draft. It waits 550 ms. Dropping the forced persistence call made it red, so it remains unchanged.
-
 
 ## __tests__/dictationInsertAndSend.test.ts
 
@@ -335,7 +333,6 @@ Counts are executed cases, including parameterized cases. Each experiment ran on
 - `composerReferences.test.ts:45`  > references from every source sit side by side in attach order: `composerReferences.ts`. Kept unchanged; red after `index === -1` to `!(index === -1)`.
 - `composerReferences.test.ts:56`  > attaching an item again replaces it where it stands: `composerReferences.ts`. Kept unchanged; red after `index === -1` to `!(index === -1)`.
 - `composerReferences.test.ts:64`  > removing one keeps the rest: `composerReferences.ts`. Kept unchanged; red after `\`repository:${reference.url.toLowerCase()}\`` to `''`.
-- `composerReferences.test.ts:69`  > a reference sends its text and identity, and a guest keeps its data: `composerReferences.ts`. Kept unchanged; red after `reference.data !== undefined` to `!(reference.data !== undefined)`.
 - `composerReferences.test.ts:74`  > a sent reference becomes the session link the sidebar reads: `composerReferences.ts`. Kept unchanged; red after `reference.kind === 'change-request'` to `!(reference.kind === 'change-request')`.
 
 ## editor/__tests__/ComposerEditorView.test.ts
@@ -973,9 +970,6 @@ Counts are executed cases, including parameterized cases. Each experiment ran on
 - `submit/__tests__/buildOutgoingMessage.test.ts:269` synthetic context > a linked PR is sent as its context only, with no instructions guessing the intent: `submit/buildOutgoingMessage.ts`. Kept unchanged; red after `'change-request'` to `''`.
 - `submit/__tests__/buildOutgoingMessage.test.ts:281` synthetic context > a linked issue is sent as context: `submit/buildOutgoingMessage.ts`. Kept unchanged; red after `'repository-issue'` to `''`.
 - `submit/__tests__/buildOutgoingMessage.test.ts:292` synthetic context > a linked tracker item is sent as context: `submit/buildOutgoingMessage.ts`. Kept unchanged; red after `'tracker-item'` to `''`.
-- `submit/__tests__/buildOutgoingMessage.test.ts:303` synthetic context > a linked guest issue is sent as context: `submit/buildOutgoingMessage.ts`. Kept unchanged; red after ` === ` to ` !== `.
-- `submit/__tests__/buildOutgoingMessage.test.ts:327` synthetic context > a linked guest issue keeps its opaque data in metadata only: `submit/buildOutgoingMessage.ts`. Kept unchanged; red after ` !== ` to ` === `.
-- `submit/__tests__/buildOutgoingMessage.test.ts:345` synthetic context > a linked guest pull is sent as guest-pr context: `submit/buildOutgoingMessage.ts`. Kept unchanged; red after ` === ` to ` !== `.
 - `submit/__tests__/buildOutgoingMessage.test.ts:370` synthetic context > synthetic texts precede the linked references: `submit/buildOutgoingMessage.ts`. Kept unchanged; red after `context.push({ kind: 'synthetic', text });` to `;`.
 - `submit/__tests__/buildOutgoingMessage.test.ts:381` synthetic context > skills named inline are reported, not turned into a part: `submit/buildOutgoingMessage.ts`. Kept unchanged; red after `skillNames.push(name);` to `;`.
 - `submit/__tests__/buildOutgoingMessage.test.ts:387` synthetic context > skills named in the composer are collected in order without duplicates: `submit/buildOutgoingMessage.ts`. Kept unchanged; red after `skillNames.push(name);` to `;`.
@@ -1001,12 +995,6 @@ Counts are executed cases, including parameterized cases. Each experiment ran on
 - `submit/__tests__/forkCommand.test.ts:50` runForkCommand > a failed fork throws and sends nothing: `submit/forkCommand.ts`. Kept unchanged; red after `await deps.fork(sourceSessionId)` to `await deps.fork(sourceSessionId).catch(() => null)`.
 - `submit/__tests__/forkCommand.test.ts:56` runForkCommand > a failed send puts the text into the fork composer: `submit/forkCommand.ts`. Kept unchanged; red after `target` to `!(target)`.
 - `submit/__tests__/forkCommand.test.ts:62` runForkCommand > a runtime switch mid-fork stops before sending: `submit/forkCommand.ts`. Kept unchanged; red after `'stale'` to `''`.
-
-## submit/__tests__/guestCommands.test.ts
-
-- `submit/__tests__/guestCommands.test.ts:13` routeGuestSlashCommand > routes a guest command with its argument as typed: `submit/guestCommands.ts`. Kept unchanged; red after ` === ` to ` !== `.
-- `submit/__tests__/guestCommands.test.ts:22` routeGuestSlashCommand > leaves everything else to the composer: `submit/guestCommands.ts`. Kept unchanged; red after ` \|\| ` to ` && `.
-- `submit/__tests__/guestCommands.test.ts:32` reservedComposerCommandNames > holds the composer commands and the OpenCode commands, lowercased: `submit/guestCommands.ts`. Kept unchanged; red after `names.add(command.name.toLowerCase());` to `;`.
 
 ## submit/__tests__/slashCommands.test.ts
 

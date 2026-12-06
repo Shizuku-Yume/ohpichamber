@@ -23,9 +23,9 @@ describe('Usage provider deep-links for Android home widgets', () => {
     });
   });
 
-  test('opens extension-supplied quota providers without the SDK guest', () => {
-    expect(parseDeepLink('ohpichamber://settings/usage?provider=ext-antigravity-usage')).toEqual({
-      type: 'settings', section: 'usage', providerId: 'ext-antigravity-usage',
+  test('opens a hyphenated custom quota provider id', () => {
+    expect(parseDeepLink('ohpichamber://settings/usage?provider=my-custom-provider')).toEqual({
+      type: 'settings', section: 'usage', providerId: 'my-custom-provider',
     });
   });
 

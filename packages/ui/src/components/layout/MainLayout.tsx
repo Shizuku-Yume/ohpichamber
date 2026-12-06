@@ -16,10 +16,6 @@ import { useContextWindowOwner } from '@/hooks/useContextWindowOwner';
 import { useContextWindowStore } from '@/lib/contextWindow/store';
 import { DetachedPanelRail } from './DetachedPanelRail';
 import { ContextPanelRail } from './ContextPanelRail';
-import { GuestHosts } from './GuestHosts';
-import { PluginPane } from './PluginPane';
-import { useGuestPages } from '@/hooks/useGuestSurfaces';
-import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { SessionSidebar } from '@/components/session/SessionSidebar';
 import { SessionDialogs } from '@/components/session/SessionDialogs';
@@ -30,7 +26,6 @@ import { RunAutoFusion } from '@/lib/multirun/autoFusion';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useUpdatePolling } from '@/hooks/useUpdatePolling';
-import { useGuestUpdateNotice } from '@/hooks/useGuestUpdateNotice';
 import { useTerminalSessionKeepalive } from '@/hooks/useTerminalSessionKeepalive';
 import { useDeviceInfo } from '@/lib/device';
 import { cn } from '@/lib/utils';
@@ -110,19 +105,12 @@ export const MainLayout: React.FC = () => {
  const isHelpDialogOpen = useUIStore((state) => state.isHelpDialogOpen);
  const isRuntimeStatusDialogOpen = useUIStore((state) => state.isRuntimeStatusDialogOpen);
  const isProjectActionsDialogOpen = useUIStore((state) => state.isProjectActionsDialogOpen);
- const openGuestPageId = useUIStore((state) => state.openGuestPageId);
- const guestPages = useGuestPages();
- const guestPage = guestPages.find((guest) => guest.id === openGuestPageId);
- React.useEffect(() => {
-  if (openGuestPageId && !guestPage) useUIStore.getState().setOpenGuestPage(null);
- }, [openGuestPageId, guestPage]);
- React.useEffect(() => subscribeRuntimeEndpointChanged(() => useUIStore.getState().setOpenGuestPage(null)), []);
  // A move in another window (the desktop app and a browser on one host)
  // puts the surface in the same zone here.
  React.useEffect(() => followZonePlacementOfOtherWindows(), []);
  useContextWindowOwner();
  const contextPanelDetached = useContextWindowStore((state) => state.detached);
- const isSurfacePageOpen = isScheduledTasksPageOpen || isArchivePageOpen || isIntegrationsCatalogOpen || isUsageStatsPageOpen || isSourceBoardOpen || isOverviewOpen || Boolean(worktreesPageProjectId) || isRunOverviewOpen || Boolean(guestPage);
+ const isSurfacePageOpen = isScheduledTasksPageOpen || isArchivePageOpen || isIntegrationsCatalogOpen || isUsageStatsPageOpen || isSourceBoardOpen || isOverviewOpen || Boolean(worktreesPageProjectId) || isRunOverviewOpen;
  const mainRef = React.useRef<HTMLElement | null>(null);
  React.useEffect(() => {
   if (!isSurfacePageOpen) return;
@@ -147,7 +135,6 @@ export const MainLayout: React.FC = () => {
  const { isMobile } = useDeviceInfo();
 
  useUpdatePolling();
- useGuestUpdateNotice();
 
  React.useEffect(() => {
   const previous = useUIStore.getState().isMobile;
@@ -198,10 +185,6 @@ export const MainLayout: React.FC = () => {
               <OnDemand needed={isSourceBoardOpen} load={loadSourceBoardView} onFailure={closeMainSurfaces} />
               <ErrorBoundary><OnDemand needed={isOverviewOpen} load={loadOverviewView} onFailure={closeMainSurfaces} /></ErrorBoundary>
               <ErrorBoundary><OnDemand needed={Boolean(worktreesPageProjectId)} load={loadWorktreesView} onFailure={closeMainSurfaces} /></ErrorBoundary>
-              {guestPage && <div className="absolute inset-0 z-10 bg-background">
-               <ErrorBoundary><PluginPane mode={`plugin:${guestPage.id}`} surface="page" item={null}
-                onDismiss={() => useUIStore.getState().setOpenGuestPage(null)} /></ErrorBoundary>
-              </div>}
              </main>
              {contextPanelDetached ? null : <ContextPanel zone="bottom" fileTabCloseGuard={fileTabCloseGuard} fileTabSelectionGuard={fileTabSelectionGuard} />}
             </div>
@@ -219,7 +202,6 @@ export const MainLayout: React.FC = () => {
          <div className="border-t border-border" data-page-scroll-lock="true">
           <ErrorBoundary>{contextPanelDetached ? <DetachedPanelRail /> : <ContextPanelRail />}</ErrorBoundary>
          </div>
-         <ErrorBoundary><GuestHosts /></ErrorBoundary>
         </div>
        </div>
       </div>

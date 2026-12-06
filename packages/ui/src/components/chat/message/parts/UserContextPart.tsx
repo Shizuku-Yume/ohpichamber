@@ -270,8 +270,6 @@ const UserContextPart: React.FC<{
         case 'repository-issue':
         case 'repository-discussion':
         case 'change-request':
-        case 'guest-issue':
-        case 'guest-pr':
         case 'session':
         case 'session-message':
             return null;

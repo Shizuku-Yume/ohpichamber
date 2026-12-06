@@ -51,7 +51,6 @@ import { SnippetsSidebar } from '@/components/sections/snippets/SnippetsSidebar'
 import { SnippetsPage } from '@/components/sections/snippets/SnippetsPage';
 import { GitPage } from '@/components/sections/git-identities/GitPage';
 import { IntegrationsPage } from '@/components/sections/integrations/IntegrationsPage';
-import { ExtensionsPage } from '@/components/sections/extensions/ExtensionsPage';
 import type { OhPiChamberSection } from '@/components/sections/ohpichamber/types';
 import { OhPiChamberPage } from '@/components/sections/ohpichamber/OhPiChamberPage';
 import { AboutSettings } from '@/components/sections/ohpichamber/AboutSettings';
@@ -128,7 +127,6 @@ const pageOrder: SettingsPageSlug[] = [
   'shortcuts',
   'voice',
   'integrations',
-  'extensions',
   'usage',
   'about',
   'projects',
@@ -416,17 +414,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
       return 'plugins.spec';
     }
 
-    if (result.id === 'extensions.gitIdentity') {
-      return 'extensions.add';
-    }
-
-    // The Claude integration has no dedicated card; its search result opens
-    // the extension catalog section that lists the bundled integrations.
-    if (result.id === 'integrations.third-party.opencode-claude') {
-      return 'integrations.extensions';
-    }
-
-
     const projectTab = projectSettingsTabForSearchTarget(result.id);
     if (projectTab) {
       useProjectSettingsTabStore.getState().setTab(projectTab);
@@ -665,8 +652,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
         return <MemoryPage />;
       case 'model-roles':
         return <ModelRolesPage />;
-      case 'extensions':
-        return <ExtensionsPage />;
       case 'general':
       case 'appearance':
       case 'chat':

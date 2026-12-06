@@ -49,7 +49,7 @@ describe('findLinkedPrsWithoutState', () => {
       key: `${owner}#${number}`, identifier: `#${number}`, url: `https://github.com/${owner}/app/pull/${number}`, title: `PR ${number}`,
       repository: { key: `${owner}#${number}`, provider, instance: 'github.com', owner, repo: 'app', number, thread: 'pull' },
     });
-    const other: LinkedSidebarChange = { key: 'guest:x', identifier: 'X-1', url: 'https://x', title: 'Guest' };
+    const other: LinkedSidebarChange = { key: 'untracked:x', identifier: 'X-1', url: 'https://x', title: 'External reference' };
     expect(findLinkedPrsWithoutState([link(7, 'Acme'), link(8), other], [summary(7, 'open')]).map((entry) => entry.repository?.number)).toEqual([8]);
     expect(findLinkedPrsWithoutState([link(7)], [])).toHaveLength(1);
     // The same path and number on another provider is another change request.

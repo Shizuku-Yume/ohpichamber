@@ -21,8 +21,6 @@ import { findSessionLinks, sessionLinkKey, type SessionLinkTarget } from '@/lib/
 import { sessionMentionChip } from '@/lib/messages/sessionMentionChip';
 import { appOwnOrigins } from '@/lib/router/appOrigins';
 import { readLinkedReferences, useDraftLinkedReferences, useLinkedReferenceDrafts } from '../../composer/linkedReferenceDrafts';
-import { useGuestCommands } from '@/hooks/useGuestSurfaces';
-import { reservedComposerCommandNames } from '../../composer/submit/guestCommands';
 import { selectAvailableSkillsForDirectory, useSkillsStore } from '@/stores/useSkillsStore';
 import { selectCommandsForComposer, useCommandsStore } from '@/stores/useCommandsStore';
 import { useComposerConfigDirectory } from '@/hooks/useComposerConfigDirectory';
@@ -33,6 +31,11 @@ import { useComposerTextEffect } from '../../composer/state/composerText';
 import { useStableHandler } from './useStableHandler';
 
 const EMPTY_COMPOSER_SKILLS: [] = [];
+
+const COMPOSER_LOCAL_COMMAND_NAMES = [
+    'init', 'review', 'undo', 'redo', 'timeline', 'compact', 'fork', 'btw', 'summary', 'workspace-review', 'handoff-review',
+    'plan-feature', 'craft-goal', 'schedule-task', 'catch-up', 'debug', 'weigh', 'explore',
+];
 
 type Dependencies = {
     selection: Pick<ReturnType<typeof useComposerSelection>, 'agents'>;
@@ -81,7 +84,8 @@ export function useComposerLanguage({
         : selectAvailableSkillsForDirectory(s, commandsTarget.directory));
 
     const knownSlashNames = React.useMemo(() => {
-        const names = reservedComposerCommandNames(availableCommands);
+        const names = new Set<string>(COMPOSER_LOCAL_COMMAND_NAMES);
+        for (const command of availableCommands) names.add(command.name.toLowerCase());
         if (isMobile) names.delete('handoff-review');
         return names;
     }, [availableCommands, isMobile]);
@@ -90,15 +94,6 @@ export function useComposerLanguage({
         () => new Set(availableSkills.map((skill) => skill.name.toLowerCase())),
         [availableSkills],
     );
-
-    const guestCommands = useGuestCommands(knownSlashNames);
-
-    const knownSlashNamesWithGuests = React.useMemo(() => {
-        if (guestCommands.length === 0) return knownSlashNames;
-        const names = new Set(knownSlashNames);
-        for (const entry of guestCommands) names.add(entry.command.name);
-        return names;
-    }, [guestCommands, knownSlashNames]);
 
     const availableSnippets = useSnippetsStore((s) => s.snippets);
 
@@ -300,7 +295,7 @@ export function useComposerLanguage({
         get confirmedMentions() { return confirmedMentionsRef.current; },
         confirmedMentionsRevision,
         mentionDismissal,
-        knownSlashNames: knownSlashNamesWithGuests,
+        knownSlashNames,
         knownSnippetTriggers,
         attachmentFilenames,
         pendingAttachmentFilenames: pendingPastedAttachmentFilenamesRef.current,
@@ -312,10 +307,10 @@ export function useComposerLanguage({
         sessionLinkChips,
         sessionLinkOrigins,
         referenceLinkChips,
-    }), [attachmentFilenames, confirmedMentionsRevision, currentTheme.metadata.variant, inputMode, knownAgentNames, knownSkillNames, knownSlashNamesWithGuests, knownSnippetTriggers, mentionDismissal, missingAttachmentNames, openChip, referenceLinkChips, sessionLinkChips, sessionLinkOrigins, t, confirmedMentionsRef, pendingPastedAttachmentFilenamesRef]);
+    }), [attachmentFilenames, confirmedMentionsRevision, currentTheme.metadata.variant, inputMode, knownAgentNames, knownSkillNames, knownSlashNames, knownSnippetTriggers, mentionDismissal, missingAttachmentNames, openChip, referenceLinkChips, sessionLinkChips, sessionLinkOrigins, t, confirmedMentionsRef, pendingPastedAttachmentFilenamesRef]);
 
     return {
-        knownAgentNamesRef, setConfirmedMentionsRevision, guestCommands, readSessionMentionsBeforeSend,
+        knownAgentNamesRef, setConfirmedMentionsRevision, readSessionMentionsBeforeSend,
         linkedReferences, availableSkills, referenceLinksIn, sessionMentionsIn, rememberSessionMentions, loadCommands,
         referencePickerDirectory, referenceScope, chatDraftIdentityKeyRef, pastedSessionIds, linkPastedSessionId,
         setOpenSharedPageKey, sessionLinkOrigins, resolveSessionLinks, readPastedReferenceLinks,

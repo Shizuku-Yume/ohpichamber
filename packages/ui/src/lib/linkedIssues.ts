@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { JsonValueSchema, type JsonValue, type Session } from '@ohpichamber/agent-contract';
+import type { Session } from '@ohpichamber/agent-contract';
 import { getSessionMetadata, type SessionMetadataRecord } from './sessionReviewMetadata';
 import type { RepositoryUrlMatcher } from './source-control/repositoryUrlMatcher';
 import { formatChangeRequestReference } from './source-control/providers/terminology';
@@ -17,25 +17,6 @@ type LinkedRepositoryIssue = {
   linkedAt: number;
 };
 
-export type LinkedGuestIssue = {
-  id: string;
-  providerId: string;
-  identifier: string;
-  title: string;
-  url: string;
-  kind: 'guest';
-  thread?: 'issue' | 'pull';
-  author?: string;
-  head?: string;
-  base?: string;
-  data?: JsonValue;
-  linkedAt: number;
-};
-
-const isGuestPull = (entry: { thread?: 'issue' | 'pull' }): boolean => (
-  entry.thread === 'pull'
-);
-
 type LinkedExternalItem = {
   id: string;
   kind: 'external';
@@ -46,7 +27,7 @@ type LinkedExternalItem = {
   linkedAt: number;
 };
 
-export type LinkedIssue = LinkedRepositoryIssue | LinkedGuestIssue | LinkedExternalItem;
+export type LinkedIssue = LinkedRepositoryIssue | LinkedExternalItem;
 
 const isLinkedRepositoryIssue = (value: unknown): value is LinkedRepositoryIssue => (
   isRecord(value)
@@ -57,26 +38,6 @@ const isLinkedRepositoryIssue = (value: unknown): value is LinkedRepositoryIssue
   && typeof value.title === 'string'
   && typeof value.url === 'string'
   && (value.kind === 'issue' || value.kind === 'pull')
-  && typeof value.linkedAt === 'number'
-  && Number.isFinite(value.linkedAt)
-);
-
-const isLinkedGuestIssue = (value: unknown): value is LinkedGuestIssue => (
-  isRecord(value)
-  && typeof value.id === 'string'
-  && value.id.length > 0
-  && typeof value.providerId === 'string'
-  && value.providerId.length > 0
-  && typeof value.identifier === 'string'
-  && value.identifier.length > 0
-  && typeof value.title === 'string'
-  && typeof value.url === 'string'
-  && value.kind === 'guest'
-  && (value.thread === undefined || value.thread === 'issue' || value.thread === 'pull')
-  && (value.author === undefined || typeof value.author === 'string')
-  && (value.head === undefined || typeof value.head === 'string')
-  && (value.base === undefined || typeof value.base === 'string')
-  && (value.data === undefined || JsonValueSchema.safeParse(value.data).success)
   && typeof value.linkedAt === 'number'
   && Number.isFinite(value.linkedAt)
 );
@@ -96,7 +57,7 @@ const isLinkedExternalItem = (value: unknown): value is LinkedExternalItem => (
 );
 
 const isLinkedIssue = (value: unknown): value is LinkedIssue => (
-  isLinkedRepositoryIssue(value) || isLinkedGuestIssue(value) || isLinkedExternalItem(value)
+  isLinkedRepositoryIssue(value) || isLinkedExternalItem(value)
 );
 
 const linkedIssueListSchema = z.array(z.unknown()).catch([]).transform((values) => values.flatMap((value): LinkedIssue[] => (
@@ -105,7 +66,6 @@ const linkedIssueListSchema = z.array(z.unknown()).catch([]).transform((values) 
 
 export const isLinkedChange = (entry: LinkedIssue): boolean => (
   entry.kind === 'pull'
-  || (entry.kind === 'guest' && isGuestPull(entry))
   || (entry.kind === 'external' && entry.thread === 'change')
 );
 
@@ -150,45 +110,6 @@ export const buildLinkedIssue = (input: {
     authorAvatarUrl: input.author?.avatarUrl ?? undefined,
     linkedAt: input.linkedAt,
   };
-};
-
-export const buildLinkedGuestIssue = (input: {
-  providerId: string;
-  identifier: string;
-  title: string;
-  url: string;
-  thread?: 'issue' | 'pull';
-  author?: string;
-  head?: string;
-  base?: string;
-  data?: JsonValue;
-  linkedAt: number;
-}): LinkedGuestIssue => {
-  const next: LinkedGuestIssue = {
-    id: `guest:${input.providerId}:${input.identifier}`,
-    providerId: input.providerId,
-    identifier: input.identifier,
-    title: input.title,
-    url: input.url,
-    kind: 'guest',
-    thread: input.thread === 'pull' ? 'pull' : 'issue',
-    linkedAt: input.linkedAt,
-  };
-  if (input.author?.trim()) {
-    next.author = input.author.trim();
-  }
-  if (next.thread === 'pull') {
-    if (input.head?.trim()) {
-      next.head = input.head.trim();
-    }
-    if (input.base?.trim()) {
-      next.base = input.base.trim();
-    }
-  }
-  if (input.data !== undefined) {
-    next.data = input.data;
-  }
-  return next;
 };
 
 export const buildLinkedDiscussion = (input: { url: string; number: number; title: string; linkedAt: number }): LinkedExternalItem => {
@@ -282,7 +203,7 @@ const buildLinkedSidebarChanges = (session: Session | null | undefined, matcher:
       return [{ key: repository.key, identifier: repositoryThreadIdentifier(repository, matcher), url: entry.url, title: entry.title, repository }];
     }
     if (entry.kind === 'pull') return [{ key: entry.id, identifier: `#${entry.number}`, url: entry.url, title: entry.title }];
-    return entry.kind === 'guest' || entry.kind === 'external'
+    return entry.kind === 'external'
       ? [{ key: entry.id, identifier: entry.identifier, url: entry.url, title: entry.title }]
       : [];
   });
@@ -290,7 +211,7 @@ const buildLinkedSidebarChanges = (session: Session | null | undefined, matcher:
 
 export type LinkedSidebarIssue =
   | { source: 'repository'; key: string; ref: RepositoryThreadRef & { thread: 'issue' | 'discussion' }; identifier: string; url: string; title: string }
-  | { source: 'guest' | 'external'; key: string; identifier: string; url: string; title: string };
+  | { source: 'external'; key: string; identifier: string; url: string; title: string };
 
 const buildLinkedSidebarIssues = (session: Session | null | undefined, matcher: RepositoryUrlMatcher): LinkedSidebarIssue[] => {
   const seen = new Set<string>();
@@ -305,9 +226,6 @@ const buildLinkedSidebarIssues = (session: Session | null | undefined, matcher: 
     }
     if (entry.kind === 'issue') {
       return [{ source: 'external', key: entry.id, identifier: `#${entry.number}`, url: entry.url, title: entry.title }];
-    }
-    if (entry.kind === 'guest') {
-      return [{ source: 'guest', key: entry.id, identifier: entry.identifier, url: entry.url, title: entry.title }];
     }
     if (entry.kind === 'external') {
       return [{ source: 'external', key: entry.id, identifier: entry.identifier, url: entry.url, title: entry.title }];

@@ -18,21 +18,10 @@ import {
 import {
   WORK_STATUS_SECTION_LABEL_KEYS,
   areAllWorkStatusSectionsHidden,
-  isExtensionSectionId,
   isWorkStatusSectionVisible,
   resolveWorkStatusSectionOrder,
   type WorkStatusPanelSectionId,
 } from './sections';
-import { useWorkStatusExtensionSections, type WorkStatusExtensionSections } from './useWorkStatusExtensionSections';
-
-const useSectionLabel = (extensions: WorkStatusExtensionSections) => {
-  const { t } = useI18n();
-  return React.useCallback((sectionId: WorkStatusPanelSectionId): string => {
-    if (!isExtensionSectionId(sectionId)) return t(WORK_STATUS_SECTION_LABEL_KEYS[sectionId]);
-    const guest = extensions.byId.get(sectionId);
-    return guest ? guest.statusTitle ?? guest.name : sectionId;
-  }, [extensions, t]);
-};
 
 const SortableSectionRow: React.FC<{
   sectionId: WorkStatusPanelSectionId;
@@ -42,7 +31,6 @@ const SortableSectionRow: React.FC<{
 }> = ({ sectionId, label, checked, onChange }) => {
   const { t } = useI18n();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: sectionId });
-  const extension = isExtensionSectionId(sectionId);
   return (
     <div
       ref={setNodeRef}
@@ -61,16 +49,13 @@ const SortableSectionRow: React.FC<{
         <Icon name="draggable" className="size-4" />
       </Button>
       <SettingsCheckboxRow
-        settingsItem={extension ? undefined : `chat.work-status.section.${sectionId}`}
+        settingsItem={`chat.work-status.section.${sectionId}`}
         checked={checked}
         onChange={onChange}
         label={label}
         ariaLabel={label}
         className="min-w-0 flex-1"
       />
-      {extension ? (
-        <span className="shrink-0 text-xs text-muted-foreground">{t('chat.workStatus.sections.extensionBadge')}</span>
-      ) : null}
     </div>
   );
 };
@@ -85,11 +70,9 @@ export const WorkStatusSectionsDialog: React.FC<{
   const setHiddenSections = useUIStore((state) => state.setWorkStatusHiddenSections);
   const storedOrder = useUIStore((state) => state.workStatusSectionOrder);
   const setSectionOrder = useUIStore((state) => state.setWorkStatusSectionOrder);
-  const extensionSections = useWorkStatusExtensionSections();
-  const sectionLabel = useSectionLabel(extensionSections);
   const sectionOrder = React.useMemo(
-    () => resolveWorkStatusSectionOrder(storedOrder, extensionSections.ids),
-    [extensionSections.ids, storedOrder],
+    () => resolveWorkStatusSectionOrder(storedOrder),
+    [storedOrder],
   );
   const dragging = React.useRef(false);
   const sensors = useSensors(
@@ -112,7 +95,7 @@ export const WorkStatusSectionsDialog: React.FC<{
       const section = sectionOrder.find((id) => id === activeId);
       if (!section) return undefined;
       return t('chat.workStatus.sections.position', {
-        label: sectionLabel(section),
+        label: t(WORK_STATUS_SECTION_LABEL_KEYS[section]),
         position: sectionOrder.findIndex((id) => id === overId) + 1,
         count: sectionOrder.length,
       });
@@ -127,10 +110,10 @@ export const WorkStatusSectionsDialog: React.FC<{
       screenReaderInstructions: { draggable: t('chat.workStatus.sections.dragInstructions') },
       announcements,
     };
-  }, [sectionLabel, sectionOrder, t]);
+  }, [sectionOrder, t]);
 
   const allVisible = sectionOrder.every((id) => isWorkStatusSectionVisible(hidden, id));
-  const noneVisible = areAllWorkStatusSectionsHidden(hidden, extensionSections.ids);
+  const noneVisible = areAllWorkStatusSectionsHidden(hidden);
 
   const handleShowAll = () => setHiddenSections([]);
 
@@ -163,7 +146,7 @@ export const WorkStatusSectionsDialog: React.FC<{
                 <SortableSectionRow
                   key={sectionId}
                   sectionId={sectionId}
-                  label={sectionLabel(sectionId)}
+                  label={t(WORK_STATUS_SECTION_LABEL_KEYS[sectionId])}
                   checked={isWorkStatusSectionVisible(hidden, sectionId)}
                   onChange={(checked) => setSectionVisible(sectionId, checked)}
                 />

@@ -12,8 +12,8 @@ by their existing modules.
 Each operation owns its state. Directory listing owns its request coordinator
 and snapshots; file operations own create, rename and delete dialogs and
 mutations; comments own selection and comment UI; tabs own selection and their
-overflow observer. Saving, canvases, preview modes, editor configuration and
-navigation each declare their state in their owning module. The loaded
+overflow observer. Saving, preview modes, editor configuration and navigation each
+declare their state in their owning module. The loaded
 document model holds the read baseline shared by opening, saving and freshness.
 
 `FilesView` passes named domain dependencies explicitly. A consumer takes only
@@ -81,8 +81,7 @@ functions.
   defaults before pending navigation.
 - State, refs, effect dependencies, editor keys and lazy preview lifetimes stay
   stable across renders.
-- The viewer's render functions return their element trees directly. Exactly one
-  guest canvas mounts, with its existing remount key.
+- The viewer's render functions return their element trees directly.
 - The file position cache remains module-scoped and bounded to 100 entries.
 - Runtime and directory guards belong to the operation performing the read or
   write.

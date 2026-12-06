@@ -437,7 +437,6 @@ export const uiStorePersistOptions = {
     agentWebToolEnabled: state.agentWebToolEnabled,
     messageSearchEnabled: state.messageSearchEnabled,
     messageSearchReasoningEnabled: state.messageSearchReasoningEnabled,
-    browserProvider: state.browserProvider,
     agentKnowledgeToolEnabled: state.agentKnowledgeToolEnabled,
     agentNotifyToolEnabled: state.agentNotifyToolEnabled,
     agentUsageToolEnabled: state.agentUsageToolEnabled,

@@ -1,6 +1,4 @@
-import type { useI18n } from '@/lib/i18n';
 import type { useComposerSessionScope } from './useComposerSessionScope';
-import type { useComposerReferenceDrafts } from './useComposerReferenceDrafts';
 import type { useComposerMentionPaths } from './useComposerMentionPaths';
 import type { useComposerLanguage } from './useComposerLanguage';
 import type { useComposerEditorState } from './useComposerEditorState';
@@ -8,13 +6,9 @@ import type { useComposerEditorActions } from './useComposerEditorActions';
 import type { useComposerDraftText } from './useComposerDraftText';
 import type { useComposerAutocompleteState } from './useComposerAutocompleteState';
 import type { ComposerSendHandlers } from './composerSendHandlers';
-import type { GuestMention } from '@/lib/guests/mentions';
 import type { CommandInfo } from '../../CommandAutocomplete';
 import type { Session } from '@ohpichamber/agent-contract';
-import { captureRuntimeInstance } from '@/lib/runtime-switch';
-import { resolveGuestMention } from '@/lib/guests/mentions';
 import { withoutSnippetToken } from '@/lib/snippetNames';
-import { toast } from '@/components/ui';
 import { sessionLinkText, sessionReference } from '../../composer/sessionReferences';
 import { confirmMention } from '../../composer/language/mentions';
 import { lastPrefixSigilIndex } from '../../composer/language/prefixTokens';
@@ -24,12 +18,10 @@ import { useStableHandler } from './useStableHandler';
 type Dependencies = {
     editorState: Pick<ReturnType<typeof useComposerEditorState>, 'composerRef'>;
     autocompleteState: Pick<ReturnType<typeof useComposerAutocompleteState>, 'completingMentionRef' | 'closeAutocomplete' | 'openAutocomplete' | 'autocompleteQuery'>;
-    draftText: Pick<ReturnType<typeof useComposerDraftText>, 'confirmedMentionsRef' | 'composerText' | 'setMessage' | 'currentChatDraftIdentityRef'>;
-    i18n: Pick<ReturnType<typeof useI18n>, 't'>;
+    draftText: Pick<ReturnType<typeof useComposerDraftText>, 'confirmedMentionsRef' | 'composerText' | 'setMessage'>;
     mentionPaths: Pick<ReturnType<typeof useComposerMentionPaths>, 'toMentionPath'>;
     language: Pick<ReturnType<typeof useComposerLanguage>, 'rememberSessionMentions'>;
     editorActions: Pick<ReturnType<typeof useComposerEditorActions>, 'updateAutocompleteState'>;
-    referenceDrafts: Pick<ReturnType<typeof useComposerReferenceDrafts>, 'handleGuestAttach'>;
     sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'currentSessionId'>;
     sendHandlers: Pick<ComposerSendHandlers, 'handleSubmitRef'>;
 };
@@ -43,22 +35,19 @@ export interface ComposerCompletions {
     handleFileSelect: (file: { name: string; path: string; relativePath?: string }) => void;
     handleAgentSelect: (name: string) => void;
     handleSessionSelect: (session: Session) => void;
-    handleExtensionMentionSelect: (mention: GuestMention) => void;
     handleEmojiSelect: (emoji: string) => void;
 }
 
 export function useComposerCompletions({
-    editorState, autocompleteState, draftText, i18n, mentionPaths, language, editorActions,
-    referenceDrafts, sessionScope, sendHandlers,
+    editorState, autocompleteState, draftText, mentionPaths, language, editorActions,
+    sessionScope, sendHandlers,
 }: Dependencies): ComposerCompletions {
     const { composerRef } = editorState;
     const { completingMentionRef, closeAutocomplete, autocompleteQuery } = autocompleteState;
-    const { confirmedMentionsRef, composerText, setMessage, currentChatDraftIdentityRef } = draftText;
-    const { t } = i18n;
+    const { confirmedMentionsRef, composerText, setMessage } = draftText;
     const { toMentionPath } = mentionPaths;
     const { rememberSessionMentions } = language;
     const { updateAutocompleteState } = editorActions;
-    const { handleGuestAttach } = referenceDrafts;
     const { currentSessionId } = sessionScope;
     const { handleSubmitRef } = sendHandlers;
 
@@ -109,28 +98,6 @@ export function useComposerCompletions({
         });
         closeAutocomplete();
         composerRef.current?.focus();
-    });
-
-    const handleExtensionMentionSelect = useStableHandler((mention: GuestMention) => {
-        const editor = composerRef.current;
-        if (editor) {
-            const value = editor.getValue();
-            const cursorPosition = editor.getSelection().start;
-            const lastAtSymbol = value.substring(0, cursorPosition).lastIndexOf('@');
-            if (lastAtSymbol !== -1) editor.replaceRange(lastAtSymbol, cursorPosition, '');
-        }
-        closeAutocomplete();
-        editor?.focus();
-        const pickedIn = JSON.stringify(currentChatDraftIdentityRef.current);
-        const isCurrent = captureRuntimeInstance();
-        void resolveGuestMention(mention).then((item) => {
-            if (!isCurrent() || JSON.stringify(currentChatDraftIdentityRef.current) !== pickedIn) return;
-            if (!item) {
-                toast.error(t('chat.composer.extensionMention.failed', { title: mention.title, extension: mention.label }));
-                return;
-            }
-            handleGuestAttach(item);
-        });
     });
 
     const handleSkillSelect = useStableHandler((skillName: string) => {
@@ -240,6 +207,6 @@ export function useComposerCompletions({
     return {
         handleCommandSelect, handleSkillSelect, handleSnippetSelect, snippetDraftText,
         handleSnippetDraftSaved, handleFileSelect, handleAgentSelect, handleSessionSelect,
-        handleExtensionMentionSelect, handleEmojiSelect,
+        handleEmojiSelect,
     };
 }

@@ -33,7 +33,6 @@ const BRANDS = {
   snyk: 'snyk',
   'openai-pdf': 'openai',
   'langsmith-plugin': 'langchain',
-  excalidraw: 'excalidraw',
   posthog: 'posthog',
   render: 'render',
   'mcp-toolbox': 'googlecloud',

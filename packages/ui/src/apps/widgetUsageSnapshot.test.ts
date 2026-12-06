@@ -34,7 +34,7 @@ const provider = (
 
 const data: WidgetQuotaInput = {
   displayMode: 'remaining',
-  dropdownProviderIds: ['cursor', 'github-copilot', 'codex', 'ext-antigravity-usage'],
+  dropdownProviderIds: ['cursor', 'github-copilot', 'codex', 'wafer'],
   selectedModels: {},
   results: [
     provider('cursor', 'Cursor Pro', {
@@ -49,7 +49,7 @@ const data: WidgetQuotaInput = {
       weekly: quotaWindow(21, 79),
       credits_balance: quotaWindow(null, null, '0'),
     }),
-    provider('ext-antigravity-usage', 'Antigravity', {
+    provider('wafer', 'Wafer', {
       'Google models · 5-Hour': quotaWindow(0, 100),
       'Google models · Weekly': quotaWindow(1, 99),
       'Non-Google models · 5-Hour': quotaWindow(0, 100),
@@ -69,7 +69,7 @@ describe('Android Usage widgets from built-in quota state', () => {
   test('keeps selected provider order and provider-defined windows', () => {
     const snapshot = snapshotOf(data);
     expect(snapshot.providers.map((group) => group.name)).toEqual([
-      'Cursor Pro', 'GitHub Copilot', 'Codex', 'Antigravity',
+      'Cursor Pro', 'GitHub Copilot', 'Codex', 'Wafer',
     ]);
     expect(snapshot.providers[3]?.windows.map((row) => row.label)).toEqual([
       'Google models · 5-Hour', 'Google models · Weekly',

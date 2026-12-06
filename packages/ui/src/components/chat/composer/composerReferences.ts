@@ -1,9 +1,8 @@
 
-import type { JsonValue } from '@ohpichamber/agent-contract';
 
 import type { SourceControlProvider } from '@/lib/api/types';
 
-import { buildLinkedDiscussion, buildLinkedGuestIssue, buildLinkedIssue, type LinkedIssue } from '@/lib/linkedIssues';
+import { buildLinkedDiscussion, buildLinkedIssue, type LinkedIssue } from '@/lib/linkedIssues';
 
 import type { ComposerContextReference } from './submit/buildOutgoingMessage';
 
@@ -50,19 +49,6 @@ export type ComposerReference =
         includeDiff: boolean;
         contextText: string;
         author?: ComposerReferenceAuthor;
-    }
-    | {
-        kind: 'guest';
-        providerId: string;
-        id: string;
-        title: string;
-        url: string;
-        contextText: string;
-        thread: 'issue' | 'pull';
-        author?: string;
-        head?: string;
-        base?: string;
-        data?: JsonValue;
     };
 
 export const composerReferenceKey = (reference: ComposerReference): string => {
@@ -71,8 +57,6 @@ export const composerReferenceKey = (reference: ComposerReference): string => {
         case 'repository-discussion':
         case 'change-request':
             return `repository:${reference.url.toLowerCase()}`;
-        case 'guest':
-            return `guest:${reference.providerId}:${reference.id}`;
         case 'shared-page':
             return `shared-page:${reference.shareKey}`;
     }
@@ -121,19 +105,6 @@ export const toLinkedIssue = (reference: ComposerReference, linkedAt: number): L
             });
         case 'repository-discussion':
             return buildLinkedDiscussion({ url: reference.url, number: reference.number, title: reference.title, linkedAt });
-        case 'guest':
-            return buildLinkedGuestIssue({
-                providerId: reference.providerId,
-                identifier: reference.id,
-                title: reference.title,
-                url: reference.url,
-                thread: reference.thread,
-                author: reference.author,
-                head: reference.head,
-                base: reference.base,
-                data: reference.data,
-                linkedAt,
-            });
     }
 };
 
@@ -176,19 +147,6 @@ export const toContextReference = (reference: ComposerReference): ComposerContex
                 context: reference.contextText,
             };
             if (reference.sourceLinks?.length) entry.sourceLinks = reference.sourceLinks;
-            return entry;
-        }
-        case 'guest': {
-            const entry: Extract<ComposerContextReference, { kind: 'guest' }> = {
-                kind: 'guest',
-                providerId: reference.providerId,
-                id: reference.id,
-                title: reference.title,
-                url: reference.url,
-                contextText: reference.contextText,
-                thread: reference.thread,
-            };
-            if (reference.data !== undefined) entry.data = reference.data;
             return entry;
         }
     }

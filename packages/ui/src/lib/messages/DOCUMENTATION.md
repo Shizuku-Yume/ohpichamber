@@ -12,7 +12,7 @@ This module owns attached-context encoding and read-back, message-derived model 
 - A matching neutral link MIME without a provider yields an empty provider string; an unrelated MIME yields null. Callers preserve that distinction when deciding whether an attachment is a reference.
 - Code-comment `code` remains the original quote. `changedCode` holds the text at those lines when sent after a change, including an empty string when nothing remains. A diff origin can be absent for uncommitted changes and older messages.
 - Whole-file comments use zero for both line numbers, quote no selection, and omit the mirrored selection because the model reads the file itself.
-- Guest context data stays opaque for its return trip to the guest and is never rendered. Shared-page model text contains the page as another person's content and excludes the share link, key, and PIN.
+- Shared-page model text contains the page as another person's content and excludes the share link, key, and PIN.
 - Session references retain a message ID for linked messages with no text so their chips remain discoverable. A session-message excerpt is display text; the attached message is sent whole.
 - Linked context uses text fetched or built when attached, supplied by its picker. Reverting or forking restores draft-backed context; linked items stay with their own pickers and have no inline draft form.
 - Queued-message previews are display summaries. Editable and delivered text retain the full content; model-context limits preserve content from both ends.

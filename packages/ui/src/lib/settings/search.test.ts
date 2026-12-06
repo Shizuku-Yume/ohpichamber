@@ -43,20 +43,6 @@ describe('settings search', () => {
       }
     }
   });
-  test('finds the Claude Code integration by name and package on retained surfaces', () => {
-    for (const query of ['claude', '@ohpichamber/opencode-claude']) {
-      for (const context of [runtimeCtx, { ...runtimeCtx, isDesktop: true }, { ...runtimeCtx, isMobile: true }]) {
-        const results = buildSettingsSearchResults({
-          query,
-          runtimeCtx: context,
-          t,
-          getPageTitle: (page) => page,
-        });
-
-        expect(results.some((result) => result.id === 'integrations.third-party.opencode-claude')).toBe(true);
-      }
-    }
-  });
 
   test('Enter-to-send is searchable only outside mobile', () => {
     for (const isMobile of [false, true]) {
@@ -207,16 +193,6 @@ describe('settings search', () => {
     for (const result of found) {
       expect({ id: result.id, tab: ompSettingsTabForSearchTarget(result.id) }).not.toEqual({ id: result.id, tab: null });
     }
-  });
-
-  test('finds guest extension panels on the integrations page', () => {
-    const results = buildSettingsSearchResults({
-      query: 'guest extension panel',
-      runtimeCtx,
-      t,
-      getPageTitle: (page) => page,
-    });
-    expect(results.some((result) => result.id === 'integrations.guests')).toBe(true);
   });
 
   test('finds native host sleep prevention on General', () => {

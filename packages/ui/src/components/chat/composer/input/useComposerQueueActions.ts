@@ -47,7 +47,7 @@ import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { CONTEXT_METADATA_KEY, draftFromContextPayload } from '@/lib/messages/contextParts';
 import { toast } from '@/components/ui';
 import { toContextReference, withComposerReferences } from '../../composer/composerReferences';
-import { routeGuestSlashCommand } from '../../composer/submit/guestCommands';
+
 import { withMissingCitations } from '@/lib/attachmentIdentity';
 import { filterMissingInlineAttachments } from '../../composer/attachments/inlineMentionAttachments';
 import { buildComposerContext, expandCommentSnippets } from '../../composer/submit/buildOutgoingMessage';
@@ -78,7 +78,7 @@ type Dependencies = {
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'getCurrentInputSnapshot'>;
     sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'currentSessionId' | 'inputMode' | 'sendHeldByMissingFolderRef' | 'consumePendingSyntheticParts' | 'projectActionsRef' | 'chatDraftIdentity' | 'currentDirectory' | 'attachedFiles'>;
     queueState: Pick<ReturnType<typeof useComposerQueueState>, 'messageQueueTarget' | 'addToQueue' | 'popQueuedToInput' | 'takeQueuedItem'>;
-    language: Pick<ReturnType<typeof useComposerLanguage>, 'guestCommands' | 'readSessionMentionsBeforeSend' | 'linkedReferences' | 'availableSkills' | 'referenceLinksIn' | 'sessionMentionsIn' | 'rememberSessionMentions' | 'loadCommands'>;
+    language: Pick<ReturnType<typeof useComposerLanguage>, 'readSessionMentionsBeforeSend' | 'linkedReferences' | 'availableSkills' | 'referenceLinksIn' | 'sessionMentionsIn' | 'rememberSessionMentions' | 'loadCommands'>;
     selection: Pick<ReturnType<typeof useComposerSelection>, 'currentProviderId' | 'currentModelId' | 'mailboxTarget' | 'currentAgentName' | 'currentVariant' | 'configuredReasoningEffort' | 'persistedThinkingLevel' | 'reasoningEffortForModel'>;
     mentionAttachments: Pick<ReturnType<typeof useComposerMentionAttachments>, 'sanitizeAttachmentsForSend' | 'prepareReadOnSendMentions' | 'mentionableAgents' | 'extractInlineFileMentions' | 'prepareDocumentMentions'>;
     props: Pick<ChatInputProps, 'scrollToLatest'>;
@@ -108,7 +108,7 @@ export function useComposerQueueActions({
         chatDraftIdentity, currentDirectory, attachedFiles } = sessionScope;
     const { messageQueueTarget, addToQueue, popQueuedToInput, takeQueuedItem } = queueState;
     const {
-        guestCommands, readSessionMentionsBeforeSend, linkedReferences,
+        readSessionMentionsBeforeSend, linkedReferences,
         sessionMentionsIn, rememberSessionMentions, loadCommands } = language;
     const { currentProviderId, currentModelId, currentAgentName, mailboxTarget, currentVariant, configuredReasoningEffort, persistedThinkingLevel, reasoningEffortForModel } = selection;
     const {
@@ -148,10 +148,9 @@ export function useComposerQueueActions({
             if (queueRuntimeKey !== getRuntimeKey() || !isQueueOwner()) return;
         }
 
-        // A local or extension command is run, not queued: the queue delivers
-        // text to the model, and `/compact`, `/btw`, or `/task` mean nothing there.
-        if (planLocalSlashCommand(inputSnapshot.message, inputMode, hasDrafts, true, selectBuiltinCommandsForDirectory(useCommandsStore.getState(), currentDirectory))
-            || routeGuestSlashCommand(inputSnapshot.message, inputMode, guestCommands)) {
+        // A local command is run, not queued: the queue delivers text to the
+        // model, and `/compact` or `/btw` mean nothing there.
+        if (planLocalSlashCommand(inputSnapshot.message, inputMode, hasDrafts, true, selectBuiltinCommandsForDirectory(useCommandsStore.getState(), currentDirectory))) {
             void handleSubmitRef.current();
             return;
         }
@@ -322,7 +321,7 @@ export function useComposerQueueActions({
             return;
         }
         if (isQueueRuntime()) recordLinkedReferences(queueSessionId, queueTarget.directory, linked);
-    }, [largeTextPasteOffer, waitForPendingAttachments, attachmentsToSend, handleQueueMessageRef, getCurrentInputSnapshot, getSubmitErrorMessage, currentSessionId, currentDirectory, messageQueueTarget, inputMode, hasDrafts, loadCommands, guestCommands, attachedFiles, sanitizeAttachmentsForSend, prepareDocumentMentions, extractInlineFileMentions, runtimeFiles, consumePendingSyntheticParts, mailboxTarget, inlineDraftTarget, consumeDrafts, linkedReferences, scrollToLatest, chatDraftIdentity, isMobile, isMobileCommentOpen, addToQueue, currentProviderId, currentModelId, currentVariant, configuredReasoningEffort, persistedThinkingLevel, reasoningEffortForModel, t, readSessionMentionsBeforeSend, sessionMentionsIn, currentAgentName, handleSubmitRef, setLinkedReferencesFor, composerText, updateLinkedReferencesFor, setMessage, composerRef, confirmedMentionsRef]);
+    }, [largeTextPasteOffer, waitForPendingAttachments, attachmentsToSend, handleQueueMessageRef, getCurrentInputSnapshot, getSubmitErrorMessage, currentSessionId, currentDirectory, messageQueueTarget, inputMode, hasDrafts, loadCommands, attachedFiles, sanitizeAttachmentsForSend, prepareDocumentMentions, extractInlineFileMentions, runtimeFiles, consumePendingSyntheticParts, mailboxTarget, inlineDraftTarget, consumeDrafts, linkedReferences, scrollToLatest, chatDraftIdentity, isMobile, isMobileCommentOpen, addToQueue, currentProviderId, currentModelId, currentVariant, configuredReasoningEffort, persistedThinkingLevel, reasoningEffortForModel, t, readSessionMentionsBeforeSend, sessionMentionsIn, currentAgentName, handleSubmitRef, setLinkedReferencesFor, composerText, updateLinkedReferencesFor, setMessage, composerRef, confirmedMentionsRef]);
 
     const restoreQueuedContext = React.useCallback((context: readonly QueuedContextPart[]) => {
         const synthetic: SyntheticContextPart[] = [];
@@ -388,17 +387,6 @@ export function useComposerQueueActions({
                     sessionTitle: payload.sessionTitle,
                     excerpt: payload.excerpt,
                     contextText: part.text,
-                });
-            } else if (payload.kind === 'guest-issue' || payload.kind === 'guest-pr') {
-                restored.push({
-                    kind: 'guest',
-                    providerId: payload.providerId,
-                    id: payload.id,
-                    title: payload.title,
-                    url: payload.url,
-                    contextText: part.text,
-                    thread: payload.kind === 'guest-pr' ? 'pull' : 'issue',
-                    data: payload.data,
                 });
             } else {
                 const draft = draftFromContextPayload(payload);

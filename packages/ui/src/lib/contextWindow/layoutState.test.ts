@@ -41,7 +41,6 @@ describe('panel window placement', () => {
     expect(placement.git).toBe('left');
     expect(placement.file).toBeUndefined();
     expect(panelWindowPlacement({ file: 'right' }).file).toBeUndefined();
-    expect(explicitPanelWindowPlacement({}, { 'plugin:notes-x': 'bottom' })['plugin:notes-x']).toBe('right');
   });
 });
 

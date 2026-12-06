@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const RESERVED_PROVIDER_IDS: ReadonlySet<string> = new Set(['guest', 'link', 'external', 'repository']);
+const RESERVED_PROVIDER_IDS: ReadonlySet<string> = new Set(['link', 'external', 'repository']);
 
 export const sourceControlProviderIdSchema = z.string()
   .regex(/^[a-z][a-z0-9-]{0,31}$/)

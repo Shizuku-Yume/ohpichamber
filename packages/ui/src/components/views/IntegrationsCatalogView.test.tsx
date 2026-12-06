@@ -78,14 +78,12 @@ const { useMcpStore } = await import('@/stores/useMcpStore');
 const { usePluginsStore } = await import('@/stores/usePluginsStore');
 const { useProjectsStore } = await import('@/stores/useProjectsStore');
 const { useSkillsStore } = await import('@/stores/useSkillsStore');
-const { useGuestsStore } = await import('@/lib/guests/store');
 const { IntegrationsCatalogView } = await import('./IntegrationsCatalogView');
 const initialUI = useUIStore.getState();
 const initialMcpConfig = useMcpConfigStore.getState();
 const initialMcp = useMcpStore.getState();
 const initialPlugins = usePluginsStore.getState();
 const initialSkills = useSkillsStore.getState();
-const initialGuests = useGuestsStore.getState();
 
 const linearServer = {
   serverId: 'linear',
@@ -181,7 +179,6 @@ afterEach(async () => {
   useMcpStore.setState(initialMcp);
   usePluginsStore.setState(initialPlugins);
   useSkillsStore.setState(initialSkills);
-  useGuestsStore.setState(initialGuests);
   document.body.replaceChildren();
 });
 
@@ -407,8 +404,7 @@ test('no OpenCode-only plugin entries are offered', async () => {
   const body = browser.document.body;
   expect(body.textContent?.includes('Langfuse')).toBe(false);
   expect(body.textContent?.includes('Search Providers')).toBe(false);
-  // OhPiChamber's own extensions stay.
-  expect(body.textContent?.includes('Excalidraw')).toBe(true);
+  expect(body.textContent?.includes('Excalidraw')).toBe(false);
 });
 
 const settle = async (turns = 20) => {

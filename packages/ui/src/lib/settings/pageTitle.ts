@@ -22,7 +22,6 @@ const SETTINGS_PAGE_TITLE_KEYS = {
   'skills.catalog': 'settings.page.skillsCatalog.title',
   git: 'settings.page.git.title',
   integrations: 'settings.page.integrations.title',
-  extensions: 'settings.page.extensions.title',
   appearance: 'settings.page.appearance.title',
   chat: 'settings.page.chat.title',
   shortcuts: 'settings.page.shortcuts.title',

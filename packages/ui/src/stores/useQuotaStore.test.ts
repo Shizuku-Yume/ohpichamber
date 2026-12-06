@@ -63,7 +63,6 @@ mock.module("@/stores/useConfigStore", () => ({
 const { useQuotaStore } = await import("./useQuotaStore")
 // The store's own loaders, restored after a test that stubs them.
 const realLoadSettings = useQuotaStore.getState().loadSettings
-const realLoadExtensionProviders = useQuotaStore.getState().loadExtensionProviders
 // Dynamic imports are deliberate in this module-loading test: mocks must be installed before the store and persistence modules initialize.
 const { invalidateSettingsCache } = await import("@/lib/persistence")
 
@@ -107,12 +106,11 @@ describe("Usage quotas are loaded once per ready instance", () => {
       savedDropdownProviderIds: [],
       dropdownProviderIds: [],
       loadSettings: async () => undefined,
-      loadExtensionProviders: async () => undefined,
     })
     try {
       await useQuotaStore.getState().ensureLoadedForRuntime()
     } finally {
-      useQuotaStore.setState({ loadSettings: realLoadSettings, loadExtensionProviders: realLoadExtensionProviders })
+      useQuotaStore.setState({ loadSettings: realLoadSettings })
     }
 
     const state = useQuotaStore.getState()

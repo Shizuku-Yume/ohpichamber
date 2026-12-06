@@ -1,6 +1,5 @@
 
 import React from 'react';
-import type { GuestMention } from '@/lib/guests/mentions';
 import { AnimatePresence } from 'motion/react';
 
 import { EmojiAutocomplete, type EmojiAutocompleteHandle } from '@/components/emoji/EmojiAutocomplete';
@@ -53,21 +52,20 @@ interface ComposerAutocompletePopupsProps {
  onCommandSelect: (command: CommandInfo) => void;
  onSkillSelect: (skillName: string) => void;
  onFileSelect: (file: { name: string; path: string; relativePath?: string }) => void;
- onExtensionMentionSelect?: (mention: GuestMention) => void;
  onEmojiSelect: (emoji: string) => void;
  onClose: () => void;
 }
 function ComposerAutocompletePopupsView(props: ComposerAutocompletePopupsProps) {
-    const { open } = props;
-    return (
-        <AnimatePresence>
-            {open ? (
-                <GlassPopupMotion key={open} pace="brief" className="absolute inset-x-0 top-0 z-[100] h-0 origin-top-left rtl:origin-top-right">
-                    <AutocompletePopup {...props} open={open} />
-                </GlassPopupMotion>
-            ) : null}
-        </AnimatePresence>
-    );
+ const { open } = props;
+ return (
+  <AnimatePresence>
+   {open ? (
+    <GlassPopupMotion key={open} pace="brief" className="absolute inset-x-0 top-0 z-[100] h-0 origin-top-left rtl:origin-top-right">
+     <AutocompletePopup {...props} open={open} />
+    </GlassPopupMotion>
+   ) : null}
+  </AnimatePresence>
+ );
 }
 
 function AutocompletePopup(props: ComposerAutocompletePopupsProps & { open: AutocompleteKind }) {
@@ -102,7 +100,6 @@ function AutocompletePopup(props: ComposerAutocompletePopupsProps & { open: Auto
      ref={props.mentionRef}
      searchQuery={query}
      onFileSelect={props.onFileSelect}
-     onExtensionMentionSelect={props.onExtensionMentionSelect}
      onClose={onClose}
      style={style}
     />

@@ -169,10 +169,6 @@ export function useComposerSessionScope({
 
     const setPendingInputText = useInputStore((s) => s.setPendingInputText);
 
-    const pendingGuestIssue = useInputStore((s) => s.pendingGuestIssue);
-
-    const consumePendingGuestIssue = useInputStore((s) => s.consumePendingGuestIssue);
-
     const pendingComposerReferenceCount = usePendingComposerReferences((s) => s.pending.length);
 
     useComposerTextEffect(composerText, (message) => {
@@ -214,7 +210,7 @@ export function useComposerSessionScope({
         consumePendingSyntheticParts, projectActionsRef, clearAttachedFiles, sendHeldByMissingFolder,
         setReviewDialogOpen, sessionFolder, pendingPresetSubmit, pendingDraftSubmit,
         clearAbortPrompt, abortCurrentOperation, addAttachedFile, setPendingInputText,
-        pendingGuestIssue, consumePendingGuestIssue, pendingComposerReferenceCount, setNewSessionDraftTarget,
+        pendingComposerReferenceCount, setNewSessionDraftTarget,
         hasPendingForm, currentManagementSessionId, draftPermissionMode,
         setDraftPermissionMode, abortPromptSessionId, acknowledgeSessionAbort, claimAttachmentSlot,
         messageSelectionActive, hasPendingPermission, reviewDialogMounted, reviewDialogOpen,

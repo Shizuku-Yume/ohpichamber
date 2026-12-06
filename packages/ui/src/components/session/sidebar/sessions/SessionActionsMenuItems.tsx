@@ -2,15 +2,11 @@ import React from 'react';
 import { toast } from '@/components/ui';
 import { Icon } from '@/components/icon/Icon';
 import { ArrowsMerge } from '@/components/icons/ArrowsMerge';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
 import { SessionAiRenameMenuItem } from '@/components/session/SessionAiRenameMenuItem';
 import { SessionReadMenuItem } from '@/components/session/SessionReadMenuItem';
 import { openSessionInSidePanel } from '@/components/session/sessionSidePanel';
-import { useGuestActions } from '@/hooks/useGuestSurfaces';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { canUseElectronDesktopIPC, getMiniChatRuntimeArgs, invokeDesktop } from '@/lib/desktop';
-import { guestSessionActions, type GuestActionEntry } from '@/lib/guests/actions';
-import { runGuestSessionAction } from '@/lib/guests/session-action';
 import { getChatsRootFromDirectory } from '@/lib/chatDirectories';
 import { useI18n } from '@/lib/i18n';
 import { problemMessage } from '@/lib/problemMessage';
@@ -34,7 +30,6 @@ import { useSessionTurnActivity } from '@/sync/global-session-status';
 import { setSessionPinList } from '@/sync/session-pins';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
-import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { SessionMenuItemHint } from '../../SessionMenuItemHint';
 import type { SessionMenuSlots } from './sessionMenuSlots';
@@ -147,22 +142,6 @@ export function SessionActionsMenuItems({
           : 'sessions.sidebar.session.copyId.error'));
       })
       .catch(() => toast.error(t('sessions.sidebar.session.copyId.error')));
-  };
-
-  const loadExportRecords = useSessionMessageRecordsForExport();
-  const projectPath = useProjectsStore((state) => state.projects.find((entry) => entry.id === projectId)?.path ?? null);
-  const guestActionEntries = useGuestActions([directory, projectPath]);
-  const guestSessionActionEntries = React.useMemo(() => guestSessionActions(guestActionEntries), [guestActionEntries]);
-  const runGuestAction = (entry: GuestActionEntry) => {
-    void runGuestSessionAction({
-      entry,
-      t,
-      session: { id: session.sessionId, title: session.title, directory },
-      loadRecords: () => (directory
-        ? loadExportRecords({ directory, sessionId: session.sessionId }).catch(() => null)
-        : Promise.resolve(null)),
-      onLoadFailed: () => toast.error(t('sessions.sidebar.session.export.failedLoadHistory')),
-    });
   };
 
   const openMiniChatWindow = () => {
@@ -460,11 +439,11 @@ export function SessionActionsMenuItems({
     </SessionMenuItemHint>
   );
 
-  const exportMarkdownItem = (inSubmenu: boolean) => (
+  const exportMarkdownItem = (
     <SessionMenuItemHint hint={t('sessions.sidebar.session.menuHint.exportMarkdown')}>
       <Item onClick={onExport} className="[&>svg]:me-1">
         <Icon name="download" className="me-1 h-4 w-4" />
-        {inSubmenu ? t('sessions.sidebar.session.menu.exportMarkdownFile') : t('sessions.sidebar.session.menu.exportMarkdown')}
+        {t('sessions.sidebar.session.menu.exportMarkdown')}
       </Item>
     </SessionMenuItemHint>
   );
@@ -540,23 +519,7 @@ export function SessionActionsMenuItems({
       ) : null}
       <Separator />
 
-      {guestSessionActionEntries.length > 0 ? (
-        <Sub>
-          <SubTrigger className="[&>svg]:me-1">
-            <Icon name="download" className="me-1 h-4 w-4" />
-            {t('sessions.sidebar.session.menu.export')}
-          </SubTrigger>
-          <SubContent className="min-w-[180px]">
-            {exportMarkdownItem(true)}
-            {guestSessionActionEntries.map((entry) => (
-              <Item key={`${entry.guest.id}:${entry.action.id}`} onClick={() => runGuestAction(entry)} className="[&>svg]:me-1">
-                <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="me-1 size-4" />
-                {entry.action.label}
-              </Item>
-            ))}
-          </SubContent>
-        </Sub>
-      ) : exportMarkdownItem(false)}
+      {exportMarkdownItem}
       <SessionMenuItemHint hint={t('sessions.sidebar.session.menuHint.copyId')}>
         <Item onClick={copySessionId} className="[&>svg]:me-1">
           <Icon name="file-copy" className="me-1 h-4 w-4" />

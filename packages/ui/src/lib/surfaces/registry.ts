@@ -1,6 +1,6 @@
 import type { IconName } from '@/components/icon/icons';
 import type { I18nKey } from '@/lib/i18n';
-import { isPluginContextPanelMode, type ContextPanelMode } from '@/lib/surfaces/modes';
+import type { ContextPanelMode } from '@/lib/surfaces/modes';
 
 type BuiltInContextSurfaceId =
   | 'editor'
@@ -16,14 +16,12 @@ type BuiltInContextSurfaceId =
   | 'chat'
   | 'pages';
 
-export type ContextSurfaceId = BuiltInContextSurfaceId | `plugin:${string}`;
+export type ContextSurfaceId = BuiltInContextSurfaceId;
 
 export type ContextSurfaceDescriptor = {
   id: ContextSurfaceId;
   mode: ContextPanelMode;
   icon: IconName;
-  iconSrc?: string;
-  label?: string;
   labelKey: I18nKey;
   availability: 'always' | 'has-content';
   descriptionKey: I18nKey;
@@ -130,7 +128,7 @@ export const CONTEXT_SURFACES: readonly ContextSurfaceDescriptor[] = [
 
 export const WALKTHROUGH_MIN_WIDTH = 768;
 
-type ContextSurfaceGroup = 'context' | 'changes' | 'tools' | 'workspace' | 'extensions';
+type ContextSurfaceGroup = 'context' | 'changes' | 'tools' | 'workspace';
 
 const BUILT_IN_SURFACE_GROUPS = {
   context: 'context',
@@ -147,13 +145,7 @@ const BUILT_IN_SURFACE_GROUPS = {
   pages: 'workspace',
 } satisfies Record<BuiltInContextSurfaceId, ContextSurfaceGroup>;
 
-const isBuiltInSurfaceId = (id: ContextSurfaceId): id is BuiltInContextSurfaceId => Object.hasOwn(BUILT_IN_SURFACE_GROUPS, id);
-
-export const contextSurfaceGroup = (surface: Pick<ContextSurfaceDescriptor, 'id' | 'mode'>): ContextSurfaceGroup => (
-  !isPluginContextPanelMode(surface.mode) && isBuiltInSurfaceId(surface.id)
-    ? BUILT_IN_SURFACE_GROUPS[surface.id]
-    : 'extensions'
-);
+export const contextSurfaceGroup = (surface: Pick<ContextSurfaceDescriptor, 'id' | 'mode'>): ContextSurfaceGroup => BUILT_IN_SURFACE_GROUPS[surface.id];
 
 const isKnownSurfaceId = (value: string, byId: ReadonlyMap<string, ContextSurfaceDescriptor>): boolean => {
   return byId.has(value);
@@ -161,9 +153,8 @@ const isKnownSurfaceId = (value: string, byId: ReadonlyMap<string, ContextSurfac
 
 export const sortContextSurfaces = (
   railOrder: readonly string[],
-  extras: readonly ContextSurfaceDescriptor[] = [],
 ): ContextSurfaceDescriptor[] => {
-  const all = extras.length === 0 ? CONTEXT_SURFACES : [...CONTEXT_SURFACES, ...extras];
+  const all = CONTEXT_SURFACES;
   const byId = new Map<string, ContextSurfaceDescriptor>(all.map((surface) => [surface.id, surface]));
   const ordered: ContextSurfaceDescriptor[] = [];
   const seen = new Set<string>();
@@ -206,13 +197,10 @@ type VisibleRailSurfacesOptions = {
   workflowsShown?: boolean;
   subagentsShown?: boolean;
   receivedPagesShown?: boolean;
-  /** Installed guest panels. Unavailable when the catalog has not
-      loaded or failed. */
-  extras?: readonly ContextSurfaceDescriptor[];
 };
 
 export const getVisibleContextRailSurfaces = (options: VisibleRailSurfacesOptions): ContextSurfaceDescriptor[] => {
-  return sortContextSurfaces(options.railOrder, options.extras).filter((surface) => {
+  return sortContextSurfaces(options.railOrder).filter((surface) => {
     if (options.hiddenSurfaces?.includes(surface.id)) {
       return false;
     }

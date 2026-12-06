@@ -42,28 +42,6 @@ describe('ohpichamber events', () => {
     Reflect.deleteProperty(globalThis, 'EventSource');
   });
 
-  test('delivers Guest service events to frame subscribers and ignores malformed envelopes', async () => {
-    const { subscribeOhpichamberEvents } = await import('./ohpichamberEvents');
-    const events: unknown[] = [];
-    const unsubscribe = subscribeOhpichamberEvents((event) => {
-      if (event.type === 'guest-service-event') events.push(event);
-    });
-    try {
-      const source = MockEventSource.instances.at(-1)!;
-      const send = (properties: unknown) => source.onmessage?.({ data: JSON.stringify({ type: 'ohpichamber:guest-service-event', properties }) });
-      send({ guestId: 'desk', topic: 'refresh', data: { count: 1 } });
-      send({ guestId: 'desk', topic: 'empty' });
-      send({ guestId: '', topic: 'invalid' });
-      send({ guestId: 'desk', topic: 1 });
-      expect(events).toEqual([
-        { type: 'guest-service-event', guestId: 'desk', topic: 'refresh', data: { count: 1 } },
-        { type: 'guest-service-event', guestId: 'desk', topic: 'empty', data: null },
-      ]);
-    } finally {
-      unsubscribe();
-    }
-  });
-
   test('delivers custom theme folder change announcements', async () => {
     const { subscribeOhpichamberEvents } = await import('./ohpichamberEvents');
     const events: unknown[] = [];
@@ -561,29 +539,6 @@ describe('ohpichamber events', () => {
       expect(events.map((event) => event.type)).toEqual(['workflow-run', 'workflow-run-removed']);
       expect(events[0]).toMatchObject({ run: { id: 'run_1', state: 'running' } });
       expect(events[1]).toMatchObject({ runId: 'run_1', parentSessionId: 'ses_1' });
-      unsubscribe();
-    } finally { unsubscribe(); }
-  });
-
-  test('an extension catalog change reaches subscribers once, as its own canonical event', async () => {
-    const { subscribeOhpichamberEvents } = await import('./ohpichamberEvents');
-    const events: string[] = [];
-    const unsubscribe = subscribeOhpichamberEvents((event) => { events.push(event.type); });
-    const source = MockEventSource.instances[0];
-    try {
-      source.onmessage?.({
-        data: JSON.stringify({
-          type: 'ohpichamber:guests-changed',
-          properties: {
-            guests: [{ id: 'hello', name: 'Hello' }],
-            message: 'A change the transport echoes',
-          },
-        }),
-      });
-      source.onmessage?.({ data: JSON.stringify({ type: 'ohpichamber:guests-changed' }) });
-      // The listener hears the announcement, never a payload the transport or
-      // the server put beside it: a catalog read is the only source of rows.
-      expect(events).toEqual(['guests-changed', 'guests-changed']);
       unsubscribe();
     } finally { unsubscribe(); }
   });

@@ -4,7 +4,6 @@ import { ContextPanelRail } from './ContextPanelRail';
 import { ContextSurfacePanes } from './ContextSurfacePanes';
 import type { FileTabCloseGuard } from '@/components/views/FilesView';
 import type { FileTabSelectionGuard } from '@/components/views/files/fileTabSelectionGuard';
-import { GuestHosts } from './GuestHosts';
 import { ProjectActionsProvider } from './ProjectActionsProvider';
 import { ZoneDropOverlay } from './ZoneDropOverlay';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
@@ -106,7 +105,6 @@ export const ContextWindowLayout: React.FC = () => {
             <div data-page-scroll-lock="true">
               <ErrorBoundary><ContextPanelRail /></ErrorBoundary>
             </div>
-            <ErrorBoundary><GuestHosts /></ErrorBoundary>
           </div>
         </div>
       </ProjectActionsProvider>

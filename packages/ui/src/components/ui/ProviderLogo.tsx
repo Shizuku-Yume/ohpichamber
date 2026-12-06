@@ -1,13 +1,12 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
 import { useOptionalThemeSystem } from '@/contexts/useThemeSystem';
-import { providerLogoIds, useProviderLogo } from '@/hooks/useProviderLogo';
+import { useProviderLogo } from '@/hooks/useProviderLogo';
 import { cn } from '@/lib/utils';
 import { getProviderLogoFallbackIcon } from './providerLogoFallback';
 import { useUIStore } from '@/stores/useUIStore';
 import { customProviderIconName } from '@/lib/customProviderIcons';
 import { useUploadedProviderLogoUrl } from '@/lib/customProviderLogos';
-import { useGuestProviderLogo, useGuestProviderLogoUrl } from '@/lib/guests/provider-logos';
 import type { RuntimeObjectUrl } from '@/lib/runtimeObjectUrl';
 
 interface ProviderLogoProps {
@@ -22,11 +21,6 @@ interface ProviderLogoProps {
 
 const NO_URLS: ReadonlySet<string> = new Set();
 
-/**
- * A provider's mark, first match wins: the logo the user uploaded, the icon
- * they picked, an active extension's logo, the bundled logo, the models.dev
- * logo, the generic fallback.
- */
 export const ProviderLogo: React.FC<ProviderLogoProps> = ({
     providerId,
     alt,
@@ -36,7 +30,7 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
     fallback,
     tint = false,
 }) => {
-    const { src, onError: handleInternalError, hasLogo, isBundled } = useProviderLogo(providerId);
+    const { src, onError: handleInternalError, hasLogo } = useProviderLogo(providerId);
     const customIcon = useUIStore((state) => state.customProviderIcons[providerId]);
     const storedLogo = useUIStore((state) => state.customProviderLogos[providerId]);
     const wantsUploadedLogo = Boolean(storedLogo) && !ignoreCustomIcon;
@@ -47,9 +41,6 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
     const standsIn = (image: RuntimeObjectUrl) => !image.failed && !(image.url && undrawableUrls.has(image.url));
     const showsUpload = wantsUploadedLogo && standsIn(uploadedLogo);
     const chosenIcon = ignoreCustomIcon ? undefined : customIcon;
-    const guestLogo = useGuestProviderLogo(providerLogoIds(providerId));
-    const wantsGuestLogo = guestLogo !== null && !showsUpload && !chosenIcon;
-    const guestLogoUrl = useGuestProviderLogoUrl(wantsGuestLogo ? guestLogo : null, themeVariant);
     const fallbackIcon = getProviderLogoFallbackIcon(providerId);
 
     const handleError = React.useCallback(() => {
@@ -57,9 +48,9 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
         externalOnError?.();
     }, [handleInternalError, externalOnError]);
 
-    // An upload or an extension's logo keeps its own colours; only the app's
-    // monochrome logos below are inverted. Holds its place while it loads, and
-    // a failed fetch or draw falls through to the next mark.
+    // An upload keeps its own colours; only the app's monochrome logos below
+    // are inverted. Holds its place while it loads, and a failed fetch or draw
+    // falls through to the next mark.
     const drawnImage = (url: string) => (
         <img
             src={url}
@@ -76,12 +67,6 @@ export const ProviderLogo: React.FC<ProviderLogoProps> = ({
 
     if (chosenIcon) {
         return <Icon name={customProviderIconName(chosenIcon)} className={cn('text-muted-foreground', className)} />;
-    }
-
-    if (wantsGuestLogo && standsIn(guestLogoUrl)) {
-        if (guestLogoUrl.url) return drawnImage(guestLogoUrl.url);
-        // A bundled logo costs no request, so it stays until this one arrives; a models.dev one would be fetched for nothing.
-        if (!isBundled) return slot;
     }
 
     if (!hasLogo || !src) {

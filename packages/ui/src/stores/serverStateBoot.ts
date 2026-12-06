@@ -77,7 +77,7 @@ export const SERVER_STATE_BOOT_ENTRIES: readonly ServerStateBootEntry[] = [
       // honest-looking "not configured" for every provider, cached as an answer.
       if (!useConfigStore.getState().isInitialized) return;
       const quota = useQuotaStore.getState();
-      await Promise.all([quota.loadSettings(), quota.loadExtensionProviders()]);
+      await quota.loadSettings();
       await quota.ensureLoadedForRuntime({ visibleOnly: true });
     },
     reset: () => useQuotaStore.getState().resetForRuntimeSwitch(),

@@ -11,7 +11,6 @@ import { noCommentsRule } from "./rules/no-comments.ts";
 import { noCrossRuntimeImportsRule } from "./rules/no-cross-runtime-imports.ts";
 import { noEffectsInComponentsRule } from "./rules/no-effects-in-components.ts";
 import { noModuleMocksInTestsRule } from "./rules/no-module-mocks-in-tests.ts";
-import { noPhysicalSidesRule } from "./rules/no-physical-sides.ts";
 import { noRawFetchRule } from "./rules/no-raw-fetch.ts";
 import { noRealWaitsInTestsRule } from "./rules/no-real-waits-in-tests.ts";
 import { noSessionListScanInSelectorsRule } from "./rules/no-session-list-scan-in-selectors.ts";
@@ -41,7 +40,6 @@ const ohpichamberPlugin = eslintCompatPlugin({
     "no-cross-runtime-imports": noCrossRuntimeImportsRule,
     "no-effects-in-components": noEffectsInComponentsRule,
     "no-module-mocks-in-tests": noModuleMocksInTestsRule,
-    "no-physical-sides": noPhysicalSidesRule,
     "no-raw-fetch": noRawFetchRule,
     "no-real-waits-in-tests": noRealWaitsInTestsRule,
     "no-session-list-scan-in-selectors": noSessionListScanInSelectorsRule,

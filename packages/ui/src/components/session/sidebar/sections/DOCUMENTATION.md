@@ -83,7 +83,7 @@ lists; row rendering and projection stay in `../sessionSidebarRowModel.ts` and
   preserves their stored placement.
 - Pages visibility (`sidebarHiddenPages`) and order (`sidebarPageOrder`) are shared
   across surfaces as lists of page IDs (`overview`, `source-board`, `scheduled`,
-  `archive`, `stats`, `integrations`, `guest:<id>`). Unknown IDs from other surfaces
+  `archive`, `stats`, `integrations`). Unknown IDs from other surfaces
   keep their position; pages missing from `sidebarPageOrder` are inserted after their
   default predecessor (`../pages/sidebarPageOrder.ts`). When every page is hidden,
   Pages renders nothing.
@@ -119,7 +119,7 @@ lists; row rendering and projection stay in `../sessionSidebarRowModel.ts` and
   under `projects`, and new sections default `claims` to `false` ("Also show under
   projects" on) so live-state sections do not move rows out from under the pointer each turn.
 - **Pages in its own view and fields:** `sidebarHiddenPages` and `sidebarPageOrder` stay
-  separate from `sidebarSections` (supporting extension IDs up to 128 chars), and editing
+  separate from `sidebarSections`, and editing
   pages switches the manager view rather than expanding inline so the Pages row stays
   single-line and draggable.
 - **Opaque manager surface:** `SidebarSectionsManager` uses `bg-surface-elevated` with

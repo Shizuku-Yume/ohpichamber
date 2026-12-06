@@ -9,7 +9,6 @@ import { SyncProvider } from '@/sync/sync-context';
 import { useSyncRuntime } from '@/sync/sync-runtime-context';
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
 import { getDefaultTheme } from '@/lib/theme/themes';
-import { useGuestsStore } from '@/lib/guests/store';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -91,7 +90,6 @@ async function withHarness(load: (sessionId: string) => Promise<Subagent[]>, run
   const previousGlobal = useGlobalSessionsStore.getState();
   const previousUI = useUIStore.getState();
   const previousSelection = useSessionUIStore.getState();
-  const previousGuests = useGuestsStore.getState();
   const previousSubagents = useSubagentsStore.getState();
   const list = spyOn(canonicalClient, 'listSubagents').mockImplementation(load);
   const container = document.createElement('div');
@@ -126,7 +124,6 @@ async function withHarness(load: (sessionId: string) => Promise<Subagent[]>, run
     useGlobalSessionsStore.getState().applySnapshot([parent], []);
     useUIStore.setState({ contextPanelByDirectory: {} });
     useSessionUIStore.setState({ currentSessionId: parent.sessionId, currentSessionDirectory: '/workspace' });
-    useGuestsStore.setState({ status: 'ready', guests: [], runtimeKey: 'test' });
     useSubagentsStore.getState().resetForRuntimeSwitch();
     await run({ container, render });
   } finally {
@@ -135,7 +132,6 @@ async function withHarness(load: (sessionId: string) => Promise<Subagent[]>, run
     useGlobalSessionsStore.setState(previousGlobal);
     useUIStore.setState(previousUI);
     useSessionUIStore.setState(previousSelection);
-    useGuestsStore.setState(previousGuests);
     useSubagentsStore.setState(previousSubagents);
     await happyWindow.happyDOM.abort();
     for (const [name, descriptor] of descriptors) {

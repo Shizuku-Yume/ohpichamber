@@ -1,6 +1,6 @@
 # Integrations catalog
 
-The Integrations page (sidebar header, next to Archive) offers a hand-picked list of outside services. Each entry installs at user or workspace scope through the same Host routes Settings uses: `useMcpConfigStore` (`MCPServerConfig`), the skills-catalog flow, native OMP plugins, and extensions. The catalog points at vendor material; every install downloads from the vendor's source onto the user's machine. Only bundled logos live in this repository.
+The Integrations page (sidebar header, next to Archive) offers a hand-picked list of outside services. Each entry installs at user or workspace scope through the same Host routes Settings uses: `useMcpConfigStore` (`MCPServerConfig`) and the skills-catalog flow. The catalog points at vendor material; every install downloads from the vendor's source onto the user's machine. Only bundled logos live in this repository.
 
 ## Ownership
 
@@ -9,7 +9,7 @@ The catalog owns the bundled service definitions, vendor branding, and suitabili
 ## Invariants
 
 - Every entry has at least 1 installable component. Local MCP commands run on the host running the Agent Service.
-- Skill installed checks and uninstall lookups use the SKILL.md frontmatter name when it differs from the folder basename; only authored skills (`authoredSkillId === skillDir`) count as installed, never read-only or inherited skills. Extension installed identities match their `panel.id`.
+- Skill installed checks and uninstall lookups use the SKILL.md frontmatter name when it differs from the folder basename; only authored skills (`authoredSkillId === skillDir`) count as installed, never read-only or inherited skills.
 - Missing picker values leave interpolation tokens unresolved, so validation rejects incomplete entries before installation.
 - Vendor logos are bundled 128px WebP assets (`assets/integration-logos/*.webp`); displaying a tile never fetches a vendor logo at runtime. A simple-icons glyph takes precedence over a vendor logo, then the tile falls back to its sprite icon.
 - Without `--register`, the suitability probe only reads the initialization response and OAuth metadata. Registration leaves an unused vendor-side client; the probe requests the authorization page without following redirects and does not complete sign-in.
@@ -46,7 +46,7 @@ Transparent vendor icons receive a white backing so dark marks remain visible on
 
 ## Entry model
 
-- An entry bundles components: at most one MCP server (`MCPServerConfig`), skills, or an OhPiChamber extension. The entry id is also the MCP server name.
+- An entry bundles components: at most one MCP server (`MCPServerConfig`) and skills. The entry id is also the MCP server name.
 - **MCP.** `Install` writes a `MCPServerConfig` through `useMcpConfigStore` (stdio command or HTTP URL). Token entries write a workspace credential (`writeWorkspaceMcpCredential`) referenced by `credentialRef` (`Authorization: Bearer <secret>`) or `headerCredentialRefs` for custom headers.
 - **Local MCP environment inputs.** A local MCP server declares needed environment variables in `local.envInputs` (`envName`, label key, `required`). The install form collects them and stores each as a workspace credential referenced from `envCredentialRefs` in two saves: the server is saved first, credentials are written, then a second save adds `envCredentialRefs`. The first save may connect once without its environment; the install outcome is the save after the references. Credential references stored through the user MCP file resolve from every workspace, so an entry with filled environment values may install at either user or workspace scope. Do not ask for the same value as a `{token}` in `command`.
 - **Skills.** The installer requires a configured skill repository source; the catalog does not register one silently. `Install` on a skill opens Settings → Skills catalog, which registers the source, scans it, and prompts on conflicts.
@@ -57,7 +57,7 @@ Transparent vendor icons receive a white backing so dark marks remain visible on
 An entry earns its place when all of these hold:
 
 - **Work-team use.** Engineering, product, design, data or ops work in a company. Consumer services (music, travel, fitness, finance apps) stay out.
-- **Vendor-run.** The server or skill is published by the service itself (`verified: true` means exactly this). Community wrappers of someone else's API stay out. OhPiChamber's own extensions belong in the `ohpichamber` category with OhPiChamber as the publisher; their Settings cards stay in place.
+- **Vendor-run.** The server or skill is published by the service itself (`verified: true` means exactly this). Community wrappers of someone else's API stay out.
 - **Installs from the catalog.** One-click OAuth, a token field, or a local command the user's machine can run. Services requiring a pre-registered app stay out.
 - **Licensed to install.** Skills come from sources with an open license (MIT, Apache-2.0, ISC, MPL-2.0). Vendor terms instead of a license go in `termsUrl`, which the detail page links. A skill repository with no license is acceptable only when the vendor plainly publishes it for installation (a `skills.sh.json` or install instructions); otherwise leave it out.
 Candidates come from vendor docs and from integrations.sh, whose credential notes mark servers that need no app registration as "self-onboarding". Use it to find candidates; the app never fetches it, and nothing is imported from it wholesale.

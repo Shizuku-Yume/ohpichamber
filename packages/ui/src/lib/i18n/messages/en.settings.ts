@@ -1,11 +1,6 @@
 import { settingsLayoutI18n } from './settings-layout.i18n';
 import { mobileAppSettingsI18n } from './mobile-app-settings.i18n';
-import { extensionsSettingsI18n } from './extensions.settings.i18n';
-import { guestIntegrationsI18n } from './guest-integrations.i18n';
 import { firstPartyIntegrationsI18n } from './first-party-integrations.i18n';
-import { thirdPartyIntegrationI18n } from './third-party-integrations.i18n';
-import { extensionCatalogI18n } from './extension-catalog.i18n';
-import { extensionPowersI18n } from './extension-powers.i18n';
 
 export const settingsDict = {
   'settings.notifications.page.toast.testNotificationMacSent': "Test notification sent to macOS. If no banner appeared, allow OhPiChamber in System Settings → Notifications.",
@@ -779,7 +774,7 @@ export const settingsDict = {
   'settings.gitIdentities.editor.field.userNameTooltip': 'The name that will appear in Git commit messages.',
   'settings.gitIdentities.editor.field.userNamePlaceholder': 'John Doe',
   'settings.gitIdentities.editor.field.emailAddress': 'Email address',
-  'settings.gitIdentities.editor.field.emailAddressTooltip': 'Should match your email in GitHub/GitLab for proper attribution.',
+  'settings.gitIdentities.editor.field.emailAddressTooltip': 'Should match your email in GitHub for proper attribution.',
   'settings.gitIdentities.editor.field.emailAddressPlaceholder': 'john@example.com',
   'settings.gitIdentities.editor.field.signCommits': 'Sign commits with this identity',
   'settings.gitIdentities.editor.field.signingKey': 'Signing key',
@@ -1163,13 +1158,8 @@ export const settingsDict = {
   'settings.ohpichamber.tools.field.agentWebTool': 'OhPiChamber Web tool',
   'settings.ohpichamber.tools.field.agentWebToolAria': 'Enable the OhPiChamber Web tool',
   "settings.ohpichamber.tools.field.agentWebToolSummary": "Open, read and click through pages in the browser panel.",
-  'settings.ohpichamber.tools.browserProvider.label': 'Browser provider',
-  'settings.ohpichamber.tools.browserProvider.aria': 'Choose who answers the agent\'s browser actions',
-  "settings.ohpichamber.tools.browserProvider.info": "OhPiChamber Web is the desktop app's browser panel. A browser extension runs on the server, so agents can browse with no desktop app open.",
-  'settings.ohpichamber.tools.browserProvider.option.builtin': 'OhPiChamber Web',
   'settings.ohpichamber.tools.agentBrowserLogins.label': "Agent tabs use my logins",
   'settings.ohpichamber.tools.agentBrowserLogins.info': "Off: tabs the agent opens use a profile of their own, and what you sign in to there stays for the agent. On: they use your panel profile, so the agent acts as you on every site you are signed in to.",
-  'settings.ohpichamber.tools.browserProvider.toast.reset': '{name} can no longer provide the browser. Agents use OhPiChamber Web again.',
   'settings.ohpichamber.tools.field.agentNotifyTool': 'Agent notify tool',
   'settings.ohpichamber.tools.field.agentNotifyToolAria': 'Agent notify tool',
   "settings.ohpichamber.tools.field.agentNotifyToolSummary": "Let agents ping you when work is done or they're stuck.",
@@ -2391,8 +2381,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.field.liveBrowserTabs': 'Browser tabs kept loaded',
   'settings.ohpichamber.visual.field.liveBrowserTabsInfo': 'Your browser tabs across all projects stay loaded up to this number, so a tab you return to shows the page as you left it. Older tabs load their page again when you open them. Each loaded tab uses memory.',
   'settings.ohpichamber.visual.field.liveBrowserTabsUnit': 'tabs',
-  'settings.ohpichamber.visual.field.openTrackerLinksOnBoard': 'Open issues and pull requests in OhPiChamber',
-  'settings.ohpichamber.visual.field.openTrackerLinksOnBoardInfo': "Links to GitHub and GitLab issues, pull and merge requests, and Linear issues open in the Tracker beside the chat when their project is open here, and on a phone on the Issues and PRs board. Cmd+click or Ctrl+click opens the link itself.",
   'settings.ohpichamber.visual.field.fileTreeSide': 'File tree side',
   'settings.ohpichamber.visual.option.fileTreeSide.left': 'Left',
   'settings.ohpichamber.visual.option.fileTreeSide.right': 'Right',
@@ -2604,11 +2592,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.field.inputHistoryLimitAria': 'Prompts to remember',
   'settings.ohpichamber.visual.field.inputHistoryLimitUnit': 'prompts',
   ...firstPartyIntegrationsI18n.en,
-  ...thirdPartyIntegrationI18n.en,
-  ...extensionCatalogI18n.en,
-  ...extensionPowersI18n.en,
-  ...guestIntegrationsI18n.en,
-  ...extensionsSettingsI18n.en,
   ...settingsLayoutI18n.en,
   ...mobileAppSettingsI18n.en,
   'settings.page.integrations.title': 'Integrations',

@@ -23,7 +23,7 @@ mock.module('@/components/ui/dialog', () => ({
 // at import time, so a static import would load the real modules first.
 const { RuntimeStatusDialog } = await import('./RuntimeStatusDialog');
 
-describe('RuntimeStatusDialog under a right-to-left locale', () => {
+describe('RuntimeStatusDialog diagnostics body direction', () => {
   let windowInstance: Window;
   let root: Root;
   let host: HTMLDivElement;
@@ -51,7 +51,6 @@ describe('RuntimeStatusDialog under a right-to-left locale', () => {
       isRuntimeStatusDialogOpen: true,
       runtimeStatusText: 'Time: 2026-10-29T00:00:00.000Z\nLog files:\n- Host console: /tmp/host.log',
     });
-    document.documentElement.dir = 'rtl';
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
@@ -62,10 +61,7 @@ describe('RuntimeStatusDialog under a right-to-left locale', () => {
     windowInstance.close();
   });
 
-  // Generated status text is Latin machine output. Under an RTL document the
-  // body must still read left to right, so it carries its own direction and the
-  // dialog shell keeps following the document.
-  test('the diagnostics body is LTR while the dialog follows the document direction', async () => {
+  test('the diagnostics body is left to right', async () => {
     await act(async () => {
       root.render(<RuntimeStatusDialog />);
       await Promise.resolve();
@@ -75,7 +71,6 @@ describe('RuntimeStatusDialog under a right-to-left locale', () => {
     expect(body?.getAttribute('dir')).toBe('ltr');
     expect(body?.className).toContain('text-start');
     expect(body?.textContent).toContain('Log files:');
-    expect(document.documentElement.dir).toBe('rtl');
     const shell = host.querySelector('[data-testid="dialog-content"]');
     expect(shell?.getAttribute('dir')).toBeNull();
   });

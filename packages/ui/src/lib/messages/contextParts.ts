@@ -1,15 +1,15 @@
 
 import { z } from 'zod';
 import type { SourceControlProvider } from '@/lib/source-control/types';
-import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
+import type { JsonObject } from '@ohpichamber/agent-contract';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import { chatQuoteAnchorSchema, type ChatQuoteAnchor } from '@/lib/chatQuoteAnchor';
 import { diffCommentOriginSchema, type DiffCommentOrigin } from '@/lib/diffCommentOrigin';
 import { describeDiffCommentOrigin } from '@/lib/diffCommentOriginDescription';
 import { appendTerminalContexts } from './terminalContext';
 
-const sourceControlProviderIdSchema = z.enum(['github', 'gitlab']);
-
+import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
+import { readSourceControlProvider } from '@/lib/source-control/providerLookup';
 export const CONTEXT_METADATA_KEY = 'ohpichamberContext';
 const OPENCODE_COMMENT_METADATA_KEY = 'opencodeComment';
 
@@ -101,31 +101,6 @@ type ChangeRequestContext = {
     sourceLinks?: string[];
 };
 
-type TrackerItemContext = {
-    kind: 'tracker-item';
-    provider: string;
-    identifier: string;
-    title: string;
-    url: string;
-};
-
-type GuestIssueContext = {
-    kind: 'guest-issue';
-    providerId: string;
-    id: string;
-    title: string;
-    url: string;
-    data?: JsonValue;
-};
-
-type GuestPrContext = {
-    kind: 'guest-pr';
-    providerId: string;
-    id: string;
-    title: string;
-    url: string;
-    data?: JsonValue;
-};
 
 type SessionContext = {
     kind: 'session';
@@ -162,9 +137,6 @@ export type ContextPartPayload =
     | RepositoryIssueContext
     | RepositoryDiscussionContext
     | ChangeRequestContext
-    | TrackerItemContext
-    | GuestIssueContext
-    | GuestPrContext
     | SessionContext
     | SessionMessageContext;
 
@@ -186,9 +158,11 @@ export type ContextPart = {
     metadata: ContextPartMetadata;
 };
 
+/** The model-facing name of a change request at its provider, as the provider's own descriptor names it. */
 function changeRequestNoun(provider: SourceControlProvider | undefined): string {
     if (!provider) return 'pull request';
-    return provider === 'gitlab' ? 'GitLab merge request' : 'GitHub pull request';
+    const descriptor = readSourceControlProvider(provider);
+    return `${descriptor.label} ${descriptor.terminology.promptNoun}`;
 }
 
 /** The model-facing name of a review comment's source. */
@@ -196,9 +170,10 @@ function changeRequestCommentSource(provider: SourceControlProvider | undefined)
     return `${changeRequestNoun(provider)} comment`;
 }
 
-/** The model-facing name of a failed check's source: a pipeline job or a check, by the provider's CI term. */
+/** The model-facing name of a failed check's source, by the provider's CI term. */
 function changeRequestCheckSource(provider: SourceControlProvider | undefined): string {
-    return `${changeRequestNoun(provider)} ${provider === 'gitlab' ? 'pipeline job' : 'check'}`;
+    const ci = provider && readSourceControlProvider(provider).terminology.ci === 'pipeline' ? 'pipeline job' : 'check';
+    return `${changeRequestNoun(provider)} ${ci}`;
 }
 
 // Selections read as the user's own words to the agent: a bare "Comment on <file>" header
@@ -252,9 +227,6 @@ export function formatContextText(payload: ContextPartPayload): string {
         case 'repository-issue':
         case 'repository-discussion':
         case 'change-request':
-        case 'tracker-item':
-        case 'guest-issue':
-        case 'guest-pr':
         case 'session':
         case 'session-message':
         case 'shared-page':
@@ -428,29 +400,6 @@ const canonicalContextPayloadSchema = z.discriminatedUnion('kind', [
         sourceLinks: z.array(z.string()).optional(),
     }),
     z.object({
-        kind: z.literal('tracker-item'),
-        provider: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
-        identifier: z.string().min(1),
-        title: z.string(),
-        url: z.string(),
-    }),
-    z.object({
-        kind: z.literal('guest-issue'),
-        providerId: z.string().min(1),
-        id: z.string().min(1),
-        title: z.string(),
-        url: z.string(),
-        data: z.json().optional(),
-    }),
-    z.object({
-        kind: z.literal('guest-pr'),
-        providerId: z.string().min(1),
-        id: z.string().min(1),
-        title: z.string(),
-        url: z.string(),
-        data: z.json().optional(),
-    }),
-    z.object({
         kind: z.literal('session'),
         sessionId: z.string().min(1),
         title: z.string(),
@@ -478,12 +427,6 @@ const contextPayloadSchema = z.union([
         title: z.string(),
         url: z.string(),
     }).transform(({ number, title, url }): ChangeRequestContext => ({ kind: 'change-request', provider: 'github', number, title, url })),
-    z.object({
-        kind: z.literal('linear-issue'),
-        identifier: z.string().min(1),
-        title: z.string(),
-        url: z.string(),
-    }).transform(({ identifier, title, url }): TrackerItemContext => ({ kind: 'tracker-item', provider: 'linear', identifier, title, url })),
 ]);
 
 const openCodeCommentSchema = z.object({
@@ -616,9 +559,6 @@ export function draftFromContextPayload(
         case 'repository-issue':
         case 'repository-discussion':
         case 'change-request':
-        case 'tracker-item':
-        case 'guest-issue':
-        case 'guest-pr':
         case 'session':
         case 'session-message':
         case 'shared-page':

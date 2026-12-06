@@ -3,7 +3,7 @@ import { forkRemoteName } from './contributor-remote.js';
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
 import { asNonEmptyString } from '../shared/guards.js';
 import { fingerprintRemoteUrl, redactRemoteUrl } from '../source-control/url-redaction.js';
-import type { SourceControlChangeRequestSource } from 'ohpichamber-sdk';
+import type { SourceControlChangeRequestSource } from '../source-control/wire-types.js';
 import type { BindingRead } from '../source-control/binding-service-contracts.js';
 import type { ProviderReadContext } from '../source-control/provider-contract.js';
 import type { GitRouteDependencies } from './routes.js';
@@ -89,17 +89,9 @@ export const hasClientContributorAuthority = (body: WorktreeCreationInput | null
   || body?.changeRequestTransfer !== undefined || body?.contributorTransferComplete !== undefined
   || (body?.changeRequestSource && body?.ensureRemoteUrl !== undefined);
 
-const CHANGE_REF_RE = /^refs\/changes\/(\d{2})\/([1-9]\d{0,9})\/[1-9]\d{0,5}$/;
-
 const headBranchOf = (source: ResolvedChangeRequestSource) => {
   if (source.headRef.startsWith('refs/heads/')) return { name: source.headRef.slice('refs/heads/'.length), change: false };
-  const change = CHANGE_REF_RE.exec(source.headRef);
-  const changeHost = sourceControlProviderDescriptors.get(source.context?.provider)?.capabilities.createVia === 'push';
-  const number = change?.[2];
-  if (number === undefined || number.padStart(2, '0').slice(-2) !== change?.[1] || !changeHost || source.classification !== 'same-repository') {
-    throw new WorktreeCreationError('Change request head is not a branch this repository can check out', 409, 'INVALID_REQUEST');
-  }
-  return { name: `change-${number}`, change: true };
+  throw new WorktreeCreationError('Change request head is not a branch this repository can check out', 409, 'INVALID_REQUEST');
 };
 
 const worktreeInputForSource = (input: WorktreeCreationInput, source: ResolvedChangeRequestSource) => {
@@ -203,16 +195,11 @@ export const createWorktreeCreation = ({
       );
     }
     const descriptor = sourceControlProviderDescriptors.get(source.context.provider);
-    const authMethods = descriptor?.authMethods;
-    const cli = authMethods?.cli;
     const enterprisePrimary = source.context.provider === 'github'
       && source.classification === 'same-repository'
       && descriptor?.transport.managedHttpsInstances === 'default-only'
       && !descriptor.instance.defaultInstances.includes(source.context.instance);
-    if (enterprisePrimary || (cli && cli.kind === 'service' && !authMethods.pat)) {
-      if (source.classification !== 'same-repository') {
-        throw new WorktreeCreationError('Service-login worktrees require a head in the primary remote repository', 501, 'RUNTIME_UNSUPPORTED');
-      }
+    if (enterprisePrimary) {
       if (!getSourceControlBinding) throw new TypeError('getSourceControlBinding is not a function');
       const { repository, binding } = await getSourceControlBinding(directory);
       const remote = source.context.primaryRemote;

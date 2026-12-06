@@ -18,13 +18,13 @@ import { WorkStatusPresenceProvider } from './presence';
 import { Icon } from '@/components/icon/Icon';
 
 type Props = {
-  sessionId: string | null;
-  directory: string | null;
-  repositoryEnabled?: boolean;
-  visible: boolean;
-  reserved?: boolean;
-  besidePanel?: boolean;
-  overlay?: boolean;
+ sessionId: string | null;
+ directory: string | null;
+ repositoryEnabled?: boolean;
+ visible: boolean;
+ reserved?: boolean;
+ besidePanel?: boolean;
+ overlay?: boolean;
 };
 
 const PANEL_TRANSITION_EASING = LAYOUT_ANIMATION_EASING;
@@ -196,7 +196,6 @@ export const WorkStatusPanel: React.FC<Props> = ({ sessionId, directory, visible
     width: WORK_STATUS_PANEL_WIDTH,
     opacity: overlay || interactive ? 1 : 0,
     transform: overlay ? (visible ? 'translateY(0) scale(1)' : 'translateY(-6px) scale(0.98)') : undefined,
-    // The overlay sits at the chat's end corner: top right, or top left in RTL.
     transformOrigin: 'top right',
     transitionProperty: overlay ? 'transform, box-shadow' : 'opacity',
     transitionDuration: `${panelTransitionMs}ms`,

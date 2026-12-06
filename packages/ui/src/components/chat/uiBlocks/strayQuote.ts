@@ -4,7 +4,7 @@ export const STRAY_QUOTE_ERROR = 'A quote may end a string early or be missing: 
 
 export function localizedProblem(problem: string, t: I18nContextValue['t']): string {
   if (problem === STRAY_QUOTE_ERROR) return t('chat.uiBlock.strayQuote');
-  return /Unknown component "[A-Z]/.test(problem) ? t('chat.uiBlocks.extensionBlock.unavailable') : problem;
+  return problem;
 }
 
 const SYNTAX = '\\s,:=()[\\]{}+*/%<>!&|?-';

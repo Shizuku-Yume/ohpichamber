@@ -1,5 +1,5 @@
 import { CharCategory, EditorSelection, findClusterBreak, Prec, type EditorState, type Extension, type SelectionRange } from '@codemirror/state';
-import { Direction, EditorView, keymap, type ViewUpdate } from '@codemirror/view';
+import { EditorView, keymap, type ViewUpdate } from '@codemirror/view';
 
 type SplitScript = 'han' | 'latin' | null;
 
@@ -156,9 +156,6 @@ function updateSelection(
     return EditorSelection.create(selection.ranges.map(by), selection.mainIndex);
 }
 
-const ltrAtCursor = (view: EditorView): boolean =>
-    view.textDirectionAt(view.state.selection.main.head) === Direction.LTR;
-
 function cursorByWordGroup(view: EditorView, forward: boolean): boolean {
     const selection = updateSelection(view.state.selection, (range) => (range.empty
         ? moveByWordGroup(view, range, forward)
@@ -188,19 +185,19 @@ function selectByWordGroup(view: EditorView, forward: boolean): boolean {
 }
 
 function cursorWordGroupLeft(view: EditorView): boolean {
-    return cursorByWordGroup(view, !ltrAtCursor(view));
+    return cursorByWordGroup(view, false);
 }
 
 function cursorWordGroupRight(view: EditorView): boolean {
-    return cursorByWordGroup(view, ltrAtCursor(view));
+    return cursorByWordGroup(view, true);
 }
 
 function selectWordGroupLeft(view: EditorView): boolean {
-    return selectByWordGroup(view, !ltrAtCursor(view));
+    return selectByWordGroup(view, false);
 }
 
 function selectWordGroupRight(view: EditorView): boolean {
-    return selectByWordGroup(view, ltrAtCursor(view));
+    return selectByWordGroup(view, true);
 }
 
 function deleteStop(state: EditorState, head: number, forward: boolean): number {
@@ -209,7 +206,7 @@ function deleteStop(state: EditorState, head: number, forward: boolean): number 
     let pos = head;
     let category: CharCategory | null = null;
 
-    for (;;) {
+    for (; ;) {
         if (pos === (forward ? line.to : line.from)) {
             if (pos === head && line.number !== (forward ? state.doc.lines : 1)) {
                 pos += forward ? 1 : -1;

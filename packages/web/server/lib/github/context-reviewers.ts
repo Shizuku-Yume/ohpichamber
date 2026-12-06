@@ -1,4 +1,4 @@
-import type { SourceControlReviewSummary } from 'ohpichamber-sdk';
+import type { SourceControlReviewSummary } from '../source-control/wire-types.js';
 
 type Identity = { provider: string; instance: string };
 type RequestedReviewer = { login?: string | undefined; avatar_url?: string | undefined };

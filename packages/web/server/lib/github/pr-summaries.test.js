@@ -95,11 +95,11 @@ describe('parseSummaryRefs', () => {
     expect(parseSummaryRefs([
       { owner: 'acme', repo: 'app', number: 7 },
       { owner: 'acme', repo: 'app', number: 7, host: 'github.acme.com' },
-      { owner: 'acme', repo: 'app', number: 7, host: 'gitlab.com' },
+      { owner: 'acme', repo: 'app', number: 7, host: 'git.acme.org' },
     ])).toEqual([
       { owner: 'acme', repo: 'app', number: 7 },
       { owner: 'acme', repo: 'app', number: 7, host: 'github.acme.com' },
-      { owner: 'acme', repo: 'app', number: 7, host: 'gitlab.com' },
+      { owner: 'acme', repo: 'app', number: 7, host: 'git.acme.org' },
     ]);
   });
 

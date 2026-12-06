@@ -34,10 +34,10 @@ test('the repository menu opens provider links and hides the entry elsewhere', a
   const { GitHeader } = await import('./GitHeader');
   const { useSourceControlAuthStore } = await import('@/stores/useSourceControlAuthStore');
   const { useSourceControlProviderRegistry } = await import('@/lib/source-control/providers/registry');
-  const { githubLikeDescriptor, gitlabLikeDescriptor } = await import('@/lib/source-control/providers/descriptor.fixture');
+  const { githubLikeDescriptor } = await import('@/lib/source-control/providers/descriptor.fixture');
   const originalIdentities = useSourceControlAuthStore.getState().identities;
   // The served providers name the hosts a remote is recognised on and how a project path reads.
-  const providers = [githubLikeDescriptor(), gitlabLikeDescriptor()];
+  const providers = [githubLikeDescriptor()];
   useSourceControlProviderRegistry.setState({ ordered: providers, byId: new Map(providers.map((entry) => [entry.id, entry])), status: 'ready', holdsList: true });
   const container = document.createElement('div');
   document.body.append(container);
@@ -90,27 +90,18 @@ test('the repository menu opens provider links and hides the entry elsewhere', a
     expect(opened).toEqual(['https://github.com/me/project']);
     expect(document.querySelector('[role="menu"]')).toBeNull();
 
-    opened.length = 0;
-    await render([remote('origin', 'git@gitlab.com:me/project.git')]);
+    await render([remote('origin', 'git@ghe.example.com:me/project.git')]);
+    await act(async () => useSourceControlAuthStore.setState({ identities: [{ provider: 'github', instance: 'https://ghe.example.com' }] }));
     await openMenu();
-    const gitlabItem = repositoryItem('GitLab');
-    if (!gitlabItem) throw new Error('Missing GitLab entry');
-    expect(repositoryItem('GitHub')).toBeUndefined();
-    await act(async () => { gitlabItem.click(); });
-    expect(opened).toEqual(['https://gitlab.com/me/project']);
-
-    await render([remote('origin', 'git@code.example.com:group/sub/project.git')]);
-    await act(async () => useSourceControlAuthStore.setState({ identities: [{ provider: 'gitlab', instance: 'https://code.example.com' }] }));
-    await openMenu();
-    const selfHostedItem = repositoryItem('GitLab');
-    if (!selfHostedItem) throw new Error('Missing self-hosted GitLab entry');
+    const selfHostedItem = repositoryItem('GitHub');
+    if (!selfHostedItem) throw new Error('Missing self-hosted GitHub entry');
     await act(async () => { selfHostedItem.click(); });
-    expect(opened.at(-1)).toBe('https://code.example.com/group/sub/project');
+    expect(opened.at(-1)).toBe('https://ghe.example.com/me/project');
+    await act(async () => useSourceControlAuthStore.setState({ identities: originalIdentities }));
 
     await render([remote('origin', 'https://example.com/team/project.git')]);
     await openMenu();
     expect(repositoryItem('GitHub')).toBeUndefined();
-    expect(repositoryItem('GitLab')).toBeUndefined();
     expect(document.querySelector('[role="separator"]')).toBeNull();
   } finally {
     await act(async () => root.unmount());

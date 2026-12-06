@@ -8,7 +8,6 @@ import { SyncProvider } from '@/sync/sync-context';
 import { I18nProvider } from '@/lib/i18n';
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
 import { getDefaultTheme } from '@/lib/theme/themes';
-import { useGuestsStore } from '@/lib/guests/store';
 
 const { default: ToolPart } = await import('./ToolPart');
 
@@ -99,8 +98,6 @@ test('a write row draws one diff: the reported one, not the input preview', asyn
     };
 
     try {
-        useGuestsStore.setState({ status: 'ready', guests: [], runtimeKey: 'test' });
-
         const completed = await render({
             status: 'completed',
             input,

@@ -55,7 +55,6 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useProjectsInSidebarOrder } from '../list/useProjectsInSidebarOrder';
 import { keepRowInList, ROW_DRAG_AUTO_SCROLL, ROW_SORT_TRANSITION, useRowDragSensors } from '../rowDrag';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
 import { useArrangedSidebarPages, type SidebarPage } from '../pages/useSidebarPages';
 import {
   canAddSidebarSection,
@@ -114,7 +113,6 @@ const KIND_KEY = {
 const LINK_KEY = {
   pr: 'sessions.sidebar.sections.link.pr',
   issue: 'sessions.sidebar.sections.link.issue',
-  tracker: 'sessions.sidebar.sections.link.tracker',
   plan: 'sessions.sidebar.sections.link.plan',
   goal: 'sessions.sidebar.sections.link.goal',
 } as const satisfies Record<SidebarSectionFilter['links'][number], I18nKey>;
@@ -408,7 +406,7 @@ const PageRow: React.FC<{ page: SidebarPage }> = ({ page }) => {
       {...listeners}
     >
       <span className="inline-flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
-        <GuestIcon icon={page.icon} iconSrc={page.iconSrc ?? undefined} className="size-3.5" />
+        <Icon name={page.icon} className="size-3.5" />
       </span>
       <span className={cn('min-w-0 flex-1 truncate typography-ui-label', shown ? 'text-foreground' : 'text-muted-foreground')} dir="auto">{page.label}</span>
       <Switch size="sm" checked={shown} onCheckedChange={(next) => setSidebarPageHidden(page.id, !next)} aria-label={t('sessions.sidebar.sections.show', { name: page.label })} />

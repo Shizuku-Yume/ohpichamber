@@ -272,9 +272,9 @@ describe("GitHub PR status cache ownership", () => {
     expect(getFreshestBranchStatusForDirectory(useGitHubPrStatusStore.getState(), "/repo", "feature")).toBeNull()
   })
 
-  test("provider-neutral branch readers return GitLab status", () => {
-    const identity = { provider: "gitlab", instance: "https://gitlab.example.com" } as const
-    const key = getSourceControlStatusKey(readContext({ ...identity, accountId: "gitlab-account" }), "feature")
+  test("provider-neutral branch readers return a non-GitHub provider's status", () => {
+    const identity = { provider: "acme", instance: "https://forge.example.com" } as const
+    const key = getSourceControlStatusKey(readContext({ ...identity, accountId: "acme-account" }), "feature")
     useGitHubPrStatusStore.getState().ensureEntry(key)
     useGitHubPrStatusStore.getState().updateStatus(key, () => ({
       connected: true,
@@ -284,7 +284,7 @@ describe("GitHub PR status cache ownership", () => {
         id: "1",
         owner: "team",
         name: "repo",
-        url: "https://gitlab.example.com/team/repo",
+        url: "https://forge.example.com/team/repo",
       },
       branch: "feature",
       changeRequest: {
@@ -296,10 +296,10 @@ describe("GitHub PR status cache ownership", () => {
           id: "1",
           owner: "team",
           name: "repo",
-          url: "https://gitlab.example.com/team/repo",
+          url: "https://forge.example.com/team/repo",
         },
-        title: "GitLab MR",
-        url: "https://gitlab.example.com/team/repo/-/merge_requests/12",
+        title: "Forge PR",
+        url: "https://forge.example.com/team/repo/pulls/12",
         state: "open",
         draft: false,
         base: "main",
@@ -314,10 +314,10 @@ describe("GitHub PR status cache ownership", () => {
 
     const freshest = getFreshestSourceControlStatusForBranch(
       useGitHubPrStatusStore.getState().entries,
-      readContext({ ...identity, accountId: "gitlab-account" }),
+      readContext({ ...identity, accountId: "acme-account" }),
       "feature",
     )
-    expect(freshest?.changeRequest?.title).toBe("GitLab MR")
+    expect(freshest?.changeRequest?.title).toBe("Forge PR")
   })
 
   test("keeps simultaneous same-instance bound responses isolated by exact authority", async () => {
@@ -474,14 +474,14 @@ describe("GitHub PR status cache ownership", () => {
 
   test("passive readers prefer an active provider with a change request", () => {
     const githubContext = readContext({ bindingRevision: 3 })
-    const gitlabContext = readContext({
-      provider: "gitlab",
-      instance: "https://gitlab.example.com",
-      accountId: "gitlab-account",
+    const acmeContext = readContext({
+      provider: "acme",
+      instance: "https://forge.example.com",
+      accountId: "acme-account",
       bindingRevision: 3,
     })
     const githubKey = getSourceControlStatusKey(githubContext, "feature")
-    const gitlabKey = getSourceControlStatusKey(gitlabContext, "feature")
+    const acmeKey = getSourceControlStatusKey(acmeContext, "feature")
     useGitHubPrStatusStore.getState().ensureEntry(githubKey)
     useGitHubPrStatusStore.getState().setParams(githubKey, boundParams(githubContext))
     useGitHubPrStatusStore.getState().updateStatus(githubKey, () => ({
@@ -492,49 +492,49 @@ describe("GitHub PR status cache ownership", () => {
       changeRequest: null,
       pr: { number: 7, title: "PR", url: "https://github.com/acme/app/pull/7", state: "open", draft: false, base: "main", head: "feature" },
     }))
-    useGitHubPrStatusStore.getState().ensureEntry(gitlabKey)
-    useGitHubPrStatusStore.getState().setParams(gitlabKey, boundParams(gitlabContext))
-    useGitHubPrStatusStore.getState().updateStatus(gitlabKey, () => ({
+    useGitHubPrStatusStore.getState().ensureEntry(acmeKey)
+    useGitHubPrStatusStore.getState().setParams(acmeKey, boundParams(acmeContext))
+    useGitHubPrStatusStore.getState().updateStatus(acmeKey, () => ({
       connected: true,
-      identity: gitlabContext,
+      identity: acmeContext,
       project: null,
       branch: "feature",
       changeRequest: null,
     }))
     useGitHubPrStatusStore.setState((state) => ({
-      entries: state.entries[githubKey] && state.entries[gitlabKey]
+      entries: state.entries[githubKey] && state.entries[acmeKey]
         ? {
             ...state.entries,
             [githubKey]: { ...state.entries[githubKey], lastRefreshAt: 1 },
-            [gitlabKey]: { ...state.entries[gitlabKey], lastRefreshAt: 2 },
+            [acmeKey]: { ...state.entries[acmeKey], lastRefreshAt: 2 },
           }
         : state.entries,
     }))
 
     expect(getFreshestActiveSourceControlStatusForBranch(
       useGitHubPrStatusStore.getState().entries,
-      [githubContext, gitlabContext],
+      [githubContext, acmeContext],
       "feature",
     )?.pr?.number).toBe(7)
   })
 
   test("setting one bound authority does not clear another bound branch status", () => {
     const githubKey = getGitHubPrStatusKey("/repo", "feature", "origin")
-    const gitlabIdentity = { provider: "gitlab", instance: "https://gitlab.example.com" } as const
-    const gitlabKey = getSourceControlStatusKey(readContext({ ...gitlabIdentity, accountId: "gitlab-account" }), "feature")
+    const acmeIdentity = { provider: "acme", instance: "https://forge.example.com" } as const
+    const acmeKey = getSourceControlStatusKey(readContext({ ...acmeIdentity, accountId: "acme-account" }), "feature")
     useGitHubPrStatusStore.getState().ensureEntry(githubKey)
     useGitHubPrStatusStore.getState().updateStatus(githubKey, () => ({
       connected: true,
       pr: { number: 7, title: "stale", url: "u7", state: "open", draft: false, base: "main", head: "feature" },
     }))
-    useGitHubPrStatusStore.getState().ensureEntry(gitlabKey)
+    useGitHubPrStatusStore.getState().ensureEntry(acmeKey)
 
-    useGitHubPrStatusStore.getState().setParams(gitlabKey, {
+    useGitHubPrStatusStore.getState().setParams(acmeKey, {
       directory: "/repo",
       branch: "feature",
       remoteName: "origin",
       canShow: true,
-      identity: gitlabIdentity,
+      identity: acmeIdentity,
       authChecked: true,
       connected: true,
     })
@@ -1182,7 +1182,7 @@ describe("GitHub PR status stale terminal associations", () => {
   })
 
   test("hydrates a bound entry for any served provider id, old and new alike", () => {
-    for (const [provider, instance] of [["github", "github.com"], ["gitlab", "https://gitlab.com"], ["acme", "https://forge.example.com"]]) {
+    for (const [provider, instance] of [["github", "github.com"], ["acme", "https://forge.example.com"]]) {
       const context = readContext({ provider, instance, accountId: `${instance}#1` })
       const key = getSourceControlStatusKey(context, "feature")
       const hydrated = useGitHubPrStatusStore.persist.getOptions().merge?.(
@@ -1484,17 +1484,4 @@ describe("linked change request summary URL canonicalization (#4541)", () => {
     expect(badge?.url).toBe("https://ghe.acme.example/acme/app/pull/7")
   })
 
-  test("query and fragment spellings of one GitLab merge request share a stable summary reference", () => {
-    const gitlabIdentity = { provider: "gitlab" as const, instance: "https://gitlab.example.com" }
-    const mrUrl = "https://gitlab.example.com/team/repo/-/merge_requests/12"
-    const mr = { ...link, owner: "team", repo: "repo", number: 12, url: mrUrl }
-    const key = "runtime-a|gitlab|mr|team/repo#12"
-    const plain = getLinkedChangeRequestVisualSummary(key, mr, state, gitlabIdentity)
-    const queried = getLinkedChangeRequestVisualSummary(key, { ...mr, url: `${mrUrl}?a=1#note_5` }, state, gitlabIdentity)
-    const again = getLinkedChangeRequestVisualSummary(key, mr, state, gitlabIdentity)
-    expect(plain).not.toBeNull()
-    expect(queried).toBe(plain)
-    expect(again).toBe(plain)
-    expect(queried?.url).toBe(mrUrl)
-  })
 })

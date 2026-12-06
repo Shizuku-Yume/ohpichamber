@@ -1,6 +1,5 @@
 import * as React from 'react';
 
-import { trackerOfSource, trackerReferenceSource } from '@/components/references/referencePickerItems';
 import { defaultSourceControlIdentities, gitRemoteOf, type AliasedGitRemote } from '@/lib/source-control/identity';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import type { SourceControlIdentity } from '@/lib/api/types';
@@ -12,9 +11,8 @@ import type { SourceControlProviderDescriptor } from '@/lib/source-control/provi
 import { useSourceControlProviders } from '@/lib/source-control/providers/registry';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { useGitStore, useIsGitRepo, useNestedRepos, type NestedRepoDiscovery } from '@/stores/useGitStore';
-import { useDirectoryStore } from '@/stores/useDirectoryStore';
-import type { SourceBoardTab } from '@/stores/useSourceBoardStore';
 import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
+import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { normalizeContextPanelDirectoryKey } from '@/stores/useUIStore';
 
 import { repositoryUrlOfItemLink } from './openTrackerItem';
@@ -69,24 +67,6 @@ export const shouldRememberAll = (resolution: BoardRepository, storedAll: boolea
     focusPending && resolution.all && storedAll !== true
 );
 
-export function resolveBoardTab(options: {
-    chosen: SourceBoardTab;
-    hasRepository: boolean;
-    repositoryStatus: BoardRepository['status'];
-    trackers: {
-        connected: readonly string[];
-        pending: boolean;
-    };
-}): SourceBoardTab | null {
-    const { chosen, hasRepository, repositoryStatus, trackers } = options;
-    const chosenTracker = trackerOfSource(chosen);
-    if (chosenTracker && trackers.connected.includes(chosenTracker)) return chosen;
-    if (chosenTracker && trackers.pending) return null;
-    if (hasRepository) return 'repository';
-    if (repositoryStatus === 'pending' || trackers.pending) return null;
-    const first = trackers.connected[0];
-    return first === undefined ? null : trackerReferenceSource(first);
-}
 
 export const repositoryLabel = (repository: string, root: string): string => {
     if (repository === root) return root.split('/').filter(Boolean).pop() ?? root;

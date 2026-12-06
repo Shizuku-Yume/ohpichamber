@@ -88,17 +88,4 @@ describe('getVisibleContextRailSurfaces', () => {
     expect(getVisibleContextRailSurfaces(baseOptions).some((s) => s.id === 'workflows')).toBe(false);
     expect(getVisibleContextRailSurfaces({ ...baseOptions, workflowsShown: true }).some((s) => s.id === 'workflows')).toBe(true);
   });
-
-  test('appends installed guest panels', () => {
-    const hello = {
-      id: 'plugin:hello' as const,
-      mode: 'plugin:hello' as const,
-      icon: 'window' as const,
-      label: 'Hello',
-      labelKey: 'contextRail.surface.plugin' as const,
-      descriptionKey: 'contextRail.surface.plugin.description' as const,
-      availability: 'always' as const,
-    };
-    expect(getVisibleContextRailSurfaces({ ...baseOptions, extras: [hello] }).some((s) => s.id === 'plugin:hello')).toBe(true);
-  });
 });

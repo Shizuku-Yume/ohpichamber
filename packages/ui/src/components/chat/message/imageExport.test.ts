@@ -276,26 +276,15 @@ describe('turn image export', () => {
         }
     });
 
-    test('keeps unavailable extension source visible beside the built-in drawing', async () => {
-        const { useGuestsStore } = await import('@/lib/guests/store');
-        const guests = useGuestsStore.getState().guests;
-        useGuestsStore.setState({ guests: [{
-            id: 'desk', name: 'Desk', icon: 'chart.svg',
-            capabilities: { requested: [], granted: [] },
-            blocks: [{ name: 'DeskChart', description: 'A chart', args: ['title'], entry: 'chart.html' }],
-        }] });
-        const program = 'root = Stack([status, chart])\nstatus = Badge("Built in")\nchart = DeskChart("Sales")';
-        try {
-            const source = await buildTurnImageExportSource([`\`\`\`openui-lang\n${program}\n\`\`\``], null);
-            expect(source.querySelector('[data-oc-ui-block] .oc-badge')?.textContent).toBe('Built in');
-            expect(source.querySelector('pre')?.hidden).toBe(false);
-            expect(source.querySelector('pre code')?.textContent).toBe(`${program}\n`);
-            expect(source.textContent).toContain('could not be drawn');
-            expect(source.querySelector('iframe')).toBeNull();
-            expect(Boolean(cloneMessageImageExportSource(source).querySelector('button'))).toBe(false);
-        } finally {
-            useGuestsStore.setState({ guests });
-        }
+    test('keeps the undrawable part of a block visible beside the drawn built-in', async () => {
+        const program = 'root = Stack([status, chart])\nstatus = Badge("Built in")\nchart = Pie("Sales")';
+        const source = await buildTurnImageExportSource([`\`\`\`openui-lang\n${program}\n\`\`\``], null);
+        expect(source.querySelector('[data-oc-ui-block] .oc-badge')?.textContent).toBe('Built in');
+        expect(source.querySelector('pre')?.hidden).toBe(false);
+        expect(source.querySelector('pre code')?.textContent).toBe(`${program}\n`);
+        expect(source.textContent).toContain('could not be drawn');
+        expect(source.querySelector('iframe')).toBeNull();
+        expect(Boolean(cloneMessageImageExportSource(source).querySelector('button'))).toBe(false);
     });
 
     test('renders every source segment with real native code, table, disclosure and safe media labels', async () => {

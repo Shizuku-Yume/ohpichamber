@@ -24,7 +24,7 @@ git('init', '-q');
 write('packages/ui/src/conflicted.ts', ['<<<<<<< HEAD', 'fork', '=======', 'upstream', '>>>>>>> upstream']);
 // Delimiter-shaped text that is not a conflict marker.
 write('packages/ui/src/notes.md', ['<<<<<<<word', '======= not a delimiter', '>>>>>>>word', '========', 'Title', '=====']);
-write('packages/sdk/src/manifest.ts', ['manifest']);
+write('packages/web/src/manifest.ts', ['manifest']);
 git('add', '-A');
 // An untracked file is not part of the tree a merge would land.
 write('untracked.ts', ['<<<<<<< HEAD']);
@@ -36,7 +36,7 @@ test('reports each marker line of tracked files, and only real delimiters', () =
     'packages/ui/src/conflicted.ts:5: >>>>>>> upstream',
   ]);
   assert.deepEqual(findMarkers({ root, paths: ['packages/ui/src/notes.md'] }), []);
-  assert.deepEqual(findMarkers({ root, paths: ['packages/sdk'] }), []);
+  assert.deepEqual(findMarkers({ root, paths: ['packages/web'] }), []);
 });
 
 test('a resolved file no longer reports', () => {

@@ -72,7 +72,7 @@ Private session routes (`GET approvals`, `POST approvals/:approvalId/respond`, `
 
 ## Shell projection
 
-`WorkerShell` owns `AsyncJobManager` (`executeBash`) jobs; guest-started jobs suppress agent transcript delivery. Streaming chunks advance UTF-8 byte cursors with a 65,536-byte cap per job (reporting skipped bytes and preserving complete code points); the newest 200 terminal observations survive native eviction. Output checks session, epoch, and generation; stop awaits the job promise and checks stopped status; timeout, nonzero exit, and missing exit status stay distinct; close cancels and awaits owned jobs. `ShellCoordinator` routes `/api/agent/v1/sessions/:sessionId/shell/jobs`, `/workspaces/:workspaceId/shell/jobs`, `/projects/:projectId/shell/jobs`, `/shell/jobs`, and `/api/agent/v1/sessions/:sessionId/shell/jobs/:jobId/(output|stop)`.
+`WorkerShell` owns `AsyncJobManager` (`executeBash`) jobs; Host-started jobs suppress agent transcript delivery while agent-observed foreground jobs stay invisible until they go to the background. Streaming chunks advance UTF-8 byte cursors with a 65,536-byte cap per job (reporting skipped bytes and preserving complete code points); the newest 200 terminal observations survive native eviction. Output checks session, epoch, and generation; stop awaits the job promise and checks stopped status; timeout, nonzero exit, and missing exit status stay distinct; close cancels and awaits owned jobs. `ShellCoordinator` routes `/api/agent/v1/sessions/:sessionId/shell/jobs`, `/workspaces/:workspaceId/shell/jobs`, `/projects/:projectId/shell/jobs`, `/shell/jobs`, and `/api/agent/v1/sessions/:sessionId/shell/jobs/:jobId/(output|stop)`.
 
 ## Catalogs, MCP OAuth, skills, stateless completion, and credential handoff
 

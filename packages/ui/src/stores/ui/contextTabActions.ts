@@ -215,6 +215,7 @@ export const createContextTabActions: UIStoreSlice<
     });
   },
 
+
   openTrackerItem: (directory, item) => {
     const normalizedDirectory = normalizeDirectoryPath((directory || '').trim());
     const url = item.url.trim();

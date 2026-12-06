@@ -1,10 +1,6 @@
 import { connectMobileWorkspaceOpener } from '@/lib/mobileWorkspaceTabs';
-import { PluginPane } from '@/components/layout/PluginPane';
 import { flushSync } from 'react-dom';
-import { useGuestPages } from '@/hooks/useGuestSurfaces';
 import type { MobileChangesCommitRequest } from './mobileChangesCommitRequest';
-import { pluginModeFromId } from '@/lib/surfaces/modes';
-import { GuestHosts } from '@/components/layout/GuestHosts';
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -50,7 +46,6 @@ import { canonicalClient } from '@/api/canonicalClient';
 import { fileNameOf, sessionLineage } from './mobileFileRequest';
 import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
-import { refreshTrackers } from '@/stores/useTrackerAuthStore';
 import { useGitStore } from '@/stores/useGitStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import {
@@ -153,13 +148,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
   >(null);
   const pendingChangesDiff = changesRequest && 'diff' in changesRequest ? changesRequest.diff : null;
   const pendingChangesCommit = changesRequest && 'commit' in changesRequest ? changesRequest.commit : null;
-  const openGuestPageId = useUIStore((state) => state.openGuestPageId);
-  const guestPages = useGuestPages();
-  const guestPage = guestPages.find((guest) => guest.id === openGuestPageId) ?? null;
-  const closeGuestPage = React.useCallback(() => useUIStore.getState().setOpenGuestPage(null), []);
-  React.useEffect(() => {
-    if (openGuestPageId && !guestPage) closeGuestPage();
-  }, [closeGuestPage, guestPage, openGuestPageId]);
   const showCapacitorOnlyFeatures = React.useMemo(() => isCapacitorMobileApp(), []);
 
   const closeSurface = React.useCallback(() => {
@@ -265,7 +253,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
   }, []);
 
   React.useEffect(() => connectMobileWorkspaceOpener((request) => {
-    useUIStore.getState().setOpenGuestPage(null);
     if (request.tab === 'changes' && request.commit) {
       setChangesRequest({ commit: { scope: 'commit', directory: request.commit.directory } });
     }
@@ -323,7 +310,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
     }),
     [openChangesSurface, openFilesSurface, openSettingsSurface, openSurface],
   );
-
   useMobileDeepLinkHandlers({
     isTabletLayout,
     setSidebarOpen,
@@ -336,7 +322,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
     openChangesSurface,
     openSettingsSurface,
     closeSurface,
-    closeGuestPage,
     closeWorkspace,
   });
 
@@ -367,10 +352,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
       setOpenPlan(null);
       return true;
     }
-    if (guestPage) {
-      closeGuestPage();
-      return true;
-    }
     if (activeSurface === 'settings' && settingsBackRef.current?.()) {
       return true;
     }
@@ -389,11 +370,11 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
       return true;
     }
     return false;
-  }, [activeSurface, closeGuestPage, closeSurface, closeWorkspace, guestPage, openPlan, openReceivedPage, sessionsSheetOpen, workspaceOpen, settingsBackRef, previewBackRef]);
+  }, [activeSurface, closeSurface, closeWorkspace, openPlan, openReceivedPage, sessionsSheetOpen, workspaceOpen, settingsBackRef, previewBackRef]);
 
   useAndroidParentSessionBack(handleNativeBack, parentSessionBackRef);
 
-  useMobileWebBackButton(handleNativeBack, Boolean(openPlan || openReceivedPage || guestPage || activeSurface || workspaceOpen || sessionsSheetOpen));
+  useMobileWebBackButton(handleNativeBack, Boolean(openPlan || openReceivedPage || activeSurface || workspaceOpen || sessionsSheetOpen));
 
   // Tablets pack the app-level pages (settings, instances, a plan) into a
   // centered dialog instead of covering the whole screen.
@@ -635,26 +616,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
           </MobileFullscreenSurface>
         ) : null}
 
-        {guestPage ? (
-          <MobileFullscreenSurface
-            open
-            variant={surfaceVariant}
-            dialogAlign="app"
-            onClose={closeGuestPage}
-            ariaLabel={guestPage.pageTitle ?? guestPage.name}
-            title={guestPage.pageTitle ?? guestPage.name}
-            disableEscapeDismiss
-          >
-            <ErrorBoundary>
-              <React.Suspense fallback={null}>
-                <PluginPane key={guestPage.id} mode={pluginModeFromId(guestPage.id)} surface="page" />
-              </React.Suspense>
-            </ErrorBoundary>
-          </MobileFullscreenSurface>
-        ) : null}
-
-        <ErrorBoundary><GuestHosts /></ErrorBoundary>
-
         {activeSurface === 'instances' && showCapacitorOnlyFeatures ? (
           <MobileFullscreenSurface
             open
@@ -822,7 +783,6 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
       void initializeApp();
       void refreshSourceControlProviders(apis.sourceControl);
       void refreshSourceControlAuth(apis.sourceControl, { force: true });
-      void refreshTrackers(apis.trackers);
       if (!providersLoaded) void loadProviders({ source: 'mobileApp:nativeResume' });
       void loadAgents(useDirectoryStore.getState().currentDirectory);
     };
@@ -868,7 +828,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
       lastNativeResumeSyncEventAtRef.current = now;
       window.dispatchEvent(new Event('ohpichamber:system-resume'));
     }
-  }, [apis.sourceControl, apis.trackers, initializeApp, loadAgents, loadProviders, providersLoaded, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
+  }, [apis.sourceControl, initializeApp, loadAgents, loadProviders, providersLoaded, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
 
   useNativeMobileChrome();
   useNativeMobileLifecycle(handleNativeResume);
@@ -1089,8 +1049,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
     if (!isConnected) return;
     void refreshSourceControlProviders(apis.sourceControl);
     void refreshSourceControlAuth(apis.sourceControl, { force: true });
-    void refreshTrackers(apis.trackers);
-  }, [apis.sourceControl, apis.trackers, isConnected, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
+  }, [apis.sourceControl, isConnected, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
 
   // Discover all worktrees for every known project so the draft session's
   // worktree/branch dropdown can list every available branch — not only the
@@ -1193,7 +1152,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
   React.useEffect(() => installServerStateBootEvents(), []);
   useRouter();
   useSourceControlProviderSync(apis.sourceControl);
-  useHostInvalidationSync({ trackers: apis.trackers });
+  useHostInvalidationSync();
   useNativeShellIntegration({ native: isNativeMobileApp, connected: isConnected, initialized: isInitialized, onPairing });
   const fontsReady = useFontsReady();
 

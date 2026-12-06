@@ -3,7 +3,6 @@ import React from 'react';
 import { toast } from '@/components/ui';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { useGuestActions } from '@/hooks/useGuestSurfaces';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useFilesViewTabsStore } from '@/stores/useFilesViewTabsStore';
@@ -47,7 +46,6 @@ export const SidebarFilesTree: React.FC<{ visible?: boolean }> = ({ visible = tr
 const SidebarFilesTreeContent: React.FC<{ visible: boolean; currentDirectory: string; panelDirectory: string }> = ({ visible, currentDirectory, panelDirectory }) => {
   const { t } = useI18n();
   const { files, runtime } = useRuntimeAPIs();
-  const guestActions = useGuestActions();
   const isBrowserClient = isBrowserClientRuntime(runtime.platform);
   const root = normalizePath(currentDirectory.trim());
   const panelRoot = normalizePath(panelDirectory.trim());
@@ -208,7 +206,6 @@ const SidebarFilesTreeContent: React.FC<{ visible: boolean; currentDirectory: st
         onMoveDragChange={handleMoveDragChange}
         onSetMoveDropTarget={setMoveDropTarget}
         onMoveDrop={handleMoveDrop}
-        guestActions={guestActions}
       />
     );
   };

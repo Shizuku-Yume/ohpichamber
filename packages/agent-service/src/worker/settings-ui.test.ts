@@ -1142,16 +1142,14 @@ function readDictionaries(): Map<string, Map<string, string>> {
   return dictionaries;
 }
 
-test('every exposed OMP row has a label and description in all fifteen locales', () => {
+test('every exposed OMP row has a label and description in both locales', () => {
   // `OmpRowControl` renders the locale and falls back to OMP's English copy, so
   // a row without a translation shows English in a Chinese UI — and a row whose
   // OMP label is empty used to show its raw id (`modelRoles`). The ids come from
   // the placement table, not a hand list, so a newly exposed row cannot join the
   // page without copy.
   const dictionaries = readDictionaries();
-  expect([...dictionaries.keys()].sort()).toEqual([
-    'ar', 'de', 'en', 'es', 'fr', 'he', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'tr', 'uk', 'zh-CN', 'zh-TW',
-  ]);
+  expect([...dictionaries.keys()].sort()).toEqual(['en', 'zh-CN']);
 
   // The rows a control draws: engine rows and page rows on a page the UI owns.
   // `owned-by` rows are drawn by their named control, which supplies its own
@@ -1178,12 +1176,12 @@ test('every exposed OMP row has a label and description in all fifteen locales',
   expect(untranslated).toEqual([]);
 });
 
-test('every page and engine option has a label and, where OMP describes it, a description in all fifteen locales', () => {
+test('every page and engine option has a label and, where OMP describes it, a description in both locales', () => {
   // Enum chips and option selects on both Concept pages (`page`) and the OMP
   // page (`engine`) render OMP's raw English option label and description when
   // the slug key is missing, so a zh-CN user reads `prose-only`, `Prompt`, or
   // `Legacy reserve-based threshold`. Every value a page or engine control
-  // offers needs copy in all fifteen locales, and an option OMP describes needs
+  // offers needs copy in both locales, and an option OMP describes needs
   // its helper line translated too. The values come from OMP's own descriptors,
   // not a hand list. The slug rule mirrors `optionSlug` in
   // `packages/ui/src/components/sections/shared/ompRowHelpers.ts`, which this

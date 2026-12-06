@@ -4,9 +4,9 @@ import { getLinkedSidebarChanges, getLinkedSidebarIssues } from '@/lib/linkedIss
 import type { Session } from '@ohpichamber/agent-contract';
 import { formatChangeRequestReference } from '@/lib/source-control/providers/terminology';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { repositoryThread, workItem } from '@/lib/trackedItems/fromLinks';
+import { repositoryThread } from '@/lib/trackedItems/fromLinks';
 import { useFreshestSourceControlVisualSummaryForBranch, type PrVisualSummary } from '@/stores/useGitHubPrStatusStore';
-import { useTrackedIssueStates, useTrackedPullVisualSummaries, useTrackedWorkItemStates } from '@/stores/useTrackedItemsStore';
+import { useTrackedIssueStates, useTrackedPullVisualSummaries } from '@/stores/useTrackedItemsStore';
 import type { WorktreeMetadata } from '@/types/worktree';
 import { getPrStatusLabel } from '../prStatusLabel';
 import { resolveSessionPrLookup } from './sessionNodeItemUtils';
@@ -55,11 +55,6 @@ export function useSessionRefLines(session: Session, worktree: WorktreeMetadata 
     [linkedIssues],
   );
   const repositoryIssueStates = useTrackedIssueStates(repositoryIssueItems);
-  const linkedWorkItems = React.useMemo(
-    () => linkedIssues.flatMap((issue) => (issue.source === 'tracker' ? [workItem(issue.provider, issue.identifier)] : [])),
-    [linkedIssues],
-  );
-  const linkedWorkItemStates = useTrackedWorkItemStates(linkedWorkItems);
   const refLines = React.useMemo((): SessionRefLine[] => {
     if (prSummaries.length > 0 || linkedPrsWithoutState.length > 0 || uncolouredChanges.length > 0) {
       const summaryLines = prSummaries.map((summary): SessionRefLine => {
@@ -87,7 +82,7 @@ export function useSessionRefLines(session: Session, worktree: WorktreeMetadata 
       }));
       return [...summaryLines, ...otherLines];
     }
-    return buildSessionIssueItems(linkedIssues, repositoryIssueStates, linkedWorkItemStates).map((item) => ({
+    return buildSessionIssueItems(linkedIssues, repositoryIssueStates).map((item) => ({
       key: item.key,
       icon: item.icon,
       label: item.label,
@@ -97,6 +92,6 @@ export function useSessionRefLines(session: Session, worktree: WorktreeMetadata 
       status: item.statusKey ? t(item.statusKey) : item.statusText,
       text: item.statusKey ? `${item.label} · ${t(item.statusKey)}` : item.statusText ? `${item.label} · ${item.statusText}` : item.label,
     }));
-  }, [linkedIssues, linkedWorkItemStates, linkedPrsWithoutState, prSummaries, repositoryIssueStates, t, uncolouredChanges, urlMatcher]);
+  }, [linkedIssues, linkedPrsWithoutState, prSummaries, repositoryIssueStates, t, uncolouredChanges, urlMatcher]);
   return { refLines, branchPrIconColor };
 }

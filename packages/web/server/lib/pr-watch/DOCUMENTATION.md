@@ -2,7 +2,7 @@
 
 ## Ownership
 
-Owns an agent waiting on its pull request (GitHub, GitHub Enterprise, or GitLab merge request). The agent calls the `ohpichamber` tool's `pr.watch` and continues or ends its turn — the call only subscribes; this module tracks the pull request even with no client window open and wakes the session with one synthetic message when an actionable change occurs.
+Owns an agent waiting on its pull request (GitHub or GitHub Enterprise). The agent calls the `ohpichamber` tool's `pr.watch` and continues or ends its turn — the call only subscribes; this module tracks the pull request even with no client window open and wakes the session with one synthetic message when an actionable change occurs.
 
 Wiring: created in `server/runtime.ts`, passed to `ohpichamber-control/service.ts` as `prWatch` (`pr.watch` and `pr.unwatch`), attached to `tracked-items` (`setServerInterest` / `subscribe`), routes registered in `server-frame/feature-routes-runtime.ts`, and stopped by `server-frame/shutdown-runtime.ts`.
 
@@ -17,7 +17,7 @@ Wiring: created in `server/runtime.ts`, passed to `ohpichamber-control/service.t
 
 Each session holds at most one active watch (`Map<sessionID, PrWatchRecord>`): `{ sessionID, directory, url, item, startedAt, baselineAt, last, queueRemoval?, wake }`. Calling `pr.watch` replaces any existing watch for that session; `pr.unwatch` (or `DELETE /api/pr-watch/sessions/:sessionID`) stops the session's watch without waking it.
 
-`parsePullRequestUrl` accepts GitHub, GitHub Enterprise, and GitLab merge request URLs and rejects other providers (`400`). `pr.watch` performs an initial read before returning so missing accounts (`400`), unknown/invisible PRs (`404`), and already-merged/closed PRs (`409`) fail immediately; transient provider errors (e.g., rate limits) still start the watch. Only active watches request GitHub `queueRemoval` / `queueRemovals`.
+`parsePullRequestUrl` accepts GitHub and GitHub Enterprise pull request URLs and rejects other providers (`400`). `pr.watch` performs an initial read before returning so missing accounts (`400`), unknown/invisible PRs (`404`), and already-merged/closed PRs (`409`) fail immediately; transient provider errors (e.g., rate limits) still start the watch. Only active watches request GitHub `queueRemoval` / `queueRemovals`.
 
 State is persisted atomically (`0600`) in `<data-dir>/pr-watch.json`, capped at 200 watches. Corrupt files are renamed aside; invalid entries are dropped individually; read errors block writes until a load succeeds.
 
@@ -29,9 +29,9 @@ Active watches register under `setServerInterest('pr-watch', items, { queueRemov
 - `checks-failed` (turned `failure`, or failed again on a new `headSha`)
 - `checks-passed` (turned `success`, or passed again on a new `headSha`)
 - `conflict` (`mergeableState` turned `dirty`)
-- `behind` (`mergeableState` turned `behind`; GitHub reports it only where the base branch requires up-to-date branches, GitLab not at all)
+- `behind` (`mergeableState` turned `behind`; GitHub reports it only where the base branch requires up-to-date branches)
 - `queue-removed` (new GitHub merge queue removal; `merged` and `closed` take precedence)
-- `activity` (`activity` count increased: comments + reviews on GitHub, user notes on GitLab)
+- `activity` (`activity` count increased: GitHub conversation comments + reviews)
 
 Initial check, conflict, and activity states set baselines. A merge while `mergedWorktreeCleanupEnabled` is enabled ends the watch without waking because the UI is about to archive that worktree and its sessions.
 
@@ -66,11 +66,11 @@ Caught values may be errors, plain objects, functions, or primitives. Guards in 
 
 ### Why wakes deliver immediately rather than waiting for idle
 
-Holding wakes until turn/subagent completion delayed time-sensitive PR updates behind long-running background work. Steered into a running turn the agent reads the message at its next step; in an idle session it starts a turn (`../extension-waits` follows the same rule).
+Holding wakes until turn/subagent completion delayed time-sensitive PR updates behind long-running background work. Steered into a running turn the agent reads the message at its next step; in an idle session it starts a turn (`../waits` follows the same rule).
 
-### Why PR watches stay separate from `extension-waits`
+### Why PR watches stay separate from `waits`
 
-PR watches share `tracked-items` batching/backoff, have replace-per-session semantics, and feed PR check status to the composer row. Keeping the store here avoids duplicating tracked-items integration across `extension-waits`.
+PR watches share `tracked-items` batching/backoff, have replace-per-session semantics, and feed PR check status to the composer row. Keeping the store here avoids duplicating tracked-items integration across `waits`.
 
 ### Why one wake ends the watch
 
@@ -78,7 +78,7 @@ Stopping the watch after one wake ensures one message per wait and lets the agen
 
 ### Why detail enrichment runs only on wake
 
-Fetching failed checks and comment authors only once when a wake fires (`details: true`) avoids extra per-MR calls during routine sidebar polling (especially on GitLab, where jobs and notes require separate requests).
+Fetching failed checks and comment authors only once when a wake fires (`details: true`) avoids extra per-PR calls during routine sidebar polling.
 
 ### Why queue removals use a timeline cursor
 

@@ -406,16 +406,6 @@ describe('the labels filter in the filter menu', () => {
     await closeMenu();
   });
 
-  test('a tracker keeps its own filters and no labels', async () => {
-    const shown = await show({ source: 'tracker:linear' });
-    await openMenu();
-    expect(menu()?.textContent).toContain('Status');
-    expect(menu()?.textContent).not.toContain('Labels');
-    expect(labelChoice('bug')).toBeUndefined();
-    expect(shown.labelReads).toEqual([]);
-    expect(filterTrigger()?.getAttribute('aria-label')).toBe('Filter');
-    await closeMenu();
-  });
 });
 
 test('an across read sends no labels while a single repository read sends them', async () => {

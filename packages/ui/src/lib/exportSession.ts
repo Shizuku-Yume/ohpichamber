@@ -45,7 +45,7 @@ function formatMessageHeader(record: Message): string {
   return details ? `**${label}**\n\n*${details}*` : `**${label}**`;
 }
 
-export function formatMessageRecordText(record: Message): string {
+function formatMessageRecordText(record: Message): string {
   return formatMessageText(record.parts, { user: record.role === 'user' });
 }
 

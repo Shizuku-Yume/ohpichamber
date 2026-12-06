@@ -1,5 +1,4 @@
 export { useI18n } from '@/lib/i18n/useI18n';
-export { getInlineStartSide, getLocaleDirection, isRightToLeft } from '@/lib/i18n/runtime';
 export type { I18nKey, I18nParams, Locale } from '@/lib/i18n/store';
 
 let intlLocale = 'en-US';

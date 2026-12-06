@@ -26,14 +26,13 @@ const persistence = await import('@/lib/persistence');
 const directory = await import('@/hooks/useSettingsDirectory');
 const models = await import('@/hooks/useSettingsModels');
 const omp = await import('@/components/sections/shared/useOmpPageSettings');
-const guests = await import('@/lib/guests/load-catalog');
 const desktop = await import('@/lib/desktop');
 const { OhPiChamberToolsSettings } = await import('./OhPiChamberToolsSettings');
 
 afterAll(() => window.close());
 
 const HOST_TOOL_KEYS = [
-  'agentControlToolEnabled', 'agentScheduleToolEnabled', 'agentWebToolEnabled', 'browserProvider',
+  'agentControlToolEnabled', 'agentScheduleToolEnabled', 'agentWebToolEnabled',
   'agentBrowserSharesLogins', 'agentKnowledgeToolEnabled', 'agentNotifyToolEnabled', 'agentUsageToolEnabled',
   'agentTerminalToolEnabled', 'agentActionsToolEnabled', 'agentScriptWaitsEnabled', 'agentRenderToolEnabled', 'agentSecretToolEnabled', 'agentWorkflowToolEnabled',
   'agentWorkflowFeatureAvailable',
@@ -113,7 +112,6 @@ describe('OhPiChamberToolsSettings', () => {
     const spies = [
       spyOn(directory, 'useSettingsDirectory').mockReturnValue(null),
       spyOn(models, 'useSettingsImageModels').mockReturnValue([{ provider: 'provider', modelId: 'image-one', name: 'Image One' }]),
-      spyOn(guests, 'loadGuestCatalog').mockResolvedValue(undefined),
       spyOn(persistence, 'updateDesktopSettings').mockResolvedValue({ ok: true }),
     ];
     restore.push(...spies.map((spy) => () => spy.mockRestore()));
@@ -138,7 +136,7 @@ describe('OhPiChamberToolsSettings', () => {
     await act(async () => root.render(<I18nProvider><OhPiChamberToolsSettings /></I18nProvider>));
     for (const id of [
       'sessions.agent-control-tool', 'sessions.agent-workflow-tool', 'sessions.agent-schedule-tool',
-      'sessions.agent-web-tool', 'sessions.browser-provider', 'sessions.agent-terminal-tool',
+      'sessions.agent-web-tool', 'sessions.agent-terminal-tool',
       'sessions.agent-actions-tool', 'sessions.agent-script-waits',
       'sessions.agent-render-tool', 'sessions.agent-image-tool', 'sessions.agent-secret-tool',
       'sessions.agent-notify-tool', 'sessions.agent-memory-tool', 'sessions.agent-knowledge-tool',

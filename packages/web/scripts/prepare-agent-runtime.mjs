@@ -8,7 +8,6 @@ import { archiveAgentRuntime } from '../../electron/scripts/archive-agent-runtim
 import { AGENT_RUNTIME_INDEX_FILE, AGENT_RUNTIME_PLATFORMS, agentRuntimeArchiveName, sha256File } from './agent-runtime-install.mjs';
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const workspaceRoot = path.resolve(webRoot, '../..');
 
 export function resolveBunExecutable(specified) {
   if (specified && path.isAbsolute(specified) && fs.existsSync(specified)) return specified;
@@ -33,13 +32,6 @@ export function prepareWebAgentRuntime({
   output = path.join(webRoot, 'resources', 'agent-runtime'),
 } = {}) {
   const resolvedBun = resolveBunExecutable(bunPath);
-  // Ensure the guest SDK dist is fresh before staging so the web surface matches.
-  const sdkDir = path.join(workspaceRoot, 'packages', 'sdk');
-  const sdkBuild = spawnSync(resolvedBun, ['run', 'build'], { cwd: sdkDir, stdio: 'inherit', windowsHide: true });
-  if (sdkBuild.status !== 0) {
-    throw sdkBuild.error ?? new Error('Building ohpichamber-sdk failed');
-  }
-
   const staged = prepareAgentRuntime({ bunPath: resolvedBun, output });
   const verification = verifyAgentPayload(staged);
   console.log(`[web] verified Agent runtime payload (bun ${verification.bunVersion}, ${verification.packageCount} packages)`);

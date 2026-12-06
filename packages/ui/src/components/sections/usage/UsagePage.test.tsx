@@ -52,7 +52,7 @@ describe('Usage page quota cards', () => {
             }
           }
         }),
-        configuredResult('ext-fixture', 'Fixture extension', { usage: { windows: { 'Guest quota window': usageWindow } } }),
+        configuredResult('github-copilot', 'GitHub Copilot', { usage: { windows: { 'Copilot quota window': usageWindow } } }),
       ],
       nativeToLogical: { anthropic: 'claude' },
     });
@@ -97,7 +97,7 @@ describe('Usage page quota cards', () => {
     expect(html).toContain('Quota limit reached');
     expect(html).toContain('Native weekly quota');
     expect(html).toMatch(/Credit balance.*>2\.8 \/ 20</);
-    expect(html).toContain('Guest quota window');
+    expect(html).toContain('Copilot quota window');
     expect(html).toContain('Show in work status');
     expect(html).toContain('Other quota window');
     expect(html).not.toContain('Duplicate quota window');

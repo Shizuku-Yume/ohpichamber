@@ -1,5 +1,5 @@
 import React from 'react';
-import { useI18n, isRightToLeft } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useWindowPointerRelease } from '@/hooks/useWindowPointerRelease';
 import { clampGitSidebarWidth, DEFAULT_GIT_SIDEBAR_WIDTH, useUIStore } from '@/stores/useUIStore';
@@ -15,7 +15,7 @@ const fitWidth = (width: number, row: HTMLElement | null): number => {
   return available > 0 ? Math.max(MIN_SIDEBAR_WIDTH, Math.min(clamped, available - MIN_DIFF_WIDTH)) : clamped;
 };
 
-type Drag = { pointerId: number; startX: number; startWidth: number; width: number; sign: number };
+type Drag = { pointerId: number; startX: number; startWidth: number; width: number };
 
 export const GitSidebarColumn: React.FC<{ className?: string; children: React.ReactNode }> = ({ className, children }) => {
   const { t } = useI18n();
@@ -33,7 +33,7 @@ export const GitSidebarColumn: React.FC<{ className?: string; children: React.Re
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     const startWidth = column.getBoundingClientRect().width;
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth, width: startWidth, sign: isRightToLeft(column) ? -1 : 1 };
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth, width: startWidth };
     setIsResizing(true);
   };
 
@@ -41,7 +41,7 @@ export const GitSidebarColumn: React.FC<{ className?: string; children: React.Re
     const drag = dragRef.current;
     const column = columnRef.current;
     if (!drag || !column || drag.pointerId !== event.pointerId) return;
-    const next = fitWidth(drag.startWidth + (event.clientX - drag.startX) * drag.sign, column.parentElement);
+    const next = fitWidth(drag.startWidth + (event.clientX - drag.startX), column.parentElement);
     if (next === drag.width) return;
     drag.width = next;
     column.style.width = `${next}px`;
@@ -69,9 +69,8 @@ export const GitSidebarColumn: React.FC<{ className?: string; children: React.Re
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     const towardEnd = event.key === 'ArrowRight' ? 1 : -1;
-    const direction = isRightToLeft(column) ? -towardEnd : towardEnd;
     const step = event.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
-    setStoredWidth(fitWidth(column.getBoundingClientRect().width + direction * step, column.parentElement));
+    setStoredWidth(fitWidth(column.getBoundingClientRect().width + towardEnd * step, column.parentElement));
   };
 
   return (

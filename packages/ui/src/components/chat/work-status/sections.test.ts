@@ -42,7 +42,6 @@ describe('section registry', () => {
     const withTasks = (order: string[]) => order.flatMap((id) => (id === 'subagents' ? ['subagents', 'tasks'] : [id]));
     expect(sanitizeWorkStatusSectionOrder(savedDefault)).toEqual(withTasks(savedDefault));
     expect(sanitizeWorkStatusSectionOrder(custom, false)).toEqual(withTasks(custom));
-    expect(sanitizeWorkStatusSectionOrder([...savedDefault, 'ext:git-graph'], false)).toEqual(withTasks([...savedDefault, 'ext:git-graph']));
   });
 
   test('every section has a label, and every label a section', () => {
@@ -164,25 +163,13 @@ describe('sanitizeWorkStatusHiddenSections', () => {
   });
 });
 
-describe('extension sections', () => {
-  test('saved extension ids survive sanitizing, even before the catalog loads', () => {
-    const order = sanitizeWorkStatusSectionOrder(['ext:git-graph', 'session', 'ext:Bad', 'ext:', 'plugin:x']);
-    expect(order.slice(0, 2)).toEqual(['ext:git-graph', 'session']);
-    expect(order).not.toContain('ext:Bad');
-    expect(sanitizeWorkStatusHiddenSections(['ext:git-graph', 'ext:../x', 'mcp'])).toEqual(['ext:git-graph', 'mcp']);
-  });
-
-  test('the shown order skips unavailable extensions and appends new ones', () => {
-    const shown = resolveWorkStatusSectionOrder(['ext:gone', 'ext:git-graph', 'mcp', 'session'], ['ext:git-graph', 'ext:fresh']);
-    expect(shown.slice(0, 3)).toEqual(['ext:git-graph', 'mcp', 'session']);
-    expect(shown).not.toContain('ext:gone');
-    expect(shown.at(-1)).toBe('ext:fresh');
-    expect(resolveWorkStatusSectionOrder(undefined, [])).toEqual([...WORK_STATUS_SECTION_IDS]);
-  });
-
-  test('all hidden counts available extension sections too', () => {
-    expect(areAllWorkStatusSectionsHidden([...WORK_STATUS_SECTION_IDS], ['ext:git-graph'])).toBe(false);
-    expect(areAllWorkStatusSectionsHidden([...WORK_STATUS_SECTION_IDS, 'ext:git-graph'], ['ext:git-graph'])).toBe(true);
-    expect(isWorkStatusSectionVisible(['ext:git-graph'], 'ext:git-graph')).toBe(false);
+describe('stored extension section ids', () => {
+  test('ext: ids from the removed guest sections are ignored on read', () => {
+    const order = sanitizeWorkStatusSectionOrder(['ext:git-graph', 'session']);
+    expect(order[0]).toBe('session');
+    expect(order).not.toContain('ext:git-graph');
+    expect(order).toHaveLength(WORK_STATUS_SECTION_IDS.length);
+    expect(sanitizeWorkStatusHiddenSections(['ext:git-graph', 'mcp'])).toEqual(['mcp']);
+    expect(resolveWorkStatusSectionOrder(['ext:git-graph', 'mcp', 'session']).slice(0, 2)).toEqual(['mcp', 'session']);
   });
 });

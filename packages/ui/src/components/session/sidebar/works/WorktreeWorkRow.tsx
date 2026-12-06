@@ -38,13 +38,6 @@ import { CollapsedActivityIndicator } from '../sessions/collapsedActivityIndicat
 import { SessionActivityDuration } from '@/components/session/SessionActivityDuration';
 import { SIDEBAR_REF_TOOLTIP_CLOSE_DELAY_MS, SidebarRefLinks } from '../sessions/SidebarRefLinks';
 import { RowMarkTooltip } from '../sessions/RowMarkTooltip';
-import { GuestRowMarks } from '../sessions/GuestRowMarks';
-import { useWorkRowGuestMarks } from '../sessions/useRowGuestMarks';
-import type { RowGuestMark } from '@/lib/guests/marks';
-import { openGuestSurface } from '@/lib/guests/open-surface';
-import { openGuestUrl } from '@/lib/guests/open-url';
-import { resolveEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
-import { pluginModeFromId } from '@/lib/surfaces/modes';
 import { isRowBoxClick } from '../sessions/rowBoxClick';
 import { TimelineProjectIcon, TimelineProjectName } from '../sessions/SessionTimelineRowBody';
 import { useZoneProjectNames } from '../sessions/useZoneProjectNames';
@@ -134,23 +127,13 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
     },
   });
   const {
-    worktree, canPin, directory, openDirectory, worktreeRemoving, sessions, project, projectLabel, refs, selected,
+    worktree, canPin, directory, worktreeRemoving, sessions, project, projectLabel, refs, selected,
     title, branch, label, secondName, finishing, canArchive, canRename, canNewChat, pinned, workAction, inWork, activityState,
     runningSessionId, durationSessionId,
   } = work;
   const projectNamed = useZoneProjectNames();
   const namesProject = mixed && projectNamed && project !== null && project !== undefined;
   const lineName = namesProject && secondName === title ? null : secondName;
-  const guestMarks = useWorkRowGuestMarks({ projectId: project?.id ?? projectId ?? null, projectPath: project?.path ?? null, directory, branch });
-  const openGuestMark = (mark: RowGuestMark): void => {
-    if (!mark.panel) {
-      if (mark.url) void openGuestUrl(mark.url, resolveEffectiveDirectory() ?? null, true);
-      return;
-    }
-    work.open();
-    openGuestSurface({ mode: pluginModeFromId(mark.guestId), directory: openDirectory, supported: true });
-  };
-  const marks = guestMarks.length > 0 ? <GuestRowMarks marks={guestMarks} onOpen={openGuestMark} /> : null;
   const pinnedLabel = t('sessions.sidebar.session.status.pinned');
   const pinnedMark = pinned && !inPinnedZone ? (
     <RowMarkTooltip label={pinnedLabel}>
@@ -497,7 +480,6 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
                     ) : null}
                     {pinnedMark}
                     {detailed ? null : ref}
-                    {detailed ? null : marks}
                     {group.directory ? <DirectoryActionIndicator directory={group.directory} /> : null}
                     {stateMark ? <span className="inline-flex">{stateMark}</span> : null}
                     {durationSessionId ? (
@@ -534,7 +516,7 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
               {lineName ? (
                 <span dir="auto" className="min-w-0 truncate typography-micro text-muted-foreground">{lineName}</span>
               ) : null}
-              <span className="ms-auto flex flex-shrink-0 items-center gap-1">{ref}{marks}</span>
+              <span className="ms-auto flex flex-shrink-0 items-center gap-1">{ref}</span>
             </div>
           ) : null}
           <div className={cn(

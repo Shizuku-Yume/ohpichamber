@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { isRightToLeft } from '@/lib/i18n';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { debounce } from '@/lib/timing/debounce';
 import type { SidebarPeek, SidebarPeekState } from '@/components/layout/useSidebarPeek';
@@ -14,8 +13,7 @@ const POPUP_SELECTOR = '[role="menu"], [role="dialog"], [role="alertdialog"], [r
 const isPortalledPopup = (element: Element): boolean => !document.getElementById('root')?.contains(element);
 
 const isOnStartEdge = (event: PointerEvent): boolean => {
-  const fromStart = isRightToLeft(document.documentElement) ? window.innerWidth - event.clientX : event.clientX;
-  if (fromStart > PEEK_EDGE_PX) return false;
+  if (event.clientX > PEEK_EDGE_PX) return false;
   const headerHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--oc-header-height')) || 48;
   return event.clientY >= headerHeight;
 };

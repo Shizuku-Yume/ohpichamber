@@ -30,14 +30,13 @@ export function AutocompleteLoadingRow() {
   );
 }
 
-export function AutocompleteRowDetail({ scope, extension, description }: {
+export function AutocompleteRowDetail({ scope, description }: {
   scope?: AutocompleteScope | null;
-  extension?: string;
   description?: string | null;
 }) {
   const { t } = useI18n();
   const text = description?.replace(/\s+/g, ' ').trim();
-  const label = extension ?? (scope ? t(SCOPE_LABEL[scope]) : null);
+  const label = scope ? t(SCOPE_LABEL[scope]) : null;
   return (
     <>
       <span className="min-w-0 flex-1 truncate font-normal text-muted-foreground">{text}</span>

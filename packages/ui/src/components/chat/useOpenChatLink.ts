@@ -4,7 +4,7 @@ import { useMobileAppActions } from '@/apps/mobileAppContext';
 import { useShowTrackerItem } from '@/components/sourceBoard/openTrackerItem';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { isDesktopShell } from '@/lib/desktop';
-import { openGuestCommit, readCurrentBranch } from '@/lib/guests/open-commit';
+import { openCommit, readCurrentBranch } from '@/lib/openCommit';
 import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
 import { commitShaOfUrl } from '@/lib/source-control/repositoryLinks';
@@ -19,8 +19,8 @@ export function useOpenChatLink(directory: string) {
   const inWorkspace = useChatSurfaceMode() !== 'mini-chat';
 
   const openElsewhere = React.useCallback((url: string) => {
-    const { openTrackerLinksOnBoard, openLinksInBrowserPanel, openContextPreview } = useUIStore.getState();
-    if (inWorkspace && openTrackerLinksOnBoard && showTrackerItem(url, directory)) return;
+    const { openLinksInBrowserPanel, openContextPreview } = useUIStore.getState();
+    if (inWorkspace && showTrackerItem(url, directory)) return;
     if (inWorkspace && openLinksInBrowserPanel && !mobile && isDesktopShell() && directory) {
       openContextPreview(directory, url);
       return;
@@ -36,7 +36,7 @@ export function useOpenChatLink(directory: string) {
       openElsewhere(url);
       return;
     }
-    void openGuestCommit({
+    void openCommit({
       sha,
       directory,
       git,

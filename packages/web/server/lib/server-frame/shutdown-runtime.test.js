@@ -37,9 +37,6 @@ const createRuntime = (server, overrides = {}) => {
     getActiveTunnelController: () => null,
     setActiveTunnelController: vi.fn(),
     tunnelAuthController: { clearActiveTunnel: vi.fn() },
-    beginGuestServiceShutdown: vi.fn(),
-    stopAllGuestServices: vi.fn(),
-    getGuestSurfaceRuntime: () => null,
     getRealtimeProxyRuntime: () => null,
     getDictationRuntime: () => null,
     getRelayService: () => null,
@@ -152,9 +149,11 @@ describe('graceful shutdown runtime', () => {
       expect([...sockets].every((socket) => !socket.destroyed)).toBe(true);
     });
     const runtime = createRuntime(server, {
-      stopAllGuestServices: async () => {
-        cleanupStarted.resolve();
-        await finishCleanup.promise;
+      ohPiChamberSessionService: {
+        close: async () => {
+          cleanupStarted.resolve();
+          await finishCleanup.promise;
+        }
       },
       getTerminalRuntime: () => ({ shutdown: terminalShutdown }),
     });
@@ -185,19 +184,6 @@ describe('graceful shutdown runtime', () => {
     }
   });
 
-  it('stops guest services during shutdown', async () => {
-    const server = {
-      close: vi.fn((callback) => {
-        callback();
-      }),
-    };
-    const stopAllGuestServices = vi.fn(async () => { });
-
-    const runtime = createRuntime(server, { stopAllGuestServices });
-    await runtime.gracefulShutdown({ exitProcess: false });
-
-    expect(stopAllGuestServices).toHaveBeenCalledTimes(1);
-  });
 
   it.skipIf(process.platform === 'win32')('stops a running exec command and its children before the command timeout', async () => {
     const server = { close: vi.fn((callback) => callback()) };
@@ -228,72 +214,69 @@ describe('graceful shutdown runtime', () => {
     await vi.waitFor(() => expect(isAlive(grandchild)).toBe(false));
   });
 
-  it('continues shutdown when stopping guest services fails', async () => {
+  it('continues shutdown when a cleanup operation fails', async () => {
     const server = {
       close: vi.fn((callback) => {
         callback();
       }),
     };
-    const stopAllGuestServices = vi.fn(async () => {
-      throw new Error('guest teardown failed');
-    });
+    const chatDirectoryCleanupRuntime = {
+      stop: vi.fn(async () => {
+        throw new Error('cleanup failed');
+      })
+    };
     const terminalRuntime = { shutdown: vi.fn(async () => { }) };
 
     const runtime = createRuntime(server, {
-      stopAllGuestServices,
+      chatDirectoryCleanupRuntime,
       getTerminalRuntime: () => terminalRuntime,
     });
     await runtime.gracefulShutdown({ exitProcess: false });
 
-    expect(stopAllGuestServices).toHaveBeenCalledTimes(1);
+    expect(chatDirectoryCleanupRuntime.stop).toHaveBeenCalledTimes(1);
     expect(terminalRuntime.shutdown).toHaveBeenCalledTimes(1);
     expect(server.close).toHaveBeenCalled();
   });
 
-  it('closes guest admission synchronously and cleans every runtime once across repeated shutdown calls', async () => {
+  it('cleans every runtime once across repeated shutdown calls and clears the reconcile timer', async () => {
     const order = [];
     const cleanup = (name) => vi.fn(() => { order.push(name); });
-    const viewers = { stop: cleanup('viewers') };
     const proxy = { stop: cleanup('proxy') };
     const dictation = { stop: cleanup('dictation') };
     const relay = { stop: cleanup('relay') };
-    const gate = cleanup('gate');
-    const guests = cleanup('guests');
-    const reconcile = vi.fn();
-    const timer = setInterval(reconcile, 100);
+    const clearIntervalSpy = vi.spyOn(global, 'clearInterval');
+    const timer = { unref() { } };
     const runtime = createRuntime(null, {
-      beginGuestServiceShutdown: gate,
-      stopAllGuestServices: guests,
-      getGuestSurfaceRuntime: () => viewers,
       getRealtimeProxyRuntime: () => proxy,
       getDictationRuntime: () => dictation,
       getRelayService: () => relay,
       getRelayReconcileTimer: () => timer,
     });
-    const first = runtime.gracefulShutdown();
-    expect(gate).toHaveBeenCalledTimes(1);
-    expect(runtime.gracefulShutdown()).toBe(first);
-    await first;
-    await runtime.gracefulShutdown();
-    expect(order).toEqual(['gate', 'viewers', 'proxy', 'relay', 'dictation', 'guests']);
+    try {
+      const first = runtime.gracefulShutdown();
+      expect(runtime.gracefulShutdown()).toBe(first);
+      await first;
+      await runtime.gracefulShutdown();
+      expect(order).toEqual(['proxy', 'relay', 'dictation']);
+      expect(clearIntervalSpy).toHaveBeenCalledWith(timer);
+    } finally {
+      clearIntervalSpy.mockRestore();
+    }
   });
 
-  it('isolates failed viewer and relay cleanup and still drains guests and exits', async () => {
+  it('isolates failed cleanup operations and still exits', async () => {
     const stop = vi.fn(() => { throw new Error('stop failed'); });
-    const stopAllGuestServices = vi.fn(async () => { });
     const dictation = { stop: vi.fn() };
     const process = { exit: vi.fn() };
     const runtime = createRuntime(null, {
       process,
-      getGuestSurfaceRuntime: () => ({ stop }),
+      getRealtimeProxyRuntime: () => ({ stop }),
       getRelayService: () => ({ stop }),
       getDictationRuntime: () => dictation,
-      stopAllGuestServices,
     });
     await runtime.gracefulShutdown({ exitProcess: true });
     expect(stop).toHaveBeenCalledTimes(2);
     expect(dictation.stop).toHaveBeenCalledTimes(1);
-    expect(stopAllGuestServices).toHaveBeenCalledTimes(1);
     expect(process.exit).toHaveBeenCalledWith(0);
   });
 });

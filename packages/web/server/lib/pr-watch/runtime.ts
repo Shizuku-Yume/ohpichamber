@@ -553,7 +553,7 @@ export function createPrWatchRuntime({
     if (!sessionID) throw httpError('pr.watch must be called from a session', 400);
     if (!directory) throw httpError('The session\'s directory is unknown', 400);
     const item = parsePullRequestUrl(url);
-    if (!item) throw httpError('url must be the address of a GitHub pull request or a GitLab merge request', 400);
+    if (!item) throw httpError('url must be the address of a GitHub pull request', 400);
     if (!trackedItems || !readers) throw httpError('Pull request status is not available on this server yet', 503);
     await load();
 
@@ -569,7 +569,7 @@ export function createPrWatchRuntime({
         issues: [],
       });
       if (result?.status === 'disconnected') {
-        throw httpError(`OhPiChamber has no ${item.provider === 'gitlab' ? 'GitLab' : 'GitHub'} account connected for ${threadInstance(item)}, so it cannot follow this pull request`, 400);
+        throw httpError(`OhPiChamber has no GitHub account connected for ${threadInstance(item)}, so it cannot follow this pull request`, 400);
       }
       if (result?.status === 'ok') {
         const summary = (result.pulls ?? []).find((pull) => pull?.number === item.number);

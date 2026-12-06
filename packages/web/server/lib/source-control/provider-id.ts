@@ -10,22 +10,10 @@ export const isProviderId = (value: unknown): value is ProviderId => isTagString
 
 export const isReservedProviderId = (value: string) => RESERVED_PROVIDER_IDS.includes(value);
 
-export const EXTENSION_PROVIDER_PREFIX = 'ext-';
-
-export const isExtensionProviderId = (value: unknown): value is string => isProviderId(value) && value.startsWith(EXTENSION_PROVIDER_PREFIX)
-  && isProviderId(value.slice(EXTENSION_PROVIDER_PREFIX.length));
-
-export const isProviderUserId = (provider: string, instance: string, value: unknown): value is string => {
+export const isProviderUserId = (instance: string, value: unknown): value is string => {
   if (typeof value !== 'string' || !value.startsWith(`${instance}#`)) return false;
-  const id = value.slice(instance.length + 1);
-  return isExtensionProviderId(provider) ? id.length > 0 && id.length <= 256 : /^\d+$/.test(id);
+  return /^\d+$/.test(value.slice(instance.length + 1));
 };
-
-export function extensionProviderId(guestId: string) {
-  if (!isProviderId(guestId)) return null;
-  const id = `${EXTENSION_PROVIDER_PREFIX}${guestId}`;
-  return isProviderId(id) ? id : null;
-}
 
 export const isProviderUsername = (value: unknown): value is string => isTagString(value)
   && /^[\x20-\x39\x3b-\x7e]{1,256}$/.test(value) && value.trim() === value;

@@ -1,10 +1,9 @@
-import { afterEach, beforeEach, expect, jest, mock, test } from 'bun:test';
+import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 
 import { useFileDraftConfirmation } from './useFileDraftConfirmation';
-import { useFileAutosave } from './useFileAutosave';
 import { guardFileTabSelection } from './fileTabSelectionGuard';
 
 type Props = Parameters<typeof useFileDraftConfirmation>[0];
@@ -41,7 +40,7 @@ afterEach(async () => {
 
 const render = (props: Partial<Props> = {}) => act(async () => {
   root.render(<Probe scope="host" path="/repo/a.txt" isDirty isSaving={false}
-    saveDraft={async () => false} discardDraft={() => {}} {...props} />);
+    saveDraft={async () => false} discardDraft={() => { }} {...props} />);
 });
 
 const selectOtherFile = (select: () => void) => guardFileTabSelection({
@@ -51,7 +50,7 @@ const selectOtherFile = (select: () => void) => guardFileTabSelection({
 
 test('Cancel keeps a dirty file selected, including after a refused missing-file save', async () => {
   let selected = '/repo/a.txt';
-  const discardDraft = mock(() => {});
+  const discardDraft = mock(() => { });
   const saveDraft = mock(async () => false);
   await render({ discardDraft, saveDraft });
   await act(async () => selectOtherFile(() => { selected = '/repo/b.txt'; }));
@@ -76,7 +75,7 @@ test('Discard clears the dirty draft before selecting the other file', async () 
 });
 
 test('Save selects the other file only once the draft is clean', async () => {
-  const select = mock(() => {});
+  const select = mock(() => { });
   await render({ saveDraft: async () => true });
   await act(async () => selectOtherFile(select));
   await act(async () => confirmation.save());
@@ -93,8 +92,8 @@ test.each([
   { label: 'no selected file', currentPath: null },
   { label: 'another workspace', sameDirectory: false },
 ])('selection is immediate for $label', (overrides) => {
-  const confirm = mock(() => {});
-  const select = mock(() => {});
+  const confirm = mock(() => { });
+  const select = mock(() => { });
   guardFileTabSelection({
     sameDirectory: true, currentPath: '/repo/a.txt', targetPath: '/repo/b.txt', isDirty: true,
     ...overrides, confirm, select,
@@ -104,8 +103,8 @@ test.each([
 });
 
 test('Cancel drops a bulk close and releases the autosave pause without touching the draft', async () => {
-  const closeTabs = mock(() => {});
-  const discardDraft = mock(() => {});
+  const closeTabs = mock(() => { });
+  const discardDraft = mock(() => { });
   await render({ discardDraft });
   await act(async () => {
     confirmation.confirm(closeTabs);
@@ -120,7 +119,7 @@ test('Cancel drops a bulk close and releases the autosave pause without touching
 });
 
 test('a failed save keeps a bulk close pending; a successful retry closes only once the draft is clean', async () => {
-  const closeTabs = mock(() => {});
+  const closeTabs = mock(() => { });
   const saveDraft = mock(async () => false);
   await render({ saveDraft });
   await act(async () => confirmation.confirm(closeTabs));
@@ -154,69 +153,10 @@ test('Discard waits for an in-flight write, then clears the remaining draft befo
 });
 
 test('a file or scope change clears the old close before a clean replacement can complete it', async () => {
-  const closeTabs = mock(() => {});
+  const closeTabs = mock(() => { });
   await render();
   await act(async () => confirmation.confirm(closeTabs));
   await render({ path: '/repo/b.txt', isDirty: false });
   expect(confirmation.open).toBe(false);
   expect(closeTabs).not.toHaveBeenCalled();
-});
-
-function AutosavingProbe({ eligible = true, draft = 'edit', save }: {
-  eligible?: boolean;
-  draft?: string;
-  save: () => void;
-}) {
-  confirmation = useFileDraftConfirmation({
-    scope: 'host', path: '/repo/a.txt', isDirty: true, isSaving: false,
-    saveDraft: async () => false, discardDraft: () => {},
-  });
-  useFileAutosave({
-    eligible, scope: 'host/a.txt', draft, baseline: 'on disk', canvasDirty: false,
-    isPaused: confirmation.open, isPauseRequested: confirmation.isPending, save,
-  });
-  return null;
-}
-
-const advance = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
-
-test('an armed autosave stays paused through the dialog and resumes after Cancel without a new edit', async () => {
-  jest.useFakeTimers();
-  try {
-    const save = mock(() => {});
-    const close = mock(() => {});
-    await act(async () => root.render(<AutosavingProbe save={save} />));
-    await advance(1499);
-    await act(async () => {
-      confirmation.confirm(close);
-      jest.advanceTimersByTime(1);
-    });
-    await advance(3000);
-    expect(save).not.toHaveBeenCalled();
-    await act(async () => { confirmation.cancel(); });
-    await advance(1500);
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(close).not.toHaveBeenCalled();
-  } finally {
-    jest.useRealTimers();
-  }
-});
-
-test('an unchanged dirty draft does not retry when the failed write finishes', async () => {
-  jest.useFakeTimers();
-  try {
-    const save = mock(() => {});
-    await act(async () => root.render(<AutosavingProbe save={save} />));
-    await advance(1500);
-    expect(save).toHaveBeenCalledTimes(1);
-    await act(async () => root.render(<AutosavingProbe eligible={false} save={save} />));
-    await act(async () => root.render(<AutosavingProbe save={save} />));
-    await advance(6000);
-    expect(save).toHaveBeenCalledTimes(1);
-    await act(async () => root.render(<AutosavingProbe draft="another edit" save={save} />));
-    await advance(1500);
-    expect(save).toHaveBeenCalledTimes(2);
-  } finally {
-    jest.useRealTimers();
-  }
 });

@@ -2,24 +2,11 @@ import { describe, expect, test } from 'bun:test';
 
 import { effortI18n } from './effort.i18n';
 
-const locales = ['en', 'de', 'es', 'fr', 'nl', 'pl', 'pt-BR', 'tr', 'uk', 'ja', 'ko', 'ar', 'he', 'zh-CN', 'zh-TW'] as const;
+const locales = ['en', 'zh-CN'] as const;
 
 // Cognates that are the same word in English and in this language.
 const SHARED_WITH_ENGLISH = {
-  de: ['effort.minimal', 'effort.auto'],
-  fr: ['effort.minimal', 'effort.auto'],
-  es: ['effort.auto'],
-  nl: ['effort.auto'],
-  pl: ['effort.auto'],
-  'pt-BR': ['effort.auto'],
-  tr: ['effort.minimal', 'effort.auto'],
-  uk: ['effort.auto'],
-  ja: ['effort.auto'],
-  ko: ['effort.auto'],
-  ar: ['effort.auto'],
-  he: ['effort.auto'],
   'zh-CN': ['effort.auto'],
-  'zh-TW': ['effort.auto'],
 } satisfies Record<Exclude<(typeof locales)[number], 'en'>, readonly string[]>;
 
 describe('effort labels', () => {

@@ -6,7 +6,6 @@ import { toComparablePath } from './fileViewPaths';
 import { registerCloseTabTarget } from '@/lib/closeTabTarget';
 import { type useFileSaving, type useFileDraft } from './useFileSaving';
 import { type useFileOpening } from './useFileOpening';
-import { type useFileCanvasState } from './useFileCanvas';
 import { type useFileDocument } from './useFileDocument';
 import { type useFileLayout } from './useFileLayout';
 import { type useFileScope } from './useFileScope';
@@ -21,8 +20,7 @@ export function useFileCloseState() {
   return { confirmDiscardOpen, setConfirmDiscardOpen, pendingSelectFileRef, pendingClosePathRef, skipDirtyOnceRef };
 }
 
-export function useFileClosing({ canvasState, closeState, draft, fileDocument, fileOpening, fileSaving, layout, scope, tabs, isMobile, onCloseFile, visible, fileTabCloseGuard, fileTabSelectionGuard }: {
-  canvasState: Pick<ReturnType<typeof useFileCanvasState>, 'setCanvasDirty' | 'setCanvasRemountNonce'>;
+export function useFileClosing({ closeState, draft, fileDocument, fileOpening, fileSaving, layout, scope, tabs, isMobile, onCloseFile, visible, fileTabCloseGuard, fileTabSelectionGuard }: {
   closeState: Pick<ReturnType<typeof useFileCloseState>, 'pendingClosePathRef' | 'pendingSelectFileRef' | 'setConfirmDiscardOpen' | 'skipDirtyOnceRef'>;
   draft: Pick<ReturnType<typeof useFileDraft>, 'setDraftContent'>;
   fileDocument: Pick<ReturnType<typeof useFileDocument>, 'fileContent' | 'setDesktopImageSrc' | 'setFileContent' | 'setFileError' | 'setLoadedFilePath'>;
@@ -37,7 +35,6 @@ export function useFileClosing({ canvasState, closeState, draft, fileDocument, f
   fileTabCloseGuard: FilesViewProps['fileTabCloseGuard'];
   fileTabSelectionGuard: FilesViewProps['fileTabSelectionGuard'];
 }) {
-  const { setCanvasDirty, setCanvasRemountNonce } = canvasState;
   const { pendingClosePathRef, pendingSelectFileRef, setConfirmDiscardOpen, skipDirtyOnceRef } = closeState;
   const { setDraftContent } = draft;
   const { fileContent, setDesktopImageSrc, setFileContent, setFileError, setLoadedFilePath } = fileDocument;
@@ -129,8 +126,6 @@ export function useFileClosing({ canvasState, closeState, draft, fileDocument, f
 
     setConfirmDiscardOpen(false);
 
-    setCanvasDirty(false);
-    setCanvasRemountNonce((nonce) => nonce + 1);
     setDraftContent(fileContent);
 
     if (pendingAction.current) {
@@ -150,7 +145,7 @@ export function useFileClosing({ canvasState, closeState, draft, fileDocument, f
       return;
     }
 
-  }, [closeOpenFile, fileContent, handleSelectFile, pendingClosePathRef, pendingSelectFileRef, setCanvasDirty, setCanvasRemountNonce, setConfirmDiscardOpen, setDraftContent, skipDirtyOnceRef]);
+  }, [closeOpenFile, fileContent, handleSelectFile, pendingClosePathRef, pendingSelectFileRef, setConfirmDiscardOpen, setDraftContent, skipDirtyOnceRef]);
 
   const saveAndContinue = React.useCallback(async () => {
     const nextFile = pendingSelectFileRef.current;

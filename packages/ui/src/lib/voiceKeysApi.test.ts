@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
-import type { JsonValue } from 'ohpichamber-sdk';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { fetchVoiceApiKeys, migrateLegacyVoiceApiKeys, updateVoiceApiKeys } from './voiceKeysApi';
 
 describe('Host transcription key contract', () => {

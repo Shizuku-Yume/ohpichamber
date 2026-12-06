@@ -24,7 +24,7 @@ async function createQuotePopoverFixture() {
     import '@/index.css';
 
     const root = createRoot(document.getElementById('root'));
-    const i18n = { locale: 'en', direction: 'ltr', locales: ['en'], setLocale() {}, label: locale => locale, t: key => dict[key] };
+    const i18n = { locale: 'en', locales: ['en'], setLocale() {}, label: locale => locale, t: key => dict[key] };
     function SavedQuote({ left }) {
       const [comment, setComment] = React.useState('Short');
       const [editing, setEditing] = React.useState(false);
@@ -44,7 +44,7 @@ async function createQuotePopoverFixture() {
     // Concurrent browser suites must not invalidate each other's optimized deps.
     cacheDir: path.join(fixture, '.vite'),
     css: { postcss: repo },
-    resolve: { alias: { '@': path.join(repo, 'packages/ui/src'), 'ohpichamber-sdk': path.join(repo, 'packages/sdk/src/index.ts') } },
+    resolve: { alias: { '@': path.join(repo, 'packages/ui/src') } },
     optimizeDeps: { noDiscovery: true, include: ['@base-ui/react/tooltip', 'react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client', 'clsx', 'tailwind-merge'] },
     server: { host: '127.0.0.1', port: 0, fs: { allow: [repo, fixture] } },
   });

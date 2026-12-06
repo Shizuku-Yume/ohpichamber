@@ -3,17 +3,15 @@
 ## Ownership
 
 The Host's `generateSmallModelText`, `describeSmallModel`, and
-`listAuthenticatedProviders` own background generation for Host features and
-Guest grant-enforced generation. They consume the Agent Service's canonical
-workspace model/provider catalogs and stateless completion contracts without
+`listAuthenticatedProviders` own background generation for Host features. They
+consume the Agent Service's canonical workspace model/provider catalogs and
+stateless completion contracts without
 executing session turns, contacting providers directly, or handling provider
 credentials.
 
 Shared UI utility generation uses `packages/ui/src/lib/smallModelRequest.ts`
 and the `canonicalClient` singleton directly. Git/PR, titles, note and goal
-summaries, and spoken summaries never create sessions as a fallback. Guest
-generation uses the Host grant owner at `/api/guests/:id/generate` with an
-admitted canonical `workspaceId`.
+summaries, and spoken summaries never create sessions as a fallback.
 
 ## Modules
 
@@ -27,7 +25,7 @@ admitted canonical `workspaceId`.
 - `input-budget.ts`: text-aware token estimator (`estimateTokens`, `fittingChars`),
   input token cap (`getModelInputTokenCap`), and provider overflow-refusal matcher.
 
-Guest and session-assist retain injected access to this service.
+Session-assist retains injected access to this service.
 ## Selection and scope
 
 Every operation requires an authorized `workspaceId`. The private Host resolves
@@ -88,9 +86,6 @@ pre-send readiness estimates.
 - Hosted mobile: the same client through its selected Host.
 - Capacitor mobile: the same client through its paired remote Host; no local
   generation engine.
-- Guest panels: Host `model` grant and workspace authorization precede internal
-  canonical generation; guests cannot supply provider credentials or select an
-  execution engine.
 
 ## Regression tests
 

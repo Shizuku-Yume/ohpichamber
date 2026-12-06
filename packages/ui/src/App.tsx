@@ -20,8 +20,6 @@ import { useRouter } from '@/hooks/useRouter';
 import { usePushVisibilityBeacon } from '@/hooks/usePushVisibilityBeacon';
 import { useWebNotificationStream } from '@/hooks/useWebNotificationStream';
 import { bootServerStateStores, installServerStateBootEvents } from '@/stores/serverStateBoot';
-import { useGuestCatalogSync } from '@/hooks/useGuestCatalogSync';
-import { useGuestInstallLinks } from '@/hooks/useGuestInstallLinks';
 import { useProviderSyncs } from '@/hooks/useProviderSyncs';
 import { useHostInvalidationSync } from '@/hooks/useHostInvalidationSync';
 import { useRelayLimitToast } from '@/hooks/useRelayLimitToast';
@@ -56,7 +54,6 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useChatWidthAttribute } from '@/hooks/useChatWidthAttribute';
 import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
-import { refreshTrackers } from '@/stores/useTrackerAuthStore';
 import type { RuntimeAPIs } from '@/lib/api/types';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { lazyWithChunkRecovery } from '@/lib/chunkLoadRecovery';
@@ -259,13 +256,12 @@ function App({ apis }: AppProps) {
 
     void refreshSourceControlProviders(apis.sourceControl);
     void refreshSourceControlAuth(apis.sourceControl, { force: true });
-    void refreshTrackers(apis.trackers);
     // `apis` is the same object across an instance switch, so without the epoch
     // this ran once for the whole app session and both statuses kept describing
     // whichever instance happened to be connected at startup. `isConnected` is
     // here to re-ask, not to gate: both integrations answer independently of
     // OpenCode, but a switch can race the transport and the retry is deduped.
-  }, [apis.sourceControl, apis.trackers, isConnected, refreshSourceControlAuth, refreshSourceControlProviders, runtimeEndpointEpoch]);
+  }, [apis.sourceControl, isConnected, refreshSourceControlAuth, refreshSourceControlProviders, runtimeEndpointEpoch]);
 
   useAppFontEffects();
 
@@ -584,14 +580,8 @@ function App({ apis }: AppProps) {
 
   usePushVisibilityBeacon();
   useWebNotificationStream();
-  // The extension catalog follows the server while the app runs: another
-  // window, another device, or an author rebuilding a folder install can
-  // change it, and the rail must not wait for a reload. Install links that
-  // reached the shell before this page could listen are taken here too.
-  useGuestCatalogSync();
-  useGuestInstallLinks();
   useProviderSyncs(apis.sourceControl);
-  useHostInvalidationSync({ trackers: apis.trackers });
+  useHostInvalidationSync();
   // Desktop windows on a relay host; the phone has its own handling in MobileApp.
   useRelayLimitToast();
   usePwaInstallPrompt();

@@ -53,7 +53,7 @@ http://127.0.0.1:41441/mcp
 
 Create it, then use the OAuth section of the same page ("Sign in"). That path
 goes through the Agent Service worker, its `MCPOAuthFlow`, and the OMP SDK's
-discovery — the same code a Linear install uses. The loopback callback is the
+discovery — the same code any hosted MCP server sign-in uses. The loopback callback is the
 Agent Service's own listener, so the fixture's `redirect_uri` validation is
 what proves registration and PKCE stayed consistent.
 

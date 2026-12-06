@@ -1,6 +1,6 @@
 # Reference picker
 
-Picker for a project's issues, change requests, and discussions on its source-control provider and each served tracker's work items (Linear issues). The composer attaches any number of items together; New Worktree attaches one item, which names the branch. The Source Board (`components/sourceBoard`) lists the same items on a full page. Extensions draw their own search in an iframe and attach through `host.attach`; the `+` menu lists the repository's provider, each tracker, and each extension as separate rows.
+Picker for a project's issues, change requests, and discussions on its source-control provider. The composer attaches any number of items together; New Worktree attaches one item, which names the branch. The Source Board (`components/sourceBoard`) lists the same items on a full page.
 
 ## Invariants
 
@@ -13,7 +13,6 @@ Picker for a project's issues, change requests, and discussions on its source-co
 - A thread write stays guarded until the preview reads the thread again.
 - An absent stack means the relation chain is unreadable or unknown, not that the item belongs to no stack.
 - List-backed change-request size requires changed-file diffs, and pipeline totals require CI jobs; detail reads without those inputs leave totals unknown.
-- A followed tracker state can retain its id when its name changes; a transition to another state does not supply that state's id here.
 - Unsaved comment drafts include the writing account's provider, instance, and account id in their scope (empty account marker while unknown). Switching that scope closes the current editor. Comment and item draft stores each retain at most 20 drafts, dropping the oldest.
 - Closing or unmounting the image viewer restores application shortcuts, including when its preview disappears while open.
 - A replacement scroll element owns a separate saved offset; crossing the phone layout threshold or retrying a boundary must not restore an earlier element's offset into it.
@@ -54,10 +53,9 @@ React re-checks the store version after subscribing, catching answers that arriv
 | `PullStackRows.tsx` | Stack layer map in a PR preview. |
 | `referenceTimeline.ts` | Groups commits and orders PR activity timeline entries. |
 | `referenceLinks.ts`, `useCopyReferenceLink.ts` | Repository link context and copy-link action with toast feedback. |
-| `trackerCollapsibles.ts` | Converts `+++ Title` … `+++` blocks into closed `<details>` sections. |
 | `referenceTextDrafts.ts`, `referenceCommentDrafts.ts` | Bounded (20-entry) draft stores for in-place item and comment edits. |
 | `resolveComposerReferences.ts`, `useAttachReferences.ts` | Resolves confirmed items into composer chips with full context. |
-| `referencePickerItems.ts` | Item union (`source: 'repository'` or `'tracker'`), keys, number labels, state looks, and filters. |
+| `referencePickerItems.ts` | Item union, keys, number labels, state looks, and filters. |
 
 ## Providers
 
@@ -92,17 +90,17 @@ Providers with `features.discussions` (GitHub) add a **Discussions** tab in the 
 
 ## Lists and the cache
 
-- Lists cache by `[runtime, account or tracker+account, project, kind, filter, search text]` with a 40-entry soft limit (subscribed keys are never evicted). Cached entries older than 60 s stay visible while refreshing in the background; `revalidateReferences` re-checks all mounted lists, previews, and PR statuses.
-- Background refreshes re-fetch page 1 only: single-page lists are replaced; multi-page lists prepend fresh page 1 and keep previously shown items absent from page 1 in order with their page `ReadStamp`, deduplicated by item key (`url` + directory for across-repo, `id` for trackers). Forced reads (Retry, board refresh, post-mutation refresh) restart from page 1 and bump the key's generation so older responses are ignored.
+- Lists cache by `[runtime, account, project, kind, filter, search text]` with a 40-entry soft limit (subscribed keys are never evicted). Cached entries older than 60 s stay visible while refreshing in the background; `revalidateReferences` re-checks all mounted lists, previews, and PR statuses.
+- Background refreshes re-fetch page 1 only: single-page lists are replaced; multi-page lists prepend fresh page 1 and keep previously shown items absent from page 1 in order with their page `ReadStamp`, deduplicated by item key (`url` + directory for across-repo). Forced reads (Retry, board refresh, post-mutation refresh) restart from page 1 and bump the key's generation so older responses are ignored.
 - Initial load failures enter `error` with Retry; refresh failures keep shown items and show the error above them.
 - `labelWrites.ts` holds app-written label sets for 2 minutes over list reads so lagging search indexes cannot revert them, and keeps/drops items in label-filtered lists to match.
 - Infinite scroll keeps requesting the next page while the sentinel remains visible whenever a host filter drops all rows on a page; empty text waits until `hasMore` is false.
-- Repository pages use `GET /api/source-control/<provider>/references` with `useRepositoryReadContext`. Tracker lists call `trackers.list(provider, …)` with state (`descriptor.stateFilters`), people (`me`/`created`), and priority when supported; picking keeps the menu open and filters persist per tracker for the app session.
+- Repository pages use `GET /api/source-control/<provider>/references` with `useRepositoryReadContext`.
 - On phones the filter opens in a bottom sheet (`MobileOverlayPanel`) without auto-focusing search until tapped.
-- Label filtering (`ReferenceBrowser.tsx` / `referenceFilterPanel.tsx`) loads repository labels on panel open via `sourceControl.referenceLabels` (never on mount), handles up to 20 selected labels, keeps chosen labels even if no longer listed, and is omitted on discussions, trackers, and across-repository lists. Search input keystrokes and arrow keys stay scoped to the input inside `Command`, while `Escape` closes the panel.
+- Label filtering (`ReferenceBrowser.tsx` / `referenceFilterPanel.tsx`) loads repository labels on panel open via `sourceControl.referenceLabels` (never on mount), handles up to 20 selected labels, keeps chosen labels even if no longer listed, and is omitted on discussions and across-repository lists. Search input keystrokes and arrow keys stay scoped to the input inside `Command`, while `Escape` closes the panel.
 - Repository filters persist in `localStorage` under `ohpichamber.repositoryFilters.v1` (capped at 500 entries) keyed by provider, instance, normalized `owner/repo` (`repositoryFilterKey`), and kind. Initial reads wait for `filterPending` before fetching.
 - On providers with `descriptor.features.advancedSearch` (GitHub), typed qualifiers (`is:closed`, `state:`, `assignee:`, `author:`, `mentions:`, `review-requested:`, `reviewed-by:`) mark and disable the corresponding filter menu control; typed `label:` qualifiers combine with the checklist without duplication.
-- Open PRs turn orange on failed checks or conflicts; running checks stay in the open color. After a list renders on providers with `features.listStatuses`, `useRepositoryPullStatuses` fetches statuses in batches of 10 PRs and caches them per PR and head commit. Until statuses arrive or on failure, rows read as open; preview details also carry head checks (`statusCheckRollup` / GitLab pipeline).
+- Open PRs turn orange on failed checks or conflicts; running checks stay in the open color. After a list renders on providers with `features.listStatuses`, `useRepositoryPullStatuses` fetches statuses in batches of 10 PRs and caches them per PR and head commit. Until statuses arrive or on failure, rows read as open; preview details also carry head checks (`statusCheckRollup` / pipeline).
 
 ### Why a background refresh merges page one instead of re-reading all pages
 
@@ -114,7 +112,7 @@ A single agreeing list read does not guarantee search index consistency across p
 
 ## Live state of listed items
 
-While a surface is visible, open listed items are followed via tracked items (`liveReferences.ts`, `lib/trackedItems`) so server updates push state transitions (PR state, draft, title, head commit, checks, mergeability; issue state/title; tracker item state/title; GitLab pipeline color).
+While a surface is visible, open listed items are followed via tracked items (`liveReferences.ts`, `lib/trackedItems`) so server updates push state transitions (PR state, draft, title, head commit, checks, mergeability; issue state/title; pipeline color).
 
 - Followed items carry the read context's `accountId` so sidebar and board share one server entry.
 - List pages and PR statuses stamp `read.at - 30_000` (`SERVER_CACHE_MS`) to match `provider-read-cache`; forced reads (`ReadStamp.forced`) stamp arrival time so recent user writes are never overwritten by older live snapshots.
@@ -128,18 +126,16 @@ Timer polling of search pages and 10-PR status batches wastes host quota and met
 ## Preview and attach
 
 - Desktop previews pin the header above a divider and the action footer below the scroll region; metadata, description, and comments scroll together. Mobile keeps one flow and starts each in-place preview at the top (`usePreviewReturnScroll`).
-- Detail fetches (`references/detail` with `includeTimeline` on GitLab; `trackers.get`) debounce 250 ms after highlight stops moving and populate value caches for instant revisit and attachment. `pull.reviewerStates` displays before any unstated entries in `reviewers`.
+- Detail fetches (`references/detail`) debounce 250 ms after highlight stops moving and populate value caches for instant revisit and attachment. `pull.reviewerStates` displays before any unstated entries in `reviewers`.
 - Where `onSaveText` is passed (board, Tracker, branch PR tab; not picker), non-linked items with matching provider edit capabilities (`issueEdit`, `changeRequestEdit`, `discussions`), write access, and non-truncated bodies (list bodies truncated at 20,000 chars require full detail) support in-place title + `ReferenceMarkdownEditor` editing. Save/Cancel sit on the title row (and below the description on coarse pointers); Enter in title saves, `Mod+Enter` saves from either field, `Escape` cancels, and unsaved edits persist per item/runtime in `referenceTextDrafts.ts`. Edits are bound to the item they started on so switching rows never cancels or misroutes an in-flight save.
 - `referenceTimeline.ts` orders PR comments, review verdicts, and grouped commit rows by time (comments before commits on ties).
 - `previewDisplayMenu.tsx` exposes two global preferences in `stores/useReferencePreviewDisplayStore.ts`: **Newest first** and **Collapse description** (default off; caps descriptions to ~9 lines via `oc-row-clip` and fade mask in `CollapsedBody.tsx`, keeping clipped controls out of tab order until Expand without remounting or turning touch regions into nested scrollers).
 - When `useReferenceBrowser({ crossReferences: true })` is enabled (Source Board only; `includeReferences`), cross-reference `references` entries join the timeline ordered by `createdAt`, opening via `useOpenChatLink` (modifier-click opens browser). Omitted or malformed cross-references never fail the item detail.
 - Descriptions and comments render with `allowRawHtml` and `singleTilde` strikethrough through `chat/markdown/streamdownPlugins.ts`, lazy `gemoji` shortcode conversion (`lib/emoji/shortcodes.ts`), `remarkRepositoryReferences.ts` (`#12`, `owner/repo#12`, `!12`, `@user`, commit hex with digit+letter), `MarkdownMedia.tsx` video handling, and ```` ```suggestion ```` / `suggestion:-0+2` diff blocks. Clicking non-linked images opens the lazy-loaded chat image viewer (`useReferenceImagePreview.tsx`); `Escape` closes only the viewer.
-- PR review threads render root comments with nested replies (`ReferenceCommentItem.thread`): resolved threads fold to `"Resolved · N replies"`, outdated threads carry an `Outdated` marker, and `threadsUnavailable` renders a warning while dropping/hiding the Resolved/Unresolved filter. Thread reply/resolve controls gate on `reviewThreads` capabilities and `canReply`/`canResolve`; `features.startThread` (GitLab) allows starting a thread from the reply box.
-- Tracker bodies/comments expand `+++ Title` … `+++` blocks into closed `<details>` sections (`trackerCollapsibles.ts`, ignoring code blocks and unclosed fences).
+- PR review threads render root comments with nested replies (`ReferenceCommentItem.thread`): resolved threads fold to `"Resolved · N replies"`, outdated threads carry an `Outdated` marker, and `threadsUnavailable` renders a warning while dropping/hiding the Resolved/Unresolved filter. Thread reply/resolve controls gate on `reviewThreads` capabilities and `canReply`/`canResolve`; `features.startThread` allows starting a thread from the reply box.
 - Linked items outside the project's fork network carry `linked: true` across reads and omit write/review/editor actions.
-- `features.projectUploads` rewrites relative `/uploads/<secret>/<name>` (GitLab) and eligible same-repo GitHub raster image URLs in displayed Markdown/media to `GET /api/source-control/<provider>/uploads/:secret/:filename` with read context and URL token (keeping video files/external URLs as host links on relay or where byte ranges are needed; agent attachments keep original host paths).
-- Tracker capabilities (`children`, `labels`, `priority`) gate parent/sub-issue counts (`2/5`, `20+`), parent/sub-issue navigation via `openItem`, labels, and priority rows.
-- Attaching resolves each item independently via `issueGet`/`issueComments`, `changeRequestContext` (diff included only when checked), or `lib/trackers/itemContext.ts` into `repository-issue`, `change-request`, `repository-discussion`, or `tracker-item` composer chips (`chat/composer/composerReferences.ts`), replacing duplicates in place. Failed items stay checked with their error reason.
+- `features.projectUploads` rewrites relative `/uploads/<secret>/<name>` and eligible same-repo GitHub raster image URLs in displayed Markdown/media to `GET /api/source-control/<provider>/uploads/:secret/:filename` with read context and URL token (keeping video files/external URLs as host links on relay or where byte ranges are needed; agent attachments keep original host paths).
+- Attaching resolves each item independently via `issueGet`/`issueComments` or `changeRequestContext` (diff included only when checked) into `repository-issue`, `change-request`, or `repository-discussion` composer chips (`chat/composer/composerReferences.ts`), replacing duplicates in place. Failed items stay checked with their error reason.
 - Attached items carry no canned instruction prompt: starting from an item (picker, board, New Worktree, failed checks, PR comments) opens a composer draft with the chip attached and sends nothing automatically. Explicit action buttons (commit/PR generation, conflict resolution, plan flows) keep their prompts.
 
 ### Why the display switches are global preferences
@@ -148,7 +144,7 @@ Timer polling of search pages and 10-PR status batches wastes host quota and met
 
 ### Why newest first mirrors the grouped timeline
 
-`buildReferenceTimeline` groups adjacent commits ascending; `newestFirstTimeline` reverses timestamp runs while keeping comment-before-commit tie order within a timestamp and reversing each commit group internally. Undated entries (time 0) sit first ascending and last when newest-first; tracker comments preserve array order off and sort descending by `createdAt` (undated last) when on.
+`buildReferenceTimeline` groups adjacent commits ascending; `newestFirstTimeline` reverses timestamp runs while keeping comment-before-commit tie order within a timestamp and reversing each commit group internally. Undated entries (time 0) sit first ascending and last when newest-first.
 
 ## Changes on review hosts
 

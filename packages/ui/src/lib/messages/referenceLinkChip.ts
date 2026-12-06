@@ -2,12 +2,9 @@
 import type { IconName } from '@/components/icon/icons';
 import type { SourceControlProviderDescriptor } from '@/lib/source-control/providers/descriptor';
 import { formatChangeRequestReference } from '@/lib/source-control/providers/terminology';
-import { trackerPresentation } from '@/lib/trackers/presentation';
 
 type ReferenceLinkChipSource =
-    | { kind: 'tracker-item'; provider: string; identifier: string; title: string }
-    | { kind: 'change-request' | 'repository-issue' | 'repository-discussion'; provider?: string; number: number; title: string }
-    | { kind: 'guest'; id: string; title: string };
+    | { kind: 'change-request' | 'repository-issue' | 'repository-discussion'; provider?: string; number: number; title: string };
 
 export type ReferenceLinkChip = { label: string; title: string; icon: IconName };
 
@@ -20,16 +17,12 @@ export const referenceLinkChip = (
 ): ReferenceLinkChip => {
     const number = (() => {
         switch (reference.kind) {
-            case 'tracker-item': return reference.identifier;
             case 'change-request': return formatChangeRequestReference(descriptorOf(reference.provider ?? LEGACY_PROVIDER), reference.number);
             case 'repository-issue':
             case 'repository-discussion': return `${descriptorOf(reference.provider ?? LEGACY_PROVIDER).terminology.issuePrefix}${reference.number}`;
-            case 'guest': return reference.id;
         }
     })();
-    const icon: IconName = reference.kind === 'tracker-item'
-        ? trackerPresentation(reference.provider).icon
-        : reference.kind === 'change-request' ? 'git-pull-request' : 'record-circle';
+    const icon: IconName = reference.kind === 'change-request' ? 'git-pull-request' : 'record-circle';
     const title = reference.title.length > CHIP_TITLE_LENGTH
         ? `${reference.title.slice(0, CHIP_TITLE_LENGTH - 1).trimEnd()}…`
         : reference.title;

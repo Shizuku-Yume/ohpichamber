@@ -3,12 +3,14 @@ import { sourceControlProviderDescriptors } from '../source-control/provider-des
 import type { Json, ProviderReadContext } from '../source-control/provider-contract.js';
 import type { WalkthroughSource } from './contracts.js';
 
-export const supportsChangeRequestPatch = (provider: string) => (
-  sourceControlProviderDescriptors.get(provider)?.capabilities.changeRequestPatch === true
+export type ProviderDescriptorRegistry = typeof sourceControlProviderDescriptors;
+
+export const supportsChangeRequestPatch = (provider: string, descriptors: ProviderDescriptorRegistry = sourceControlProviderDescriptors) => (
+  descriptors.get(provider)?.capabilities.changeRequestPatch === true
 );
 
-export const supportsChangeRequestRevisions = (provider: string) => (
-  sourceControlProviderDescriptors.get(provider)?.capabilities.revisions === true
+export const supportsChangeRequestRevisions = (provider: string, descriptors: ProviderDescriptorRegistry = sourceControlProviderDescriptors) => (
+  descriptors.get(provider)?.capabilities.revisions === true
 );
 
 export interface ChangeRequestReadInput {
@@ -30,6 +32,7 @@ export interface PullRequestReadOptions {
   sourceRepo?: ChangeRequestReadInput['sourceRepo'];
   revision?: string | undefined;
   readChangeRequestPatch?: ((input: ChangeRequestReadInput) => Promise<Json>) | undefined;
+  descriptors?: ProviderDescriptorRegistry | undefined;
 }
 
 export interface PullRequestFileReadOptions extends Omit<PullRequestReadOptions, 'allowEmpty' | 'readChangeRequestPatch'> {
@@ -51,8 +54,8 @@ const withRevision = <T extends ChangeRequestReadInput>(input: T, revision: stri
 
 const CHANGE_REQUEST_NOUN = { pullRequest: 'Pull request', mergeRequest: 'Merge request' };
 
-const changeRequestLabel = (provider: string | undefined, number: number) => {
-  const descriptor = sourceControlProviderDescriptors.get(provider ?? '');
+const changeRequestLabel = (provider: string | undefined, number: number, descriptors: ProviderDescriptorRegistry = sourceControlProviderDescriptors) => {
+  const descriptor = descriptors.get(provider ?? '');
   const noun = (descriptor && descriptor.terminology.changeRequest !== 'change'
     ? CHANGE_REQUEST_NOUN[descriptor.terminology.changeRequest]
     : undefined) ?? 'Change request';
@@ -69,6 +72,7 @@ export async function getPullRequestDiff(_directory: string, number: number, rea
   sourceRepo = null,
   revision,
   readChangeRequestPatch,
+  descriptors,
 }: PullRequestReadOptions = {}) {
   if (!(readChangeRequestPatch instanceof Function)) throw unavailable();
   const result = await readChangeRequestPatch(withRevision({ context: readContext, number, sourceRepo }, revision));
@@ -83,7 +87,7 @@ export async function getPullRequestDiff(_directory: string, number: number, rea
     empty = !patch.trim();
   }
   if (!allowEmpty && empty) {
-    throw Object.assign(new Error(`${changeRequestLabel(readContext?.provider, number)} has no diff`), {
+    throw Object.assign(new Error(`${changeRequestLabel(readContext?.provider, number, descriptors)} has no diff`), {
       statusCode: 404,
       code: 'empty-diff',
     });

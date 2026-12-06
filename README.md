@@ -36,11 +36,11 @@ Organize sessions by project, keep standalone Chats outside repositories, and is
 
 ### Code Review, Git & Live Workspace
 
-Inspect side-by-side diffs and step through an AI-guided **Changes Walkthrough**. Stage, commit, and manage branches and Git identities in a unified Git panel, handle pull requests and issues across GitHub, GitLab, Gitea, and Gerrit, and connect Linear. Edit files in the built-in editor with Vim mode or open them in external editors (VS Code, Cursor, Windsurf, Sublime Text), run commands in the integrated terminal, preview local dev servers in live **Preview**, and open pages in the desktop browser pane.
+Inspect side-by-side diffs and step through an AI-guided **Changes Walkthrough**. Stage, commit, and manage branches and Git identities in a unified Git panel, and handle pull requests and issues on GitHub. Edit files in the built-in editor with Vim mode or open them in external editors (VS Code, Cursor, Windsurf, Sublime Text), run commands in the integrated terminal, preview local dev servers in live **Preview**, and open pages in the desktop browser pane.
 
 ### Models, Approvals, Skills & Customization
 
-Connect model providers with API keys, OAuth/device-flow sign-in, or custom OpenAI-compatible endpoints, with auto model routing, presets and roles, and usage/quota tracking. Review agent actions through native Oh My Pi tool approvals with configurable permission modes and allow/deny rules. Extend workflows with the Skills catalog (`SKILL.md`), MCP servers, interactive **Agent Pages**, voice dictation and text-to-speech, and third-party extensions built with the Guest SDK (`ohpichamber-sdk`). Customize the workspace with 30+ built-in light and dark themes, VS Code theme import, custom JSON themes, and 15 interface languages.
+Connect model providers with API keys, OAuth/device-flow sign-in, or custom OpenAI-compatible endpoints, with auto model routing, presets and roles, and usage/quota tracking. Review agent actions through native Oh My Pi tool approvals with configurable permission modes and allow/deny rules. Extend workflows with the Skills catalog (`SKILL.md`), MCP servers, interactive **Agent Pages**, and voice dictation and text-to-speech. Customize the workspace with 30+ built-in light and dark themes, VS Code theme import, custom JSON themes, and interface languages.
 
 ### Cross-Device Continuity & Remote Access
 
@@ -101,7 +101,6 @@ Building from source requires Node.js 24.14+, the Bun version declared in `packa
 ## Documentation
 
 - [Desktop Shell Reference](packages/electron/README.md) & [Mobile Shell Reference](packages/mobile/README.md) — Platform build details
-- [Guest SDK](packages/sdk/DOCUMENTATION.md) — Building third-party extensions
 - [Security Policy](SECURITY.md) — Reporting vulnerabilities
 
 ## License

@@ -6,7 +6,6 @@ import { useFileViewVirtualizer } from '../../useFileViewVirtualizer';
 import { useFilePreviewScrollPosition } from '../../useFilePreviewScrollPosition';
 import { getLanguageFromExtension } from '@/lib/toolHelpers';
 import { LARGE_FILE_CHAR_THRESHOLD, makeFileContentCacheKey } from '../../fileEditorContent';
-import { shouldShowFileCanvas } from '@/components/views/files/fileCanvas';
 import { useUIStore } from '@/stores/useUIStore';
 import { useMarkdownLocalAssets } from '../previews/useMarkdownLocalAssets';
 import { buildCodeMirrorCommentWidgets } from '@/components/comments';
@@ -29,26 +28,26 @@ export function useFilePreviewRendering({ draft, editor, fileComments, fileDocum
   fileComments: Pick<ReturnType<typeof useFileComments>, 'cancel' | 'commentText' | 'deleteDraft' | 'editingDraftId' | 'filesLineDrafts' | 'handleSaveComment' | 'isDragging' | 'lineSelection' | 'markdownPreviewRef' | 'setCommentText' | 'setLineSelection' | 'startEdit'>;
   fileDocument: Pick<ReturnType<typeof useFileDocument>, 'fileError' | 'fileLoading' | 'filePositionKey' | 'loadedFilePath'>;
   fileEditorExtensions: Pick<ReturnType<typeof useFileEditorExtensions>, 'editorCode' | 'pierreTheme'>;
-  fileKinds: Pick<ReturnType<typeof useFileKinds>, 'canMountCanvas' | 'canUseShikiFileView' | 'hasCanvas' | 'isJson' | 'isMarkdown'>;
+  fileKinds: Pick<ReturnType<typeof useFileKinds>, 'canUseShikiFileView' | 'isJson' | 'isMarkdown'>;
   filePreviewModes: Pick<ReturnType<typeof useFilePreviewModes>, 'getMdViewMode'>;
   markdownPreview: Pick<ReturnType<typeof useFileMarkdownPreview>, 'mdPreviewContainerRef'>;
   scope: Pick<ReturnType<typeof useFileScope>, 'panelRoot' | 'root'>;
   tabs: Pick<ReturnType<typeof useFileTabs>, 'selectedFile' | 'selectedFilePath'>;
   themes: Pick<ReturnType<typeof useFileThemes>, 'currentTheme'>;
-  viewModes: Pick<ReturnType<typeof useFileViewModes>, 'canvasViewMode' | 'jsonViewMode' | 'mdViewMode' | 'textViewMode'>;
+  viewModes: Pick<ReturnType<typeof useFileViewModes>, 'jsonViewMode' | 'mdViewMode' | 'textViewMode'>;
 }) {
   const { draftContent } = draft;
   const { wrapLines } = editor;
   const { cancel, commentText, deleteDraft, editingDraftId, filesLineDrafts, handleSaveComment, isDragging, lineSelection, markdownPreviewRef, setCommentText, setLineSelection, startEdit } = fileComments;
   const { fileError, fileLoading, filePositionKey, loadedFilePath } = fileDocument;
   const { editorCode, pierreTheme } = fileEditorExtensions;
-  const { canMountCanvas, canUseShikiFileView, hasCanvas, isJson, isMarkdown } = fileKinds;
+  const { canUseShikiFileView, isJson, isMarkdown } = fileKinds;
   const { getMdViewMode } = filePreviewModes;
   const { mdPreviewContainerRef } = markdownPreview;
   const { panelRoot, root } = scope;
   const { selectedFile, selectedFilePath } = tabs;
   const { currentTheme } = themes;
-  const { canvasViewMode, jsonViewMode, mdViewMode, textViewMode } = viewModes;
+  const { jsonViewMode, mdViewMode, textViewMode } = viewModes;
 
   const blockWidgets = React.useMemo(() => {
     return buildCodeMirrorCommentWidgets({
@@ -76,10 +75,6 @@ export function useFilePreviewRendering({ draft, editor, fileComments, fileDocum
 
   const mainViewVirtualizer = useFileViewVirtualizer();
   const previewReady = !fileLoading && !fileError && loadedFilePath === selectedFilePath;
-  const showCanvas = React.useMemo(
-    () => Boolean(selectedFilePath) && shouldShowFileCanvas({ hasCanvas, viewMode: canvasViewMode, previewReady, mountable: canMountCanvas }),
-    [canMountCanvas, canvasViewMode, hasCanvas, previewReady, selectedFilePath],
-  );
   const codePreviewActive = previewReady && canUseShikiFileView && textViewMode === 'view'
     && !(isJson && jsonViewMode === 'tree');
   const markdownPreviewActive = previewReady && isMarkdown && getMdViewMode() === 'preview';
@@ -155,7 +150,7 @@ export function useFilePreviewRendering({ draft, editor, fileComments, fileDocum
     );
   }, [currentTheme.metadata.variant, editorCode, isLargeFile, largeFileCacheKey, mainViewVirtualizer.virtualizer, pierreTheme, restoreMainCodeScroll, shikiWorkerPool, wrapLines]);
   return {
-    blockWidgets, showCanvas, setMainPreviewScroller, setMainMarkdownScroller, markdownDocumentAssets, isLargeFile,
+    blockWidgets, setMainPreviewScroller, setMainMarkdownScroller, markdownDocumentAssets, isLargeFile,
     renderShikiFileView,
   };
 }

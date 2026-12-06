@@ -43,20 +43,6 @@ describe('settings search', () => {
       }
     }
   });
-  test('finds the Claude Code integration by name and package on retained surfaces', () => {
-    for (const query of ['claude', '@ohpichamber/opencode-claude']) {
-      for (const context of [runtimeCtx, { ...runtimeCtx, isDesktop: true }, { ...runtimeCtx, isMobile: true }]) {
-        const results = buildSettingsSearchResults({
-          query,
-          runtimeCtx: context,
-          t,
-          getPageTitle: (page) => page,
-        });
-
-        expect(results.some((result) => result.id === 'integrations.third-party.opencode-claude')).toBe(true);
-      }
-    }
-  });
 
   test('Enter-to-send is searchable only outside mobile', () => {
     for (const isMobile of [false, true]) {
@@ -132,19 +118,6 @@ describe('settings search', () => {
       expect(results.find((result) => result.id === 'appearance.scrollbars-vscode')?.page).toBe('appearance');
     }
   });
-  test('finds Linear connect on the integrations page', () => {
-    const results = buildSettingsSearchResults({
-      query: 'linear',
-      runtimeCtx,
-      t,
-      getPageTitle: (page) => page,
-    });
-
-    expect(results.some((result) => result.id === 'integrations.linear')).toBe(true);
-    expect(results.some((result) => result.id === 'integrations.linear.add-workspace')).toBe(true);
-    expect(results.some((result) => result.id === 'integrations.linear.mapping')).toBe(true);
-  });
-
   test('finds the chat input history scope setting', () => {
     const results = buildSettingsSearchResults({
       query: 'input history scope',
@@ -186,7 +159,6 @@ describe('settings search', () => {
       getPageTitle: (page) => page,
     });
     expect(connectResults.some((result) => result.id === 'integrations.source-control.github.connect')).toBe(true);
-    expect(connectResults.some((result) => result.id === 'integrations.source-control.gitlab.connect')).toBe(true);
   });
 
 
@@ -221,16 +193,6 @@ describe('settings search', () => {
     for (const result of found) {
       expect({ id: result.id, tab: ompSettingsTabForSearchTarget(result.id) }).not.toEqual({ id: result.id, tab: null });
     }
-  });
-
-  test('finds guest extension panels on the integrations page', () => {
-    const results = buildSettingsSearchResults({
-      query: 'gitlab',
-      runtimeCtx,
-      t,
-      getPageTitle: (page) => page,
-    });
-    expect(results.some((result) => result.id === 'integrations.guests')).toBe(true);
   });
 
   test('finds native host sleep prevention on General', () => {

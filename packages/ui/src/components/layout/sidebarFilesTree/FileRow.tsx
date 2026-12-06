@@ -17,9 +17,6 @@ import {
 } from '@/components/ui/context-menu';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
-import { guestActionsWhere, type GuestActionEntry } from '@/lib/guests/actions';
-import { runGuestAction } from '@/lib/guests/run-action';
 import { INTERNAL_FILE_PATH_TYPE } from '@/components/chat/composer/attachments/dataTransfer';
 import { cn, getRevealLabelKey } from '@/lib/utils';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -79,11 +76,9 @@ interface FileRowProps {
   onMoveDragChange: (source: FileTreeEntry | null) => void;
   onSetMoveDropTarget: (path: string | null) => void;
   onMoveDrop: (source: FileTreeEntry, targetDirectory: string) => void;
-  guestActions: GuestActionEntry[];
 }
 
 const FileRow: React.FC<FileRowProps> = ({
-  guestActions,
   node,
   root,
   isExpanded,
@@ -146,8 +141,6 @@ const FileRow: React.FC<FileRowProps> = ({
     setContextMenuOpen(true);
   }, []);
 
-  const fileActions = guestActionsWhere(guestActions, 'file');
-
   const renderMenuItems = ({
     Item,
     Separator,
@@ -199,18 +192,6 @@ const FileRow: React.FC<FileRowProps> = ({
           <Icon name="external-link" className="me-2 h-4 w-4" /> {t('sidebarFilesTree.menu.openInDefaultApp')}
         </Item>
       )}
-      {fileActions.length > 0 && <Separator />}
-      {fileActions.map((entry) => (
-        <Item
-          key={`${entry.guest.id}:${entry.action.id}`}
-          onClick={(e: React.MouseEvent) => {
-            e.stopPropagation();
-            void runGuestAction(entry, { kind: 'file', action: entry.action.id, directory: root || null, path: node.path, isDirectory: isDir }, t);
-          }}
-        >
-          <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="me-2 h-4 w-4" /> {entry.action.label}
-        </Item>
-      ))}
       {isDir && (canCreateFile || canCreateFolder || canUploadHere) && (
         <>
           <Separator />
@@ -329,67 +310,67 @@ const FileRow: React.FC<FileRowProps> = ({
           onDrop={handleRowDrop}
         />
       )}>
-      <FileTreeIndentGuides depth={depth} />
-      <button
-        type="button"
-        onClick={handleInteraction}
-        onDoubleClick={handleDoubleClick}
-        onContextMenu={handleContextMenu}
-        draggable
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        className={cn(
-          'oc-file-tree-row flex w-full items-center gap-1.5 rounded-md py-1 text-start select-none',
-          isDropTarget
-            ? 'bg-interactive-selection text-interactive-selection-foreground ring-2 ring-inset ring-primary [--oc-file-tree-row-fill:var(--interactive-selection)] [--oc-file-tree-row-ring:var(--primary)]'
-            : fileTreeRowStateClassName(isActive),
-          isDragSource && 'opacity-50'
+        <FileTreeIndentGuides depth={depth} />
+        <button
+          type="button"
+          onClick={handleInteraction}
+          onDoubleClick={handleDoubleClick}
+          onContextMenu={handleContextMenu}
+          draggable
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          className={cn(
+            'oc-file-tree-row flex w-full items-center gap-1.5 rounded-md py-1 text-start select-none',
+            isDropTarget
+              ? 'bg-interactive-selection text-interactive-selection-foreground ring-2 ring-inset ring-primary [--oc-file-tree-row-fill:var(--interactive-selection)] [--oc-file-tree-row-ring:var(--primary)]'
+              : fileTreeRowStateClassName(isActive),
+            isDragSource && 'opacity-50'
+          )}
+          style={{ paddingInlineStart: fileTreeRowPaddingLeft(depth) }}
+        >
+          {isDir ? (
+            <FileTreeChevron expanded={isExpanded} />
+          ) : (
+            <FileTypeIcon filePath={node.path} extension={node.extension} className="ms-0.5 size-3.5" />
+          )}
+          <span className="oc-file-tree-row-name typography-meta" title={node.path}>
+            {node.name}
+          </span>
+          <FileTreeRowEnd className="pe-2">
+            {!isDir && <FileTreeFileMarkers isOpen={isOpen} status={status} />}
+            {isDir && badge && <FileTreeFolderBadge badge={badge} />}
+          </FileTreeRowEnd>
+        </button>
+        {hasMenuActions && (
+          <div className={cn('oc-file-tree-row-end -ms-7 w-7 pe-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 pointer-fine:hidden', fileTreeRowMenuFillClassName(isActive || isDropTarget))}>
+            <DropdownMenu
+              open={contextMenuOpen}
+              onOpenChange={setContextMenuOpen}
+            >
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={handleMenuButtonClick}
+                        aria-label={t('diffView.actions.moreActions')}
+                      >
+                        <Icon name="more-2-fill" className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={6}>{t('diffView.actions.moreActions')}</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" side="bottom" onCloseAutoFocus={() => setContextMenuOpen(false)}>
+                {renderMenuItems({ Item: DropdownMenuItem, Separator: DropdownMenuSeparator })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         )}
-        style={{ paddingInlineStart: fileTreeRowPaddingLeft(depth) }}
-      >
-        {isDir ? (
-          <FileTreeChevron expanded={isExpanded} />
-        ) : (
-          <FileTypeIcon filePath={node.path} extension={node.extension} className="ms-0.5 size-3.5" />
-        )}
-        <span className="oc-file-tree-row-name typography-meta" title={node.path}>
-          {node.name}
-        </span>
-        <FileTreeRowEnd className="pe-2">
-          {!isDir && <FileTreeFileMarkers isOpen={isOpen} status={status} />}
-          {isDir && badge && <FileTreeFolderBadge badge={badge} />}
-        </FileTreeRowEnd>
-      </button>
-      {hasMenuActions && (
-        <div className={cn('oc-file-tree-row-end -ms-7 w-7 pe-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 pointer-fine:hidden', fileTreeRowMenuFillClassName(isActive || isDropTarget))}>
-          <DropdownMenu
-            open={contextMenuOpen}
-            onOpenChange={setContextMenuOpen}
-          >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="inline-flex">
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={handleMenuButtonClick}
-                      aria-label={t('diffView.actions.moreActions')}
-                    >
-                      <Icon name="more-2-fill" className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>{t('diffView.actions.moreActions')}</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end" side="bottom" onCloseAutoFocus={() => setContextMenuOpen(false)}>
-              {renderMenuItems({ Item: DropdownMenuItem, Separator: DropdownMenuSeparator })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      )}
       </ContextMenuTrigger>
       <ContextMenuContent className="min-w-[180px]">
         {renderMenuItems({ Item: ContextMenuItem, Separator: ContextMenuSeparator })}
@@ -424,7 +405,6 @@ const areFileRowPropsEqual = (prev: FileRowProps, next: FileRowProps): boolean =
   && prev.onMoveDragChange === next.onMoveDragChange
   && prev.onSetMoveDropTarget === next.onSetMoveDropTarget
   && prev.onMoveDrop === next.onMoveDrop
-  && prev.guestActions === next.guestActions
 );
 
 export const MemoizedFileRow = React.memo(FileRow, areFileRowPropsEqual);

@@ -9,7 +9,7 @@ This module owns shared file-tree behavior, file-editor handoffs and artifact pr
 ## Invariants
 
 - Folder disclosure releases pinned rows even when loading fails or yields no rows; closing ghosts keep their clipped end state until removed.
-- Content-search callers debounce queries before calling the hook. Search-result paths keep left-to-right marks inside RTL folder labels so a leading dot stays next to its name.
+- Content-search callers debounce queries before calling the hook. Search-result paths keep left-to-right embedding marks inside folder labels so a leading dot stays next to its name.
 - Git baseline resolution preserves trailing filename whitespace. Change batches preserve the caller's root spelling, including Windows drive-letter case.
 - `fileViewPaths.normalizePath` is the single directory-key normalizer shared by the tree and `stores/ui/contextTabs.ts`. It preserves filesystem roots (`/` and `C:/`) so root-scoped stores key consistently.
 - Folder badges count files by Git status letter rather than diff-style `+`/`-` labels.
@@ -82,7 +82,7 @@ Non-phone layouts offer a fullscreen `Dialog` (`useFileImageFullscreen`, `render
 
 ### Office documents and exports
 
-`OfficeArtifact` reads via `runtimeFetch` and lazily loads `officeDocument.ts` (matching guest binary editors still win): `docx` uses `docx-preview`, `pptx` uses `@jvmr/pptx-to-html`, `xlsx`/`ods` use `readWorkbook` (`sync/document-attachments.ts`), `odt`/`odp` show extracted text/images, and legacy `doc`/`xls`/`ppt`, files over `MAX_OFFICE_PREVIEW_BYTES` or unparseable/encrypted files fall back to `BinaryArtifact`. (External viewers like Office Online are excluded to keep documents on-host; bundled open-source renderers trade some layout fidelity for self-contained execution.)
+`OfficeArtifact` reads via `runtimeFetch` and lazily loads `officeDocument.ts`: `docx` uses `docx-preview`, `pptx` uses `@jvmr/pptx-to-html`, `xlsx`/`ods` use `readWorkbook` (`sync/document-attachments.ts`), `odt`/`odp` show extracted text/images, and legacy `doc`/`xls`/`ppt`, files over `MAX_OFFICE_PREVIEW_BYTES` or unparseable/encrypted files fall back to `BinaryArtifact`. (External viewers like Office Online are excluded to keep documents on-host; bundled open-source renderers trade some layout fidelity for self-contained execution.)
 
 `officeFrameDocument` renders HTML previews inside the app rather than shipping parsers over `postMessage`: frames run with `sandbox` (no `allow-same-origin`) and `color-scheme: normal`, a nonce CSP blocking network access (`data:` images/fonts only), escaped closing `</style>` tags on untrusted embedded styles, and `cleanDocumentHtml` stripping scripts, handlers, active elements and external links; macros never run. The host opens only allowed document links after verifying the message source frame, sending its parent origin to the opaque-origin frame (falling back to wildcard target only on originless hosts while keeping the sender check). `xl/styles.xml` formats dates, times, elapsed hours, percents and decimals without currency/grouping symbols; charts are not drawn.
 
@@ -113,20 +113,6 @@ Markdown previews use `SimpleMarkdownRenderer allowRawHtml` (`chat/markdown/stre
 ## Editor aids
 
 `FilesView` assembles the CodeMirror aids owned by [`lib/codemirror/DOCUMENTATION.md`](../../../lib/codemirror/DOCUMENTATION.md) without a language server. For files inside a repository selected in Changes, Git gutter baselines come from that repository even when the project root is not a repo, while the file tab stays keyed to the project.
-
-## Canvas editors
-
-An extension's `contributes.fileEditors` (`packages/sdk/DOCUMENTATION.md`) claims matching files (`useGuestFileEditor`, `lib/guests/file-editors.ts`) ahead of built-in previews. Extension editors run only where the guest catalog is supported (`loadGuestCatalog` in `lib/guests/load-catalog.ts` marks the catalog `unsupported` when `isMobileSurfaceRuntime()` is true, so hosted mobile web and Capacitor do not load extensions).
-
-- `GuestFileEditor.tsx` mounts one `PluginPane surface="file"` (`lib/guests/file-editor-channel.ts`), handing over the draft/bytes (`loadCanvasBytes` via `/api/fs/raw`) at mount, enforcing `GUEST_REQUEST_TIMEOUT_MS` and `GUEST_FILE_EDITOR_CONTENT_MAX`, and falling back to source view on `file-unsupported`.
-- `FileCanvasHandle` (`fileCanvas.ts`) exposes `getContent(purpose)` returning `FileCanvasRead` (`null` or failure never falls back to stale text drafts). External writes, loads, discard and source-to-preview toggles bump `canvasRemountNonce` to remount; canvas saves adopt content without remounting.
-- Text edits require CodeMirror `isUserEvent` transactions and `shouldScheduleFileAutosave` (`!fileLoading && loadedFilePath === selectedFilePath`). Canvas edits track `canvasDirty`, route `file-save` to `saveNow`, clear dirty only on `file-saved` acknowledgement (or extension removal), and debounce autosave on `edited`.
-- Binary editors (`content: "binary"`, `binaryCanvasRef`) bypass text-binary guards, write via `files.uploadFile(..., { overwrite: true })`, clear the stat baseline, and omit source toggles.
-- Draw.io edits sync to the text draft while keeping the iframe XML stable mid-edit. Tab-close confirmation pauses autosave, waits for in-flight saves, and keeps failed autosaves open for manual retry.
-
-## Excalidraw drawings
-
-`.excalidraw` and `.excalidraw.md` files (`isExcalidrawFile`, excluded from `isMarkdownFile`) open in `github.com/openchamber/openchamber-excalidraw` (`components/sections/integrations/CatalogExtensionsSection.tsx`). Where the guest catalog is supported and the extension is not installed, `FilesView` shows text under an Install notice linking to that card.
 
 ## Moving, renaming and uploads
 

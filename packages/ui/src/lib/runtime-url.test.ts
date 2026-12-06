@@ -232,8 +232,8 @@ describe('createRuntimeUrlResolver', () => {
       expect(urls.sse('/api/ohpichamber/events')).toBe('https://api.example/api/ohpichamber/events');
       expect(urls.websocket('/api/global/event/ws')).toBe('wss://api.example/api/global/event/ws');
       expect(urls.authenticatedAsset('/api/projects/p1/icon')).toBe('https://api.example/api/projects/p1/icon');
-      expect(urls.assetWithUrlToken('/api/guests/hello/panel/index.html', 'oc_url_guest', { oc_ui: 'issue-page' })).toBe(
-        'https://api.example/api/guests/hello/panel/index.html?oc_ui=issue-page&oc_url_token=oc_url_guest',
+      expect(urls.assetWithUrlToken('/api/fs/raw', 'oc_url_scoped', { oc_ui: 'issue-page' })).toBe(
+        'https://api.example/api/fs/raw?oc_ui=issue-page&oc_url_token=oc_url_scoped',
       );
     } finally {
       setRuntimeBearerToken(null);

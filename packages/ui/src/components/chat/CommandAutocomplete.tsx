@@ -11,12 +11,11 @@ import { useI18n, type I18nKey } from '@/lib/i18n';
 import { useUIStore } from '@/stores/useUIStore';
 import { useMobileAutocompleteMaxHeight } from './useMobileAutocompleteMaxHeight';
 import { mergeCommandAutocompleteItems, rankCommandAutocompleteItems } from './commandAutocompleteItems';
-import { useGuestCommands } from '@/hooks/useGuestSurfaces';
 import { AutocompleteRowDetail } from './composer/ui/AutocompleteRowParts';
 import { useAutocompleteSelectionScroll } from './composer/ui/useAutocompleteSelectionScroll';
 
 // Skills are not here: they have their own `$` picker.
-type CommandSource = 'ohpichamber' | 'native' | 'extension';
+type CommandSource = 'ohpichamber' | 'native';
 
 export interface CommandInfo {
   id: string;
@@ -28,16 +27,8 @@ export interface CommandInfo {
   isBuiltIn?: boolean;
   isOhPiChamber?: boolean;
   scope?: string;
-  /** Name of the extension that contributed the command; shown as its badge. */
-  extensionName?: string;
 }
 
-// Every name the composer runs itself; an extension command with one of
-// these names is dropped before it reaches the list.
-const LOCAL_COMMAND_NAMES = [
-  'init', 'review', 'undo', 'redo', 'timeline', 'compact', 'fork', 'btw', 'summary', 'workspace-review', 'handoff-review',
-  'plan-feature', 'craft-goal', 'schedule-task', 'catch-up', 'debug', 'weigh', 'explore',
-];
 // Descriptions resolve through the dictionary so a locale switch re-renders
 // every builtin command; `compact` already owns a key on the ohpichamber list.
 const BUILTIN_COMMAND_DESCRIPTION_KEYS: Record<string, I18nKey> = {
@@ -134,13 +125,6 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
     void refreshCommands();
   }, [refreshCommands]);
 
-  const reservedCommandNames = React.useMemo(() => {
-    const names = new Set<string>(LOCAL_COMMAND_NAMES);
-    for (const name of builtinCommandNames) names.add(name);
-    for (const command of commandsWithMetadata) names.add(command.name.toLowerCase());
-    return names;
-  }, [builtinCommandNames, commandsWithMetadata]);
-  const guestCommands = useGuestCommands(reservedCommandNames);
 
   // The list depends on the registries, not on what is typed: it is built
   // once per registry change, and only the ranking follows the query.
@@ -231,18 +215,8 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
         : []
       ),
     ];
-    const extensionCommands: CommandInfo[] = guestCommands.map((entry) => ({
-      id: `extension:${entry.guestId}:${entry.command.name}`,
-      name: entry.command.name,
-      source: 'extension',
-      description: entry.command.description,
-      extensionName: entry.guestName,
-    }));
-    return [
-      ...mergeCommandAutocompleteItems(builtInCommands, customCommands),
-      ...extensionCommands,
-    ];
-  }, [hasSession, canStartSessionCommand, canUseReviewHandoffFlow, commandsWithMetadata, builtinCommandNames, guestCommands, t]);
+    return mergeCommandAutocompleteItems(builtInCommands, customCommands);
+  }, [hasSession, canStartSessionCommand, canUseReviewHandoffFlow, commandsWithMetadata, builtinCommandNames, t]);
   const commands = React.useMemo(
     () => rankCommandAutocompleteItems(allCommands, searchQuery),
     [allCommands, searchQuery],
@@ -377,7 +351,6 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
                 <span className="max-w-[60%] shrink-0 truncate font-medium">/{command.name}</span>
                 <AutocompleteRowDetail
                   scope={command.isOhPiChamber ? 'ohpichamber' : command.isBuiltIn ? 'omp' : (command.scope === 'project' || command.scope === 'workspace') ? 'project' : command.scope ? 'user' : null}
-                  extension={command.extensionName}
                   description={command.description}
                 />
               </div>

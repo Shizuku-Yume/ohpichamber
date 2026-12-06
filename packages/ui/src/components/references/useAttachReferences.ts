@@ -10,9 +10,8 @@ import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatch
 import { linkReadContext } from './acrossRepositories';
 import type { ReferencePickerConfirmFailure } from './ReferencePickerDialog';
 import type { ReferencePickerSelection } from './referencePickerItems';
-import { readTrackerItemDetail, useRepositoryFolderReadContexts } from './referenceSources';
+import { useRepositoryFolderReadContexts } from './referenceSources';
 import { resolveComposerReferences, resolveReferenceLink, type ReferenceLinkTarget, type ReferenceResolveDeps } from './resolveComposerReferences';
-import { readTrackerDescriptor } from '@/lib/trackers/registry';
 
 const NO_CHOICE: RepositoryChoice = { path: null, all: undefined };
 const NO_FOLDERS: readonly string[] = [];
@@ -26,17 +25,13 @@ export function useReferenceScope(directory: string | null) {
 }
 
 function useReferenceResolveDeps(folders: readonly string[]) {
-    const { sourceControl, trackers } = useRuntimeAPIs();
+    const { sourceControl } = useRuntimeAPIs();
     const contexts = useRepositoryFolderReadContexts(folders);
     const deps = React.useMemo((): ReferenceResolveDeps => ({
         sourceControl,
         context: contexts[0]?.context ?? null,
         contextOf: (directory) => contexts.find((entry) => entry.directory === directory)?.context ?? null,
-        readTrackerDetail: (provider, itemId) => (trackers
-            ? readTrackerItemDetail(trackers, provider, itemId)
-            : Promise.reject(new Error('Trackers are not available here'))),
-        trackerName: (provider) => readTrackerDescriptor(provider).name,
-    }), [contexts, sourceControl, trackers]);
+    }), [contexts, sourceControl]);
     return { deps, contexts };
 }
 
@@ -65,7 +60,6 @@ export function useReadReferenceLink(folders: readonly string[]): (target: Refer
     const folderOf = useFolderOfRepository(folders);
     const urls = useRepositoryUrlMatcher();
     return React.useCallback((target, link) => {
-        if (target.source === 'tracker') return resolveReferenceLink(target, deps);
         const repositoryUrl = repositoryUrlOfItemLink(link, urls);
         const repositoryFolder = repositoryUrl ? folderOf(repositoryUrl) : null;
         const context = linkReadContext(contexts, repositoryFolder === 'none' ? null : repositoryFolder, target);

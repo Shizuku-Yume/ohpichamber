@@ -67,7 +67,7 @@ describe('a shared html page', () => {
     test('sends its answer to the viewer and settles on the viewer\'s reply', async () => {
         const { sent, fromViewer, ohpichamber } = mountShareHtml();
         expect(ohpichamber.answer).toBeNull();
-        fromViewer({ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk' });
+        fromViewer({ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'zh-CN' });
         const answer = settled(ohpichamber.submit({ pick: 'b' }, ' Layout B '));
         expect(sent).toEqual([{ source: 'ohpichamber-share-document', type: 'submit', data: { pick: 'b' }, summary: 'Layout B' }]);
         // A second answer while the first is on its way is refused at once.

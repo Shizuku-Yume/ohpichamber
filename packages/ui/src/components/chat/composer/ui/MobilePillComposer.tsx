@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useMessageQueueStore } from '@/stores/messageQueueStore';
 import { isDictationCaptureSupported } from '@/lib/dictation/use-dictation-audio-source';
-import { ComposerAttachmentControls, type ComposerTrackerPicker } from './ComposerAttachmentControls';
+import { ComposerAttachmentControls } from './ComposerAttachmentControls';
 
 export interface MobilePillComposerProps {
     message: string;
@@ -31,8 +31,6 @@ export interface MobilePillComposerProps {
     onExpand: () => void;
     onPrimaryAction: () => void;
     onQueueMessage?: () => void;
-    /** One entry per signed-in tracker, in the server's order. */
-    trackerPickers?: readonly ComposerTrackerPicker[];
     onPickLocalFiles: () => void;
     onOpenGitHubPicker: () => void;
     repositoryProvider?: SourceControlProvider | null;
@@ -63,7 +61,6 @@ export function MobilePillComposer(props: MobilePillComposerProps) {
         onPickLocalFiles,
         onOpenGitHubPicker,
         repositoryProvider,
-        trackerPickers,
         onOpenAttachSheet,
         onStartDictation,
         onAbort,
@@ -101,7 +98,6 @@ export function MobilePillComposer(props: MobilePillComposerProps) {
                         handlePickLocalFiles={onPickLocalFiles}
                         openGitHubPicker={onOpenGitHubPicker}
                         repositoryProvider={repositoryProvider}
-                        trackerPickers={trackerPickers}
                         onOpenMobileSheet={onOpenAttachSheet}
                     />
                 </div>

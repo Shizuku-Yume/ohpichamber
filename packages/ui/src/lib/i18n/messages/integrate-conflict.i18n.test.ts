@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { integrateConflictI18n } from './integrate-conflict.i18n';
 
-const locales = ['de', 'fr', 'nl', 'es', 'ja', 'pt-BR', 'uk', 'ko', 'pl', 'zh-CN', 'zh-TW', 'tr', 'ar', 'he'] as const;
+const locales = ['en', 'zh-CN'] as const;
 
 describe('integrate conflict i18n coverage', () => {
   test('every locale has every key, translated', () => {
@@ -11,7 +11,9 @@ describe('integrate conflict i18n coverage', () => {
       expect([...dictionary.keys()].sort()).toEqual(english.map(([key]) => key).sort());
       for (const [key, englishText] of english) {
         expect(dictionary.get(key)?.trim()).toBeTruthy();
-        expect(`${locale} ${key}: ${dictionary.get(key)}`).not.toBe(`${locale} ${key}: ${englishText}`);
+        if (locale !== 'en') {
+          expect(`${locale} ${key}: ${dictionary.get(key)}`).not.toBe(`${locale} ${key}: ${englishText}`);
+        }
       }
     }
   });

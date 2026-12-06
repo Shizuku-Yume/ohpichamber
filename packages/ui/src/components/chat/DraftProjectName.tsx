@@ -6,12 +6,10 @@ const graphemes = Segmenter ? new Segmenter() : null;
 
 const leadingPunctuation = (text: string): string => text.match(/^\s*\p{P}+/u)?.[0] ?? '';
 
-const lastGraphemeStart = (label: string): number => {
-    const end = label.endsWith('⁩') ? label.length - 1 : label.length;
-    return graphemes?.segment(label).containing(end - 1)?.index
-        ?? label.slice(0, end).match(/\P{M}\p{M}*$/u)?.index
-        ?? label.length;
-};
+const lastGraphemeStart = (label: string): number =>
+    graphemes?.segment(label).containing(label.length - 1)?.index
+    ?? label.match(/\P{M}\p{M}*$/u)?.index
+    ?? label.length;
 
 const MORPH_CLASS = 'inline-block max-w-full align-top font-medium data-[width-morphing]:overflow-hidden data-[width-morphing]:whitespace-nowrap';
 

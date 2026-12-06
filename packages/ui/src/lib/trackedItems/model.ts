@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
-import type { DiscussionLiveSummary, IssueLiveSummary, ChangeRequestLiveSummary, TrackerLiveSummary } from '@/lib/api/types';
-import { trackerProviderIdSchema } from '@/lib/trackers/descriptor';
-import { linearStateCategory } from '@/lib/trackers/legacyLinear';
+import type { DiscussionLiveSummary, IssueLiveSummary, ChangeRequestLiveSummary } from '@/lib/api/types';
 import { joinProjectPath } from '@/lib/source-control/projectPath';
 
 export type TrackedThreadKind = 'pull' | 'issue' | 'discussion';
@@ -15,13 +13,9 @@ export type TrackedThread<Kind extends TrackedThreadKind = TrackedThreadKind> = 
   number: number;
   accountId?: string;
 };
-export type TrackedWorkItem = { provider: string; kind: 'work-item'; identifier: string };
-export type TrackedItem = TrackedThread<'pull'> | TrackedThread<'issue'> | TrackedThread<'discussion'> | TrackedWorkItem;
-
-export const isTrackedWorkItem = (item: TrackedItem): item is TrackedWorkItem => item.kind === 'work-item';
+export type TrackedItem = TrackedThread<'pull'> | TrackedThread<'issue'> | TrackedThread<'discussion'>;
 
 export const trackedItemKey = (item: TrackedItem): string => {
-  if (isTrackedWorkItem(item)) return `${item.provider}|${item.identifier.toUpperCase()}`;
   const thread = `${item.kind}|${joinProjectPath(item.owner, item.repo)}#${item.number}`.toLowerCase();
   const account = item.accountId ? `@${item.accountId}` : '';
   return `${item.provider}|${item.instance.toLowerCase()}|${thread}${account}`;
@@ -72,21 +66,6 @@ const discussionSummarySchema = z.object({
   answered: z.boolean().nullable(),
 }) satisfies z.ZodType<DiscussionLiveSummary>;
 
-const workItemStateSchema = z.object({
-  name: z.string(),
-  category: z.enum(['triage', 'backlog', 'todo', 'in-progress', 'done', 'canceled']),
-});
-const legacyLinearStateSchema = z.object({ name: z.string(), type: z.string(), category: z.undefined() });
-
-const workItemSummarySchema = z.object({
-  identifier: z.string(),
-  title: z.string(),
-  state: z.preprocess((value) => {
-    const legacy = legacyLinearStateSchema.safeParse(value);
-    return legacy.success ? { name: legacy.data.name, category: linearStateCategory(legacy.data.type) } : value;
-  }, workItemStateSchema),
-}) satisfies z.ZodType<TrackerLiveSummary>;
-
 const legacyGitHubThreadSchema = z.looseObject({ provider: z.literal('github'), instance: z.undefined() });
 
 const trackedThreadSchema = z.object({
@@ -98,24 +77,16 @@ const trackedThreadSchema = z.object({
   kind: z.enum(['pull', 'issue', 'discussion']),
   accountId: z.string().min(1).optional(),
 });
-const legacyWorkItemSchema = z.looseObject({ provider: z.literal('linear'), kind: z.undefined(), identifier: z.string() });
 
-const trackedItemSchema = z.union([
-  z.preprocess((value) => {
-    const legacy = legacyWorkItemSchema.safeParse(value);
-    return legacy.success ? { ...legacy.data, kind: 'work-item' } : value;
-  }, z.object({ provider: trackerProviderIdSchema, kind: z.literal('work-item'), identifier: z.string().min(1) })),
-  z.preprocess((value) => {
-    const legacy = legacyGitHubThreadSchema.safeParse(value);
-    return legacy.success ? { ...legacy.data, instance: 'github.com' } : value;
-  }, trackedThreadSchema),
-]) satisfies z.ZodType<TrackedItem>;
+const trackedItemSchema = z.preprocess((value) => {
+  const legacy = legacyGitHubThreadSchema.safeParse(value);
+  return legacy.success ? { ...legacy.data, instance: 'github.com' } : value;
+}, trackedThreadSchema) satisfies z.ZodType<TrackedItem>;
 
 export type TrackedItemState =
   | { type: 'pull'; item: TrackedThread<'pull'>; state: ChangeRequestLiveSummary | null; fetchedAt: number }
   | { type: 'issue'; item: TrackedThread<'issue'>; state: IssueLiveSummary | null; fetchedAt: number }
-  | { type: 'discussion'; item: TrackedThread<'discussion'>; state: DiscussionLiveSummary | null; fetchedAt: number }
-  | { type: 'work-item'; item: TrackedWorkItem; state: TrackerLiveSummary | null; fetchedAt: number };
+  | { type: 'discussion'; item: TrackedThread<'discussion'>; state: DiscussionLiveSummary | null; fetchedAt: number };
 
 const recordSchema = z.object({ key: z.string(), item: trackedItemSchema, state: z.unknown(), fetchedAt: z.number() });
 
@@ -123,11 +94,6 @@ type ParsedRecord = { key: string; record: TrackedItemState };
 
 const toRecord = ({ key, item, state, fetchedAt }: z.infer<typeof recordSchema>): ParsedRecord | null => {
   if (key !== trackedItemKey(item)) return null;
-  if (isTrackedWorkItem(item)) {
-    const summary = state === null ? null : workItemSummarySchema.safeParse(state);
-    if (summary && !summary.success) return null;
-    return { key, record: { type: 'work-item', item, state: summary ? summary.data : null, fetchedAt } };
-  }
   if (item.kind === 'pull') {
     const summary = state === null ? null : pullSummarySchema.safeParse(state);
     if (summary && !summary.success) return null;

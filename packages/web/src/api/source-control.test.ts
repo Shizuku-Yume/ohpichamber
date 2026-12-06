@@ -110,14 +110,13 @@ afterEach(() => {
 });
 
 describe('createWebSourceControlAPI', () => {
-  it('keeps extension user IDs as strings in auth and accepts their exact mutation actor', async () => {
+  it('keeps non-numeric user IDs as strings in auth and accepts a positive-integer user ID', async () => {
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
-    const extension = { provider: 'ext-forge', instance: 'https://forge.example' };
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ connected: true, user: { id: ' ', login: 'mona' }, accounts: [] }));
-    expect(await api.authStatus(extension)).toMatchObject({ user: { id: ' ', username: 'mona' } });
-    const receipt = { ...mutationReceipt(), actor: { ...extension, providerAccountId: `${extension.instance}#member:mona` } };
-    runtimeFetchMock.mockResolvedValueOnce(Response.json(receipt));
-    expect(await api.issueComment({ ...mutationContext, ...extension, body: 'Synthetic comment' })).toEqual(receipt);
+    const ghe = { provider: 'github', instance: 'github.example.com' };
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ connected: true, user: { id: 'member:mona', login: 'mona' }, accounts: [] }));
+    expect(await api.authStatus(ghe)).toMatchObject({ user: { id: 'member:mona', username: 'mona' } });
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ connected: true, user: { id: 42, login: 'mona' }, accounts: [] }));
+    expect(await api.authStatus(ghe)).toMatchObject({ user: { id: '42', username: 'mona' } });
   });
   it('posts across-search contexts and parses items with their directory and folder outcomes', async () => {
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
@@ -259,7 +258,7 @@ describe('createWebSourceControlAPI', () => {
   });
 
   it('parses only safe managed credential presentation from binding responses', async () => {
-    const endpoint = { displayUrl: 'https://gitlab.example.com/team/repo.git', fingerprint: 'endpoint' };
+    const endpoint = { displayUrl: 'https://github.example.com/team/repo.git', fingerprint: 'endpoint' };
     const payload = {
       repository: {
         supported: true, repositoryId: 'repo_one', configRevision: 'config_one', bare: false,
@@ -272,9 +271,9 @@ describe('createWebSourceControlAPI', () => {
           name: 'origin', fetch: endpoint, push: endpoint,
           mode: 'managed', credentialId: 'opaque-internal-reference', readiness: 'ready',
           presentation: {
-            status: 'available', transport: 'https', provider: 'gitlab',
-            instance: 'https://gitlab.example.com', source: 'oauth', username: 'safe-user',
-            providerUserId: 'https://gitlab.example.com#42'
+            status: 'available', transport: 'https', provider: 'github',
+            instance: 'github.example.com', source: 'oauth', username: 'safe-user',
+            providerUserId: 'github.example.com#42'
           },
         }]
       },
@@ -285,9 +284,9 @@ describe('createWebSourceControlAPI', () => {
     expect(read.binding?.remotes[0]).toMatchObject({
       credentialId: 'opaque-internal-reference',
       presentation: {
-        status: 'available', transport: 'https', provider: 'gitlab',
-        instance: 'https://gitlab.example.com', source: 'oauth', username: 'safe-user',
-        providerUserId: 'https://gitlab.example.com#42'
+        status: 'available', transport: 'https', provider: 'github',
+        instance: 'github.example.com', source: 'oauth', username: 'safe-user',
+        providerUserId: 'github.example.com#42'
       },
     });
 
@@ -500,79 +499,18 @@ describe('createWebSourceControlAPI', () => {
       .rejects.toThrow(message);
   });
 
-  it.each([
-    ['invalid GitLab change-request discriminant', {
-      identity: { provider: 'gitlab', instance: 'https://gitlab.example.com' },
-      project: { provider: 'gitlab', instance: 'https://gitlab.example.com', id: '1', owner: 'acme', name: 'app', url: 'https://gitlab.example.com/acme/app' },
-      branch: 'feature',
-      changeRequest: {
-        provider: 'gitlab', instance: 'https://gitlab.example.com', id: '1#3', number: 3,
-        project: { provider: 'gitlab', instance: 'https://gitlab.example.com', id: '1', owner: 'acme', name: 'app', url: 'https://gitlab.example.com/acme/app' },
-        title: 'Feature', url: 'https://gitlab.example.com/acme/app/-/merge_requests/3', state: 'opened', draft: false,
-        base: 'main', head: 'feature',
-      },
-    }],
-    ['invalid GitLab CI state', {
-      identity: { provider: 'gitlab', instance: 'https://gitlab.example.com' },
-      project: null,
-      branch: 'feature',
-      changeRequest: null,
-      ci: { summary: { state: 'running', total: 1, success: 0, failure: 0, pending: 1 } },
-    }],
-    ['invalid GitLab CI run identity', {
-      identity: { provider: 'gitlab', instance: 'https://gitlab.example.com' },
-      project: null,
-      branch: 'feature',
-      changeRequest: null,
-      ci: {
-        summary: { state: 'pending', total: 1, success: 0, failure: 0, pending: 1 },
-        runs: [{ provider: 'github', instance: 'github.com', id: '9', name: 'test' }],
-      },
-    }],
-    ['invalid GitLab CI output', {
-      identity: { provider: 'gitlab', instance: 'https://gitlab.example.com' },
-      project: null,
-      branch: 'feature',
-      changeRequest: null,
-      ci: {
-        summary: { state: 'failure', total: 1, success: 0, failure: 1, pending: 0 },
-        runs: [{
-          provider: 'gitlab', instance: 'https://gitlab.example.com', id: '9', name: 'test',
-          output: { title: { unsafe: true } },
-        }],
-      },
-    }],
-    ['invalid GitLab project clone URL field', {
-      identity: { provider: 'gitlab', instance: 'https://gitlab.example.com' },
-      project: {
-        provider: 'gitlab', instance: 'https://gitlab.example.com', id: '1', owner: 'acme', name: 'app',
-        url: 'https://gitlab.example.com/acme/app', cloneUrl: { unsafe: true },
-      },
-      branch: 'feature',
-      changeRequest: null,
-    }],
-  ])('rejects %s in a successful status response', async (_label, payload) => {
-    runtimeFetchMock.mockResolvedValueOnce(Response.json(payload));
-    const context = {
-      directory: '/repo', repositoryId: 'repo_one', provider: 'gitlab' as const, instance: 'https://gitlab.example.com',
-      accountId: 'https://gitlab.example.com#7', bindingRevision: 4, primaryRemote: 'origin',
-    };
-
-    await expect(createWebSourceControlAPI({ fetch: runtimeFetchMock }).changeRequestStatus(context, 'feature'))
-      .rejects.toThrow('invalid');
-  });
 
   it('lists and normalizes available provider instances', async () => {
     runtimeFetchMock.mockResolvedValueOnce(Response.json({
       instances: [
         { provider: 'github', instance: 'https://GitHub.com/' },
-        { provider: 'gitlab', instance: 'gitlab.example.com' },
+        { provider: 'ext-forge', instance: 'forge.example.com' },
       ],
     }));
 
     await expect(createWebSourceControlAPI({ fetch: runtimeFetchMock }).authInstances()).resolves.toEqual([
       { provider: 'github', instance: 'github.com' },
-      { provider: 'gitlab', instance: 'https://gitlab.example.com' },
+      { provider: 'ext-forge', instance: 'https://forge.example.com' },
     ]);
     expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/instances', {
       headers: { Accept: 'application/json' },
@@ -770,30 +708,30 @@ describe('createWebSourceControlAPI', () => {
     await expect(api.projectBranches(readContext, 'team', 'repo')).rejects.toThrow('invalid branches');
   });
 
-  it('preserves GitLab issue-list responses and applies trusted context identity', async () => {
+  it('preserves issue-list responses and applies trusted context identity', async () => {
     const context: SourceControlReadContext = {
-      provider: 'gitlab', instance: 'gitlab.example.com', directory: '/repo', repositoryId: 'repo_two',
-      accountId: 'https://gitlab.example.com#7', bindingRevision: 6, primaryRemote: 'origin',
+      provider: 'github', instance: 'github.example.com', directory: '/repo', repositoryId: 'repo_two',
+      accountId: 'github.example.com#7', bindingRevision: 6, primaryRemote: 'origin',
     };
     runtimeFetchMock.mockResolvedValueOnce(Response.json({
       items: [{
-        provider: 'gitlab', instance: 'https://gitlab.example.com', id: '2#3', number: 3,
-        project: { provider: 'gitlab', instance: 'https://gitlab.example.com', id: '2', owner: 'team', name: 'repo', url: 'https://gitlab.example.com/team/repo' },
-        title: 'Bug', url: 'https://gitlab.example.com/team/repo/-/issues/3', state: 'open',
+        provider: 'github', instance: 'github.example.com', id: '2#3', number: 3,
+        project: { provider: 'github', instance: 'github.example.com', id: '2', owner: 'team', name: 'repo', url: 'https://github.example.com/team/repo' },
+        title: 'Bug', url: 'https://github.example.com/team/repo/issues/3', state: 'open',
       }],
       page: 1,
       hasMore: false,
     }));
 
     await expect(createWebSourceControlAPI({ fetch: runtimeFetchMock }).issuesList(context)).resolves.toEqual({
-      items: [expect.objectContaining({ provider: 'gitlab', instance: 'https://gitlab.example.com', id: '2#3' })],
+      items: [expect.objectContaining({ provider: 'github', instance: 'github.example.com', id: '2#3' })],
       page: 1,
       hasMore: false,
     });
-    expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/gitlab/issues/list', {
+    expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/github/issues/list', {
       query: new URLSearchParams({
-        instance: 'https://gitlab.example.com', directory: '/repo', repositoryId: 'repo_two',
-        accountId: 'https://gitlab.example.com#7', bindingRevision: '6', primaryRemote: 'origin', page: '1',
+        instance: 'github.example.com', directory: '/repo', repositoryId: 'repo_two',
+        accountId: 'github.example.com#7', bindingRevision: '6', primaryRemote: 'origin', page: '1',
       }),
       headers: { Accept: 'application/json' },
     });
@@ -1460,7 +1398,7 @@ describe('createWebSourceControlAPI', () => {
       state: 'open', draft: false, base: 'main', head: 'feature',
     }],
     ['an invalid actor', { ...mutationReceipt(), actor: { provider: 'github', instance: 'github.com', providerAccountId: '' } }],
-    ['a mismatched provider', { ...mutationReceipt(), actor: { provider: 'gitlab', instance: 'github.com', providerAccountId: 'github.com#7' } }],
+    ['a mismatched provider', { ...mutationReceipt(), actor: { provider: 'ext-forge', instance: 'github.com', providerAccountId: 'github.com#7' } }],
     ['a mismatched instance', { ...mutationReceipt(), actor: { provider: 'github', instance: 'github.example.com', providerAccountId: 'github.com#7' } }],
     ['a credential-shaped actor field', { ...mutationReceipt(), actor: { provider: 'github', instance: 'github.com', providerAccountId: 'occred:v1:github:credential:r1' } }],
     ['a legacy actor field', { ...mutationReceipt(), actor: { provider: 'github', instance: 'github.com', accountId: 'github.com#7' } }],
@@ -1502,36 +1440,8 @@ describe('createWebSourceControlAPI', () => {
     })).rejects.toMatchObject({ code: 'SOURCE_CONTROL_MUTATION_OUTCOME_UNKNOWN' });
   });
 
-  it('normalizes GitLab identities and uses GitLab auth routes', async () => {
+  it('normalizes GitHub Enterprise identities and uses the github auth routes', async () => {
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({
-      connected: false,
-      accounts: [{ id: 'credential-42', credentialId: 'credential-42', credentialRevision: 1, providerUserId: 'https://gitlab.example.com#42', providerUserStatus: 'unavailable', user: { id: 42, login: 'pat-user' }, current: true, source: 'pat', status: 'invalid' }],
-      cli: { available: false, disabled: true, active: false },
-    }));
-    await expect(api.authStatus({ provider: 'gitlab', instance: 'https://GitLab.Example.com/' })).resolves.toEqual({
-      provider: 'gitlab', instance: 'https://gitlab.example.com', status: 'disconnected', connected: false,
-      accounts: [{
-        id: 'credential-42', credentialId: 'credential-42', credentialRevision: 1,
-        providerUserId: 'https://gitlab.example.com#42', providerUserStatus: 'unavailable',
-        user: { provider: 'gitlab', instance: 'https://gitlab.example.com', id: '42', username: 'pat-user' },
-        scope: undefined, current: true, source: 'pat', status: 'invalid',
-      }],
-      cli: { available: false, disabled: true, active: false, user: undefined },
-    });
-    expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/gitlab/auth/status', {
-      query: new URLSearchParams({ instance: 'https://gitlab.example.com' }), headers: { Accept: 'application/json' },
-    });
-
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ connected: true, user: { id: 42, login: 'pat-user' } }));
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ connected: true, user: { id: 42, login: 'pat-user' }, accounts: [] }));
-    await expect(api.authSetToken({ provider: 'gitlab', instance: 'gitlab.example.com' }, 'secret-token')).resolves.toMatchObject({
-      status: 'connected', user: { provider: 'gitlab', instance: 'https://gitlab.example.com', id: '42', username: 'pat-user' },
-    });
-    expect(runtimeFetchMock).toHaveBeenNthCalledWith(2, '/api/source-control/gitlab/auth/token', expect.objectContaining({
-      body: JSON.stringify({ token: 'secret-token' }), query: new URLSearchParams({ instance: 'https://gitlab.example.com' }),
-    }));
-
     // A GitHub Enterprise host is a GHE instance; the request goes to the github
     // provider with the host as the instance and the neutral auth status.
     const gheUser = { provider: 'github', instance: 'github.example.com', id: '42', username: 'ghe-user' };
@@ -1558,61 +1468,61 @@ describe('createWebSourceControlAPI', () => {
 
   it('saves an instance SSH address and returns the stored value', async () => {
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ sshUrl: 'ssh://giteassh.example.com:2222' }));
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ sshUrl: 'ssh://ghessh.example.com:2222' }));
 
     await expect(api.authSetSshUrl(
-      { provider: 'gitea', instance: 'https://gitea.example.com/' },
-      'ssh://git@giteassh.example.com:2222',
-    )).resolves.toEqual({ sshUrl: 'ssh://giteassh.example.com:2222' });
+      { provider: 'github', instance: 'https://ghe.example.com/' },
+      'ssh://git@ghessh.example.com:2222',
+    )).resolves.toEqual({ sshUrl: 'ssh://ghessh.example.com:2222' });
 
-    expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/gitea/auth/ssh-url', expect.objectContaining({
+    expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/github/auth/ssh-url', expect.objectContaining({
       method: 'POST',
-      query: new URLSearchParams({ instance: 'https://gitea.example.com' }),
-      body: JSON.stringify({ sshUrl: 'ssh://git@giteassh.example.com:2222' }),
+      query: new URLSearchParams({ instance: 'ghe.example.com' }),
+      body: JSON.stringify({ sshUrl: 'ssh://git@ghessh.example.com:2222' }),
     }));
   });
 
   it('lists an instance with its aliases and saves them through the instances route', async () => {
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
     runtimeFetchMock.mockResolvedValueOnce(Response.json({
-      instances: [{ provider: 'gitlab', instance: 'https://code.internal.net', instanceAliases: ['https://domain-a.internal-a.net'] }],
+      instances: [{ provider: 'ext-forge', instance: 'https://code.internal.net', instanceAliases: ['https://domain-a.internal-a.net'] }],
     }));
     await expect(api.authInstances()).resolves.toEqual([
-      { provider: 'gitlab', instance: 'https://code.internal.net', instanceAliases: ['https://domain-a.internal-a.net'] },
+      { provider: 'ext-forge', instance: 'https://code.internal.net', instanceAliases: ['https://domain-a.internal-a.net'] },
     ]);
 
     runtimeFetchMock.mockResolvedValueOnce(Response.json({ aliases: ['https://domain-a.internal-a.net'] }));
-    await expect(api.setInstanceAliases({ provider: 'gitlab', instance: 'code.internal.net' }, ['domain-a.internal-a.net']))
+    await expect(api.setInstanceAliases({ provider: 'ext-forge', instance: 'code.internal.net' }, ['domain-a.internal-a.net']))
       .resolves.toEqual({ aliases: ['https://domain-a.internal-a.net'] });
     expect(runtimeFetchMock).toHaveBeenLastCalledWith('/api/source-control/instances/aliases', expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ provider: 'gitlab', instance: 'https://code.internal.net', aliases: ['domain-a.internal-a.net'] }),
+      body: JSON.stringify({ provider: 'ext-forge', instance: 'https://code.internal.net', aliases: ['domain-a.internal-a.net'] }),
     }));
 
     runtimeFetchMock.mockResolvedValueOnce(problemResponse(409, 'taken', 'INSTANCE_ALIAS_TAKEN', { alias: 'https://other.internal.net' }));
-    await expect(api.setInstanceAliases({ provider: 'gitlab', instance: 'https://code.internal.net' }, ['other.internal.net']))
+    await expect(api.setInstanceAliases({ provider: 'ext-forge', instance: 'https://code.internal.net' }, ['other.internal.net']))
       .rejects.toMatchObject({ name: 'SourceControlInstanceAliasError', reason: 'taken', alias: 'https://other.internal.net' });
   });
 
-  it('parses provider-neutral GitLab merge request context without GitHub identities', async () => {
-    const gitlab: SourceControlIdentity = { provider: 'gitlab', instance: 'gitlab.example.com' };
+  it('parses provider-neutral extension change-request context without GitHub identities', async () => {
+    const forge: SourceControlIdentity = { provider: 'ext-forge', instance: 'forge.example.com' };
     runtimeFetchMock.mockResolvedValueOnce(Response.json({
-      identity: { provider: 'gitlab', instance: 'https://gitlab.example.com' },
-      project: { provider: 'gitlab', instance: 'https://gitlab.example.com', id: '2', owner: 'team', name: 'repo', url: 'https://gitlab.example.com/team/repo' },
+      identity: { provider: 'ext-forge', instance: 'https://forge.example.com' },
+      project: { provider: 'ext-forge', instance: 'https://forge.example.com', id: '2', owner: 'team', name: 'repo', url: 'https://forge.example.com/team/repo' },
       changeRequest: {
-        provider: 'gitlab', instance: 'https://gitlab.example.com', id: '2#5', number: 5,
-        project: { provider: 'gitlab', instance: 'https://gitlab.example.com', id: '2', owner: 'team', name: 'repo', url: 'https://gitlab.example.com/team/repo' },
-        title: 'Feature', url: 'https://gitlab.example.com/team/repo/-/merge_requests/5', state: 'open', draft: false,
-        base: 'main', head: 'feature', author: { provider: 'gitlab', instance: 'https://gitlab.example.com', id: '7', username: 'alex' },
+        provider: 'ext-forge', instance: 'https://forge.example.com', id: '2#5', number: 5,
+        project: { provider: 'ext-forge', instance: 'https://forge.example.com', id: '2', owner: 'team', name: 'repo', url: 'https://forge.example.com/team/repo' },
+        title: 'Feature', url: 'https://forge.example.com/team/repo/-/merge_requests/5', state: 'open', draft: false,
+        base: 'main', head: 'feature', author: { provider: 'ext-forge', instance: 'https://forge.example.com', id: '7', username: 'alex' },
       },
-      issueComments: [{ provider: 'gitlab', instance: 'https://gitlab.example.com', id: '9', url: 'mr-url', body: 'General' }],
-      reviewComments: [{ provider: 'gitlab', instance: 'https://gitlab.example.com', id: '10', url: 'mr-url', body: 'Line', path: 'src/a.ts', line: 4 }],
+      issueComments: [{ provider: 'ext-forge', instance: 'https://forge.example.com', id: '9', url: 'mr-url', body: 'General' }],
+      reviewComments: [{ provider: 'ext-forge', instance: 'https://forge.example.com', id: '10', url: 'mr-url', body: 'Line', path: 'src/a.ts', line: 4 }],
       files: [{ path: 'src/a.ts', status: 'modified', patch: '@@' }],
       ci: { summary: { state: 'pending', total: 1, success: 0, failure: 0, pending: 1 } },
     }));
 
     const result = await createWebSourceControlAPI({ fetch: runtimeFetchMock }).changeRequestContext({
-      ...gitlab, directory: '/repo', repositoryId: 'repo_two', accountId: 'https://gitlab.example.com#7', bindingRevision: 6, primaryRemote: 'fork',
+      ...forge, directory: '/repo', repositoryId: 'repo_two', accountId: 'https://forge.example.com#7', bindingRevision: 6, primaryRemote: 'fork',
     }, 5, {
       includeDiff: true,
       includeCIDetails: true,
@@ -1620,14 +1530,14 @@ describe('createWebSourceControlAPI', () => {
     });
 
     expect(result).toMatchObject({
-      identity: { provider: 'gitlab', instance: 'https://gitlab.example.com' },
-      changeRequest: { provider: 'gitlab', instance: 'https://gitlab.example.com', number: 5, author: { username: 'alex' } },
-      reviewComments: [{ provider: 'gitlab', path: 'src/a.ts', line: 4 }],
+      identity: { provider: 'ext-forge', instance: 'https://forge.example.com' },
+      changeRequest: { provider: 'ext-forge', instance: 'https://forge.example.com', number: 5, author: { username: 'alex' } },
+      reviewComments: [{ provider: 'ext-forge', path: 'src/a.ts', line: 4 }],
       ci: { summary: { state: 'pending' } },
     });
-    expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/gitlab/pulls/context', expect.objectContaining({
+    expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/ext-forge/pulls/context', expect.objectContaining({
       query: new URLSearchParams({
-        instance: 'https://gitlab.example.com', directory: '/repo', repositoryId: 'repo_two', accountId: 'https://gitlab.example.com#7',
+        instance: 'https://forge.example.com', directory: '/repo', repositoryId: 'repo_two', accountId: 'https://forge.example.com#7',
         bindingRevision: '6', primaryRemote: 'fork', number: '5', diff: '1', checkDetails: '1', owner: 'team', repo: 'repo',
       }),
     }));
@@ -1745,13 +1655,13 @@ describe('GitHub Enterprise (GHE) auth flows', () => {
   });
 
   it('names the provider whose card a refused instance belongs on', async () => {
-    const forgejo = { provider: 'forgejo', instance: 'https://codeberg.org' };
-    runtimeFetchMock.mockResolvedValueOnce(problemResponse(409, 'https://codeberg.org belongs on the Gitea card', 'SOURCE_CONTROL_INSTANCE_OTHER_PROVIDER', { provider: 'gitea' }));
+    const forge = { provider: 'ext-forge', instance: 'https://forge.example.com' };
+    runtimeFetchMock.mockResolvedValueOnce(problemResponse(409, 'https://forge.example.com belongs on the GitHub card', 'SOURCE_CONTROL_INSTANCE_OTHER_PROVIDER', { provider: 'github' }));
 
-    const refusal = await createWebSourceControlAPI({ fetch: runtimeFetchMock }).authSetToken(forgejo, 'pat').catch((error) => error);
+    const refusal = await createWebSourceControlAPI({ fetch: runtimeFetchMock }).authSetToken(forge, 'pat').catch((error) => error);
 
     expect(refusal).toBeInstanceOf(SourceControlInstanceOtherProviderError);
-    expect(refusal).toMatchObject({ provider: 'gitea', message: 'https://codeberg.org belongs on the Gitea card' });
+    expect(refusal).toMatchObject({ provider: 'github', message: 'https://forge.example.com belongs on the GitHub card' });
   });
 
   it('reads a disconnected GHE auth status with its cli account and activates it', async () => {

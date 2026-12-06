@@ -94,7 +94,6 @@ import { configureIntegrateSessions, isInside, readProjectPaths, type IntegrateS
 import { createSessionAssistRuntime } from './lib/session-assist/runtime.js';
 import { createChatDirectoryCleanupRuntime } from './lib/chat-directories/runtime.js';
 import { createContextObligatoryRuntime } from './lib/context-obligatory/runtime.js';
-import { createLinearSessionStatusRuntime } from './lib/linear/status-runtime.js';
 import { createSessionKnowledgeRuntime } from './lib/session-knowledge/runtime.js';
 import { createMessageSearchRuntime } from './lib/message-search/runtime.js';
 import { createScheduledTasksRuntime } from './lib/scheduled-tasks/runtime.js';
@@ -122,11 +121,6 @@ import { createSessionWorkRuntime } from './lib/session-work/runtime.js';
 import { createSelectedUsageQuota } from './lib/quota/selected-usage.js';
 import { createCanonicalActivityProbe } from './lib/session-work/activity-probe.js';
 import { createSessionLineage } from './lib/session-lineage.js';
-import { beginGuestServiceHost, beginGuestServiceShutdown, stopAllGuestServices } from './lib/guests/service.js';
-import { findInstalledGuest, listInstalledGuests } from './lib/guests/catalog.js';
-import { extensionsPersistPath } from './lib/guests/persist.js';
-import { createGuestSurfaceRuntime } from './lib/guests/surface.js';
-import { BROWSER_PROVIDER_IDLE_MS } from 'ohpichamber-sdk';
 import { createProjectConfigRuntime } from './lib/projects/project-config.js';
 import { worktreeSetupOf } from './lib/projects/worktree-setup.js';
 import { ensureChatsDir, migrateLegacyUserDirs } from './lib/data-dir-migration.js';
@@ -147,7 +141,6 @@ import { createRelayHostLock } from './lib/relay/host-lock.js';
 import { createRelayKeyStore } from './lib/relay/key-store.js';
 import { createBrowserControlBroker } from './lib/browser-control/broker.js';
 import { createBrowserClientEvents } from './lib/browser-control/client-events.js';
-import { createBrowserControlRouter } from './lib/browser-control/provider.js';
 import { createDevServerScanner } from './lib/dev-servers/routes.js';
 import { createDevTunnelRuntime } from './lib/dev-tunnel/runtime.js';
 import { registerBrowserControlRoutes } from './lib/browser-control/routes.js';
@@ -164,7 +157,7 @@ import { createBehaviorPromptSource } from './lib/host/behavior-prompt.js';
 import { readMergedSettingsSync } from './lib/host/settings-files.js';
 import { createSelectedCredentialResolver, createSelectedCredentialHandoff, createCatalogCredentialSelections, quotaProviderIdsForNativeProvider } from './lib/host/private-credential.js';
 import { createNativeUsageReader } from './lib/quota/native.js';
-import { buildQuotaProvidersChangedEventForProvider } from './lib/quota/extension-registry.js';
+import { buildQuotaProvidersChangedEventForProvider } from './lib/quota/provider-events.js';
 import { createScheduledTaskService } from './lib/scheduled-tasks/service.js';
 import { createOhPiChamberControlService } from './lib/ohpichamber-control/service.js';
 import { resolveHostToolsFromSettings } from './lib/ohpichamber-control/host-tools.js';
@@ -191,19 +184,11 @@ import { createFileOpenRequester } from './lib/ohpichamber-control/file-open.js'
 import { applyConnectAttemptTimeout } from './lib/network-defaults.js';
 import { applyOutboundProxyFromEnv } from './lib/outbound-proxy.js';
 import { applySystemCertificates } from './lib/system-ca.js';
-import { createOutboundHandles } from './lib/source-control/outbound-handles.js';
-import { createNotificationChannelAccounts, notificationChannelsPersistPath } from './lib/notifications/channel-accounts.js';
-import { createExtensionNotificationChannels } from './lib/notifications/extension-channels.js';
-import { NOTIFICATIONS_OUTBOUND_PATH } from 'ohpichamber-sdk';
 import { createAutoReviewRuntime } from './lib/auto-review/runtime.js';
 import { createPrWatchRuntime } from './lib/pr-watch/runtime.js';
 import { collectDesktopUpdateIdle } from './lib/desktop-update-idle-status.js';
-import { createExtensionWaitsRuntime } from './lib/extension-waits/runtime.js';
-import { createExtensionSessionEvents } from './lib/guests/session-events.js';
+import { createWaitsRuntime } from './lib/waits/runtime.js';
 import { createClientPushAccess } from './lib/notifications/client-push-access.js';
-import { proxyGuestServiceRequest } from './lib/guests/service.js';
-import { setHostCallbackRoute } from './lib/guests/host-callback.js';
-import { registerGuestServiceHost } from './lib/guests/service-host.js';
 import { detectDesktopNotify, detectPlanModeExperiment, isEnvFlagEnabled, shouldSkipApiCompression } from './lib/server-frame/env-flags.js';
 import { createSessionObservation, type SessionObservation } from './lib/event-stream/session-observation.js';
 applyConnectAttemptTimeout();
@@ -241,7 +226,6 @@ export interface StartWebUiServerOptions {
  tunnelConfigPath?: string | null | undefined;
  tunnelToken?: string | undefined;
  tunnelHostname?: string | undefined;
- builtInExtensionsDir?: string | undefined;
  onTunnelReady?: ListenOptions['onTunnelReady'] | undefined;
  onDesktopNotification?: ((payload: NotificationPayload) => void) | undefined;
  getIsWindowFocused?: (() => boolean) | undefined;
@@ -278,7 +262,6 @@ let server: http.Server | null = null;
 let runtimeManagedRemoteTunnelToken: string | null = null;
 let uiAuthController: ReturnType<typeof createUiAuth> | null = null;
 let realtimeProxyRuntime: ReturnType<typeof attachRealtimeProxy> | null = null;
-let guestSurfaceRuntime: ReturnType<typeof createGuestSurfaceRuntime> | null = null;
 let relayServiceInstance: ReturnType<typeof createRelayService> | null = null;
 let terminalRuntime: ReturnType<typeof createTerminalRuntime> | null = null;
 let dictationRuntime: ReturnType<typeof createDictationRuntime> | null = null;
@@ -486,7 +469,6 @@ const {
  resolveDirectoryCandidate,
  validateDirectoryPath,
  resolveProjectDirectory,
- resolveOptionalProjectDirectory,
 } = projectDirectoryRuntime;
 
 const settingsRuntime = createSettingsRuntime({
@@ -775,7 +757,6 @@ const getSessionLifecycleObservation = () => {
  if (sessionLifecycleObservation === null) {
   sessionLifecycleObservation = createSessionObservation({
    hub: globalMessageStreamHub,
-   extensionSessionEvents,
    controlService: ohPiChamberControlService,
    agentScopeStore,
   });
@@ -822,7 +803,6 @@ const ohPiChamberSessionService = createCanonicalSessionService({
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch(scope, capture.request),
  onPromptAccepted: async (scope, capture, receipt) => {
   const observation = getSessionLifecycleObservation();
-  if (receipt && 'run' in receipt && receipt.run) observation.notifyRunAccepted({ sessionId: scope.sessionId, runId: receipt.run.runId, directory: scope.cwd ?? null });
   const result = await hostPromptDeliveryRuntime.onPromptAccepted(scope, capture.request, receipt);
   await observation.observeAcceptedRun(scope.sessionId);
   return result;
@@ -838,8 +818,6 @@ const ohPiChamberSessionService = createCanonicalSessionService({
  broadcastGlobalUiEvent: broadcastOhPiChamberUiEvent,
  onArchiveDeleted: (scope, ack) => getSessionLifecycleObservation().onArchiveDeleted(scope, ack),
  onSessionsRetired: (sessionIds) => getSessionLifecycleObservation().onSessionsRetired(sessionIds),
- onSessionArchiveChanged: (change) => getSessionLifecycleObservation().onSessionArchiveChanged(change),
- onSessionDeleted: (deleted) => getSessionLifecycleObservation().onSessionDeleted(deleted),
 });
 
 const sessionRuntime = createSessionRuntime({
@@ -892,19 +870,6 @@ const {
  fetchLastAssistantMessageText,
  buildTemplateVariables,
 } = notificationTemplateRuntime;
-const notificationChannelHandles = createOutboundHandles();
-setHostCallbackRoute(NOTIFICATIONS_OUTBOUND_PATH, {
- refusal: notificationChannelHandles.refusal,
- serve: notificationChannelHandles.serve,
-});
-const extensionNotificationChannels = createExtensionNotificationChannels({
- listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR) }),
- proxyServiceRequest: proxyGuestServiceRequest,
- persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR),
- accounts: createNotificationChannelAccounts({ persistPath: notificationChannelsPersistPath(OHPICHAMBER_DATA_DIR) }),
- handles: notificationChannelHandles,
- isAnyUiVisible,
-});
 
 let autoReviewRuntime: ReturnType<typeof createAutoReviewRuntime> | null = null;
 let prWatchRuntime: ReturnType<typeof createPrWatchRuntime> | null = null;
@@ -925,7 +890,6 @@ const notificationTriggerRuntime = createNotificationTriggerRuntime({
  isAnyInteractiveClientVisible,
  sessionService: ohPiChamberSessionService,
  resolveSessionScope: hostAgentRuntime.resolveSessionScope,
- deliverToExtensionChannels: (delivery) => extensionNotificationChannels.deliver(delivery),
 });
 
 clearPendingPushBadge = () => notificationTriggerRuntime.clearPendingPushBadge();
@@ -954,8 +918,6 @@ const contextObligatoryRuntime = createContextObligatoryRuntime({
  readSessionMetadata: readStoredSessionMetadata,
  persistContextCursor: async (sessionID, directory, patch) => { await persistSessionMetadataPatch(sessionID, patch, { directory }); },
 });
-const linearSessionStatusRuntime = createLinearSessionStatusRuntime();
-
 const globalMessageStreamHub = createGlobalMessageStreamHub({
  service: hostAgentRuntime.service,
  resolveSessionScope: hostAgentRuntime.resolveSessionScope,
@@ -986,11 +948,8 @@ prWatchRuntime = createPrWatchRuntime({
  isSessionArchived: (sessionID) => archiveStore.isArchived(sessionID),
 });
 prWatchRuntime.start(globalMessageStreamHub);
-const extensionWaitsRuntime = createExtensionWaitsRuntime({
+const waitsRuntime = createWaitsRuntime({
  sessionService: ohPiChamberSessionService,
- listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR) }),
- proxyServiceRequest: proxyGuestServiceRequest,
- persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR),
  dataDir: OHPICHAMBER_DATA_DIR,
  broadcastUiEvent: broadcastOhPiChamberUiEvent,
  isSessionArchived: (sessionID) => archiveStore.isArchived(sessionID),
@@ -999,7 +958,7 @@ const extensionWaitsRuntime = createExtensionWaitsRuntime({
   return resolveHostToolsFromSettings(settings).agentScriptWaitsEnabled;
  },
 });
-extensionWaitsRuntime.start(globalMessageStreamHub);
+waitsRuntime.start(globalMessageStreamHub);
 const postSyntheticToSession = createSyntheticDelivery({ sessionService: ohPiChamberSessionService });
 const laterPagesRuntime = createLaterPages({
  dataDir: OHPICHAMBER_DATA_DIR,
@@ -1063,17 +1022,7 @@ registerHostPermissionRuntime(permissionAutoAcceptRuntime);
 notificationTriggerRuntime.setGetIsSessionAutoAccepting(
  (sessionId, scope, approvalId) => permissionAutoAcceptRuntime.isPermissionAutoAnswered(sessionId, approvalId, scope?.cwd),
 );
-const extensionSessionEvents = createExtensionSessionEvents({
- listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR) }),
- proxyServiceRequest: proxyGuestServiceRequest,
- persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR),
- sessionService: ohPiChamberSessionService,
- fetchLastAssistantMessageText,
- readSessionMetadata: readStoredSessionMetadata,
- isPermissionAutoAnswered: (sessionId, permissionId, directory) => permissionAutoAcceptRuntime.isPermissionAutoAnswered(sessionId, permissionId, directory ?? undefined),
- isInAutoReview: (sessionId, turnEndedAt) => autoReviewRuntime?.speaksFor(sessionId, turnEndedAt) === true,
-});
-extensionSessionEvents.start(globalMessageStreamHub);
+
 const sessionWorkRuntime = createSessionWorkRuntime({
  activityProbe: createCanonicalActivityProbe({ service: hostAgentRuntime.service }),
  sessionService: ohPiChamberSessionService,
@@ -1099,7 +1048,6 @@ const messageQueueRuntime = createCanonicalQueueRuntime({
  capturePrompt: (scope, request) => hostPromptDeliveryRuntime.capturePrompt({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, request),
  beforeDispatch: (scope, capture) => hostPromptDeliveryRuntime.beforeDispatch({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request),
  onPromptAccepted: (scope, capture) => {
-  extensionSessionEvents.runAccepted({ sessionId: scope.sessionId, runId: capture.runId, directory: scope.cwd ?? null });
   return hostPromptDeliveryRuntime.onPromptAccepted({ sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId, cwd: scope.cwd ?? '' }, capture.request, { runId: capture.runId });
  },
  onScheduledTaskResult: async (...args: Parameters<typeof scheduledTasksRuntime.onScheduledTaskResult>) => { await scheduledTasksRuntime.onScheduledTaskResult(...args); },
@@ -1176,7 +1124,6 @@ const hostEventPipeline = createHostEventPipeline({
  sessionAssistRuntime,
  sessionWorkRuntime,
  contextObligatoryRuntime,
- linearSessionStatusRuntime,
  dispatchResultsRuntime,
  notificationTriggerRuntime,
 });
@@ -1414,32 +1361,6 @@ const browserControlBroker = createBrowserControlBroker({
  emitRequest: browserClientEvents.emitRequest,
 });
 
-const emitBrowserProviderResetEvent = ({ guestId, guestName }: { guestId: string; guestName: string }) => {
- for (const client of uiOhPiChamberEventClients) {
-  try {
-   writeSseEvent(client, {
-    type: 'ohpichamber:browser-provider-reset',
-    properties: { guestId, guestName },
-   });
-  } catch {
-   uiOhPiChamberEventClients.delete(client);
-  }
- }
-};
-const browserControlRouter = createBrowserControlRouter({
- broker: browserControlBroker,
- readSettings: () => readSettingsFromDiskMigrated(),
- persistSettings: (changes) => persistSettings(changes),
- findGuest: (id) => findInstalledGuest(id, extensionsPersistPath(OHPICHAMBER_DATA_DIR)),
- persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR),
- emitProviderReset: emitBrowserProviderResetEvent,
- createId: () => `browser-${crypto.randomUUID()}`,
- surfaceControl: {
-  userControls: (guestId) => guestSurfaceRuntime?.userControls(guestId) ?? false,
-  noteAgentActivity: (guestId) => guestSurfaceRuntime?.noteAgentActivity(guestId),
- },
-});
-
 const fileOpenRequester = createFileOpenRequester({
  emit: (request) => {
   let delivered = 0;
@@ -1477,7 +1398,7 @@ const ohPiChamberControlService = createOhPiChamberControlService({
  listProjects: agentScopeRuntime.listProjects,
  sessionService: ohPiChamberSessionService,
  scheduledTaskService,
- browserControl: browserControlRouter,
+ browserControl: browserControlBroker,
  browserUploads,
  getTerminalRuntime: () => terminalRuntime,
  projectActions: {
@@ -1519,14 +1440,12 @@ const ohPiChamberControlService = createOhPiChamberControlService({
  onPageWaitChange: (change) => {
   sessionRuntime.trackWaitingPage(change);
   if (change.type === 'waiting') {
-   extensionSessionEvents.pageWaiting({ sessionId: change.sessionId, page: { id: change.callId, title: change.title }, directory: change.directory ?? null });
    broadcastOhPiChamberUiEvent({
     type: 'ohpichamber:page-waiting',
     properties: { sessionId: change.sessionId, page: { id: change.callId, title: change.title } },
    });
    return;
   }
-  extensionSessionEvents.pageSettled({ sessionId: change.sessionId, pageId: change.callId });
   broadcastOhPiChamberUiEvent({
    type: 'ohpichamber:page-settled',
    properties: { sessionId: change.sessionId, pageId: change.callId },
@@ -1540,20 +1459,11 @@ const ohPiChamberControlService = createOhPiChamberControlService({
  },
  dispatchResults: dispatchResultsRuntime,
  prWatch: prWatchRuntime,
- extensionWaits: extensionWaitsRuntime,
+ waits: waitsRuntime,
  laterPages: process.env.OHPICHAMBER_SPACE_IDLE_STOP_FILE ? null : laterPagesRuntime,
  sharePages: sharePagesRuntime,
  archiveStore,
  workflowRuntime: workflowsModule.workflowRuntime,
-});
-
-const guestServiceHost = registerGuestServiceHost({
- dataDir: OHPICHAMBER_DATA_DIR,
- listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR) }),
- control: ohPiChamberControlService,
- sessions: ohPiChamberSessionService,
- request: (pathname, init) => hostAgentRuntime.service.request(pathname, init),
- broadcast: broadcastOhPiChamberUiEvent,
 });
 
 const ensureGlobalWatcherStarted = async () => {
@@ -1592,8 +1502,7 @@ const gracefulShutdownRuntime = createGracefulShutdownRuntime({
  contextObligatoryRuntime,
  autoReviewRuntime,
  prWatchRuntime,
- extensionWaitsRuntime,
- extensionSessionEvents,
+ waitsRuntime,
  messageQueueRuntime,
  dispatchResultsRuntime,
  messageSearchRuntime,
@@ -1618,11 +1527,6 @@ const gracefulShutdownRuntime = createGracefulShutdownRuntime({
  tunnelAuthController,
  scheduledTasksRuntime,
  hostSessionState,
- beginGuestServiceShutdown,
- stopAllGuestServices: async () => {
-  try { await stopAllGuestServices(); } finally { guestServiceHost.dispose(); }
- },
- getGuestSurfaceRuntime: () => guestSurfaceRuntime,
  getRealtimeProxyRuntime: () => realtimeProxyRuntime,
  getDictationRuntime: () => dictationRuntime,
  getRelayService: () => relayServiceInstance,
@@ -1641,7 +1545,6 @@ const gracefulShutdown: typeof gracefulShutdownRuntime.gracefulShutdown = (...ar
 async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerController> {
  await hostSessionState.initialize();
  await agentScopeRuntime.initialize();
- beginGuestServiceHost();
  applyOutboundProxyFromEnv();
  const port = options.port !== undefined && Number.isFinite(options.port) && options.port >= 0
   ? Math.trunc(options.port)
@@ -2009,11 +1912,9 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   subscribeTakenInSettings: settingsRuntime.subscribeTakenInSettings,
  });
  await featureRoutesRuntime.registerRoutes(app, {
-  extensionNotificationChannels,
   autoReviewRuntime,
   prWatchRuntime,
-  extensionWaitsRuntime,
-  extensionSessionEvents,
+  waitsRuntime,
   laterPagesRuntime,
   sharePagesRuntime,
   receivedPagesRuntime,
@@ -2042,19 +1943,11 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   spawn,
   createFsSearchRuntime: createFsSearchRuntimeFactory,
   ohpichamberDataDir: OHPICHAMBER_DATA_DIR,
-  ohpichamberVersion: OHPICHAMBER_VERSION,
-  onGuestDeactivated: async (event) => {
-   guestSurfaceRuntime?.endForGuest(event.guestId);
-   await browserControlRouter.handleGuestDeactivated({ guestId: event.guestId, guestName: event.guestId });
-  },
-  surfaceViewerHeaders: (guestId, viewerId) => guestSurfaceRuntime?.viewerHeaders(guestId, viewerId) ?? null,
-  builtInExtensionsDir: options.builtInExtensionsDir,
   ohpichamberUserConfigRoot: OHPICHAMBER_USER_CONFIG_ROOT,
   managedChatsRoot: OHPICHAMBER_CHATS_DIR,
   normalizeDirectoryPath,
   resolveProjectDirectory,
   readWorktreeSetup: (projectId) => projectConfigRuntime.readProjectSetup(projectId),
-  resolveOptionalProjectDirectory,
   validateDirectoryPath,
   readCustomThemesFromDisk,
   saveImportedTheme,
@@ -2098,15 +1991,6 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   worktreeArchiveSessionService: ohPiChamberSessionService,
   messageQueueRuntime,
   permissionAutoAcceptRuntime,
- });
- guestSurfaceRuntime = createGuestSurfaceRuntime({
-  server,
-  uiAuthController,
-  isRequestOriginAllowed,
-  rejectWebSocketUpgrade,
-  persistPath: extensionsPersistPath(OHPICHAMBER_DATA_DIR),
-  findGuest: (id) => findInstalledGuest(id, extensionsPersistPath(OHPICHAMBER_DATA_DIR)),
-  idleStopMs: BROWSER_PROVIDER_IDLE_MS,
  });
 
  const startupPipelineResult = await startupPipelineRuntime.run({

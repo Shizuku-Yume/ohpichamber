@@ -1,11 +1,6 @@
 import { settingsLayoutI18n } from './settings-layout.i18n';
 import { mobileAppSettingsI18n } from './mobile-app-settings.i18n';
-import { extensionsSettingsI18n } from './extensions.settings.i18n';
-import { guestIntegrationsI18n } from './guest-integrations.i18n';
 import { firstPartyIntegrationsI18n } from './first-party-integrations.i18n';
-import { thirdPartyIntegrationI18n } from './third-party-integrations.i18n';
-import { extensionCatalogI18n } from './extension-catalog.i18n';
-import { extensionPowersI18n } from './extension-powers.i18n';
 
 export const settingsDict = {
   'settings.notifications.page.toast.testNotificationMacSent': "测试通知已发送至 macOS。如果没有出现横幅，请在系统设置 → 通知中允许 OhPiChamber 发送通知。",
@@ -746,7 +741,7 @@ export const settingsDict = {
   'settings.gitIdentities.editor.field.userNameTooltip': '该名称会显示在 Git 提交信息中。',
   'settings.gitIdentities.editor.field.userNamePlaceholder': '张三',
   'settings.gitIdentities.editor.field.emailAddress': '邮箱地址',
-  'settings.gitIdentities.editor.field.emailAddressTooltip': '应与你在 GitHub/GitLab 中的邮箱一致以便正确归属。',
+  'settings.gitIdentities.editor.field.emailAddressTooltip': '应与你在 GitHub 中的邮箱一致以便正确归属。',
   'settings.gitIdentities.editor.field.emailAddressPlaceholder': 'name@example.com',
   'settings.gitIdentities.editor.field.signCommits': '使用此身份签名提交',
   'settings.gitIdentities.editor.field.signingKey': '签名密钥',
@@ -1130,13 +1125,8 @@ export const settingsDict = {
   'settings.ohpichamber.tools.field.agentWebTool': 'OhPiChamber Web 工具',
   'settings.ohpichamber.tools.field.agentWebToolAria': '启用 OhPiChamber Web 工具',
   "settings.ohpichamber.tools.field.agentWebToolSummary": "在浏览器面板中打开、阅读并点击页面。",
-  'settings.ohpichamber.tools.browserProvider.label': '浏览器提供方',
-  'settings.ohpichamber.tools.browserProvider.aria': '选择由谁响应智能体的浏览器操作',
-  "settings.ohpichamber.tools.browserProvider.info": "OhPiChamber Web 是桌面应用的浏览器面板。浏览器扩展在服务器上运行，无需打开桌面应用也能浏览。",
-  'settings.ohpichamber.tools.browserProvider.option.builtin': 'OhPiChamber Web',
   'settings.ohpichamber.tools.agentBrowserLogins.label': "智能体标签页使用我的登录状态",
   'settings.ohpichamber.tools.agentBrowserLogins.info': "关闭：智能体打开的标签页使用自己的配置文件，在其中的登录会为智能体保留。开启：它们使用你在面板中的配置文件，因此智能体会在你已登录的每个网站上以你的身份操作。",
-  'settings.ohpichamber.tools.browserProvider.toast.reset': '{name} 无法再提供浏览器。智能体将重新使用 OhPiChamber Web。',
   'settings.ohpichamber.tools.field.agentNotifyTool': '智能体通知工具',
   'settings.ohpichamber.tools.field.agentNotifyToolAria': '智能体通知工具',
   "settings.ohpichamber.tools.field.agentNotifyToolSummary": "工作完成或卡住时，智能体会通知你。",
@@ -2331,8 +2321,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.field.liveBrowserTabs': '保持加载的浏览器标签页',
   'settings.ohpichamber.visual.field.liveBrowserTabsInfo': '所有项目中最多这么多个浏览器标签页会保持加载，返回某个标签页时页面仍是你离开时的样子。更早的标签页在你打开时会重新加载页面。每个已加载的标签页都会占用内存。',
   'settings.ohpichamber.visual.field.liveBrowserTabsUnit': '个标签页',
-  'settings.ohpichamber.visual.field.openTrackerLinksOnBoard': '在 OhPiChamber 中打开 Issue 和拉取请求',
-  'settings.ohpichamber.visual.field.openTrackerLinksOnBoardInfo': "GitHub 和 GitLab 的 Issue、拉取请求、合并请求以及 Linear Issue 的链接，在其项目已在此打开时会在聊天旁的“跟踪”中打开，在手机上则在“Issue 和 PR”看板中打开。Cmd+点击或 Ctrl+点击会打开链接本身。",
   'settings.ohpichamber.visual.field.fileTreeSide': '文件树位置',
   'settings.ohpichamber.visual.option.fileTreeSide.left': '左侧',
   'settings.ohpichamber.visual.option.fileTreeSide.right': '右侧',
@@ -2604,11 +2592,6 @@ export const settingsDict = {
   'settings.ohpichamber.visual.option.enterToSend.enter.label': '按 Enter 发送',
   'settings.ohpichamber.visual.option.enterToSend.modifier.label': '按 Ctrl/Cmd+Enter 发送',
   ...firstPartyIntegrationsI18n['zh-CN'],
-  ...thirdPartyIntegrationI18n['zh-CN'],
-  ...extensionCatalogI18n['zh-CN'],
-  ...extensionPowersI18n['zh-CN'],
-  ...guestIntegrationsI18n['zh-CN'],
-  ...extensionsSettingsI18n['zh-CN'],
   ...settingsLayoutI18n['zh-CN'],
   ...mobileAppSettingsI18n['zh-CN'],
   'settings.page.integrations.title': '集成',

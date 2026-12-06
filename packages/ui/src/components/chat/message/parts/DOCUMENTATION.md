@@ -45,9 +45,8 @@ This folder owns renderers for chat message parts (text, tools, reasoning, place
 - `ReadToolGroup.tsx`
   - Groups consecutive `read` calls within a turn into a collapsible tree with line ranges, status icons, and non-interactive labels for internal URIs (`proc://`, `agent://`); preserves error outputs when expanded.
 
-- `toolPresentation.tsx` & Guest tool presentations (`contributes.tools`)
-  - `getToolIcon` maps tool names and optional guest rules (`icon` wins when present in the sprite).
-  - The Guest SDK catalog loads on web/PWA and Electron embedded Node Host (`useGuestToolPresentation` / `resolveGuestToolPresentation`; exact matches beat suffix wildcards; no namespace stripping maps custom tools onto built-ins). Result headers can combine paired input and decoded output; `GuestToolTable.tsx` renders tabular JSON up to 200 rows. Hosted mobile and Capacitor mark the guest catalog unsupported while keeping built-in tool rendering unchanged.
+- `toolPresentation.tsx`
+  - `getToolIcon` maps tool names to core sprite icons.
 
 - `toolRenderUtils.ts`
   - Defines `isStaticTool`, `isExpandableTool`, and `isStandaloneTool`.
@@ -75,12 +74,12 @@ This folder owns renderers for chat message parts (text, tools, reasoning, place
 
 ### Why a `write` row prefers a reported diff to its input preview
 
-Native `write` calls report no diff, so the row renders call content as a diff preview; plugins that replace file tools can return a reported diff (which also includes deletions on overwrite and supplies `resolveToolQuickOpenTarget` line numbers). `ToolPart` gates the input preview by whether the result actually draws a valid patch (`ToolPart.write-row-diff.test.tsx`), falling back to the input preview when an extension overrides the output or the diff field holds unusable text/diagnostics.
+Native `write` calls report no diff, so the row renders call content as a diff preview; when a result returns a reported diff, it includes deletions on overwrite and supplies `resolveToolQuickOpenTarget` line numbers. `ToolPart` gates the input preview by whether the result actually draws a valid patch (`ToolPart.write-row-diff.test.tsx`), falling back to the input preview when the diff field holds unusable text/diagnostics.
 
 ### Message parts, media, and attachments
 
 - Assistant Markdown treats raw HTML as inert text and sanitizes generated HTML (forbidding `script` and `style`). Safe custom app links (including `vscode://`) use app-link confirmation; session links open in place. Mobile disables file-reference annotation and stat probes; web and Electron keep directory-scoped file navigation.
-- User text parts carry typed session mention identities captured at send and sniff legacy `<terminal_context>`, `GitHub issue context (JSON)`, and `Linear issue context (JSON)` blocks into `UserContextPart` cards (`lib/messages/contextParts.ts`). `code-comment` and `file-quote` cards include a source-open button (`components/comments/useOpenCommentSource.ts`). Raw context-sidebar rows share `rawMessagePreview.ts`, and token extraction reads `Message.usage.totalTokens` only.
+- User text parts carry typed session mention identities captured at send and sniff legacy `<terminal_context>` and `GitHub issue context (JSON)` blocks into `UserContextPart` cards (`lib/messages/contextParts.ts`). `code-comment` and `file-quote` cards include a source-open button (`components/comments/useOpenCommentSource.ts`). Raw context-sidebar rows share `rawMessagePreview.ts`, and token extraction reads `Message.usage.totalTokens` only.
 - Assistant Markdown loads embedded and workspace-local PNG/JPEG/GIF/WebP images lazily near the viewport (≤ 10 MiB, validated by magic bytes, at most 12 distinct sources per message) and draws them inline in equal-height rows; before load they show an icon-plus-filename label. Remote HTTP(S) images stay external links and never load inline. Clicking an assistant image opens the attachment preview overlay as a gallery of the message's images. Local reads use message-scoped grants and the authenticated `/api/fs/raw` route (or path-bound `outsideFileGrant` for verified temp-dir files). Details: `../../markdown/DOCUMENTATION.md`.
 - Native `read` calls render via `StaticToolRow` with separate expandable result rows. Every other native or custom tool renders via `ToolPart`; unknown tools show full structured input and output.
 - Native SDK results have `{ content, details }`. Text blocks (`toolRenderers.unwrapTextBlocks` unwraps up to four nested serialized `{type:"text",text}` envelopes) and supported raster images render directly; unknown blocks stay visible as JSON. Collapsed JSON rows defer parsing/highlighting.
@@ -107,7 +106,7 @@ Descriptions must not invent protocol metadata or infer mutations from call inpu
 ## File map
 
 - Text: `AssistantTextPart.tsx`, `UserTextPart.tsx`, `UserContextPart.tsx`, `assistantTextVisibility.ts`
-- Tools: `ToolPart.tsx`, `ToolStructuredBody.tsx`, `VibeToolCard.tsx`, `WaitToolCard.tsx`, `StructuredToolCards.tsx`, `structuredCards/*`, `toolDisplayContent.ts`, `findOutputParser.ts`, `ProgressiveGroup.tsx`, `ReadToolGroup.tsx`, `toolPresentation.tsx`, `toolRenderUtils.ts`, `ToolRevealOnMount.tsx`, `GuestToolTable.tsx`, `ShownToolCard.tsx`, `SecretRequestCard.tsx`, `HtmlRenderFrame.tsx`, `UiPageFrame.tsx`
+- Tools: `ToolPart.tsx`, `ToolStructuredBody.tsx`, `VibeToolCard.tsx`, `WaitToolCard.tsx`, `StructuredToolCards.tsx`, `structuredCards/*`, `toolDisplayContent.ts`, `findOutputParser.ts`, `ProgressiveGroup.tsx`, `ReadToolGroup.tsx`, `toolPresentation.tsx`, `toolRenderUtils.ts`, `ToolRevealOnMount.tsx`, `ShownToolCard.tsx`, `SecretRequestCard.tsx`, `HtmlRenderFrame.tsx`, `UiPageFrame.tsx`
 - Reasoning/justification: `ReasoningPart.tsx`, `JustificationBlock.tsx`, `reasoningText.ts`
 - Status/placeholders: `WorkingPlaceholder.tsx`, `BusyDots.tsx`
 - Utility: `MinDurationShineText.tsx`

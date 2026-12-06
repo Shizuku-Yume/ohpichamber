@@ -42,8 +42,7 @@ export interface GracefulShutdownDependencies {
   contextObligatoryRuntime?: Stoppable | null;
   autoReviewRuntime?: Stoppable | null;
   prWatchRuntime?: Stoppable | null;
-  extensionWaitsRuntime?: { stop: () => void; flush: () => void | Promise<void> } | null;
-  extensionSessionEvents?: { stop: () => void } | null;
+  waitsRuntime?: { stop: () => void; flush: () => void | Promise<void> } | null;
   messageQueueRuntime?: Stoppable | null;
   dispatchResultsRuntime?: Stoppable | null;
   messageSearchRuntime?: Stoppable | null;
@@ -59,9 +58,6 @@ export interface GracefulShutdownDependencies {
   getActiveTunnelController: () => Pick<TunnelController, 'stop'> | null;
   setActiveTunnelController: (controller: TunnelController | null) => void;
   tunnelAuthController: Pick<ReturnType<typeof createTunnelAuth>, 'clearActiveTunnel'>;
-  beginGuestServiceShutdown: () => void;
-  stopAllGuestServices: () => void | Promise<void>;
-  getGuestSurfaceRuntime: () => Stoppable | null;
   getRealtimeProxyRuntime: () => Stoppable | null;
   getDictationRuntime: () => ReturnType<typeof createDictationRuntime> | null;
   getRelayService: () => Stoppable | null;
@@ -87,8 +83,7 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
     contextObligatoryRuntime,
     autoReviewRuntime,
     prWatchRuntime,
-    extensionWaitsRuntime,
-    extensionSessionEvents,
+    waitsRuntime,
     messageQueueRuntime,
     dispatchResultsRuntime,
     messageSearchRuntime,
@@ -104,9 +99,6 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
     getActiveTunnelController,
     setActiveTunnelController,
     tunnelAuthController,
-    beginGuestServiceShutdown,
-    stopAllGuestServices,
-    getGuestSurfaceRuntime,
     getRealtimeProxyRuntime,
     getDictationRuntime,
     getRelayService,
@@ -135,7 +127,6 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
     if (getIsShuttingDown()) return;
 
     setIsShuttingDown(true);
-    beginGuestServiceShutdown();
     syncToHmrState();
     console.log('Starting graceful shutdown...');
     const exitProcess = options.exitProcess ?? getExitOnShutdown();
@@ -146,7 +137,6 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
         const timer = getRelayReconcileTimer();
         if (timer) clearInterval(timer);
       },
-      () => getGuestSurfaceRuntime()?.stop(),
       () => getRealtimeProxyRuntime()?.stop(),
       () => getRelayService()?.stop(),
       () => getDictationRuntime()?.stop(),
@@ -159,16 +149,14 @@ export const createGracefulShutdownRuntime = (dependencies: GracefulShutdownDepe
       () => autoReviewRuntime?.stop?.(),
       () => prWatchRuntime?.stop?.(),
       () => {
-        extensionWaitsRuntime?.stop();
-        return extensionWaitsRuntime?.flush();
+        waitsRuntime?.stop();
+        return waitsRuntime?.flush();
       },
-      () => extensionSessionEvents?.stop(),
       () => messageQueueRuntime?.stop?.(),
       () => dispatchResultsRuntime?.stop?.(),
       () => messageSearchRuntime?.stop?.(),
       () => scheduledTasksRuntime?.stop?.(),
       () => globalMessageStreamHub.stop(),
-      stopAllGuestServices,
     ];
     for (const cleanup of cleanupOperations) {
       try {

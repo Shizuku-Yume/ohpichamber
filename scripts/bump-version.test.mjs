@@ -11,7 +11,6 @@ const roots = [];
 // covers the renamed workspace links as well as the version bump.
 const FIXTURE_NAMES = {
   'packages/web/package.json': 'ohpichamber',
-  'packages/sdk/package.json': 'ohpichamber-sdk',
 };
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => fs.rm(root, { recursive: true, force: true })));
@@ -32,8 +31,6 @@ test('a release bump packs workspace dependencies at the new version after a fro
       manifest.private = true;
       manifest.workspaces = ['packages/*'];
     }
-    if (file === 'packages/web/package.json') manifest.dependencies = { 'ohpichamber-sdk': 'workspace:*' };
-    if (file === 'packages/sdk/package.json') manifest.dependencies = {};
     if (file === 'packages/electron/package.json') manifest.dependencies = { 'ohpichamber': 'workspace:*' };
     await fs.writeFile(path.join(root, file), JSON.stringify(manifest));
   }
@@ -45,7 +42,7 @@ test('a release bump packs workspace dependencies at the new version after a fro
   const lockBeforeInstall = await fs.readFile(path.join(root, 'bun.lock'), 'utf8');
   runBun(['install', '--frozen-lockfile', '--ignore-scripts']);
   expect(await fs.readFile(path.join(root, 'bun.lock'), 'utf8')).toBe(lockBeforeInstall);
-  for (const [workspace, dependency] of [['web', 'ohpichamber-sdk'], ['electron', 'ohpichamber']]) {
+  for (const [workspace, dependency] of [['electron', 'ohpichamber']]) {
     const archive = path.join(root, `${workspace}.tgz`);
     runBun(['pm', 'pack', '--ignore-scripts', '--filename', archive], path.join(root, 'packages', workspace));
     // Address the archive relative to its directory: under Git Bash on Windows

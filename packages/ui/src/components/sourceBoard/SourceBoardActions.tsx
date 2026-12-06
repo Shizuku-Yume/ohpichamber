@@ -14,9 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioG
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { usePendingComposerReferences, type ComposerReferenceHandoff } from '@/components/chat/composer/pendingComposerReferences';
 import type { ReferencePickerItem, ReferencePickerSelection } from '@/components/references/referencePickerItems';
-import { readTrackerItemDetail } from '@/components/references/referenceSources';
 import { rememberReviewWriteAccess } from '@/components/review/useChangeRequestReview';
-import { readTrackerDescriptor } from '@/lib/trackers/registry';
 import { resolveComposerReferences } from '@/components/references/resolveComposerReferences';
 import { readMergeMethod, rememberMergeMethod, type RememberedMergeMethod } from '@/components/views/git/mergeMethodPreference';
 import { getRuntimeKey } from '@/lib/runtime-switch';
@@ -65,7 +63,7 @@ const isStackable = (pull: RepositoryChangeRequestReference): boolean => (
 );
 
 const selectionOf = (item: ReferencePickerItem): ReferencePickerSelection => (
-    item.source === 'tracker' ? item : { source: 'repository', reference: item.reference, includeDiff: false }
+    { source: 'repository', reference: item.reference, includeDiff: false }
 );
 
 function useCapabilities(context: SourceControlReadContext | null): SourceControlCapabilities | null {
@@ -104,7 +102,6 @@ export const SourceBoardActions: React.FC<{
     context: SourceControlReadContext | null;
     onStartWorktree: (project: SourceBoardProject, selection: ReferencePickerSelection) => void;
     onChanged: () => void | Promise<void>;
-    startIn?: React.ReactNode;
     onLeave?: () => void;
     worktreeAvailable: boolean;
     stack?: PullRequestStack | null;
@@ -113,10 +110,10 @@ export const SourceBoardActions: React.FC<{
     submitRequirementsUnreadable?: boolean;
     mergeable?: boolean | null;
     branchWriteAccess?: boolean;
-}> = ({ item, project, context: readContext, onStartWorktree, onChanged, startIn, onLeave, worktreeAvailable, stack = null, onStartOnTop, submitRequirements, submitRequirementsUnreadable = false, mergeable = null, branchWriteAccess }) => {
+}> = ({ item, project, context: readContext, onStartWorktree, onChanged, onLeave, worktreeAvailable, stack = null, onStartOnTop, submitRequirements, submitRequirementsUnreadable = false, mergeable = null, branchWriteAccess }) => {
     const context = readContext?.linked ? null : readContext;
     const { t } = useI18n();
-    const { sourceControl, trackers } = useRuntimeAPIs();
+    const { sourceControl } = useRuntimeAPIs();
     const confirmation = useConfirmDialog();
     const { triggerFireworks } = useFireworksCelebration();
 
@@ -146,10 +143,6 @@ export const SourceBoardActions: React.FC<{
         void resolveComposerReferences([selectionOf(item)], {
             sourceControl,
             context,
-            readTrackerDetail: (provider, itemId) => (trackers
-                ? readTrackerItemDetail(trackers, provider, itemId)
-                : Promise.reject(new Error('Trackers are not available here'))),
-            trackerName: (provider) => readTrackerDescriptor(provider).name,
         }).then(({ references, failures }) => {
             if (references.length > 0) usePendingComposerReferences.getState().push(references, target);
             const failure = failures[0];
@@ -382,7 +375,6 @@ export const SourceBoardActions: React.FC<{
     return (
         <div className="flex min-h-8 flex-wrap items-center gap-2">
             <div className="me-auto flex min-w-0 flex-wrap items-center gap-2">
-                {startIn}
                 {maintenance}
             </div>
             {project || currentSessionId ? (

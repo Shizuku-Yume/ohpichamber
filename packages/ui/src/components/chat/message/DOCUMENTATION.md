@@ -110,7 +110,6 @@ cuts its translation short and makes the content jump.
 Touch has no hover, and several minimum-size buttons push footer metadata onto
 extra lines. Touch sheets reuse the pointer handlers; clipboard success uses a
 toast because the sheet closes before a button can show its copied state.
-Extension actions share one desktop menu to keep the hover row bounded.
 
 ### Why user expansion releases follow and not the sticky header
 

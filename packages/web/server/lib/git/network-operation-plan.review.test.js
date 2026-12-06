@@ -1,24 +1,42 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fingerprintRemoteUrl } from '../source-control/url-redaction.js';
 import { createProviderDescriptors } from '../source-control/provider-descriptors.js';
-import { giteaDescriptor } from '../gitea/descriptor.js';
+import { githubDescriptor } from '../github/descriptor.js';
 import { createNetworkOperationPlanner, isChangeReviewRemote } from './network-operation-plan.js';
 
 /**
  * A change host (createVia: 'push') takes a new change as a push to
  * `refs/for/<branch>` and serves revisions at `refs/changes/NN/N/P`. The
  * planner opens both only on the primary remote of a ready association with
- * such a host, and writes the review refspec itself.
+ * such a host, and writes the review refspec itself. No built-in provider
+ * creates by push, so the fixtures are extension-style descriptors.
  */
 const SHA = 'a'.repeat(40);
 const ENDPOINT = 'https://review.example.com/project';
+const apiHost = Object.freeze({
+  ...githubDescriptor,
+  id: 'apiforge',
+  label: 'Forge',
+  instance: {
+    form: 'origin',
+    defaultInstances: [],
+    normalize: (instance) => instance,
+    origin: (instance) => new URL(instance),
+  },
+});
 const changeHost = Object.freeze({
-  ...giteaDescriptor,
+  ...apiHost,
   id: 'review',
   label: 'Review',
-  capabilities: { ...giteaDescriptor.capabilities, merge: { methods: ['submit'] }, createVia: 'push', reviewModel: 'votes', revisions: true },
+  capabilities: {
+    ...apiHost.capabilities, merge: { methods: ['submit'] }, createVia: 'push', reviewModel: 'votes', revisions: true,
+  },
+  presentation: {
+    ...apiHost.presentation,
+    instances: { ...apiHost.presentation.instances, allowLoopbackHttp: true },
+  },
 });
-const providers = createProviderDescriptors([giteaDescriptor, changeHost]);
+const providers = createProviderDescriptors([apiHost, changeHost]);
 const authority = {
   endpoint: ENDPOINT,
   endpointFingerprint: fingerprintRemoteUrl(ENDPOINT),
@@ -72,7 +90,7 @@ describe('review refs on a change host', () => {
 
   it.each([
     ['a remote that is no change host\'s primary remote', { ...authority, primaryOf: undefined }],
-    ['the primary remote of a host that creates by API', { ...authority, primaryOf: ['gitea'] }],
+    ['the primary remote of a host that creates by API', { ...authority, primaryOf: ['apiforge'] }],
     ['a provider this build does not know', { ...authority, primaryOf: ['sourcehut'] }],
   ])('refuses review refs on %s', async (_name, current) => {
     const planner = makePlanner({ validateGitTransportContext: vi.fn(async () => current) });
@@ -151,8 +169,8 @@ describe('review refs on a change host', () => {
 
   it('decides the gate from the association and the provider\'s descriptor alone', () => {
     expect(isChangeReviewRemote({ primaryOf: ['review'] }, providers)).toBe(true);
-    expect(isChangeReviewRemote({ primaryOf: ['gitea', 'review'] }, providers)).toBe(true);
-    expect(isChangeReviewRemote({ primaryOf: ['gitea'] }, providers)).toBe(false);
+    expect(isChangeReviewRemote({ primaryOf: ['apiforge', 'review'] }, providers)).toBe(true);
+    expect(isChangeReviewRemote({ primaryOf: ['apiforge'] }, providers)).toBe(false);
     expect(isChangeReviewRemote({}, providers)).toBe(false);
   });
 

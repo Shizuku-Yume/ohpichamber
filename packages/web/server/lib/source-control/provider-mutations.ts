@@ -7,7 +7,7 @@ import { mutationReceipt } from './mutation-executor.js';
 import { classifyMutationError } from './mutation-classification.js';
 import { isProviderUserId } from './provider-id.js';
 import { assertMutationContextObject } from './binding-input.js';
-import type { SourceControlJson } from 'ohpichamber-sdk';
+import type { SourceControlJson } from './wire-types.js';
 import type { Response } from '../shared/http-contracts.js';
 import type { AccountIdentity, ProviderMutationContext } from './provider-contract.js';
 import type { createMutationExecutor } from './mutation-executor.js';
@@ -85,7 +85,7 @@ export const executeProviderMutation = async (
   const session = await sessionFor(impl, context.instance, context.accountId);
   if (session.accountId !== context.accountId
     || !isSafeInteger(session.credentialRevision) || session.credentialRevision < 1
-    || !isProviderUserId(id, context.instance, session.providerUserId)) {
+    || !isProviderUserId(context.instance, session.providerUserId)) {
     throw Object.assign(new Error(`${label} account is unavailable`), {
       code: 'SOURCE_CONTROL_ACCOUNT_UNAVAILABLE', status: 401,
     });

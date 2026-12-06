@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { isRightToLeft } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 const MIN_COLUMN_PX = 40;
@@ -11,7 +10,7 @@ export const ColumnResizeHandle: React.FC<{
   onResizeEnd: (width: number) => void;
   onReset: () => void;
 }> = ({ label, onResize, onResizeEnd, onReset }) => {
-  const drag = React.useRef<{ startX: number; startWidth: number; sign: number; width: number } | null>(null);
+  const drag = React.useRef<{ startX: number; startWidth: number; width: number } | null>(null);
 
   const onPointerDown = (event: React.PointerEvent<HTMLSpanElement>) => {
     const cell = event.currentTarget.closest('th, td');
@@ -20,13 +19,13 @@ export const ColumnResizeHandle: React.FC<{
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     const startWidth = cell.getBoundingClientRect().width;
-    drag.current = { startX: event.clientX, startWidth, width: startWidth, sign: isRightToLeft(cell) ? -1 : 1 };
+    drag.current = { startX: event.clientX, startWidth, width: startWidth };
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLSpanElement>) => {
     const state = drag.current;
     if (!state) return;
-    state.width = Math.max(MIN_COLUMN_PX, Math.round(state.startWidth + (event.clientX - state.startX) * state.sign));
+    state.width = Math.max(MIN_COLUMN_PX, Math.round(state.startWidth + (event.clientX - state.startX)));
     onResize(state.width);
   };
 

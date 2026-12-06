@@ -25,7 +25,6 @@ type SessionRecordFacts = {
   openGoal: boolean;
   hasChange: boolean;
   hasIssue: boolean;
-  hasTrackerItem: boolean;
 };
 
 const recordFactsCache = new WeakMap<Session, SessionRecordFacts>();
@@ -42,8 +41,7 @@ const recordFacts = (session: Session): SessionRecordFacts => {
     pin: getSessionPinList(session),
     openGoal: goal !== null && goal.status !== 'complete',
     hasChange: links.some(isLinkedChange),
-    hasIssue: links.some((link) => !isLinkedChange(link) && link.kind !== 'tracker'),
-    hasTrackerItem: links.some((link) => link.kind === 'tracker'),
+    hasIssue: links.some((link) => !isLinkedChange(link)),
   };
   recordFactsCache.set(session, facts);
   return facts;
@@ -117,7 +115,6 @@ export const buildSidebarWorkFacts = (ref: SidebarWorkRef, context: FactsContext
     looksDone: topFacts.some((facts) => facts.looksDone),
     hasPr: worktree?.kind === 'pr' || topFacts.some((facts) => facts.hasChange),
     hasIssue: topFacts.some((facts) => facts.hasIssue),
-    hasTrackerItem: topFacts.some((facts) => facts.hasTrackerItem),
     hasPlan: all.some((session) => context.planSessionIds.has(session.sessionId)),
     hasGoal: topFacts.some((facts) => facts.openGoal),
     lastActivityAt: all.reduce((latest, session) => Math.max(latest, session.updatedAt), 0),

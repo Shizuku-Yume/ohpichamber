@@ -47,11 +47,7 @@ import { GLOBAL_SESSIONS_FULL_REFRESH_INTERVAL_MS } from '@/hooks/useGlobalSessi
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { resolveSidebarGrouping, useSessionDisplayStore, type ProjectSortOrder } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
-import { useGuestPages } from '@/hooks/useGuestSurfaces';
 import { useHasNativeSessionBanners } from '@/hooks/useHasNativeSessionBanners';
-import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
-import { getRuntimeUrlResolver } from '@/lib/runtime-url';
 import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
@@ -439,7 +435,6 @@ export const MobileSessionsSheet: React.FC<MobileSessionsSheetProps> = ({ open, 
       </span>
     </DropdownMenuItem>
   );
-  const guestPages = useGuestPages();
   const moreMenu = footer && !editingOrder ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -460,18 +455,6 @@ export const MobileSessionsSheet: React.FC<MobileSessionsSheetProps> = ({ open, 
         {pageItem('calendar-schedule', t('sessions.sidebar.header.actions.scheduledTasks'), footer.onOpenScheduled)}
         {pageItem('archive', t('sessions.sidebar.nav.archive'), footer.onOpenArchive)}
         {pageItem('bar-chart', t('usageStats.openAction'), footer.onOpenUsage)}
-        {guestPages.map((guest) => (
-          <DropdownMenuItem key={guest.id} onClick={() => useUIStore.getState().setOpenGuestPage(guest.id)} className={MOBILE_MENU_ITEM_CLASS}>
-            <span className="flex min-w-0 items-center gap-2">
-              <GuestIcon
-                icon={resolveGuestIconName(guest.icon)}
-                iconSrc={guestPackageIconSrc(guest.id, guest.icon, getRuntimeUrlResolver().authenticatedAsset)}
-                className="size-4 shrink-0"
-              />
-              <span className="truncate">{guest.pageTitle ?? guest.name}</span>
-            </span>
-          </DropdownMenuItem>
-        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   ) : null;
@@ -501,14 +484,14 @@ export const MobileSessionsSheet: React.FC<MobileSessionsSheetProps> = ({ open, 
             mobile
             placeholder={t('mobile.sessions.search.placeholder')}
             clearLabel={t('mobile.sessions.clearSearchAria')}
-              trailing={searchText !== '' ? <>
-                <SearchStatusMark status={searchStatus} scope={searchScope} />
-                <SearchInMenu mobile scope={searchScope} onChange={setSearchScope} />
-              </> : undefined}
-            />
-            {searchText !== '' && searchFailure ? <p role="status" className="px-2.5 pt-1 typography-micro text-muted-foreground">{searchFailure}</p> : null}
-          </div>
-        ) : null}
+            trailing={searchText !== '' ? <>
+              <SearchStatusMark status={searchStatus} scope={searchScope} />
+              <SearchInMenu mobile scope={searchScope} onChange={setSearchScope} />
+            </> : undefined}
+          />
+          {searchText !== '' && searchFailure ? <p role="status" className="px-2.5 pt-1 typography-micro text-muted-foreground">{searchFailure}</p> : null}
+        </div>
+      ) : null}
       {empty ? (
         <div className="min-h-0 flex-1">
           <MobileSessionsEmpty
@@ -713,7 +696,6 @@ const MobileSessionsDrawerContainer: React.FC<{
   ariaLabel: string;
   children: React.ReactNode;
 }> = ({ open, onClose, onSwipeClose, ariaLabel, children }) => {
-  const { direction } = useI18n();
   const rootRef = React.useRef<HTMLElement | null>(null);
   const drawerRef = React.useRef<HTMLElement>(null);
   useMobileDrawerFocus(drawerRef, open);
@@ -731,7 +713,7 @@ const MobileSessionsDrawerContainer: React.FC<{
   const closeFromEdge = () => (onSwipeCloseRef.current ?? onCloseRef.current)();
   useEdgeSwipe(drawerRef, {
     enabled: open,
-    ...(direction === 'rtl' ? { onLeftEdgeSwipe: closeFromEdge } : { onRightEdgeSwipe: closeFromEdge }),
+    onRightEdgeSwipe: closeFromEdge,
   });
 
   if (typeof document !== 'undefined' && !rootRef.current) {
@@ -782,7 +764,7 @@ const MobileSessionsDrawerContainer: React.FC<{
       className="oc-keyboard-inset-surface oc-side-safe-area fixed inset-0 z-50 flex flex-col bg-background text-foreground"
       style={{
         paddingTop: 'var(--oc-safe-area-top, 0px)',
-        transform: entered ? 'none' : direction === 'rtl' ? 'translateX(100%)' : 'translateX(-100%)',
+        transform: entered ? 'none' : 'translateX(-100%)',
         transition: `transform ${DRAWER_ENTER_DURATION_MS}ms ${DRAWER_EASING}`,
         visibility: visible ? 'visible' : 'hidden',
         pointerEvents: open ? 'auto' : 'none',

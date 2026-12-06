@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
-import { QuotaProviderLogo } from './QuotaProviderLogo';
+import { ProviderLogo } from '@/components/ui/ProviderLogo';
 import { preloadProviderLogos } from '@/hooks/useProviderLogo';
-import { formatQuotaResetLabel, formatQuotaWindowValueLabel, isExtensionQuotaProviderId } from '@/lib/quota';
+import { formatQuotaResetLabel, formatQuotaWindowValueLabel } from '@/lib/quota';
 import { compactQuotaValueLabel, formatQuotaResetShort } from '@/lib/quota/utils';
 import { useQuotaAutoRefresh, useQuotaStore } from '@/stores/useQuotaStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -59,8 +59,7 @@ export const WorkStatusUsageSection: React.FC<{ visible?: boolean }> = ({ visibl
 
   React.useEffect(() => {
     if (groups.length === 0) return;
-    // An extension's icon comes from its package, not the logo set.
-    preloadProviderLogos(groups.map((group) => group.providerId).filter((id) => !isExtensionQuotaProviderId(id)));
+    preloadProviderLogos(groups.map((group) => group.providerId));
   }, [groups]);
 
   useReportWorkStatusPresence('usage', groups.length > 0 || quotaPhase === 'unknown' || quotaPhase === 'error');
@@ -136,7 +135,7 @@ export const WorkStatusUsageSection: React.FC<{ visible?: boolean }> = ({ visibl
       {groups.map((group) => (
         <React.Fragment key={group.providerId}>
           <WorkStatusRow
-            leading={<QuotaProviderLogo providerId={group.providerId} className="size-3.5 shrink-0" />}
+            leading={<ProviderLogo providerId={group.providerId} className="size-3.5 shrink-0" />}
             // A row value never shrinks, so a long status such as an error with
             // its fix sits in the label instead, at the end of the row. The status
             // keeps its width and the name gives way, down to a stub; past that

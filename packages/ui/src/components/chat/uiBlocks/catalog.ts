@@ -199,49 +199,6 @@ const evaluationLibrary = createLibrary({ components: [] });
 
 const parser = createParser(uiBlockLibrary.toJSONSchema(), 'Stack');
 
-export type ExtensionBlock = {
-  guestId: string;
-  name: string;
-  description: string;
-  args: string[];
-  entry: string;
-  height?: number;
-  answers?: boolean;
-};
-
-export type ExtensionBlocks = ReadonlyMap<string, ExtensionBlock>;
-export const NO_EXTENSION_BLOCKS: ExtensionBlocks = new Map();
-
-export const collectExtensionBlocks = (blocks: readonly ExtensionBlock[]): ExtensionBlocks => {
-  const collected = new Map<string, ExtensionBlock>();
-  for (const block of blocks) {
-    if (block.name in blockProps || collected.has(block.name)) {
-      console.warn(`[ui-blocks] ${block.guestId}: the block "${block.name}" is already taken and was left out`);
-      continue;
-    }
-    collected.set(block.name, block);
-  }
-  return collected.size > 0 ? collected : NO_EXTENSION_BLOCKS;
-};
-
-const extensionBlockProps = (block: ExtensionBlock) => z.object(Object.fromEntries(block.args.map((arg) => [arg, z.string().optional()])));
-
-let extendedParser: { blocks: ExtensionBlocks; parser: typeof parser } | null = null;
-
-const parserFor = (blocks: ExtensionBlocks): typeof parser => {
-  if (blocks.size === 0) return parser;
-  if (extendedParser?.blocks !== blocks) {
-    const extra = [...blocks.values()].map((block) => defineComponent({
-      name: block.name,
-      description: block.description,
-      props: extensionBlockProps(block),
-      component: null,
-    }));
-    extendedParser = { blocks, parser: createParser(createLibrary({ components: [...components, ...extra], root: 'Stack' }).toJSONSchema(), 'Stack') };
-  }
-  return extendedParser.parser;
-};
-
 export type UiBlockParse =
   | { kind: 'empty' }
   | { kind: 'ready'; root: BlockValue; dropped: string[] }
@@ -254,12 +211,12 @@ const canDropParts = (source: string, kept: BlockValue): boolean => (
   !asksSomething.test(source) && (childSlots.safeParse(blockNode.safeParse(kept).data?.props).data?.children?.length ?? 0) > 0
 );
 
-export function parseUiBlock(source: string, complete: boolean, salvage = false, extensions: ExtensionBlocks = NO_EXTENSION_BLOCKS): UiBlockParse {
-  const parsed = parseProgram(source, complete, salvage, extensions);
+export function parseUiBlock(source: string, complete: boolean, salvage = false): UiBlockParse {
+  const parsed = parseProgram(source, complete, salvage);
   const errors = parseProblems(parsed);
   const escaped = complete && errors.length ? escapeStrayQuotes(source) : null;
   if (escaped === null) return parsed;
-  const remaining = parseProblems(parseProgram(escaped, complete, salvage, extensions));
+  const remaining = parseProblems(parseProgram(escaped, complete, salvage));
   if (remaining.includes(INCOMPLETE_ERROR)) return parsed;
   const unmatched = [...remaining];
   const unchanged = errors.every((error) => {
@@ -279,8 +236,8 @@ const parseProblems = (parsed: UiBlockParse): string[] => {
 
 const INCOMPLETE_ERROR = 'The block ends in the middle of a statement';
 
-function parseProgram(source: string, complete: boolean, salvage: boolean, extensions: ExtensionBlocks): UiBlockParse {
-  const result = parserFor(extensions).parse(source);
+function parseProgram(source: string, complete: boolean, salvage: boolean): UiBlockParse {
+  const result = parser.parse(source);
   const errors = result.meta.errors
     .filter((error: { component?: string; path?: string; code?: string; message: string }) => !(error.component === 'Details' && error.path === '/children' && error.code === 'missing-required'))
     .map((error: { component?: string; path?: string; code?: string; message: string }) => [error.component, error.path].filter(Boolean).join(' ') + `: ${error.message}`);
@@ -316,7 +273,7 @@ function parseProgram(source: string, complete: boolean, salvage: boolean, exten
   }
   const tree = toBlockValue(root);
   const treeErrors: string[] = [];
-  const kept = soundNode(tree, treeErrors, extensions);
+  const kept = soundNode(tree, treeErrors);
   const problems = namedError ? errors : [...errors, ...treeErrors];
   if (!problems.length) return { kind: 'ready', root: tree, dropped: [] };
   // external: https://github.com/thesysdev/openui/tree/main/packages/lang-core Expressions over broken names can evaluate to invented values, so expression blocks cannot be salvaged.
@@ -367,14 +324,8 @@ function toBlockValue(root: ElementNode): BlockValue {
 const childSlots = z.object({ children: nodes.optional(), tabs: nodes.optional(), series: nodes.optional() });
 const chart = z.object({ labels: z.array(z.string()), series: nodes });
 
-function soundNode(value: BlockValue, errors: string[], extensions: ExtensionBlocks): BlockValue | null {
+function soundNode(value: BlockValue, errors: string[]): BlockValue | null {
   const node = blockNode.safeParse(value);
-  const extension = node.data ? extensions.get(node.data.typeName) : undefined;
-  if (extension) {
-    if (node.data?.partial) errors.push(`${extension.name} is incomplete`);
-    if (!extensionBlockProps(extension).safeParse(node.data?.props).success) errors.push(`${extension.name} has arguments that do not match its signature`);
-    return node.data?.partial ? null : value;
-  }
   const name = blockName.safeParse(node.data?.typeName);
   if (!node.success || !name.success) {
     errors.push('A component in the block is not one of the catalog');
@@ -400,7 +351,7 @@ function soundNode(value: BlockValue, errors: string[], extensions: ExtensionBlo
   const broken = errors.length > errorsBefore;
   const props = { ...node.data.props };
   for (const [slot, children] of Object.entries(slots.data)) {
-    props[slot] = (children ?? []).flatMap((child) => soundNode(child, errors, extensions) ?? []);
+    props[slot] = (children ?? []).flatMap((child) => soundNode(child, errors) ?? []);
   }
   return broken ? null : { ...node.data, props };
 }
@@ -468,14 +419,6 @@ export function blockQuestions(root: BlockValue): string[] {
     questions.push(field.label !== field.name ? field.label : cardTitle.trim() || field.name);
   });
   return questions;
-}
-
-export function answeringFrame(root: BlockValue, extensions: ExtensionBlocks): string | null {
-  let found: string | null = null;
-  eachNode(root, (node) => {
-    if (!found && extensions.get(node.typeName)?.answers) found = node.typeName;
-  });
-  return found;
 }
 
 export type BlockPath = string;

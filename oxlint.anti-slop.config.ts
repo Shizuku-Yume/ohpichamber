@@ -22,8 +22,6 @@ export default defineConfig({
     ".opencode/**",
     ".ohpichamber/**",
     ".tmp/**",
-    // Bundles built from the TypeScript sources beside them; the sources are linted.
-    "packages/sdk/examples/**/*.js",
     "patches/**",
     "bun-patches/**",
   ],

@@ -15,7 +15,6 @@ const entries = [
   ['packages/web/server/lib/git/repository-credential-helper.js', 'packages/web/server/lib/git/repository-credential-helper-runtime.ts', [], 0],
   ['packages/web/server/lib/git/ssh-wrapper.js', 'packages/web/server/lib/git/ssh-wrapper-runtime.ts', [], 1],
   ['packages/web/server/lib/dictation/local/worker-process.js', 'packages/web/server/lib/dictation/local/worker-runtime.ts'],
-  ['scripts/build-builtin-extensions.mjs', 'packages/web/server/lib/guests/builtins.ts'],
   ['packages/web/scripts/dev-server-watch.mjs', 'packages/web/server/lib/injected-env.ts'],
 ];
 const preloadedEntries = [
@@ -25,7 +24,6 @@ const preloadedEntries = [
   'packages/web/server/lib/quota/providers/index.ts',
   'packages/web/server/lib/settings/settings-runtime.ts',
   'packages/web/server/lib/dictation/local/model-downloader.ts',
-  'packages/web/server/lib/guests/service-registry.ts',
   'packages/web/server/lib/shared/run-command.ts',
 ];
 const fixtures = [

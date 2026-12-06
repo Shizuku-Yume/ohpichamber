@@ -20,9 +20,8 @@ Object.assign(globalThis, {
 const { JsonTreeView } = await import('./JsonTreeView');
 const i18n: I18nContextValue = {
   locale: 'en',
-  direction: 'ltr',
   locales: ['en'],
-  setLocale: () => {},
+  setLocale: () => { },
   label: (locale) => locale,
   t: (key) => dict[key],
 };

@@ -14,7 +14,7 @@ const context: SourceControlRepositoryContext = {
   repositoryId: 'repo_one',
   configRevision: 'config_one',
   bare: false,
-  remotes: [remote('upstream', 'https://gitlab.com/team/repo.git'), remote('origin', 'git@github.com:team/repo.git')],
+  remotes: [remote('upstream', 'https://ghe.example.com/team/repo.git'), remote('origin', 'git@github.com:team/repo.git')],
 };
 
 const cleanups: Array<() => void> = [];
@@ -158,7 +158,7 @@ describe('useExistingRepositorySummary', () => {
 
   test('keeps a single remote as the anchor and survives an unreadable author', async () => {
     const probe = await mount({
-      repositoryContext: async () => ({ ...context, remotes: [remote('mirror', 'https://gitlab.com/team/repo.git')] }),
+      repositoryContext: async () => ({ ...context, remotes: [remote('mirror', 'https://ghe.example.com/team/repo.git')] }),
       getCurrentGitIdentity: async () => { throw new Error('Failed to read identity'); },
       hasLocalIdentity: async () => false,
     });

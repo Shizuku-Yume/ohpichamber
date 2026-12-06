@@ -14,8 +14,6 @@ import { createWebSettingsAPI } from './settings';
 import { createWebPermissionsAPI } from './permissions';
 import { createWebNotificationsAPI } from './notifications';
 import { createWebPushAPI } from './push';
-import { createWebLinearAPI } from './linear';
-import { createWebTrackerAPI } from './trackers';
 import { createWebClientAuthAPI } from './clientAuth';
 import { createWebSourceControlAPI } from './source-control';
 
@@ -40,19 +38,17 @@ export const createWebAPIs = (options: WebAPIsOptions = {}): RuntimeAPIs => {
   const activeUrls = createActiveRuntimeUrlResolver();
 
   return {
-  clipboard: createDesktopClipboardAPI(),
-  themeFiles: createDesktopThemeFileAPI(),
-  runtime: { platform: 'web', isDesktop: false, label: 'web' },
-  terminal: createWebTerminalAPI(),
-  git: createWebGitAPI(),
-  files: createWebFilesAPI({ urls: activeUrls, getDirectory: () => useDirectoryStore.getState().currentDirectory }),
-  settings: createWebSettingsAPI(),
-  permissions: createWebPermissionsAPI(),
-  notifications: createWebNotificationsAPI(),
-  sourceControl: createWebSourceControlAPI(),
-  linear: createWebLinearAPI(),
-  trackers: createWebTrackerAPI(),
-  push: createWebPushAPI(),
-  clientAuth: createWebClientAuthAPI(),
+    clipboard: createDesktopClipboardAPI(),
+    themeFiles: createDesktopThemeFileAPI(),
+    runtime: { platform: 'web', isDesktop: false, label: 'web' },
+    terminal: createWebTerminalAPI(),
+    git: createWebGitAPI(),
+    files: createWebFilesAPI({ urls: activeUrls, getDirectory: () => useDirectoryStore.getState().currentDirectory }),
+    settings: createWebSettingsAPI(),
+    permissions: createWebPermissionsAPI(),
+    notifications: createWebNotificationsAPI(),
+    sourceControl: createWebSourceControlAPI(),
+    push: createWebPushAPI(),
+    clientAuth: createWebClientAuthAPI(),
   };
 };

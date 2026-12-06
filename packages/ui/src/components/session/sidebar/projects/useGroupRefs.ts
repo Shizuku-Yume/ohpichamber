@@ -3,9 +3,9 @@ import { useI18n } from '@/lib/i18n';
 import { getLinkedSidebarIssues, type LinkedSidebarIssue } from '@/lib/linkedIssues';
 import { formatChangeRequestReference } from '@/lib/source-control/providers/terminology';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { repositoryThread, workItem } from '@/lib/trackedItems/fromLinks';
+import { repositoryThread } from '@/lib/trackedItems/fromLinks';
 import { useFreshestSourceControlVisualSummaryForBranch } from '@/stores/useGitHubPrStatusStore';
-import { useTrackedIssueStates, useTrackedWorkItemStates } from '@/stores/useTrackedItemsStore';
+import { useTrackedIssueStates } from '@/stores/useTrackedItemsStore';
 import type { Session } from '@ohpichamber/agent-contract';
 import { getPrStatusLabel } from '../prStatusLabel';
 import { buildSessionIssueItems } from '../sessions/sessionPrSummaries';
@@ -44,18 +44,13 @@ export const useGroupRefs = (group: SessionGroup, sessions: readonly Session[], 
     [issues],
   );
   const issueStates = useTrackedIssueStates(repositoryIssueItems);
-  const trackerItems = React.useMemo(
-    () => issues.flatMap((issue) => (issue.source === 'tracker' ? [workItem(issue.provider, issue.identifier)] : [])),
-    [issues],
-  );
-  const trackerStates = useTrackedWorkItemStates(trackerItems);
   const issueItems = React.useMemo(
-    () => buildSessionIssueItems(issues, issueStates, trackerStates).map((item) => ({
+    () => buildSessionIssueItems(issues, issueStates).map((item) => ({
       ...item,
       status: item.statusKey ? t(item.statusKey) : item.statusText,
       text: item.statusKey ? `${item.label} · ${t(item.statusKey)}` : item.statusText ? `${item.label} · ${item.statusText}` : item.label,
     })),
-    [issueStates, issues, t, trackerStates],
+    [issueStates, issues, t],
   );
   const prLinks: SidebarRefLink[] = prSummary && prStatusLabel ? [{
     key: `pr:${prSummary.number}`,

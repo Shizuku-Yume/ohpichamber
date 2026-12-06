@@ -19,13 +19,9 @@ import { useFilesViewTabsStore } from '@/stores/useFilesViewTabsStore';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
 import { cn } from '@/lib/utils';
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
-import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
+import { ContextMenuItem } from '@/components/ui/context-menu';
 import { toast } from '@/components/ui';
 import { copyTextToClipboard } from '@/lib/clipboard';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
-import { useGuestActions } from '@/hooks/useGuestSurfaces';
-import { guestActionsWhere, type GuestActionEntry } from '@/lib/guests/actions';
-import { runGuestAction } from '@/lib/guests/run-action';
 import { MobileRowMenu } from './mobileSidebar/MobileRowMenu';
 
 const LazyFilesEditor = React.lazy(() =>
@@ -182,12 +178,6 @@ const MobileFilesSurfaceForRoot: React.FC<MobileFilesSurfaceProps & { root: stri
     refreshDirectory: refreshUploadedDirectory,
   });
   const isUploading = uploadingDirectory !== null;
-  const guestActions = useGuestActions();
-  const fileActions = React.useMemo<MobileFileActions>(
-    () => ({ root, entries: guestActionsWhere(guestActions, 'file') }),
-    [guestActions, root],
-  );
-
   React.useEffect(() => {
     setSearchOutcome(null);
     if (route.type !== 'browser' || !normalizedQuery) return;
@@ -343,7 +333,6 @@ const MobileFilesSurfaceForRoot: React.FC<MobileFilesSurfaceProps & { root: stri
         {normalizedQuery ? (
           <MobileSearchResults
             outcome={ownSearch?.outcome ?? null}
-            actions={fileActions}
             onOpenFile={openFile}
             onRetry={() => setSearchAttempt((attempt) => attempt + 1)}
           />
@@ -362,7 +351,6 @@ const MobileFilesSurfaceForRoot: React.FC<MobileFilesSurfaceProps & { root: stri
                 path={entry.path}
                 directory={entry.isDirectory}
                 meta={entry.isDirectory ? undefined : formatFileSize(entry.size)}
-                actions={fileActions}
                 onClick={() => entry.isDirectory ? openDirectory(entry.path) : openFile(entry.path)}
               />
             ))}
@@ -373,16 +361,13 @@ const MobileFilesSurfaceForRoot: React.FC<MobileFilesSurfaceProps & { root: stri
   );
 };
 
-type MobileFileActions = { root: string; entries: GuestActionEntry[] };
-
 const MobileFileRow: React.FC<{
   name: string;
   path: string;
   directory: boolean;
   meta?: string;
-  actions: MobileFileActions;
   onClick: () => void;
-}> = ({ name, path, directory, meta, actions, onClick }) => {
+}> = ({ name, path, directory, meta, onClick }) => {
   const { t } = useI18n();
   const row = (
     <button
@@ -417,16 +402,6 @@ const MobileFileRow: React.FC<{
           <Icon name="link" className="me-1 size-4" />
           {t('sidebarFilesTree.menu.copyPath')}
         </ContextMenuItem>
-        {actions.entries.length > 0 ? <ContextMenuSeparator /> : null}
-        {actions.entries.map((entry) => (
-          <ContextMenuItem
-            key={`${entry.guest.id}:${entry.action.id}`}
-            onClick={() => { void runGuestAction(entry, { kind: 'file', action: entry.action.id, directory: actions.root || null, path, isDirectory: directory }, t); }}
-          >
-            <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="me-1 size-4" />
-            {entry.action.label}
-          </ContextMenuItem>
-        ))}
       </>}
     >
       {row}
@@ -436,10 +411,9 @@ const MobileFileRow: React.FC<{
 
 const MobileSearchResults: React.FC<{
   outcome: MobileSearchOutcome | null;
-  actions: MobileFileActions;
   onOpenFile: (path: string) => void;
   onRetry: () => void;
-}> = ({ outcome, actions, onOpenFile, onRetry }) => {
+}> = ({ outcome, onOpenFile, onRetry }) => {
   const { t } = useI18n();
   const root = normalizePathImpl(useEffectiveDirectory() ?? null) ?? '';
   if (!outcome) return <MobileFilesState loading message={t('common.loading')} />;
@@ -460,7 +434,6 @@ const MobileSearchResults: React.FC<{
           path={result.path}
           directory={false}
           meta={getRelativePath(result.path, root)}
-          actions={actions}
           onClick={() => onOpenFile(result.path)}
         />
       ))}

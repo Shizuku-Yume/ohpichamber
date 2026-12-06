@@ -144,7 +144,7 @@ const FILES = {
     "await fs.promises.writeFile('packages/ui/src/async-output.ts', 'generated');",
     "await fs.promises.readFile('packages/ui/src/async-output.ts', 'utf8');",
   ],
-  'packages/sdk/scripts/contracts.test.ts': [
+  'packages/web/server/lib/contracts.test.mjs': [
     "import { readFile } from 'node:fs/promises';",
     "const examples = new URL('../examples/', import.meta.url);",
     "await readFile(new URL('plugin/package.json', examples), 'utf8');",
@@ -332,7 +332,7 @@ test('temporary, written, external and unknown paths do not imply a product sour
 });
 
 test('non-code contracts, dynamic example execution and type stripping stay allowed, but inspecting published code structure is flagged', () => {
-  assert.deepEqual(linesOf('packages/sdk/scripts/contracts.test.ts', 'no-source-text-in-tests'), [7]);
+  assert.deepEqual(linesOf('packages/web/server/lib/contracts.test.mjs', 'no-source-text-in-tests'), [7]);
 });
 
 test('script tests also flag product reads through fs.promises', () => {

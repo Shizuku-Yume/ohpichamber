@@ -1,14 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createTrackedItemsPersistence } from './persistence.js';
 
-const item = { provider: 'linear', kind: 'work-item', identifier: 'OPE-1' };
+const item = { provider: 'github', kind: 'pull', owner: 'acme', repo: 'app', number: 1 };
+const parsedItem = { ...item, instance: undefined };
 
 const persistenceWith = (contents) => createTrackedItemsPersistence({
   dataDir: '/data',
   fs: {
     readFile: vi.fn(async () => contents),
-    writeFile: vi.fn(async () => {}),
-    rename: vi.fn(async () => {}),
+    writeFile: vi.fn(async () => { }),
+    rename: vi.fn(async () => { }),
   },
 });
 
@@ -23,14 +24,16 @@ describe('tracked item persistence', () => {
         { item: null, state, fetchedAt: 124 },
         { item, state, fetchedAt: '125' },
         { item: { provider: 'missing', kind: 'pull' }, state, fetchedAt: 126 },
+        // A work item persisted by an earlier build parses to nothing and is dropped.
+        { item: { provider: 'linear', kind: 'work-item', identifier: 'OPE-1' }, state, fetchedAt: 126 },
         { item, state: [], fetchedAt: 127 },
         { item, fetchedAt: 128 },
       ],
     }));
     await expect(persistence.load()).resolves.toEqual([
-      { item, state, fetchedAt: 123 },
-      { item, state: null, fetchedAt: 127 },
-      { item, state: null, fetchedAt: 128 },
+      { item: parsedItem, state, fetchedAt: 123 },
+      { item: parsedItem, state: null, fetchedAt: 127 },
+      { item: parsedItem, state: null, fetchedAt: 128 },
     ]);
   });
 
@@ -52,9 +55,9 @@ describe('tracked item persistence', () => {
   });
 
   it('writes the unchanged envelope through a sibling temporary file', async () => {
-    const fs = { writeFile: vi.fn(async () => {}), rename: vi.fn(async () => {}) };
+    const fs = { writeFile: vi.fn(async () => { }), rename: vi.fn(async () => { }) };
     const persistence = createTrackedItemsPersistence({ dataDir: '/data', fs });
-    const items = [{ key: 'linear|OPE-1', item, state: { future: true }, fetchedAt: 123 }];
+    const items = [{ key: 'github|github.com|pull|acme/app#1', item, state: { future: true }, fetchedAt: 123 }];
     await persistence.save(items);
     const temporary = `/data/tracked-items.json.${process.pid}.tmp`;
     expect(fs.writeFile).toHaveBeenCalledWith(temporary, JSON.stringify({ version: 1, items }), 'utf8');

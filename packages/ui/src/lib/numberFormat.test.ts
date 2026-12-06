@@ -22,7 +22,8 @@ describe('formatCompactNumber', () => {
   });
 
   test('follows the active intl locale', () => {
-    useI18nStore.setState({ locale: 'de' });
-    expect(formatCompactNumber(1500)).toBe('1500');
+    useI18nStore.setState({ locale: 'zh-CN' });
+    expect(formatCompactNumber(12_345)).toBe(new Intl.NumberFormat('zh-CN', { notation: 'compact', compactDisplay: 'short', maximumFractionDigits: 1 }).format(12_345));
+    expect(formatCompactNumber(12_345)).not.toBe('12.3K');
   });
 });

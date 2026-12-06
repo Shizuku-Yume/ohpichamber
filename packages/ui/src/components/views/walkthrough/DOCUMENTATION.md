@@ -121,7 +121,7 @@ and avoids the step jump's header hold.
 The independently resizable panel can become narrower after a width is saved.
 The contents column leaves at least half the panel for code and disappears
 below the panel threshold; a step menu then preserves position and access to
-the full reading path. Its leading-edge resize direction follows RTL layout.
+the full reading path.
 
 ### Why the toolbar measures its own row and not the window
 

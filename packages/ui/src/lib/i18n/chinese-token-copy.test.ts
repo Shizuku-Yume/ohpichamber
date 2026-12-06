@@ -1,13 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
 import { chatWorkbenchI18n } from './messages/chat-workbench.i18n';
-import { extensionsSettingsI18n } from './messages/extensions.settings.i18n';
 import { ompSettingsI18n } from './messages/omp-settings.i18n';
 import { usageStatsI18n } from './messages/usage-stats.i18n';
 import { dict as zhCnDict } from './messages/zh-CN';
 import { settingsDict as zhCnSettingsDict } from './messages/zh-CN.settings';
-import { dict as zhTwDict } from './messages/zh-TW';
-import { settingsDict as zhTwSettingsDict } from './messages/zh-TW.settings';
 
 /**
  * Narrow explicit allowlist of keys whose zh-CN strings legitimately refer to
@@ -46,27 +43,6 @@ const CREDENTIAL_ALLOWLIST: Record<string, true> = {
   'settings.sourceControl.token.label': true,
   'settings.sourceControl.token.info': true,
   'settings.sourceControl.accountSource.pat': true,
-  'settings.gitlab.status.tokenRejected': true,
-  'settings.gitlab.token.label': true,
-  'settings.gitlab.token.info': true,
-  'settings.integrations.guests.info': true,
-  'settings.integrations.guests.field.token': true,
-  'settings.integrations.guests.field.token.info': true,
-  'settings.integrations.guests.toast.tokenRequired': true,
-  'settings.integrations.guests.toast.tokenInvalid': true,
-  'settings.extensions.capability.service.providesSourceControl': true,
-  'settings.extensions.capability.service.providesNotifications': true,
-  'settings.extensions.capability.service.providesTracker.tokens': true,
-  'settings.integrations.tracker.field.token': true,
-  'settings.integrations.tracker.field.token.info': true,
-  'settings.integrations.tracker.field.token.scopes': true,
-  'settings.integrations.tracker.method.token': true,
-  'settings.integrations.tracker.toast.tokenRequired': true,
-  'settings.integrations.tracker.toast.tokenRefused': true,
-  'settings.integrations.channels.invalid.hint': true,
-  'settings.integrations.channels.field.token.info': true,
-  'settings.integrations.channels.field.token.scopes': true,
-  'settings.integrations.channels.toast.tokenRefused': true,
   'integrationsCatalog.status.token': true,
   'integrationsCatalog.action.token.install': true,
   'integrationsCatalog.token.label': true,
@@ -87,7 +63,6 @@ function isCredentialKey(key: string): boolean {
     key.startsWith('settings.ohpichamber.tunnel.') ||
     key.startsWith('settings.remoteInstances.') ||
     key.startsWith('settings.sourceControl.') ||
-    key.startsWith('settings.gitlab.') ||
     key.startsWith('mobile.connect.') ||
     key.startsWith('settings.providers.page.quotaCredentials.')
   );
@@ -133,43 +108,26 @@ describe('Chinese copy writes LLM tokens as "Token"', () => {
     expect(violations).toEqual([]);
   });
 
-  test('zh-TW dictionary contains no 词元, 詞元, 符元 or token-sense 令牌/權杖', () => {
-    const violations = findViolations(zhTwDict, { checkZhTwTokens: true });
-    expect(violations).toEqual([]);
-  });
-
   test('zh-CN.settings dictionary contains no 词元 or token-sense 令牌', () => {
     const violations = findViolations(zhCnSettingsDict);
     expect(violations).toEqual([]);
   });
 
-  test('zh-TW.settings dictionary contains no 词元, 詞元, 符元 or token-sense 令牌/權杖', () => {
-    const violations = findViolations(zhTwSettingsDict, { checkZhTwTokens: true });
-    expect(violations).toEqual([]);
-  });
-
-  test('per-area i18n modules carry no 词元/詞元/符元 or token-sense 令牌/權杖 in zh-CN and zh-TW', () => {
+  test('per-area i18n modules carry no 词元/詞元/符元 or token-sense 令牌/權杖 in zh-CN', () => {
     const violations: string[] = [];
 
     const modules = [
       { name: 'chatWorkbenchI18n', module: chatWorkbenchI18n },
-      { name: 'extensionsSettingsI18n', module: extensionsSettingsI18n },
       { name: 'ompSettingsI18n', module: ompSettingsI18n },
       { name: 'usageStatsI18n', module: usageStatsI18n },
     ];
 
     for (const { name, module } of modules) {
       const zhCn = module['zh-CN'] as Record<string, unknown> | undefined;
-      const zhTw = module['zh-TW'] as Record<string, unknown> | undefined;
 
       if (zhCn) {
         for (const violation of findViolations(zhCn)) {
           violations.push(`${name}[zh-CN] ${violation}`);
-        }
-      }
-      if (zhTw) {
-        for (const violation of findViolations(zhTw, { checkZhTwTokens: true })) {
-          violations.push(`${name}[zh-TW] ${violation}`);
         }
       }
     }

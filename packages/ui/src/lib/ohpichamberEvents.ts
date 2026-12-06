@@ -15,11 +15,9 @@ import { z } from 'zod';
 import { parseAppearanceChangedEvent } from './appearanceEvents';
 import { trackedItemRecordsSchema } from './trackedItems/model';
 import { workflowRunSchema, type WorkflowRun } from './workflows/model';
-import { SessionMetadataStateSchema, type SessionMetadataState } from '@ohpichamber/agent-contract';
+import { projectSessionMetadataForRead, SessionMetadataStateSchema, StoredSessionMetadataSchema, type SessionMetadataState } from '@ohpichamber/agent-contract';
 import { permissionPolicyWireSchema } from '@/stores/utils/permissionAutoAccept';
-import type { JsonValue } from 'ohpichamber-sdk';
-import { guestMarksChangedPropertiesSchema, type GuestMarksChangedProperties } from './guests/marks';
-import { quotaProvidersChangedPropertiesSchema, type QuotaProvidersChangedProperties } from './quota/extensionProviders';
+import { quotaProvidersChangedPropertiesSchema } from './quota/events';
 
 type ScheduledTaskRanEvent = {
  type: 'scheduled-task-ran';
@@ -87,15 +85,7 @@ type SessionFoldersChangedEvent = { type: 'session-folders-changed' } & z.infer<
 const sessionDraftsChangedSchema = z.object({ updatedAt: z.number().finite() });
 type SessionDraftsChangedEvent = { type: 'session-drafts-changed' } & z.infer<typeof sessionDraftsChangedSchema>;
 
-const browserProviderResetSchema = z.object({
- guestId: z.string().min(1),
- guestName: z.string().min(1),
-});
-type BrowserProviderResetEvent = { type: 'browser-provider-reset' } & z.infer<typeof browserProviderResetSchema>;
-
 type SourceControlProvidersChangedEvent = { type: 'source-control-providers-changed' };
-
-type TrackerProvidersChangedEvent = { type: 'tracker-providers-changed' };
 
 /**
  * A usage limit stopped a session and the server moved on: the provider to
@@ -155,10 +145,7 @@ type SessionMetadataEvent = { type: 'session-metadata'; state: SessionMetadataSt
 type SettingsFilesChangedEvent = { type: 'settings-files-changed'; source: 'settings' | 'preferences'; changedKeys: string[] };
 type OhPiChamberEvent =
  | { type: 'notification'; payload: z.infer<typeof notificationPropertiesSchema> }
- | { type: 'quota-providers-changed'; providerId: QuotaProvidersChangedProperties['providerId'] }
- | { type: 'guest-marks-changed'; guestId: GuestMarksChangedProperties['guestId']; target: GuestMarksChangedProperties['target'] }
- | { type: 'guests-changed' }
- | { type: 'guest-service-event'; guestId: string; topic: string; data: JsonValue }
+ | { type: 'quota-providers-changed'; providerId: z.infer<typeof quotaProvidersChangedPropertiesSchema>['providerId'] }
  /** A terminal session was created, exited, restarted or removed. */
  | { type: 'terminal-sessions-changed' }
  /** A workflow run's state as the server last wrote it; the card and panel follow it. */
@@ -182,9 +169,7 @@ type OhPiChamberEvent =
  | BrowserControlRequestEvent
  | FileOpenRequestEvent
  | PlanOpenRequestEvent
- | BrowserProviderResetEvent
  | SourceControlProvidersChangedEvent
- | TrackerProvidersChangedEvent
  | LimitFailoverEvent
  | ProjectContextChangedEvent
  | SessionFoldersChangedEvent
@@ -429,7 +414,7 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   const parsed = SessionMetadataStateSchema.safeParse({
    sessionId,
    revision: raw.revision,
-   metadata: raw.metadata ?? null,
+   metadata: raw.metadata == null ? null : projectSessionMetadataForRead(StoredSessionMetadataSchema.parse(raw.metadata)),
   });
   if (parsed.success) {
    for (const listener of listeners) listener({ type: 'session-metadata', state: parsed.data });
@@ -461,17 +446,6 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   return;
  }
 
- if (envelope.type === 'ohpichamber:guests-changed') {
-  for (const listener of listeners) listener({ type: 'guests-changed' });
-  return;
- }
- if (envelope.type === 'ohpichamber:guest-service-event') {
-  const parsed = z.object({ guestId: z.string().min(1), topic: z.string().min(1), data: z.json().default(null) }).safeParse(envelope.properties);
-  if (parsed.success) {
-   for (const listener of listeners) listener({ type: 'guest-service-event', ...parsed.data });
-  }
-  return;
- }
  if (envelope.type === 'ohpichamber:terminal-sessions-changed') {
   for (const listener of listeners) listener({ type: 'terminal-sessions-changed' });
   return;
@@ -568,19 +542,9 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   return;
  }
 
- if (envelope.type === 'ohpichamber:browser-provider-reset') {
-  const parsed = browserProviderResetSchema.safeParse(envelope.properties);
-  if (parsed.success) for (const listener of listeners) listener({ type: 'browser-provider-reset', ...parsed.data });
-  return;
- }
 
  if (envelope.type === 'ohpichamber:source-control-providers-changed') {
   for (const listener of listeners) listener({ type: 'source-control-providers-changed' });
-  return;
- }
-
- if (envelope.type === 'ohpichamber:tracker-providers-changed') {
-  for (const listener of listeners) listener({ type: 'tracker-providers-changed' });
   return;
  }
 
@@ -605,11 +569,6 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
  if (envelope.type === 'ohpichamber:quota-providers-changed') {
   const parsed = quotaProvidersChangedPropertiesSchema.safeParse(envelope.properties);
   if (parsed.success) for (const listener of listeners) listener({ type: 'quota-providers-changed', providerId: parsed.data.providerId });
-  return;
- }
- if (envelope.type === 'ohpichamber:guest-marks-changed') {
-  const parsed = guestMarksChangedPropertiesSchema.safeParse(envelope.properties);
-  if (parsed.success) for (const listener of listeners) listener({ type: 'guest-marks-changed', guestId: parsed.data.guestId, target: parsed.data.target });
   return;
  }
  if (envelope.type === 'ohpichamber:session-folders-changed') {

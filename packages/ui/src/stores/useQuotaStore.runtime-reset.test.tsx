@@ -54,7 +54,6 @@ describe('quota module state across runtime switches', () => {
       const path = input.toString();
       const pathname = new URL(path, 'http://localhost').pathname;
       if (pathname === '/api/config/settings') return Response.json({ usageDropdownProviders: ['claude'] });
-      if (pathname === '/api/quota/extensions') return Response.json({ extensions: [] });
       if (pathname === '/api/quota/providers') return Response.json({ providers: ['claude'] });
       if (pathname === '/api/quota/claude') {
         quotaReads.push(path);

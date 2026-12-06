@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { JsonValue } from 'ohpichamber-sdk';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 
 import {
   buildDraggableScript,
@@ -23,8 +23,6 @@ import {
   type ElementTarget,
 } from './pageActions';
 import { uploadTicketSchema } from './uploads';
-
-export type JsonObject = { [key: string]: JsonValue };
 
 export type DriveStep = (op: string, args?: JsonObject) => Promise<JsonValue>;
 

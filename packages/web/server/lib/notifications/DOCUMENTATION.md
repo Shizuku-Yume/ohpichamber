@@ -1,7 +1,7 @@
 # Notifications Module Documentation
 
 ## Purpose
-Notification formatting, trigger runtime, SSE/UI broadcast, Web Push, native APNs/FCM, and extension notification channels.
+Notification formatting, trigger runtime, SSE/UI broadcast, Web Push, and native APNs/FCM.
 
 ## Authentication and settings writes
 
@@ -21,7 +21,7 @@ Notification formatting, trigger runtime, SSE/UI broadcast, Web Push, native APN
 - `runtime.ts` — canonical event trigger runtime (run completion/failure, approvals, questions) with 500 ms debounce, subtask/goal suppression, auto-review/share-answer/pull-request notifications, and push fanout.
 - `push-tags-store.ts` — atomic persistence (`0o600`) of pending push tags (`{ tag, nativeTag, nid, sessionId, at }`) and the 20 most recently cleared `tag@nid` entries (`MAX_RECENTLY_CLEARED = 20`). Mints monotonically rising `nid` values, expires entries after 7 days (`MAX_AGE_MS`), caps total tags at 500 (`MAX_TAGS`) and plugin tags at 10 per session / 100 total (evicting plugin tags before other kinds on overflow). Invalid entries are skipped with a warning; unreadable files disable persistence rather than overwriting disk state, while delivery continues on write errors.
 - `template-runtime.ts` — template interpolation, last-assistant-message extraction from canonical `sessionService.open` / `history`, and `buildTemplateVariables`.
-- `template-locales.ts` / `pull-request-locales.ts` — localized default notification texts per interface language (unknown tags fall back to English).
+- `template-locales.ts` / `pull-request-locales.ts` — localized default notification texts per interface language (regional tags of a shipped language resolve to it, e.g. every `zh*` tag to `zh-CN`; anything else falls back to English).
 - `message.ts` — `truncateNotificationText` and `prepareNotificationLastMessage`.
 
 ## Plugin notification route
@@ -73,14 +73,6 @@ Every push tag identifies its cause and doubles as the APNs collapse id, Android
 - **iOS / Android clearing**: `clearApnsNotifications` sends up to 20 tags per batch to `POST /v1/push/clear` (signed over `ts.sortedTokens.clear.tags`) or sends direct APNs background pushes (`content-available: 1`, `apns-push-type: background`, `apns-priority: 5`, no alert). Because iOS may throttle background pushes, every later visible push repeats the 20 most recently cleared `tag@nid` entries in `clear` (excluding its own tag).
 - **Web Push**: browsers receive no silent background clearing pushes (which trigger Safari revocation and Chrome background banners); they learn of cleared tags from `clear` in subsequent visible pushes and on opening the session.
 
-### Extension notification channels (`extension-channels.ts`, `channel-accounts.ts`, `channel-routes.ts`)
-
-Installed extensions whose service provides `notifications` (`isNotificationChannelGuest`: enabled, approved `service` grant, parsed contribution) register as delivery channels:
-
-- **Accounts (`{dataDir}/notification-channels.json`, `0o600`)**: atomic serialized writes; corrupt files fail rather than reading as disconnected. `connect` probes `auth.probe` (`https:` or loopback `http:` for `user` instances; contribution origin for `fixed`), verifies via `auth.verify`, validates `basic` usernames (`isProviderUsername` → `400 USERNAME_INVALID`), and uses per-channel operation IDs + random revisions so `disconnect` or concurrent `connect` cannot commit stale state (`409 CONNECT_SUPERSEDED`). If an extension update changes a `fixed` origin, `reconcile` marks the account `invalidReason: 'instance-changed'`.
-- **Outbound handles**: service calls receive a short-lived handle from `../source-control/outbound-handles.ts` served on `/notifications/outbound`; the guest never holds raw tokens. Only a `401` observed from the upstream server through that handle marks the account invalid.
-- **Delivery & queuing**: `deliver` runs per channel with a 200-call serialized queue (`CHANNEL_PENDING_MAX`; overflow drops with a rate-limited warning, connect returns `503 CHANNEL_BUSY`). Deactivation aborts in-flight calls, drops queued items, and revokes handles. Applies `isAnyUiVisible` unless `notificationMode === 'always'`. At-most-once delivery (failed `notify` warns once per minute per channel without retry).
-- **Routes**: `GET /api/notifications/channels`, `PUT /api/notifications/channels/:providerId/account` (`{ token, username?, instance? }`), `DELETE /api/notifications/channels/:providerId/account`. Failures answer `application/problem+json` in the shared Host problem shape (`../shared/http-problem.ts`); the machine failure code rides in `details.reason` and the canonical `code` follows the status: `404 CHANNEL_UNKNOWN` → `NOT_FOUND`, `400 TOKEN_REQUIRED | USERNAME_REQUIRED | USERNAME_INVALID | INSTANCE_REQUIRED | UNSUPPORTED_INSTANCE` → `INVALID_REQUEST`, `401 TOKEN_REFUSED` → `UNAUTHORIZED`, `409 CONNECT_SUPERSEDED` → `CONFLICT`, `503 CHANNEL_UNAVAILABLE | CHANNEL_BUSY` and `502 MALFORMED_PROVIDER_RESPONSE` → `OPERATION_FAILED` (title `Host operation failed`, `retryable: true`). Failures without a channel error object answer `500 OPERATION_FAILED` with no `details.reason`.
 
 ### Revoked and expired clients
 
@@ -109,14 +101,14 @@ Paired-client registrations group under `clientSessionKeyFor(id)`:
 
 ## Invariants and boundaries
 
-- Failed push-store writes reject their caller without wedging future writes; failed channel-catalog reads preserve registered channels.
+- Failed push-store writes reject their caller without wedging future writes.
 - Push tags load from disk before mutating live state and serialize writes immediately.
 - Cross-project session status snapshots derive from the server's upstream event stream.
 - Open windows suppress redundant broadcasts while any UI heartbeat reports visible (30 s TTL), matching push presence.
-- Push sealing (`push-seal.ts`) returns parsed JSON without enforcing title/body types; channel results follow `ohpichamber-sdk` schemas while keeping `share-answer` in server delivery types.
+- Push sealing (`push-seal.ts`) returns parsed JSON without enforcing title/body types.
 - Relay failure logging (`describeRelayError`) checks callable `includes` on error messages before appending error codes without mutating or assuming Error instances.
 - Custom git binaries with spaces are permitted by branch lookup via `launchesFrom`.
-- Pull-request and plugin tags hash the text they name (`sha256`, 16 hex chars) because tags reach every delivery channel verbatim — an unhashed tag would expose the repository, pull-request reference, or whatever a plugin passed as `tag`.
+- Pull-request and plugin tags hash the text they name (`sha256`, 16 hex chars) because tags reach every delivery sink verbatim — an unhashed tag would expose the repository, pull-request reference, or whatever a plugin passed as `tag`.
 
 ## Browser event delivery
 

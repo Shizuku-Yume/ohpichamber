@@ -25,7 +25,7 @@ type Job = {
   totalBytes: bigint;
   result?: Pick<BashResult, 'exitCode' | 'cancelled' | 'timedOut'>;
   stopped: boolean;
-  origin: 'guest' | 'agent';
+  hostStarted: boolean;
   sessionKey: string;
   outputUnavailable?: true;
   serviceName?: string;
@@ -115,7 +115,7 @@ export class WorkerShell {
   /**
    * Follow a native session rekey (a completed `/btw` branch). Every job this
    * shell owns is addressed by its root session id, so the running and ended
-   * records, the guest job keys and the scope all move together; a stale id
+   * records, the shell job keys and the scope all move together; a stale id
    * answers 404 to the Host's root-addressed output read.
    */
   rekey(sessionId: string): void {
@@ -146,7 +146,7 @@ export class WorkerShell {
           projectId: this.context.projectId, command: this.publicText(native.process.command), background: native.foreground !== true,
           startedAt: native.startTime, outputCursor: '0', status: 'running',
         },
-        native, origin: 'agent', sessionKey: event.sessionKey,
+        native, hostStarted: false, sessionKey: event.sessionKey,
         output: new Uint8Array(), totalBytes: 0n, stopped: false,
       };
       this.jobs.set(jobId, job);
@@ -178,13 +178,13 @@ export class WorkerShell {
     return false;
   }
 
-  private visible(job: Job): boolean { return job.origin === 'guest' || job.native?.foreground !== true; }
+  private visible(job: Job): boolean { return job.hostStarted || job.native?.foreground !== true; }
 
   async operation(operation: ShellOperation): Promise<ShellResult> {
     if (this.closed) throw new ProjectionError(503, 'SERVICE_UNAVAILABLE', 'Shell worker is closed');
     if (this.observationFailure) throw new ProjectionError(503, 'SHELL_OUTPUT_UNAVAILABLE', 'Native shell observation failed');
     for (const job of this.jobs.values()) {
-      if (job.origin === 'agent' && this.visible(job) && !job.identity.background) {
+      if (!job.hostStarted && this.visible(job) && !job.identity.background) {
         job.identity.background = true;
         this.revision++;
       }
@@ -208,7 +208,7 @@ export class WorkerShell {
     };
     const job: Job = {
       identity, output: new Uint8Array(), totalBytes: 0n, stopped: false,
-      origin: 'guest', sessionKey: `${this.sessionId}:shell:${jobId}`,
+      hostStarted: true, sessionKey: `${this.sessionId}:shell:${jobId}`,
     };
     const nativeId = this.context.manager.register('bash', request.command, async ({ signal, reportProgress }) => {
       const result = await executeBash(request.command, {
@@ -464,7 +464,7 @@ export class WorkerShell {
     const item = this.jobs.get(jobId);
     if (!item?.native || item.native.endTime === undefined) return;
     this.jobs.delete(jobId);
-    if (item.origin === 'agent') this.nativeJobs.delete(item.native.id);
+    if (!item.hostStarted) this.nativeJobs.delete(item.native.id);
     releaseShellSessions(item.sessionKey);
     if (!this.visible(item)) {
       this.revision++;
@@ -481,7 +481,7 @@ export class WorkerShell {
     const job: Ended = {
       ...item.identity,
       ...enriched,
-      background: item.origin === 'agent' || item.identity.background,
+      background: !item.hostStarted || item.identity.background,
       status: 'ended', endedAt: item.native.endTime,
       outputCursor: item.totalBytes.toString(), termination,
     };

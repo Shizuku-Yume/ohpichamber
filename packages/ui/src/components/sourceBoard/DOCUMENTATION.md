@@ -2,13 +2,13 @@
 
 ## Ownership
 
-This module owns the desktop board, the phone board page, their project and repository scope, item focus, and the actions offered for the previewed item. The neighbouring `references` module owns shared lists, previews, caches, and live item status. Runtime source-control and tracker APIs own host reads and writes; the Git screen owns its separate repository selection.
+This module owns the desktop board, the phone board page, their project and repository scope, item focus, and the actions offered for the previewed item. The neighbouring `references` module owns shared lists, previews, caches, and live item status. Runtime source-control APIs own host reads and writes; the Git screen owns its separate repository selection.
 
 ## Invariants
 
 - The board remembers its own project and repository. Browsing a different scope leaves the app's current project and Git selection unchanged; opening work or Changes can move the app.
 - An established repository root remains readable during nested discovery and is the default choice. Submodules and nested checkouts remain selectable beside it. All-repository listing is available only under a root that is not a repository and on a runtime that supports it, avoiding duplicate root items.
-- Pending discovery, failed discovery, and pending tracker status remain distinct from an authoritative empty result. A chosen tracker waits for its status before falling back, preventing a flash of the repository tab. Only connected trackers get tabs, and project pickers remain reachable on loading and no-source screens.
+- Pending discovery and failed discovery remain distinct from an authoritative empty result, and project pickers remain reachable on loading and no-source screens.
 - Across-repository results retain their originating folder for reads and writes. The list discloses omitted repositories and their reasons, naming the affected provider or the provider the search asked, so partial results cannot appear complete.
 - Link resolution prefers a matching origin over another matching remote. A possible origin still loading delays fallback to a fork's upstream; failed remote reads and pending reads remain distinguishable.
 - A focused repository link searches the project's candidate repositories, including submodules under an established root. Pending focus survives discovery and source remounts; when focus selects all repositories, that choice is remembered.
@@ -16,16 +16,15 @@ This module owns the desktop board, the phone board page, their project and repo
 - A linked repository item outside the project's ownership is read only through a matching host account. Its read context never becomes a mutation context. A linked item can still be attached to the composer.
 - Changes and Walkthrough use the item's repository and key requests by the folder that reads it. Nested repositories override the view's repository without altering the Git selection. Both links use the selected revision and are absent when the host cannot serve diffs.
 - On the phone, Changes reads through the folder the app shows and uses its normalized request key. A PR in a sibling repository opens through the project's root with a repository override; another project's PR opens a project draft first. The phone offers no Walkthrough side panel.
-- Attachment actions place chips on the current composer's draft without sending a message. A new-session draft opens before receiving its chips. A tracker item's starting project follows its container mapping, then the mapping default, then the board's project, with a user override available.
+- Attachment actions place chips on the current composer's draft without sending a message. A new-session draft opens before receiving its chips. A tracker item's starting project is the board's project, with a user override available.
 - A worktree requires the project itself to be a repository. Stacking requires a branch in the PR's own repository; a fork branch or revision-only head cannot supply that branch.
 - Every user action gets a fresh idempotency key. Retries of that action reuse its key, while a separate click gets a new key.
 - Change-request edits and verdicts name the head shown in the preview, allowing a push since that read to refuse the write. Votes use the latest revision SHA from the same context as the vote labels, because a listed item's head can lag an upload. Older revisions expose no vote action, and labels the account cannot vote on are omitted.
 - Reply text remains until the host accepts it. A successful verdict with a failed text post keeps the text available to retry. Drafts are keyed by item so text cannot carry into another item's reply.
 - Successful mutations refresh the item and list. Refused reviews and thread writes refresh too, because the refusal can mean the host changed since the preview was read. Locked discussions accept comments only from viewers allowed to update them.
 - Submission requirements hold Submit until read and while unsatisfied, unevaluated, unreadable, or rejected by the host's mergeability result. Unknown merge methods are omitted so a newer server cannot break this client's actions; the remembered method applies only while allowed here.
-- Landing counts include only open layers below the selected change, bottom first. A numbered GitHub stack lands its lower layers together, and submit lands a change-based relation chain; a GitLab branch chain merges one request at a time.
+- Landing counts include only open layers below the selected change, bottom first. A numbered GitHub stack lands its lower layers together, and submit lands a change-based relation chain; a merge-request branch chain merges one request at a time.
 - Label and reviewer pickers preserve selected entries outside the host's listed page. Reviewers cannot be edited until detail establishes the current set. Selection uses the choice's original id because the command list trims the value it returns.
-- Tracker mappings are scoped to tracker and account while the board is open. Workflow states follow category order, then position and name. Tracker product names remain untranslated.
 
 ## Decisions
 
@@ -53,11 +52,11 @@ Lists need totals, while individual runs, steps, and annotations are read for th
 
 The host receives one replacement set for a group of label, reviewer or assignee choices. This keeps several clicks within a single edit. Only the user's own picks are applied to the set the host last answered, so a refresh landing while the picker is open is never undone; the assignee pencil stays busy until the saved set is read back. The assignee pencil appears only when the descriptor publishes `features.issueAssignees` and the detail does not answer `writeAccess: false`; an unknown write access keeps it, because only an explicit denial hides a control. A single choice (a change request's base branch) is committed as it is picked and closes the popup, since there is no set to review.
 
-The base pencil and the footer's Update branch and Rebase controls follow the same rule on their own flag: only an explicit `branchWriteAccess: false` hides them. It is separate from `writeAccess` because the roles differ: GitHub's Triage and GitLab's Planner may edit an item's labels or assignees but cannot write its branches. A base change refreshes the item's detail and the list it was read from, and a live read patches the base only when it is newer than the list read. Rebase asks for confirmation, naming the base it rewrites onto, because it rewrites history and force-pushes; Update branch writes no history and does not ask.
+The base pencil and the footer's Update branch and Rebase controls follow the same rule on their own flag: only an explicit `branchWriteAccess: false` hides them. It is separate from `writeAccess` because the roles differ: a host's triage-style roles may edit an item's labels or assignees but cannot write its branches. A base change refreshes the item's detail and the list it was read from, and a live read patches the base only when it is newer than the list read. Rebase asks for confirmation, naming the base it rewrites onto, because it rewrites history and force-pushes; Update branch writes no history and does not ask.
 
 ### Why the close reasons need `issueCloseReasonWrite` and not `issueCloseReason`
 
-An extension or an older server can publish `issueCloseReason` while its close route drops the reason, so the issue would close with another one. Only GitHub publishes the write; everywhere else the menu keeps the single Close.
+An older server can publish `issueCloseReason` while its close route drops the reason, so the issue would close with another one. Only GitHub publishes the write; everywhere else the menu keeps the single Close.
 
 ### Why a denied viewer keeps Close unless the host also refuses edits
 

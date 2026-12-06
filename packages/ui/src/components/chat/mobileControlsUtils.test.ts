@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { Agent } from '@ohpichamber/agent-contract';
 import { dict, type I18nKey } from '@/lib/i18n/messages/en';
-import { dict as esDict } from '@/lib/i18n/messages/es';
+import { dict as zhCnDict } from '@/lib/i18n/messages/zh-CN';
 import { formatEffortLabel, getAgentDisplayName } from './mobileControlsUtils';
 
 type TestAgent = Pick<Agent, 'agentId' | 'name'>;
@@ -47,8 +47,8 @@ describe('formatEffortLabel', () => {
   });
 
   test('the translated dictionary drives the label, so another locale changes it', () => {
-    const es = (key: I18nKey) => esDict[key];
-    expect(formatEffortLabel('high', es)).toBe('Alto');
-    expect(formatEffortLabel('medium', es)).toBe('Medio');
+    const zhCn = (key: I18nKey) => zhCnDict[key];
+    expect(formatEffortLabel('high', zhCn)).toBe('高');
+    expect(formatEffortLabel('medium', zhCn)).toBe('中');
   });
 });

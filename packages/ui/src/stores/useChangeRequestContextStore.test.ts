@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'bun:test';
 import type { ChangeRequestContext, SourceControlIdentity, SourceControlReadContext } from '@/lib/api/types';
 import { getChangeRequestContextKey, useChangeRequestContextStore } from './useChangeRequestContextStore';
 
-const identity = { provider: 'gitlab', instance: 'https://gitlab.example.com' } satisfies SourceControlIdentity;
+const identity = { provider: 'acme', instance: 'https://forge.example.com' } satisfies SourceControlIdentity;
 const context = {
   ...identity,
   directory: '/repo',
@@ -51,7 +51,7 @@ describe('change-request context store', () => {
   test('invalidates only the requested provider instance and directory', async () => {
     const sourceControl = { changeRequestContext: async () => result };
     await useChangeRequestContextStore.getState().ensure(sourceControl, context, 4);
-    const other = { provider: 'gitlab', instance: 'https://other.example.com' } satisfies SourceControlIdentity;
+    const other = { provider: 'acme', instance: 'https://other.example.com' } satisfies SourceControlIdentity;
     const otherContext = { ...context, ...other, accountId: 'account_two' };
     await useChangeRequestContextStore.getState().ensure(sourceControl, otherContext, 4);
     useChangeRequestContextStore.getState().invalidate(context);

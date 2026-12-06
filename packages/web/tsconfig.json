@@ -22,12 +22,6 @@
       "node"
     ],
     "paths": {
-      "ohpichamber-sdk": [
-        "../sdk/src/index.ts"
-      ],
-      "ohpichamber-sdk/schemas": [
-        "../sdk/src/schemas.ts"
-      ],
       "@/*": [
         "../ui/src/*",
         "./src/*"

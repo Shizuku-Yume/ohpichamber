@@ -22,7 +22,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, isMobile, children, className, topBar, peek }) => {
-    const { t, direction } = useI18n();
+    const { t } = useI18n();
     const sidebarWidth = useUIStore((state) => state.sidebarWidth);
     const setSidebarWidth = useUIStore((state) => state.setSidebarWidth);
     const [isResizing, setIsResizing] = React.useState(false);
@@ -155,7 +155,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, isMobile, children, cl
             return;
         }
 
-        const delta = (event.clientX - startXRef.current) * (direction === 'rtl' ? -1 : 1);
+        const delta = event.clientX - startXRef.current;
         const nextWidth = clampSidebarWidth(startWidthRef.current + delta);
         if (resizingWidthRef.current === nextWidth) {
             return;
@@ -252,7 +252,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, isMobile, children, cl
                     contentVisibility: contentSkipped && !peeking ? 'hidden' : undefined,
                     animation: peekAnimation,
                     // SAFETY: a CSS custom property, which `CSSProperties` has no key for.
-                    ['--oc-peek-offset' as string]: direction === 'rtl' ? '100%' : '-100%',
+                    ['--oc-peek-offset' as string]: '-100%',
                 }}
                 inert={(!isOpen && !peeking) || undefined}
                 onPointerEnter={peeking ? peek?.overlayHandlers.onPointerEnter : undefined}

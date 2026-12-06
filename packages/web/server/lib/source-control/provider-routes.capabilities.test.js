@@ -5,26 +5,80 @@ import { registerProviderRoutes } from './provider-routes.js';
 import { registerSourceControlRoutes } from './routes.js';
 import { createProviderDescriptors } from './provider-descriptors.js';
 import { createSourceControlProviders } from './provider-registry.js';
-import { gitlabDescriptor } from '../gitlab/descriptor.js';
 
 /**
  * A provider that turns capabilities off still answers every route the shell
  * knows, with a stable 501; an unknown provider or path under the module's
  * prefix answers the 404 catch-all. Neither ever reaches the OpenCode proxy.
  */
+// A hand-built descriptor in the shape a second provider would contribute:
+// origin-form instances, token sign-in, and the capability surface the shell
+// gates on. `acme` turns capabilities off, so every gated route answers 501.
+const normalizeAcmeInstance = (raw) => {
+  const value = String(raw ?? '').trim();
+  let url;
+  try { url = new URL(value); } catch { throw new Error('Acme instance must be an HTTPS origin'); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash
+    || (url.pathname && url.pathname !== '/')) throw new Error('Acme instance must be an HTTPS origin');
+  return url.origin.toLowerCase();
+};
 const acme = Object.freeze({
-  ...gitlabDescriptor,
   id: 'acme',
   label: 'Acme',
-  instance: { ...gitlabDescriptor.instance, defaultInstances: [] },
-  authMethods: { device: false, pat: true, cli: false },
-  capabilities: {
-    ...gitlabDescriptor.capabilities,
-    merge: false,
-    labels: false,
-    reviewThreads: { start: false, reply: false, resolve: false },
-    uploads: false,
-  },
+  terminology: Object.freeze({ changeRequest: 'pullRequest', ci: 'checks' }),
+  referencePrefix: Object.freeze({ changeRequest: '#', issue: '#' }),
+  iconId: 'acme',
+  instance: Object.freeze({
+    form: 'origin',
+    defaultInstances: Object.freeze([]),
+    normalize: normalizeAcmeInstance,
+    origin: (instance) => new URL(instance),
+  }),
+  repositoryPath: 'owner/name',
+  capabilities: Object.freeze({
+    projects: true, issues: true, changeRequests: true, draftChangeRequests: true,
+    merge: false, ci: true, comments: true, commentEdit: true, reviews: true,
+    state: true, labels: false, reviewers: true,
+    reviewThreads: Object.freeze({ start: false, reply: false, resolve: false }),
+    uploads: false, stacks: false, changeRequestPatch: true, liveSummaries: true,
+    referencePicker: false, multipleAccounts: true,
+  }),
+  authMethods: Object.freeze({ device: false, pat: true, cli: false }),
+  transport: Object.freeze({
+    httpsUsername: Object.freeze({ kind: 'login' }),
+    managedHttpsInstances: 'any',
+    appendDotGitToHttpsClone: false,
+  }),
+  urls: Object.freeze({ thread: Object.freeze({ hosts: 'any', pattern: /^\/([^/]+)\/([^/]+)\/(?:pulls|issues)\/(\d+)(?:\/|$)/ }) }),
+  trackedItems: Object.freeze({ nestedOwners: false, defaultInstance: null, batchLimit: 25 }),
+  limits: Object.freeze({ commentMaxLength: 65_536, reviewerId: /^\d+$/, labelsMax: 20, reviewersMax: 10 }),
+  identity: Object.freeze({ noReplyEmail: null }),
+  settings: Object.freeze([
+    Object.freeze({ key: 'instance', type: 'instance-url', secret: false, scope: 'instance' }),
+    Object.freeze({ key: 'token', type: 'personal-access-token', secret: true, scope: 'instance' }),
+  ]),
+  instances: Object.freeze({ legacyFlow: null }),
+  presentation: Object.freeze({
+    sharedNumberSpace: true,
+    abbreviation: 'PR',
+    promptNoun: 'pull request',
+    icon: Object.freeze({ sprite: 'acme', filledSprite: 'acme-fill' }),
+    instances: Object.freeze({
+      multiple: true, allowLoopbackHttp: false, allowPort: true,
+      reserved: Object.freeze([]), placeholder: 'https://acme.example.com',
+    }),
+    cliTransport: false,
+    token: Object.freeze({ scopes: Object.freeze(['repo']), createPath: '/settings/tokens' }),
+    urls: Object.freeze({
+      changeRequest: Object.freeze(['/{owner}/{repo}/pulls/{number}']),
+      issue: Object.freeze(['/{owner}/{repo}/issues/{number}']),
+    }),
+    features: Object.freeze({
+      referenceSearch: true, referenceDetail: true, listStatuses: true, referencesAcross: true,
+      startThread: false, authorCanReview: true, projectUploads: false, issueCloseReason: false,
+      changeRequestTemplates: Object.freeze([]),
+    }),
+  }),
 });
 const instance = 'https://acme.example.com';
 

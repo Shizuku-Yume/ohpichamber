@@ -132,7 +132,7 @@ const show = async (options: {
             item={{ source: 'repository', reference: options.reference ?? issue }}
             directory={null}
             pullStatus={{ status: 'idle' }}
-            trackerDetail={{ status: 'idle' }}
+           
             repositoryDetail={{ status: 'ready', value: options.detail ?? editableDetail() }}
             purpose="attach"
             pinned={false}

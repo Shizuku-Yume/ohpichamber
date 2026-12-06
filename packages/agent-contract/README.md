@@ -1,6 +1,6 @@
 # @ohpichamber/agent-contract
 
-Shared JSON wire types and Zod validation for the Canonical Agent API at `/api/agent/v1`. The Host, Agent Service and clients import this package; OMP SDK objects stay private to the Agent Service. The separate `ohpichamber-sdk` package owns the Guest extension contract. The package also holds the Host git wire contract (`host-git.ts`): the zod schemas for the `/api/git` payloads — status, file status, branches, worktrees and network-operation plans/snapshots — shared by the Host server and its clients.
+Shared JSON wire types and Zod validation for the Canonical Agent API at `/api/agent/v1`. The Host, Agent Service and clients import this package; OMP SDK objects stay private to the Agent Service. The package also holds the Host git wire contract (`host-git.ts`): the zod schemas for the `/api/git` payloads — status, file status, branches, worktrees and network-operation plans/snapshots — shared by the Host server and its clients.
 
 `src/index.ts` exports each DTO and its `<Type>Schema`. Public package imports resolve to compiled JavaScript and declarations in `dist/`, so Node Hosts do not need a TypeScript loader or Bun. The package depends only on Zod.
 

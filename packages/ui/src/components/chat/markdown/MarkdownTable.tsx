@@ -13,7 +13,7 @@ import {
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { useUIStore } from '@/stores/useUIStore';
 import { HoverTooltip } from '@/components/ui/row-tooltip';
-import { isRightToLeft, useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { useMarkdownPresentation } from './MarkdownPresentationContext';
 import { cn } from '@/lib/utils';
 import { ColumnResizeHandle } from '@/components/ui/ColumnResizeHandle';
@@ -60,10 +60,7 @@ function chatTableGeometry(tableWrapper: HTMLElement, view: Window): ChatTableGe
   const paddingEnd = parseFloat(style.paddingInlineEnd) || 0;
   const available = Math.max(0, viewport.clientWidth - paddingStart - paddingEnd - 2);
   const viewportLeft = viewport.getBoundingClientRect().left + viewport.clientLeft;
-  const targetLeft = viewportLeft + (isRightToLeft(column) ? paddingEnd : paddingStart);
-  const wrapperRect = tableWrapper.getBoundingClientRect();
-  const frameLeft = isRightToLeft(tableWrapper) ? wrapperRect.right - available : wrapperRect.left;
-  return { available, offset: targetLeft - frameLeft, viewport };
+  return { available, offset: viewportLeft + paddingStart - tableWrapper.getBoundingClientRect().left, viewport };
 }
 
 const headingText = (node: Element['children'][number]): string => {

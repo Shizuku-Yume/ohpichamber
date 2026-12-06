@@ -60,8 +60,6 @@ export interface StartWebUiServerOptions {
   tunnelConfigPath?: string | null;
   tunnelToken?: string;
   tunnelHostname?: string;
-  /** App-owned built-in resources outside Electron's ASAR archive. */
-  builtInExtensionsDir?: string;
   onDesktopNotification?: (payload: DesktopNotificationPayload) => void;
   getIsWindowFocused?: () => boolean;
   getDesktopRuntimeConfig?: () => DesktopRuntimeConfig;

@@ -1,7 +1,4 @@
-import type { useI18n } from '@/lib/i18n';
 import type { useComposerSessionScope } from './useComposerSessionScope';
-import type { useComposerReferencePickerState } from './useComposerReferencePickerState';
-import type { useComposerReferencePicker } from './useComposerReferencePicker';
 import type { useComposerReferenceDrafts } from './useComposerReferenceDrafts';
 import type { useComposerMentionAttachments } from './useComposerMentionAttachments';
 import type { useComposerLanguage } from './useComposerLanguage';
@@ -11,31 +8,16 @@ import type { useComposerDraftText } from './useComposerDraftText';
 import type { useComposerColumn } from './useComposerColumn';
 import type { useComposerAttachmentPreview } from './useComposerAttachmentPreview';
 import React from 'react';
-import { useUIStore } from '@/stores/useUIStore';
-import type { AttachIssueRequest } from 'ohpichamber-sdk';
-import { toast } from '@/components/ui';
-import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
-import { openGuestSurface } from '@/lib/guests/open-surface';
-import { guestPanelOpensHere } from '@/lib/guests/phone';
 import { composerReferenceKey, withComposerReferences, type ComposerReference } from '../../composer/composerReferences';
 import { referencesLinkedIn, referenceTextLink } from '../../composer/referenceLinks';
 import { usePendingComposerReferences, resolveComposerReferenceHandoffTarget, type ComposerReferenceHandoff } from '../../composer/pendingComposerReferences';
-import { trackerPresentation } from '@/lib/trackers/presentation';
-import { trackerReferenceSource } from '@/components/references/referencePickerItems';
-import type { ComposerTrackerPicker } from '../../composer/ui/ComposerAttachmentControls';
-import { useGuestAttachItems } from '@/hooks/useGuestSurfaces';
-import { openGuestWithItem } from '@/lib/guests/dialog-store';
-import { useGuestsStore } from '@/lib/guests/store';
-import { isGuestActive } from '@/lib/guests/capabilities';
-import { pluginModeFromId } from '@/lib/surfaces/modes';
 import { type ComposerChipTarget } from '../../composer/language/tokenize';
 import { useOpenAttachment } from '../../message/useOpenAttachment';
 import { findAttachmentPart, resolveAttachmentOpenTarget } from '@/lib/messages/attachmentPreview';
 
 type Dependencies = {
-    referenceDrafts: Pick<ReturnType<typeof useComposerReferenceDrafts>, 'setAttachDialogItem' | 'setAttachDialogGuestId' | 'handleGuestAttach' | 'updateLinkedReferences'>;
-    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'currentDirectory' | 'attachedFiles' | 'pendingGuestIssue' | 'isBtwActive' | 'consumePendingGuestIssue' | 'currentSessionId' | 'newSessionDraftOpen' | 'newSessionDraft' | 'activeRuntimeKey' | 'pendingComposerReferenceCount'>;
-    i18n: Pick<ReturnType<typeof useI18n>, 't'>;
+    referenceDrafts: Pick<ReturnType<typeof useComposerReferenceDrafts>, 'updateLinkedReferences'>;
+    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'attachedFiles' | 'isBtwActive' | 'currentSessionId' | 'newSessionDraftOpen' | 'newSessionDraft' | 'activeRuntimeKey' | 'pendingComposerReferenceCount'>;
     editorState: Pick<ReturnType<typeof useComposerEditorState>, 'composerRef'>;
     draftText: Pick<ReturnType<typeof useComposerDraftText>, 'composerText'>;
     column: Pick<ReturnType<typeof useComposerColumn>, 'columnPinned'>;
@@ -43,23 +25,18 @@ type Dependencies = {
     attachmentPreview: Pick<ReturnType<typeof useComposerAttachmentPreview>, 'handleShowAttachmentPreview'>;
     mentionAttachments: Pick<ReturnType<typeof useComposerMentionAttachments>, 'sanitizeAttachmentsForSend'>;
     fileIntake: Pick<ReturnType<typeof useComposerFileIntake>, 'insertCitationAtSelection'>;
-    referencePicker: Pick<ReturnType<typeof useComposerReferencePicker>, 'trackerSources'>;
-    referencePickerState: Pick<ReturnType<typeof useComposerReferencePickerState>, 'setReferencePicker'>;
 };
 
 export function useComposerReferenceActions({
-    referenceDrafts, sessionScope, i18n, editorState, draftText, column, language, attachmentPreview,
-    mentionAttachments, fileIntake, referencePicker, referencePickerState,
+    referenceDrafts, sessionScope, editorState, draftText, column, language, attachmentPreview,
+    mentionAttachments, fileIntake,
 }: Dependencies) {
+    const { updateLinkedReferences } = referenceDrafts;
     const {
-        setAttachDialogItem, setAttachDialogGuestId, handleGuestAttach, updateLinkedReferences,
-    } = referenceDrafts;
-    const {
-        currentDirectory, attachedFiles, pendingGuestIssue, isBtwActive, consumePendingGuestIssue,
+        attachedFiles, isBtwActive,
         currentSessionId, newSessionDraftOpen, newSessionDraft, activeRuntimeKey,
         pendingComposerReferenceCount,
     } = sessionScope;
-    const { t } = i18n;
     const { composerRef } = editorState;
     const { composerText } = draftText;
     const { columnPinned } = column;
@@ -69,65 +46,7 @@ export function useComposerReferenceActions({
     const { handleShowAttachmentPreview } = attachmentPreview;
     const { sanitizeAttachmentsForSend } = mentionAttachments;
     const { insertCitationAtSelection } = fileIntake;
-    const { trackerSources } = referencePicker;
-    const { setReferencePicker } = referencePickerState;
 
-    const guestAttachItems = useGuestAttachItems();
-
-    const openGuestAttach = React.useCallback((guestId: string) => {
-        const item = guestAttachItems.find((guest) => guest.id === guestId);
-        if (item?.mode === 'dialog') {
-            setAttachDialogItem(null);
-            setAttachDialogGuestId(guestId);
-            return;
-        }
-        if (isMobileSurfaceRuntime()) {
-            openGuestSurface({ mode: pluginModeFromId(guestId), directory: currentDirectory || null, supported: true });
-            return;
-        }
-        useUIStore.getState().openContextSurface(currentDirectory || '', pluginModeFromId(guestId));
-    }, [currentDirectory, guestAttachItems, setAttachDialogItem, setAttachDialogGuestId]);
-
-    const reopenGuestItem = React.useCallback((reference: Extract<ComposerReference, { kind: 'guest' }>) => {
-        const issue: AttachIssueRequest = {
-            providerId: reference.providerId,
-            id: reference.id,
-            title: reference.title,
-            url: reference.url,
-            text: reference.contextText,
-            kind: reference.thread,
-        };
-        if (reference.author) issue.author = reference.author;
-        if (reference.head && reference.base) {
-            issue.branches = { head: reference.head, base: reference.base };
-        }
-        if (reference.data !== undefined) issue.data = reference.data;
-        const installed = useGuestsStore.getState().guests.find((entry) => entry.id === issue.providerId);
-        if (!installed || !isGuestActive(installed)) {
-            const supported = useGuestsStore.getState().status !== 'unsupported';
-            toast.info(t(!supported
-                ? 'chat.chatInput.toast.guestUnavailableHere'
-                : installed ? 'chat.chatInput.toast.guestOff' : 'chat.chatInput.toast.guestRemoved'));
-            return;
-        }
-        if (!guestPanelOpensHere(installed)) {
-            toast.info(t('chat.chatInput.toast.guestNotOnPhone', { name: installed.name }));
-            return;
-        }
-        if (!installed.entry) {
-            toast.info(t('chat.chatInput.toast.guestHasNoPanel'));
-            return;
-        }
-        const guest = guestAttachItems.find((entry) => entry.id === issue.providerId);
-        if (guest?.mode !== 'dialog') {
-            if (!openGuestWithItem({ id: issue.providerId, attach: undefined }, issue, currentDirectory)) {
-                toast.info(t('chat.guestLink.noProject', { name: installed.name }));
-            }
-            return;
-        }
-        setAttachDialogItem(issue);
-        setAttachDialogGuestId(issue.providerId);
-    }, [currentDirectory, guestAttachItems, t, setAttachDialogItem, setAttachDialogGuestId]);
 
     const openSharedPage = React.useMemo(() => {
         const reference = openSharedPageKey ? linkedReferences.find((entry) => composerReferenceKey(entry) === openSharedPageKey) : undefined;
@@ -141,10 +60,6 @@ export function useComposerReferenceActions({
             const reference = linkedReferences.find((entry) => referenceTextLink(entry) === target.url);
             if (reference?.kind === 'shared-page') {
                 setOpenSharedPageKey(composerReferenceKey(reference));
-                return;
-            }
-            if (reference?.kind === 'guest') {
-                reopenGuestItem(reference);
                 return;
             }
             openAttachmentTarget({ kind: 'external', url: target.url });
@@ -179,15 +94,6 @@ export function useComposerReferenceActions({
         if (missing.length > 0) insertCitationAtSelection(missing.map(referenceTextLink).join(' '), '');
     }, [chatDraftIdentityKey, composerText, insertCitationAtSelection, linkedReferences, composerRef]);
 
-    React.useEffect(() => {
-        if (!pendingGuestIssue || columnPinned || isBtwActive) {
-            return;
-        }
-        const issue = consumePendingGuestIssue();
-        if (issue) {
-            handleGuestAttach(issue);
-        }
-    }, [columnPinned, consumePendingGuestIssue, handleGuestAttach, isBtwActive, pendingGuestIssue]);
 
     const composerReferenceHandoffTarget = React.useMemo<ComposerReferenceHandoff | null>(() => (
         resolveComposerReferenceHandoffTarget({
@@ -208,20 +114,8 @@ export function useComposerReferenceActions({
         }
     }, [composerReferenceHandoffTarget, pendingComposerReferenceCount, updateLinkedReferences]);
 
-    const trackerPickers = React.useMemo<readonly ComposerTrackerPicker[]>(() => (
-        trackerSources.map((descriptor) => {
-            const presentation = trackerPresentation(descriptor.id);
-            return {
-                provider: descriptor.id,
-                icon: presentation.icon,
-                label: t('chat.chatInput.actions.linkTrackerItem', { provider: descriptor.name }),
-                open: () => setReferencePicker({ source: trackerReferenceSource(descriptor.id) }),
-            };
-        })
-    ), [t, trackerSources, setReferencePicker]);
-
     return {
-        openAttachmentByName, trackerPickers, guestAttachItems, openGuestAttach,
+        openAttachmentByName,
         openSharedPage,
     };
 }

@@ -2,7 +2,7 @@
 
 Card rendered to the right of the transcript inside `ChatContainer` reporting
 current session, repository, quota, telemetry, subagent, task, workflow, MCP,
-pinned message, context source, and extension readouts.
+pinned message, and context source readouts.
 
 ## Ownership
 
@@ -35,7 +35,7 @@ width.
   even when the sidebar row is absent.
 - Context-source headings prioritize attached threads and pinned knowledge over
   ambient counts; MCP counts include connected servers only. Linked rows use kind
-  icons (`git-pull-request`, tracker icon, or `record-circle`), keeping
+  icons (`git-pull-request` or `record-circle`), keeping
   identifiers and states unshrunk while titles truncate.
 - Pinned-message selectors read only pinned text strings rather than subscribing
   to the entire parts map. Unresolved pinned message IDs page through
@@ -61,8 +61,7 @@ width.
   back to the store's default limit when a model exposes none. Display
   percentages stay unrounded; color thresholds use `Math.round(percent)`.
 - Row values keep their width while labels truncate. Authored names/titles use
-  `dir="auto"`, branches/paths use LTR, and numeric values keep their own
-  direction in RTL.
+  `dir="auto"` and branches/paths use LTR.
 - Row actions sit above a stretched row button (`WorkStatusRow`) so controls
   never nest buttons and disabled controls keep tooltips reachable. Dense rows
   avoid hover fills and open tooltips to the left (`side="left"`).
@@ -158,7 +157,6 @@ Sections read from warm stores without an aggregated panel endpoint:
 | MCP | `useMcpStore` | Connects/disconnects via `useMcpStore` actions |
 | Pinned messages | `getContextObligatoryMessages` + `state.message` / `client.getHistory` | Unresolved IDs page history directly |
 | Todos | Canonical `snapshot.todos` via `useSessionTodos` | Scoped live state |
-| Guest status sections | `WorkStatusExtensionSection` via `PluginPane` (`surface="status"`) | Web/PWA and Electron only |
 
 ### Context usage computation
 
@@ -182,13 +180,15 @@ until scope changes or records clear.
 
 Default order (`WORK_STATUS_SECTION_IDS` in `sections.ts`): `session`,
 `repository`, `usage`, `contextSources`, `telemetry`, `subagents`, `tasks`,
-`workflows`, `mcp`, `pinned`, plus guest `ext:<guestId>` sections. The
+`workflows`, `mcp`, `pinned`. The
 sections dialog supports drag reordering and hiding (`workStatusSectionOrder`,
 `workStatusHiddenSections`, `workStatusHiddenSectionsExplicit`). Duplicate and
 obsolete IDs are stripped on sanitize; missing built-ins insert in default
 order (with `tasks` placed after `subagents` via `PLACED_AFTER`). Every section
 is enabled by default unless `workStatusHiddenSectionsExplicit` records a user
-selection.
+selection. The phone's Status tab keeps its own per-device hidden list
+(`mobileWorkStatusHiddenSections`, Subagents hidden by default); the desktop
+panel keeps the profile one.
 
 `workStatusPanelVisible` is transient frame state used by the header and git rail
 to hide duplicate readouts while the panel is visible. When all available
@@ -207,9 +207,7 @@ active composer provider (`pickUsageHeadline` in `usageHeadline.ts`), falling
 back to the display-mode label when unmatched:
 
 - Direct match via `resolveQuotaProviderId` (`useQuotaStore.nativeToLogical`)
-  takes precedence over extension groups.
-- Extension groups (`ext-*`) match only when declaring a single exact provider
-  ID (no alias) and having at least one row with a measurable value.
+  takes precedence over the rest.
 - Provider-level rows take precedence over model-scoped (`subtitle`) rows, and
   positive-duration windows take precedence over durationless rows (balances,
   tool counters).
@@ -227,11 +225,11 @@ back to the display-mode label when unmatched:
 | Goal | `SessionGoalDialog` |
 | MCP switch / failed status | Connects/disconnects or retries connection |
 | Pinned (pin icon / text) | Unpins message / focuses message via `requestMessageFocus` |
-| Linked GitHub / Linear row | Opens URL or Linear panel when connected on desktop/web |
+| Linked GitHub row | Opens the item on the board or in the browser on desktop/web |
 
 ## Section data ownership and runtime scoping
 
-Quotas, MCP status, skills, session knowledge, and tracker logins are scoped
+Quotas, MCP status, skills, and session knowledge are scoped
 to the connected runtime instance and cleared on switch by
 `apps/runtimeEndpointReset.ts` with generation guards per store. Each section
 loads its own data when mounted (`useMcpStore.ensureFresh`,

@@ -128,18 +128,18 @@ test('mobile comparisons drill into files, retry, resume, change source, and yie
       case '/api/git/identities': return Response.json([]);
       case '/api/git/global-identity': return Response.json(null);
       case '/api/source-control/binding': {
-        const guest = url.searchParams.get('directory') === '/board-repo';
-        const id = guest ? 'guest-repo' : 'repo';
-        const revision = guest ? 3 : 1;
+        const board = url.searchParams.get('directory') === '/board-repo';
+        const id = board ? 'board-bound-repo' : 'repo';
+        const revision = board ? 3 : 1;
         return Response.json({
           status: 'bound', revision,
           repository: {
             supported: true, repositoryId: id, configRevision: 'rev', bare: false,
-            remotes: [{ name: guest ? 'upstream' : 'origin', fetch: ENDPOINT, push: ENDPOINT }]
+            remotes: [{ name: board ? 'upstream' : 'origin', fetch: ENDPOINT, push: ENDPOINT }]
           },
           binding: {
             repositoryId: id, configRevision: 'rev', revision, state: 'bound',
-            providers: [{ provider: guest ? 'ext-source-control-provider' : 'github', instance: 'github.com', accountId: guest ? 'ext-source-control-provider#7' : ACCOUNT_ID, primaryRemote: guest ? 'upstream' : 'origin', readiness: 'ready', endpoint: ENDPOINT }],
+            providers: [{ provider: board ? 'teahouse' : 'github', instance: 'github.com', accountId: board ? 'teahouse#7' : ACCOUNT_ID, primaryRemote: board ? 'upstream' : 'origin', readiness: 'ready', endpoint: ENDPOINT }],
             remotes: [], auxiliary: []
           },
         });
@@ -359,32 +359,32 @@ test('mobile comparisons drill into files, retry, resume, change source, and yie
     const { usePullRequestSelectionStore } = await import('@/stores/usePullRequestSelectionStore');
     const { useSourceControlProviderRegistry } = await import('@/lib/source-control/providers/registry');
     const { acmeDescriptor } = await import('@/lib/source-control/providers/descriptor.fixture');
-    const guest = 'ext-source-control-provider';
-    const guestContext = { provider: guest, instance: 'https://github.com', accountId: `${guest}#7`, repositoryId: 'guest-repo', bindingRevision: 3, directory: '/board-repo', primaryRemote: 'upstream' };
-    const guestUser = { ...USER, provider: guest, instance: guestContext.instance };
-    const guestStatus = { ...CONNECTED, provider: guest, instance: guestContext.instance, user: guestUser, accounts: CONNECTED.accounts.map((account) => ({ ...account, id: guestContext.accountId, credentialId: guestContext.accountId, user: guestUser })) };
-    useSourceControlAuthStore.setState((state) => ({ entries: { ...state.entries, [getSourceControlAuthKey(guestContext)]: { status: guestStatus, isLoading: false, hasChecked: true } } }));
-    const descriptor = acmeDescriptor({ id: guest, label: 'Teahouse' });
-    useSourceControlProviderRegistry.setState({ ordered: [descriptor], byId: new Map([[guest, descriptor]]), status: 'ready', holdsList: true });
+    const provider = 'teahouse';
+    const providerContext = { provider, instance: 'https://github.com', accountId: `${provider}#7`, repositoryId: 'board-bound-repo', bindingRevision: 3, directory: '/board-repo', primaryRemote: 'upstream' };
+    const providerUser = { ...USER, provider, instance: providerContext.instance };
+    const providerStatus = { ...CONNECTED, provider, instance: providerContext.instance, user: providerUser, accounts: CONNECTED.accounts.map((account) => ({ ...account, id: providerContext.accountId, credentialId: providerContext.accountId, user: providerUser })) };
+    useSourceControlAuthStore.setState((state) => ({ entries: { ...state.entries, [getSourceControlAuthKey(providerContext)]: { status: providerStatus, isLoading: false, hasChecked: true } } }));
+    const descriptor = acmeDescriptor({ id: provider, label: 'Teahouse' });
+    useSourceControlProviderRegistry.setState({ ordered: [descriptor], byId: new Map([[provider, descriptor]]), status: 'ready', holdsList: true });
     await act(async () => { seed('/board-repo'); });
-    await act(async () => usePullRequestSelectionStore.getState().requestDiff('/repo', { kind: 'pr', number: 2, sourceRepo: { owner: 'mona', repo: 'teapot' } }, guestContext, '/board-repo'));
+    await act(async () => usePullRequestSelectionStore.getState().requestDiff('/repo', { kind: 'pr', number: 2, sourceRepo: { owner: 'mona', repo: 'teapot' } }, providerContext, '/board-repo'));
     for (let round = 0; round < 4; round += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
-    const guestRequest = requests.find((url) => url.pathname === '/api/walkthrough/pr-diff' && url.searchParams.get('provider') === guest);
-    expect(guestRequest?.searchParams.get('directory')).toBe('/board-repo');
-    expect(guestRequest?.searchParams.get('accountId')).toBe(guestContext.accountId);
-    expect(guestRequest?.searchParams.get('repositoryId')).toBe(guestContext.repositoryId);
-    expect(JSON.parse(guestRequest?.searchParams.get('source') ?? '{}')).toEqual({ kind: 'pr', number: 2, sourceRepo: { owner: 'mona', repo: 'teapot' } });
+    const boardRequest = requests.find((url) => url.pathname === '/api/walkthrough/pr-diff' && url.searchParams.get('provider') === provider);
+    expect(boardRequest?.searchParams.get('directory')).toBe('/board-repo');
+    expect(boardRequest?.searchParams.get('accountId')).toBe(providerContext.accountId);
+    expect(boardRequest?.searchParams.get('repositoryId')).toBe(providerContext.repositoryId);
+    expect(JSON.parse(boardRequest?.searchParams.get('source') ?? '{}')).toEqual({ kind: 'pr', number: 2, sourceRepo: { owner: 'mona', repo: 'teapot' } });
     expect(container.querySelector('[title="published.png"]')).not.toBeNull();
     // A consumed Board context must not outlive an authoritative rebind.
     const { repositoryBindingOwner } = await import('@/lib/source-control/repository-binding');
-    const bound = { status: 'bound' as const, revision: 3, repository: { supported: true, repositoryId: 'guest-repo', configRevision: 'rev', bare: false, remotes: [{ name: 'upstream', fetch: ENDPOINT, push: ENDPOINT }] }, binding: { repositoryId: 'guest-repo', configRevision: 'rev', revision: 3, state: 'bound' as const, providers: [{ provider: guest, instance: guestContext.instance, accountId: guestContext.accountId, primaryRemote: 'upstream', readiness: 'ready' as const, endpoint: ENDPOINT }], remotes: [], auxiliary: [] } };
+    const bound = { status: 'bound' as const, revision: 3, repository: { supported: true, repositoryId: 'board-bound-repo', configRevision: 'rev', bare: false, remotes: [{ name: 'upstream', fetch: ENDPOINT, push: ENDPOINT }] }, binding: { repositoryId: 'board-bound-repo', configRevision: 'rev', revision: 3, state: 'bound' as const, providers: [{ provider, instance: providerContext.instance, accountId: providerContext.accountId, primaryRemote: 'upstream', readiness: 'ready' as const, endpoint: ENDPOINT }], remotes: [], auxiliary: [] } };
     const mutation = repositoryBindingOwner.captureMutation(repositoryBindingOwner.scope('/board-repo'), bound);
     const beforeRebind = requests.length;
-    const replacement = { ...guestContext, accountId: `${guest}#8`, bindingRevision: 4 };
-    const replacementStatus = { ...guestStatus, accounts: guestStatus.accounts.map((account) => ({ ...account, id: replacement.accountId, credentialId: replacement.accountId })) };
+    const replacement = { ...providerContext, accountId: `${provider}#8`, bindingRevision: 4 };
+    const replacementStatus = { ...providerStatus, accounts: providerStatus.accounts.map((account) => ({ ...account, id: replacement.accountId, credentialId: replacement.accountId })) };
     useSourceControlAuthStore.setState((state) => ({ entries: { ...state.entries, [getSourceControlAuthKey(replacement)]: { status: replacementStatus, isLoading: false, hasChecked: true } } }));
     await act(async () => {
-      usePullRequestSelectionStore.getState().requestDiff('/repo', { kind: 'pr', number: 97, sourceRepo: { owner: 'mona', repo: 'teapot' } }, guestContext, '/board-repo');
+      usePullRequestSelectionStore.getState().requestDiff('/repo', { kind: 'pr', number: 97, sourceRepo: { owner: 'mona', repo: 'teapot' } }, providerContext, '/board-repo');
       expect(repositoryBindingOwner.setMutationResult(mutation, { ...bound, revision: 4, binding: { ...bound.binding, revision: 4, providers: bound.binding.providers.map((entry) => ({ ...entry, accountId: replacement.accountId })) } })).toBe(true);
       mutation.release();
     });

@@ -9,8 +9,7 @@ packages without bundled types. Behavior lives where those types are produced or
 consumed; this module owns only their shape.
 
 Quota provider ids mirror the providers the server reads in
-`packages/web/server/lib/quota/providers`; every other provider the server can
-serve arrives as an extension id.
+`packages/web/server/lib/quota/providers`; they are exactly that built-in set.
 
 ## Invariants
 
@@ -32,8 +31,8 @@ serve arrives as an extension id.
 
 ### Quota results
 
-- Built-in provider ids are the ones OhPiChamber reads itself. An installed
-  extension that provides quota is named `ext-<extension id>` by the server.
+- Built-in provider ids are the ones OhPiChamber reads itself; they are the
+  only quota providers.
 - `UsageWindowGiftReset.grantType` is the z.ai grant kind delivered per record
   by the list API. It is sent back unchanged on activation, and an absent value
   makes the runtimes fall back to `GLOBAL`.

@@ -52,19 +52,19 @@ export const githubLikeDescriptor = (): SourceControlProviderDescriptor => acmeD
   features: { ...acmeDescriptor().features, issueCloseReasonWrite: true, discussions: true, absoluteProjectUploads: true },
 });
 
-export const gitlabLikeDescriptor = (): SourceControlProviderDescriptor => acmeDescriptor({
-  id: 'gitlab',
-  label: 'GitLab',
+export const mergeHostDescriptor = (): SourceControlProviderDescriptor => acmeDescriptor({
+  id: 'mergehost',
+  label: 'Merge Host',
   order: 1,
   terminology: {
     changeRequest: 'mergeRequest', changeRequestPrefix: '!', issuePrefix: '#',
     sharedNumberSpace: false, abbreviation: 'MR', promptNoun: 'merge request', ci: 'pipeline',
   },
-  icon: { sprite: 'gitlab' },
+  icon: { path: 'M12 2L2 22h20L12 2z' },
   repository: { nestedNamespaces: true },
   instances: {
-    format: 'origin', defaultInstance: 'https://gitlab.com', multiple: true, allowLoopbackHttp: true, allowPort: true,
-    reserved: [], placeholder: 'https://gitlab.example.com',
+    format: 'origin', defaultInstance: 'https://merge.example.com', multiple: true, allowLoopbackHttp: true, allowPort: true,
+    reserved: [], placeholder: 'https://mergehost.example.com',
   },
   urls: {
     changeRequest: ['/{namespace+}/{repo}/-/merge_requests/{number}'],

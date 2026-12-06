@@ -2,7 +2,7 @@
 
 ## Purpose
 
-OhPiChamber is an OpenChamber hard fork running on Oh My Pi (OMP) only. v1.0.0 is released across Web/PWA, Electron, hosted and Capacitor mobile, and the Guest SDK; OpenCode and the VS Code extension are removed.
+OhPiChamber is an OpenChamber hard fork running on Oh My Pi (OMP) only. v1.0.0 is released across Web/PWA, Electron, hosted and Capacitor mobile; OpenCode and the VS Code extension are removed.
 
 This file holds always-on repository rules and routing. Workflows and module contracts live in skills and module documentation.
 <!-- workflow:start -->
@@ -80,10 +80,8 @@ Before editing, you **MUST**:
 - `packages/agent-service`: standalone Bun Agent Service and OMP SDK worker host.
 - `packages/electron`: native desktop shell and privileged Electron boundary.
 - `packages/mobile`: Capacitor iOS/Android shell connecting to an OpenChamber host.
-- `packages/sdk`: Guest panel contract (`connectHost`, manifest parse, iframe envelope); import from here rather than copying types into `packages/ui`.
-- `packages/extensions`: app-owned SDK extensions and build registry (not a Bun workspace; see its `DOCUMENTATION.md`).
 
-UI uses `canonicalClient` through the Host Gateway `/api/agent/v1` and keeps host-owned capabilities on `RuntimeAPIs`, `runtimeFetch`, and shared browser/realtime helpers (`packages/sdk` stays the Guest contract). Electron embeds the Node.js Host Gateway in-process while the Bun Agent Service and SDK workers run as separate processes; dev loads loopback/HMR UI and packaged builds load `ohpichamber-ui://` with the loopback host as API entrypoint. Mobile connects to a host and runs no local Agent Service or Guest services. Shared contracts must define intentional behavior for every retained surface.
+UI uses `canonicalClient` through the Host Gateway `/api/agent/v1` and keeps host-owned capabilities on `RuntimeAPIs`, `runtimeFetch`, and shared browser/realtime helpers. Electron embeds the Node.js Host Gateway in-process while the Bun Agent Service and OMP SDK workers run as separate processes; dev loads loopback/HMR UI and packaged builds load `ohpichamber-ui://` with the loopback host as API entrypoint. Mobile connects to a host and runs no local Agent Service. Shared contracts must define intentional behavior for every retained surface.
 
 ## Always-On Constraints
 
@@ -123,7 +121,6 @@ High-value anchors:
 - Performance tooling: `scripts/perf/DOCUMENTATION.md`
 - Electron: `packages/electron/README.md`
 - Mobile: `packages/mobile/README.md`
-- SDK: `packages/sdk/DOCUMENTATION.md`
 
 ### On-demand references
 

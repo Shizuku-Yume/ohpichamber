@@ -1,9 +1,5 @@
 import { readSourceControlProvider } from '@/lib/source-control/providerLookup';
-import { shortHash, type DiffCommentOrigin } from './diffCommentOrigin';
-
-const changeRequestReference = (origin: Extract<DiffCommentOrigin, { kind: 'change-request' }>) => (
-    origin.provider === 'gitlab' ? `!${origin.number}` : `#${origin.number}`
-);
+import { changeRequestReference, shortHash, type DiffCommentOrigin } from './diffCommentOrigin';
 
 export function describeDiffCommentOrigin(origin: DiffCommentOrigin): string {
     switch (origin.kind) {

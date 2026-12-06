@@ -12,14 +12,13 @@ import React from 'react';
 
 import { ComposerDictation } from '@/components/dictation/ComposerDictation';
 import { Icon } from '@/components/icon/Icon';
-import type { GuestAttachItem } from '@/hooks/useGuestSurfaces';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { isDictationCaptureSupported } from '@/lib/dictation/use-dictation-audio-source';
 import { ModelControls } from '../../ModelControls';
 import { ComposerActionButtons } from './ComposerActionButtons';
-import { ComposerAttachmentControls, type ComposerTrackerPicker } from './ComposerAttachmentControls';
+import { ComposerAttachmentControls } from './ComposerAttachmentControls';
 import { FocusModeButton } from './FocusModeButton';
 import { ComposerModeSelector, type ComposerModeValue } from './ComposerModeSelector';
 import type { DraftGoalObjective, DraftSessionMode } from '@/sync/session-ui-store';
@@ -63,10 +62,6 @@ interface ComposerFooterProps {
     onPickLocalFiles: () => void;
     onOpenGitHubPicker: () => void;
     repositoryProvider?: SourceControlProvider;
-    /** One entry per signed-in tracker, in the server's order. */
-    trackerPickers?: readonly ComposerTrackerPicker[];
-    attachGuests?: readonly GuestAttachItem[];
-    onOpenGuestAttach?: (guestId: string) => void;
     onOpenAttachSheet: () => void;
     onToggleExpandedInput: () => void;
     onCyclePermissionMode: () => void;
@@ -136,9 +131,6 @@ function ComposerFooterView(props: ComposerFooterProps) {
         onPickLocalFiles,
         onOpenGitHubPicker,
         repositoryProvider,
-        trackerPickers,
-        attachGuests,
-        onOpenGuestAttach,
         onOpenAttachSheet,
         onToggleExpandedInput,
         onCyclePermissionMode,
@@ -190,11 +182,8 @@ function ComposerFooterView(props: ComposerFooterProps) {
                                 handlePickLocalFiles={onPickLocalFiles}
                                 openGitHubPicker={onOpenGitHubPicker}
                                 repositoryProvider={repositoryProvider}
-                                trackerPickers={trackerPickers}
                                 onOpenSettings={isBtw ? undefined : onOpenSettings}
                                 onOpenMobileSheet={onOpenAttachSheet}
-                                attachGuests={attachGuests}
-                                onOpenGuestAttach={onOpenGuestAttach}
                                 filesOnly={isBtw}
                             />
                             {!isBtw ? <PermissionAutoAcceptButton
@@ -214,7 +203,7 @@ function ComposerFooterView(props: ComposerFooterProps) {
                                             <button
                                                 type="button"
                                                 className={footerIconButtonClass}
-                                    onMouseDown={(event) => event.preventDefault()}
+                                                onMouseDown={(event) => event.preventDefault()}
                                                 onPointerDownCapture={(event) => {
                                                     if (event.pointerType === "touch") {
                                                         event.preventDefault();
@@ -263,10 +252,7 @@ function ComposerFooterView(props: ComposerFooterProps) {
                             handlePickLocalFiles={onPickLocalFiles}
                             openGitHubPicker={onOpenGitHubPicker}
                             repositoryProvider={repositoryProvider}
-                            trackerPickers={trackerPickers}
                             onOpenSettings={isBtw ? undefined : onOpenSettings}
-                            attachGuests={attachGuests}
-                            onOpenGuestAttach={onOpenGuestAttach}
                             filesOnly={isBtw}
                         />
                         {!isBtw ? <FocusModeButton

@@ -72,9 +72,9 @@ export default defineConfig({
       },
     },
     // Locale dictionaries keep only their own locale's slices of the shared
-    // i18n aggregates, so the eager bootstrap stops carrying all fifteen
-    // locales. Build-time only transform: the sources stay untouched for the
-    // upstream merge and the key-parity tests.
+    // i18n aggregates, so the eager bootstrap does not carry every locale's
+    // copy of them. Build-time only transform: the sources stay untouched for
+    // the key-parity tests.
     ...localeSlicesPlugins(),
     themeJsonHmrPlugin(),
     VitePWA({
@@ -99,8 +99,6 @@ export default defineConfig({
   ],
   resolve: {
     alias: [
-      { find: 'ohpichamber-sdk/schemas', replacement: path.resolve(__dirname, '../sdk/src/schemas.ts') },
-      { find: 'ohpichamber-sdk', replacement: path.resolve(__dirname, '../sdk/src/index.ts') },
       { find: '@ohpichamber/ui', replacement: path.resolve(__dirname, '../ui/src') },
       { find: '@web', replacement: path.resolve(__dirname, './src') },
       { find: '@', replacement: path.resolve(__dirname, '../ui/src') },
@@ -122,10 +120,6 @@ export default defineConfig({
         changeOrigin: true,
       },
       '/health': {
-        target: `http://127.0.0.1:${process.env.OHPICHAMBER_PORT || 3001}`,
-        changeOrigin: true,
-      },
-      '/linear': {
         target: `http://127.0.0.1:${process.env.OHPICHAMBER_PORT || 3001}`,
         changeOrigin: true,
       },

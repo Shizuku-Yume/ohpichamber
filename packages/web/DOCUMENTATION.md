@@ -20,7 +20,7 @@ This package owns the browser build, Vite plugins, development launchers and web
 - The emitted CLI also carries `build/scripts/standalone-loader.mjs`; the
   published compatibility entry uses the package-root copy of the same loader.
 - Prepack stages the Agent Runtime from the installed dependencies on every
-  pack; an existing runtime manifest does not prove the staged SDK is current.
+  pack; an existing runtime manifest does not prove the staged runtime is current.
 - The server compiler program is checked before type-checking or deleting the
   previous build. Only implementation sources physically inside this package
   may participate; dependency declarations can remain external.
@@ -33,14 +33,12 @@ This package owns the browser build, Vite plugins, development launchers and web
   with bun and npm, runs its checks with the installed package as the working
   directory so bare imports resolve as they do for its server, fails when that
   resolves an unpatched zod or bun-pty or when a patched dependency is missing
-  from the list, and runs in release and canary before publishing. It packs the
-  SDK too and points the install at that tarball, because the web package
-  depends on an SDK version that may not be on npm yet. Patches of UI
+  from the list, and runs in release and canary before publishing. Patches of UI
   dependencies need no entry: Vite bundles them into `dist`.
 - Local and remote `oc-dev` deployment runs the installed CLI at
   `node_modules/ohpichamber/bin/cli.js`.
 - Runtime JSON, text, `.sh`, `.cmd`, and CJS siblings are copied beside their
-  emitted importers, including built-in extensions. Tests and test-support
+  emitted importers. Tests and test-support
   files are excluded. Declaration-only `.d.ts` contracts are copied without
   overwriting compiler-emitted declarations.
 
@@ -61,7 +59,7 @@ This package owns the browser build, Vite plugins, development launchers and web
 
 ### Why declarations are copied separately from compiler output
 
-Declaration-only `.d.ts` contracts (such as tracker, source-control, and ambient
+Declaration-only `.d.ts` contracts (such as source-control and ambient
 runtime declarations) are not emitted by `tsc`. Copying them with `COPYFILE_EXCL`
 preserves emitted type references without overwriting `tsc`-generated declarations.
 `preserveSymlinks` keeps inferred dependency names portable with Bun's isolated

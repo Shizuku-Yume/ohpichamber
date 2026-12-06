@@ -6,38 +6,12 @@ import { z } from 'zod';
 
 import { dict as enDict } from './messages/en';
 import { getCustomizableShortcutActions } from '@/lib/shortcuts';
-import { dict as esDict } from './messages/es';
-import { dict as deDict } from './messages/de';
-import { dict as frDict } from './messages/fr';
-import { dict as nlDict } from './messages/nl';
-import { dict as jaDict } from './messages/ja';
-import { dict as koDict } from './messages/ko';
-import { dict as plDict } from './messages/pl';
-import { dict as ptBrDict } from './messages/pt-BR';
-import { dict as ukDict } from './messages/uk';
 import { dict as zhCnDict } from './messages/zh-CN';
-import { dict as zhTwDict } from './messages/zh-TW';
-import { dict as trDict } from './messages/tr';
-import { dict as arDict } from './messages/ar';
-import { dict as heDict } from './messages/he';
 import { ompSettingsI18n } from './messages/omp-settings.i18n';
 
 const localeDictionaries = {
   en: enDict,
-  de: deDict,
-  fr: frDict,
-  nl: nlDict,
-  es: esDict,
-  ja: jaDict,
-  'pt-BR': ptBrDict,
-  uk: ukDict,
-  ko: koDict,
-  pl: plDict,
   'zh-CN': zhCnDict,
-  'zh-TW': zhTwDict,
-  tr: trDict,
-  ar: arDict,
-  he: heDict,
 } as const;
 
 describe('i18n dictionaries', () => {
@@ -82,42 +56,19 @@ describe('i18n dictionaries', () => {
     }
   });
 
-  // A review host's change carries the same provider-neutral wording as a pull
-  // or merge request: each `change` member names its host through `{provider}`.
-  test('change families name their provider in every locale', () => {
-    const changeKeys = [
-      'settings.sourceControl.provider.description.change',
-      'references.picker.empty.notConnected.change',
-      'chat.chatInput.actions.linkRepositoryItem.change',
-      'session.newWorktree.actions.startFromRepository.change',
-      'sourceBoard.list.repository.change',
-      'gitView.change.actions.openOnProviderAria',
-      'settings.sourceControl.field.username.info',
-      'settings.sourceControl.field.httpPassword.info',
-      'settings.sourceControl.field.httpPassword.rejected',
-    ] as const;
-    for (const [locale, dictionary] of Object.entries(localeDictionaries)) {
-      for (const key of changeKeys) {
-        expect(`${locale} ${key}: ${dictionary[key].includes('{provider}')}`).toBe(`${locale} ${key}: true`);
-        expect(`${locale} ${key}: ${/GitHub|GitLab|Gerrit|Linear/.test(dictionary[key])}`).toBe(`${locale} ${key}: false`);
-      }
-    }
-  });
   // A sentence that names its provider through `{provider}` serves every
-  // provider; a literal product name would put GitHub's words on Gitea's card.
+  // provider; a literal product name would put GitHub's words on another host's card.
   test('provider sentences keep {provider} and name no product in every locale', () => {
     const english: Record<string, string> = enDict;
     const providerKeys = Object.keys(english).filter((key) => english[key].includes('{provider}'));
     expect(providerKeys.length).toBeGreaterThan(0);
-    expect(providerKeys).toContain('sourceBoard.list.repository.change');
-    expect(providerKeys).toContain('chat.chatInput.actions.linkRepositoryItem.change');
+    expect(providerKeys).toContain('settings.sourceControl.field.username.info');
     for (const [locale, dictionary] of Object.entries(localeDictionaries)) {
       const translated: Record<string, string> = dictionary;
       for (const key of providerKeys) {
         const text = translated[key];
-        if (text === undefined && (locale === 'ar' || locale === 'he')) continue;
         expect(`${locale} ${key}: ${(text ?? '').includes('{provider}')}`).toBe(`${locale} ${key}: true`);
-        expect(`${locale} ${key}: ${/GitHub|GitLab|Linear/.test(text ?? '')}`).toBe(`${locale} ${key}: false`);
+        expect(`${locale} ${key}: ${/GitHub|Linear/.test(text ?? '')}`).toBe(`${locale} ${key}: false`);
       }
     }
   });
@@ -151,19 +102,10 @@ describe('i18n dictionaries', () => {
   });
 
   test('all locales stay in key parity with english', () => {
-    const sharedEnglishKeys = Object.keys(enDict).filter((k) => !k.startsWith('settings.omp.')).sort();
     const allEnglishKeys = Object.keys(enDict).sort();
 
     for (const [locale, dictionary] of Object.entries(localeDictionaries)) {
-      if (locale === 'ar' || locale === 'he') {
-        const extra = Object.keys(dictionary).filter((k) => !(k in enDict));
-        expect(extra, `${locale} extra keys`).toEqual([]);
-      } else if (locale === 'zh-CN') {
-        expect(Object.keys(dictionary).sort(), `${locale} keys`).toEqual(allEnglishKeys);
-      } else {
-        expect(Object.keys(dictionary).filter((k) => !k.startsWith('settings.omp.')).sort(), `${locale} keys`)
-          .toEqual(sharedEnglishKeys);
-      }
+      expect(Object.keys(dictionary).sort(), `${locale} keys`).toEqual(allEnglishKeys);
     }
   });
 
@@ -228,12 +170,8 @@ describe('i18n dictionaries', () => {
 
   test('all locales expose language label keys', () => {
     for (const [, dictionary] of Object.entries(localeDictionaries)) {
-      expect(dictionary['common.language.german']).toBeTruthy();
-      expect(dictionary['common.language.dutch']).toBeTruthy();
-      expect(dictionary['common.language.french']).toBeTruthy();
-      expect(dictionary['common.language.japanese']).toBeTruthy();
-      expect(dictionary['common.language.arabic']).toBeTruthy();
-      expect(dictionary['common.language.hebrew']).toBeTruthy();
+      expect(dictionary['common.language.english']).toBeTruthy();
+      expect(dictionary['common.language.simplifiedChinese']).toBeTruthy();
     }
   });
 
@@ -300,12 +238,6 @@ describe('i18n dictionaries', () => {
     expect(syntaxFailures).toEqual([]);
 
     const auditedOpenCodeKeys = new Set([
-      'integrationsCatalog.entry.resource-monitor.details',
-      'settings.extensions.capability.service.providesQuota',
-      'settings.extensions.capability.service.providesQuota.credentials',
-      'settings.extensions.capability.service.providesQuota.none',
-      'settings.extensions.service.providesQuota',
-      'settings.extensions.service.providesQuota.none',
       'settings.omp.items.commands.enableOpencodeProject.description',
       'settings.omp.items.commands.enableOpencodeProject.label',
       'settings.omp.items.commands.enableOpencodeUser.description',
@@ -322,7 +254,7 @@ describe('i18n dictionaries', () => {
       .map(([key, value]) => `${key}: "${value}"`);
     expect(unaudited).toEqual([]);
   });
-  test('every exposed OMP setting id has a non-empty translated label in omp-settings.i18n.ts across all 15 locales', () => {
+  test('every exposed OMP setting id has a non-empty translated label in omp-settings.i18n.ts in both locales', () => {
     const agentServiceDir = join(dirname(fileURLToPath(import.meta.url)), '../../../../agent-service');
     const rawExposedIds = execFileSync(
       process.execPath,
@@ -339,7 +271,6 @@ describe('i18n dictionaries', () => {
     expect([...ompEntries.keys()].sort()).toEqual([...allLocales].sort());
 
     const nonEnglishLocales = allLocales.filter((locale) => locale !== 'en');
-    const cjkAndRtlLocales = nonEnglishLocales.filter((locale) => locale !== 'zh-CN' && locale !== 'zh-TW');
     const identicalToEnglishAllowlist = {
       topP: nonEnglishLocales,
       topK: nonEnglishLocales,
@@ -347,20 +278,11 @@ describe('i18n dictionaries', () => {
       'glob.enabled': nonEnglishLocales,
       'grep.enabled': nonEnglishLocales,
       'ratchet.enabled': nonEnglishLocales,
-      'prewalk.enabled': cjkAndRtlLocales,
       'magicKeywords.ultrathink': nonEnglishLocales,
       'magicKeywords.chillax': nonEnglishLocales,
       'magicKeywords.jevify': nonEnglishLocales,
-      'magicKeywords.orchestrate': nonEnglishLocales.filter((locale) => locale !== 'he'),
-      'magicKeywords.workflow': nonEnglishLocales.filter((locale) => locale !== 'he'),
-      'skills.enabled': ['de'],
-      'debug.enabled': ['de', 'nl', 'pl'],
-      'skills.enablePiUser': ['es'],
-      'skills.enableAgentsUser': ['es'],
-      'skills.enableClaudeProject': ['nl'],
-      'skills.enablePiProject': ['nl'],
-      'skills.enableAgentsProject': ['nl'],
-      'commands.enableClaudeProject': ['nl'],
+      'magicKeywords.orchestrate': nonEnglishLocales,
+      'magicKeywords.workflow': nonEnglishLocales,
     } satisfies Record<string, readonly string[]>;
 
     const englishMap = ompEntries.get('en')!;
@@ -422,7 +344,7 @@ describe('i18n dictionaries', () => {
     expect(staleAllowlist).toEqual([]);
   });
 
-  test('OMP number unit labels for minutes and hours are translated across all 15 locales', () => {
+  test('OMP number unit labels for minutes and hours are translated in both locales', () => {
     const allLocales = Object.keys(localeDictionaries);
     const ompEntries = new Map<string, ReadonlyMap<string, string>>(
       Object.entries(ompSettingsI18n).map(([locale, dict]) => [locale, new Map(Object.entries(dict))]),
@@ -434,7 +356,7 @@ describe('i18n dictionaries', () => {
       for (const locale of allLocales) {
         const value = ompEntries.get(locale)?.get(unitKey);
         expect(value?.trim().length ?? 0, `${locale} ${unitKey}`).toBeGreaterThan(0);
-        if (locale !== 'en' && !(unitKey === 'settings.omp.unit.minutes' && locale === 'fr')) {
+        if (locale !== 'en') {
           expect(value, `${locale} ${unitKey}`).not.toBe(enValue);
         }
       }

@@ -4,10 +4,19 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInstanceAliasStore, instanceHostname, normalizeInstanceAlias } from './instance-aliases.js';
 import { registerSourceControlRoutes } from './routes.js';
+import { createSourceControlProviders } from './provider-registry.js';
 
-const missingGt = (_file, _args, _options, callback) => {
-  callback(Object.assign(new Error('gt not installed'), { code: 'ENOENT' }));
-};
+// Enterprise hosts the test controls outright, behind the real GitHub
+// descriptor: the route only ever asks the implementation for its instances.
+const githubHostsProviders = (hosts) => createSourceControlProviders({
+  loaders: {
+    github: async () => ({ createProvider: () => ({
+      classifyFailure: () => 'provider-error',
+      auth: { listInstances: async () => hosts, listConnectedAccounts: async () => [] },
+      resources: {},
+    }) }),
+  },
+});
 
 describe('normalizeInstanceAlias', () => {
   it('spells an alias the way the provider spells its instances', () => {
@@ -50,23 +59,23 @@ describe('instance alias store', () => {
 
   it('round-trips one instance and drops it when its list empties', async () => {
     const store = createInstanceAliasStore({ filePath });
-    await store.set('gitlab', 'https://code.internal.net', ['https://domain-a.internal-a.net']);
-    await store.set('gitea', 'https://gitea.example.com', ['https://git.example.com']);
+    await store.set('github', 'code.internal.net', ['domain-a.internal-a.net']);
+    await store.set('ext-forge', 'https://forge.example.com', ['https://git.example.com']);
     expect(await createInstanceAliasStore({ filePath }).list()).toEqual({
-      gitlab: { 'https://code.internal.net': ['https://domain-a.internal-a.net'] },
-      gitea: { 'https://gitea.example.com': ['https://git.example.com'] },
+      github: { 'code.internal.net': ['domain-a.internal-a.net'] },
+      'ext-forge': { 'https://forge.example.com': ['https://git.example.com'] },
     });
     expect((await fs.stat(filePath)).mode & 0o777).toBe(0o600);
 
-    await store.set('gitlab', 'https://code.internal.net', []);
-    expect(await store.list()).toEqual({ gitea: { 'https://gitea.example.com': ['https://git.example.com'] } });
+    await store.set('github', 'code.internal.net', []);
+    expect(await store.list()).toEqual({ 'ext-forge': { 'https://forge.example.com': ['https://git.example.com'] } });
   });
 
   it('refuses a file it cannot parse and leaves it untouched', async () => {
     await fs.writeFile(filePath, '{"version":2,"providers":{}}');
     const store = createInstanceAliasStore({ filePath });
     await expect(store.list()).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_INSTANCE_ALIASES' });
-    await expect(store.set('gitlab', 'https://code.internal.net', ['https://a.example.com'])).rejects.toMatchObject({
+    await expect(store.set('github', 'code.internal.net', ['domain-a.internal-a.net'])).rejects.toMatchObject({
       code: 'INVALID_SOURCE_CONTROL_INSTANCE_ALIASES',
     });
     await expect(fs.readFile(filePath, 'utf8')).resolves.toBe('{"version":2,"providers":{}}');
@@ -74,7 +83,7 @@ describe('instance alias store', () => {
 
   it('writes nothing when the check refuses', async () => {
     const store = createInstanceAliasStore({ filePath });
-    await expect(store.set('gitlab', 'https://code.internal.net', ['https://a.example.com'], () => {
+    await expect(store.set('github', 'code.internal.net', ['domain-a.internal-a.net'], () => {
       throw Object.assign(new Error('taken'), { code: 'INSTANCE_ALIAS_TAKEN' });
     })).rejects.toMatchObject({ code: 'INSTANCE_ALIAS_TAKEN' });
     await expect(fs.access(filePath)).rejects.toMatchObject({ code: 'ENOENT' });
@@ -104,11 +113,7 @@ describe('instance alias routes', () => {
     const app = { get: vi.fn(record), post: vi.fn(record), put: vi.fn(), delete: vi.fn(), use: vi.fn() };
     registerSourceControlRoutes(app, {
       configRoot: directory,
-      gitea: { execFile: missingGt },
-      gitlab: { store: {
-        listInstances: async () => ['https://code.internal.net', 'https://other.internal.net'],
-        readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-      } },
+      providers: githubHostsProviders(['code.internal.net', 'other.internal.net']),
     });
     const call = async (route, req) => {
       const json = vi.fn();
@@ -127,20 +132,20 @@ describe('instance alias routes', () => {
   it('saves aliases of an added instance and lists them with it', async () => {
     const routes = mount();
     await expect(routes.setAliases({
-      provider: 'gitlab', instance: 'https://code.internal.net', aliases: ['domain-a.internal-a.net', 'https://domain-a.internal-a.net'],
-    })).resolves.toEqual({ status: 200, body: { aliases: ['https://domain-a.internal-a.net'] } });
+      provider: 'github', instance: 'code.internal.net', aliases: ['domain-a.internal-a.net', 'https://domain-a.internal-a.net'],
+    })).resolves.toEqual({ status: 200, body: { aliases: ['domain-a.internal-a.net'] } });
 
     const { body } = await routes.listInstances();
     expect(body.instances).toContainEqual({
-      provider: 'gitlab', instance: 'https://code.internal.net', instanceAliases: ['https://domain-a.internal-a.net'],
+      provider: 'github', instance: 'code.internal.net', instanceAliases: ['domain-a.internal-a.net'],
     });
-    expect(body.instances).toContainEqual({ provider: 'gitlab', instance: 'https://other.internal.net' });
+    expect(body.instances).toContainEqual({ provider: 'github', instance: 'other.internal.net' });
   });
 
   it('refuses a default instance and one the provider does not know', async () => {
     const routes = mount();
-    for (const instance of ['https://gitlab.com', 'https://unknown.internal.net']) {
-      await expect(routes.setAliases({ provider: 'gitlab', instance, aliases: ['a.example.com'] }))
+    for (const instance of ['github.com', 'unknown.internal.net']) {
+      await expect(routes.setAliases({ provider: 'github', instance, aliases: ['a.example.com'] }))
         .resolves.toMatchObject({ status: 404, body: { code: 'NOT_FOUND', details: { reason: 'SOURCE_CONTROL_INSTANCE_UNKNOWN' } } });
     }
   });
@@ -148,20 +153,20 @@ describe('instance alias routes', () => {
   it('refuses an address that already names an instance or another instance\'s alias', async () => {
     const routes = mount();
     for (const alias of ['other.internal.net', 'github.com', 'code.internal.net']) {
-      await expect(routes.setAliases({ provider: 'gitlab', instance: 'https://code.internal.net', aliases: [alias] }))
+      await expect(routes.setAliases({ provider: 'github', instance: 'code.internal.net', aliases: [alias] }))
         .resolves.toMatchObject({ status: 409, body: { code: 'CONFLICT', details: { reason: 'INSTANCE_ALIAS_TAKEN' } } });
     }
-    await routes.setAliases({ provider: 'gitlab', instance: 'https://other.internal.net', aliases: ['mirror.internal.net'] });
-    await expect(routes.setAliases({ provider: 'gitlab', instance: 'https://code.internal.net', aliases: ['mirror.internal.net'] }))
-      .resolves.toMatchObject({ status: 409, body: { code: 'CONFLICT', details: { reason: 'INSTANCE_ALIAS_TAKEN', alias: 'https://mirror.internal.net' } } });
+    await routes.setAliases({ provider: 'github', instance: 'other.internal.net', aliases: ['mirror.internal.net'] });
+    await expect(routes.setAliases({ provider: 'github', instance: 'code.internal.net', aliases: ['mirror.internal.net'] }))
+      .resolves.toMatchObject({ status: 409, body: { code: 'CONFLICT', details: { reason: 'INSTANCE_ALIAS_TAKEN', alias: 'mirror.internal.net' } } });
     // Its own aliases are no conflict when it saves them again.
-    await expect(routes.setAliases({ provider: 'gitlab', instance: 'https://other.internal.net', aliases: ['mirror.internal.net'] }))
+    await expect(routes.setAliases({ provider: 'github', instance: 'other.internal.net', aliases: ['mirror.internal.net'] }))
       .resolves.toMatchObject({ status: 200 });
   });
 
   it('refuses an address that is not one', async () => {
     const routes = mount();
-    await expect(routes.setAliases({ provider: 'gitlab', instance: 'https://code.internal.net', aliases: ['http://plain.example.com'] }))
+    await expect(routes.setAliases({ provider: 'github', instance: 'code.internal.net', aliases: ['http://plain.example.com'] }))
       .resolves.toMatchObject({ status: 400, body: { code: 'INVALID_REQUEST', details: { reason: 'INVALID_INSTANCE_ALIAS', alias: 'http://plain.example.com' } } });
   });
 
@@ -170,7 +175,7 @@ describe('instance alias routes', () => {
     try {
       await fs.writeFile(path.join(directory, 'source-control-instance-aliases.json'), 'not json');
       const { body } = await mount().listInstances();
-      expect(body.instances).toContainEqual({ provider: 'gitlab', instance: 'https://code.internal.net' });
+      expect(body.instances).toContainEqual({ provider: 'github', instance: 'code.internal.net' });
     } finally {
       warn.mockRestore();
     }

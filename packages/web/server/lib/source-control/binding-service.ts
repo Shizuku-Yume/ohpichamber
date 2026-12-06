@@ -4,7 +4,7 @@ import {
 } from './binding-input.js';
 
 import { normalizeSourceControlProviderInstance } from './provider-instance.js';
-import { isExtensionProviderId, isProviderId, isProviderUsername } from './provider-id.js';
+import { isProviderId, isProviderUsername } from './provider-id.js';
 import { sourceControlProviderDescriptors } from './provider-descriptors.js';
 import { resolvePrivateRepositoryIdentity } from './repository-identity.js';
 import { fingerprintRemoteUrl, redactRemoteUrl } from './url-redaction.js';
@@ -31,12 +31,6 @@ const hasExactKeys = <Value extends object>(value: Value, required: string[], op
   const keys = Object.keys(value);
   return required.every((key) => keys.includes(key))
     && keys.every((key) => required.includes(key) || optional.includes(key));
-};
-
-const requiredIdentityString = <Value>(value: Value, name: string, provider: string, makeError = bindingInputError) => {
-  if (!isExtensionProviderId(provider)) return requiredString(value, name, makeError);
-  if (!isTagString(value) || !value.length) throw makeError(`${name} is required`);
-  return value;
 };
 
 const providerOrigin = (provider: string, instance: string) => {
@@ -104,7 +98,7 @@ async function parseProviders(value: readonly unknown[], repositoryRemotes: Sour
     const result: BindingDraft['providers'][number] = {
       provider: name,
       instance,
-      accountId: requiredIdentityString(provider.accountId, 'accountId', name),
+      accountId: requiredString(provider.accountId, 'accountId'),
       primaryRemote,
       readiness: 'ready',
       endpoint: { displayUrl: endpoint.displayUrl, fingerprint: endpoint.fingerprint },
@@ -444,9 +438,7 @@ export function createBindingService({
         || account.providerUserId !== reference.providerUserId
         || !safePresentationText(account.providerUserId)
         || account.status !== 'valid' || !['oauth', 'pat', 'cli'].includes(account.source)
-        || !(isExtensionProviderId(reference.provider) && isTagString(account.user?.id)
-          ? account.user.id.length > 0 && account.user.id.length <= 256
-          : isInteger(account.user?.id) && account.user.id >= 0)
+        || !(isInteger(account.user?.id) && account.user.id >= 0)
         || !isProviderUsername(account.user.login)
         || account.providerUserId !== `${instance}#${account.user.id}`) return unavailablePresentation();
       return {
@@ -498,7 +490,7 @@ export function createBindingService({
     if (!isProviderId(provider)) throw makeContextError('Source control provider is invalid');
     if (!sourceControlProviderDescriptors.has(provider)) throw unavailableProviderError();
     const instance = normalizeProviderInstance(provider, input.instance, makeRequiredFieldError);
-    const accountId = requiredIdentityString(input.accountId, 'accountId', provider, makeRequiredFieldError);
+    const accountId = requiredString(input.accountId, 'accountId', makeRequiredFieldError);
     const primaryRemote = requiredString(input.primaryRemote, 'primaryRemote', makeRequiredFieldError);
     const bindingRevision = input.bindingRevision;
     if (!isInteger(bindingRevision) || bindingRevision < 0) throw makeContextError('bindingRevision is required');
@@ -553,7 +545,7 @@ export function createBindingService({
     return {
       provider,
       instance: providerInstanceKey(provider, target.instance),
-      accountId: requiredIdentityString(target.accountId, 'accountId', provider),
+      accountId: requiredString(target.accountId, 'accountId'),
       primaryRemote: requiredString(target.primaryRemote, 'primaryRemote'),
     };
   };
@@ -1133,9 +1125,9 @@ export function createBindingService({
       return store.adoptAccount({
         provider,
         instance: normalizeProviderInstance(provider, identity.instance),
-        accountId: requiredIdentityString(identity.accountId, 'accountId', provider),
+        accountId: requiredString(identity.accountId, 'accountId'),
         credentialRevision: identity.credentialRevision,
-        providerUserId: requiredIdentityString(identity.providerUserId, 'providerUserId', provider),
+        providerUserId: requiredString(identity.providerUserId, 'providerUserId'),
       });
     },
     accountUnavailable: async (identity: AccountIdentityRequest) => {
@@ -1146,7 +1138,7 @@ export function createBindingService({
       return store.reconcileAccount({
         provider,
         instance: normalizeProviderInstance(provider, identity.instance),
-        accountId: requiredIdentityString(identity.accountId, 'accountId', provider),
+        accountId: requiredString(identity.accountId, 'accountId'),
       });
     },
   };

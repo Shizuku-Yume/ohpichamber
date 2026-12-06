@@ -3,7 +3,7 @@ import type { UsageAccounts, UsageAuthLimit, UsageAuthReport } from '@ohpichambe
 import { UsageCard } from './UsageCard';
 import { useQuotaAutoRefresh, useQuotaProviders, useQuotaStore } from '@/stores/useQuotaStore';
 import { updateDesktopSettings } from '@/lib/persistence';
-import { QuotaProviderLogo } from '@/components/usage/QuotaProviderLogo';
+import { ProviderLogo } from '@/components/ui/ProviderLogo';
 import {
   Collapsible,
   CollapsibleContent,
@@ -211,7 +211,7 @@ const ProviderQuota: React.FC<{ providerId: QuotaProviderId; settingsItem?: stri
     <SettingsSection
       title={(
         <span className="flex items-center gap-2">
-          <QuotaProviderLogo providerId={providerId} className="h-4 w-4 shrink-0" />
+          <ProviderLogo providerId={providerId} className="h-4 w-4 shrink-0" />
           {providerName}
         </span>
       )}

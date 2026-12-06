@@ -29,7 +29,7 @@ These scripts own desktop asset staging, Electron bundling and native-module rep
 
 - The web package contributes `build/server` and `build/bin` to the archive. Its original source trees, TypeScript sources, and source maps across dependencies stay out.
 
-- Packaging rebuilds the SDK before the web server is bundled because the server imports its built exports. Asset-copy failure removes partially staged output so a later package cannot consume it.
+- Asset-copy failure removes partially staged output so a later package cannot consume it.
 - `early-startup.mjs` remains a shared runtime import of both main bundles. Inlining it gives entry and main separate handoff slots. The web server and native dependencies remain external: inlining the server can promote bun-pty's guarded dynamic import into a load-time `bun:ffi` import that Node cannot resolve.
 - macOS executable UUIDs derive from appId and remain stable across versions so Local Network consent survives updates. Rewriting the UUID precedes signing. ARM64 receives an ad-hoc signature after the rewrite so unsigned builds launch; x64 runs unsigned and its unsigned Electron framework prevents the same codesign operation.
 - `generate-macos-icon-assets.mjs` compiles `AppIcon.icon` into `Assets.car` and `icon.icns` from `resources/icons` (or a passed icon directory) for both old and current macOS versions.

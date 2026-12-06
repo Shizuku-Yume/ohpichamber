@@ -1,10 +1,22 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+
+import { mergeHostDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
+import { writeSourceControlProviderLookup } from '@/lib/source-control/providerLookup';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 
 import { pullRequestSourceOf } from './commentLocation';
 import {
     changeRequestMoved, diffCommentOriginFromSource, diffCommentOriginKey, fileWithDiffCommentOrigin, sameCommentOrigin,
 } from './diffCommentOrigin';
 import { describeDiffCommentOrigin } from './diffCommentOriginDescription';
+
+const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+const fakeWindow: Record<string, unknown> & { localStorage?: unknown } = {};
+
+afterEach(() => {
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+});
 
 describe('diff comment origin', () => {
     test('uncommitted and staged changes tell the agent the lines are not committed', () => {
@@ -48,13 +60,23 @@ describe('diff comment origin', () => {
         expect(fileWithDiffCommentOrigin('app.ts', undefined)).toBe('app.ts');
     });
 
+    test('a change request chip and prose use the prefix of the host the lookup holds', () => {
+        Object.defineProperty(globalThis, 'window', { value: fakeWindow, configurable: true });
+        writeSourceControlProviderLookup(getRuntimeKey(), [mergeHostDescriptor()]);
+        const origin = { kind: 'change-request' as const, provider: 'mergehost', number: 7 };
+        expect(fileWithDiffCommentOrigin('app.ts', origin)).toBe('app.ts (!7)');
+        expect(describeDiffCommentOrigin(origin)).toBe('in Merge Host merge request !7');
+        writeSourceControlProviderLookup(getRuntimeKey(), []);
+        expect(fileWithDiffCommentOrigin('app.ts', origin)).toBe('app.ts (#7)');
+    });
+
     test('a change request without a host still names the comparison the surface shows', () => {
         const known = diffCommentOriginFromSource({ kind: 'pr', number: 42, sourceRepo: { owner: 'team', repo: 'project' } }, { provider: 'github' });
         const olderMessage = { kind: 'change-request' as const, number: 42, repository: 'team/project' };
         expect(sameCommentOrigin(known, olderMessage)).toBe(true);
         expect(sameCommentOrigin(olderMessage, known)).toBe(true);
         // Another host or another pull request is another comparison.
-        expect(sameCommentOrigin(known, { ...olderMessage, provider: 'gitlab' })).toBe(false);
+        expect(sameCommentOrigin(known, { ...olderMessage, provider: 'ext-acme' })).toBe(false);
         expect(sameCommentOrigin(known, { ...olderMessage, number: 43 })).toBe(false);
         expect(sameCommentOrigin(known, { ...olderMessage, repository: 'team/other' })).toBe(false);
         // Two revisions of one change request are two comparisons.

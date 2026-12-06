@@ -1,4 +1,4 @@
-import { type I18nKey, type I18nParams, type Locale, LOCALES, getLocaleDirection } from '@/lib/i18n';
+import { type I18nKey, type I18nParams, type Locale, LOCALES } from '@/lib/i18n';
 import { buildWalkthroughView, mergeRunPatch } from './model';
 import type { WalkthroughHunk, WalkthroughObservationKind, WalkthroughResult } from './types';
 
@@ -255,7 +255,7 @@ const toHtml = (doc: ExportDocument): string => {
   if (doc.uncovered) {
     body.push('<section>', `<h2 dir="auto">${escapeHtml(doc.uncovered.title)}</h2>`, htmlRuns(doc.uncovered.runs), '</section>');
   }
-  const languageAttributes = doc.language ? ` lang="${doc.language}" dir="${getLocaleDirection(doc.language)}"` : '';
+  const languageAttributes = doc.language ? ` lang="${doc.language}"` : '';
   return [
     `<!doctype html><html${languageAttributes}><head><meta charset="utf-8">`,
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">',

@@ -6,7 +6,7 @@ This module owns bind-address helpers (`bind-host.ts`), rate-limit client-addres
 
 ## Invariants
 
-- `Origin: null` is refused even without a UI password (sandboxed untrusted previews and extension frames produce it).
+- `Origin: null` is refused even without a UI password (sandboxed untrusted previews produce it).
 - Passwordless sockets still validate a supplied browser `Origin`; non-browser clients may omit it, whereas an untrusted browser `Origin` is rejected.
 - Only development servers (`OHPICHAMBER_ELECTRON_DEV=1` or `OHPICHAMBER_ALLOW_DEV_ORIGINS=1`) trust arbitrary loopback UI ports.
 - Packaged origins include `ohpichamber-ui://app`, `capacitor://localhost`, `http://localhost` (CORS), and `https://localhost`.

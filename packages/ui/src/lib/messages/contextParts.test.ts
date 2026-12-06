@@ -1,6 +1,10 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
+import { githubLikeDescriptor, mergeHostDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
+import { writeSourceControlProviderLookup } from '@/lib/source-control/providerLookup';
+import { getRuntimeKey } from '@/lib/runtime-switch';
+
 import {
     CONTEXT_METADATA_KEY,
     contextPayloadFromDraft,
@@ -10,6 +14,18 @@ import {
     readContextPart,
     type ContextPartPayload,
 } from './contextParts';
+
+const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+
+const hydrateProviders = (): void => {
+    Object.defineProperty(globalThis, 'window', { value: {}, configurable: true });
+    writeSourceControlProviderLookup(getRuntimeKey(), [githubLikeDescriptor(), mergeHostDescriptor()]);
+};
+
+afterEach(() => {
+    if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+});
 
 const draft = (overrides: Partial<InlineCommentDraft> = {}): InlineCommentDraft => ({
     id: 'icd-1',
@@ -85,20 +101,20 @@ describe('model-facing text', () => {
 
     describe('review comments and failed checks name the change request by the served provider', () => {
         test('a GitHub pull request comment and check', () => {
+            hydrateProviders();
             expect(formatContextText(contextPayloadFromDraft(draft({ source: 'pr-comment', provider: 'github', fileLabel: 'octo/repo#7', code: 'the comment', text: '' }))))
                 .toBe('Attached GitHub pull request comment (octo/repo#7):\n\nthe comment');
             expect(formatContextText(contextPayloadFromDraft(draft({ source: 'pr-check', provider: 'github', fileLabel: 'CI / build', code: 'boom', text: 'why?' }))))
                 .toBe('Attached failed GitHub pull request check (CI / build):\n```\nboom\n```\n\nwhy?');
         });
 
-        test('a GitLab merge request comment and pipeline job', () => {
-            expect(formatContextText(contextPayloadFromDraft(draft({ source: 'pr-comment', provider: 'gitlab', fileLabel: '!7 @octo', code: 'the comment', text: '' }))))
-                .toBe('Attached GitLab merge request comment (!7 @octo):\n\nthe comment');
-            expect(formatContextText(contextPayloadFromDraft(draft({ source: 'pr-check', provider: 'gitlab', fileLabel: '!7 · build', code: 'boom', text: '' }))))
-                .toBe('Attached failed GitLab merge request pipeline job (!7 · build):\n```\nboom\n```');
+        test('a merge-request host comment and pipeline job read in the host’s own words', () => {
+            hydrateProviders();
+            expect(formatContextText(contextPayloadFromDraft(draft({ source: 'pr-comment', provider: 'mergehost', fileLabel: '!7 @octo', code: 'the comment', text: '' }))))
+                .toBe('Attached Merge Host merge request comment (!7 @octo):\n\nthe comment');
+            expect(formatContextText(contextPayloadFromDraft(draft({ source: 'pr-check', provider: 'mergehost', fileLabel: '!7 · build', code: 'boom', text: '' }))))
+                .toBe('Attached failed Merge Host merge request pipeline job (!7 · build):\n```\nboom\n```');
         });
-
-
 
         test('a whole-file comment names the file and quotes no lines', () => {
             expect(formatContextText(contextPayloadFromDraft(draft({
@@ -163,8 +179,8 @@ describe('round-trip through part metadata', () => {
         })).toEqual({ kind: 'change-request', provider: 'github', number: 4, title: 'Fix', url: 'https://x/pull/4' });
     });
 
-    test('reads both source-control provider ids and rejects unknown ones', () => {
-        for (const provider of ['github', 'gitlab'] as const) {
+    test('reads source-control provider ids and rejects malformed ones', () => {
+        for (const provider of ['github', 'ext-acme'] as const) {
             const payload: ContextPartPayload = { kind: 'change-request', provider, number: 4, title: 'Fix', url: 'https://x/pull/4' };
             expect(readContextPart(asPart(payload, 'context'))).toEqual(payload);
             const sourced = { ...payload, sourceLinks: ['https://portal.example.test/change/300'] };
@@ -180,62 +196,26 @@ describe('round-trip through part metadata', () => {
         })).toBeNull();
     });
 
-    test('tracker references carry picker-built text, the tracker and the identifier', () => {
-        const payload: ContextPartPayload = { kind: 'tracker-item', provider: 'linear', identifier: 'ENG-12', title: 'Login', url: 'https://linear.app/x/issue/ENG-12' };
-        const part = asPart(payload, 'Linear issue context (JSON)\n{}');
-        expect(part.text).toBe('Linear issue context (JSON)\n{}');
-        expect(readContextPart(part)).toEqual(payload);
-    });
-
-    test('reads a Linear reference from before trackers as a Linear tracker item', () => {
+    test('drops references written by removed trackers instead of rendering them', () => {
         expect(readContextPart({
             type: 'text',
             metadata: { [CONTEXT_METADATA_KEY]: { kind: 'linear-issue', identifier: 'ENG-12', title: 'Login', url: 'https://linear.app/x/issue/ENG-12' } },
-        })).toEqual({ kind: 'tracker-item', provider: 'linear', identifier: 'ENG-12', title: 'Login', url: 'https://linear.app/x/issue/ENG-12' });
+        })).toBeNull();
         expect(readContextPart({
             type: 'text',
-            metadata: { [CONTEXT_METADATA_KEY]: { kind: 'tracker-item', provider: 'Bad Id', identifier: 'ENG-12', title: 'Login', url: 'u' } },
+            metadata: { [CONTEXT_METADATA_KEY]: { kind: 'tracker-item', provider: 'linear', identifier: 'ENG-12', title: 'Login', url: 'https://linear.app/x/issue/ENG-12' } },
         })).toBeNull();
     });
 
-    test('guest references carry picker-built text and no github number', () => {
-        const payload: ContextPartPayload = {
-            kind: 'guest-issue',
-            providerId: 'hello',
-            id: 'HELLO-1',
-            title: 'Sample ticket',
-            url: 'https://example.com/HELLO-1',
-        };
-        const part = asPart(payload, 'guest body');
-        expect(part.text).toBe('guest body');
-        expect(readContextPart(part)).toEqual(payload);
-    });
-
-    test('guest references keep opaque data in metadata, not in text', () => {
-        const payload: ContextPartPayload = {
-            kind: 'guest-issue',
-            providerId: 'hello',
-            id: 'HELLO-1',
-            title: 'Sample ticket',
-            url: 'https://example.com/HELLO-1',
-            data: { status: 'open', comments: [{ author: 'mara', text: 'hi' }] },
-        };
-        const part = asPart(payload, 'guest body');
-        expect(part.text).toBe('guest body');
-        expect(readContextPart(part)).toEqual(payload);
-    });
-
-    test('guest pull references carry picker-built text and no github number', () => {
-        const payload: ContextPartPayload = {
-            kind: 'guest-pr',
-            providerId: 'gitlab',
-            id: '!12',
-            title: 'Fix login',
-            url: 'https://gitlab.com/acme/app/-/merge_requests/12',
-        };
-        const part = asPart(payload, 'guest pr body');
-        expect(part.text).toBe('guest pr body');
-        expect(readContextPart(part)).toEqual(payload);
+    test('drops stored guest-issue and guest-pr parts on read while keeping unrelated parts', () => {
+        for (const kind of ['guest-issue', 'guest-pr'] as const) {
+            expect(readContextPart({
+                type: 'text',
+                metadata: { [CONTEXT_METADATA_KEY]: { kind, providerId: 'hello', id: 'HELLO-1', title: 'Sample ticket', url: 'https://example.com/HELLO-1' } },
+            })).toBeNull();
+        }
+        const valid: ContextPartPayload = { kind: 'repository-issue', number: 3, title: 'Bug', url: 'https://x/issues/3' };
+        expect(readContextPart(asPart(valid, 'context'))).toEqual(valid);
     });
 
     test('code comments also carry OpenCode Desktop metadata', () => {

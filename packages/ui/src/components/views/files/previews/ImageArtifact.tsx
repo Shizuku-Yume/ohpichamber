@@ -69,7 +69,7 @@ export type ImageArtifactProps = {
 };
 
 const ImageArtifactView: React.FC<ImageArtifactProps> = ({ src, name, sizeBytes, neighbors, onRetry, download, fullscreen, lead, barClassName }) => {
-  const { t, direction } = useI18n();
+  const { t } = useI18n();
   const [scale, setScale] = React.useState<number | null>(null);
   const [natural, setNatural] = React.useState<Size | null>(null);
   const [failed, setFailed] = React.useState(false);
@@ -244,9 +244,7 @@ const ImageArtifactView: React.FC<ImageArtifactProps> = ({ src, name, sizeBytes,
   const handleKeyDown = (event: KeyboardEvent) => {
     if (!neighbors || scale !== null || event.defaultPrevented) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const previousKey = direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
-    const nextKey = direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-    if (event.key !== previousKey && event.key !== nextKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     const viewer = viewerRef.current;
     if (!viewer || viewer.getClientRects().length === 0) return;
     const scope = viewer.closest(ARROW_KEY_SCOPE) ?? viewer;
@@ -258,7 +256,7 @@ const ImageArtifactView: React.FC<ImageArtifactProps> = ({ src, name, sizeBytes,
       if (!scope.contains(target)) return;
     }
     event.preventDefault();
-    (event.key === previousKey ? neighbors.previous : neighbors.next).open();
+    (event.key === 'ArrowLeft' ? neighbors.previous : neighbors.next).open();
   };
   const keyDownRef = React.useRef(handleKeyDown);
   keyDownRef.current = handleKeyDown;

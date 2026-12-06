@@ -149,19 +149,19 @@ describe('canonical notification triggers', () => {
   });
 
   it('writes localized default text and seals the detail for a phone', async () => {
-    const f = fixture({ locale: 'de' });
+    const f = fixture({ locale: 'zh-CN' });
     await f.runtime.processCanonicalEvent(terminal(), scope);
-    expect(f.web[0].title).toBe('Agent ist bereit');
-    expect(f.web[0].body).toBe('Assistant hat die Aufgabe abgeschlossen');
+    expect(f.web[0].title).toBe('Agent 已完成');
+    expect(f.web[0].body).toBe('Assistant 已完成任务');
     expect(f.native[0].sealed).toEqual({ title: 'Host session', body: 'Final answer in [redacted]; Authorization=[redacted] [redacted]' });
     expect(f.native[0].body).toBe('Host session');
   });
 
   it('completes an empty custom template field with the language default', async () => {
-    const f = fixture({ locale: 'de', notificationTemplates: { completion: { title: '', message: '' } } });
+    const f = fixture({ locale: 'zh-CN', notificationTemplates: { completion: { title: '', message: '' } } });
     await f.runtime.processCanonicalEvent(terminal(), scope);
-    expect(f.web[0].title).toBe('Agent ist bereit');
-    expect(f.web[0].body).toBe('Assistant hat die Aufgabe abgeschlossen');
+    expect(f.web[0].title).toBe('Agent 已完成');
+    expect(f.web[0].body).toBe('Assistant 已完成任务');
   });
 
   it('prefixes what a permission wants to do, redacted, in the sealed phone text', async () => {

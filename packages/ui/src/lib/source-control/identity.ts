@@ -371,10 +371,7 @@ export const formatChangeRequestReference = (
  descriptorOrProvider?: SourceControlProviderDescriptor | SourceControlProviderId | null,
  number: number = 0,
 ): string => {
- if (!descriptorOrProvider || descriptorOrProvider === 'github') return `#${number}`;
- if (typeof descriptorOrProvider === 'string') {
-  return descriptorOrProvider === 'gitlab' ? `!${number}` : `#${number}`;
- }
+ if (!descriptorOrProvider || typeof descriptorOrProvider === 'string') return `#${number}`;
  return descriptorOrProvider.terminology?.sharedNumberSpace || descriptorOrProvider.terminology?.changeRequest === 'pullRequest'
   ? `#${number}`
   : `!${number}`;

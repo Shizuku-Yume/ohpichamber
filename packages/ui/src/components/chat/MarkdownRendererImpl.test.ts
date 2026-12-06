@@ -91,14 +91,6 @@ const render = async (content: string, isStreaming = false, allowRawHtml = false
   void isStreaming;
 };
 
-test('chat prose resolves each paragraph, list item and quote by most of its words', async () => {
-  await render('- **nao** — رخصة Apache 2.0 مفتوحة المصدر\n- Run the tests first\n- 42\n\n> Lightdash بيان مفتوح المصدر مبني على dbt\n\nThe Arabic label is مرحبا, and this paragraph is English.');
-  expect(Array.from(host.querySelectorAll('li'), (item) => item.getAttribute('dir'))).toEqual(['rtl', 'ltr', 'auto']);
-  expect(host.querySelector('ul')?.getAttribute('dir')).toBeNull();
-  expect(host.querySelector('blockquote')?.getAttribute('dir')).toBe('rtl');
-  expect(Array.from(host.querySelectorAll('p'), (paragraph) => paragraph.getAttribute('dir'))).toContain('ltr');
-});
-
 test('historical secret placeholders of either format render literally without secret resolution', async () => {
   const placeholders = ['$$0123456789ab$$', '$$0123456789ab:U$$', '$$OLDNAME_0123456789ab:L$$', '$$RENAMED_abcdefgh1234:M$$'];
   await render(placeholders.map(value => `Stored: \`${value}\``).join('\n\n'));

@@ -78,8 +78,6 @@ export const RuntimeStatusDialog: React.FC = () => {
         </div>
 
         {runtimeStatusText ? (
-          // Generated status text is Latin machine output: force LTR so RTL
-          // punctuation and alignment rules cannot reorder it.
           <pre dir="ltr" className="max-h-[60vh] overflow-auto rounded-lg bg-surface-muted p-4 typography-code text-foreground whitespace-pre-wrap text-start">
             {runtimeStatusText}
           </pre>

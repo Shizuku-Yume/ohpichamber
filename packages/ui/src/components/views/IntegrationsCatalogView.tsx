@@ -30,10 +30,6 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
 import { resolveMcpDirectory, selectMcpServersForDirectory, useMcpConfigStore, type McpMutationResult } from '@/stores/useMcpConfigStore';
 import { getMcpServerStatus, useMcpStore, type McpServerRuntimeState } from '@/stores/useMcpStore';
 import { useSkillsStore, type DiscoveredSkill } from '@/stores/useSkillsStore';
-import { useGuestsStore } from '@/lib/guests/store';
-import { installGuest, uninstallGuest } from '@/lib/guests/install';
-import { loadGuestCatalog } from '@/lib/guests/load-catalog';
-import type { InstalledGuest } from '@/lib/guests/types';
 import { useUIStore } from '@/stores/useUIStore';
 import { brandIconFor } from '@/lib/integrations-catalog/brand-icons';
 import { vendorLogoFor } from '@/lib/integrations-catalog/vendor-logos';
@@ -55,17 +51,11 @@ import {
   type CatalogSkillComponent,
 } from '@/lib/integrations-catalog/registry';
 
-const catalogComponentKey = (component: CatalogComponent): string => {
-  if (component.kind === 'skill') return `skill:${component.subpath}`;
-  if (component.kind === 'extension') return `extension:${component.guestId}`;
-  return 'mcp';
-};
+const catalogComponentKey = (component: CatalogComponent): string =>
+  component.kind === 'skill' ? `skill:${component.subpath}` : 'mcp';
 
-const catalogComponentHref = (component: CatalogComponent): string | null => {
-  if (component.kind === 'skill') return `https://github.com/${component.source}/tree/HEAD/${component.subpath}`;
-  if (component.kind === 'extension') return component.gitUrl;
-  return null;
-};
+const catalogComponentHref = (component: CatalogComponent): string | null =>
+  component.kind === 'skill' ? `https://github.com/${component.source}/tree/HEAD/${component.subpath}` : null;
 
 /** The canonical runtime state as the page shows it. */
 const mcpStatusOf = (state: McpServerRuntimeState | undefined): 'connected' | 'failed' | 'disabled' | 'idle' => {
@@ -87,7 +77,6 @@ type ConfirmRequest = { kind: 'uninstall'; entry: CatalogEntry };
 // call re-renders the component forever (Maximum update depth exceeded).
 const EMPTY_MCP_SERVERS: MCPServerConfig[] = [];
 const EMPTY_MCP_STATUSES: Record<string, McpServerRuntimeState> = {};
-const EMPTY_GUESTS: InstalledGuest[] = [];
 const EMPTY_SKILLS: DiscoveredSkill[] = [];
 
 /** An authored skill path is its folder under the scope's skills root; the catalog names it `skillDir`. */
@@ -104,7 +93,6 @@ const requiresNoteKey = {
 
 const CATEGORY_LABEL_KEY = {
   product: 'integrationsCatalog.category.product',
-  ohpichamber: 'integrationsCatalog.category.ohpichamber',
   code: 'integrationsCatalog.category.code',
   design: 'integrationsCatalog.category.design',
   cloud: 'integrationsCatalog.category.cloud',
@@ -183,11 +171,9 @@ function SectionHeading({ title, count }: { title: string; count?: number }): Re
 const COMPONENT_ICON = {
   mcp: 'server',
   skill: 'box-3',
-  extension: 'apps',
 } satisfies Record<CatalogComponent['kind'], IconName>;
 const componentKindLabelKey = (component: CatalogComponent): I18nKey => {
   if (component.kind === 'skill') return 'integrationsCatalog.status.skill';
-  if (component.kind === 'extension') return 'integrationsCatalog.status.extension';
   if (component.local) return 'integrationsCatalog.status.local';
   if (component.auth === 'token') return 'integrationsCatalog.status.token';
   if (component.auth === 'none') return 'integrationsCatalog.status.noAuth';
@@ -221,7 +207,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
   const mcpStatuses = useMcpStore((state) => open ? state.getStatusForDirectory(settingsDirectory) : EMPTY_MCP_STATUSES);
   const skills = useSkillsStore((state) => open ? state.skills : EMPTY_SKILLS);
   const loadSkills = useSkillsStore((state) => state.loadSkills);
-  const guests = useGuestsStore((state) => open ? state.guests : EMPTY_GUESTS);
 
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
   /**
@@ -256,7 +241,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
     if (!open) return;
     void loadMcpConfigs({ directory: settingsDirectory });
     void loadSkills();
-    void loadGuestCatalog();
     void refreshMcpStatus({ directory: settingsDirectory });
   }, [open, loadMcpConfigs, loadSkills, refreshMcpStatus, currentDirectory, settingsDirectory]);
 
@@ -305,10 +289,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
       : [catalogSkillKey(skill.authoredSkillId, skill.name)])),
     [skills],
   );
-  const installedGuestIds = React.useMemo(
-    () => new Set(guests.map((guest) => guest.id)),
-    [guests],
-  );
 
   const isMcpInstalled = React.useCallback((entry: CatalogEntry): boolean => {
     const server = mcpServers.find((candidate) => candidate.serverId === entry.id);
@@ -319,14 +299,11 @@ export function IntegrationsCatalogView(): React.ReactNode {
   }, [mcpServers, mcpStatuses]);
   const isSkillInstalled = React.useCallback((component: CatalogSkillComponent): boolean =>
     catalogSkillKeys.has(catalogSkillKey(component.skillDir, skillReportedName(component))), [catalogSkillKeys]);
-  const isExtensionInstalled = React.useCallback((guestId: string): boolean =>
-    installedGuestIds.has(guestId), [installedGuestIds]);
 
   const isComponentInstalled = React.useCallback((entry: CatalogEntry, component: CatalogComponent): boolean => {
     if (component.kind === 'mcp') return isMcpInstalled(entry);
-    if (component.kind === 'extension') return isExtensionInstalled(component.guestId);
     return isSkillInstalled(component);
-  }, [isExtensionInstalled, isMcpInstalled, isSkillInstalled]);
+  }, [isMcpInstalled, isSkillInstalled]);
 
   const isEntryInstalled = React.useCallback((entry: CatalogEntry): boolean =>
     isComponentInstalled(entry, catalogMcpComponent(entry) ?? entry.components[0]), [isComponentInstalled]);
@@ -374,14 +351,12 @@ export function IntegrationsCatalogView(): React.ReactNode {
     if (component.kind === 'mcp') {
       setSettingsPage('mcp');
       setSelectedMcp(entry.id);
-    } else if (component.kind === 'skill') {
+    } else {
       const reported = skillReportedName(component);
       const installed = skills.find((candidate) =>
         candidate.authoredSkillId === component.skillDir && candidate.name === reported);
       setSettingsPage(installed ? 'skills.installed' : 'skills.catalog');
       if (installed) useSkillsStore.getState().setSelectedSkill(installed.skillId);
-    } else {
-      setSettingsPage('extensions');
     }
     setSettingsDialogOpen(true);
   }, [setSettingsDialogOpen, setSelectedMcp, setSettingsPage, skills]);
@@ -442,11 +417,10 @@ export function IntegrationsCatalogView(): React.ReactNode {
   }, [settingsDirectory]);
 
   /**
-   * One Install pass over every component of the entry: the MCP server, the
-   * plugin, and the skills. Already-installed components are skipped, so a
-   * re-run cannot fail on "already exists". A plugin keeps its explicit
-   * confirmation; skills install through the Skills catalog page, which owns
-   * the repository scan and the conflict prompt.
+   * One Install pass over every component of the entry: the MCP server and
+   * the skills. Already-installed components are skipped, so a re-run cannot
+   * fail on "already exists". Skills install through the Skills catalog page,
+   * which owns the repository scan and the conflict prompt.
    */
   const installEntry = React.useCallback(async (entry: CatalogEntry, only?: CatalogComponent, targetScope?: 'project' | 'user') => {
     setBusyId(entry.id);
@@ -566,14 +540,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
           }
           await useMcpStore.getState().refresh({ directory: settingsDirectory, silent: true });
           if (component.auth === 'oauth') setSelectedId(entry.id);
-        } else if (component.kind === 'extension') {
-          if (isExtensionInstalled(component.guestId)) continue;
-          allAlreadyInstalled = false;
-          const result = await installGuest(component.gitUrl);
-          if (!result.ok) {
-            failed = true;
-            errorDetail = errorDetail ?? result.code;
-          }
         } else {
           if (isSkillInstalled(component)) continue;
           allAlreadyInstalled = false;
@@ -600,8 +566,8 @@ export function IntegrationsCatalogView(): React.ReactNode {
     } finally {
       setBusyId(null);
     }
-  }, [attachMcpToken, createMcp, hasSelectedProject, isExtensionInstalled, isMcpInstalled, isSkillInstalled, mcpServers, readFilledEnvValues, readInput, readToken, setSettingsDialogOpen, setSettingsPage, settingsDirectory, t, updateMcp, writeMcpEnvCredentials]);
-  /** One Uninstall pass: removes the MCP server, the plugin entries, and the installed skills. */
+  }, [attachMcpToken, createMcp, hasSelectedProject, isMcpInstalled, isSkillInstalled, mcpServers, readFilledEnvValues, readInput, readToken, setSettingsDialogOpen, setSettingsPage, settingsDirectory, t, updateMcp, writeMcpEnvCredentials]);
+  /** One Uninstall pass: removes the MCP server and the installed skills. */
   const uninstallEntry = React.useCallback(async (entry: CatalogEntry) => {
     setBusyId(entry.id);
     setConfirm(null);
@@ -618,13 +584,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
         void refreshMcpStatus({ directory: settingsDirectory, silent: true });
       }
       for (const component of entry.components) {
-        if (component.kind === 'extension' && isExtensionInstalled(component.guestId)) {
-          const result = await uninstallGuest(component.guestId);
-          if (!result.ok) {
-            failed = true;
-            errorDetail = t('integrationsCatalog.uninstall.extensionDetail', { name: component.guestId });
-          }
-        }
         // Deletion keys on the authored folder while the installed check also
         // matches the SKILL.md frontmatter name; the two differ for some
         // vendors (Vercel's react skill). Only the catalog's own copy goes.
@@ -653,7 +612,7 @@ export function IntegrationsCatalogView(): React.ReactNode {
     } finally {
       setBusyId(null);
     }
-  }, [currentDirectory, deleteMcp, isExtensionInstalled, isMcpInstalled, refreshMcpStatus, settingsDirectory, skills, t]);
+  }, [currentDirectory, deleteMcp, isMcpInstalled, refreshMcpStatus, settingsDirectory, skills, t]);
 
   const canInstallEntry = (entry: CatalogEntry): boolean => {
     const mcp = catalogMcpComponent(entry);
@@ -1045,9 +1004,7 @@ export function IntegrationsCatalogView(): React.ReactNode {
       ? component.remote
         ? interpolateCatalogTokens(component.remote.url, Object.fromEntries((entry.inputs ?? []).map((input) => [input.id, readInput(entry, input.id)])))
         : component.local?.command.join(' ') ?? null
-      : component.kind === 'skill'
-        ? `${component.source} · ${component.subpath}`
-        : component.gitUrl;
+      : `${component.source} · ${component.subpath}`;
 
     return (
       <div key={catalogComponentKey(component)} className="flex items-center gap-3 py-3">
@@ -1208,7 +1165,6 @@ export function IntegrationsCatalogView(): React.ReactNode {
 
           {renderComponentGroup(entry, 'mcp', 'integrationsCatalog.group.mcp')}
           {renderComponentGroup(entry, 'skill', 'integrationsCatalog.group.skills')}
-          {renderComponentGroup(entry, 'extension', 'integrationsCatalog.group.extension')}
 
           <section className="flex flex-col gap-3">
             <SectionHeading title={t('integrationsCatalog.detail.info')} />

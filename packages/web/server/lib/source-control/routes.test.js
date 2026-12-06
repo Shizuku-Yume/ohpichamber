@@ -5,9 +5,23 @@ import { once } from 'node:events';
 import { createBindingService } from './binding-service.js';
 import { configureWebAuxiliaryBinding, configureWebTransportBinding, createWebSourceControlAPI } from '../../../src/api/source-control';
 import { createHttpsCredentialReference } from '../git/credential-resolver.js';
+import { createSourceControlProviders } from './provider-registry.js';
 
-// Gitea lists the instances gt has a login for; this machine's gt stays out of the listings.
-const missingGt = async () => { throw Object.assign(new Error('spawn gt ENOENT'), { code: 'ENOENT' }); };
+// Instance-listing tests own the github provider inventory outright: the
+// loader answers the configured instances or fails, so the listing merge and
+// its failure isolation can be observed through the one remaining provider.
+const githubProviders = ({ instances = [], failing = false } = {}) => createSourceControlProviders({
+  loaders: {
+    github: async () => ({ createProvider: () => ({
+      classifyFailure: () => 'provider-error',
+      auth: {
+        listInstances: failing ? async () => { throw new Error('store unreadable'); } : async () => instances,
+        listConnectedAccounts: async () => [],
+      },
+      resources: {},
+    }) }),
+  },
+});
 
 it('configures managed HTTPS through the web Git adapter, HTTP route and binding service without leaking secrets', async () => {
   const endpoint = { rawUrl: 'https://github.com/team/repo.git', displayUrl: 'https://github.com/team/repo.git', fingerprint: 'fingerprint' };
@@ -87,7 +101,7 @@ it('configures managed HTTPS through the web Git adapter, HTTP route and binding
     const { credentialAccount: _account, ...base } = intent;
     await expect(configureWebTransportBinding({ ...base, expectedRevision: 1, transport: 'system', unverifiedConfirmed: false }, transportFetch))
       .rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
-    await expect(configureWebTransportBinding({ ...intent, expectedRevision: 2, credentialAccount: { ...account, provider: 'gitlab', instance: 'https://gitlab.com' } }, transportFetch))
+    await expect(configureWebTransportBinding({ ...intent, expectedRevision: 2, credentialAccount: { ...account, provider: 'github', instance: 'ghe.example.com' } }, transportFetch))
       .rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
     expect(record.revision).toBe(2);
     expect(bodyLog.join('')).not.toMatch(/runtime-secret|credentialId|rawUrl/);
@@ -111,10 +125,7 @@ describe('source-control provider registry', () => {
     const app = { get: vi.fn(), put: vi.fn(), delete: vi.fn(), use: vi.fn(), post: vi.fn((route, handler) => handlers.set(route, handler)) };
     const current = { revision: 2, binding: null };
     const mutateProvider = vi.fn().mockResolvedValueOnce(current).mockRejectedValueOnce(Object.assign(new Error('Reload and repair'), { code, current, status: httpStatus }));
-    registerSourceControlRoutes(app, { bindingService: { mutateProvider }, gitlab: { store: {
-      listInstances: async () => [],
-      readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-    } } });
+    registerSourceControlRoutes(app, { bindingService: { mutateProvider } });
     const input = { directory: '/repo', expectedRepositoryId: 'repo_one', expectedRevision: 1, operation: 'remove', target: {
       provider: 'github', instance: 'github.com', accountId: 'github#1', primaryRemote: 'origin',
     } };
@@ -129,7 +140,7 @@ describe('source-control provider registry', () => {
     expect(status).toHaveBeenCalledWith(httpStatus);
     expect(json).toHaveBeenLastCalledWith(expect.objectContaining({ details: expect.objectContaining({ reason: code }) }));
   });
-  it('registers GitHub aliases and GitLab canonical routes', () => {
+  it('registers GitHub canonical routes and their aliases', () => {
     const paths = [];
     const app = {
       get: vi.fn((path) => paths.push(path)),
@@ -138,14 +149,10 @@ describe('source-control provider registry', () => {
       delete: vi.fn((path) => paths.push(path)),
       use: vi.fn(),
     };
-    registerSourceControlRoutes(app, { gitlab: { authFile: '/unused/source-control-auth.json', store: {
-      readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-    } } });
+    registerSourceControlRoutes(app);
     expect(paths).toContain('/api/source-control/github/capabilities');
     expect(paths).toContainEqual(['/api/github/auth/status', '/api/source-control/github/auth/status']);
-    expect(paths).toContain('/api/source-control/gitlab/capabilities');
-    expect(paths).toContain('/api/source-control/gitlab/auth/token');
-    expect(paths).toContain('/api/source-control/gitlab/auth/accounts');
+    expect(paths).toContainEqual(['/api/github/auth/token', '/api/source-control/github/auth/token']);
     expect(paths).toContainEqual(['/api/github/auth/accounts', '/api/source-control/github/auth/accounts']);
     expect(paths).toContain('/api/source-control/instances');
     expect(paths).toContain('/api/source-control/repository-context');
@@ -159,9 +166,7 @@ describe('source-control provider registry', () => {
     const removeTransportBinding = vi.fn(async () => ({ revision: 3, binding: { remotes: [] } }));
     const resetRepositoryBinding = vi.fn(async () => ({ revision: 4, binding: null }));
     const app = { get: vi.fn(), put: vi.fn(), delete: vi.fn(), use: vi.fn(), post: vi.fn((route, handler) => handlers.set(route, handler)) };
-    registerSourceControlRoutes(app, { bindingService: { removeTransportBinding, resetRepositoryBinding }, gitlab: { store: {
-      listInstances: async () => [], readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-    } } });
+    registerSourceControlRoutes(app, { bindingService: { removeTransportBinding, resetRepositoryBinding } });
     const removal = { directory: '/repo', expectedRepositoryId: 'repo_one', expectedRevision: 2,
       expectedConfigRevision: 'config_one', expectedFetchFingerprint: 'fetch', expectedPushFingerprint: 'push', remote: 'origin',
     };
@@ -188,9 +193,6 @@ describe('source-control provider registry', () => {
     registerSourceControlRoutes(app, {
       bindingService: { configureTransportBinding: committed, removeTransportBinding: committed, resetRepositoryBinding: committed },
       onRepositoryTransportChanged: async () => { throw new Error('config locked'); },
-      gitlab: { store: {
-        listInstances: async () => [], readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-      } },
     });
     const json = vi.fn();
     const status = vi.fn(() => ({ json, type: vi.fn(() => ({ json })) }));
@@ -205,7 +207,7 @@ describe('source-control provider registry', () => {
     }));
   });
 
-  it('lists defaults and configured self-managed GitLab instances without duplicates', async () => {
+  it('lists defaults and configured self-managed instances without duplicates', async () => {
     const previousConfigDir = process.env.GH_CONFIG_DIR;
     process.env.GH_CONFIG_DIR = '/oc-no-gh-cli-config';
     // The instance list also enumerates trusted enterprise hosts from the
@@ -221,19 +223,16 @@ describe('source-control provider registry', () => {
       delete: vi.fn(),
       use: vi.fn(),
     };
-    registerSourceControlRoutes(app, { gitea: { execFile: missingGt }, gitlab: { store: {
-      listInstances: async () => ['https://gitlab.com', 'https://gitlab.example.com'],
-      readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-    } } });
+    registerSourceControlRoutes(app, {
+      providers: githubProviders({ instances: ['ghe.example.com', 'ghe.example.com'] }),
+    });
     const json = vi.fn();
 
     await handlers.get('/api/source-control/instances')({}, { json });
 
     expect(json).toHaveBeenCalledWith({ instances: [
       { provider: 'github', instance: 'github.com' },
-      { provider: 'gitlab', instance: 'https://gitlab.com' },
-      { provider: 'gitlab', instance: 'https://gitlab.example.com' },
-      { provider: 'forgejo', instance: 'https://codeberg.org' },
+      { provider: 'github', instance: 'ghe.example.com' },
     ] });
     } finally {
       if (previousConfigDir === undefined) delete process.env.GH_CONFIG_DIR;
@@ -241,7 +240,7 @@ describe('source-control provider registry', () => {
     }
   });
 
-  it('lists the other providers\' instances when one provider cannot list its own', async () => {
+  it('answers no instances and names the provider when its inventory cannot be read', async () => {
     const previousConfigDir = process.env.GH_CONFIG_DIR;
     process.env.GH_CONFIG_DIR = '/oc-no-gh-cli-config';
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -253,17 +252,14 @@ describe('source-control provider registry', () => {
         }),
         post: vi.fn(), put: vi.fn(), delete: vi.fn(), use: vi.fn(),
       };
-      registerSourceControlRoutes(app, { gitea: { execFile: missingGt }, gitlab: { store: {
-        listInstances: async () => { throw new Error('store unreadable'); },
-        readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-      } } });
+      registerSourceControlRoutes(app, { providers: githubProviders({ failing: true }) });
       const json = vi.fn();
 
       await handlers.get('/api/source-control/instances')({}, { json });
 
       expect(json).toHaveBeenCalledWith({
-        instances: [{ provider: 'github', instance: 'github.com' }, { provider: 'forgejo', instance: 'https://codeberg.org' }],
-        unavailableProviders: ['gitlab'],
+        instances: [],
+        unavailableProviders: ['github'],
       });
     } finally {
       warn.mockRestore();
@@ -282,44 +278,9 @@ describe('source-control provider registry', () => {
     };
     registerSourceControlRoutes(app, {
       bindingService: {},
-      gitlab: { store: {
-        listInstances: async () => [],
-        readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-      } },
     });
     expect(app.put).not.toHaveBeenCalledWith('/api/source-control/binding', expect.anything());
     expect(app.delete).not.toHaveBeenCalledWith('/api/source-control/binding', expect.anything());
-  });
-
-  it('reconciles bindings before an exact provider account is removed', async () => {
-    const handlers = new Map();
-    const account = { id: 'https://gitlab.example.com#9', token: 'secret', user: { id: 9, login: 'user' }, source: 'pat', status: 'valid' };
-    const removeAccount = vi.fn(async () => true);
-    const accountUnavailable = vi.fn(async () => []);
-    const app = {
-      get: vi.fn(),
-      post: vi.fn(),
-      put: vi.fn(),
-      delete: vi.fn((route, handler) => {
-        if (Object.prototype.toString.call(route) === '[object String]') handlers.set(route, handler);
-      }),
-      use: vi.fn(),
-    };
-    registerSourceControlRoutes(app, {
-      bindingService: { accountUnavailable },
-      gitlab: { store: {
-        listInstances: async () => [],
-        readInstance: async () => ({ activeAccountId: account.id, accounts: [account], cliDisabled: false, cliActive: false }),
-        removeAccount,
-      } },
-    });
-    const json = vi.fn();
-
-    await handlers.get('/api/source-control/gitlab/auth')({ query: { instance: 'https://gitlab.example.com', accountId: account.id } }, { json });
-
-    expect(accountUnavailable).toHaveBeenCalledWith({ provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: account.id });
-    expect(removeAccount).toHaveBeenCalledWith('https://gitlab.example.com', account.id);
-    expect(accountUnavailable.mock.invocationCallOrder[0]).toBeLessThan(removeAccount.mock.invocationCallOrder[0]);
   });
 
   it('returns binding authority plus provider-neutral source resolution', async () => {
@@ -328,10 +289,6 @@ describe('source-control provider registry', () => {
 
     const registered = registerSourceControlRoutes(app, {
       bindingService,
-      gitlab: { store: {
-        listInstances: async () => [],
-        readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-      } },
     });
 
     expect(registered).toMatchObject(bindingService);
@@ -347,10 +304,6 @@ describe('source-control provider registry', () => {
       bindingService,
       mutationExecutor,
       get mutationStore() { throw new Error('mutation store must not be read'); },
-      gitlab: { store: {
-        listInstances: async () => [],
-        readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-      } },
     };
     const app = { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn(), use: vi.fn() };
 
@@ -364,10 +317,6 @@ describe('source-control provider registry', () => {
 
     expect(() => registerSourceControlRoutes(app, {
       configRoot: '/unused', bindingService, mutationStore,
-      gitlab: { store: {
-        listInstances: async () => [],
-        readInstance: async () => ({ activeAccountId: null, accounts: [], cliDisabled: false, cliActive: false }),
-      } },
     })).not.toThrow();
   });
 });

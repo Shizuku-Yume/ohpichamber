@@ -32,11 +32,6 @@ import {
 import { appendWithLineBreaks } from '../composer/text';
 import { SelectionApprovalButton } from './SelectionApprovalButton';
 import { SelectionCommentInput } from './SelectionCommentInput';
-import { GUEST_ITEM_MESSAGE_TEXT_MAX } from 'ohpichamber-sdk';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
-import { useGuestActions } from '@/hooks/useGuestSurfaces';
-import { guestActionsWhere, type GuestActionEntry } from '@/lib/guests/actions';
-import { runGuestAction } from '@/lib/guests/run-action';
 import { rangeToMarkdown, trimSelectionValue, wrapMarkdownSelectionForChat } from './selectionMarkdown';
 import { resolveShadowSelectionRange } from './shadowSelection';
 import { registerActiveSelectionToolbar } from '@/lib/addSelectionToChat';
@@ -85,7 +80,6 @@ const normalizeDistilledInsight = (insight: string): string => (
 );
 
 const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef, readingKey, canReadAloud, frameSelections = false, uiRenderSelection = false }) => {
-  const guestActions = useGuestActions();
   const { t } = useI18n();
   const [position, setPosition] = React.useState<MenuPosition>({ x: 0, y: 0, placement: 'above', show: false });
   const [anchorVisible, setAnchorVisible] = React.useState(true);
@@ -763,20 +757,6 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
     )
     : null;
 
-  const selectionActions = currentSessionId && selectedMessageId ? guestActionsWhere(guestActions, 'selection') : [];
-  const runSelectionAction = (entry: GuestActionEntry) => {
-    if (!currentSessionId || !selectedMessageId) return;
-    void runGuestAction(entry, {
-      kind: 'selection',
-      action: entry.action.id,
-      sessionId: currentSessionId,
-      directory: selectionDirectory || null,
-      messageId: selectedMessageId,
-      text: selectedTextMarkdown.slice(0, GUEST_ITEM_MESSAGE_TEXT_MAX),
-    }, t);
-    hideMenu();
-  };
-
   const approvalButton = currentSessionId && selectedMessageId
     ? <SelectionApprovalButton mobile={isMobile} getSelection={getApprovalSelection} onSuccess={finishApproval} />
     : null;
@@ -907,24 +887,6 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
               <span className="min-w-0 whitespace-normal">{t('chat.textSelection.actions.addToNotes')}</span>
             </button>
 
-            {selectionActions.map((entry) => (
-              <button
-                key={`${entry.guest.id}:${entry.action.id}`}
-                onClick={() => runSelectionAction(entry)}
-                className={cn(
-                  'flex min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-start',
-                  'text-sm font-medium leading-tight',
-                  'bg-foreground/[0.04] text-foreground',
-                  'active:opacity-80',
-                  'transition-opacity duration-150'
-                )}
-                type="button"
-              >
-                <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="h-5 w-5 flex-shrink-0" />
-                <span className="min-w-0 whitespace-normal">{entry.action.label}</span>
-              </button>
-            ))}
-
             {approvalButton}
           </div>
         </div>
@@ -1016,30 +978,6 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
               </span>
             </HoverTooltip>
           </>
-
-          {selectionActions.length > 0 ? <div className="mx-0.5 h-5 w-px shrink-0 bg-[var(--interactive-border)]" /> : null}
-          {selectionActions.map((entry) => (
-            <HoverTooltip key={`${entry.guest.id}:${entry.action.id}`} label={entry.action.label}>
-              <button
-                onClick={() => runSelectionAction(entry)}
-                aria-label={entry.action.label}
-                className={cn(
-                  'flex items-center rounded-full',
-                  entry.action.display === 'icon' ? 'h-8 w-8 justify-center' : 'gap-1.5 px-3.5 py-1.5',
-                  'text-sm font-medium',
-                  'text-foreground',
-                  'hover:bg-[var(--interactive-hover)]',
-                  'transition-colors duration-150'
-                )}
-                type="button"
-              >
-                {entry.action.display === 'icon' || entry.action.display === 'both'
-                  ? <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="h-4 w-4" />
-                  : null}
-                {entry.action.display === 'icon' ? null : <span className="whitespace-nowrap">{entry.action.label}</span>}
-              </button>
-            </HoverTooltip>
-          ))}
 
           {approvalButton ? (
             <>

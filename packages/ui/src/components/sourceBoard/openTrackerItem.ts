@@ -1,33 +1,24 @@
 import * as React from 'react';
 
 import { useMobileAppActions } from '@/apps/mobileAppContext';
-import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import { resolveEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import type { RepositoryReferenceKind } from '@/lib/api/types';
 import { normalizeProjectPath, resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { formatChangeRequestReference } from '@/lib/source-control/providers/terminology';
 import { useRepositoryUrlMatcher, type RepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { openExternalUrl } from '@/lib/url';
-import { useTrackerUrlMatcher, type TrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
-import { isTrackerConnected, useTrackerAuthStore } from '@/stores/useTrackerAuthStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSourceBoardStore } from '@/stores/useSourceBoardStore';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
 import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { joinProjectPath } from '@/lib/source-control/projectPath';
 
-type TrackerTarget =
-    | { source: 'repository'; kind: RepositoryReferenceKind }
-    | { source: 'tracker'; provider: string; identifier: string };
-
 const openBoard = (mobile: ReturnType<typeof useMobileAppActions>) => {
     if (mobile) mobile.openSourceBoard();
     else useUIStore.getState().setSourceBoardOpen(true);
 };
 
-export const trackerTargetOfUrl = (url: string, urls: RepositoryUrlMatcher, trackerUrls: TrackerUrlMatcher): TrackerTarget | null => {
-    const item = trackerUrls(url);
-    if (item) return { source: 'tracker', provider: item.provider, identifier: item.identifier };
+export const trackerTargetOfUrl = (url: string, urls: RepositoryUrlMatcher): { source: 'repository'; kind: RepositoryReferenceKind } | null => {
     const thread = urls.match(url);
     return thread ? { source: 'repository', kind: thread.kind } : null;
 };
@@ -51,9 +42,7 @@ export const isSameRepositoryItemLink = (left: string, right: string, urls: Repo
     return item !== null && item === repositoryItemOfUrl(right, urls);
 };
 
-export const trackerItemLabel = (url: string, urls: RepositoryUrlMatcher, trackerUrls: TrackerUrlMatcher): string | null => {
-    const tracked = trackerUrls(url);
-    if (tracked) return tracked.identifier;
+export const trackerItemLabel = (url: string, urls: RepositoryUrlMatcher): string | null => {
     const item = urls.match(url);
     if (!item) return null;
     const descriptor = urls.descriptorOf(item.provider);
@@ -71,48 +60,41 @@ export const settleTrackerItemRequest = (panelDirectory: string, tabId: string):
 
 export function useShowTrackerItem() {
     const mobile = useMobileAppActions();
-    const trackers = React.useContext(RuntimeAPIContext)?.trackers;
     const urls = useRepositoryUrlMatcher();
-    const trackerUrls = useTrackerUrlMatcher();
 
     return React.useCallback((url: string, directory: string | null | undefined): boolean => {
-        const target = trackerTargetOfUrl(url, urls, trackerUrls);
+        const target = trackerTargetOfUrl(url, urls);
         if (!target) return false;
-        if (target.source === 'tracker' && (!trackers || !isTrackerConnected(useTrackerAuthStore.getState().entries[target.provider]))) return false;
 
         const projects = useProjectsStore.getState().projects;
         const worktreesByProject = useSessionWorktreeStore.getState().availableWorktreesByProject;
-        const project = target.source === 'repository'
-            ? resolveProjectForSessionDirectory(projects, worktreesByProject, directory ?? null)
-            : null;
-        if (target.source === 'repository' && !project) return false;
+        const project = resolveProjectForSessionDirectory(projects, worktreesByProject, directory ?? null);
+        if (!project) return false;
 
         const panelDirectory = mobile ? undefined : resolveEffectiveDirectory();
         if (panelDirectory) {
             const panelProject = resolveProjectForSessionDirectory(projects, worktreesByProject, panelDirectory);
             const tabId = useUIStore.getState().openTrackerItem(panelDirectory, {
                 url,
-                key: target.source === 'tracker' ? `${target.provider}:${target.identifier}` : repositoryItemOfUrl(url, urls) ?? url,
-                label: trackerItemLabel(url, urls, trackerUrls) ?? url,
+                key: repositoryItemOfUrl(url, urls) ?? url,
+                label: trackerItemLabel(url, urls) ?? url,
                 targetDirectory: project && project.id !== panelProject?.id ? normalizeProjectPath(project.path) : null,
             });
             if (tabId) requestedTabs.add(requestKey(panelDirectory, tabId));
             return true;
         }
 
-        const board = useSourceBoardStore.getState();
-        if (target.source === 'tracker') board.focusTrackerItem(target.provider, target.identifier);
-        else if (project) board.focusRepositoryItem(project.id, target.kind, url);
+        useSourceBoardStore.getState().focusRepositoryItem(project.id, target.kind, url);
         openBoard(mobile);
         return true;
-    }, [mobile, trackerUrls, trackers, urls]);
+    }, [mobile, urls]);
 }
 
 export function useOpenProjectOnBoard(): (projectId: string) => void {
     const mobile = useMobileAppActions();
 
     const openProjectOnBoard = React.useCallback((projectId: string) => {
-        useSourceBoardStore.getState().update({ projectId, tab: 'repository' });
+        useSourceBoardStore.getState().update({ projectId });
         openBoard(mobile);
     }, [mobile]);
     return openProjectOnBoard;

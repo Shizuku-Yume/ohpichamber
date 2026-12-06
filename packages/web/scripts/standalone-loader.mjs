@@ -6,13 +6,11 @@ import { installedAgentRuntimeRoot } from './agent-runtime-install.mjs';
 import { verifyWindowsAgentLinks } from './windows-agent-links.mjs';
 
 let configuredRuntimeRoot = null;
-let configuredSdkRoot = null;
 
 const webRoot = path.dirname(fileURLToPath(import.meta.resolve('ohpichamber/package.json')));
 
 export async function initialize(data) {
   configuredRuntimeRoot = data?.runtimeRoot ?? configuredRuntimeRoot;
-  configuredSdkRoot = data?.sdkRoot ?? configuredSdkRoot;
 }
 
 export function findRuntimeRoot(packageRoot = webRoot) {
@@ -92,7 +90,6 @@ export function ensureAgentRuntimeSymlinks(root, packageRoot = webRoot) {
     const contractPkg = manifest.packages?.find((p) => p.name === '@ohpichamber/agent-contract');
     if (contractPkg) linkDirectory(path.join(webNm, 'agent-contract'), path.join(root, contractPkg.path), runtimesDirectory);
     linkDirectory(path.join(webNm, 'agent-service'), path.join(root, 'service'), runtimesDirectory);
-    linkDirectory(path.join(packageNm, 'ohpichamber-sdk'), path.join(packageRoot, 'resources', 'standalone-sdk'), runtimesDirectory);
   } catch {
     // best effort if node_modules is read-only
   }
@@ -120,9 +117,8 @@ export function resolveWebAgentRuntime(
   return { bunPath, entrypoint, worker, root, manifest };
 }
 
-export function registerStandaloneLoader({ packageRoot = webRoot, runtimeRoot, sdkRoot } = {}) {
+export function registerStandaloneLoader({ packageRoot = webRoot, runtimeRoot } = {}) {
   configuredRuntimeRoot = runtimeRoot ?? findRuntimeRoot(packageRoot);
-  configuredSdkRoot = sdkRoot ?? configuredSdkRoot;
   const runtime = configuredRuntimeRoot;
   if (!runtime) return;
 
@@ -140,7 +136,7 @@ export function registerStandaloneLoader({ packageRoot = webRoot, runtimeRoot, s
     const loaderUrl = new URL('./standalone-loader.mjs', import.meta.url);
     register(loaderUrl, {
       parentURL: import.meta.url,
-      data: { runtimeRoot: configuredRuntimeRoot, sdkRoot: configuredSdkRoot }
+      data: { runtimeRoot: configuredRuntimeRoot }
     });
   } catch {
     // Already registered or unsupported
@@ -164,27 +160,6 @@ export async function resolve(specifier, context, nextResolve) {
     }
     if (specifier === '@ohpichamber/agent-service/private-protocol') {
       const candidate = path.join(runtime, 'service', 'dist', 'supervisor', 'host-protocol.js');
-      if (fs.existsSync(candidate)) {
-        return { format: 'module', shortCircuit: true, url: pathToFileURL(candidate).href };
-      }
-    }
-    const sdkRoot = configuredSdkRoot ?? (fs.existsSync(path.join(webRoot, 'resources', 'standalone-sdk', 'dist'))
-      ? path.join(webRoot, 'resources', 'standalone-sdk')
-      : path.join(webRoot, 'node_modules', 'ohpichamber-sdk'));
-    if (specifier === 'ohpichamber-sdk') {
-      const candidate = path.join(sdkRoot, 'dist', 'index.js');
-      if (fs.existsSync(candidate)) {
-        return { format: 'module', shortCircuit: true, url: pathToFileURL(candidate).href };
-      }
-    }
-    if (specifier === 'ohpichamber-sdk/schemas') {
-      const candidate = path.join(sdkRoot, 'dist', 'schemas.js');
-      if (fs.existsSync(candidate)) {
-        return { format: 'module', shortCircuit: true, url: pathToFileURL(candidate).href };
-      }
-    }
-    if (specifier === 'ohpichamber-sdk/ui') {
-      const candidate = path.join(sdkRoot, 'dist', 'ui', 'index.js');
       if (fs.existsSync(candidate)) {
         return { format: 'module', shortCircuit: true, url: pathToFileURL(candidate).href };
       }

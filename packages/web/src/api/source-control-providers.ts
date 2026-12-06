@@ -57,42 +57,6 @@ export const BUILT_IN_SOURCE_CONTROL_PROVIDERS: readonly PublishedSourceControlP
       changeRequestPatch: true,
     },
   },
-  {
-    id: 'gitlab',
-    label: 'GitLab',
-    order: 1,
-    terminology: {
-      changeRequest: 'mergeRequest', changeRequestPrefix: '!', issuePrefix: '#',
-      sharedNumberSpace: false, abbreviation: 'MR', promptNoun: 'merge request', ci: 'pipeline',
-    },
-    icon: { sprite: 'gitlab' },
-    repository: { nestedNamespaces: true },
-    instances: {
-      format: 'origin', defaultInstance: 'https://gitlab.com', defaultInstances: ['https://gitlab.com'], multiple: true, allowLoopbackHttp: true, allowPort: true,
-      reserved: [], placeholder: 'https://gitlab.example.com',
-    },
-    auth: {
-      methods: ['device', 'pat', 'cli'], cliName: 'glab', cliTransport: false,
-      token: { scopes: ['api'], createPath: '/-/user_settings/personal_access_tokens' },
-    },
-    settings: {
-      fields: [
-        { id: 'instance', kind: 'instance-url', secret: false },
-        { id: 'token', kind: 'personal-access-token', secret: true },
-      ],
-    },
-    urls: {
-      changeRequest: ['/{namespace+}/{repo}/-/merge_requests/{number}'],
-      issue: ['/{namespace+}/{repo}/-/issues/{number}', '/{namespace+}/{repo}/-/work_items/{number}'],
-      commit: ['/{namespace+}/{repo}/-/commit/{sha}'], user: ['/{user}'],
-    },
-    features: {
-      ...BUILT_IN_FEATURES_OFF,
-      startThread: true, authorCanReview: true, projectUploads: true, changeRequestPatch: true,
-      baseChange: true, rebase: true,
-      changeRequestTemplates: ['.gitlab/merge_request_templates/Default.md'],
-    },
-  },
 ];
 
 

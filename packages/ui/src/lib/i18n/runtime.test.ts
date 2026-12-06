@@ -1,40 +1,47 @@
 import { describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import { detectInitialLocale, getLocaleDirection, isRightToLeft, LOCALES, LOCALE_STORAGE_KEY, normalizeLocale } from './runtime';
+import { detectInitialLocale, LOCALE_STORAGE_KEY, normalizeLocale } from './runtime';
 
 describe('i18n runtime', () => {
-  test('uses the first supported browser language after any unsupported choices', () => {
+  test('maps every zh locale to zh-CN and everything else to en', () => {
+    expect(normalizeLocale("zh-TW")).toBe('zh-CN');
+    expect(normalizeLocale('zh-HK')).toBe('zh-CN');
+    expect(normalizeLocale('zh-Hant')).toBe('zh-CN');
+    expect(normalizeLocale('zh-Hant-HK')).toBe('zh-CN');
+    expect(normalizeLocale('zh-MO')).toBe('zh-CN');
+    expect(normalizeLocale('zh')).toBe('zh-CN');
+    expect(normalizeLocale('zh-Hans-CN')).toBe('zh-CN');
+    expect(normalizeLocale('en-GB')).toBe('en');
+    expect(normalizeLocale('en_US')).toBe('en');
+    expect(normalizeLocale('de-DE')).toBe('en');
+    expect(normalizeLocale("fr")).toBe('en');
+    expect(normalizeLocale('ru-RU')).toBe('en');
+    expect(normalizeLocale(undefined)).toBe('en');
+  });
+
+  test('a persisted language no longer offered falls back to automatic detection', () => {
     const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
     const win = new Window({ url: 'http://localhost' });
-    Object.defineProperty(win.navigator, 'languages', { value: ['ru-RU', 'uk-UA', 'fr-FR'], configurable: true });
+    Object.defineProperty(win.navigator, 'languages', { value: ["zh-TW"], configurable: true });
     Object.defineProperty(globalThis, 'window', { value: win, configurable: true });
     try {
-      expect(detectInitialLocale()).toBe('uk');
-      window.__OHPICHAMBER_HOST_LANGUAGE__ = 'de-DE';
-      expect(detectInitialLocale()).toBe('de');
-      win.localStorage.setItem(LOCALE_STORAGE_KEY, JSON.stringify({ locale: 'es' }));
-      expect(detectInitialLocale()).toBe('es');
-      win.localStorage.removeItem(LOCALE_STORAGE_KEY);
-      delete window.__OHPICHAMBER_HOST_LANGUAGE__;
-      Object.defineProperty(win.navigator, 'languages', { value: ['en-GB', 'de-DE'], configurable: true });
+      win.localStorage.setItem(LOCALE_STORAGE_KEY, JSON.stringify({ locale: "de" }));
+      expect(detectInitialLocale()).toBe('zh-CN');
+
+      win.localStorage.setItem(LOCALE_STORAGE_KEY, JSON.stringify({ locale: "fr" }));
+      Object.defineProperty(win.navigator, 'languages', { value: ['en-US'], configurable: true });
       expect(detectInitialLocale()).toBe('en');
-      Object.defineProperty(win.navigator, 'languages', { value: ['pt-PT', 'fr-CA'], configurable: true });
-      expect(detectInitialLocale()).toBe('fr');
-      Object.defineProperty(win.navigator, 'languages', { value: ['ru-RU'], configurable: true });
+
+      win.localStorage.setItem(LOCALE_STORAGE_KEY, JSON.stringify({ locale: "zh-TW" }));
+      expect(detectInitialLocale()).toBe('zh-CN');
+
+      win.localStorage.setItem(LOCALE_STORAGE_KEY, JSON.stringify({ locale: 'en' }));
       expect(detectInitialLocale()).toBe('en');
-      Object.defineProperty(win.navigator, 'languages', { value: [], configurable: true });
-      expect(detectInitialLocale()).toBe('en');
-      Object.defineProperty(win.navigator, 'languages', { value: ['zh-Hant-HK'], configurable: true });
-      expect(detectInitialLocale()).toBe('zh-TW');
-      Object.defineProperty(win.navigator, 'languages', { value: ['zh-HK'], configurable: true });
-      expect(detectInitialLocale()).toBe('zh-TW');
-      Object.defineProperty(win.navigator, 'languages', { value: ['zh-MO'], configurable: true });
-      expect(detectInitialLocale()).toBe('zh-TW');
+
       win.localStorage.setItem(LOCALE_STORAGE_KEY, '{broken');
-      expect(detectInitialLocale()).toBe('zh-TW');
-      window.__OHPICHAMBER_HOST_LANGUAGE__ = 'unsupported';
-      expect(detectInitialLocale()).toBe('en');
+      Object.defineProperty(win.navigator, 'languages', { value: ['zh-HK'], configurable: true });
+      expect(detectInitialLocale()).toBe('zh-CN');
     } finally {
       if (previous) Object.defineProperty(globalThis, 'window', previous);
       else Reflect.deleteProperty(globalThis, 'window');
@@ -42,43 +49,25 @@ describe('i18n runtime', () => {
     }
   });
 
-  test('Arabic and Hebrew lay the app out right to left and every other locale left to right', () => {
-    for (const locale of LOCALES) {
-      expect(getLocaleDirection(locale)).toBe(locale === 'ar' || locale === 'he' ? 'rtl' : 'ltr');
-    }
-  });
-
-  test('regional Arabic tags resolve to Arabic', () => {
-    expect(normalizeLocale('ar')).toBe('ar');
-    expect(normalizeLocale('ar-EG')).toBe('ar');
-    expect(normalizeLocale('ar_SA')).toBe('ar');
-  });
-
-  test('Hebrew resolves from its current and its retired language code', () => {
-    expect(normalizeLocale('he-IL')).toBe('he');
-    expect(normalizeLocale('iw')).toBe('he');
-    expect(normalizeLocale('iw-IL')).toBe('he');
-  });
-
-  test('an element takes the direction of its nearest explicit dir', () => {
-    const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
-    Object.defineProperty(globalThis, 'document', { value: new Window().document, configurable: true });
+  test('uses the first supported browser language after any unsupported choices', () => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    const win = new Window({ url: 'http://localhost' });
+    Object.defineProperty(globalThis, 'window', { value: win, configurable: true });
     try {
-      document.documentElement.setAttribute('dir', 'rtl');
-      document.body.innerHTML = '<div id="row"><span id="title" dir="auto">x</span></div><pre dir="ltr"><code id="code">x</code></pre>';
-      const element = (id: string) => {
-        const found = document.getElementById(id);
-        if (!found) throw new Error(`missing #${id}`);
-        return found;
-      };
-      expect(isRightToLeft(element('row'))).toBe(true);
-      expect(isRightToLeft(element('title'))).toBe(true);
-      expect(isRightToLeft(element('code'))).toBe(false);
-      document.documentElement.setAttribute('dir', 'ltr');
-      expect(isRightToLeft(element('row'))).toBe(false);
+      Object.defineProperty(win.navigator, 'languages', { value: ['ru-RU', 'de-DE', 'zh-Hant-HK'], configurable: true });
+      expect(detectInitialLocale()).toBe('zh-CN');
+      window.__OHPICHAMBER_HOST_LANGUAGE__ = 'zh-Hant';
+      expect(detectInitialLocale()).toBe('zh-CN');
+      window.__OHPICHAMBER_HOST_LANGUAGE__ = 'unsupported';
+      Object.defineProperty(win.navigator, 'languages', { value: ['de-DE'], configurable: true });
+      expect(detectInitialLocale()).toBe('en');
+      Object.defineProperty(win.navigator, 'languages', { value: [], configurable: true });
+      expect(detectInitialLocale()).toBe('en');
+      delete window.__OHPICHAMBER_HOST_LANGUAGE__;
     } finally {
-      if (previous) Object.defineProperty(globalThis, 'document', previous);
-      else Reflect.deleteProperty(globalThis, 'document');
+      if (previous) Object.defineProperty(globalThis, 'window', previous);
+      else Reflect.deleteProperty(globalThis, 'window');
+      void win.happyDOM.close();
     }
   });
 });

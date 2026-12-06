@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import { useUIStore } from '@/stores/useUIStore';
 import { I18nProvider } from '@/lib/i18n';
-import { useGuestsStore } from '@/lib/guests/store';
 import { CONTEXT_SURFACES } from '@/lib/surfaces/registry';
 
 let ContextRailSurfacesDialog: typeof import('./ContextRailSurfacesDialog').ContextRailSurfacesDialog;
@@ -79,7 +78,6 @@ describe('rail panel arrangement dialog', () => {
 
   afterEach(async () => {
     await act(async () => root.unmount());
-    useGuestsStore.setState({ guests: [] });
     useUIStore.setState({ agentWorkflowFeatureAvailable: false });
     await win.happyDOM.close();
     restoreGlobals();
@@ -131,26 +129,6 @@ describe('rail panel arrangement dialog', () => {
     expect(order()).toEqual(defaultOrder);
     expect(useUIStore.getState().contextRailOrder).toEqual(defaultOrder);
     expect(closeCount).toBe(0);
-  });
-
-  test('reorders an installed extension and retains unavailable extension ids', async () => {
-    await act(async () => {
-      useGuestsStore.setState({
-        guests: [{
-          id: 'git-graph', name: 'Git graph', icon: 'git-commit', entry: 'index.html',
-          capabilities: { requested: [], granted: [] },
-        }]
-      });
-      useUIStore.getState().setContextRailOrder(['plugin:gone', 'plugin:git-graph', ...defaultOrder]);
-    });
-    await render();
-    expect(rows()[0].textContent).toContain('Git graph');
-    handle(0).focus();
-    await key(handle(0), 'Space', ' ');
-    await key(handle(0), 'ArrowDown');
-    await key(handle(0), 'Space', ' ');
-    expect(order().slice(0, 2)).toEqual(['context', 'plugin:git-graph']);
-    expect(useUIStore.getState().contextRailOrder.at(-1)).toBe('plugin:gone');
   });
 
   test('touch requires a hold before reordering', async () => {

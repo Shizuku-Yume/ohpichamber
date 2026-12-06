@@ -21,7 +21,7 @@ This module owns the small jokes the app tells at ordinary moments: the rotating
 
 ### Why separate copy files and not the i18n dictionaries
 
-The dictionaries need the same keys in every locale, and the jokes do not translate one to one: a locale writes its own lines, may have more or fewer of them, and may skip one that does not work in that language (`push.fridayEvening` is empty in Arabic and Hebrew, where Friday evening already is the weekend). Lists of different lengths per locale do not fit flat keys, and one file per locale keeps every joke of a language in one place to read and edit.
+The dictionaries need the same keys in every locale, and the jokes do not translate one to one: a locale writes its own lines and may have more or fewer of them. Lists of different lengths per locale do not fit flat keys, and one file per locale keeps every joke of a language in one place to read and edit.
 
 ### Why a net-deletion threshold
 

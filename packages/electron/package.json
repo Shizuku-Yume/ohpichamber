@@ -30,7 +30,7 @@
     "Linux: native x64 or arm64 host (no cross-arch packaging); FUSE/libfuse2 to run AppImages, or APPIMAGE_EXTRACT_AND_RUN=1"
   ],
   "scripts": {
-    "dev": "bun ../../scripts/build-builtin-extensions.mjs && node --import ../web/scripts/register-server-sources.mjs --conditions=ohpichamber-source ./scripts/electron-dev.mjs",
+    "dev": "node --import ../web/scripts/register-server-sources.mjs --conditions=ohpichamber-source ./scripts/electron-dev.mjs",
     "build:web-assets": "node ./scripts/build-web-assets.mjs",
     "build": "bun -e \"process.exit(0)\"",
     "ensure:electron": "node ./scripts/ensure-electron.mjs",
@@ -57,7 +57,6 @@
     "productName": "OhPiChamber",
     "asarUnpack": [
       "node_modules/7zip-bin/win/**/*",
-      "node_modules/ohpichamber/build/server/built-in-extensions/**/*",
       "node_modules/ohpichamber/build/server/lib/git/credential-helper.js",
       "node_modules/ohpichamber/build/server/lib/git/ssh-wrapper.js",
       "node_modules/ohpichamber/build/server/lib/git/repository-credential-helper.js"

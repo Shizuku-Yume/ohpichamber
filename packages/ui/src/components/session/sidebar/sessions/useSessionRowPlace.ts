@@ -41,7 +41,6 @@ export function useSessionRowPlace({
     isActive,
     sessionDirectory,
     sessionProjectId,
-    projectRootDirectory,
     trackerDirectory,
     selectionScopeKey,
     hasFolderMutationAuthority,

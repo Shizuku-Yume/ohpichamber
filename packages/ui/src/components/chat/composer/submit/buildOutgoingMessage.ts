@@ -1,6 +1,5 @@
 
 import type { QueuedContextPart } from '@/stores/messageQueueHydration';
-import type { JsonValue } from 'ohpichamber-sdk';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 import type { SourceControlProvider } from '@/lib/api/types';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
@@ -47,19 +46,8 @@ export type ComposerContextReference =
     | { kind: 'change-request'; provider: SourceControlProvider; number: number; title: string; url: string; sourceLinks?: string[]; context: string }
     | { kind: 'shared-page'; receivedId: string | null; host: string; title: string; opened: boolean; contextText: string }
     | { kind: 'repository-discussion'; provider: SourceControlProvider; number: number; title: string; url: string; contextText: string }
-    | { kind: 'tracker-item'; provider: string; identifier: string; title: string; url: string; contextText: string }
     | { kind: 'session'; sessionId: string; title: string; contextText: string; messageId?: string }
-    | { kind: 'session-message'; sessionId: string; messageId: string; sessionTitle: string; excerpt: string; contextText: string }
-    | {
-        kind: 'guest';
-        providerId: string;
-        id: string;
-        title: string;
-        url: string;
-        contextText: string;
-        thread?: 'issue' | 'pull';
-        data?: JsonValue;
-    };
+    | { kind: 'session-message'; sessionId: string; messageId: string; sessionTitle: string; excerpt: string; contextText: string };
 
 export interface ComposerContextInput {
     inlineComments: readonly InlineCommentDraft[];
@@ -184,11 +172,6 @@ export function buildComposerContext(
                 attach(createContextPart({ kind: 'shared-page', receivedId, host, title, opened }, contextText));
                 break;
             }
-            case 'tracker-item': {
-                const { provider, identifier, title, url, contextText } = reference;
-                attach(createContextPart({ kind: 'tracker-item', provider, identifier, title, url }, contextText));
-                break;
-            }
             case 'repository-discussion': {
                 const { provider, number, title, url, contextText } = reference;
                 attach(createContextPart({ kind: 'repository-discussion', provider, number, title, url }, contextText));
@@ -204,21 +187,6 @@ export function buildComposerContext(
             case 'session-message': {
                 const { sessionId, messageId, sessionTitle, excerpt, contextText } = reference;
                 attach(createContextPart({ kind: 'session-message', sessionId, messageId, sessionTitle, excerpt }, contextText));
-                break;
-            }
-            case 'guest': {
-                const { providerId, id, title, url, contextText, thread, data } = reference;
-                const payload: Extract<ContextPartPayload, { kind: 'guest-issue' | 'guest-pr' }> = {
-                    kind: thread === 'pull' ? 'guest-pr' : 'guest-issue',
-                    providerId,
-                    id,
-                    title,
-                    url,
-                };
-                if (data !== undefined) {
-                    payload.data = data;
-                }
-                attach(createContextPart(payload, contextText));
                 break;
             }
         }

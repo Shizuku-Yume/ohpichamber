@@ -4,8 +4,6 @@ import type { MessageBodyProps } from './body/messageBodyProps';
 import { UserMessageBody } from './body/UserMessageBody';
 import { AssistantMessageBody } from './body/AssistantMessageBody';
 
-export type { MessageExtraAction } from './body/messageBodyProps';
-
 const MessageBody = React.memo(({ isUser, ...props }: MessageBodyProps) => {
     const storeWorkspaceId = useGlobalSessionsStore(
         React.useCallback((state) => (props.sessionId ? state.entityById.get(props.sessionId)?.workspaceId : undefined), [props.sessionId]),
@@ -38,7 +36,6 @@ const MessageBody = React.memo(({ isUser, ...props }: MessageBodyProps) => {
                 userMessagePart={props.userMessagePart}
                 userActionsMode={props.userActionsMode}
                 stickyUserHeaderEnabled={props.stickyUserHeaderEnabled}
-                extraActions={props.extraActions}
                 isPending={props.isPending}
             />
         );

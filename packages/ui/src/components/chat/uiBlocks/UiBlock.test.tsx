@@ -140,18 +140,18 @@ test('a quote hint is drawn in the interface language with a literal escape, and
   const { I18nContext } = await import('@/lib/i18n/react-context');
   const { useI18n } = await import('@/lib/i18n');
   const { SHARE_DOCUMENT_MESSAGES } = await import('@/share-document/messages.generated');
-  const hint = SHARE_DOCUMENT_MESSAGES.uk['chat.uiBlock.strayQuote'];
-  function Ukrainian({ children }: { children: React.ReactNode }) {
+  const hint = SHARE_DOCUMENT_MESSAGES['zh-CN']['chat.uiBlock.strayQuote'];
+  function Chinese({ children }: { children: React.ReactNode }) {
     const i18n = useI18n();
     return <I18nContext.Provider value={{ ...i18n, t: (key, params) => (key === 'chat.uiBlock.strayQuote' ? hint : i18n.t(key, params)) }}>{children}</I18nContext.Provider>;
   }
   const show = (key: string, source: string, blockHost: React.ComponentProps<typeof UiBlock>['host']) => act(() => root.render(
     <I18nProvider>
-      <Ukrainian>
+      <Chinese>
         <ThemeSystemContext.Provider value={themeSystem}>
           <UiBlock key={key} source={source} complete host={blockHost} onNotDrawn={(errors) => { reported.push(errors); }} />
         </ThemeSystemContext.Provider>
-      </Ukrainian>
+      </Chinese>
     </I18nProvider>,
   ));
   await show('page', 'root = Stack([a])\na = Text("ein „X". Das war so.")', { kind: 'page', submit: null, answered: null });

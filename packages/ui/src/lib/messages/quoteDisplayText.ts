@@ -1,5 +1,4 @@
 import { CHAT_QUOTE_CONTEXT_LENGTH, type ChatQuoteAnchor } from '@/lib/chatQuoteAnchor';
-import { proseTextDirection, type TextDirection } from '@/lib/i18n/textDirection';
 
 export const quoteDisplayText = (markdown: string): string =>
     markdown
@@ -25,7 +24,6 @@ export type ChatQuoteExcerpt = {
     quote: string;
     suffix: string;
     hasContext: boolean;
-    dir?: TextDirection;
 };
 
 export const chatQuoteExcerpt = (
@@ -40,7 +38,7 @@ export const chatQuoteExcerpt = (
     const cleanSuffix = stripTrailingHighSurrogate(rawSuffix).replace(/\s+/g, ' ').trimEnd();
     const hasContext = trimmedQuote.length > 0 && (cleanPrefix.length > 0 || cleanSuffix.length > 0);
     if (!hasContext) {
-        return { prefix: '', quote: displayQuote, suffix: '', hasContext: false, dir: proseTextDirection(displayQuote) };
+        return { prefix: '', quote: displayQuote, suffix: '', hasContext: false };
     }
     const prefixClipped = rawPrefix.length >= CHAT_QUOTE_CONTEXT_LENGTH
         && (anchor?.start === undefined || anchor.start > rawPrefix.length);
@@ -54,6 +52,5 @@ export const chatQuoteExcerpt = (
         quote: trimmedQuote,
         suffix,
         hasContext: true,
-        dir: proseTextDirection(`${cleanPrefix}${leadingGap}${trimmedQuote}${trailingGap}${cleanSuffix}`),
     };
 };

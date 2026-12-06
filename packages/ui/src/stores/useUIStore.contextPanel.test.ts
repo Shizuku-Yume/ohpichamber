@@ -202,17 +202,6 @@ describe('useUIStore Tracker tabs', () => {
 });
 
 describe('useUIStore context panel tabs', () => {
-  test('opens a plugin surface tab', () => {
-    useUIStore.getState().openContextPanelTab('/repo', {
-      mode: 'plugin:hello',
-      label: 'Hello',
-    });
-    const tabs = useUIStore.getState().contextPanelByDirectory['/repo']?.tabs ?? [];
-    expect(tabs).toHaveLength(1);
-    expect(tabs[0]?.mode).toBe('plugin:hello');
-    expect(tabs[0]?.label).toBe('Hello');
-  });
-
   test('opening Changes from a PR walkthrough retains PR scope through normalization', () => {
     useUIStore.getState().openContextPanelTab('/repo', { mode: 'diff', diffScope: 'working' });
     useUIStore.getState().openContextPanelTab('/repo', { mode: 'walkthrough' });

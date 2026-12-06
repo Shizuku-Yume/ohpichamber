@@ -106,7 +106,7 @@ const readContext = {
  repositoryId: 'org/tool', primaryRemote: 'origin', bindingRevision: 1,
 } as const;
 
-const PROVIDER_NAMES = /GitHub|GitLab/;
+const PROVIDER_NAMES = /GitHub/;
 const namesOtherProvider = (text: string | null | undefined): boolean => PROVIDER_NAMES.test(text ?? '');
 
 describe('a source-control provider no UI code names', () => {

@@ -123,10 +123,6 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
     configRoot,
     hostServices: {
       github: dependencies.github ?? {},
-      gitlab: dependencies.gitlab ?? {},
-      gitea: dependencies.gitea ?? {},
-      gerrit: dependencies.gerrit ?? {},
-      forgejo: dependencies.forgejo ?? {},
     },
   });
   const readTransportAccount: TransportAccountLookup = dependencies.readTransportAccount ?? (({
@@ -176,10 +172,10 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
     auditStore: dependencies.auditStore,
     runtimeIdentity: dependencies.runtimeIdentity,
   });
-  const adoptConnectedAccount = (account: AccountIdentity, credential: ConnectedAccount['credential']) => {
-    if (!credential?.providerUserId || !Number.isSafeInteger(credential.credentialRevision)) return;
+  const adoptConnectedAccount = (account: AccountIdentity, credential: ConnectedAccount['credential']): Promise<void> => {
+    if (!credential?.providerUserId || !Number.isSafeInteger(credential.credentialRevision)) return Promise.resolve();
     const { credentialRevision, providerUserId } = credential;
-    bindingService.accountConnected({ ...account, credentialRevision, providerUserId }).catch((error) => {
+    return bindingService.accountConnected({ ...account, credentialRevision, providerUserId }).then(() => undefined, (error) => {
       console.warn('Failed to move repository bindings to the connected account:', errorFields(error).message ?? error);
     });
   };
@@ -240,7 +236,7 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
     }
   };
   app.get('/api/source-control/providers', (_req, res) => {
-    res.json({ providers: providers.list().map((descriptor, order) => publicProviderDescriptor(descriptor, order, descriptor.extension)) });
+    res.json({ providers: providers.list().map((descriptor, order) => publicProviderDescriptor(descriptor, order)) });
   });
   app.get('/api/source-control/instances', async (_req, res) => {
     const instances = [];
@@ -392,29 +388,17 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
       return sendBindingError(res, error);
     }
   });
-  app.use(shell.extensionDispatcher);
   app.use('/api/source-control', (_req, res) => {
     problem(res, 404, 'NOT_FOUND', 'Source control provider is unavailable', { details: { reason: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } });
   });
-  void (async () => {
-    for (const { account, credential } of await listConnectedAccounts()) adoptConnectedAccount(account, credential);
+  const whenReady = (async () => {
+    for (const { account, credential } of await listConnectedAccounts()) await adoptConnectedAccount(account, credential);
   })().catch((cause: unknown) => console.warn('Failed to repair repository bindings of connected accounts:', errorFields(cause).message ?? cause));
 
   return Object.freeze({
     ...bindingService,
+    whenReady,
     backfillConnectedIdentities,
-    registerExtensionProvider: ({ descriptor, guest }: Parameters<typeof providers.registerExtension>[0]) => {
-      providers.registerExtension({ descriptor, guest });
-      shell.mountExtension(descriptor);
-      void (async () => {
-        const impl = await providers.implementation(descriptor.id);
-        for (const { account, credential } of (await impl?.auth.listConnectedAccounts()) ?? []) adoptConnectedAccount(account, credential);
-      })().catch((cause: unknown) => console.warn('Failed to repair repository bindings of an extension provider:', redactSensitiveText(errorFields(cause).message)));
-    },
-    unregisterExtensionProvider: (id: ProviderId) => {
-      shell.unmountExtension(id);
-      providers.unregisterExtension(id);
-    },
     readChangeRequestPatch: shell.readChangeRequestPatch,
     readChangeRequestFile: shell.readChangeRequestFile,
     readLiveSummaries: shell.readLiveSummaries,

@@ -14,7 +14,6 @@ import {
 import {
   SortableContext,
   horizontalListSortingStrategy,
-  rectSortingStrategy,
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS as DndCSS } from '@dnd-kit/utilities';
@@ -148,8 +147,7 @@ export const SortableTabsStrip: React.FC<SortableTabsStripProps> = ({
   className,
   onTabDragOut,
 }) => {
-  const { t, direction } = useI18n();
-  const isRtl = direction === 'rtl';
+  const { t } = useI18n();
   const isMobile = useUIStore((state) => state.isMobile);
   const { isTablet } = useDeviceInfo();
   const alwaysShowCloseControls = isMobile || isTablet;
@@ -186,9 +184,8 @@ export const SortableTabsStrip: React.FC<SortableTabsStripProps> = ({
     if (pressedIndex < 0 || activeIndex < 0) {
       return 0;
     }
-    const towardLater = isRtl ? -PILL_NUDGE_PX : PILL_NUDGE_PX;
-    return pressedIndex > activeIndex ? towardLater : -towardLater;
-  }, [activeId, isRtl, items, pressedId, usesIndicator]);
+    return pressedIndex > activeIndex ? PILL_NUDGE_PX : -PILL_NUDGE_PX;
+  }, [activeId, items, pressedId, usesIndicator]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
@@ -729,7 +726,7 @@ export const SortableTabsStrip: React.FC<SortableTabsStripProps> = ({
       onDragEnd={handleDragEnd}
       modifiers={[restrictToXAxis]}
     >
-      <SortableContext items={itemIDs} strategy={isRtl ? rectSortingStrategy : horizontalListSortingStrategy}>
+      <SortableContext items={itemIDs} strategy={horizontalListSortingStrategy}>
         {list}
       </SortableContext>
       <DragOverlay dropAnimation={null} />

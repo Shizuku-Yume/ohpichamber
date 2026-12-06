@@ -14,8 +14,6 @@ import { PullRequestView } from '@/components/views/PullRequestView';
 import { TrackerItemView } from '@/components/views/TrackerItemView';
 import { trackerTargetOfUrl } from '@/components/sourceBoard/openTrackerItem';
 import { type RepositoryUrlMatcher, useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { type TrackerUrlMatcher, useTrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
-import { trackerPresentation } from '@/lib/trackers/presentation';
 import { isBrowserClientRuntime, isDesktopShell } from '@/lib/desktop';
 import { getDisambiguatingFolders } from '@/lib/path-utils';
 import { getRelativePathLabel } from './contextPanelPaths';
@@ -29,16 +27,15 @@ import { WorkflowsPanel } from '@/components/chat/workflows/WorkflowsPanel';
 import { SubagentsPanel } from '@/components/chat/subagents/SubagentsPanel';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useRepositoryReferenceProvider } from '@/components/references/referenceSources';
-import { useGuestSurfaces, useGuestTabsInScope } from '@/hooks/useGuestSurfaces';
+
 import { cn, getRevealLabelKey } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
 import { useBrowserFaviconStore } from '@/stores/useBrowserFaviconStore';
 import { useTrackedRecords } from '@/stores/useTrackedItemsStore';
 import { repositoryStateLook } from '@/components/references/referencePickerItems';
-import { repositoryThread, workItem } from '@/lib/trackedItems/fromLinks';
+import { repositoryThread } from '@/lib/trackedItems/fromLinks';
 import { useTrackedItems } from '@/lib/trackedItems/interest';
 import type { TrackedItem, TrackedItemState } from '@/lib/trackedItems/model';
-import { trackerStateGlyph } from '@/lib/trackers/stateLook';
 import { clampContextEditorTreeWidth, isTrackerBranchTab, useUIStore, type ContextPanelMode } from '@/stores/useUIStore';
 import { useContextZoneCloseAction } from './useContextZoneCloseAction';
 import { useGitStatus } from '@/stores/useGitStore';
@@ -50,10 +47,6 @@ import { ContextPanelContent } from './ContextSidebarTab';
 import { browserUrlLabel } from '@/lib/browser/url';
 import { Icon } from "@/components/icon/Icon";
 import type { IconName } from "@/components/icon/icons";
-import { GuestIcon } from './GuestRailIcon';
-import { useGuestsStore } from '@/lib/guests/store';
-import { FALLBACK_GUEST_ICON } from '@/lib/guests/icon';
-import { isPluginContextPanelMode, pluginIdFromMode } from '@/lib/surfaces/modes';
 import { CONTEXT_SURFACES } from '@/lib/surfaces/registry';
 import { beginLayoutAnimation, cancelWhenLayoutSettled, holdLayoutAnimation, LAYOUT_ANIMATION_EASING, runWhenLayoutSettled } from '@/lib/layoutAnimation';
 import { useLayoutAnimationMs } from '@/hooks/useLayoutAnimationMs';
@@ -116,10 +109,6 @@ const getModeLabel = (
   mode: ContextPanelMode,
   t: TranslateFn
 ): string => {
-  if (isPluginContextPanelMode(mode)) {
-    const guest = useGuestsStore.getState().guests.find((entry) => entry.id === pluginIdFromMode(mode));
-    return guest?.name ?? t('contextRail.surface.plugin');
-  }
   return t(CONTEXT_SURFACES.find((surface) => surface.mode === mode)?.labelKey ?? 'contextPanel.mode.context');
 };
 
@@ -182,12 +171,6 @@ const getTabLabel = (
   return getModeLabel(tab.mode, t);
 };
 
-const ContextGuestIcon: React.FC<{ mode: ContextPanelMode }> = ({ mode }) => {
-  const surfaces = useGuestSurfaces();
-  const surface = surfaces.find((entry) => entry.mode === mode);
-  return <GuestIcon icon={surface?.icon ?? FALLBACK_GUEST_ICON} iconSrc={surface?.iconSrc} className="h-3.5 w-3.5" />;
-};
-
 const ChatTabIcon: React.FC<{ sessionId: string }> = ({ sessionId }) => {
   const activity = useSessionTurnActivity(sessionId);
   return activity
@@ -197,9 +180,7 @@ const ChatTabIcon: React.FC<{ sessionId: string }> = ({ sessionId }) => {
 
 const NO_TRACKED: TrackedItem[] = [];
 
-const trackedItemOfLink = (url: string, urls: RepositoryUrlMatcher, trackerUrls: TrackerUrlMatcher): TrackedItem | null => {
-  const tracker = trackerUrls(url);
-  if (tracker) return workItem(tracker.provider, tracker.identifier);
+const trackedItemOfLink = (url: string, urls: RepositoryUrlMatcher): TrackedItem | null => {
   const thread = urls.match(url);
   return thread ? repositoryThread(thread.kind, thread) : null;
 };
@@ -212,8 +193,6 @@ const trackedStateLook = (record: TrackedItemState | null): { icon: IconName; co
       return record.state ? repositoryStateLook({ kind: 'issue', state: record.state.state }, null) : null;
     case 'discussion':
       return record.state ? repositoryStateLook({ kind: 'discussion', state: record.state.state, answered: record.state.answered }, null) : null;
-    case 'work-item':
-      return record.state ? trackerStateGlyph(record.state.state.category) : null;
     default:
       return null;
   }
@@ -221,18 +200,15 @@ const trackedStateLook = (record: TrackedItemState | null): { icon: IconName; co
 
 const TrackerTabIcon: React.FC<{ url: string | null; active: boolean; visible: boolean }> = ({ url, active, visible }) => {
   const urls = useRepositoryUrlMatcher();
-  const trackerUrls = useTrackerUrlMatcher();
-  const tracked = React.useMemo(() => (url ? trackedItemOfLink(url, urls, trackerUrls) : null), [trackerUrls, url, urls]);
+  const tracked = React.useMemo(() => (url ? trackedItemOfLink(url, urls) : null), [url, urls]);
   const followed = React.useMemo(() => (tracked ? [tracked] : []), [tracked]);
   useTrackedItems(visible ? followed : NO_TRACKED);
   const look = trackedStateLook(useTrackedRecords(followed)[0] ?? null);
-  const target = url ? trackerTargetOfUrl(url, urls, trackerUrls) : null;
+  const target = url ? trackerTargetOfUrl(url, urls) : null;
   if (target && look) {
     return <Icon name={look.icon} className="h-3.5 w-3.5" style={active ? undefined : { color: look.color }} />;
   }
-  const name: IconName = !target ? 'git-branch'
-    : target.source === 'tracker' ? trackerPresentation(target.provider).icon
-      : REPOSITORY_KIND_ICONS[target.kind];
+  const name: IconName = !target ? 'git-branch' : REPOSITORY_KIND_ICONS[target.kind];
   return <Icon name={name} className="h-3.5 w-3.5" />;
 };
 
@@ -265,10 +241,6 @@ const getTabIcon = (
     return sessionId
       ? <ChatTabIcon sessionId={sessionId} />
       : <Icon name="chat-4" className="h-3.5 w-3.5" />;
-  }
-
-  if (isPluginContextPanelMode(tab.mode)) {
-    return <ContextGuestIcon mode={tab.mode} />;
   }
 
   if (tab.mode === 'browser') {
@@ -388,9 +360,8 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const geometry = ZONE_GEOMETRY[zone];
   const layoutAnimationMs = useLayoutAnimationMs();
   const isVertical = geometry.axis === 'y';
-  const { t, direction } = useI18n();
+  const { t } = useI18n();
   const { files, runtime } = useRuntimeAPIs();
-  const isRtl = direction === 'rtl';
   const effectiveDirectory = useEffectiveDirectory() ?? '';
   const changeRequestTerm = useChangeRequestTerm(useRepositoryReferenceProvider(effectiveDirectory || null));
   const tabT = React.useCallback<TranslateFn>(
@@ -399,7 +370,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   );
   const directoryKey = React.useMemo(() => normalizeDirectoryKey(effectiveDirectory), [effectiveDirectory]);
 
-  const panelState = useGuestTabsInScope(useUIStore((state) => (directoryKey ? state.contextPanelByDirectory[directoryKey] : undefined)));
+  const panelState = useUIStore((state) => (directoryKey ? state.contextPanelByDirectory[directoryKey] : undefined));
   const placement = useUIStore((state) => state.contextSurfaceZones);
   const pinContextPanelTab = useUIStore((state) => state.pinContextPanelTab);
   const toggleContextPanelExpanded = useUIStore((state) => state.toggleContextPanelExpanded);
@@ -666,8 +637,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       }
       const pointer = isVertical ? event.clientY : event.clientX;
       const towardChat = zone === 'left' ? pointer - startPointerRef.current : startPointerRef.current - pointer;
-      const delta = !isVertical && isRtl ? -towardChat : towardChat;
-      const nextSize = clampSizeForDrag(startSizeRef.current + delta);
+      const nextSize = clampSizeForDrag(startSizeRef.current + towardChat);
       if (resizingSizeRef.current === nextSize) {
         return;
       }
@@ -698,7 +668,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       window.removeEventListener('pointercancel', handleUp);
       window.removeEventListener('blur', handleWindowBlur);
     };
-  }, [applyResizeSize, clampSizeForDrag, finishResize, isResizing, isRtl, isVertical, zone]);
+  }, [applyResizeSize, clampSizeForDrag, finishResize, isResizing, isVertical, zone]);
 
   React.useEffect(() => {
     if (!isResizing) {
@@ -819,12 +789,12 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       const closeOthers = () => requestCloseTabs(allIds.filter((tabId) => tabId !== id));
       const before = allIds.slice(0, index);
       const after = allIds.slice(index + 1);
-      const closeToLeft = () => requestCloseTabs(isRtl ? after : before);
-      const closeToRight = () => requestCloseTabs(isRtl ? before : after);
+      const closeToLeft = () => requestCloseTabs(before);
+      const closeToRight = () => requestCloseTabs(after);
       const closeAll = () => requestCloseTabs(allIds);
       const hasOthers = allIds.length > 1;
-      const nothingToLeft = isRtl ? index === allIds.length - 1 : index === 0;
-      const nothingToRight = isRtl ? index === 0 : index === allIds.length - 1;
+      const nothingToLeft = index === 0;
+      const nothingToRight = index === allIds.length - 1;
       return (
         <>
           {filePath && (
@@ -876,7 +846,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         </>
       );
     },
-    [activeTab, directoryKey, effectiveDirectory, files, isRtl, requestCloseTabs, runtime.platform, t, tabs],
+    [activeTab, directoryKey, effectiveDirectory, files, requestCloseTabs, runtime.platform, t, tabs],
   );
 
   const handleTabDragOut = React.useCallback((tabId: string, isOutside: (point: { x: number; y: number }) => boolean) => {

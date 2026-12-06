@@ -11,7 +11,6 @@ import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-sys
 import { getDefaultTheme } from '@/lib/theme/themes';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import type { RuntimeAPIs } from '@/lib/api/types';
-import { useGuestsStore } from '@/lib/guests/store';
 import { SyncProvider } from '@/sync/sync-context';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -90,14 +89,12 @@ async function withToolHarness(run: (harness: {
     for (const [name, value] of Object.entries(globals)) {
         Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
     }
-    const previousGuests = useGuestsStore.getState();
     const previousDirectory = useDirectoryStore.getState().currentDirectory;
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
 
     try {
-        useGuestsStore.setState({ status: 'ready', guests: [], runtimeKey: 'test' });
         useDirectoryStore.setState({ currentDirectory: '/project' });
         const render = async (
             part: ToolCallPart | ToolResultPart,
@@ -127,7 +124,6 @@ async function withToolHarness(run: (harness: {
         await run({ container, render });
     } finally {
         await act(async () => { root.unmount(); });
-        useGuestsStore.setState(previousGuests);
         useDirectoryStore.setState({ currentDirectory: previousDirectory });
         await happyWindow.happyDOM.abort();
         for (const [name, descriptor] of previous) {

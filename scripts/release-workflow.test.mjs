@@ -196,12 +196,9 @@ test('workflows use GitHub-hosted runners and guard npm publishing on NPM_TOKEN'
   }
   const publishNpm = workflow.jobs['publish-npm'];
   assert.equal(publishNpm.env?.HAS_NPM_TOKEN, "${{ secrets.NPM_TOKEN != '' }}");
-  for (const stepName of ['Publish SDK to npm', 'Publish to npm']) {
-    const step = publishNpm.steps.find((candidate) => candidate.name === stepName);
-    assert.equal(step?.if, "${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}", stepName);
-    assert.equal(step?.env?.NODE_AUTH_TOKEN, '${{ secrets.NPM_TOKEN }}', stepName);
-  }
   const webPublish = publishNpm.steps.find((candidate) => candidate.name === 'Publish to npm');
+  assert.equal(webPublish?.if, "${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}");
+  assert.equal(webPublish?.env?.NODE_AUTH_TOKEN, '${{ secrets.NPM_TOKEN }}');
   assert.match(webPublish?.run ?? '', /^npm publish \.\/ohpichamber-\*\.tgz --access public$/);
 });
 

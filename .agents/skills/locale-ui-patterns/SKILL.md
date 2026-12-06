@@ -11,14 +11,14 @@ User-facing UI text must go through `@/lib/i18n`; do not hardcode English string
 
 ## Translate everything immediately (no English placeholders)
 
-Every key you add to a non-English dictionary MUST contain a real translation in that language — never the English source string as a stand-in. There is NO "leave it in English for now" convention in this project. Copying the English value into any non-English dictionary or locale slice (`*.i18n.ts` / `*.settings.ts`) is a defect, not a deferral. The app ships every locale at once, so an untranslated key is a visible bug for those users.
+The app ships exactly two locales: English (`en`) and Simplified Chinese (`zh-CN`). Every key you add to the `zh-CN` dictionary MUST contain a real Simplified Chinese translation — never the English source string as a stand-in. There is NO "leave it in English for now" convention in this project. Copying the English value into the `zh-CN` dictionary or locale slice (`*.i18n.ts` / `*.settings.ts`) is a defect, not a deferral. Both locales ship at once, so an untranslated key is a visible bug for Chinese users.
 
-If you genuinely cannot translate a language, say so explicitly to the user instead of silently pasting English. Do not invent a fallback policy.
+If you genuinely cannot translate, say so explicitly to the user instead of silently pasting English. Do not invent a fallback policy.
 
 ## Required Flow
 
 1. Add or reuse a key in `packages/ui/src/lib/i18n/messages/en.ts`.
-2. Add the same key — fully translated, not the English text — to every non-English dictionary in `packages/ui/src/lib/i18n/messages/`.
+2. Add the same key — fully translated, not the English text — to the `zh-CN` dictionary in `packages/ui/src/lib/i18n/messages/zh-CN.ts` (and to both locale blocks of every `*.i18n.ts` aggregate the key belongs to).
 3. In components, call `const { t } = useI18n()` from `@/lib/i18n` and render `t('key')`.
 4. For locale names or language picker labels, use `label(locale)` from `useI18n()`.
 5. Keep locale state in `packages/ui/src/lib/i18n/*`; do not add locale fields to broad stores like `useUIStore`.

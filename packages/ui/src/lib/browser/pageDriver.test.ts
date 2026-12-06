@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
-import type { JsonValue } from 'ohpichamber-sdk';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import { z } from 'zod';
 
-import { createPageDriver, type JsonObject, type PageDialog } from './pageDriver';
+import { createPageDriver, type PageDialog } from './pageDriver';
 
 /** Gives an element a box and opacity, which happy-dom does not lay out. */
 const drawn = (element: { setAttribute: (name: string, value: string) => void }, box = { x: 10, y: 20, width: 100, height: 40 }): void => {

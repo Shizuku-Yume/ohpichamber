@@ -9,18 +9,11 @@ export interface RefreshedSourceControlItem {
   number: number;
 }
 
-export interface RefreshedTrackerItem {
-  identifier: string;
-}
-
-type TrackerIds = readonly string[] | (() => readonly string[]);
-
 export interface ProviderReadCacheOptions {
   sourceControlProviderIds?: string[];
-  trackerIds?: TrackerIds;
   now?: () => number;
   onChange?: (provider: string) => void;
-  onItemRefresh?: (provider: string, item: RefreshedSourceControlItem | RefreshedTrackerItem) => void;
+  onItemRefresh?: (provider: string, item: RefreshedSourceControlItem) => void;
 }
 
 interface ProviderReadRequest {
@@ -41,7 +34,6 @@ interface ProviderReadResponse {
 interface ProviderRoute {
   prefix: string;
   provider: string;
-  tracker: boolean;
 }
 
 interface CachedAnswer {
@@ -65,25 +57,12 @@ const hasResponseFields = (value: ProviderReadBody): value is { [key: string]: P
   value !== null && typeof value === 'object'
 );
 
-const isTrackerIdReader = (value: TrackerIds): value is () => readonly string[] => typeof value === 'function';
-
 const SECOND = 1000;
 const MAX_ENTRIES = 300;
 const MAX_CACHED_BYTES = 2 * 1024 * 1024;
 
-const LEGACY_TRACKER_PREFIXES = Object.freeze({ linear: '/api/linear' });
-
-const TRACKER_PATH = /^\/api\/tracker\/([a-z][a-z0-9-]{0,31})\//;
-
-const routeOfPath = (path: string, sourceControlRoutes: ProviderRoute[], hasTracker: (provider: string) => boolean) => {
-  const sourceControl = sourceControlRoutes.find((route) => path.startsWith(`${route.prefix}/`));
-  if (sourceControl) return sourceControl;
-  const tracker = TRACKER_PATH.exec(path);
-  if (tracker && tracker[1] !== undefined && hasTracker(tracker[1])) return { prefix: `/api/tracker/${tracker[1]}`, provider: tracker[1], tracker: true };
-  for (const [provider, prefix] of Object.entries(LEGACY_TRACKER_PREFIXES)) {
-    if (path.startsWith(`${prefix}/`) && hasTracker(provider)) return { prefix, provider, tracker: true };
-  }
-  return null;
+const routeOfPath = (path: string, sourceControlRoutes: ProviderRoute[]) => {
+  return sourceControlRoutes.find((route) => path.startsWith(`${route.prefix}/`)) ?? null;
 };
 
 const CACHED_READS = new Map([
@@ -95,30 +74,13 @@ const CACHED_READS = new Map([
   ['/issues/comments', 15 * SECOND],
   ['/pulls/list', 30 * SECOND],
   ['/pulls/context', 15 * SECOND],
-  ['/items/list', 30 * SECOND],
-  ['/items/get', 15 * SECOND],
 ]);
 
 const POST_READS = new Set(['/references/across']);
 
-const LIST_READS = new Set(['/references', '/references/status', '/issues/list', '/pulls/list', '/items/list']);
-
-const TRACKER_ITEM_READS = new Set(['/items/get', '/issues/get']);
+const LIST_READS = new Set(['/references', '/references/status', '/issues/list', '/pulls/list']);
 
 const lower = (value: string | null | undefined) => String(value ?? '').toLowerCase();
-
-const refreshedWorkItem = (searchParams: URLSearchParams) => {
-  const identifier = String(searchParams.get('identifier') ?? '').trim().toUpperCase();
-  return identifier ? { identifier } : null;
-};
-
-const trackerAnswerIsAbout = (subpath: string, params: URLSearchParams, item: RefreshedTrackerItem, body: ProviderReadBody) => {
-  if (TRACKER_ITEM_READS.has(subpath)) {
-    const read = hasResponseFields(body) ? body.item ?? body.issue : undefined;
-    return body === undefined || String((hasResponseFields(read) ? read.identifier : undefined) ?? '').toUpperCase() === item.identifier;
-  }
-  return LIST_READS.has(subpath) && lower(params.get('query')).trim() === lower(item.identifier);
-};
 
 const refreshedItem = (searchParams: URLSearchParams) => {
   const number = Number(searchParams.get('number'));
@@ -159,14 +121,12 @@ const isConnectedAnswer = (body: ProviderReadBody) => !(Object.prototype.toStrin
 
 export function createProviderReadCache({
   sourceControlProviderIds = sourceControlProviderDescriptors.list().map((descriptor) => descriptor.id),
-  trackerIds = [],
   now = Date.now,
   onChange = () => { },
   onItemRefresh = () => { },
 }: ProviderReadCacheOptions = {}) {
-  const sourceControlRoutes = sourceControlProviderIds.map((provider) => ({ prefix: `/api/source-control/${provider}`, provider, tracker: false }));
-  const hasTracker = (provider: string) => (isTrackerIdReader(trackerIds) ? trackerIds() : trackerIds).includes(provider);
-  const routeOf = (path: string) => routeOfPath(path, sourceControlRoutes, hasTracker);
+  const sourceControlRoutes = sourceControlProviderIds.map((provider) => ({ prefix: `/api/source-control/${provider}`, provider }));
+  const routeOf = (path: string) => routeOfPath(path, sourceControlRoutes);
   const entries = new Map<string, CachedAnswer>();
   const inFlight = new Map<string, InFlightRead>();
 
@@ -199,16 +159,6 @@ export function createProviderReadCache({
     if (req.method === 'POST' && subpath === '/read-cache/refresh') {
       const { searchParams } = new URL(req.originalUrl, 'http://localhost');
       const scope = searchParams.get('scope');
-      if (scope === 'item' && route.tracker) {
-        const item = refreshedWorkItem(searchParams);
-        if (!item) {
-          // SAFETY: the middleware is only ever mounted through Express (`app.use(cache.middleware)`), so `res` is always a full Express Response; the narrow interface hides the rest.
-          return problem(res as Parameters<typeof problem>[0], 400, 'INVALID_REQUEST', 'identifier is required to refresh one item');
-        }
-        clear(route.provider, (path, params, body) => trackerAnswerIsAbout(path, params, item, body));
-        onItemRefresh(route.provider, item);
-        return res.json({ ok: true });
-      }
       if (scope === 'item') {
         const item = refreshedItem(searchParams);
         if (!item) {

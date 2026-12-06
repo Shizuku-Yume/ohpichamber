@@ -700,54 +700,52 @@ describe('canonical session route contracts', () => {
       id: 'acme/app#7', number: 7, title: 'Add search', url: 'https://github.com/acme/app/pull/7', kind: 'pull', linkedAt: 5,
     };
     const uiEntry = {
-      id: 'linear:ENG-12', identifier: 'ENG-12', title: 'Spec', url: 'https://linear.app/acme/issue/eng-12', kind: 'linear', linkedAt: 9,
-    };
-    const trackerEntry = {
-      id: 'jira:OPS-4', provider: 'jira', identifier: 'OPS-4', title: 'Outage', url: 'https://jira.example/browse/OPS-4', kind: 'tracker', linkedAt: 10,
+      id: 'link:https://linear.app/acme/issue/eng-12', kind: 'external', thread: 'issue', identifier: 'linear.app', title: 'Spec', url: 'https://linear.app/acme/issue/eng-12', linkedAt: 9,
     };
 
-    it('persists mixed tracker operations through the Host and preserves existing links', async () => {
+    it('persists mixed operations through the Host and preserves existing links, legacy tracker entries included', async () => {
       const { app } = createApp({ routes, sessionMetadataStore: routeFixture.sessionMetadataStore });
       const sessionId = 'ses_admitted';
-      const legacyLinear = { ...uiEntry, provider: 'linear' };
+      const legacyLinear = { id: 'linear:ENG-12', identifier: 'ENG-12', title: 'Spec', url: 'https://linear.app/acme/issue/eng-12', kind: 'linear', provider: 'linear', linkedAt: 9 };
       await routeFixture.sessionMetadataStore.setSessionMetadata(sessionId, { ohpichamber: { linked_issues: [legacyLinear, agentEntry] } });
       const issue = { id: 'acme/app#8', number: 8, title: 'Issue', url: 'https://github.com/acme/app/issues/8', kind: 'issue', linkedAt: 11 };
 
+      // The wire answer drops the legacy linear entry reads cannot serve anymore;
+      // storage keeps it, and writes through the Host never lose it.
       const linked = await request(app).post(`/api/ohpichamber/sessions/${sessionId}/links`)
-        .send({ entries: [trackerEntry, issue], linked: true }).expect(200);
-      expect(linked.body.metadata.ohpichamber.linked_issues).toEqual([legacyLinear, agentEntry, trackerEntry, issue]);
+        .send({ entries: [uiEntry, issue], linked: true }).expect(200);
+      expect(linked.body.metadata.ohpichamber.linked_issues).toEqual([agentEntry, uiEntry, issue]);
       const readBack = await request(app).get(`/api/ohpichamber/sessions/${sessionId}/metadata`).expect(200);
       expect(readBack.body.metadata).toEqual(linked.body.metadata);
+      expect((await routeFixture.sessionMetadataStore.getState(sessionId)).metadata.ohpichamber.linked_issues)
+        .toEqual([legacyLinear, agentEntry, uiEntry, issue]);
 
-      const neutralLinear = { ...legacyLinear, kind: 'tracker' };
-      const linearRelinked = await request(app).post(`/api/ohpichamber/sessions/${sessionId}/links`)
-        .send({ entries: [neutralLinear], linked: true }).expect(200);
-      expect(linearRelinked.body.metadata.ohpichamber.linked_issues).toEqual([agentEntry, trackerEntry, issue, legacyLinear]);
+      const relinked = await request(app).post(`/api/ohpichamber/sessions/${sessionId}/links`)
+        .send({ entries: [{ ...uiEntry, title: 'Spec v2' }], linked: true }).expect(200);
+      expect(relinked.body.metadata.ohpichamber.linked_issues).toEqual([agentEntry, issue, { ...uiEntry, title: 'Spec v2' }]);
 
       const unlinked = await request(app).post(`/api/ohpichamber/sessions/${sessionId}/links`)
-        .send({ entries: [trackerEntry, issue], linked: false }).expect(200);
-      expect(unlinked.body.metadata.ohpichamber.linked_issues).toEqual([agentEntry, legacyLinear]);
-      expect((await routeFixture.sessionMetadataStore.getState(sessionId)).metadata).toEqual(unlinked.body.metadata);
+        .send({ entries: [{ ...uiEntry, title: 'Spec v2' }, issue], linked: false }).expect(200);
+      expect(unlinked.body.metadata.ohpichamber.linked_issues).toEqual([agentEntry]);
+      expect((await routeFixture.sessionMetadataStore.getState(sessionId)).metadata.ohpichamber.linked_issues).toEqual([legacyLinear, agentEntry]);
     });
 
-    it('rejects invalid tracker identities atomically and checks Host scope', async () => {
+    it('rejects invalid entries atomically, legacy tracker kinds included, and checks Host scope', async () => {
       const { app, sessionMetadataStore } = createApp({ routes });
       sessionMetadataStore.entries.set('ses_admitted', { ohpichamber: { linked_issues: [uiEntry] } });
       for (const bad of [
-        { ...trackerEntry, provider: undefined },
-        { ...trackerEntry, provider: 'INVALID' },
-        { ...trackerEntry, identifier: '' },
-        { ...trackerEntry, identifier: '  ' },
-        { ...trackerEntry, id: 'jira:OTHER-1' },
-        { ...trackerEntry, linkedAt: undefined },
-        { ...trackerEntry, author: 42 },
-        { ...trackerEntry, unexpected: true },
+        { ...uiEntry, id: '' },
+        { ...uiEntry, title: '' },
+        { ...uiEntry, url: 7 },
+        { ...uiEntry, kind: 'tracker' },
+        { ...uiEntry, kind: 'linear' },
+        { ...uiEntry, kind: 'tweet' },
       ]) {
         await request(app).post('/api/ohpichamber/sessions/ses_admitted/links')
           .send({ entries: [agentEntry, bad], linked: true }).expect(400);
       }
       await request(app).post('/api/ohpichamber/sessions/ses_foreign/links')
-        .send({ entries: [trackerEntry], linked: true }).expect(404);
+        .send({ entries: [uiEntry], linked: true }).expect(404);
       expect(await sessionMetadataStore.get('ses_admitted')).toEqual({ ohpichamber: { linked_issues: [uiEntry] } });
     });
 

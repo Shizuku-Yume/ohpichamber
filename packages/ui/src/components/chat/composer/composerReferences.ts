@@ -1,9 +1,8 @@
 
-import type { JsonValue } from 'ohpichamber-sdk';
 
 import type { SourceControlProvider } from '@/lib/api/types';
 
-import { buildLinkedDiscussion, buildLinkedGuestIssue, buildLinkedIssue, buildLinkedTrackerItem, type LinkedIssue } from '@/lib/linkedIssues';
+import { buildLinkedDiscussion, buildLinkedIssue, type LinkedIssue } from '@/lib/linkedIssues';
 
 import type { ComposerContextReference } from './submit/buildOutgoingMessage';
 
@@ -50,28 +49,6 @@ export type ComposerReference =
         includeDiff: boolean;
         contextText: string;
         author?: ComposerReferenceAuthor;
-    }
-    | {
-        kind: 'tracker-item';
-        provider: string;
-        identifier: string;
-        title: string;
-        url: string;
-        contextText: string;
-        author?: ComposerReferenceAuthor;
-    }
-    | {
-        kind: 'guest';
-        providerId: string;
-        id: string;
-        title: string;
-        url: string;
-        contextText: string;
-        thread: 'issue' | 'pull';
-        author?: string;
-        head?: string;
-        base?: string;
-        data?: JsonValue;
     };
 
 export const composerReferenceKey = (reference: ComposerReference): string => {
@@ -80,10 +57,6 @@ export const composerReferenceKey = (reference: ComposerReference): string => {
         case 'repository-discussion':
         case 'change-request':
             return `repository:${reference.url.toLowerCase()}`;
-        case 'tracker-item':
-            return `${reference.provider}:${reference.identifier.toUpperCase()}`;
-        case 'guest':
-            return `guest:${reference.providerId}:${reference.id}`;
         case 'shared-page':
             return `shared-page:${reference.shareKey}`;
     }
@@ -132,28 +105,6 @@ export const toLinkedIssue = (reference: ComposerReference, linkedAt: number): L
             });
         case 'repository-discussion':
             return buildLinkedDiscussion({ url: reference.url, number: reference.number, title: reference.title, linkedAt });
-        case 'tracker-item':
-            return buildLinkedTrackerItem({
-                provider: reference.provider,
-                identifier: reference.identifier,
-                title: reference.title,
-                url: reference.url,
-                author: reference.author,
-                linkedAt,
-            });
-        case 'guest':
-            return buildLinkedGuestIssue({
-                providerId: reference.providerId,
-                identifier: reference.id,
-                title: reference.title,
-                url: reference.url,
-                thread: reference.thread,
-                author: reference.author,
-                head: reference.head,
-                base: reference.base,
-                data: reference.data,
-                linkedAt,
-            });
     }
 };
 
@@ -196,28 +147,6 @@ export const toContextReference = (reference: ComposerReference): ComposerContex
                 context: reference.contextText,
             };
             if (reference.sourceLinks?.length) entry.sourceLinks = reference.sourceLinks;
-            return entry;
-        }
-        case 'tracker-item':
-            return {
-                kind: 'tracker-item',
-                provider: reference.provider,
-                identifier: reference.identifier,
-                title: reference.title,
-                url: reference.url,
-                contextText: reference.contextText,
-            };
-        case 'guest': {
-            const entry: Extract<ComposerContextReference, { kind: 'guest' }> = {
-                kind: 'guest',
-                providerId: reference.providerId,
-                id: reference.id,
-                title: reference.title,
-                url: reference.url,
-                contextText: reference.contextText,
-                thread: reference.thread,
-            };
-            if (reference.data !== undefined) entry.data = reference.data;
             return entry;
         }
     }

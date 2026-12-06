@@ -31,7 +31,7 @@ export const TitlebarLeftControls: React.FC = () => {
   state.isScheduledTasksDialogOpen || state.isArchivePageOpen || state.isIntegrationsCatalogOpen
   || state.isUsageStatsPageOpen || state.isSourceBoardOpen || state.isOverviewOpen
   || state.worktreesPageProjectId !== null
-  || state.runOverviewKey !== null || state.openGuestPageId !== null
+  || state.runOverviewKey !== null
  ));
  const { usesFramelessChrome, side: windowControlsSide } = useDesktopWindowControlsLayout();
 

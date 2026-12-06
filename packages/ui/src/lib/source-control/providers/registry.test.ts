@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
 import type { SourceControlProviderDescriptor } from './descriptor';
-import { acmeDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from './descriptor.fixture';
+import { acmeDescriptor, githubLikeDescriptor, mergeHostDescriptor } from './descriptor.fixture';
 
 const STORAGE_KEY = 'ohpichamber.sourceControlProviders.v1';
 const store = new Map<string, string>();
@@ -57,13 +57,13 @@ describe('source-control provider registry', () => {
     const registry = await loadRegistry();
     registry.getState().resetForRuntimeSwitch(connectTo('runtime-a'));
     expect(registry.getState().status).toBe('idle');
-    await registry.getState().refresh({ providers: async () => [githubLikeDescriptor(), gitlabLikeDescriptor()] });
+    await registry.getState().refresh({ providers: async () => [githubLikeDescriptor(), mergeHostDescriptor()] });
     expect(registry.getState().status).toBe('ready');
 
     const reloaded = await loadRegistry();
     reloaded.getState().resetForRuntimeSwitch(connectTo('runtime-a'));
     expect(reloaded.getState().status).toBe('stale');
-    expect(ids(reloaded.getState().ordered)).toEqual(['github', 'gitlab']);
+    expect(ids(reloaded.getState().ordered)).toEqual(['github', 'mergehost']);
     expect(reloaded.getState().byId.get('github')?.label).toBe('GitHub');
     // Another runtime has its own list.
     reloaded.getState().resetForRuntimeSwitch(connectTo('runtime-b'));
@@ -173,9 +173,9 @@ describe('source-control provider registry', () => {
     // The runtime's own remembered list stands in while its server is asked.
     expect(registry.getState()).toMatchObject({ runtimeKey: runtimeA, status: 'loading', holdsList: true });
     expect(ids(registry.getState().ordered)).toEqual(['github']);
-    answer.resolve([gitlabLikeDescriptor()]);
+    answer.resolve([mergeHostDescriptor()]);
     await pending;
-    expect(ids(registry.getState().ordered)).toEqual(['gitlab']);
+    expect(ids(registry.getState().ordered)).toEqual(['mergehost']);
     expect(JSON.parse(store.get(STORAGE_KEY) ?? '[]').map(([key]: [string]) => key)).toEqual([runtimeA]);
   });
 
@@ -239,13 +239,13 @@ describe('source-control provider registry', () => {
   test('keeps the held list objects when a refresh answers the same list', async () => {
     const registry = await loadRegistry();
     registry.getState().resetForRuntimeSwitch(connectTo('runtime-a'));
-    await registry.getState().refresh({ providers: async () => [githubLikeDescriptor(), gitlabLikeDescriptor()] });
+    await registry.getState().refresh({ providers: async () => [githubLikeDescriptor(), mergeHostDescriptor()] });
     const { ordered, byId } = registry.getState();
     let notified = 0;
     const unsubscribe = registry.subscribe((next: { ordered: unknown; byId: unknown }) => {
       if (next.ordered !== ordered || next.byId !== byId) notified += 1;
     });
-    await registry.getState().refresh({ providers: async () => [githubLikeDescriptor(), gitlabLikeDescriptor()] });
+    await registry.getState().refresh({ providers: async () => [githubLikeDescriptor(), mergeHostDescriptor()] });
     unsubscribe();
     expect(registry.getState().ordered).toBe(ordered);
     expect(registry.getState().byId).toBe(byId);
@@ -255,7 +255,7 @@ describe('source-control provider registry', () => {
     const reloaded = await loadRegistry();
     reloaded.getState().resetForRuntimeSwitch(connectTo('runtime-a'));
     const remembered = reloaded.getState().ordered;
-    await reloaded.getState().refresh({ providers: async () => [githubLikeDescriptor(), gitlabLikeDescriptor()] });
+    await reloaded.getState().refresh({ providers: async () => [githubLikeDescriptor(), mergeHostDescriptor()] });
     expect(reloaded.getState()).toMatchObject({ status: 'ready' });
     expect(reloaded.getState().ordered).toBe(remembered);
   });
@@ -267,20 +267,20 @@ describe('source-control provider registry', () => {
     const registry = registryModule.useSourceControlProviderRegistry;
     const readMirrored = registryModule.readSourceControlProvider;
     registry.getState().resetForRuntimeSwitch(connectTo('runtime-a'));
-    await registry.getState().refresh({ providers: async () => [gitlabLikeDescriptor()] });
+    await registry.getState().refresh({ providers: async () => [mergeHostDescriptor()] });
     expect(registry.getState().status).toBe('ready');
-    expect(readMirrored('gitlab').label).toBe('GitLab');
+    expect(readMirrored('mergehost').label).toBe('Merge Host');
 
     // The empty runtime has no remembered list: its mirror must be written
     // empty, or the lookup keeps answering the previous runtime's terminology.
     registry.getState().resetForRuntimeSwitch(connectTo('runtime-b'));
     expect(registry.getState()).toMatchObject({ status: 'idle', holdsList: false });
-    expect(readMirrored('gitlab').label).toBe('gitlab');
-    expect(readMirrored('gitlab').terminology.promptNoun).toBe('pull request');
+    expect(readMirrored('mergehost').label).toBe('mergehost');
+    expect(readMirrored('mergehost').terminology.promptNoun).toBe('pull request');
 
     await registry.getState().refresh({ providers: async () => [githubLikeDescriptor()] });
     expect(readMirrored('github').label).toBe('GitHub');
-    expect(readMirrored('gitlab').label).toBe('gitlab');
+    expect(readMirrored('mergehost').label).toBe('mergehost');
   });
 
   test('a reset that finds no list for the same runtime key re-mirrors it empty', async () => {
@@ -290,8 +290,8 @@ describe('source-control provider registry', () => {
     const readMirrored = registryModule.readSourceControlProvider;
     const keyA = connectTo('runtime-a');
     registry.getState().resetForRuntimeSwitch(keyA);
-    await registry.getState().refresh({ providers: async () => [gitlabLikeDescriptor()] });
-    expect(readMirrored('gitlab').label).toBe('GitLab');
+    await registry.getState().refresh({ providers: async () => [mergeHostDescriptor()] });
+    expect(readMirrored('mergehost').label).toBe('Merge Host');
 
     // The snapshot corrupts after the mirror was written; resetting the same
     // runtime must not keep answering terminology the server never confirmed
@@ -300,8 +300,8 @@ describe('source-control provider registry', () => {
     store.set(STORAGE_KEY, '{corrupt');
     registry.getState().resetForRuntimeSwitch(keyA);
     expect(registry.getState()).toMatchObject({ status: 'idle', holdsList: false });
-    expect(readMirrored('gitlab').label).toBe('gitlab');
-    expect(readMirrored('gitlab').terminology.promptNoun).toBe('pull request');
+    expect(readMirrored('mergehost').label).toBe('mergehost');
+    expect(readMirrored('mergehost').terminology.promptNoun).toBe('pull request');
   });
   test('a direct setState seed mirrors into the lookup like any other write', async () => {
     // Module-loading boundary: same reloaded-instance reasoning as above.
@@ -309,11 +309,11 @@ describe('source-control provider registry', () => {
     const registry = registryModule.useSourceControlProviderRegistry;
     const readMirrored = registryModule.readSourceControlProvider;
     registry.getState().resetForRuntimeSwitch(connectTo('runtime-a'));
-    const providers = [gitlabLikeDescriptor()];
+    const providers = [mergeHostDescriptor()];
     registry.setState({ ordered: providers, byId: new Map(providers.map((entry) => [entry.id, entry])), status: 'ready', holdsList: true });
-    expect(readMirrored('gitlab').label).toBe('GitLab');
+    expect(readMirrored('mergehost').label).toBe('Merge Host');
 
     registry.setState({ ordered: [], byId: new Map(), status: 'idle', holdsList: false });
-    expect(readMirrored('gitlab').label).toBe('gitlab');
+    expect(readMirrored('mergehost').label).toBe('mergehost');
   });
 });

@@ -12,8 +12,6 @@ import { useRunWork } from '@/components/session/sidebar/sessions/useRunWork';
 import { isPinnedZoneRowKey, type SessionSidebarRow } from '@/components/session/sidebar/sessionSidebarRowModel';
 import { useSessionDraftRow } from '@/components/session/sidebar/works/useSessionDraftRow';
 import { useWorktreeWork } from '@/components/session/sidebar/works/useWorktreeWork';
-import { useWorkRowGuestMarks } from '@/components/session/sidebar/sessions/useRowGuestMarks';
-import { MobileGuestMarks } from './MobileGuestMarks';
 import { SessionActivityDuration } from '@/components/session/SessionActivityDuration';
 import { useI18n } from '@/lib/i18n';
 import { refTintStyle } from '@/lib/source-control/prVisualState';
@@ -58,8 +56,6 @@ export const MobileWorktreeRow: React.FC<{
   const { revealed, renaming } = useMobileRowSwipe(row.key);
   const work = useWorktreeWork({ group: row.group, projectId: row.projectId, collapsed: row.collapsed, onNavigate: actions.close });
   const { worktree, project, refs, label, secondName, branch, title, inWork, selected, finishing, worktreeRemoving, activityState } = work;
-  const guestMarks = useWorkRowGuestMarks({ projectId: project?.id ?? row.projectId ?? null, projectPath: project?.path ?? null, directory: work.directory, branch });
-  const marks = <MobileGuestMarks marks={guestMarks} onOpenRow={() => work.open()} />;
   const projectNamed = useZoneProjectNames();
   const mixedProject = useMixedRowProject(row.projectId, row.mixed && row.detailed);
   const expandable = !row.empty;
@@ -159,7 +155,7 @@ export const MobileWorktreeRow: React.FC<{
           {mixedProject && projectNamed ? <TimelineProjectName project={mixedProject} separated={false} /> : null}
           {branchMark}
           {secondName && !(mixedProject && projectNamed && secondName === title) ? <span dir="auto" className="block min-w-0 truncate typography-micro">{secondName}</span> : null}
-          <span className="ms-auto flex shrink-0 items-center gap-1.5">{ref}{marks}</span>
+          <span className="ms-auto flex shrink-0 items-center gap-1.5">{ref}</span>
         </>}
       />
     );
@@ -180,7 +176,6 @@ export const MobileWorktreeRow: React.FC<{
           {missing}
           {pinMark}
           {ref}
-          {marks}
           {directoryIndicator}
           {stateMark}
           {duration}

@@ -223,21 +223,6 @@ describe('edge swipe selection isolation', () => {
       expect(opened).toEqual([side]);
     });
 
-    test(`${side}: right-to-left content scrolls from its own start`, () => {
-      scroller.style.direction = 'rtl';
-      // RTL scrollLeft runs from -510 (left end) to 0 (right end, the start).
-      scroller.scrollLeft = side === 'left' ? 0 : -510;
-      touch('touchstart', startX, 100, cell);
-      touch('touchend', endX, 100, cell);
-      expect(opened).toEqual([]);
-
-      scroller.scrollLeft = side === 'left' ? -510 : 0;
-      const longEndX = side === 'left' ? startX + 160 : startX - 160;
-      touch('touchstart', startX, 100, cell);
-      touch('touchend', longEndX, 100, cell);
-      expect(opened).toEqual([side]);
-    });
-
     test(`${side}: wide content that cannot scroll does not block the drawer`, () => {
       scroller.style.overflowX = 'hidden';
       scroller.scrollLeft = side === 'left' ? 510 : 0;

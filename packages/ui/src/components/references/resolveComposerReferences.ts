@@ -4,16 +4,12 @@ import type {
     ChangeRequestContext,
     Issue,
     IssueComment,
-    LinearIssueGetResult,
     RepositoryDiscussionReference,
     RepositoryReferenceComment,
     RepositoryReferenceDetail,
     SourceControlAPI,
     SourceControlReadContext,
-    TrackerItem,
 } from '@/lib/api/types';
-import { buildTrackerItemContextText } from '@/lib/trackers/itemContext';
-import type { RepositoryUrlResolver } from '@/lib/source-control/repositoryUrlMatcher';
 
 import { referencePickerItemKey, type ReferencePickerSelection } from './referencePickerItems';
 
@@ -21,9 +17,6 @@ export type ReferenceResolveDeps = {
     sourceControl: Pick<SourceControlAPI, 'issueGet' | 'issueComments' | 'changeRequestContext' | 'referenceDetail'>;
     context: SourceControlReadContext | null;
     contextOf?: (directory: string) => SourceControlReadContext | null;
-    readTrackerDetail: (provider: string, itemId: string) => Promise<TrackerItem>;
-    trackerName: (provider: string) => string;
-    readLinearDetail?: (issueId: string) => Promise<LinearIssueGetResult>;
 };
 
 export type ResolvedReferences = {
@@ -70,25 +63,9 @@ const buildDiscussionContextText = (discussion: RepositoryDiscussionReference, d
 const buildChangeRequestContextText = (payload: ChangeRequestContext) =>
     `Source control change request context (JSON)\n${JSON.stringify(payload, null, 2)}`;
 
-const selectionLabel = (selection: ReferencePickerSelection): string => (
-    selection.source === 'tracker' ? selection.item.identifier : `#${selection.reference.number}`
-);
+const selectionLabel = (selection: ReferencePickerSelection): string => `#${selection.reference.number}`;
 
 type RepositoryProject = { owner: string; name: string };
-
-async function readTrackerItem(deps: ReferenceResolveDeps, provider: string, itemId: string): Promise<ComposerReference> {
-    const item = await deps.readTrackerDetail(provider, itemId);
-    const login = item.assignee?.name;
-    return {
-        kind: 'tracker-item',
-        provider,
-        identifier: item.identifier,
-        title: item.title,
-        url: item.url,
-        contextText: buildTrackerItemContextText(item, deps.trackerName(provider)),
-        author: login ? { login, avatarUrl: item.assignee?.avatarUrl || undefined } : undefined,
-    };
-}
 
 async function readIssue(
     deps: ReferenceResolveDeps,
@@ -143,8 +120,6 @@ async function readChangeRequest(
 }
 
 async function resolveOne(selection: ReferencePickerSelection, deps: ReferenceResolveDeps): Promise<ComposerReference> {
-    if (selection.source === 'tracker') return readTrackerItem(deps, selection.provider, selection.item.id);
-
     const { sourceControl } = deps;
     const context = selection.directory && deps.contextOf ? deps.contextOf(selection.directory) : deps.context;
     if (!context) throw new Error('The repository is not available here');
@@ -174,20 +149,12 @@ async function resolveOne(selection: ReferencePickerSelection, deps: ReferenceRe
 }
 
 export type ReferenceLinkTarget =
-    | { source: 'repository'; provider: string; instance: string; owner: string; repo: string; kind: 'issue' | 'pull'; number: number }
-    | ({ source: 'repository-url' } & RepositoryUrlResolver)
-    | { source: 'tracker'; provider: string; identifier: string };
+    { source: 'repository'; provider: string; instance: string; owner: string; repo: string; kind: 'issue' | 'pull'; number: number };
 
 export async function resolveReferenceLink(target: ReferenceLinkTarget, deps: ReferenceResolveDeps): Promise<ComposerReference | null> {
-    if (target.source === 'tracker') return readTrackerItem(deps, target.provider, target.identifier);
     const { context } = deps;
     if (!context || context.provider !== target.provider || context.instance !== target.instance) {
         throw new Error('The repository is not available here');
-    }
-    if (target.source === 'repository-url') {
-        const item = await target.resolve();
-        if (!item || item.kind !== 'pull') return null;
-        return resolveReferenceLink({ source: 'repository', ...item, kind: item.kind }, deps);
     }
     const project = { owner: target.owner, name: target.repo };
     const read = (through: SourceControlReadContext) => (target.kind === 'issue'

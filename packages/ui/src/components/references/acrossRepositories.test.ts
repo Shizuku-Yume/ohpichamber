@@ -20,18 +20,18 @@ import {
   skippedOf,
 } from './acrossRepositories';
 import { createValueCache } from './referenceCache';
-import { githubLikeDescriptor, gitlabLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
+import { acmeDescriptor, githubLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 
 const across = { referencesAcross: true, listStatuses: true };
 const githubLike = githubLikeDescriptor();
 const descriptors = [
   { ...githubLike, features: { ...githubLike.features, ...across } },
-  gitlabLikeDescriptor(),
+  acmeDescriptor(),
 ];
 
-const context = (directory: string, provider: 'github' | 'gitlab' = 'github'): SourceControlReadContext => ({
+const context = (directory: string, provider: 'github' | 'acme' = 'github'): SourceControlReadContext => ({
   provider,
-  instance: provider === 'github' ? 'github.com' : 'gitlab.com',
+  instance: provider === 'github' ? 'github.com' : 'forge.example.com',
   accountId: 'account',
   directory,
   repositoryId: `repo:${directory}`,
@@ -50,7 +50,7 @@ describe('partitionAcrossContexts', () => {
   test('asks the folders of the provider that searches across repositories, and names the others, in folder order', () => {
     const result = partitionAcrossContexts([
       { directory: '/w/a', state: context('/w/a') },
-      { directory: '/w/b', state: context('/w/b', 'gitlab') },
+      { directory: '/w/b', state: context('/w/b', 'acme') },
       { directory: '/w/c', state: 'missing' },
       { directory: '/w/d', state: context('/w/d') },
     ], descriptors);
@@ -58,20 +58,20 @@ describe('partitionAcrossContexts', () => {
     expect(result.provider).toBe('github');
     expect(result.asked.map((entry) => entry.directory)).toEqual(['/w/a', '/w/d']);
     expect(result.excluded).toEqual([
-      { directory: '/w/b', reason: 'unsupportedProvider', provider: 'gitlab' },
+      { directory: '/w/b', reason: 'unsupportedProvider', provider: 'acme' },
       { directory: '/w/c', reason: 'missing' },
     ]);
   });
 
   test('asks the lowest-order provider among those present that can search across repositories', () => {
-    const gitlab = gitlabLikeDescriptor();
-    const searchingGitLab = [githubLikeDescriptor(), { ...gitlab, features: { ...gitlab.features, ...across } }];
+    const acme = acmeDescriptor();
+    const searchingAcme = [githubLikeDescriptor(), { ...acme, features: { ...acme.features, ...across } }];
     const folders = [
       { directory: '/w/a', state: context('/w/a') },
-      { directory: '/w/b', state: context('/w/b', 'gitlab') },
+      { directory: '/w/b', state: context('/w/b', 'acme') },
     ];
-    const result = partitionAcrossContexts(folders, searchingGitLab);
-    expect(result.provider).toBe('gitlab');
+    const result = partitionAcrossContexts(folders, searchingAcme);
+    expect(result.provider).toBe('acme');
     expect(result.asked.map((entry) => entry.directory)).toEqual(['/w/b']);
     expect(result.excluded).toEqual([{ directory: '/w/a', reason: 'unsupportedProvider', provider: 'github' }]);
     // No provider present can search: nothing is asked.
@@ -175,7 +175,7 @@ describe('pull statuses across repositories', () => {
   const contexts = partitionAcrossContexts([
     { directory: '/w/a', state: context('/w/a') },
     { directory: '/w/b', state: context('/w/b') },
-    { directory: '/w/c', state: context('/w/c', 'gitlab') },
+    { directory: '/w/c', state: context('/w/c', 'acme') },
   ], descriptors);
 
   test('groups the open PRs of each folder with that folder\'s context', () => {

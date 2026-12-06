@@ -1,4 +1,3 @@
-import { isRightToLeft } from '@/lib/i18n';
 import React from 'react';
 
 import { emojiInlinePicker } from '@/components/emoji/emojiInlinePicker';
@@ -19,7 +18,6 @@ export function useCommentFieldPicker({
   replaceRange: (from: number, to: number, insert: string) => void;
   caretCoords: (position: number) => CaretCoords | null;
 }) {
-  const direction = isRightToLeft(null) ? 'rtl' : 'ltr';
   const textRef = React.useRef(text);
   React.useLayoutEffect(() => {
     textRef.current = text;
@@ -30,6 +28,5 @@ export function useCommentFieldPicker({
     getCaret,
     replaceRange,
     caretCoords,
-    rightToLeft: direction === 'rtl',
   });
 }

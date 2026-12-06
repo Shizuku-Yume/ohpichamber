@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
 import { sourceControlProviderIdSchema, sourceControlProviderListSchema, unknownProviderDescriptor } from './descriptor';
-import { acmeDescriptor, changeHostDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from './descriptor.fixture';
+import { acmeDescriptor, changeHostDescriptor, githubLikeDescriptor, mergeHostDescriptor } from './descriptor.fixture';
 
 describe('source-control provider descriptors', () => {
   test('accepts syntactic provider ids and refuses reserved ones', () => {
-    for (const id of ['github', 'gitlab', 'gitea', 'acme-forge', 'a']) {
+    for (const id of ['github', 'mergehost', 'acme-forge', 'a']) {
       expect(sourceControlProviderIdSchema.safeParse(id).success).toBe(true);
     }
-    for (const id of ['linear', 'guest', 'link', 'external', 'repository', 'GitHub', '1forge', '-x', '', 'a'.repeat(33), 'a_b']) {
+    for (const id of ['link', 'external', 'repository', 'GitHub', '1forge', '-x', '', 'a'.repeat(33), 'a_b']) {
       expect(sourceControlProviderIdSchema.safeParse(id).success).toBe(false);
     }
   });
@@ -16,13 +16,13 @@ describe('source-control provider descriptors', () => {
   test('orders a list and leaves out a malformed, reserved or repeated descriptor without failing the rest', () => {
     const parsed = sourceControlProviderListSchema.parse([
       acmeDescriptor(),
-      gitlabLikeDescriptor(),
-      { ...acmeDescriptor(), id: 'linear' },
+      mergeHostDescriptor(),
+      { ...acmeDescriptor(), id: 'link' },
       { id: 'broken' },
       { ...acmeDescriptor(), label: 'Second acme' },
       githubLikeDescriptor(),
     ]);
-    expect(parsed.map((descriptor) => descriptor.id)).toEqual(['github', 'gitlab', 'acme']);
+    expect(parsed.map((descriptor) => descriptor.id)).toEqual(['github', 'mergehost', 'acme']);
     expect(parsed[2]?.label).toBe('Acme Forge');
   });
 
@@ -101,27 +101,13 @@ describe('source-control provider descriptors', () => {
     expect(parsed).toEqual([]);
   });
 
-  test('keeps the extension that serves a provider, and drops a malformed marker without dropping the provider', () => {
-    const extension = { guestId: 'acme-forge', name: 'Acme Forge', version: '1.2.0' };
-    const [served, malformed, builtIn] = sourceControlProviderListSchema.parse([
-      { ...acmeDescriptor({ id: 'ext-acme-forge', order: 1 }), extension },
-      { ...acmeDescriptor({ id: 'ext-other', order: 2 }), extension: { guestId: '', name: 'Other' } },
-      acmeDescriptor({ order: 3 }),
-    ]);
-    expect(served?.extension).toEqual(extension);
-    expect(malformed?.id).toBe('ext-other');
-    expect(malformed?.extension).toBeUndefined();
-    expect(builtIn?.extension).toBeUndefined();
-    expect(unknownProviderDescriptor('ext-gone').extension).toBeUndefined();
-  });
-
   test('refuses an icon path that is not path data', () => {
     const parsed = sourceControlProviderListSchema.parse([acmeDescriptor({ icon: { path: 'M0 0"/><script>' } })]);
     expect(parsed).toEqual([]);
   });
 
   test('round-trips its own output, so a stored list reads back unchanged', () => {
-    const list = sourceControlProviderListSchema.parse([acmeDescriptor(), gitlabLikeDescriptor()]);
+    const list = sourceControlProviderListSchema.parse([acmeDescriptor(), mergeHostDescriptor()]);
     expect(sourceControlProviderListSchema.parse(JSON.parse(JSON.stringify(list)))).toEqual(list);
   });
 

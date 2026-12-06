@@ -24,8 +24,6 @@ export default defineConfig({
     "**/dist/**",
     "**/ios/**",
     "**/android/**",
-    // Bundles built from the TypeScript sources beside them; the sources are linted.
-    "packages/sdk/examples/**/*.js",
   ],
   rules: {
     // One grammar owns a model selector; this finds ad-hoc `/`/`:` splits and
@@ -134,11 +132,6 @@ export default defineConfig({
     {
       files: ["packages/ui/src/**/*.ts", "packages/ui/src/**/*.tsx"],
       rules: {
-        // The rule is vendored and wired here, but the fork's UI still carries
-        // physical side classes; enabling it now would fail every build with
-        // findings the RTL conversion owns. Task 20 of the upstream refresh
-        // converts the layout and flips this to the upstream setting.
-        "ohpichamber/no-physical-sides": "off",
         // Freshness must compare one clock with itself. The rule landed with
         // the fixes that removed the last cross-clock comparison; keep it on so
         // a new `>= session.updatedAt` cannot return silently.

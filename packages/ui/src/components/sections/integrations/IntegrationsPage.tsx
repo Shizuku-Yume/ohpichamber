@@ -2,17 +2,9 @@ import React from 'react';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
 import { SettingsSection, SETTINGS_SPACE_ROW_CLASS } from '@/components/sections/shared/SettingsSection';
 import { useI18n } from '@/lib/i18n';
-import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
-import { GuestIntegrationCard, GuestIntegrationsSection } from './GuestIntegrationsSection';
-import { useGuestsStore } from '@/lib/guests/store';
-import { isGuestActive } from '@/lib/guests/capabilities';
 import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
 import { useSourceControlProviders } from '@/lib/source-control/providers/registry';
-import { useTrackerDescriptors } from '@/lib/trackers/registry';
-import { isExtensionTrackerId } from '@/lib/trackers/extension';
 import { SourceControlProviderCard } from './SourceControlProviderCard';
-import { TrackerSettings } from './TrackerSettings';
-import { CatalogExtensionsSection } from './CatalogExtensionsSection';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/icon/Icon';
 import { useDeviceInfo } from '@/lib/device';
@@ -21,12 +13,7 @@ import { useUIStore } from '@/stores/useUIStore';
 export const IntegrationsPage: React.FC = () => {
   const { t } = useI18n();
   const sourceControlProviders = useSourceControlProviders();
-  const trackerDescriptors = useTrackerDescriptors();
-  const servedTrackers = getRegisteredRuntimeAPIs()?.trackers ? trackerDescriptors.filter((descriptor) => !isExtensionTrackerId(descriptor.id)) : [];
-  const guests = useGuestsStore((state) => state.guests);
-  const runtimeKey = useGuestsStore((state) => state.runtimeKey);
-  const builtInGuests = guests.filter((guest) => guest.source === 'bundled' && guest.integration && isGuestActive(guest));
-  const hasBuiltIn = sourceControlProviders.length > 0 || servedTrackers.length > 0 || builtInGuests.length > 0;
+  const hasBuiltIn = sourceControlProviders.length > 0;
   const { isMobile } = useDeviceInfo();
   const canBrowseCatalog = !isMobile && !isMobileSurfaceRuntime();
   const openCatalog = () => {
@@ -65,14 +52,8 @@ export const IntegrationsPage: React.FC = () => {
           {sourceControlProviders.map((descriptor) => (
             <SourceControlProviderCard key={descriptor.id} descriptor={descriptor} />
           ))}
-          {servedTrackers.map((descriptor) => (
-            <TrackerSettings key={descriptor.id} descriptor={descriptor} />
-          ))}
-          {builtInGuests.map((guest) => <GuestIntegrationCard key={`${runtimeKey}:${guest.id}`} guest={guest} />)}
         </SettingsSection>
       ) : null}
-      <CatalogExtensionsSection />
-      <GuestIntegrationsSection />
     </SettingsPageLayout>
   );
 };

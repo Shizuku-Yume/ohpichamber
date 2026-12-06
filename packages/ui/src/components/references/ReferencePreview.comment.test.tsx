@@ -168,7 +168,7 @@ const show = async (options: {
             item={{ source: 'repository', reference }}
             directory={directory}
             pullStatus={{ status: 'idle' }}
-            trackerDetail={{ status: 'idle' }}
+           
             repositoryDetail={{ status: 'ready', value: detail }}
             purpose="attach"
             pinned={false}
@@ -297,10 +297,10 @@ describe('editing and deleting a previewed conversation comment', () => {
   test('the same comment id on another host or account keeps its own draft', async () => {
     const { actions } = recordingActions();
     await setProvider();
-    const gitea: RepositoryIssueReference = { ...issue, url: 'https://gitea.example.com/acme/app/issues/7' };
+    const enterprise: RepositoryIssueReference = { ...issue, url: 'https://ghe.example.com/acme/app/issues/7' };
     const places = [
       { reference: issue, directory: '/work/app', body: 'The GitHub note', typed: 'GitHub rewrite' },
-      { reference: gitea, directory: '/work/app', body: 'The Gitea note', typed: 'Gitea rewrite' },
+      { reference: enterprise, directory: '/work/app', body: 'The enterprise note', typed: 'Enterprise rewrite' },
       { reference: issue, directory: '/work/other-account', body: 'The GitHub note', typed: 'Second account rewrite' },
     ];
     const open = async (place: (typeof places)[number]) => {

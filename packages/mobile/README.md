@@ -2,7 +2,7 @@
 
 Capacitor native shells (iOS and Android, app ID `dev.ohpichamber.app`, app name `OhPiChamber`) for the OhPiChamber mobile web surface.
 
-`scripts/prepare-web-assets.mjs` copies `packages/web/dist` into `packages/mobile/dist` and writes `mobile.html` to `index.html`, launching `MobileApp` on the Canonical Client against a Host Gateway serving `/api/agent/v1` (fetch SSE + native header-bearing terminal WebSockets). Mobile embeds neither the Host server nor the OMP Agent Service, and `loadGuestCatalog` (`packages/ui/src/lib/guests/load-catalog.ts`) marks the mobile surface `unsupported` so Guest SDK extensions remain disabled on mobile.
+`scripts/prepare-web-assets.mjs` copies `packages/web/dist` into `packages/mobile/dist` and writes `mobile.html` to `index.html`, launching `MobileApp` on the Canonical Client against a Host Gateway serving `/api/agent/v1` (fetch SSE + native header-bearing terminal WebSockets). Mobile embeds neither the Host server nor the OMP Agent Service.
 
 See [DOCUMENTATION.md](./DOCUMENTATION.md) for native plugin contracts, limits, invariants, and native test suites.
 

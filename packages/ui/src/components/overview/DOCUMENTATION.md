@@ -23,15 +23,14 @@ PRs in `useGitHubPrStatusStore`, and linked items in `useTrackedItemsStore`
 
 ## Current limits
 
-- Project rows under In work count sessions only, without per-project PR or
-  tracker completion counts.
+- Project rows under In work count sessions only, without per-project PR
+  completion counts.
 - Running rows show the turn timer only, without live tool or file details from
   message records.
 - Only PRs on session branches and linked PRs are tracked (not all open PRs
   across projects).
 - Cross-project review requests use the first provider in registry order with
-  `features.referencesAcross` (`github` only; GitLab, Gitea, and Gerrit are
-  excluded).
+  `features.referencesAcross`.
 
 ## Invariants
 

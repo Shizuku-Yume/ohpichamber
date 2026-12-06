@@ -18,7 +18,6 @@ body:
         - Docker
         - Mobile (Android APK)
         - Mobile (iOS IPA / PWA)
-        - Guest SDK (ohpichamber-sdk)
     validations:
       required: true
   - type: input

@@ -495,9 +495,6 @@ const table = {
   desktop_take_pending_host_actions: {
     accepts: [{}],
   },
-  desktop_take_pending_extension_installs: {
-    accepts: [{}],
-  },
   desktop_take_pending_session_links: {
     accepts: [{}],
   },

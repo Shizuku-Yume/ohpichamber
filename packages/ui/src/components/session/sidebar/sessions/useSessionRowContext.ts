@@ -6,7 +6,6 @@ import { useProjectsStore } from '@/stores/useProjectsStore';
 import { formatDirectoryName } from '@/lib/utils';
 import { resolveTooltipBranchLabel } from './sessionNodeItemUtils';
 import type { SecondaryMeta } from './sessionNodeItemProps';
-import { useSessionRowGuestMarks } from './useRowGuestMarks';
 import { useSessionRefLines } from './useSessionRefLines';
 
 type SessionRowContextInput = {
@@ -14,10 +13,6 @@ type SessionRowContextInput = {
   projectId: string | null | undefined;
   secondaryMeta: SecondaryMeta | null | undefined;
   renderContext: SessionSidebarRenderContext;
-  archivedBucket: boolean;
-  sessionDirectory: string | null;
-  sessionProjectId: string | null | undefined;
-  projectRootDirectory: string | null;
 };
 
 export function useSessionRowContext({
@@ -25,10 +20,6 @@ export function useSessionRowContext({
   projectId,
   secondaryMeta,
   renderContext,
-  archivedBucket,
-  sessionDirectory,
-  sessionProjectId,
-  projectRootDirectory,
 }: SessionRowContextInput) {
   const session = node.session;
   const projectLabelFromStore = useProjectsStore(
@@ -51,16 +42,6 @@ export function useSessionRowContext({
   const { refLines, branchPrIconColor } = useSessionRefLines(session, node.worktree);
   const primaryRef = refLines[0] ?? null;
   const moreRefCount = Math.max(0, refLines.length - 1);
-  const guestMarks = useSessionRowGuestMarks({
-    shown: true,
-    sessionId: session.sessionId,
-    directory: sessionDirectory,
-    projectId: sessionProjectId ?? null,
-    projectRoot: projectRootDirectory,
-    worktree: node.worktree,
-    inProjectTree: renderContext === 'project' && !archivedBucket,
-    metaBranch: secondaryMeta?.branchLabel ?? null,
-  });
   return {
     timelineProject,
     tooltipProjectLabel,
@@ -69,6 +50,5 @@ export function useSessionRowContext({
     branchPrIconColor,
     primaryRef,
     moreRefCount,
-    guestMarks,
   };
 }

@@ -208,13 +208,13 @@ describe('useComposerSubmission control command draft retention', () => {
             } as never,
             language: {
                 readSessionMentionsBeforeSend: async () => true,
-                guestCommands: [], availableSkills: [], linkedReferences: [],
+                availableSkills: [], linkedReferences: [],
                 referenceLinksIn: () => [], sessionMentionsIn: () => [],
                 loadCommands: async () => true,
             } as never,
             preferences: { isMobile: isMobileMode } as never,
             expansion: { setExpandedInput: (expanded: boolean) => { expandedCalls.push(expanded); } } as never,
-            runtime: { runtimeTrackers: [], runtimeFiles: null } as never,
+            runtime: { runtimeFiles: null } as never,
             draftHistory: {
                 handoffDraft: () => undefined,
                 restoreDraft: (target: ReturnType<typeof draftIdentity> | null, draft: string, mentions: Set<string>) => {

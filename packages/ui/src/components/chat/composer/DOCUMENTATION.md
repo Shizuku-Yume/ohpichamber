@@ -6,7 +6,7 @@ everything between typing and sending.
 `ChatInput.tsx` composes the `input/` hooks and render helpers. Selection, draft
 lifetime, reference preparation, queue capture, and submission each have one
 state owner there. Agent commands, skill/resource expansion, and sends use the
-Canonical Client; file access and tracker notifications use Host services.
+Canonical Client; file access and tracker-item reads use Host services.
 Queued configuration is captured before delivery and retains its runtime-switch
 revision across async preparation. Document mentions prepare before consuming a
 draft so failed reads leave the draft intact; pasted-image path citations
@@ -86,9 +86,9 @@ while open so only one glass surface renders.
 | `editor/` | CodeMirror view, decorations, caret and selection handling |
 | `state/` | Composer lifecycle: history traversal, draft stash/restore, mobile shell, popup placement, draft targeting |
 | `comment/` | Mobile comment mode: quoted-selection state, scope ownership, and transient shell |
-| `submit/` | Outgoing message assembly, slash command planning, fork, and guest slash command routing |
+| `submit/` | Outgoing message assembly, slash command planning, and fork |
 | `attachments/` | File path, inline mention, and drop payload helpers |
-| `ui/` | Presentation (`ComposerAttachmentControls` lists files, GitHub, Linear, and `contributes.attach` guests; panel guests use `lib/guests/item-store.ts`, dialog guests use `GuestAttachDialog` / `GuestHosts.tsx` and preserve opaque `data` without adding it to context text) |
+| `ui/` | Presentation (`ComposerAttachmentControls` lists files and GitHub) |
 | `text.ts` | Text splicing, markdown auto-pair, and ordered list continuation |
 | `largeTextPaste.ts` | Large plain-text paste detection and double-paste gesture state machine |
 | `largeTextPasteOffer.ts` | Ask-toast offer ID begin/resolve guards |
@@ -191,15 +191,6 @@ by platform:
 - `sessionReferences.ts` walks canonical history cursors until the linked
   message is found or history ends, stopping on runtime switches and leaving
   missing/failed links as literal text.
-- Extension slash commands run first (`submit/guestCommands.ts`), excluding names
-  reserved by composer local commands or workspace commands (`reservedComposerCommandNames`),
-  so an extension can never shadow a built-in or a skill. `/name args` never reaches
-  the model: the extension resolves it into a chip. `runGuestCommand` targets the
-  mounted rail pane or a headless `PluginPane` in `GuestHosts`; a returned chip
-  populates `pendingGuestIssue` (the same slot a panel's `attach` uses), `null`
-  shows an info toast, and errors or a 20s timeout (`GUEST_REQUEST_TIMEOUT_MS`)
-  restore the cleared text and toast an error. Queueing runs the command instead
-  of queueing it.
 - OMP slash builtins come from the workspace command catalog's `builtinCommands`.
   Typed/queued builtin commands dispatch via session `command` control and emit
   their result as a notice without consuming attached context or submitting a

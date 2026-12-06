@@ -26,7 +26,6 @@ for (const [folder, names] of [
  ['snippets', ['SnippetsSidebar', 'SnippetsPage']],
  ['git-identities', ['GitPage']],
  ['integrations', ['IntegrationsPage']],
- ['extensions', ['ExtensionsPage']],
  ['ohpichamber', ['OhPiChamberPage', 'AboutSettings']],
 ] as const) {
  for (const name of names) {
@@ -43,21 +42,21 @@ mock.module('@/components/sections/agents/AgentsSidebar', () => ({
 
 const dom = new Window({ url: 'http://localhost/mobile.html' });
 Object.assign(globalThis, {
-  window: dom,
-  document: dom.document, CustomEvent: dom.CustomEvent,
-  navigator: dom.navigator,
-  HTMLElement: dom.HTMLElement,
-  Element: dom.Element,
-  Node: dom.Node,
-  Event: dom.Event,
-  KeyboardEvent: dom.KeyboardEvent,
-  ResizeObserver: dom.ResizeObserver,
-  requestAnimationFrame: dom.requestAnimationFrame.bind(dom),
-  cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom),
-  localStorage: dom.localStorage,
-  sessionStorage: dom.sessionStorage,
-  IS_REACT_ACT_ENVIRONMENT: true,
-  fetch: async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' }),
+ window: dom,
+ document: dom.document, CustomEvent: dom.CustomEvent,
+ navigator: dom.navigator,
+ HTMLElement: dom.HTMLElement,
+ Element: dom.Element,
+ Node: dom.Node,
+ Event: dom.Event,
+ KeyboardEvent: dom.KeyboardEvent,
+ ResizeObserver: dom.ResizeObserver,
+ requestAnimationFrame: dom.requestAnimationFrame.bind(dom),
+ cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom),
+ localStorage: dom.localStorage,
+ sessionStorage: dom.sessionStorage,
+ IS_REACT_ACT_ENVIRONMENT: true,
+ fetch: async () => ({ ok: false, status: 503, json: async () => ({}), text: async () => '' }),
 });
 dom.HTMLElement.prototype.scrollIntoView = () => { };
 
@@ -69,12 +68,12 @@ const { SettingsView } = await import('@/components/views/SettingsView');
 const { handleAndroidParentBack, useMobileWebBackButton } = await import('./mobileNativeChrome');
 
 test('Android Back does not navigate a chat covered by the run overview', () => {
-  const returnToParent = mock(() => {});
-  expect(handleAndroidParentBack(true, returnToParent)).toBe(false);
-  expect(returnToParent).not.toHaveBeenCalled();
-  expect(handleAndroidParentBack(false, returnToParent)).toBe(true);
-  expect(returnToParent).toHaveBeenCalledTimes(1);
-  expect(handleAndroidParentBack(false, null)).toBe(false);
+ const returnToParent = mock(() => { });
+ expect(handleAndroidParentBack(true, returnToParent)).toBe(false);
+ expect(returnToParent).not.toHaveBeenCalled();
+ expect(handleAndroidParentBack(false, returnToParent)).toBe(true);
+ expect(returnToParent).toHaveBeenCalledTimes(1);
+ expect(handleAndroidParentBack(false, null)).toBe(false);
 });
 
 type EntryState = { route?: AppRouteState; __ohpichamberBackGuard?: boolean } | null;

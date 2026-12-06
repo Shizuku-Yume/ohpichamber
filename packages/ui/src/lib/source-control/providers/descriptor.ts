@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { sourceControlServiceLoginSchema } from 'ohpichamber-sdk/schemas';
 
 import { sourceControlProviderIdSchema } from '../providerId';
 
@@ -62,7 +61,7 @@ const descriptorSchema = z.object({
     methods: z.array(z.union([authMethodSchema, z.string().transform((): null => null)]))
       .transform((methods) => methods.filter((method): method is SourceControlAuthMethod => method !== null)),
     cliName: z.string().min(1).max(32).optional(),
-    login: sourceControlServiceLoginSchema.optional(),
+    login: z.object({ kind: z.literal('service'), hint: z.string().min(1).max(2_000) }).optional(),
     cliTransport: z.boolean(),
     token: z.object({
       scopes: z.array(z.string().min(1).max(64)).max(32),
@@ -119,11 +118,6 @@ const descriptorSchema = z.object({
     reviewThreads: z.object({ start: z.boolean(), reply: z.boolean(), resolve: z.boolean() }),
     reviewDismiss: z.enum(['others', 'own']).optional().catch(undefined),
     reviewUndismiss: z.boolean().optional().catch(undefined),
-  }).optional().catch(undefined),
-  extension: z.object({
-    guestId: z.string().min(1).max(128),
-    name: z.string().min(1).max(200),
-    version: z.string().min(1).max(64),
   }).optional().catch(undefined),
 });
 

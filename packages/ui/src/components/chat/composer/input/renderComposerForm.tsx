@@ -7,7 +7,6 @@ import type { useComposerSendActions } from './useComposerSendActions';
 import type { useComposerSelection } from './useComposerSelection';
 import type { useComposerRows } from './useComposerRows';
 import type { useComposerReferencePicker } from './useComposerReferencePicker';
-import type { useComposerReferenceActions } from './useComposerReferenceActions';
 import type { useComposerPreferences } from './useComposerPreferences';
 import type { useComposerPaste } from './useComposerPaste';
 import type { useComposerParallelRun } from './useComposerParallelRun';
@@ -59,7 +58,6 @@ import { renderDraftTitle } from './ComposerDraftTitle';
 import { MAX_MOBILE_COMPOSER_LINES, MAX_VISIBLE_COMPOSER_LINES, MOBILE_COMPOSER_BOUND_GAP_PX } from './composerInputLimits';
 import { MemoComposerDictation, MemoModelControls } from './memoComposerControls';
 
-const NO_ATTACH_GUESTS: [] = [];
 
 type Dependencies = {
     footerModes: ReturnType<typeof useComposerFooterModes>;
@@ -86,12 +84,11 @@ type Dependencies = {
     mobileShell: Pick<ReturnType<typeof useComposerMobileShell>, 'mobileComposerExpanded' | 'mobileShell'>;
     language: Pick<ReturnType<typeof useComposerLanguage>, 'attachmentFilenames' | 'languageContext'>;
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'hasContent' | 'pendingFirstSend' | 'canAbort' | 'canSend'>;
-    referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'trackerPickers' | 'guestAttachItems' | 'openGuestAttach'>;
     rows: Pick<ReturnType<typeof useComposerRows>, 'composerTopRows' | 'contextRows' | 'mobileModelAgentRow'>;
     filePicker: Pick<ReturnType<typeof useComposerFilePicker>, 'handlePickLocalFiles'>;
     referencePicker: Pick<ReturnType<typeof useComposerReferencePicker>, 'openGitHubPicker' | 'repositoryProvider'>;
     editorActions: Pick<ReturnType<typeof useComposerEditorActions>, 'handleAbort' | 'autocompleteOverlayPosition' | 'dictationHeightHostRef' | 'dictationContentHeight' | 'dictationHeightLimit' | 'useCompactChatPlaceholder' | 'handleDictationContentHeightChange'>;
-    completions: Pick<ReturnType<typeof useComposerCompletions>, 'handleCommandSelect' | 'handleSkillSelect' | 'handleSnippetSelect' | 'snippetDraftText' | 'handleSnippetDraftSaved' | 'handleFileSelect' | 'handleAgentSelect' | 'handleSessionSelect' | 'handleExtensionMentionSelect' | 'handleEmojiSelect'>;
+    completions: Pick<ReturnType<typeof useComposerCompletions>, 'handleCommandSelect' | 'handleSkillSelect' | 'handleSnippetSelect' | 'snippetDraftText' | 'handleSnippetDraftSaved' | 'handleFileSelect' | 'handleAgentSelect' | 'handleSessionSelect' | 'handleEmojiSelect'>;
     fileDrop: Pick<ReturnType<typeof useComposerFileDrop>, 'handleDropCapture' | 'handleDragEnter' | 'handleDragOver' | 'handleDragLeave' | 'handleDrop' | 'handleDragEnd'>;
     parallelRun: Pick<ReturnType<typeof useComposerParallelRun>, 'parallel' | 'parallelProjectRef' | 'handleRunInParallel' | 'parallelRun'>;
     editorHandlers: Pick<ReturnType<typeof useComposerEditorHandlers>, 'handleEditorChange' | 'handleEditorKeyDown' | 'handleEditorKeyUp' | 'handleEditorSelectionChange' | 'handleEditorBlur'>;
@@ -105,7 +102,7 @@ export function renderComposerForm({
     historySearchState, largePasteState, column, autocompleteState, dropState, i18n, editorState,
     draftText, mobilePanels, sessionScope, sessionLifecycle, draftHistory, mobileActions, inlineContext,
     sendActions, expansion, preferences, draftTarget, controls, props, mobileShell: mobile, language,
-    sendAvailability, referenceActions, rows, filePicker, referencePicker, editorActions,
+    sendAvailability, rows, filePicker, referencePicker, editorActions,
     completions, fileDrop, parallelRun: parallelControls, editorHandlers, paste, dictation, selection,
 }: Dependencies) {
     const { setPromptHistorySearchForm, promptHistorySearch } = historySearchState;
@@ -158,7 +155,6 @@ export function renderComposerForm({
     const { mobileComposerExpanded, mobileShell } = mobile;
     const { attachmentFilenames, languageContext } = language;
     const { hasContent, pendingFirstSend, canAbort, canSend } = sendAvailability;
-    const { trackerPickers, guestAttachItems, openGuestAttach } = referenceActions;
     const { composerTopRows, contextRows, mobileModelAgentRow } = rows;
     const { handlePickLocalFiles } = filePicker;
     const { openGitHubPicker, repositoryProvider } = referencePicker;
@@ -168,7 +164,7 @@ export function renderComposerForm({
     } = editorActions;
     const {
         handleCommandSelect, handleSkillSelect,
-        handleFileSelect, handleExtensionMentionSelect,
+        handleFileSelect,
         handleEmojiSelect,
     } = completions;
     const {
@@ -293,7 +289,6 @@ export function renderComposerForm({
                             onPickLocalFiles={handlePickLocalFiles}
                             onOpenGitHubPicker={openGitHubPicker}
                             repositoryProvider={repositoryProvider ?? undefined}
-                            trackerPickers={trackerPickers}
                             onOpenAttachSheet={openMobileAttachSheet}
                             onStartDictation={toggleDictation}
                             onAbort={handleAbort}
@@ -324,7 +319,6 @@ export function renderComposerForm({
                                     onCommandSelect={handleCommandSelect}
                                     onSkillSelect={handleSkillSelect}
                                     onFileSelect={handleFileSelect}
-                                    onExtensionMentionSelect={handleExtensionMentionSelect}
                                     onEmojiSelect={handleEmojiSelect}
                                     onClose={closeAutocomplete}
                                 />
@@ -488,9 +482,6 @@ export function renderComposerForm({
                                                 onPickLocalFiles={handlePickLocalFiles}
                                                 onOpenGitHubPicker={openGitHubPicker}
                                                 repositoryProvider={repositoryProvider ?? undefined}
-                                                trackerPickers={trackerPickers}
-                                                attachGuests={isMobile ? NO_ATTACH_GUESTS : guestAttachItems}
-                                                onOpenGuestAttach={openGuestAttach}
                                                 onOpenAttachSheet={openMobileAttachSheet}
                                                 onCyclePermissionMode={handlePermissionModeCycle}
                                                 onPrimaryAction={handlePrimaryAction}

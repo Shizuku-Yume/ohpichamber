@@ -1,5 +1,5 @@
 import { isPlainObject, isSafeInteger, isTagString } from '../shared/guards.js';
-import type { SourceControlJson, SourceControlJsonObject } from 'ohpichamber-sdk';
+import type { SourceControlJson, SourceControlJsonObject } from './wire-types.js';
 
 export interface ReviewDraftContext {
   target: { number?: number; headSha?: string };

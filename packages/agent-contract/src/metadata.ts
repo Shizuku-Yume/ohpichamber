@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CounterSchema, EntityIdSchema, JsonValueSchema, TimestampSchema } from './primitives.ts';
+import { CounterSchema, EntityIdSchema, TimestampSchema } from './primitives.ts';
 
 const countSchema = z.number().int().nonnegative();
 const goalFields = {
@@ -61,13 +61,6 @@ const linkedAuthorFields = { author: z.string().optional(), authorAvatarUrl: z.s
 const linkedIssueSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('issue'), number: z.number().int().positive() }),
   z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('pull'), number: z.number().int().positive() }),
-  z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('linear'), provider: z.literal('linear').optional(), identifier: EntityIdSchema }),
-  z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('tracker'), provider: EntityIdSchema, identifier: EntityIdSchema }),
-  z.strictObject({
-    ...linkedItemFields, kind: z.literal('guest'), providerId: EntityIdSchema, identifier: EntityIdSchema,
-    thread: z.enum(['issue', 'pull']).optional(), author: z.string().optional(), head: z.string().optional(),
-    base: z.string().optional(), data: JsonValueSchema.optional(),
-  }),
   z.strictObject({ ...linkedItemFields, kind: z.literal('external'), thread: z.enum(['issue', 'change']), identifier: EntityIdSchema }),
 ]);
 const multirunSchema = z.strictObject({
@@ -105,6 +98,44 @@ export const SessionMetadataSchema = z.strictObject({
   color: z.string().optional(), icon: z.string().optional(), notes: z.string().optional(), ohpichamber: operationalSchema.optional(),
 });
 export type SessionMetadata = z.infer<typeof SessionMetadataSchema>;
+export const StoredSessionMetadataSchema = z.record(z.string(), z.unknown()).catch({});
+export type StoredSessionMetadata = z.infer<typeof StoredSessionMetadataSchema>;
+const linkedIssueReadArraySchema = z.array(linkedIssueSchema.nullish().catch(null))
+  .transform((entries) => entries.filter((entry) => entry !== null));
+
+const operationalReadSchema = z.object({
+  goal: goalSchema.optional().catch(() => undefined),
+  assist: assistSchema.optional().catch(() => undefined),
+  knowledge_context_delivered: z.string().optional().catch(() => undefined),
+  context_obligatory_last_compaction_message_id: EntityIdSchema.optional().catch(() => undefined),
+  project_context_pins: pinsSchema.optional().catch(() => undefined),
+  context_obligatory_messages: z.array(contextMessageSchema).optional().catch(() => undefined),
+  linked_issues: linkedIssueReadArraySchema.optional().catch(() => undefined),
+  work: workSchema.optional().catch(() => undefined),
+  reviewOffer: reviewOfferSchema.optional().catch(() => undefined),
+  pinned: pinnedSchema.optional().catch(() => undefined),
+  workbench: workbenchSchema.optional().catch(() => undefined),
+  turn: turnSchema.optional().catch(() => undefined),
+  reviewSessionID: EntityIdSchema.optional().catch(() => undefined),
+  kind: z.literal('review').optional().catch(() => undefined),
+  originalSessionID: EntityIdSchema.optional().catch(() => undefined),
+  multirun: multirunSchema.optional().catch(() => undefined),
+  uiBlockAnswers: uiBlockAnswersSchema.optional().catch(() => undefined),
+});
+
+const sessionMetadataReadSchema = z.object({
+  folder: z.string().optional().catch(() => undefined),
+  isPinned: z.boolean().optional().catch(() => undefined),
+  color: z.string().optional().catch(() => undefined),
+  icon: z.string().optional().catch(() => undefined),
+  notes: z.string().optional().catch(() => undefined),
+  ohpichamber: operationalReadSchema.optional().catch(() => undefined),
+});
+
+export const projectSessionMetadataForRead = (stored: StoredSessionMetadata): SessionMetadata =>
+  SessionMetadataSchema.parse(sessionMetadataReadSchema.catch({}).parse(stored));
+
+
 export const SessionMetadataStateSchema = z.strictObject({
   sessionId: EntityIdSchema, revision: CounterSchema, metadata: SessionMetadataSchema.nullable(),
 }).refine((state) => (state.metadata === null) === (state.revision === '0'), {

@@ -16,7 +16,6 @@ import { Icon } from "@/components/icon/Icon";
 import { FadeInOnReveal } from '../FadeInOnReveal';
 import { getToolIcon } from './toolPresentation';
 import { toolGrouping, toolPresentation, describeToolCall } from '@/lib/toolPresentation';
-import { useGuestToolPresentation } from '@/lib/guests/tool-presentation';
 import { isExpandableTool, isStandaloneTool, isStaticTool } from './toolRenderUtils';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
@@ -356,12 +355,8 @@ const StaticToolRowInner: React.FC<{
     animateTailText: boolean;
 }> = ({ toolName, activities, animateTailText }) => {
     const showToolFileIcons = useUIStore((state) => state.showToolFileIcons);
-    // Grouped rows share one normalized name; the registry wants the full
-    // name the canonical part reported, which every activity in the group carries.
-    const firstPart = activities[0]?.part;
-    const presentation = useGuestToolPresentation(firstPart?.type === 'tool_call' || firstPart?.type === 'tool_result' ? firstPart.toolName : null);
-    const displayName = presentation?.name ?? toolPresentation(toolName).label;
-    const icon = getToolIcon(toolName, presentation);
+    const displayName = toolPresentation(toolName).label;
+    const icon = getToolIcon(toolName);
     const isReadGroup = isReadTool(toolName);
     const runtime = React.useContext(RuntimeAPIContext);
     const mobileActions = useMobileAppActions();
@@ -636,79 +631,79 @@ const ProgressiveGroup: React.FC<ProgressiveGroupProps> = ({
 
     const renderedRows = shouldRenderRows
         ? visibleRows.map((row, index) => {
-        switch (row.type) {
-            case 'reasoning':
-                return wrapRow(
-                    row.activity.part.partId,
-                    <>
-                        <InlineReasoningBlock
+            switch (row.type) {
+                case 'reasoning':
+                    return wrapRow(
+                        row.activity.part.partId,
+                        <>
+                            <InlineReasoningBlock
+                                activity={row.activity}
+                                streamPhase={streamPhase}
+                            />
+                        </>
+                    );
+
+                case 'justification':
+                    return wrapRow(
+                        row.activity.part.partId,
+                        <>
+                            <InlineJustificationBlock
+                                activity={row.activity}
+                                actions={renderJustificationActions?.(row.activity)}
+                            />
+                        </>
+                    );
+
+                case 'tool-expandable':
+                    return (
+                        <MemoExpandableToolRow
+                            key={row.activity.part.type === 'tool_result'
+                                ? callsByTurn.get(row.activity.turnId)?.get(row.activity.part.toolCallId)?.partId ?? row.activity.part.partId
+                                : row.activity.part.partId}
                             activity={row.activity}
-                            streamPhase={streamPhase}
+                            pairedCall={row.activity.part.type === 'tool_result' ? callsByTurn.get(row.activity.turnId)?.get(row.activity.part.toolCallId) : undefined}
+                            sessionId={sessionId}
+                            directory={directory}
+                            isExpanded={expandedTools.has(row.activity.part.partId)}
+                            isMobile={isMobile}
+                            onToggleTool={onToggleTool}
+                            onShowPopup={onShowPopup}
+                            animateTailText={Boolean(animatedToolIds?.has(row.activity.part.partId))}
                         />
-                    </>
-                );
+                    );
 
-            case 'justification':
-                return wrapRow(
-                    row.activity.part.partId,
-                    <>
-                        <InlineJustificationBlock
+                case 'tool-static-group':
+                    return (
+                        <MemoStaticGroupedToolRow
+                            key={`static-${row.toolName}-${row.activities[0]?.part.partId ?? index}`}
+                            toolName={row.toolName}
+                            activities={row.activities}
+                            animateTailText={row.activities.some((activity) => animatedToolIds?.has(activity.part.partId))}
+                        />
+                    );
+
+                case 'tool-fallback':
+                    return (
+                        <MemoExpandableToolRow
+                            key={row.activity.part.type === 'tool_result'
+                                ? callsByTurn.get(row.activity.turnId)?.get(row.activity.part.toolCallId)?.partId ?? row.activity.part.partId
+                                : row.activity.part.partId}
                             activity={row.activity}
-                            actions={renderJustificationActions?.(row.activity)}
+                            pairedCall={row.activity.part.type === 'tool_result' ? callsByTurn.get(row.activity.turnId)?.get(row.activity.part.toolCallId) : undefined}
+                            sessionId={sessionId}
+                            directory={directory}
+                            isExpanded={expandedTools.has(row.activity.part.partId)}
+                            isMobile={isMobile}
+                            onToggleTool={onToggleTool}
+                            onShowPopup={onShowPopup}
+                            animateTailText={Boolean(animatedToolIds?.has(row.activity.part.partId))}
                         />
-                    </>
-                );
+                    );
 
-            case 'tool-expandable':
-                return (
-                    <MemoExpandableToolRow
-                        key={row.activity.part.type === 'tool_result'
-                            ? callsByTurn.get(row.activity.turnId)?.get(row.activity.part.toolCallId)?.partId ?? row.activity.part.partId
-                            : row.activity.part.partId}
-                        activity={row.activity}
-                        pairedCall={row.activity.part.type === 'tool_result' ? callsByTurn.get(row.activity.turnId)?.get(row.activity.part.toolCallId) : undefined}
-                        sessionId={sessionId}
-                        directory={directory}
-                        isExpanded={expandedTools.has(row.activity.part.partId)}
-                        isMobile={isMobile}
-                        onToggleTool={onToggleTool}
-                        onShowPopup={onShowPopup}
-                        animateTailText={Boolean(animatedToolIds?.has(row.activity.part.partId))}
-                    />
-                );
-
-            case 'tool-static-group':
-                return (
-                    <MemoStaticGroupedToolRow
-                        key={`static-${row.toolName}-${row.activities[0]?.part.partId ?? index}`}
-                        toolName={row.toolName}
-                        activities={row.activities}
-                        animateTailText={row.activities.some((activity) => animatedToolIds?.has(activity.part.partId))}
-                    />
-                );
-
-            case 'tool-fallback':
-                return (
-                    <MemoExpandableToolRow
-                        key={row.activity.part.type === 'tool_result'
-                            ? callsByTurn.get(row.activity.turnId)?.get(row.activity.part.toolCallId)?.partId ?? row.activity.part.partId
-                            : row.activity.part.partId}
-                        activity={row.activity}
-                        pairedCall={row.activity.part.type === 'tool_result' ? callsByTurn.get(row.activity.turnId)?.get(row.activity.part.toolCallId) : undefined}
-                        sessionId={sessionId}
-                        directory={directory}
-                        isExpanded={expandedTools.has(row.activity.part.partId)}
-                        isMobile={isMobile}
-                        onToggleTool={onToggleTool}
-                        onShowPopup={onShowPopup}
-                        animateTailText={Boolean(animatedToolIds?.has(row.activity.part.partId))}
-                    />
-                );
-
-            default:
-                return null;
-        }
-    })
+                default:
+                    return null;
+            }
+        })
         : null;
 
     const shouldShowRowsContainer = isExpanded || visibleRows.length > 0;

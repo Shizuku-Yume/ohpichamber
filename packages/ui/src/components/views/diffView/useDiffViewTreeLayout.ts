@@ -1,6 +1,5 @@
 import React from 'react';
 import { useUIStore } from '@/stores/useUIStore';
-import { isRightToLeft } from '@/lib/i18n';
 
 const FILE_TREE_MIN_WIDTH = 160;
 const FILE_TREE_MAX_FRACTION = 0.5;
@@ -21,10 +20,9 @@ export function useDiffViewTreeLayout() {
         event.preventDefault();
         const startX = event.clientX;
         const startWidth = fileTreeWidth;
-        const sign = isRightToLeft(event.currentTarget) ? -1 : 1;
         setDraggingFileTree(true);
         const onMove = (moveEvent: PointerEvent) => {
-            setStoredFileTreeWidth(clampFileTreeWidth(startWidth + (moveEvent.clientX - startX) * sign));
+            setStoredFileTreeWidth(clampFileTreeWidth(startWidth + (moveEvent.clientX - startX)));
         };
         const onUp = () => {
             setDraggingFileTree(false);
@@ -39,8 +37,7 @@ export function useDiffViewTreeLayout() {
 
     const handleFileTreeResizeKey = React.useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
         const step = event.shiftKey ? 40 : 10;
-        const sign = isRightToLeft(event.currentTarget) ? -1 : 1;
-        const delta = (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0) * sign;
+        const delta = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
         if (delta === 0) return;
         event.preventDefault();
         setStoredFileTreeWidth(clampFileTreeWidth(fileTreeWidth + delta));

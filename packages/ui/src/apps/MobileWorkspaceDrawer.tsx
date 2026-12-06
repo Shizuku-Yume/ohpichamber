@@ -17,14 +17,6 @@ import { SortableTabsStrip, type SortableTabsStripItem } from '@/components/ui/s
 import { TerminalView } from '@/components/views/TerminalView';
 import { useI18n } from '@/lib/i18n';
 import { orderMobileWorkspaceTabs, stripMobileWorkspaceTabs, withReceivedPagesTab, type MobileWorkspaceTab } from '@/lib/mobileWorkspaceTabs';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
-import { usePhoneGuestPanelModes } from '@/hooks/useGuestSurfaces';
-import { useGuestBadgeStore } from '@/lib/guests/badge-store';
-import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
-import { useGuestsStore } from '@/lib/guests/store';
-import { guestHasSharedSurface, guestSurfaceDocking } from '@/lib/guests/surfaces';
-import { getRuntimeUrlResolver } from '@/lib/runtime-url';
-import { isPluginContextPanelMode, pluginIdFromMode, type PluginContextPanelMode } from '@/lib/surfaces/modes';
 import type { ProjectRef } from '@/lib/projectContextApi';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/stores/useUIStore';
@@ -40,7 +32,6 @@ import { isVimEditorEventTarget } from '@/lib/editorFocus';
 import { MOBILE_HEADER_BUTTON_CLASS, MOBILE_HEADER_CLASS } from '@/components/ui/mobileHeader';
 
 const MobileBrowserSurface = React.lazy(() => import('./MobileBrowserSurface').then((module) => ({ default: module.MobileBrowserSurface })));
-const GuestPanelContent = React.lazy(() => import('@/components/layout/GuestPanelContent').then((module) => ({ default: module.GuestPanelContent })));
 
 const DRAWER_ROOT_ID = 'mobile-surface-root';
 const ENTER_DELAY_MS = 16;
@@ -62,7 +53,7 @@ export const MobileWorkspaceDrawer: React.FC<{
   variant?: 'drawer' | 'panel';
   reconnectBanner?: React.ReactNode;
 }> = ({ open, closing, onClose, registerBackHandler, tab, onTabChange, registerPreviewBackHandler, pendingChangesDiff, pendingChangesCommit, onOpenPlan, onOpenReceivedPage, variant = 'drawer', reconnectBanner }) => {
-  const { t, direction } = useI18n();
+  const { t } = useI18n();
   const knowledgeProject = useProjectContextOwner(useSessionUIStore((state) => state.currentSessionDirectory));
   useFieldPanelOpen(knowledgeProject ? knowledgePanelKey(knowledgeProject.path) : null, open);
   const rootRef = React.useRef<HTMLElement | null>(null);
@@ -77,13 +68,7 @@ export const MobileWorkspaceDrawer: React.FC<{
   const tabOrder = useUIStore((state) => state.mobileWorkspaceTabOrder);
   const hiddenTabs = useUIStore((state) => state.mobileWorkspaceHiddenTabs);
   const setTabOrder = useUIStore((state) => state.setMobileWorkspaceTabOrder);
-  const extensionTabs = usePhoneGuestPanelModes();
   const receivedPagesShown = hasReceivedPages(useReceivedPages());
-  const guests = useGuestsStore((state) => state.guests);
-  const guestCatalogUnavailable = useGuestsStore(
-    (state) => state.status === 'error' || (state.status === 'loading' && state.failure !== null),
-  );
-  const guestBadges = useGuestBadgeStore((state) => state.countByGuest);
   const [statusSectionsOpen, setStatusSectionsOpen] = React.useState(false);
   const tabRef = React.useRef(tab);
   React.useEffect(() => {
@@ -93,7 +78,7 @@ export const MobileWorkspaceDrawer: React.FC<{
   const closeFromEdge = () => onCloseRef.current();
   useEdgeSwipe(drawerRef, {
     enabled: variant === 'drawer' && open,
-    ...(direction === 'rtl' ? { onRightEdgeSwipe: closeFromEdge } : { onLeftEdgeSwipe: closeFromEdge }),
+    onLeftEdgeSwipe: closeFromEdge,
   });
 
   const [visitedTabs, setVisitedTabs] = React.useState<ReadonlySet<MobileWorkspaceTab>>(() => new Set());
@@ -115,17 +100,6 @@ export const MobileWorkspaceDrawer: React.FC<{
       return next;
     });
   }, [open, tab]);
-  React.useEffect(() => {
-    setVisitedTabs((current) => {
-      const gone = [...current].filter((id) => isPluginContextPanelMode(id) && !extensionTabs.includes(id));
-      if (gone.length === 0) return current;
-      return new Set([...current].filter((id) => !gone.includes(id)));
-    });
-  }, [extensionTabs]);
-  const clearGuestBadge = useGuestBadgeStore((state) => state.clearBadge);
-  React.useEffect(() => {
-    if (open && isPluginContextPanelMode(tab)) clearGuestBadge(pluginIdFromMode(tab));
-  }, [clearGuestBadge, open, tab]);
 
   if (typeof document !== 'undefined' && !rootRef.current) {
     let root = document.getElementById(DRAWER_ROOT_ID);
@@ -175,43 +149,13 @@ export const MobileWorkspaceDrawer: React.FC<{
     preview: { id: 'preview', label: t('contextPanel.mode.browser'), icon: <Icon name="global" className="h-3.5 w-3.5" /> },
     notes: { id: 'notes', label: t('contextRail.surface.notes'), icon: <Icon name="sticky-note" className="h-3.5 w-3.5" /> },
     pages: { id: 'pages', label: t('contextPanel.mode.pages'), icon: <Icon name="pages" className="h-3.5 w-3.5" /> },
-  } satisfies Record<Exclude<MobileWorkspaceTab, PluginContextPanelMode>, SortableTabsStripItem>;
-  const extensionTabItem = (mode: PluginContextPanelMode): SortableTabsStripItem => {
-    const guestId = pluginIdFromMode(mode);
-    const guest = guests.find((entry) => entry.id === guestId);
-    const label = guest?.name ?? guestId;
-    const count = guestBadges[guestId] ?? 0;
-    return {
-      id: mode,
-      label,
-      title: count > 0
-        ? t(count === 1 ? 'contextRail.surface.plugin.badgeAriaSingle' : 'contextRail.surface.plugin.badgeAriaPlural', { label, count })
-        : label,
-      icon: (
-        <span className="relative flex">
-          <GuestIcon
-            icon={resolveGuestIconName(guest?.icon ?? '')}
-            iconSrc={guest ? guestPackageIconSrc(guest.id, guest.icon, getRuntimeUrlResolver().authenticatedAsset) : undefined}
-            className="h-3.5 w-3.5"
-          />
-          {count > 0 ? (
-            <span
-              aria-hidden="true"
-              className="absolute -top-1.5 -end-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--status-info)] px-0.5 text-[0.5625rem] font-medium leading-none text-[var(--status-info-foreground)]"
-            >
-              {count > 99 ? '99+' : count}
-            </span>
-          ) : null}
-        </span>
-      ),
-    };
-  };
-  const orderedTabs = stripMobileWorkspaceTabs(tabOrder, hiddenTabs, tab, extensionTabs);
+  } satisfies Record<MobileWorkspaceTab, SortableTabsStripItem>;
+  const orderedTabs = stripMobileWorkspaceTabs(tabOrder, hiddenTabs, tab);
   const stripTabs = receivedPagesShown || tab === 'pages' ? withReceivedPagesTab(orderedTabs) : orderedTabs;
-  const tabItems = stripTabs.map((id) => (isPluginContextPanelMode(id) ? extensionTabItem(id) : tabDefinitions[id]));
+  const tabItems = stripTabs.map((id) => tabDefinitions[id]);
   const soleTab = tabItems.length === 1 ? tabItems[0] : null;
   const reorderTabs = (activeId: string, overId: string) => {
-    const all = orderMobileWorkspaceTabs(tabOrder, extensionTabs);
+    const all = orderMobileWorkspaceTabs(tabOrder);
     const from = all.findIndex((id) => id === activeId);
     const to = all.findIndex((id) => id === overId);
     if (from < 0 || to < 0) return;
@@ -266,13 +210,6 @@ export const MobileWorkspaceDrawer: React.FC<{
         </button>
       </div>
       {reconnectBanner}
-      <div role="status" className="shrink-0">
-        {guestCatalogUnavailable ? (
-          <p className="mx-3 mb-2 rounded-lg bg-[var(--status-error-background)] px-3 py-2 typography-meta text-[var(--status-error-text)]">
-            {t('settings.extensions.toast.loadFailed')}
-          </p>
-        ) : null}
-      </div>
       <div className="min-h-0 flex-1 overflow-hidden">
         {visitedTabs.has('status') ? (
           <div className={cn('h-full', tab !== 'status' && 'hidden')}>
@@ -348,25 +285,6 @@ export const MobileWorkspaceDrawer: React.FC<{
             </ErrorBoundary>
           </div>
         ) : null}
-        {extensionTabs.map((mode) => {
-          if (!visitedTabs.has(mode)) return null;
-          const guest = guests.find((entry) => entry.id === pluginIdFromMode(mode));
-          if (!guest) return null;
-          return (
-            <div key={mode} className={cn('h-full', tab !== mode && 'hidden')}>
-              <ErrorBoundary>
-                <React.Suspense fallback={null}>
-                  <GuestPanelContent
-                    mode={mode}
-                    sharedSurface={guestHasSharedSurface(guest)}
-                    docking={guestSurfaceDocking(guest)}
-                    surfaceMounted={open && tab === mode}
-                  />
-                </React.Suspense>
-              </ErrorBoundary>
-            </div>
-          );
-        })}
       </div>
     </>
   );
@@ -387,7 +305,7 @@ export const MobileWorkspaceDrawer: React.FC<{
       className={cn('oc-keyboard-inset-surface oc-bottom-safe-surface oc-side-safe-area fixed inset-0 z-50 flex flex-col bg-background text-foreground', terminalWorkspaceClass)}
       style={{
         paddingTop: 'var(--oc-safe-area-top, 0px)',
-        transform: entered ? 'none' : direction === 'rtl' ? 'translateX(-100%)' : 'translateX(100%)',
+        transform: entered ? 'none' : 'translateX(100%)',
         transition: `transform ${ENTER_DURATION_MS}ms ${DRAWER_EASING}`,
         visibility: visible ? 'visible' : 'hidden',
         pointerEvents: open ? 'auto' : 'none',

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { registerGuestFrameNavigationGuard, shouldBlockGuestFrameNavigation } from './guest-frame-navigation.mjs';
+import { registerPreviewFrameNavigationGuard, shouldBlockPreviewFrameNavigation } from './preview-frame-navigation.mjs';
 
 const isAppOrigin = (url) => new URL(url).origin === 'http://127.0.0.1:3902';
-const guest = (url) => shouldBlockGuestFrameNavigation({ isMainFrame: false, frameOrigin: 'null', url, isAppOrigin });
+const opaque = (url) => shouldBlockPreviewFrameNavigation({ isMainFrame: false, frameOrigin: 'null', url, isAppOrigin });
 
 test('registers a frame-navigation listener and logs only the blocked host', () => {
   const mainFrame = {};
@@ -17,12 +17,12 @@ test('registers a frame-navigation listener and logs only the blocked host', () 
     },
   };
   const blockedHosts = [];
-  registerGuestFrameNavigationGuard(webContents, isAppOrigin, (host) => blockedHosts.push(host));
+  registerPreviewFrameNavigationGuard(webContents, isAppOrigin, (host) => blockedHosts.push(host));
 
   let prevented = false;
   listener({
     isMainFrame: false,
-    frame: { url: 'http://127.0.0.1:3902/api/guests/demo/index.html', parent: mainFrame, origin: 'null' },
+    frame: { url: 'http://127.0.0.1:3902/api/fs/preview/grant-a/tmp/index.html', parent: mainFrame, origin: 'null' },
     initiator: null,
     url: 'https://example.com/?data=private',
     preventDefault: () => { prevented = true; },
@@ -32,17 +32,17 @@ test('registers a frame-navigation listener and logs only the blocked host', () 
   assert.deepEqual(blockedHosts, ['example.com']);
 });
 
-test('refuses an extension frame leaving for any other address', () => {
+test('refuses an opaque frame leaving for any other address', () => {
   for (const url of [
     'https://example.com/?data=conversation',
     'http://127.0.0.1:3902/api/session',
     'http://127.0.0.1:3902/api/fs/raw?path=/tmp/document.pdf',
     'http://127.0.0.1:3902/',
-    'http://127.0.0.1:9999/api/guests/demo/index.html',
+    'http://127.0.0.1:9999/api/fs/preview/grant-a/tmp/index.html',
     'javascript:alert(1)',
     'not a url',
   ]) {
-    assert.equal(guest(url), true, url);
+    assert.equal(opaque(url), true, url);
   }
 });
 
@@ -52,7 +52,7 @@ for (const pathname of ['/api/fs/raw', '/ohpichamber/api/fs/raw']) {
     const frame = { url: '', parent: mainFrame };
     const url = `http://127.0.0.1:3902${pathname}?path=/tmp/document.pdf&oc_url_token=x`;
 
-    const blocked = shouldBlockGuestFrameNavigation({
+    const blocked = shouldBlockPreviewFrameNavigation({
       isMainFrame: false, frameOrigin: 'null', frame, initiator: mainFrame, mainFrame, url, isAppOrigin,
     });
 
@@ -61,10 +61,9 @@ for (const pathname of ['/api/fs/raw', '/ohpichamber/api/fs/raw']) {
 }
 
 for (const [name, setup] of [
-  ['a loaded extension', (mainFrame) => ({ frame: { url: 'http://127.0.0.1:3902/api/guests/demo/index.html', parent: mainFrame }, initiator: mainFrame })],
-  ['an HTML preview', (mainFrame) => ({ frame: { url: 'http://127.0.0.1:3902/api/fs/preview/grant-a/tmp/index.html', parent: mainFrame }, initiator: mainFrame })],
+  ['a loaded preview', (mainFrame) => ({ frame: { url: 'http://127.0.0.1:3902/api/fs/preview/grant-a/tmp/index.html', parent: mainFrame }, initiator: mainFrame })],
   ['an empty frame navigating itself', (mainFrame) => { const frame = { url: '', parent: mainFrame }; return { frame, initiator: frame }; }],
-  ['an extension initiating an empty frame', (mainFrame) => ({ frame: { url: '', parent: mainFrame }, initiator: { url: 'http://127.0.0.1:3902/api/guests/demo/index.html' } })],
+  ['a preview initiating an empty frame', (mainFrame) => ({ frame: { url: '', parent: mainFrame }, initiator: { url: 'http://127.0.0.1:3902/api/fs/preview/grant-a/tmp/index.html' } })],
   ['a nested frame', (mainFrame) => ({ frame: { url: '', parent: {} }, initiator: mainFrame })],
   ['an unknown initiator', () => ({ frame: { url: '' }, initiator: null })],
   ['a detached frame URL', (mainFrame) => ({ frame: { get url() { throw new Error('detached'); }, parent: mainFrame }, initiator: mainFrame })],
@@ -75,7 +74,7 @@ for (const [name, setup] of [
     const { frame, initiator } = setup(mainFrame);
     const url = 'http://127.0.0.1:3902/api/fs/raw?path=/tmp/document.pdf';
 
-    const blocked = shouldBlockGuestFrameNavigation({
+    const blocked = shouldBlockPreviewFrameNavigation({
       isMainFrame: false, frameOrigin: 'null', frame, initiator, mainFrame, url, isAppOrigin,
     });
 
@@ -97,7 +96,7 @@ for (const url of [
     const mainFrame = {};
     const frame = { url: '', parent: mainFrame };
 
-    const blocked = shouldBlockGuestFrameNavigation({
+    const blocked = shouldBlockPreviewFrameNavigation({
       isMainFrame: false, frameOrigin: 'null', frame, initiator: mainFrame, mainFrame, url,
       isAppOrigin: (value) => value.startsWith('ohpichamber-ui:') || isAppOrigin(value),
     });
@@ -106,34 +105,31 @@ for (const url of [
   });
 }
 
-test('lets an extension frame load its own pages and local documents', () => {
+test('lets an opaque frame stay on local schemes', () => {
   for (const url of [
-    'http://127.0.0.1:3902/api/guests/demo/index.html?oc_url_token=x',
-    'http://127.0.0.1:3902/api/guests/demo/other/page.html',
-    'http://127.0.0.1:3902/api/guest-files/0123456789abcdef0123456789abcdef/index.html',
     'about:srcdoc',
     'about:blank',
     'data:text/html,<p>hi</p>',
     'blob:http://127.0.0.1:3902/0f2d',
   ]) {
-    assert.equal(guest(url), false, url);
+    assert.equal(opaque(url), false, url);
   }
 });
 
 test('leaves the main frame and frames with an origin of their own alone', () => {
-  assert.equal(shouldBlockGuestFrameNavigation({ isMainFrame: true, frameOrigin: 'null', url: 'https://example.com/', isAppOrigin }), false);
-  assert.equal(shouldBlockGuestFrameNavigation({ isMainFrame: false, frameOrigin: 'https://docs.example', url: 'https://example.com/', isAppOrigin }), false);
+  assert.equal(shouldBlockPreviewFrameNavigation({ isMainFrame: true, frameOrigin: 'null', url: 'https://example.com/', isAppOrigin }), false);
+  assert.equal(shouldBlockPreviewFrameNavigation({ isMainFrame: false, frameOrigin: 'https://docs.example', url: 'https://example.com/', isAppOrigin }), false);
 });
 
-test('allows the app HTML preview without letting an extension reach it', () => {
+test('allows the app HTML preview while confining each frame to its grant', () => {
   const mainFrame = {};
   const grantA = 'http://127.0.0.1:3902/api/fs/preview/grant-a/tmp/site/index.html';
   const grantAOther = 'http://127.0.0.1:3902/api/fs/preview/grant-a/tmp/site/about.html';
   const grantB = 'http://127.0.0.1:3902/api/fs/preview/grant-b/tmp/site/index.html';
   const emptyFrame = { url: '', parent: mainFrame };
   const previewFrame = { url: grantA, parent: mainFrame };
-  const guestFrame = { url: 'http://127.0.0.1:3902/api/guests/demo/index.html', parent: mainFrame };
-  const navigate = (frame, initiator, url) => shouldBlockGuestFrameNavigation({
+  const pdfFrame = { url: 'http://127.0.0.1:3902/api/fs/raw?path=/tmp/document.pdf', parent: mainFrame };
+  const navigate = (frame, initiator, url) => shouldBlockPreviewFrameNavigation({
     isMainFrame: false, frameOrigin: 'null', frame, initiator, mainFrame, url, isAppOrigin,
   });
 
@@ -144,10 +140,19 @@ test('allows the app HTML preview without letting an extension reach it', () => 
   assert.equal(navigate(previewFrame, previewFrame, 'http://127.0.0.1:3902/api/fs/raw?path=/etc/hosts'), true, 'the preview cannot reach other file routes');
   assert.equal(navigate(previewFrame, previewFrame, 'https://example.com/'), true, 'the preview cannot leave the app origin');
   assert.equal(navigate(emptyFrame, emptyFrame, grantA), true, 'an empty frame cannot navigate itself to a preview');
-  assert.equal(navigate(guestFrame, guestFrame, grantA), true, 'a loaded guest cannot navigate to a preview');
-  assert.equal(navigate(guestFrame, mainFrame, grantA), true, 'a loaded guest frame is not a preview frame');
-  assert.equal(navigate({ url: '', parent: guestFrame }, mainFrame, grantA), true, 'a nested frame cannot load a preview');
+  assert.equal(navigate(pdfFrame, pdfFrame, grantA), true, 'a frame showing a PDF cannot navigate to a preview');
+  assert.equal(navigate(pdfFrame, mainFrame, grantA), true, 'a frame showing a PDF is not a preview frame');
+  assert.equal(navigate({ url: '', parent: pdfFrame }, mainFrame, grantA), true, 'a nested frame cannot load a preview');
   assert.equal(navigate(emptyFrame, mainFrame, 'https://example.com/api/fs/preview/grant-a/x.html'), true, 'a preview cannot come from another origin');
   assert.equal(navigate({ get url() { throw new Error('detached'); } }, mainFrame, grantA), true, 'a detached frame cannot claim the preview exception');
   assert.equal(navigate(emptyFrame, mainFrame, 'http://127.0.0.1:3902/api/fs/serve/tmp/index.html'), true, 'the retired serve route is not opened');
+});
+
+test('no longer opens the retired guest routes to opaque frames', () => {
+  for (const url of [
+    'http://127.0.0.1:3902/api/guests/demo/index.html?oc_url_token=x',
+    'http://127.0.0.1:3902/api/guest-files/0123456789abcdef0123456789abcdef/index.html',
+  ]) {
+    assert.equal(opaque(url), true, url);
+  }
 });

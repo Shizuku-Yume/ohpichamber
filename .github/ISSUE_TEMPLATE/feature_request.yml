@@ -25,6 +25,5 @@ body:
         - Web / Desktop
         - Mobile / PWA
         - CLI / Docker
-        - Guest SDK
     validations:
       required: false

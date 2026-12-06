@@ -221,9 +221,6 @@ try {
         resolve: { alias: {
             '@': join(repo, 'packages/ui/src'),
             '@ohpichamber/ui': join(repo, 'packages/ui/src'),
-            '@ohpichamber/sdk/schemas': join(repo, 'packages/sdk/src/schemas.ts'),
-            '@ohpichamber/sdk/ui': join(repo, 'packages/sdk/src/ui/index.ts'),
-            '@ohpichamber/sdk': join(repo, 'packages/sdk/src/index.ts'),
         } },
         server: { host: 'localhost', port: 0, hmr: false, watch: null, fs: { allow: [repo, realpathSync(join(repo, 'node_modules'))] } },
     });

@@ -124,17 +124,9 @@ jobs:
       - name: Build packages
         run: bun run build
 
-      # Publish the SDK first, then pack the standalone web tarball (whose
-      # prepack/postpack hooks strip workspace:* links and write the index of the
-      # six runtime archives) and publish that exact verified archive to both
-      # GitHub Releases and npm.
-      - name: Publish SDK to npm
-        if: ${{ !inputs.dry_run && env.HAS_NPM_TOKEN == 'true' }}
-        working-directory: packages/sdk
-        run: bun publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Pack the standalone web tarball (whose prepack/postpack hooks strip
+      # workspace:* links and write the index of the six runtime archives) and
+      # publish that exact verified archive to both GitHub Releases and npm.
 
       - name: Download Agent runtime archives
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0

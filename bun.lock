@@ -159,129 +159,6 @@
         "typescript": "~7.0.2",
       },
     },
-    "packages/sdk": {
-      "name": "ohpichamber-sdk",
-      "version": "1.1.0",
-      "bin": {
-        "ohpichamber-guest-bundle": "./scripts/bundle-guest.ts",
-        "ohpichamber-guest-check": "./scripts/check-guest.ts",
-      },
-      "dependencies": {
-        "zod": "^4.3.6",
-      },
-    },
-    "packages/sdk/examples/agent-desk": {
-      "name": "@ohpichamber/example-agent-desk",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/browser-provider-stub": {
-      "name": "@ohpichamber/example-browser-provider-stub",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/checklist-editor": {
-      "name": "@ohpichamber/example-checklist-editor",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/config-editor": {
-      "name": "@ohpichamber/example-config-editor",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/git-graph-status": {
-      "name": "@ohpichamber/example-git-graph-status",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/github-token": {
-      "name": "@ohpichamber/example-github-token",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/hello-kit": {
-      "name": "@ohpichamber/example-hello-kit",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/notification-webhook": {
-      "name": "@ohpichamber/example-notification-webhook",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/quota-provider": {
-      "name": "@ohpichamber/example-quota-provider",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/service-echo": {
-      "name": "@ohpichamber/example-service-echo",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/session-events-log": {
-      "name": "@ohpichamber/example-session-events-log",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/source-control-provider": {
-      "name": "@ohpichamber/example-source-control-provider",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/tasks-demo": {
-      "name": "@ohpichamber/example-tasks-demo",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/tools-only": {
-      "name": "@ohpichamber/example-tools-only",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/tracker-provider": {
-      "name": "@ohpichamber/example-tracker-provider",
-      "version": "1.1.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
-    "packages/sdk/examples/wait-kit": {
-      "name": "@ohpichamber/example-wait-kit",
-      "version": "1.0.0",
-      "dependencies": {
-        "ohpichamber-sdk": "workspace:*",
-      },
-    },
     "packages/ui": {
       "name": "@ohpichamber/ui",
       "version": "1.1.0",
@@ -419,7 +296,6 @@
         "jsonc-parser": "^3.3.1",
         "luxon": "^3.5.0",
         "node-pty": "1.2.0-beta.18",
-        "ohpichamber-sdk": "workspace:*",
         "openai": "^7.18.0",
         "qrcode-terminal": "^0.12.0",
         "reflect-metadata": "^0.2.2",
@@ -1563,38 +1439,6 @@
     "@ohpichamber/agent-service": ["@ohpichamber/agent-service@workspace:packages/agent-service"],
 
     "@ohpichamber/electron": ["@ohpichamber/electron@workspace:packages/electron"],
-
-    "@ohpichamber/example-agent-desk": ["@ohpichamber/example-agent-desk@workspace:packages/sdk/examples/agent-desk"],
-
-    "@ohpichamber/example-browser-provider-stub": ["@ohpichamber/example-browser-provider-stub@workspace:packages/sdk/examples/browser-provider-stub"],
-
-    "@ohpichamber/example-checklist-editor": ["@ohpichamber/example-checklist-editor@workspace:packages/sdk/examples/checklist-editor"],
-
-    "@ohpichamber/example-config-editor": ["@ohpichamber/example-config-editor@workspace:packages/sdk/examples/config-editor"],
-
-    "@ohpichamber/example-git-graph-status": ["@ohpichamber/example-git-graph-status@workspace:packages/sdk/examples/git-graph-status"],
-
-    "@ohpichamber/example-github-token": ["@ohpichamber/example-github-token@workspace:packages/sdk/examples/github-token"],
-
-    "@ohpichamber/example-hello-kit": ["@ohpichamber/example-hello-kit@workspace:packages/sdk/examples/hello-kit"],
-
-    "@ohpichamber/example-notification-webhook": ["@ohpichamber/example-notification-webhook@workspace:packages/sdk/examples/notification-webhook"],
-
-    "@ohpichamber/example-quota-provider": ["@ohpichamber/example-quota-provider@workspace:packages/sdk/examples/quota-provider"],
-
-    "@ohpichamber/example-service-echo": ["@ohpichamber/example-service-echo@workspace:packages/sdk/examples/service-echo"],
-
-    "@ohpichamber/example-session-events-log": ["@ohpichamber/example-session-events-log@workspace:packages/sdk/examples/session-events-log"],
-
-    "@ohpichamber/example-source-control-provider": ["@ohpichamber/example-source-control-provider@workspace:packages/sdk/examples/source-control-provider"],
-
-    "@ohpichamber/example-tasks-demo": ["@ohpichamber/example-tasks-demo@workspace:packages/sdk/examples/tasks-demo"],
-
-    "@ohpichamber/example-tools-only": ["@ohpichamber/example-tools-only@workspace:packages/sdk/examples/tools-only"],
-
-    "@ohpichamber/example-tracker-provider": ["@ohpichamber/example-tracker-provider@workspace:packages/sdk/examples/tracker-provider"],
-
-    "@ohpichamber/example-wait-kit": ["@ohpichamber/example-wait-kit@workspace:packages/sdk/examples/wait-kit"],
 
     "@ohpichamber/mobile": ["@ohpichamber/mobile@workspace:packages/mobile"],
 
@@ -3171,8 +3015,6 @@
     "obug": ["obug@2.2.1", "", {}, "sha512-XrsrhT5sybtKI6wakr2SPOlGZWWYbUXZ7a0jT8/QOeAPau+1X/bSegNe5YR75oJmEZQbKningirmGOEJCIk61Q=="],
 
     "ohpichamber": ["ohpichamber@workspace:packages/web"],
-
-    "ohpichamber-sdk": ["ohpichamber-sdk@workspace:packages/sdk"],
 
     "on-finished": ["on-finished@2.4.2", "", { "dependencies": { "ee-first": "1.1.1" } }, "sha512-ATWUv387i+nLD49EiDoOft5scf32Vsdz3ktrQJG9bi7jRFmaXTssvyvj1EmeKVVgvesbqUtvQQvaS2TpTukAZQ=="],
 

@@ -230,10 +230,6 @@ export const hostCommandSpecs = {
     schema: noArgs,
     remoteSafe: false,
   },
-  desktop_take_pending_extension_installs: {
-    schema: noArgs,
-    remoteSafe: false,
-  },
   desktop_take_pending_session_links: {
     schema: noArgs,
     remoteSafe: false,

@@ -12,34 +12,15 @@ COPY packages/ui/package.json ./packages/ui/
 COPY packages/web/package.json ./packages/web/
 COPY packages/electron/package.json ./packages/electron/
 COPY packages/mobile/package.json ./packages/mobile/
-COPY packages/sdk/package.json ./packages/sdk/
 COPY packages/agent-contract/package.json ./packages/agent-contract/
 COPY packages/agent-service/package.json ./packages/agent-service/
-COPY packages/sdk/examples/agent-desk/package.json ./packages/sdk/examples/agent-desk/
-COPY packages/sdk/examples/browser-provider-stub/package.json ./packages/sdk/examples/browser-provider-stub/
-COPY packages/sdk/examples/checklist-editor/package.json ./packages/sdk/examples/checklist-editor/
-COPY packages/sdk/examples/config-editor/package.json ./packages/sdk/examples/config-editor/
-COPY packages/sdk/examples/git-graph-status/package.json ./packages/sdk/examples/git-graph-status/
-COPY packages/sdk/examples/github-token/package.json ./packages/sdk/examples/github-token/
-COPY packages/sdk/examples/hello-kit/package.json ./packages/sdk/examples/hello-kit/
-COPY packages/sdk/examples/notification-webhook/package.json ./packages/sdk/examples/notification-webhook/
-COPY packages/sdk/examples/quota-provider/package.json ./packages/sdk/examples/quota-provider/
-COPY packages/sdk/examples/service-echo/package.json ./packages/sdk/examples/service-echo/
-COPY packages/sdk/examples/session-events-log/package.json ./packages/sdk/examples/session-events-log/
-COPY packages/sdk/examples/source-control-provider/package.json ./packages/sdk/examples/source-control-provider/
-COPY packages/sdk/examples/tasks-demo/package.json ./packages/sdk/examples/tasks-demo/
-COPY packages/sdk/examples/tools-only/package.json ./packages/sdk/examples/tools-only/
-COPY packages/sdk/examples/tracker-provider/package.json ./packages/sdk/examples/tracker-provider/
-COPY packages/sdk/examples/wait-kit/package.json ./packages/sdk/examples/wait-kit/
 RUN bun install --frozen-lockfile --ignore-scripts
 
 FROM deps AS builder
 WORKDIR /app
 COPY . .
-# The server imports ohpichamber-sdk at runtime, and deps installed with
-# --ignore-scripts, so the root postinstall never built it. Build it here
-# so the runtime stage can copy the output.
-RUN bun run --cwd packages/sdk build
+# deps installed with --ignore-scripts, so the root postinstall never built
+# the workspace packages. Build them here so the runtime stage can copy the output.
 RUN bun run --cwd packages/agent-contract build
 RUN bun run --cwd packages/agent-service build
 RUN bun run build:web
@@ -102,8 +83,6 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/packages/web/node_modules ./packages/web/node_modules
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/packages/web/package.json ./packages/web/package.json
-COPY --from=builder /app/packages/sdk/package.json ./packages/sdk/package.json
-COPY --from=builder /app/packages/sdk/dist ./packages/sdk/dist
 COPY --from=builder /app/packages/agent-contract/package.json ./packages/agent-contract/package.json
 COPY --from=builder /app/packages/agent-contract/dist ./packages/agent-contract/dist
 COPY --from=builder /app/packages/agent-service/package.json ./packages/agent-service/package.json

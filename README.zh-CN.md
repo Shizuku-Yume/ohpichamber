@@ -36,11 +36,11 @@
 
 ### 代码审查、Git 与实时工作区
 
-支持并排查看代码差异与 AI 引导的 **Changes Walkthrough**。在统一 Git 面板中完成暂存、提交、分支与 Git 身份管理，处理 GitHub、GitLab、Gitea 与 Gerrit 的 PR/MR 与 Issue 工作流，并可连接 Linear。可在内置编辑器（支持 Vim 模式）中编辑文件或调用外部编辑器（VS Code、Cursor、Windsurf、Sublime Text），在集成终端中执行命令，通过实时 **Preview** 预览本地开发服务，并在桌面端内置浏览器面板中打开页面。
+支持并排查看代码差异与 AI 引导的 **Changes Walkthrough**。在统一 Git 面板中完成暂存、提交、分支与 Git 身份管理，并处理 GitHub 的 PR 与 Issue 工作流。可在内置编辑器（支持 Vim 模式）中编辑文件或调用外部编辑器（VS Code、Cursor、Windsurf、Sublime Text），在集成终端中执行命令，通过实时 **Preview** 预览本地开发服务，并在桌面端内置浏览器面板中打开页面。
 
 ### 模型、审批、技能与定制
 
-支持通过 API 密钥、OAuth / 设备流登录或自定义 OpenAI 兼容端点接入模型提供商，并提供自动模型路由、预设与角色配置以及用量/配额统计。通过原生 Oh My Pi 工具审批控制代理操作，支持可配置的权限模式与允许/拒绝规则。支持技能目录（`SKILL.md`）、MCP 服务器、交互式 **Agent Pages**、语音听写与朗读，以及基于 Guest SDK（`ohpichamber-sdk`）的第三方扩展。界面提供 30+ 套内置浅色与深色主题、VS Code 主题导入、自定义 JSON 主题以及 15 种界面语言。
+支持通过 API 密钥、OAuth / 设备流登录或自定义 OpenAI 兼容端点接入模型提供商，并提供自动模型路由、预设与角色配置以及用量/配额统计。通过原生 Oh My Pi 工具审批控制代理操作，支持可配置的权限模式与允许/拒绝规则。支持技能目录（`SKILL.md`）、MCP 服务器、交互式 **Agent Pages**、语音听写与朗读。界面提供 30+ 套内置浅色与深色主题、VS Code 主题导入、自定义 JSON 主题以及多种界面语言。
 
 ### 跨设备协同与远程访问
 
@@ -101,7 +101,6 @@ curl -fsS http://localhost:3000/api/agent/v1/ready
 ## 文档
 
 - [桌面端说明](packages/electron/README.md) 与 [移动端说明](packages/mobile/README.md) — 各端构建参考（英文）
-- [Guest SDK](packages/sdk/DOCUMENTATION.md) — 开发第三方扩展（英文）
 - [安全策略](SECURITY.md) — 漏洞反馈（英文）
 
 ## 许可证

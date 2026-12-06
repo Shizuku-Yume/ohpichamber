@@ -57,7 +57,6 @@
     "productName": "OhPiChamber",
     "asarUnpack": [
       "node_modules/7zip-bin/win/**/*",
-      "node_modules/ohpichamber/build/server/built-in-extensions/**/*",
       "node_modules/ohpichamber/build/server/lib/git/credential-helper.js",
       "node_modules/ohpichamber/build/server/lib/git/ssh-wrapper.js",
       "node_modules/ohpichamber/build/server/lib/git/repository-credential-helper.js"

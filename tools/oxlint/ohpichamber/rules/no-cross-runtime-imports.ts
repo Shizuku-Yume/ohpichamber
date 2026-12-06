@@ -7,8 +7,8 @@ import type { ESTree } from "@oxlint/plugins";
 import { isStringLiteral } from "../shared/literal.ts";
 import { isUiSource, toPosix } from "../shared/scope.ts";
 
-const RUNTIME_PACKAGE = /\/packages\/(web|electron|vscode|mobile)\//;
-const RUNTIME_SPECIFIER = /^@ohpichamber\/(web|electron|vscode|mobile)(\/|$)/;
+const RUNTIME_PACKAGE = /\/packages\/(web|electron|mobile)\//;
+const RUNTIME_SPECIFIER = /^@ohpichamber\/(web|electron|mobile)(\/|$)/;
 
 function reachesRuntimePackage(filename: string, specifier: string): boolean {
   if (RUNTIME_SPECIFIER.test(specifier)) return true;
@@ -24,7 +24,7 @@ export const noCrossRuntimeImportsRule = defineRule({
     },
     messages: {
       crossRuntime:
-        "Shared UI runs in every runtime (web, desktop, VS Code, mobile) and cannot import from one of them, types included. Reach a runtime capability through RuntimeAPIs or runtimeFetch, and put a type both sides need in packages/ui or packages/sdk. See the ui-api-decoupling skill.",
+        "Shared UI runs in every runtime (web, desktop, mobile) and cannot import from one of them, types included. Reach a runtime capability through RuntimeAPIs or runtimeFetch, and put a type both sides need in packages/ui or packages/agent-contract. See the ui-api-decoupling skill.",
     },
   },
   createOnce(context) {

@@ -24,8 +24,6 @@ export default defineConfig({
     "**/dist/**",
     "**/ios/**",
     "**/android/**",
-    // Bundles built from the TypeScript sources beside them; the sources are linted.
-    "packages/sdk/examples/**/*.js",
   ],
   rules: {
     // One grammar owns a model selector; this finds ad-hoc `/`/`:` splits and

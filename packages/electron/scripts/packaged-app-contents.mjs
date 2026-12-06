@@ -46,13 +46,11 @@ const REQUIRED_FILES = [
   `${WEB_PACKAGE}/scripts/standalone-loader.mjs`,
   `${WEB_PACKAGE}/scripts/agent-runtime-install.mjs`,
   `${WEB_PACKAGE}/scripts/windows-agent-links.mjs`,
-  `${WEB_PACKAGE}/resources/standalone-sdk/dist/index.js`,
   `${WEB_PACKAGE}/resources/changelog/index.json`,
 ];
 
 // Run by git and ssh as separate processes, so they must exist on disk.
 const REQUIRED_UNPACKED_FILES = [
-  `${WEB_PACKAGE}/build/server/built-in-extensions/registry.json`,
   `${WEB_PACKAGE}/build/server/lib/git/credential-helper.js`,
   `${WEB_PACKAGE}/build/server/lib/git/ssh-wrapper.js`,
   `${WEB_PACKAGE}/build/server/lib/git/repository-credential-helper.js`,

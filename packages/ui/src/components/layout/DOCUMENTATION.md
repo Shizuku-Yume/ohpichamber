@@ -143,12 +143,10 @@ listings across sidebar toggles.
 - The header omits context usage and project/branch metadata while the visible
   work-status card displays them, restoring them when the card hides.
 - Session-tab seeding waits for a complete session list. Multi-run lanes share
-  one preview tab. Active-tab reveal clears edge fades and accounts for negative
-  RTL scroll offsets; activation colors snap.
+  one preview tab. Active-tab reveal clears edge fades; activation colors snap.
 - Rename keeps the target session ID across switches; a stable ref selects text
   once and wins over menu focus restoration.
 - Native window-control clearances and height floors stay in physical pixels.
-  RTL mirrors layout while native controls stay on their physical edge.
 - The titlebar control cluster mounts once above sidebar and header; both reserve
   its `scrollWidth` footprint, capped to the sidebar width.
 - Closed sidebars stay mounted and skip rendering after their close animation;

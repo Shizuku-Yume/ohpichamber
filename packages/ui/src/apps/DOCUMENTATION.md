@@ -156,8 +156,7 @@ snapshots are built here; native rendering and persistence live in
 - Workspace panes keep tree position across keyboard resizes and folding; closing
   preserves pending Changes requests. Tablet panels animate via compositor
   transforms over a single width change (releasing immediately on size-class
-  change or displacement), with resize handles layered above full-cover editors
-  and RTL-mirrored sides.
+  change or displacement), with resize handles layered above full-cover editors.
 - Shell insets publish the chat column so body-portaled header popovers anchor
   relative to chat rather than double-counting sidebar offsets and re-anchor on
   column resize.

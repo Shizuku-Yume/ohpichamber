@@ -71,7 +71,7 @@ preserves browser undo history, falling back to the native value setter +
 
 Pickers portal out of glass/overflow containers (and into the enclosing modal
 dialog when inside one so modal outside-click rules do not treat them as
-outside). Fixed placement sets `right: 'auto'` to override `inset-s-0` in RTL,
-respects `--oc-keyboard-inset` (`lib/mobileKeyboardInsets.ts`), and includes
+outside). Fixed placement sets `right: 'auto'` so the computed left edge alone positions
+the popup, respects `--oc-keyboard-inset` (`lib/mobileKeyboardInsets.ts`), and includes
 the rest of the current word in `textareaCaretCoords` mirror measurement so line
 wrapping matches the visible textarea.

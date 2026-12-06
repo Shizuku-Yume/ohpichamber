@@ -73,11 +73,6 @@
   --oc-to-inline-end: to right;
 }
 
-:root[dir="rtl"] {
-  --oc-ui-start: right;
-  --oc-to-inline-end: to left;
-}
-
 @utility oc-ui-start-align {
   text-align: var(--oc-ui-start);
 }
@@ -92,11 +87,10 @@
   --oc-actions-edge: calc(100cqw - (var(--oc-actions-inset, 0px) + var(--oc-actions-reserve, 0px)) * var(--padding-scale, 1));
   mask-image: linear-gradient(var(--oc-to-inline-end), #000 calc(var(--oc-actions-edge) - 0.875rem), transparent calc(var(--oc-actions-edge) - 0.125rem));
 
-  /* A title whose own direction differs from the interface (dir="auto") starts
-     on the side the actions cover, so fading there would hide its first
-     letters. It moves out of the way instead. */
-  &:where(:root[dir="rtl"] *):dir(ltr),
-  &:where(:root:not([dir="rtl"]) *):dir(rtl) {
+  /* An RTL title inside the LTR interface starts on the side the actions
+     cover, so fading there would hide its first letters. It moves out of the
+     way instead. */
+  &:dir(rtl) {
     mask-image: none;
     padding-inline-start: calc(var(--oc-actions-reserve, 0px) * var(--padding-scale, 1));
   }
@@ -182,10 +176,6 @@
     inset-inline: 0;
     background: var(--background);
     box-shadow: 0.375rem 0 var(--background), 0.75rem 0 var(--background);
-  }
-
-  &:where(:root[dir="rtl"] *)::before {
-    box-shadow: -0.375rem 0 var(--background), -0.75rem 0 var(--background);
   }
 
   /* The row's colour, fill over pane, faded in as a whole by the mask: fading
@@ -1196,10 +1186,6 @@ html:not(.dark) .chat-scroll {
 .oc-bar-grow {
   transform-origin: left center;
   animation: oc-bar-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-[dir="rtl"] .oc-bar-grow {
-  transform-origin: right center;
 }
 
 @media (prefers-reduced-motion: reduce) {

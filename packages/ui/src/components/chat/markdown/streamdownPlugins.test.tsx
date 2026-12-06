@@ -212,10 +212,9 @@ describe('Streamdown processing policy', () => {
     expect(render('<source srcset="a.png 1x, javascript:bad 2x">', true).querySelector('source')?.hasAttribute('srcset')).toBe(false);
   });
 
-  test('keeps an extension install link and drops other app links', () => {
-    const kept = 'ohpichamber://extensions/install?path=/Users/me/ext';
-    expect(render(`[Install](${kept})`).querySelector('a')?.getAttribute('href')).toBe(kept);
-    expect(render('[Install](ohpichamber://extensions/install?url=http://example.com/a)').querySelector('a')?.getAttribute('href')).toBeNull();
+  test('drops retired extension install links', () => {
+    expect(render('[Install](ohpichamber://extensions/install?path=/Users/me/ext)').querySelector('a')?.getAttribute('href')).toBeNull();
+    expect(render('[Install](ohpichamber://extensions/install?url=https://example.com/a)').querySelector('a')?.getAttribute('href')).toBeNull();
   });
 
   test('preserves approved links before sanitation while rejecting privileged and network URLs', () => {

@@ -1,6 +1,5 @@
 
 const LOCAL_SCHEMES = new Set(['about:', 'data:', 'blob:']);
-const GUEST_PATH_PREFIXES = ['/api/guest-files/', '/api/guests/'];
 const FILE_PREVIEW_ROUTE = '/api/fs/preview/';
 
 const previewGrantOf = (url) => {
@@ -39,7 +38,7 @@ const frameParentOf = (frame) => {
  * @param {{ isMainFrame: boolean, frameOrigin: string | undefined, frame?: import('electron').WebFrameMain | null, initiator?: import('electron').WebFrameMain | null, mainFrame?: import('electron').WebFrameMain | null, url: string, isAppOrigin: (url: string) => boolean }} input
  * @returns {boolean} true when the navigation must be refused
  */
-export const shouldBlockGuestFrameNavigation = ({ isMainFrame, frameOrigin, frame, initiator, mainFrame, url, isAppOrigin }) => {
+export const shouldBlockPreviewFrameNavigation = ({ isMainFrame, frameOrigin, frame, initiator, mainFrame, url, isAppOrigin }) => {
   if (isMainFrame || frameOrigin !== 'null') return false;
   let target;
   try {
@@ -49,7 +48,6 @@ export const shouldBlockGuestFrameNavigation = ({ isMainFrame, frameOrigin, fram
   }
   if (LOCAL_SCHEMES.has(target.protocol)) return false;
   if (!isAppOrigin(url)) return true;
-  if (GUEST_PATH_PREFIXES.some((prefix) => target.pathname.startsWith(prefix))) return false;
 
   if (!frame || !mainFrame) return true;
   const currentUrl = frameUrlOf(frame);
@@ -69,8 +67,7 @@ export const shouldBlockGuestFrameNavigation = ({ isMainFrame, frameOrigin, fram
   return true;
 };
 
-// Electron windows share this listener so opaque guest frames cannot leave the window's app policy.
-export const registerGuestFrameNavigationGuard = (webContents, isAppOrigin, onBlocked) => {
+export const registerPreviewFrameNavigationGuard = (webContents, isAppOrigin, onBlocked) => {
   webContents.on('will-frame-navigate', (details) => {
     let frameOrigin;
     try {
@@ -78,7 +75,7 @@ export const registerGuestFrameNavigationGuard = (webContents, isAppOrigin, onBl
     } catch {
       frameOrigin = undefined;
     }
-    if (!shouldBlockGuestFrameNavigation({
+    if (!shouldBlockPreviewFrameNavigation({
       isMainFrame: details.isMainFrame,
       frameOrigin,
       frame: details.frame,

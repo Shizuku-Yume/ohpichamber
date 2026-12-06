@@ -94,8 +94,8 @@ On plain local packaged launches, main navigates the splash to the app once the 
 profile; see `scripts/perf/DOCUMENTATION.md`.
 
 Quit, relaunch, and update installation await the in-process server's `stop()`
-before exiting Electron. This lets the backend release its terminals, supervised
-Bun Agent Service, and guest services. `server-shutdown.mjs` bounds the server
+before exiting Electron. This lets the backend release its terminals and supervised
+Bun Agent Service. `server-shutdown.mjs` bounds the server
 wait to 35 seconds, allowing the terminal runtime's 20-second grace plus the
 remaining backend cleanup. Closing to the tray does not stop the backend.
 
@@ -105,7 +105,7 @@ its timer is cleared when shutdown finishes.
 
 See [process ownership](./process-lifecycle.md) for child launch paths and shutdown ownership.
 
-Additional windows keep independent per-window runtime bootstrap; child pages (extension iframes, HTML/PDF previews, browser panel) never receive runtime credentials. The `ohpichamber-ui://` protocol rejects relative `/api`, `/auth`, and `/health` requests with JSON `503`. The shared `will-frame-navigate` guard (`window-navigation-guards.mjs`) restricts opaque guest/preview/PDF iframes to allowed app origins and grants (for Web/PWA initial-load caveats, see [Guest SDK notes](../sdk/DOCUMENTATION.md#host-hole)).
+Additional windows keep independent per-window runtime bootstrap; child pages (HTML/PDF previews, browser panel) never receive runtime credentials. The `ohpichamber-ui://` protocol rejects relative `/api`, `/auth`, and `/health` requests with JSON `503`. The shared `will-frame-navigate` guard (`window-navigation-guards.mjs`) restricts opaque preview/PDF iframes to allowed app origins and grants.
 
 The preload bridge exposes `window.__OHPICHAMBER_DESKTOP__`; remote pages may invoke only the commands whose spec carries `remoteSafe: true` in `ipc-commands-shell.mjs`/`ipc-commands-host.mjs` (the registry in `ipc-registry.mjs` derives the set; `remote-page-policy.mjs` enforces it), while `desktop_open_external_url` (`external-url-policy.mjs`) and native pickers stay local-page-only. See [DOCUMENTATION.md](./DOCUMENTATION.md#privilege-and-host-boundaries) for privilege and URL guard invariants.
 
@@ -187,7 +187,7 @@ stack. Menu labels and platform accelerators match the Electron roles.
 | `windows-app-discovery.mjs` | Windows "Open in": which apps are installed, their icons, and launch candidates. Every `where.exe` and PowerShell lookup is awaited, because a synchronous spawn per candidate froze the window for the whole scan |
 | `linux-app-discovery.mjs` | Linux "Open in": installed FreeDesktop entries, icon lookup, and terminal launch candidates (`xdg-terminal-exec` with `--dir=<path>`, `%f`/`%F` or working-directory options, falling back to the next candidate on immediate non-zero exit) |
 | `preload.mjs` | Safe bridge from the rendered UI to Electron IPC |
-| `window-navigation-guards.mjs` | Shared popup, navigation, and guest-frame guards for main and Mini Chat windows |
+| `window-navigation-guards.mjs` | Shared popup, navigation, and opaque-frame guards for main and Mini Chat windows |
 | `ssh-manager.mjs` | SSH host import, connection lifecycle, tunnel/port forwarding helpers |
 | `startup-ssh.mjs` | Opening the default SSH instance's tunnel during startup, bounded, with teardown so a failed attempt boots Local (`sshStartupFallbackHostId` in the boot outcome) |
 | `dev-dock-identity.mjs` | Unpackaged macOS runs only: the dev icon, the app icon behind construction tape, in the Dock and the issue or PR number from the checked-out branch on its badge, so copies from several worktrees can be told apart. On a numbered branch the number keeps the badge over the unread-chats count; without a number the count works as in the packaged app |
@@ -275,8 +275,6 @@ bun run lint:electron
 Both dev variants start the same in-process Node Host as a packaged build, and that Host supervises the Bun Agent Service. A packaged build runs the service from `resources/agent-runtime` through `agent-runtime.mjs`; a dev launch uses the workspace build.
 
 ## Packaging
-
-Built-in SDK extensions are built by the web build into `ohpichamber/build/server/built-in-extensions`. Electron Builder unpacks that directory from ASAR, and `main.mjs` supplies its physical path to the backend so both iframe assets and Node service entries resolve as ordinary files. Sources and the registry live in `packages/extensions`; user data remains in the instance data directory.
 
 From the repo root:
 

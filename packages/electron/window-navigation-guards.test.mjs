@@ -9,7 +9,7 @@ const createHarness = ({
   routeLinks = true,
   currentUrl = 'http://127.0.0.1:5173/',
   allowedOrigins = routeLinks ? MAIN_ALLOWED_ORIGINS : MINI_CHAT_ALLOWED_ORIGINS,
-  isGuestFrameAppOrigin = undefined,
+  isOpaqueFrameAppOrigin = undefined,
 } = {}) => {
   const listeners = new Map();
   let windowOpenHandler = null;
@@ -62,7 +62,7 @@ const createHarness = ({
     },
     log: { warn: (...args) => warnings.push(args.join(' ')) },
     routeLinks,
-    isGuestFrameAppOrigin,
+    isOpaqueFrameAppOrigin,
   });
 
   const triggerWillNavigate = (url) => {
@@ -121,7 +121,7 @@ for (const [label, routeLinks] of [['main window', true], ['mini chat window', f
     ]);
   });
 
-  test(`${label} stays on local app origins and blocks untrusted opaque guest frames`, () => {
+  test(`${label} stays on local app origins and blocks untrusted opaque frames`, () => {
     const harness = createHarness({ routeLinks });
 
     assert.equal(harness.triggerWillNavigate('http://127.0.0.1:3901/index.html'), false);
@@ -132,7 +132,7 @@ for (const [label, routeLinks] of [['main window', true], ['mini chat window', f
     assert.equal(
       harness.triggerWillFrameNavigate({
         isMainFrame: false,
-        frame: { origin: 'null', url: 'http://127.0.0.1:3901/api/guests/demo/index.html', parent: harness.mainFrame },
+        frame: { origin: 'null', url: 'http://127.0.0.1:3901/api/fs/preview/grant-a/tmp/index.html', parent: harness.mainFrame },
         initiator: null,
         url: 'https://evil.example.test/?leak=1',
       }),
@@ -143,7 +143,7 @@ for (const [label, routeLinks] of [['main window', true], ['mini chat window', f
         isMainFrame: false,
         frame: { origin: 'null', url: '', parent: harness.mainFrame },
         initiator: harness.mainFrame,
-        url: 'https://remote.example.test/api/guests/demo/index.html',
+        url: 'https://remote.example.test/api/fs/preview/grant-a/tmp/index.html',
       }),
       false,
     );
@@ -191,10 +191,10 @@ test('mini chat sends every http(s) popup and off-origin navigation to the brows
   ]);
 });
 
-test('mini chat keeps configured remote guest frame origins when provided', () => {
+test('mini chat keeps configured remote opaque frame origins when provided', () => {
   const harness = createHarness({
     routeLinks: false,
-    isGuestFrameAppOrigin: (raw) => {
+    isOpaqueFrameAppOrigin: (raw) => {
       try {
         return new URL(raw).origin === 'https://remote.example.test';
       } catch {
@@ -208,7 +208,7 @@ test('mini chat keeps configured remote guest frame origins when provided', () =
       isMainFrame: false,
       frame: { origin: 'null', url: '', parent: harness.mainFrame },
       initiator: harness.mainFrame,
-      url: 'https://remote.example.test/api/guests/demo/index.html',
+      url: 'https://remote.example.test/api/fs/preview/grant-a/tmp/index.html',
     }),
     false,
   );
@@ -217,7 +217,7 @@ test('mini chat keeps configured remote guest frame origins when provided', () =
       isMainFrame: false,
       frame: { origin: 'null', url: '', parent: harness.mainFrame },
       initiator: harness.mainFrame,
-      url: 'https://evil.example.test/api/guests/demo/index.html',
+      url: 'https://evil.example.test/api/fs/preview/grant-a/tmp/index.html',
     }),
     true,
   );

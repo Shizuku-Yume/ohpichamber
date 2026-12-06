@@ -14,7 +14,6 @@ const helpers = [
   `${web}/build/server/lib/git/credential-helper.js`,
   `${web}/build/server/lib/git/ssh-wrapper.js`,
   `${web}/build/server/lib/git/repository-credential-helper.js`,
-  `${web}/build/server/built-in-extensions/registry.json`,
 ];
 
 const completeApp = () => [
@@ -30,7 +29,6 @@ const completeApp = () => [
   `${web}/scripts/standalone-loader.mjs`,
   `${web}/scripts/agent-runtime-install.mjs`,
   `${web}/scripts/windows-agent-links.mjs`,
-  `${web}/resources/standalone-sdk/dist/index.js`,
   `${web}/resources/changelog/index.json`,
 ].map((filePath) => ({ path: filePath, unpacked: false }))
   .concat(helpers.map((filePath) => ({ path: filePath, unpacked: true })))

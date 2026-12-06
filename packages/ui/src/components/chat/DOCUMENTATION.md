@@ -134,13 +134,12 @@ capabilities use `RuntimeAPIs` and `runtimeFetch`.
   query so live updates do not move the selection, excludes the current session
   and subagents, and requires literal title matches when queries include spaces.
   File search sends the longest token and filters remaining tokens locally;
-  extension and filesystem searches settle independently without discarding each
+  command and filesystem searches settle independently without discarding each
   other's hits.
 - While a new query searches, settled rows keep popup geometry and selection;
   new results pick the best match before paint, additions to the same query keep
   the selected row, and closing/replacing cancels the walk.
-- File paths stay LTR across locales for marquee and fade geometry; extension
-  results append after file results.
+- File paths stay LTR across locales for marquee and fade geometry.
 - Autocomplete height clamps apply only to fixed-bottom popups (caret placement
   supplies its own bounds), accounting for visual-viewport panning and a minimum
   visible height during keyboard transitions.

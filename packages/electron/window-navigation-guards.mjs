@@ -1,5 +1,5 @@
 import { parseAutoOpenableExternalUrl } from './external-url-policy.mjs';
-import { registerGuestFrameNavigationGuard } from './guest-frame-navigation.mjs';
+import { registerPreviewFrameNavigationGuard } from './preview-frame-navigation.mjs';
 
 /**
  * @param {object} input
@@ -13,7 +13,7 @@ import { registerGuestFrameNavigationGuard } from './guest-frame-navigation.mjs'
  * @param {(target: string) => Promise<unknown>} input.openExternal
  * @param {{ warn: (...args: unknown[]) => void }} input.log
  * @param {boolean} [input.routeLinks]
- * @param {(raw: string) => boolean} [input.isGuestFrameAppOrigin]
+ * @param {(raw: string) => boolean} [input.isOpaqueFrameAppOrigin]
  */
 export const attachWindowNavigationGuards = ({
   webContents,
@@ -26,7 +26,7 @@ export const attachWindowNavigationGuards = ({
   openExternal,
   log,
   routeLinks = true,
-  isGuestFrameAppOrigin = undefined,
+  isOpaqueFrameAppOrigin = undefined,
 }) => {
   const isAllowedNavigationUrl = (raw, { includeHosts = true, includeCurrentOrigin = true } = {}) => {
     try {
@@ -87,7 +87,7 @@ export const attachWindowNavigationGuards = ({
     openInBrowser(url);
   });
 
-  registerGuestFrameNavigationGuard(webContents, isGuestFrameAppOrigin ?? isAllowedNavigationUrl, (host) => {
-    log.warn(`[guests] refused an extension frame navigating to ${host}`);
+  registerPreviewFrameNavigationGuard(webContents, isOpaqueFrameAppOrigin ?? isAllowedNavigationUrl, (host) => {
+    log.warn(`[electron] refused an opaque frame navigating to ${host}`);
   });
 };

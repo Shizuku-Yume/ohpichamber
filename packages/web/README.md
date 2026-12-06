@@ -27,7 +27,7 @@ Source server runs need built `@ohpichamber/agent-contract` and `@ohpichamber/ag
 
 ```bash
 # Repository root
-bun run build:web       # Build builtin extensions, server, and web assets
+bun run build:web       # Build server and web assets
 bun run dev             # HMR web UI + dev server
 bun run dev:web         # Watch and build web UI
 bun run dev:web:server  # Watch and restart server
@@ -97,7 +97,6 @@ ohpichamber connect-url --port 3000 --api-only --lan --server http://workstation
 |----------|-------------|
 | `OHPICHAMBER_HOST` | Bind hostname (default: `127.0.0.1`; `0.0.0.0` for LAN/remote on trusted networks) |
 | `OHPICHAMBER_VERBOSE_REQUEST_LOGS` | `true` to log every HTTP request (off by default) |
-| `OHPICHAMBER_GITLAB_CLIENT_ID` | OAuth app ID for GitLab device flow (overrides built-in `gitlab.com` app for self-managed instances; PAT and `glab` work without it) |
 | `OHPICHAMBER_SKIP_API_COMPRESSION` | `true` to disable gzip on `/api/*` |
 | `OHPICHAMBER_COMPRESS_API` | `true`/`false` to force or disable `/api/*` compression (disabled by default in Desktop) |
 | `OHPICHAMBER_FS_UPLOAD_MAX_BYTES` | Max file upload size in bytes (default: 100 MiB) |

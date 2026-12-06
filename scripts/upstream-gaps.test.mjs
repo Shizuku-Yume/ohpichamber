@@ -387,7 +387,7 @@ test('a constructor in the staged Electron runtime is not application wiring', (
     .replace(/^import \{ createAutoReviewRuntime \} .*\n/m, '')
     .replace(/const autoReview = createAutoReviewRuntime\(\{ enabled: true \}\);\n/, ''));
   for (const directory of ['agent-runtime', 'agent-runtime.staging']) {
-    fixture.fork(`packages/electron/resources/${directory}/packages/sdk/src/main.ts`, 'createAutoReviewRuntime({ enabled: true });\n');
+    fixture.fork(`packages/electron/resources/${directory}/staged/main.ts`, 'createAutoReviewRuntime({ enabled: true });\n');
   }
   const result = runGuardrail(fixture);
   assert.equal(result.status, 0, result.output);

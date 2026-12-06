@@ -1786,31 +1786,6 @@ const takePendingSessionDeepLinks = () => {
   return taken;
 };
 
-// `ohpichamber://extensions/install?url=…`: any web page can raise this link, so
-// only an https repository passes, and the app asks before it fetches anything.
-const extensionInstallUrl = (link) => {
-  if (link.value !== 'install') return null;
-  const value = readDeepLinkQueryParam(link.raw, 'url');
-  try {
-    const url = new URL(value ?? '');
-    return url.protocol === 'https:' ? url.href : null;
-  } catch {
-    return null;
-  }
-};
-
-const takePendingExtensionInstalls = () => {
-  const taken = [];
-  for (let index = pendingDeepLinks.length - 1; index >= 0; index -= 1) {
-    const link = pendingDeepLinks[index];
-    if (link.type !== 'extensions') continue;
-    pendingDeepLinks.splice(index, 1);
-    const url = extensionInstallUrl(link);
-    if (url) taken.unshift(url);
-  }
-  return taken;
-};
-
 const parseDeepLink = (raw) => {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -1979,16 +1954,6 @@ const dispatchDeepLink = (link) => {
     emitToPrimaryWindow('ohpichamber:open-session', sessionDeepLinkTarget(link));
     return;
   }
-  if (link.type === 'extensions') {
-    const url = extensionInstallUrl(link);
-    if (!url) {
-      log.warn('[electron] invalid extension install link');
-      return;
-    }
-    focusForegroundWindow();
-    emitToPrimaryWindow('ohpichamber:install-extension', { url });
-    return;
-  }
   if (link.type === 'host' && link.value) {
     void switchToHostById(link.value);
     return;
@@ -2004,7 +1969,7 @@ const flushPendingDeepLinks = ({ includeSessions }) => {
   const kept = [];
   while (pendingDeepLinks.length > 0) {
     const link = pendingDeepLinks.shift();
-    if ((link.type === 'session' || link.type === 'extensions') && !includeSessions) {
+    if (link.type === 'session' && !includeSessions) {
       kept.push(link);
       continue;
     }
@@ -2028,7 +1993,7 @@ const handleDeepLinks = (urls) => {
   for (const raw of urls) {
     const parsed = parseDeepLink(raw);
     if (!parsed) continue;
-    if (isMainWindowReadyForDeepLink() && ((parsed.type !== 'session' && parsed.type !== 'extensions') || mainWindowSessionLinkGate.isListening())) {
+    if (isMainWindowReadyForDeepLink() && (parsed.type !== 'session' || mainWindowSessionLinkGate.isListening())) {
       dispatchDeepLink(parsed);
     } else {
       pendingDeepLinks.push(parsed);
@@ -3187,7 +3152,7 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
     openExternal: (target) => shell.openExternal(target),
     log,
     routeLinks: false,
-    isGuestFrameAppOrigin: (raw) => {
+    isOpaqueFrameAppOrigin: (raw) => {
       try {
         const target = new URL(raw);
         if (target.protocol === 'devtools:' || target.protocol === `${UI_PROTOCOL}:`) return true;
@@ -4937,11 +4902,6 @@ const desktopCommandHandlers = {
     // Pairing links and relay host activations run in the main window only.
     if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
     return pendingHostActions.splice(0, pendingHostActions.length);
-  },
-  'desktop_take_pending_extension_installs': async (browserWindow) => {
-    // Install links open in the main window only.
-    if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
-    return takePendingExtensionInstalls();
   },
   'desktop_take_pending_session_links': async (browserWindow) => {
     // Session links open in the main window only.

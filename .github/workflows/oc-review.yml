@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 # Four independent jobs on GitHub-hosted Ubuntu runners. Tests and type-check
-# need only what `bun install` prepares (the SDK and the built-in extensions).
+# need only what `bun install` prepares.
 jobs:
   type-check:
     runs-on: ubuntu-24.04

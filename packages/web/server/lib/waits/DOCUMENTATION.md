@@ -8,7 +8,7 @@ Owns session waits for the two built-in Host sources: `timer` (`{ minutes }`) an
 
 The `script` source is off by default (`agentScriptWaitsEnabled`): `wait.start` refuses it with `403` and `wait.list` omits it while off. Existing script waits never execute while the setting is off, remaining paused and re-checked each minute until re-enabled.
 
-Wired in `server/runtime.ts` after `../pr-watch`, passed to `ohpichamber-control` (`waits`), and stopped in `server-frame/shutdown-runtime.ts`. The runtime takes no extension inputs: the Guest SDK extension wait sources it once proxied are gone with the guest runtime, and `wait.start` accepts only `timer` and `script`.
+Wired in `server/runtime.ts` after `../pr-watch`, passed to `ohpichamber-control` (`waits`), and stopped in `server-frame/shutdown-runtime.ts`. The runtime takes no extension inputs; `wait.start` accepts only `timer` and `script`.
 
 ## Invariants
 

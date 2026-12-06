@@ -33,7 +33,6 @@ const SUITES_ARG = '--suites';
 if (process.argv.includes(SUITES_ARG)) {
   const suites = [
     { name: 'scripts', command: process.execPath, args: [process.argv[1], 'scripts'] },
-    { name: 'sdk', command: bunExecutable, args: ['run', '--cwd', 'packages/sdk', 'test'] },
     { name: 'ui', command: bunExecutable, args: ['run', '--cwd', 'packages/ui', 'test'] },
     { name: 'agent-contract', command: bunExecutable, args: ['run', '--cwd', 'packages/agent-contract', 'test'] },
     { name: 'agent-service', command: bunExecutable, args: ['run', '--cwd', 'packages/agent-service', 'test'] },

@@ -20,12 +20,6 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "ohpichamber-sdk": [
-        "../sdk/src/index.ts"
-      ],
-      "ohpichamber-sdk/schemas": [
-        "../sdk/src/schemas.ts"
-      ],
       "@/*": [
         "./src/*"
       ],

@@ -6,9 +6,9 @@ import { commitSelectionKey, useCommitSelectionStore } from '@/stores/useCommitS
 import { useGitStore } from '@/stores/useGitStore';
 import { useUIStore } from '@/stores/useUIStore';
 
-export const COMMIT_SHA = /^[0-9a-f]{7,64}$/i;
+const COMMIT_SHA = /^[0-9a-f]{7,64}$/i;
 
-export const isCommitSha = (value: string): boolean => COMMIT_SHA.test(value);
+const isCommitSha = (value: string): boolean => COMMIT_SHA.test(value);
 
 export type OpenCommitErrorCode =
   | 'HOST_UNAVAILABLE'

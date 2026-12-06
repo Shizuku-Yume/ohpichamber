@@ -50,12 +50,10 @@ export const createSettingsFileState = ({
   const failures = new Set<SettingsFileSource>();
   const contents = new Map<SettingsFileSource, string>();
 
-  const validateValue = (key: string, value: SettingsDocument[string]) => {
+  const isValidValue = (key: string, value: SettingsDocument[string]) => {
     const sanitized = sanitizeSettingsUpdate({ [key]: value });
     const successor = LEGACY_SETTING_SUCCESSORS.get(key);
-    if (!Object.hasOwn(sanitized, key) && !(successor !== undefined && Object.hasOwn(sanitized, successor))) {
-      throw new Error('Invalid setting value');
-    }
+    return Object.hasOwn(sanitized, key) || (successor !== undefined && Object.hasOwn(sanitized, successor));
   };
   const parse = (source: SettingsFileSource, text: string) => {
     const document: unknown = JSON.parse(text);
@@ -67,15 +65,18 @@ export const createSettingsFileState = ({
       if (!parsed.ok) throw new Error('Invalid preferences document');
       for (const [key, entry] of Object.entries(parsed.fields)) {
         if (!isNotifiableSettingsKey(key)) continue;
-        if ('value' in entry) validateValue(key, entry.value);
-        for (const own of Object.values(entry.surfaces ?? {})) {
-          validateValue(key, own.value);
+        if ('value' in entry && !isValidValue(key, entry.value)) delete entry.value;
+        if (entry.surfaces) {
+          for (const [surface, own] of Object.entries(entry.surfaces)) {
+            if (!isValidValue(key, own.value)) Reflect.deleteProperty(entry.surfaces, surface);
+          }
         }
+        if (!('value' in entry) && Object.keys(entry.surfaces ?? {}).length === 0) delete parsed.fields[key];
       }
       return parsed.fields;
     }
     for (const [key, value] of Object.entries(document)) {
-      if (isNotifiableSettingsKey(key)) validateValue(key, value);
+      if (isNotifiableSettingsKey(key) && !isValidValue(key, value)) delete document[key];
     }
     return document;
   };

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { OHPICHAMBER_ACTION_VERB_KEYS } from '@/components/chat/message/parts/ohPiChamberToolEnvelope';
 import { ohpichamberToolOutputI18n } from './ohpichamber-tool-output.i18n';
 
-const locales = ['en', 'de', 'fr', 'nl', 'es', 'ja', 'pt-BR', 'uk', 'ko', 'pl', 'zh-CN', 'zh-TW', 'tr', 'ar', 'he'] as const;
+const locales = ['en', 'zh-CN'] as const;
 
 describe('OhPiChamber tool output translations', () => {
   test('every locale has every key, filled', () => {

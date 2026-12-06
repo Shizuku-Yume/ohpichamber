@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { sessionCostI18n } from './session-cost.i18n';
 
-const locales = ['en', 'de', 'fr', 'nl', 'es', 'ja', 'pt-BR', 'uk', 'ko', 'pl', 'zh-CN', 'zh-TW', 'tr', 'ar', 'he'] as const;
+const locales = ['en', 'zh-CN'] as const;
 
 describe('session cost translations', () => {
   test('every locale translates every key without OpenCode references', () => {

@@ -61,8 +61,7 @@ width.
   back to the store's default limit when a model exposes none. Display
   percentages stay unrounded; color thresholds use `Math.round(percent)`.
 - Row values keep their width while labels truncate. Authored names/titles use
-  `dir="auto"`, branches/paths use LTR, and numeric values keep their own
-  direction in RTL.
+  `dir="auto"` and branches/paths use LTR.
 - Row actions sit above a stretched row button (`WorkStatusRow`) so controls
   never nest buttons and disabled controls keep tooltips reachable. Dense rows
   avoid hover fills and open tooltips to the left (`side="left"`).

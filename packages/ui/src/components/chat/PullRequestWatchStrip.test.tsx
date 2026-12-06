@@ -29,7 +29,6 @@ Object.assign(globalThis, {
 
 const i18n: I18nContextValue = {
   locale: 'en',
-  direction: 'ltr',
   locales: ['en'],
   setLocale: () => undefined,
   label: (locale) => locale,

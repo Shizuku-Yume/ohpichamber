@@ -6,8 +6,6 @@ import { ompSettingsI18n } from './messages/omp-settings.i18n';
 import { usageStatsI18n } from './messages/usage-stats.i18n';
 import { dict as zhCnDict } from './messages/zh-CN';
 import { settingsDict as zhCnSettingsDict } from './messages/zh-CN.settings';
-import { dict as zhTwDict } from './messages/zh-TW';
-import { settingsDict as zhTwSettingsDict } from './messages/zh-TW.settings';
 
 /**
  * Narrow explicit allowlist of keys whose zh-CN strings legitimately refer to
@@ -133,22 +131,12 @@ describe('Chinese copy writes LLM tokens as "Token"', () => {
     expect(violations).toEqual([]);
   });
 
-  test('zh-TW dictionary contains no 词元, 詞元, 符元 or token-sense 令牌/權杖', () => {
-    const violations = findViolations(zhTwDict, { checkZhTwTokens: true });
-    expect(violations).toEqual([]);
-  });
-
   test('zh-CN.settings dictionary contains no 词元 or token-sense 令牌', () => {
     const violations = findViolations(zhCnSettingsDict);
     expect(violations).toEqual([]);
   });
 
-  test('zh-TW.settings dictionary contains no 词元, 詞元, 符元 or token-sense 令牌/權杖', () => {
-    const violations = findViolations(zhTwSettingsDict, { checkZhTwTokens: true });
-    expect(violations).toEqual([]);
-  });
-
-  test('per-area i18n modules carry no 词元/詞元/符元 or token-sense 令牌/權杖 in zh-CN and zh-TW', () => {
+  test('per-area i18n modules carry no 词元/詞元/符元 or token-sense 令牌/權杖 in zh-CN', () => {
     const violations: string[] = [];
 
     const modules = [
@@ -160,16 +148,10 @@ describe('Chinese copy writes LLM tokens as "Token"', () => {
 
     for (const { name, module } of modules) {
       const zhCn = module['zh-CN'] as Record<string, unknown> | undefined;
-      const zhTw = module['zh-TW'] as Record<string, unknown> | undefined;
 
       if (zhCn) {
         for (const violation of findViolations(zhCn)) {
           violations.push(`${name}[zh-CN] ${violation}`);
-        }
-      }
-      if (zhTw) {
-        for (const violation of findViolations(zhTw, { checkZhTwTokens: true })) {
-          violations.push(`${name}[zh-TW] ${violation}`);
         }
       }
     }

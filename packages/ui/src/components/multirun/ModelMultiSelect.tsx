@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useModelLists } from '@/hooks/useModelLists';
-import { isRightToLeft, useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { ModelPickerList, type ModelPickerEntry, type ModelPickerProvider } from '@/components/model-picker/ModelPickerList';
 import { listModelVariantIds } from '@/lib/modelVariants';
 import type { MultiRunModelSelection } from '@/types/multirun';
@@ -129,8 +129,7 @@ export const ModelMultiSelect: React.FC<ModelMultiSelectProps> = ({
     if (portal) {
       const viewportHeight = window.visualViewport?.height ?? document.documentElement.clientHeight ?? window.innerHeight;
       const popupWidth = Math.min(420, window.innerWidth - 32);
-      const anchorLeft = isRightToLeft(triggerRef.current) ? triggerRect.right - popupWidth : triggerRect.left;
-      const left = Math.max(16, Math.min(anchorLeft, window.innerWidth - popupWidth - 16));
+      const left = Math.max(16, Math.min(triggerRect.left, window.innerWidth - popupWidth - 16));
       const opensUp = dropdownSide === 'top';
       const space = opensUp ? triggerRect.top - 16 : viewportHeight - triggerRect.bottom - 16;
       setAvailableHeight(Math.max(160, Math.min(320, space - 112)));

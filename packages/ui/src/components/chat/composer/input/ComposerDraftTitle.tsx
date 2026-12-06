@@ -1,6 +1,5 @@
 import React from 'react';
 import { DraftProjectName } from '@/components/chat/DraftProjectName';
-import { hasRightToLeftText, isolateInsertedText } from '@/lib/i18n/textDirection';
 
 const PROJECT_PLACEHOLDER = '{project}';
 
@@ -13,7 +12,7 @@ export const renderDraftTitle = (template: string, projectLabel: string | null):
         <>
             {template.slice(0, projectIndex)}
             <DraftProjectName
-                label={isolateInsertedText(projectLabel, hasRightToLeftText(template))}
+                label={projectLabel}
                 trailingText={template.slice(projectIndex + PROJECT_PLACEHOLDER.length)}
             />
         </>

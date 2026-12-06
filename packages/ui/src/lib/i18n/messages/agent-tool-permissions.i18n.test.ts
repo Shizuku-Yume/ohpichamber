@@ -2,26 +2,10 @@ import { describe, expect, test } from 'bun:test';
 
 import { agentToolPermissionsI18n } from './agent-tool-permissions.i18n';
 
-const ALL_LOCALES = [
-  'en',
-  'de',
-  'es',
-  'fr',
-  'ja',
-  'ko',
-  'nl',
-  'pl',
-  'pt-BR',
-  'tr',
-  'uk',
-  'zh-CN',
-  'zh-TW',
-  'ar',
-  'he',
-] as const;
+const ALL_LOCALES = ['en', 'zh-CN'] as const;
 
 describe('agentToolPermissionsI18n', () => {
-  test('all 15 locales exist with exact 95-key parity against en', () => {
+  test('both locales exist with exact 95-key parity against en', () => {
     expect(Object.keys(agentToolPermissionsI18n).sort()).toEqual([...ALL_LOCALES].sort());
     const enKeys = Object.keys(agentToolPermissionsI18n.en).sort();
     expect(enKeys).toHaveLength(95);

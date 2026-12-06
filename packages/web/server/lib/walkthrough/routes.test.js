@@ -365,22 +365,22 @@ describe('walkthrough routes', () => {
   // that contains the language instruction.
   it('carries the requested language into the service', async () => {
     await fetch(
-      `${base}/api/walkthrough?directory=/repo&language=uk&source=${encodeURIComponent(JSON.stringify(SOURCE))}`,
+      `${base}/api/walkthrough?directory=/repo&language=zh-CN&source=${encodeURIComponent(JSON.stringify(SOURCE))}`,
     );
-    expect(lastArgs.language).toBe('uk');
+    expect(lastArgs.language).toBe('zh-CN');
 
     const seen = generateCalls;
     const pending = fetch(`${base}/api/walkthrough/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ directory: '/repo', source: SOURCE, language: 'ja' }),
+      body: JSON.stringify({ directory: '/repo', source: SOURCE, language: 'zh-CN' }),
     });
     await vi.waitFor(() => expect(generationRequestCount).toBe(1));
     await untilGenerateCalled(seen);
     releaseJob();
     await pending;
 
-    expect(lastArgs.language).toBe('ja');
+    expect(lastArgs.language).toBe('zh-CN');
   });
 
   it('cancels through its own endpoint rather than a dropped connection', async () => {

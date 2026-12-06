@@ -61,7 +61,6 @@ type RowView = {
     snippet: string;
     quote: string;
     quoteContent?: React.ReactNode;
-    quoteDir?: 'ltr' | 'rtl' | 'auto';
     mono: boolean;
     comment: string;
     editable: boolean;
@@ -340,7 +339,7 @@ const DraftRow: React.FC<{
             </div>
             {view.quote.trim() ? (
                 <div
-                    dir={view.quoteDir ?? 'auto'}
+                    dir="auto"
                     className={cn(
                         'mx-1.5 mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-muted-foreground',
                         QUOTE_BAR_CLASS,
@@ -449,7 +448,6 @@ function ComposerContextRowsView({ draftTarget, isMobile, onOpenAttachment, surf
                     snippet: firstLine(quote),
                     quote,
                     quoteContent: <ChatQuoteBody excerpt={excerpt} />,
-                    quoteDir: excerpt.dir ?? 'auto',
                     mono: false,
                     comment: draft.text,
                     editable: true,

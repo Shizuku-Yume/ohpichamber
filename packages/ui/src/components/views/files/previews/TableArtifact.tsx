@@ -22,7 +22,7 @@ import { ColumnResizeHandle } from '@/components/ui/ColumnResizeHandle';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { loadColumnWidths, saveColumnWidths, type ColumnWidths } from '@/lib/columnWidthMemory';
-import { isRightToLeft, useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { openExternalUrl } from '@/lib/url';
 import { cn } from '@/lib/utils';
 import { ArtifactMetaBar } from './ArtifactMetaBar';
@@ -327,7 +327,7 @@ export const TableGrid: React.FC<{
   };
 
   const windowed = columnCount >= COLUMN_WINDOW_MIN;
-  const [units, setUnits] = React.useState({ ch: 8, rem: 16, rtl: false });
+  const [units, setUnits] = React.useState({ ch: 8, rem: 16 });
   React.useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!windowed || !grid) return;
@@ -338,7 +338,7 @@ export const TableGrid: React.FC<{
     const ch = probe.getBoundingClientRect().width / 100;
     probe.remove();
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    setUnits((current) => ({ ch: ch || current.ch, rem: rem || current.rem, rtl: isRightToLeft(grid) }));
+    setUnits((current) => ({ ch: ch || current.ch, rem: rem || current.rem }));
   }, [windowed]);
   const columnPixels = (column: number) => shownWidths[column] ?? columnChars[column] * units.ch + units.rem + 1;
   const columnVirtualizer = useVirtualizer({
@@ -348,7 +348,6 @@ export const TableGrid: React.FC<{
     estimateSize: columnPixels,
     overscan: COLUMN_OVERSCAN,
     paddingStart: rowLabels ? gutterChars * units.ch + units.rem + 1 : 0,
-    isRtl: units.rtl,
   });
   React.useEffect(() => {
     if (windowed) columnVirtualizer.measure();
@@ -556,7 +555,6 @@ export const TableGrid: React.FC<{
       }
       return;
     }
-    const forward = isRightToLeft(event.currentTarget) ? -1 : 1;
     if (command && event.key.toLowerCase() === 'c') {
       event.preventDefault();
       void copyTextToClipboard(active.row < 0 ? header[active.column] ?? '' : toTsv(rangeRows));
@@ -564,7 +562,7 @@ export const TableGrid: React.FC<{
     }
     if (command || event.altKey) return;
     const steps = new Map<string, [number, number]>([
-      ['ArrowUp', [-1, 0]], ['ArrowDown', [1, 0]], ['ArrowLeft', [0, -forward]], ['ArrowRight', [0, forward]], ['Tab', [0, event.shiftKey ? -1 : 1]],
+      ['ArrowUp', [-1, 0]], ['ArrowDown', [1, 0]], ['ArrowLeft', [0, -1]], ['ArrowRight', [0, 1]], ['Tab', [0, event.shiftKey ? -1 : 1]],
     ]);
     const step = steps.get(event.key);
     if (step && event.shiftKey && event.key !== 'Tab' && active.row >= 0) {

@@ -1,5 +1,4 @@
 import React from 'react';
-import { isRightToLeft } from '@/lib/i18n';
 
 export function useChatTableOverflow(
   wrapper: React.RefObject<HTMLDivElement | null>,
@@ -14,8 +13,7 @@ export function useChatTableOverflow(
 
     const updateOverflow = () => {
       const maxScroll = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-      const distanceFromStart = isRightToLeft(scroller) ? Math.abs(scroller.scrollLeft) : scroller.scrollLeft;
-      const clampedDistance = Math.max(0, Math.min(maxScroll, distanceFromStart));
+      const clampedDistance = Math.max(0, Math.min(maxScroll, scroller.scrollLeft));
       if (clampedDistance > 1) tableWrapper.dataset.tableOverflowStart = 'true';
       else delete tableWrapper.dataset.tableOverflowStart;
       if (maxScroll - clampedDistance > 1) tableWrapper.dataset.tableOverflowEnd = 'true';

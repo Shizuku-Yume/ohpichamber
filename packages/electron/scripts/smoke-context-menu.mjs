@@ -106,7 +106,7 @@ const run = async () => {
 
     for (const [selector, locale, title, url] of [
       ['#first', 'en', 'Read this', 'https://example.com/a%20b?q=one&x=two#section'],
-      ['#second', 'de', 'Another link', 'https://example.org/%E2%9C%93#two'],
+      ['#second', 'zh-CN', 'Another link', 'https://example.org/%E2%9C%93#two'],
     ]) {
       apply(locale);
       /** @type {string | undefined} */

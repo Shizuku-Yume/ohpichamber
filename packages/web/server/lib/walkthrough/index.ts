@@ -488,7 +488,7 @@ async function runGeneration(
       && previousEntry.cacheKey !== cacheKey
       && (isJsonObject(previousEntry.model) ? previousEntry.model.providerID : undefined) === model.providerID
       && (isJsonObject(previousEntry.model) ? previousEntry.model.modelID : undefined) === model.modelID
-      && normalizeLanguage(previousEntry.language) === language
+      && previousEntry.language === language
     ) {
       previousWalkthrough = previousEntry.walkthrough;
     }

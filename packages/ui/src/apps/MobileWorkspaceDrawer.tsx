@@ -62,7 +62,7 @@ export const MobileWorkspaceDrawer: React.FC<{
   variant?: 'drawer' | 'panel';
   reconnectBanner?: React.ReactNode;
 }> = ({ open, closing, onClose, registerBackHandler, tab, onTabChange, registerPreviewBackHandler, pendingChangesDiff, pendingChangesCommit, onOpenPlan, onOpenReceivedPage, variant = 'drawer', reconnectBanner }) => {
-  const { t, direction } = useI18n();
+  const { t } = useI18n();
   const knowledgeProject = useProjectContextOwner(useSessionUIStore((state) => state.currentSessionDirectory));
   useFieldPanelOpen(knowledgeProject ? knowledgePanelKey(knowledgeProject.path) : null, open);
   const rootRef = React.useRef<HTMLElement | null>(null);
@@ -93,7 +93,7 @@ export const MobileWorkspaceDrawer: React.FC<{
   const closeFromEdge = () => onCloseRef.current();
   useEdgeSwipe(drawerRef, {
     enabled: variant === 'drawer' && open,
-    ...(direction === 'rtl' ? { onRightEdgeSwipe: closeFromEdge } : { onLeftEdgeSwipe: closeFromEdge }),
+    onLeftEdgeSwipe: closeFromEdge,
   });
 
   const [visitedTabs, setVisitedTabs] = React.useState<ReadonlySet<MobileWorkspaceTab>>(() => new Set());
@@ -387,7 +387,7 @@ export const MobileWorkspaceDrawer: React.FC<{
       className={cn('oc-keyboard-inset-surface oc-bottom-safe-surface oc-side-safe-area fixed inset-0 z-50 flex flex-col bg-background text-foreground', terminalWorkspaceClass)}
       style={{
         paddingTop: 'var(--oc-safe-area-top, 0px)',
-        transform: entered ? 'none' : direction === 'rtl' ? 'translateX(-100%)' : 'translateX(100%)',
+        transform: entered ? 'none' : 'translateX(100%)',
         transition: `transform ${ENTER_DURATION_MS}ms ${DRAWER_EASING}`,
         visibility: visible ? 'visible' : 'hidden',
         pointerEvents: open ? 'auto' : 'none',

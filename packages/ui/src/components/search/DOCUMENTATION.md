@@ -40,7 +40,7 @@ In a flat list the project is what the eye scans for, so its icon opens the titl
 
 ### Why direction sits on the inner text span
 
-The icon stays at the inline start in right-to-left layouts while a branch or path keeps left-to-right text direction.
+Direction sits on the inner text span so a branch or path keeps left-to-right text direction inside an auto-directed row.
 
 ### Why one builder serves the sidebar and Archive
 

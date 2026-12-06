@@ -8,16 +8,16 @@ import test from 'node:test';
 // as they run on the phone. Provider reading and the plugin bridge need a device run.
 
 const run = async (body) => {
-  const scratch = await mkdtemp(new URL('../.share-inbox-test-', import.meta.url));
-  try {
-    const sources = await Promise.all(['ShareInbox.swift', 'ShareStrings.swift'].map((file) => (
-      readFile(new URL(`../ios/App/OhPiChamberShare/${file}`, import.meta.url), 'utf8')
-    )));
-    const child = spawn('/usr/bin/swift', ['-module-cache-path', scratch, '-'], { stdio: ['pipe', 'pipe', 'pipe'] });
-    let errors = '';
-    child.stderr.on('data', (data) => { errors += data; });
-    const finished = once(child, 'close');
-    child.stdin.end(`${sources.join('\n')}
+    const scratch = await mkdtemp(new URL('../.share-inbox-test-', import.meta.url));
+    try {
+        const sources = await Promise.all(['ShareInbox.swift', 'ShareStrings.swift'].map((file) => (
+            readFile(new URL(`../ios/App/OhPiChamberShare/${file}`, import.meta.url), 'utf8')
+        )));
+        const child = spawn('/usr/bin/swift', ['-module-cache-path', scratch, '-'], { stdio: ['pipe', 'pipe', 'pipe'] });
+        let errors = '';
+        child.stderr.on('data', (data) => { errors += data; });
+        const finished = once(child, 'close');
+        child.stdin.end(`${sources.join('\n')}
 import Foundation
 let root = URL(fileURLWithPath: "${scratch}").appendingPathComponent("inbox")
 let inbox = ShareInbox(root: root)
@@ -27,11 +27,11 @@ func check(_ condition: Bool, _ message: String, line: Int = #line) {
 ${body}
 exit(0)
 `);
-    const [code] = await finished;
-    assert.equal(code, 0, errors);
-  } finally {
-    await rm(scratch, { recursive: true, force: true });
-  }
+        const [code] = await finished;
+        assert.equal(code, 0, errors);
+    } finally {
+        await rm(scratch, { recursive: true, force: true });
+    }
 };
 
 const darwin = { skip: process.platform !== 'darwin', timeout: 180_000 };
@@ -126,13 +126,13 @@ check(inbox.pendingIds() == [kept.id], "a committed share is never swept")
 `));
 
 test('the extension speaks the phone language, falling back to English', darwin, () => run(`
-let languages = ["en", "ar", "de", "es", "fr", "he", "ja", "ko", "nl", "pl", "pt-BR", "tr", "uk", "zh-Hans", "zh-Hant"]
-check(Set(ShareStrings.table.keys) == Set(languages), "one entry per app language")
-check(ShareStrings.forPreferredLanguages(["uk-UA"]).openDraft == ShareStrings.table["uk"]!.openDraft, "Ukrainian")
-check(ShareStrings.forPreferredLanguages(["zh-Hant-TW"]).openDraft == ShareStrings.table["zh-Hant"]!.openDraft, "Traditional Chinese")
+check(Set(ShareStrings.table.keys) == Set(["en", "zh-Hans"]), "one entry per app language")
+check(ShareStrings.forPreferredLanguages(["zh-Hant-TW"]).openDraft == ShareStrings.table["zh-Hans"]!.openDraft, "Traditional Chinese reads Simplified")
 check(ShareStrings.forPreferredLanguages(["zh-Hans-CN"]).openDraft == ShareStrings.table["zh-Hans"]!.openDraft, "Simplified Chinese")
-check(ShareStrings.forPreferredLanguages(["pt-BR"]).openDraft == ShareStrings.table["pt-BR"]!.openDraft, "Brazilian Portuguese")
+check(ShareStrings.forPreferredLanguages(["zh-HK"]).openDraft == ShareStrings.table["zh-Hans"]!.openDraft, "Hong Kong Chinese reads Simplified")
+check(ShareStrings.forPreferredLanguages(["en-GB"]).openDraft == ShareStrings.table["en"]!.openDraft, "English")
 check(ShareStrings.forPreferredLanguages(["sv-SE"]).openDraft == ShareStrings.table["en"]!.openDraft, "English otherwise")
+check(ShareStrings.forPreferredLanguages(["de-DE", "zh-Hant-TW"]).openDraft == ShareStrings.table["zh-Hans"]!.openDraft, "a later Chinese preference still wins")
 for (language, strings) in ShareStrings.table {
     for line in [strings.openDraft, strings.nothingTaken, strings.savedTitle, strings.savedMessage, strings.failedTitle, strings.failedMessage, strings.ok] {
         check(!line.isEmpty && line.count <= 80, "\\(language) has a short line for every message")

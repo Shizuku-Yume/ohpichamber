@@ -476,11 +476,11 @@ test('PluginsPage hides Capabilities when only ssh, builtin-defaults, or non-plu
 });
 
 test('capability kind tabs use localized labels instead of the worker English labels', async () => {
-  useI18nStore.getState().setLocale('fr');
+  useI18nStore.getState().setLocale('zh-CN');
   for (let attempt = 0; attempt < 50 && useI18nStore.getState().loadingLocale !== null; attempt += 1) await settle();
   await showCatalog({ ...emptyCatalog, extensions: kindInventory([extensionItem({ name: 'my-ext' })]) });
 
-  expect(buttonWith('Modules d’extension')).toBeDefined();
+  expect(buttonWith('扩展模块')).toBeDefined();
   expect(container.textContent).not.toContain('Extension modules');
 });
 

@@ -28,7 +28,6 @@ const ContextCard: React.FC<{
     title?: string;
     body: string;
     bodyContent?: React.ReactNode;
-    bodyDir?: 'ltr' | 'rtl' | 'auto';
     text: string;
     mono?: boolean;
     captionless?: boolean;
@@ -37,7 +36,7 @@ const ContextCard: React.FC<{
     reveal?: { label: string; onReveal: () => void };
     openSource?: { label: string; onOpen: () => void };
     attachmentFilenames: readonly string[];
-}> = ({ icon, summary, title, body, bodyContent, bodyDir, text, mono, captionless, collapsed, onExpand, reveal, openSource, attachmentFilenames }) => {
+}> = ({ icon, summary, title, body, bodyContent, text, mono, captionless, collapsed, onExpand, reveal, openSource, attachmentFilenames }) => {
     const [expanded, setExpanded] = React.useState(false);
     const hasBody = body.trim().length > 0;
     const hasText = text.trim().length > 0;
@@ -127,7 +126,7 @@ const ContextCard: React.FC<{
                 {showCaption ? caption : <span className="sr-only">{summary}</span>}
                 {hasBody ? (
                     <div
-                        dir={bodyDir}
+                        dir="auto"
                         className={cn(
                             'whitespace-pre-wrap break-words',
                             !reveal && 'text-muted-foreground',
@@ -256,7 +255,6 @@ const UserContextPart: React.FC<{
                     summary={t('chat.message.context.chatQuote')}
                     body={quoteDisplayText(payload.quote)}
                     bodyContent={<ChatQuoteBody excerpt={excerpt} />}
-                    bodyDir={excerpt.dir ?? 'auto'}
                     text={payload.text}
                     captionless
                     reveal={quoteHighlights && sourceMessageId

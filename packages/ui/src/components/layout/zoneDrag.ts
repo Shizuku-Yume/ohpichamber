@@ -3,7 +3,6 @@ import type { ContextPanelMode } from '@/lib/surfaces/modes';
 import { computeCenterDropTargets, computeZoneDropFrames, computeZoneDropTargets, hitTestZoneDropTargets, type ZoneDropTargets, type ZonePoint, type ZoneRect } from '@/lib/workspace/zoneDropTargets';
 import { shownContextModes, type ContextZone } from '@/lib/workspace/zones';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
-import { isRightToLeft } from '@/lib/i18n';
 
 type ActiveZoneDrag = {
   mode: ContextPanelMode;
@@ -36,10 +35,9 @@ export const beginZoneDrag = (drag: Omit<ActiveZoneDrag, 'targets' | 'frames'>):
   const chatColumn = rectOf(document.querySelector('[data-workspace-chat]'));
   if (!rowElement || !row || !chatColumn) return false;
   const bottomZone = document.querySelector('[data-context-zone="bottom"][data-context-panel-open="true"]');
-  const measured = document.querySelector('[data-workspace-center]')
+  const targets = document.querySelector('[data-workspace-center]')
     ? computeCenterDropTargets(row, chatColumn)
     : computeZoneDropTargets(row, chatColumn, rectOf(bottomZone));
-  const targets = isRightToLeft(rowElement) ? { ...measured, left: measured.right, right: measured.left } : measured;
   const frames = computeZoneDropFrames(targets, {
     left: openZoneCard('left'),
     right: openZoneCard('right'),

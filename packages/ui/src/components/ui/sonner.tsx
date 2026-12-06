@@ -3,20 +3,9 @@
 import * as React from "react"
 import { Toaster as Sonner } from "sonner"
 import type { ToasterProps } from "sonner"
-import { formatMessage, getLocaleDirection, useI18nStore } from "@/lib/i18n"
+import { formatMessage, useI18nStore } from "@/lib/i18n"
 import { buttonVariants } from "@/components/ui/button-variants"
 import { Spinner } from "@/components/ui/spinner"
-
-type ToastPosition = NonNullable<ToasterProps["position"]>
-
-const MIRRORED_POSITION = {
-  "top-left": "top-right",
-  "top-right": "top-left",
-  "bottom-left": "bottom-right",
-  "bottom-right": "bottom-left",
-  "top-center": "top-center",
-  "bottom-center": "bottom-center",
-} as const satisfies Record<ToastPosition, ToastPosition>
 
 const SHADOW_DARK =
   "inset 0 1px 0 0 rgba(255,255,255,0.12), inset 0 0 0 1px rgba(255,255,255,0.08), 0 0 0 1px rgba(0,0,0,0.36), 0 1px 1px -0.5px rgba(0,0,0,0.22), 0 3px 3px -1.5px rgba(0,0,0,0.20), 0 6px 6px -3px rgba(0,0,0,0.16)"
@@ -114,7 +103,6 @@ const BANNER_CLASS_NAMES = {
 }
 
 const Toaster = ({ position = "bottom-right", layout = "corner", ...props }: ToasterProps & { layout?: ToastLayout }) => {
-  const direction = getLocaleDirection(useI18nStore((state) => state.locale))
   const closeLabel = formatMessage(useI18nStore((state) => state.dictionary), "dialog.common.actions.close")
   const isDark = useIsDarkTheme()
   const shadow = isDark ? SHADOW_DARK : SHADOW_LIGHT
@@ -126,8 +114,7 @@ const Toaster = ({ position = "bottom-right", layout = "corner", ...props }: Toa
     <Sonner
       ref={setContainer}
       theme={isDark ? "dark" : "light"}
-      dir={direction}
-      position={direction === "rtl" ? MIRRORED_POSITION[position] : position}
+      position={position}
       className="toaster group font-sans"
       closeButton
       icons={{ loading: <Spinner className="size-5" />, close: <ToastCloseMark large={layout === "banner"} /> }}

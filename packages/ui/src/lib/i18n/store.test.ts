@@ -28,10 +28,10 @@ describe('i18n store', () => {
 
   test('loads translated attachment actions and errors', async () => {
     try {
-      useI18nStore.getState().setLocale('fr');
-      await waitForLocaleLoadToSettle('fr');
-      expect(useI18nStore.getState().dictionary['chat.fileAttachment.actions.attach']).toBe('Joindre des fichiers');
-      expect(useI18nStore.getState().dictionary['chat.fileAttachment.toast.attachFailed']).toBe('Impossible de joindre le fichier. Réessayez.');
+      useI18nStore.getState().setLocale('zh-CN');
+      await waitForLocaleLoadToSettle('zh-CN');
+      expect(useI18nStore.getState().dictionary['chat.fileAttachment.actions.attach']).toBe('附加文件');
+      expect(useI18nStore.getState().dictionary['chat.fileAttachment.toast.attachFailed']).toBe('无法附加文件。请重试。');
     } finally {
       resetStore();
     }
@@ -39,28 +39,28 @@ describe('i18n store', () => {
 
   test('retries loading the active locale when it is not cached', async () => {
     useI18nStore.setState({
-      locale: 'es',
+      locale: 'zh-CN',
       dictionary: defaultDictionary,
       loadingLocale: null,
     });
 
     try {
-      useI18nStore.getState().setLocale('es');
+      useI18nStore.getState().setLocale('zh-CN');
 
-      expect(useI18nStore.getState().loadingLocale).toBe('es');
-      await waitForLocaleLoadToSettle('es');
+      expect(useI18nStore.getState().loadingLocale).toBe('zh-CN');
+      await waitForLocaleLoadToSettle('zh-CN');
     } finally {
       resetStore();
     }
   });
 
-  test('loads the french dictionary', async () => {
+  test('loads the simplified chinese dictionary', async () => {
     try {
-      useI18nStore.getState().setLocale('fr');
+      useI18nStore.getState().setLocale('zh-CN');
 
-      expect(useI18nStore.getState().loadingLocale).toBe('fr');
-      await waitForLocaleLoadToSettle('fr');
-      expect(useI18nStore.getState().dictionary['common.language.french']).toBe('Français');
+      expect(useI18nStore.getState().loadingLocale).toBe('zh-CN');
+      await waitForLocaleLoadToSettle('zh-CN');
+      expect(useI18nStore.getState().dictionary['common.language.simplifiedChinese']).toBe('简体中文');
     } finally {
       resetStore();
     }

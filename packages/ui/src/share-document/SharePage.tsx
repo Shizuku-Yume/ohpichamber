@@ -1,5 +1,4 @@
 import React from 'react';
-import { DirectionProvider } from '@base-ui/react/direction-provider';
 
 import { UiBlock, type UiBlockHost } from '@/components/chat/uiBlocks/UiBlock';
 import { pageAnswerSummary, uiBlockAnswerData, type UiBlockAnswer } from '@/components/chat/uiBlocks/answer';
@@ -7,7 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
 import { formatTemplate } from '@/lib/i18n/format';
 import { I18nContext, type I18nContextValue } from '@/lib/i18n/react-context';
-import { getLocaleDirection, LOCALE_LABEL_KEYS, LOCALES, type Locale } from '@/lib/i18n/runtime';
+import { LOCALE_LABEL_KEYS, LOCALES, type Locale } from '@/lib/i18n/runtime';
 import { DEFAULT_DARK_THEME_ID, DEFAULT_LIGHT_THEME_ID } from '@/lib/theme/themes';
 import type { JsonValue } from '@ohpichamber/agent-contract';
 import type { Theme } from '@/types/theme';
@@ -16,7 +15,6 @@ import { setShareIntlLocale } from './shims/i18n';
 import { darkScheme, darkTheme, lightTheme } from './themes';
 
 
-const intlTag = (locale: Locale): string => (locale === 'ar' ? 'ar-u-nu-latn' : locale);
 
 const noop = () => undefined;
 const noopAsync = async () => undefined;
@@ -41,19 +39,18 @@ export function SharePage({ source, takesAnswer, initialLocale, subscribeLocale,
 }) {
   const [locale, setLocale] = React.useState(initialLocale);
   React.useEffect(() => subscribeLocale(setLocale), [subscribeLocale]);
-  const direction = getLocaleDirection(locale);
   React.useLayoutEffect(() => {
     document.documentElement.lang = locale;
-    document.documentElement.dir = direction;
-    setShareIntlLocale(intlTag(locale));
-  }, [direction, locale]);
+    setShareIntlLocale(locale);
+  }, [locale]);
+
 
   const i18n = React.useMemo<I18nContextValue>(() => {
     const dictionary = new Map(Object.entries(SHARE_DOCUMENT_MESSAGES[locale]));
     const english = new Map(Object.entries(SHARE_DOCUMENT_MESSAGES.en));
     const t: I18nContextValue['t'] = (key, params) => formatTemplate(dictionary.get(key) ?? english.get(key) ?? key, params);
-    return { locale, direction, locales: LOCALES, setLocale: noop, label: (target) => t(LOCALE_LABEL_KEYS[target]), t };
-  }, [direction, locale]);
+    return { locale, locales: LOCALES, setLocale: noop, label: (target) => t(LOCALE_LABEL_KEYS[target]), t };
+  }, [locale]);
 
   const currentTheme = useSchemeTheme();
   const theme = React.useMemo<ThemeContextValue>(() => ({
@@ -91,13 +88,11 @@ export function SharePage({ source, takesAnswer, initialLocale, subscribeLocale,
 
   return (
     <I18nContext.Provider value={i18n}>
-      <DirectionProvider direction={direction}>
-        <ThemeSystemContext.Provider value={theme}>
-          <TooltipProvider>
-            <UiBlock source={source} complete host={host} />
-          </TooltipProvider>
-        </ThemeSystemContext.Provider>
-      </DirectionProvider>
+      <ThemeSystemContext.Provider value={theme}>
+        <TooltipProvider>
+          <UiBlock source={source} complete host={host} />
+        </TooltipProvider>
+      </ThemeSystemContext.Provider>
     </I18nContext.Provider>
   );
 }

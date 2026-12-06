@@ -25,9 +25,7 @@ const resolveGestureOwner = (target: EventTarget | null, container: HTMLElement,
     if (range <= 1) continue;
     const style = view.getComputedStyle(node);
     if (style.overflowX !== 'auto' && style.overflowX !== 'scroll') continue;
-    const min = style.direction === 'rtl' ? -range : 0;
-    const max = min + range;
-    if (fromLeftEdge ? node.scrollLeft > min + 1 : node.scrollLeft < max - 1) return 'content';
+    if (fromLeftEdge ? node.scrollLeft > 1 : node.scrollLeft < range - 1) return 'content';
     contentEnd = true;
   }
   return contentEnd ? 'content-end' : 'drawer';

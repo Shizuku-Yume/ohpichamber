@@ -269,13 +269,13 @@ describe('generation jobs', () => {
     await generateWalkthrough({ directory: '/repo', source: SOURCE }, deps);
     describeSmallModel.mockResolvedValueOnce(otherModel);
     await generateWalkthrough({ directory: '/repo', source: SOURCE, model: 'openai/gpt-5.6' }, deps);
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'zh-CN' }, deps);
     expect(sentPrompts.some((prompt) => prompt.includes('A previous walkthrough'))).toBe(false);
 
     getDiff.mockImplementation(async (_dir, options) => (
       options?.staged ? '' : PATCH.replace('const added = true;', 'const added = false;')
     ));
-    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'uk' }, deps);
+    await generateWalkthrough({ directory: '/repo', source: SOURCE, language: 'zh-CN' }, deps);
     expect(sentPrompts.at(-1)).toContain('A previous walkthrough');
   });
 

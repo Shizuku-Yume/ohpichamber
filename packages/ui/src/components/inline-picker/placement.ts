@@ -25,22 +25,19 @@ export const placeCaretPopup = ({
   bounds,
   limits,
   width,
-  rightToLeft = false,
 }: {
   caret: CaretCoords;
   caretBottom?: number;
   bounds: { left: number; right: number };
   limits: PopupLimits;
   width: number;
-  rightToLeft?: boolean;
 }): CaretPopupPlacement => {
   const spaceAbove = caret.top - GAP_PX - limits.top - EDGE_PX;
   const spaceBelow = limits.bottom - caretBottom - GAP_PX - EDGE_PX;
   const place = spaceAbove >= PREFERRED_HEIGHT_PX || spaceAbove >= spaceBelow ? 'above' : 'below';
   const fitted = Math.max(0, Math.min(width, bounds.right - bounds.left));
-  const start = rightToLeft ? caret.left + TEXT_INSET_PX - fitted : caret.left - TEXT_INSET_PX;
   return {
-    left: Math.max(bounds.left, Math.min(start, bounds.right - fitted)),
+    left: Math.max(bounds.left, Math.min(caret.left - TEXT_INSET_PX, bounds.right - fitted)),
     top: place === 'above' ? caret.top - GAP_PX : caretBottom + GAP_PX,
     place,
     width: fitted,
@@ -101,7 +98,7 @@ export const textareaCaretCoords = (field: HTMLTextAreaElement, position = field
   const first = marker.getClientRects()[0] ?? marker.getBoundingClientRect();
   const lineHeight = Math.min(first.height || Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) || 16, box.height);
   const offsetTop = first.top - mirrorBox.top;
-  const offsetLeft = (style.direction === 'rtl' ? first.right : first.left) - mirrorBox.left;
+  const offsetLeft = first.left - mirrorBox.left;
   mirror.remove();
   const top = Math.max(box.top, Math.min(box.top + offsetTop - field.scrollTop, box.bottom - lineHeight));
   const left = Math.max(box.left, Math.min(box.left + offsetLeft - field.scrollLeft, box.right));

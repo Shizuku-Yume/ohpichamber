@@ -22,14 +22,12 @@ test('tray translations cover every native menu locale and key', () => {
   }
 });
 
-test('tooltip uses the correct Polish and Ukrainian plural forms', () => {
+test('tooltip pluralizes English sessions and keeps Chinese invariant', () => {
   const counts = { approvals: 0, error: 0, busy: 0, unseen: 0 };
-  expect(computeTrayTooltip(counts, 2, 'pl')).toContain('2 sesje');
-  expect(computeTrayTooltip(counts, 5, 'pl')).toContain('5 sesji');
-  expect(computeTrayTooltip(counts, 2, 'uk')).toContain('2 сесії');
-  expect(computeTrayTooltip(counts, 5, 'uk')).toContain('5 сесій');
-  expect(computeTrayTooltip(counts, 21, 'uk')).toContain('21 сесія');
-  expect(computeTrayTooltip(counts, 21, 'pl')).toContain('21 sesji');
+  expect(computeTrayTooltip(counts, 1, 'en')).toContain('1 session');
+  expect(computeTrayTooltip(counts, 2, 'en')).toContain('2 sessions');
+  expect(computeTrayTooltip(counts, 2, 'zh-CN')).toContain('2 个会话');
+  expect(computeTrayTooltip(counts, 5, 'zh-TW')).toContain('5 个会话');
   expect(computeTrayTooltip(counts, 1, 'unsupported')).toContain('1 session');
 });
 
@@ -40,14 +38,14 @@ test('translated fallbacks preserve user titles and permission actions', () => {
     sessions: [{ id: 'untitled', title: '' }, { id: 'named', title: 'My session' }],
     approvals: [{ kind: 'permission', id: 'p1', sessionId: 'untitled', canSave: true }],
     usage: { mode: 'remaining', groups: [{ provider: 'OpenAI', rows: [] }] },
-  }, { locale: 'de', statusIcons: {}, onAction: (action) => actions.push(action) });
+  }, { locale: 'zh-CN', statusIcons: {}, onAction: (action) => actions.push(action) });
   const labels = template.map((item) => item.label);
-  for (const label of ['My host', 'My session', 'Unbenannte Sitzung', 'Nutzung (Verbleibend)']) {
+  for (const label of ['My host', 'My session', '未命名会话', '用量（剩余）']) {
     expect(labels).toContain(label);
   }
-  const approval = template.find((item) => item.label === '⛔ Sitzung — Berechtigungsanfrage');
+  const approval = template.find((item) => item.label === '⛔ 会话 — 权限请求');
   expect(approval.submenu.filter((item) => item.label).map((item) => item.label))
-    .toEqual(['Einmal erlauben', 'Immer erlauben', 'Ablehnen', 'In der App öffnen']);
+    .toEqual(['允许一次', '始终允许', '拒绝', '在应用中打开']);
   approval.submenu[0].click();
   expect(actions).toEqual([{ type: 'respond-permission', sessionId: 'untitled', id: 'p1', response: 'once' }]);
 });
@@ -63,10 +61,10 @@ describe('tray approval submenu', () => {
     const snapshot = snapshotWith(permission('savable', true));
     const options = { onAction: () => { }, statusIcons: {} };
     const english = buildTrayMenuTemplate(snapshot, { ...options, locale: 'en' });
-    const german = buildTrayMenuTemplate(snapshot, { ...options, locale: 'de' });
+    const chinese = buildTrayMenuTemplate(snapshot, { ...options, locale: 'zh-CN' });
     expect(english.map((item) => item.label)).toContain('Needs your attention');
-    expect(german.map((item) => item.label)).toContain('Erfordert deine Aufmerksamkeit');
-    expect(trayMenuKey(snapshot, 'en')).not.toBe(trayMenuKey(snapshot, 'de'));
+    expect(chinese.map((item) => item.label)).toContain('需要你处理');
+    expect(trayMenuKey(snapshot, 'en')).not.toBe(trayMenuKey(snapshot, 'zh-CN'));
   });
   test('offers "Allow always" only when the request can be remembered', () => {
     const snapshot = snapshotWith(permission('savable', true), permission('one-off', false));

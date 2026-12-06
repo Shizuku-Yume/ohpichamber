@@ -10,7 +10,6 @@ import { remarkDisclosures } from './remarkDisclosures';
 import { remarkLineBreaks } from './remarkLineBreaks';
 import { remarkMathCompatibility } from './remarkMathCompatibility';
 import { rehypeMarkdownPolicy, rehypeRestoreMarkdownLinks } from './rehypeMarkdownPolicy';
-import { rehypeTextDirection } from './rehypeTextDirection';
 import { isInvisibleText } from '@/lib/invisibleText';
 
 // external: https://github.com/micromark/micromark#syntax-extensions GFM and CJK registrations merge, so both must disable single tildes.
@@ -136,7 +135,6 @@ function createOptions(
       [rehypeSanitize, schema],
       defaultRehypePlugins.harden,
       rehypeRestoreMarkdownLinks,
-      rehypeTextDirection,
     ],
   };
 }

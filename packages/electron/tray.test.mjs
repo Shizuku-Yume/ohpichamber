@@ -4,12 +4,12 @@ import { EventEmitter } from 'node:events';
 let attachedMenu;
 let tooltip;
 class Tray extends EventEmitter {
-  setIgnoreDoubleClickEvents() {}
-  setImage() {}
-  setTitle() {}
+  setIgnoreDoubleClickEvents() { }
+  setImage() { }
+  setTitle() { }
   setToolTip(value) { tooltip = value; }
   setContextMenu(menu) { attachedMenu = menu; }
-  destroy() {}
+  destroy() { }
 }
 mock.module('electron', () => ({
   Tray,
@@ -41,30 +41,30 @@ test('the native menu lifecycle reports each opening through the renderer action
 });
 
 test('changing locale rebuilds the current menu and tooltip without a new snapshot', () => {
-  const tray = createTrayController({ idleIconPath: '', unseenIconPath: '', breathIconPaths: [], onAction: () => {}, locale: 'en' });
+  const tray = createTrayController({ idleIconPath: '', unseenIconPath: '', breathIconPaths: [], onAction: () => { }, locale: 'en' });
   try {
     expect(tooltip).toBe('OhPiChamber — no active sessions');
-    tray.setLocale('de');
-    expect(tooltip).toBe('OhPiChamber — keine aktiven Sitzungen');
-    expect(attachedMenu.template.map((item) => item.label)).toContain('Keine aktiven Sitzungen');
+    tray.setLocale('zh-CN');
+    expect(tooltip).toBe('OhPiChamber — 没有活动会话');
+    expect(attachedMenu.template.map((item) => item.label)).toContain('没有活动会话');
     tray.setLocale('xx');
     expect(tooltip).toBe('OhPiChamber — no active sessions');
     tray.destroy();
-    tray.setLocale('de');
+    tray.setLocale('zh-CN');
     expect(tooltip).toBe('OhPiChamber — no active sessions');
   } finally { tray.destroy(); }
 });
 
 test('the tray starts in the preferred locale before the renderer sends a snapshot', () => {
-  const tray = createTrayController({ idleIconPath: '', unseenIconPath: '', breathIconPaths: [], onAction: () => {}, locale: 'de' });
+  const tray = createTrayController({ idleIconPath: '', unseenIconPath: '', breathIconPaths: [], onAction: () => { }, locale: 'zh-CN' });
   try {
-    expect(tooltip).toBe('OhPiChamber — keine aktiven Sitzungen');
-    expect(attachedMenu.template.map((item) => item.label)).toContain('Keine aktiven Sitzungen');
+    expect(tooltip).toBe('OhPiChamber — 没有活动会话');
+    expect(attachedMenu.template.map((item) => item.label)).toContain('没有活动会话');
   } finally { tray.destroy(); }
 });
 
 test('only the window whose snapshot the tray shows relabels it, remote-served included', () => {
-  const tray = createTrayController({ idleIconPath: '', unseenIconPath: '', breathIconPaths: [], onAction: () => {}, locale: 'en' });
+  const tray = createTrayController({ idleIconPath: '', unseenIconPath: '', breathIconPaths: [], onAction: () => { }, locale: 'en' });
   const router = createTrayLocaleRouter((locale) => tray.setLocale(locale));
   const remoteMain = {};
   const miniChat = {};
@@ -75,14 +75,14 @@ test('only the window whose snapshot the tray shows relabels it, remote-served i
     return null;
   };
   try {
-    expect(invoke(remoteMain, 'desktop_set_locale', { locale: 'de' })).toBe('rejected');
-    invoke(remoteMain, 'desktop_set_tray_locale', { locale: 'de' });
+    expect(invoke(remoteMain, 'desktop_set_locale', { locale: 'zh-CN' })).toBe('rejected');
+    invoke(remoteMain, 'desktop_set_tray_locale', { locale: 'zh-CN' });
     expect(tooltip).toBe('OhPiChamber — no active sessions');
     invoke(remoteMain, 'desktop_tray_update', { sessions: [], approvals: [] });
-    expect(tooltip).toBe('OhPiChamber — keine aktiven Sitzungen');
+    expect(tooltip).toBe('OhPiChamber — 没有活动会话');
     invoke(miniChat, 'desktop_set_tray_locale', { locale: 'en' });
-    expect(tooltip).toBe('OhPiChamber — keine aktiven Sitzungen');
-    expect(attachedMenu.template.map((item) => item.label)).toContain('Keine aktiven Sitzungen');
+    expect(tooltip).toBe('OhPiChamber — 没有活动会话');
+    expect(attachedMenu.template.map((item) => item.label)).toContain('没有活动会话');
     invoke(remoteMain, 'desktop_set_tray_locale', { locale: 'en' });
     expect(tooltip).toBe('OhPiChamber — no active sessions');
     expect(attachedMenu.template.map((item) => item.label)).toContain('No active sessions');

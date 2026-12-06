@@ -5,20 +5,7 @@ export const DEFAULT_LANGUAGE = 'en';
 
 const LANGUAGE_NAMES = {
   en: 'English',
-  de: 'German',
-  fr: 'French',
-  nl: 'Dutch',
   'zh-CN': 'Simplified Chinese',
-  'zh-TW': 'Traditional Chinese',
-  uk: 'Ukrainian',
-  es: 'Spanish',
-  'pt-BR': 'Brazilian Portuguese',
-  ko: 'Korean',
-  pl: 'Polish',
-  ja: 'Japanese',
-  tr: 'Turkish',
-  ar: 'Arabic',
-  he: 'Hebrew',
 };
 
 export type Language = keyof typeof LANGUAGE_NAMES;
@@ -36,7 +23,7 @@ export function normalizeLanguage(value: ModelJson | undefined): Language {
   if (match) return match;
 
   const base = normalized.split('-')[0];
-  const baseMatch = Object.keys(LANGUAGE_NAMES).filter(isSupportedLanguage).find((tag) => tag.toLowerCase() === base);
+  const baseMatch = Object.keys(LANGUAGE_NAMES).filter(isSupportedLanguage).find((tag) => tag.toLowerCase().split('-')[0] === base);
   return baseMatch ?? DEFAULT_LANGUAGE;
 }
 

@@ -28,14 +28,12 @@ describe('chatQuoteExcerpt', () => {
             quote: 'line one\nline two',
             suffix: '',
             hasContext: false,
-            dir: 'ltr',
         });
         expect(chatQuoteExcerpt('whole reply', { prefix: '   ', suffix: '\n' })).toEqual({
             prefix: '',
             quote: 'whole reply',
             suffix: '',
             hasContext: false,
-            dir: 'ltr',
         });
     });
 
@@ -50,7 +48,6 @@ describe('chatQuoteExcerpt', () => {
             quote: '1.1 ГБ\n  взято зі скріна.',
             suffix: ' Якщо ні, порівняння навіть скро…',
             hasContext: true,
-            dir: 'ltr',
         });
     });
 
@@ -61,7 +58,6 @@ describe('chatQuoteExcerpt', () => {
             quote: 'next',
             suffix: '',
             hasContext: true,
-            dir: 'ltr',
         });
     });
 
@@ -71,7 +67,6 @@ describe('chatQuoteExcerpt', () => {
             quote: 'Chamber',
             suffix: ' works',
             hasContext: true,
-            dir: 'ltr',
         });
     });
 
@@ -81,7 +76,6 @@ describe('chatQuoteExcerpt', () => {
             quote: 'Chamber',
             suffix: '!',
             hasContext: true,
-            dir: 'ltr',
         });
     });
 
@@ -94,11 +88,6 @@ describe('chatQuoteExcerpt', () => {
             quote: 'mid',
             suffix: ' before',
             hasContext: true,
-            dir: 'ltr',
         });
-    });
-
-    test('resolves RTL direction for Arabic text that starts with a Latin word', () => {
-        expect(chatQuoteExcerpt('هذا النص العربي', { prefix: 'React يشرح ', suffix: ' بالتفصيل' }).dir).toBe('rtl');
     });
 });

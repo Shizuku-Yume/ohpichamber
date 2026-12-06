@@ -3,26 +3,13 @@ import { describe, expect, test } from 'bun:test';
 import { LOCALES, type Locale } from '@/lib/i18n/runtime';
 
 import { celebrationOf, isDeepNight, isFridayEvening, isSmallHours, occasionOf } from './calendar';
-import { copy as ar } from './copy/ar';
-import { copy as de } from './copy/de';
 import { copy as en } from './copy/en';
-import { copy as es } from './copy/es';
-import { copy as fr } from './copy/fr';
-import { copy as he } from './copy/he';
-import { copy as ja } from './copy/ja';
-import { copy as ko } from './copy/ko';
-import { copy as nl } from './copy/nl';
-import { copy as pl } from './copy/pl';
-import { copy as ptBR } from './copy/pt-BR';
-import { copy as tr } from './copy/tr';
 import type { EasterEggCopy } from './copy/types';
-import { copy as uk } from './copy/uk';
 import { copy as zhCN } from './copy/zh-CN';
-import { copy as zhTW } from './copy/zh-TW';
 import { draftMomentAt, draftTitleLine, gitCleanLine, netDeletionLine, NET_DELETION_THRESHOLD, pushLine } from './lines';
 
 const COPIES = {
-  en, de, fr, nl, 'zh-CN': zhCN, 'zh-TW': zhTW, uk, es, 'pt-BR': ptBR, ko, pl, ja, tr, ar, he,
+  en, 'zh-CN': zhCN,
 } satisfies Record<Locale, EasterEggCopy>;
 
 // Local time, the way the app reads the clock. 2026-10-30 is a Friday.
@@ -124,15 +111,11 @@ describe('lines', () => {
     expect(pushLine(en, at(10, 30, 19), 'en-US', 0)?.title).toBe('Brave.');
     expect(pushLine(en, at(10, 30, 19), 'en-US', 1)?.title).toBe('Bold move.');
     expect(pushLine(en, at(10, 28, 14), 'en-US', 0)).toBeNull();
-    // Friday evening is the weekend there already: an ordinary toast.
-    expect(pushLine(he, at(10, 30, 19), 'he-IL', 0)).toBeNull();
   });
 
   test('only a clear net deletion gets a line, in the right plural', () => {
     expect(netDeletionLine(en, { insertions: 5, deletions: 5 + NET_DELETION_THRESHOLD - 1 }, 'en-US', 0)).toBeNull();
     expect(netDeletionLine(en, { insertions: 3, deletions: 415 }, 'en-US', 0)?.title).toBe('412 lines retired.');
-    expect(netDeletionLine(uk, { insertions: 0, deletions: 22 }, 'uk-UA', 1)?.title).toBe('−22 рядки.');
-    expect(netDeletionLine(uk, { insertions: 0, deletions: 25 }, 'uk-UA', 1)?.title).toBe('−25 рядків.');
     expect(netDeletionLine(en, { insertions: 0, deletions: 1200 }, 'en-US', 1)?.title).toBe('−1,200 lines.');
   });
 });

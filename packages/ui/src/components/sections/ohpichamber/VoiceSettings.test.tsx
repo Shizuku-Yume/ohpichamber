@@ -7,14 +7,14 @@ import { I18nProvider } from '@/lib/i18n';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useI18nStore } from '@/lib/i18n/store';
 import { dict as enDict } from '@/lib/i18n/messages/en';
-import { dict as ukLocaleDict } from '@/lib/i18n/messages/uk';
+import { dict as zhCnLocaleDict } from '@/lib/i18n/messages/zh-CN';
 import { browserVoiceService } from '@/lib/voice/browserVoiceService';
 
 import { VoiceSettings } from './VoiceSettings';
 
 // Locale modules carry the translated entries; `formatMessage` falls back to
 // English for the rest, so this is the dictionary the runtime actually shows.
-const ukDict = { ...enDict, ...ukLocaleDict };
+const zhCnDict = { ...enDict, ...zhCnLocaleDict };
 
 describe('VoiceSettings endpoint paths', () => {
   let windowInstance: Window;
@@ -157,7 +157,7 @@ describe('VoiceSettings endpoint paths', () => {
   });
 
   test('the localized endpoint fields render and disappear with their switches', async () => {
-    useI18nStore.setState({ locale: 'uk', dictionary: ukDict });
+    useI18nStore.setState({ locale: 'zh-CN', dictionary: zhCnDict });
     useConfigStore.setState({
       voiceProvider: 'openai-compatible', sttProvider: 'openai-compatible',
       showMessageTTSButtons: true, autoReadAloudEnabled: false, dictationEnabled: true,
@@ -166,8 +166,8 @@ describe('VoiceSettings endpoint paths', () => {
     for (const id of ['voice.tts-endpoint-path', 'voice.stt-endpoint-path']) {
       const target = host.querySelector(`[data-settings-item="${id}"]`);
       // The field's accessible name is the localized label, not the English default.
-      expect(target?.querySelector('input')?.getAttribute('aria-label')).toBe(ukDict['settings.voice.page.field.endpointPath']);
-      expect(target?.textContent).toContain(ukDict['settings.voice.page.field.endpointPath']);
+      expect(target?.querySelector('input')?.getAttribute('aria-label')).toBe(zhCnDict['settings.voice.page.field.endpointPath']);
+      expect(target?.textContent).toContain(zhCnDict['settings.voice.page.field.endpointPath']);
       expect(target?.textContent).not.toContain(enDict['settings.voice.page.field.endpointPath']);
     }
     await act(async () => { useConfigStore.setState({ showMessageTTSButtons: false, dictationEnabled: false }); });

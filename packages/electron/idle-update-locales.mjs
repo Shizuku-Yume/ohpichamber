@@ -1,25 +1,12 @@
 import { updateIdleI18n } from '../ui/src/lib/i18n/messages/update-idle.i18n.ts';
-import { getLocaleDirection } from '../ui/src/lib/i18n/runtime.ts';
+import { normalizeMenuLocale } from './menu-locales.mjs';
 
 const titles = {
   "en": "Install update",
-  "de": "Update installieren",
-  "fr": "Installer la mise à jour",
-  "nl": "Update installeren",
-  "es": "Instalar actualización",
-  "ja": "アップデートをインストール",
-  "pt-BR": "Instalar atualização",
-  "uk": "Встановити оновлення",
-  "ko": "업데이트 설치",
-  "pl": "Zainstaluj aktualizację",
   "zh-CN": "安装更新",
-  "zh-TW": "安裝更新",
-  "tr": "Güncellemeyi kur",
-  "ar": "تثبيت التحديث",
-  "he": "התקנת עדכון"
 };
 
-const messages = (locale) => Object.hasOwn(updateIdleI18n, locale) ? updateIdleI18n[locale] : updateIdleI18n.en;
+const messages = (locale) => updateIdleI18n[normalizeMenuLocale(locale)];
 
 export const countdownText = (locale, seconds) => {
   const key = seconds === 1 ? 'updateDialog.idle.countingOne' : 'updateDialog.idle.counting';
@@ -32,11 +19,12 @@ export const idleUpdateWindowHtml = ({ locale, seconds }) => {
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
-  const title = escape(Object.hasOwn(titles, locale) ? titles[locale] : titles.en);
+  const normalized = normalizeMenuLocale(locale);
+  const title = escape(titles[normalized]);
   const body = escape(countdownText(locale, seconds));
   const cancel = escape(messages(locale)['updateDialog.actions.cancelIdleInstall']);
   return `<!doctype html>
-<html lang="${escape(locale)}" dir="${getLocaleDirection(locale)}">
+<html lang="${escape(normalized)}">
 <meta charset="utf-8">
 <title>${title}</title>
 <style>

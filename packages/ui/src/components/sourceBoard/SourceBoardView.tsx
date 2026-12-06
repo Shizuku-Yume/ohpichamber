@@ -39,7 +39,7 @@ import type {
     TrackerDescriptor,
     TrackerMappingResult,
 } from '@/lib/api/types';
-import { isRightToLeft, useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { useSourceControlProvider } from '@/lib/source-control/providers/registry';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { MOBILE_HEADER_BUTTON_CLASS, MOBILE_HEADER_CLASS } from '@/components/ui/mobileHeader';
@@ -848,9 +848,8 @@ const SourceBoardBody: React.FC<{
         event.preventDefault();
         const startX = event.clientX;
         const startWidth = listRef.current?.offsetWidth ?? LIST_MIN_WIDTH;
-        const sign = isRightToLeft(event.currentTarget) ? -1 : 1;
         setResizing(true);
-        const onMove = (move: PointerEvent) => useSourceBoardStore.getState().setListWidth(clampWidth(startWidth + (move.clientX - startX) * sign));
+        const onMove = (move: PointerEvent) => useSourceBoardStore.getState().setListWidth(clampWidth(startWidth + (move.clientX - startX)));
         const onUp = () => {
             setResizing(false);
             window.removeEventListener('pointermove', onMove);
@@ -863,8 +862,7 @@ const SourceBoardBody: React.FC<{
     };
     const resizeWithKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
         const step = event.shiftKey ? 40 : 10;
-        const sign = isRightToLeft(event.currentTarget) ? -1 : 1;
-        const delta = (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0) * sign;
+        const delta = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
         if (delta === 0) return;
         event.preventDefault();
         useSourceBoardStore.getState().setListWidth(clampWidth((listRef.current?.offsetWidth ?? LIST_MIN_WIDTH) + delta));

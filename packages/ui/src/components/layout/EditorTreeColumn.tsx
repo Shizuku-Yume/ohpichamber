@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { isRightToLeft, useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useWindowPointerRelease } from '@/hooks/useWindowPointerRelease';
 import { clampContextEditorTreeWidth, useUIStore } from '@/stores/useUIStore';
@@ -54,8 +54,7 @@ export const EditorTreeColumn: React.FC<{
       return;
     }
     const towardEditor = side === 'left' ? event.clientX - startXRef.current : startXRef.current - event.clientX;
-    const delta = isRightToLeft(event.currentTarget) ? -towardEditor : towardEditor;
-    const nextWidth = clampContextEditorTreeWidth(startWidthRef.current + delta);
+    const nextWidth = clampContextEditorTreeWidth(startWidthRef.current + towardEditor);
     if (liveWidthRef.current === nextWidth) {
       return;
     }

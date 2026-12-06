@@ -292,7 +292,6 @@ Assembly and delivery live in `packages/web/server/lib/session-knowledge`.
 - Store: `packages/ui/src/stores/useProjectContextStore.ts`
 - HTTP client: `packages/ui/src/lib/projectContextApi.ts`
 - Plan viewer/editor: `packages/ui/src/components/views/PlanView.tsx`
-- User docs: `packages/docs/content/docs/notes-todos-plans.mdx`
 
 ## Dictation
 

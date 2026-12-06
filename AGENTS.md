@@ -60,7 +60,7 @@ Read-only investigations may run in parallel in one tree; parallel implementatio
 - Update this guide when direction, rules, or entrypoints change; keep task logs and detailed designs out of `AGENTS.md`.
 - Read `.workflow/development.md` (current state, known limits, lessons, effort history) before implementation and update it after meaningful work.
 - Keep one authoritative record per fact: `.workflow/decisions.md` holds settled decisions in force (remove superseded entries); `.workflow/design/` holds system design; `.workflow/done/<effort>/closeout.md` holds effort history; `.workflow/technical-debt.md` holds actionable debt; `.workflow/glossary.md` holds vocabulary.
-- Product/operational guides stay in `docs/` or `packages/docs/`; module contracts stay beside code (`DOCUMENTATION.md`). Keep documentation focused on implementation, debugging, operation, and recovery.
+- The repository carries no product documentation site or user guides; module contracts stay beside code (`DOCUMENTATION.md`) and package `README.md` files cover build and setup. Keep documentation focused on implementation, debugging, operation, and recovery.
 
 ## Instruction Order
 
@@ -80,7 +80,6 @@ Before editing, you **MUST**:
 - `packages/agent-service`: standalone Bun Agent Service and OMP SDK worker host.
 - `packages/electron`: native desktop shell and privileged Electron boundary.
 - `packages/mobile`: Capacitor iOS/Android shell connecting to an OpenChamber host.
-- `packages/docs`: product documentation (not a Bun workspace).
 - `packages/sdk`: Guest panel contract (`connectHost`, manifest parse, iframe envelope); import from here rather than copying types into `packages/ui`.
 - `packages/extensions`: app-owned SDK extensions and build registry (not a Bun workspace; see its `DOCUMENTATION.md`).
 

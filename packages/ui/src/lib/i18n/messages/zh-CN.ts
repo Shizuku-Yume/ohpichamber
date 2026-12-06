@@ -1595,7 +1595,6 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.observation.asymmetryHint": "同一件事的两种实现表现不同，例如在两个平台上。",
   "walkthrough.observation.unproven": "未测试",
   "walkthrough.observation.unprovenHint": "没有测试验证这次改动的主要承诺。",
-  "walkthrough.help.guide": "Walkthrough 的工作方式",
   "walkthrough.blocked.noModel.title": "没有可用的小模型",
   "walkthrough.blocked.noModel.description": "请登录模型提供方后再生成评审。",
   "walkthrough.blocked.emptyDiff.title": "没有可评审的内容",

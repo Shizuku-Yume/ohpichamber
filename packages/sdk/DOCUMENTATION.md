@@ -1,7 +1,5 @@
 # OhPiChamber SDK
 
-Public author pages live in `packages/docs/content/docs/sdk.mdx`, `sdk/host.mdx`, `sdk/ui.mdx`, and `sdk/example.mdx`; the user page is `extensions.mdx` (copied under each locale folder).
-
 ## Purpose
 
 `packages/sdk` owns the guest contract. `ohpichamber-sdk` is the guest-facing entry: types, limits, `connectHost`, and pure helpers, with no schema library so panel bundles stay small. `ohpichamber-sdk/schemas` is the host-facing entry: zod parses for untrusted guest manifests (`parseManifest`, `parseManifestJson`), protocol messages (`guestMessageSchema`, `hostMessageSchema`), and host catalog reads (`guestToolCardSchema`). Guest-only drawing lives under `ohpichamber-sdk/ui`. Host and guest import from here; do not duplicate these types in `packages/ui`.

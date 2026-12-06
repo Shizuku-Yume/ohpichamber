@@ -84,24 +84,10 @@ describe('checked-in SDK examples', () => {
     }
   });
 
-  test('the SDK package and every localized example name the release version', async () => {
+  test('the SDK package version matches the release version', async () => {
     const sdk = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
     const root = JSON.parse(await readFile(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string };
     expect(sdk.version).toBe(root.version);
-    const docs = new URL('../../docs/content/docs/', import.meta.url);
-    for (const locale of ['', 'de', 'es', 'fr', 'ja', 'ko', 'nl', 'pl', 'pt-br', 'tr', 'uk', 'zh-cn']) {
-      const prefix = locale ? `${locale}/` : '';
-      const example = await readFile(new URL(`${prefix}sdk/example.mdx`, docs), 'utf8');
-      const exampleJson = /```json\n([\s\S]*?)```/.exec(example);
-      if (!exampleJson?.[1]) throw new Error(`${locale || 'en'} SDK example has no JSON manifest block`);
-      const exampleManifest = JSON.parse(exampleJson[1]) as { dependencies?: Record<string, string> };
-      expect(exampleManifest.dependencies?.['ohpichamber-sdk']).toBe(`^${sdk.version}`);
-      const guide = await readFile(new URL(`${prefix}sdk.mdx`, docs), 'utf8');
-      const guideJson = /```json\n([\s\S]*?)```/.exec(guide);
-      if (!guideJson?.[1]) throw new Error(`${locale || 'en'} SDK guide has no JSON manifest block`);
-      const guideManifest = JSON.parse(guideJson[1]) as { ohpichamber?: { engines?: { ohpichamber?: string } } };
-      expect(guideManifest.ohpichamber?.engines?.ohpichamber).toBe(`>=${sdk.version}`);
-    }
   });
 
   test('all shipped bundles match their source and current SDK', async () => {

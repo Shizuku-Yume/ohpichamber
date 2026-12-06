@@ -23,7 +23,7 @@ import { type WalkthroughExportFormat, walkthroughExportFile } from '@/lib/walkt
 import type { WalkthroughView } from '@/lib/walkthrough/model';
 import { cn } from '@/lib/utils';
 import type { WalkthroughReview } from './useWalkthroughReview';
-import { MENU_GROUP_LABEL_CLASS, openWalkthroughGuide } from './walkthroughAction';
+import { MENU_GROUP_LABEL_CLASS } from './walkthroughAction';
 
 const OVER_SHEET_POSITIONER_CLASS = 'z-[70]';
 
@@ -330,12 +330,6 @@ export const WalkthroughEmptyState = ({ review, size = 'default' }: { review: Wa
         <WalkthroughLanguagePicker review={review} size={size} className={size === 'mobile' ? 'min-w-0 flex-1' : 'max-w-40'} />
       </div>
       <WalkthroughGenerateButton review={review} hasView={false} size={size === 'mobile' ? 'default' : 'sm'} />
-      {size === 'mobile' ? (
-        <Button type="button" variant="ghost" size="sm" onClick={() => openWalkthroughGuide()}>
-          <Icon name="question" className="size-4" />
-          {t('walkthrough.help.guide')}
-        </Button>
-      ) : null}
     </div>
   );
 };
@@ -452,19 +446,6 @@ export const WalkthroughOptions = ({
           {t(choice.labelKey)}
         </Button>
       ))}
-      <Button
-        type="button"
-        variant="ghost"
-        size={size === 'mobile' ? 'default' : 'sm'}
-        className="w-full"
-        onClick={() => {
-          openWalkthroughGuide();
-          onActed?.();
-        }}
-      >
-        <Icon name="question" className="size-4" />
-        {t('walkthrough.help.guide')}
-      </Button>
     </div>
   );
 };

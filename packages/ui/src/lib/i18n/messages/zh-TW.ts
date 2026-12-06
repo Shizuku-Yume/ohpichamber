@@ -1602,7 +1602,6 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.observation.asymmetryHint": "同一件事的兩種實作表現不同，例如在兩個平台上。",
   "walkthrough.observation.unproven": "未測試",
   "walkthrough.observation.unprovenHint": "沒有測試驗證這次變更的主要承諾。",
-  "walkthrough.help.guide": "Walkthrough 的運作方式",
   "walkthrough.blocked.noModel.title": "沒有可用的小模型",
   "walkthrough.blocked.noModel.description": "請先登入模型供應商再產生審閱。",
   "walkthrough.blocked.emptyDiff.title": "沒有可審閱的內容",

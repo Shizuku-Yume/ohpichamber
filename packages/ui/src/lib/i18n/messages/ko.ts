@@ -1595,7 +1595,6 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.observation.asymmetryHint": "같은 것의 두 구현이 서로 다르게 동작합니다. 예를 들어 두 플랫폼에서요.",
   "walkthrough.observation.unproven": "테스트 없음",
   "walkthrough.observation.unprovenHint": "이 변경의 핵심 약속을 확인하는 테스트가 없습니다.",
-  "walkthrough.help.guide": "워크스루 작동 방식",
   "walkthrough.blocked.noModel.title": "사용할 수 있는 스몰 모델이 없습니다",
   "walkthrough.blocked.noModel.description": "리뷰를 생성하려면 모델 제공자에 로그인하세요.",
   "walkthrough.blocked.emptyDiff.title": "리뷰할 내용이 없습니다",

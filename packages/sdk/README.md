@@ -1,6 +1,6 @@
 # ohpichamber-sdk
 
-Build extensions for [OhPiChamber](https://github.com/Shizuku-Yume/ohpichamber): rail panels, background actions, slash commands, custom tool views, work-status sections, or local services. See [Build an extension](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx), [Host API](./API.md), [SDK internals](./DOCUMENTATION.md), and [GUEST_SERVICES.md](./GUEST_SERVICES.md).
+Build extensions for [OhPiChamber](https://github.com/Shizuku-Yume/ohpichamber): rail panels, background actions, slash commands, custom tool views, work-status sections, or local services. See [Host API](./API.md), [SDK internals](./DOCUMENTATION.md), and [GUEST_SERVICES.md](./GUEST_SERVICES.md).
 
 Extensions load on Web and Electron desktop. Hosted mobile and Capacitor mobile mark the guest catalog `unsupported` and do not load extensions or spawn services.
 
@@ -39,11 +39,11 @@ Ship a folder containing:
 
 OhPiChamber never compiles TypeScript or source files. Bundle scripts with `bunx ohpichamber-guest-bundle panel/main.ts panel/main.js` (or `esbuild --format=iife --platform=browser`).
 
-Install from Settings → Extensions → Add. Folder installs run in place (edit, rebuild, reload); `.zip` or `https` git/zip URLs copy built files into OhPiChamber's data folder. Git installs pin branches/tags via `#<ref>` (`https://…/panel.git#v1`) and update when `version` increases. See [sdk.mdx](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx) and [./examples](./examples) (16 examples).
+Install from Settings → Extensions → Add. Folder installs run in place (edit, rebuild, reload); `.zip` or `https` git/zip URLs copy built files into OhPiChamber's data folder. Git installs pin branches/tags via `#<ref>` (`https://…/panel.git#v1`) and update when `version` increases. See [./examples](./examples) (16 examples).
 
 ## Manifest
 
-Git installs also accept SSH URLs (`git@github.com:…`, `ssh://…`). The fingerprint selector in Settings → Extensions chooses Global Identity or a server Git identity for installs and updates; on remote instances, SSH keys/agent must be available to the server process. See [Extensions](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/docs/content/docs/extensions.mdx).
+Git installs also accept SSH URLs (`git@github.com:…`, `ssh://…`). The fingerprint selector in Settings → Extensions chooses Global Identity or a server Git identity for installs and updates; on remote instances, SSH keys/agent must be available to the server process.
 
 ```json
 {

@@ -1,6 +1,6 @@
 # ohpichamber-sdk — developer API reference
 
-What third-party guest authors import and call. Source of truth: [packages/sdk/src](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk/src). Author guides live in the [product docs](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/docs/content/docs) (`sdk.mdx`, `sdk/host.mdx`, `sdk/ui.mdx`) and in [GUEST_SERVICES.md](./GUEST_SERVICES.md) for local services.
+What third-party guest authors import and call. Source of truth: [packages/sdk/src](https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk/src). Local services follow [GUEST_SERVICES.md](./GUEST_SERVICES.md); working extensions live in [examples](./examples).
 
 **Package:** `ohpichamber-sdk`
 
@@ -737,4 +737,3 @@ host.onReady((ctx) => {
 | [DOCUMENTATION.md](./DOCUMENTATION.md) | Agent / maintainer invariants |
 | [GUEST_SERVICES.md](./GUEST_SERVICES.md) | Local service contract |
 | [src/ui/DOCUMENTATION.md](./src/ui/DOCUMENTATION.md) | UI kit invariants |
-| [sdk.mdx](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk.mdx) / [sdk/host.mdx](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk/host.mdx) / [sdk/ui.mdx](https://github.com/Shizuku-Yume/ohpichamber/blob/main/packages/docs/content/docs/sdk/ui.mdx) | Author-facing website pages |

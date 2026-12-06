@@ -1589,7 +1589,6 @@ const part1 = {
   "walkthrough.observation.asymmetryHint": "Twee versies van hetzelfde gedragen zich anders, bijvoorbeeld op twee platforms.",
   "walkthrough.observation.unproven": "Ongetest",
   "walkthrough.observation.unprovenHint": "Geen enkele test controleert de belangrijkste belofte van deze wijziging.",
-  "walkthrough.help.guide": "Hoe rondleidingen werken",
   "walkthrough.blocked.noModel.title": "Geen klein model beschikbaar",
   "walkthrough.blocked.noModel.description": "Meld u aan bij een modelprovider om een beoordeling te genereren.",
   "walkthrough.blocked.emptyDiff.title": "Niets te beoordelen",

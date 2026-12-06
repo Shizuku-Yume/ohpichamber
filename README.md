@@ -50,16 +50,16 @@ Switch between Desktop (Electron), Web/PWA, and Mobile (iOS and Android) on the 
 
 | Platform | Artifacts & Runtime | Details |
 | --- | --- | --- |
-| **Desktop (Electron)** | Linux x64 & arm64 (`AppImage`), Windows (`x64` / `arm64` installer and portable build), macOS (`arm64` / `x64` DMG and ZIP) | Native desktop app; see the [Install Guide](packages/docs/content/docs/install.mdx). |
+| **Desktop (Electron)** | Linux x64 & arm64 (`AppImage`), Windows (`x64` / `arm64` installer and portable build), macOS (`arm64` / `x64` DMG and ZIP) | Native desktop app. |
 | **Web & PWA** | `ohpichamber` CLI (`npm` package `ohpichamber`) | Runs locally or on a server and installs as a Progressive Web App. |
-| **Mobile (Capacitor)** | Android (`APK`), iOS (`IPA`) | Connects to an existing OhPiChamber server; see the [Mobile Guide](packages/docs/content/docs/mobile.mdx). |
+| **Mobile (Capacitor)** | Android (`APK`), iOS (`IPA`) | Connects to an existing OhPiChamber server. |
 | **Docker** | `linux/amd64` (`Dockerfile` and `docker-compose.yml`, includes `cloudflared`) | Containerized host deployment. |
 
 ## Installation
 
 ### Desktop & Mobile
 
-Download Desktop installers and Android APKs from [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) and follow the platform setup steps in the [Install Guide](packages/docs/content/docs/install.mdx). For iOS setup and QR device pairing, see the [Mobile Guide](packages/docs/content/docs/mobile.mdx).
+Download Desktop installers and Android APKs from [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest).
 
 ### Web & PWA (CLI)
 
@@ -97,16 +97,9 @@ Building from source requires Node.js 24.14+, the Bun version declared in `packa
 | `bun run test` | Run test suites |
 | `bun run type-check` | Type-check workspace packages |
 | `bun run lint` | Lint workspace sources |
-| `bun run docs:validate` | Validate documentation pages and links |
 
 ## Documentation
 
-- [Install Guide](packages/docs/content/docs/install.mdx) — Platform artifacts, prerequisites, and deployment options
-- [Quickstart](packages/docs/content/docs/quickstart.mdx) — Initial setup and choosing an app
-- [Mobile Guide](packages/docs/content/docs/mobile.mdx) — Android, iOS setup, and device pairing
-- [Reverse Proxy Setup](docs/REVERSE_PROXY.md) — Running OhPiChamber behind a reverse proxy
-- [Custom Themes](docs/CUSTOM_THEMES.md) — Authoring and loading custom themes
-- [Backup & Restore](docs/BACKUP_AND_RESTORE.md) — Preserving and restoring data
 - [Desktop Shell Reference](packages/electron/README.md) & [Mobile Shell Reference](packages/mobile/README.md) — Platform build details
 - [Guest SDK](packages/sdk/DOCUMENTATION.md) — Building third-party extensions
 - [Security Policy](SECURITY.md) — Reporting vulnerabilities

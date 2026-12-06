@@ -54,7 +54,7 @@ import {
   WalkthroughOptions,
   WalkthroughStepMenu,
 } from './WalkthroughControls';
-import { MENU_GROUP_LABEL_CLASS, openWalkthroughGuide } from './walkthroughAction';
+import { MENU_GROUP_LABEL_CLASS } from './walkthroughAction';
 import { useWalkthroughReview } from './useWalkthroughReview';
 import { useToolbarFit } from '@/components/views/useDiffToolbarFit';
 import { useRepositoryBinding } from '@/lib/source-control/repository-binding';
@@ -325,375 +325,358 @@ export const WalkthroughView = ({ directory: rootDirectory, visible = true }: Wa
 
   return (
     <ChangeRequestReviewContext.Provider value={changeRequestReview}>
-    <div ref={rootRef} data-find-surface="" className="flex h-full min-h-0 flex-col">
-      <ContextPanelHeaderToolbar>
-      <header
-        ref={headerRef}
-        className={cn(
-          'walkthrough-header flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden',
-          inPanelHeader ? 'flex-1 py-1 pe-1' : 'shrink-0 border-b border-edge px-3 py-2'
-        )}
-      >
-        {repositoryOptions ? (
-          <div className="shrink-0">
-            <NestedRepoPicker
-              repositories={repositoryOptions}
-              selectedRepository={gitDirectory ?? null}
-              onSelectRepository={(repository) => {
-                if (rootDirectory) selectNestedRepo(rootDirectory, repository);
-              }}
-              repositoryRoot={rootDirectory ?? undefined}
-            />
-          </div>
-        ) : null}
-        <DropdownMenu open={sourceMenuOpen} onOpenChange={setSourceMenuOpen}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="inline-flex shrink-0">
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className={cn(dropdownTriggerVariants(), 'shrink-0')}
-                    aria-label={t('walkthrough.scope.selectorAria')}
-                  >
-                    <Icon name={sourceIcon} className="walkthrough-header__source-icon" />
-                    <span className="walkthrough-header__source-label">{sourceLabel}</span>
-                    <Icon name="arrow-down-s" />
-                  </button>
-                </DropdownMenuTrigger>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>{t('walkthrough.scope.selectorAria')}</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent align="start" className="w-48">
-            <DropdownMenuRadioGroup
-              value={sourceValue}
-              onValueChange={(value) => {
-                setSourceMenuOpen(false);
-                if (value === 'commit') {
-                  clearRequestedTarget(directory);
-                  setPendingSourceSelection({ directory, kind: 'commit' });
-                  return;
-                }
-                if (value === 'branch') {
-                  if (branchSource) {
-                    setPendingSourceSelection(null);
-                    requestTarget(directory, { source: branchSource });
-                  } else {
-                    clearRequestedTarget(directory);
-                    setPendingSourceSelection({ directory, kind: 'branch' });
-                  }
-                  return;
-                }
-                if (value === 'pr') {
-                  clearRequestedTarget(directory);
-                  setPendingSourceSelection({ directory, kind: 'pr' });
-                  return;
-                }
-                selectWorkingTree(value as WalkthroughWorkingTreeScope);
-              }}
-            >
-              <DropdownMenuLabel className={MENU_GROUP_LABEL_CLASS}>
-                {t('walkthrough.scope.group.workingTree')}
-              </DropdownMenuLabel>
-              {SCOPES.map((value) => (
-                <DropdownMenuRadioItem key={value} value={value}>
-                  {value === 'all'
-                    ? t('walkthrough.scope.all')
-                    : value === 'staged'
-                      ? t('walkthrough.scope.staged')
-                      : t('walkthrough.scope.working')}
-                </DropdownMenuRadioItem>
-              ))}
-              {currentBranch && (
-                <>
+      <div ref={rootRef} data-find-surface="" className="flex h-full min-h-0 flex-col">
+        <ContextPanelHeaderToolbar>
+          <header
+            ref={headerRef}
+            className={cn(
+              'walkthrough-header flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden',
+              inPanelHeader ? 'flex-1 py-1 pe-1' : 'shrink-0 border-b border-edge px-3 py-2'
+            )}
+          >
+            {repositoryOptions ? (
+              <div className="shrink-0">
+                <NestedRepoPicker
+                  repositories={repositoryOptions}
+                  selectedRepository={gitDirectory ?? null}
+                  onSelectRepository={(repository) => {
+                    if (rootDirectory) selectNestedRepo(rootDirectory, repository);
+                  }}
+                  repositoryRoot={rootDirectory ?? undefined}
+                />
+              </div>
+            ) : null}
+            <DropdownMenu open={sourceMenuOpen} onOpenChange={setSourceMenuOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex shrink-0">
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(dropdownTriggerVariants(), 'shrink-0')}
+                        aria-label={t('walkthrough.scope.selectorAria')}
+                      >
+                        <Icon name={sourceIcon} className="walkthrough-header__source-icon" />
+                        <span className="walkthrough-header__source-label">{sourceLabel}</span>
+                        <Icon name="arrow-down-s" />
+                      </button>
+                    </DropdownMenuTrigger>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={6}>{t('walkthrough.scope.selectorAria')}</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="start" className="w-48">
+                <DropdownMenuRadioGroup
+                  value={sourceValue}
+                  onValueChange={(value) => {
+                    setSourceMenuOpen(false);
+                    if (value === 'commit') {
+                      clearRequestedTarget(directory);
+                      setPendingSourceSelection({ directory, kind: 'commit' });
+                      return;
+                    }
+                    if (value === 'branch') {
+                      if (branchSource) {
+                        setPendingSourceSelection(null);
+                        requestTarget(directory, { source: branchSource });
+                      } else {
+                        clearRequestedTarget(directory);
+                        setPendingSourceSelection({ directory, kind: 'branch' });
+                      }
+                      return;
+                    }
+                    if (value === 'pr') {
+                      clearRequestedTarget(directory);
+                      setPendingSourceSelection({ directory, kind: 'pr' });
+                      return;
+                    }
+                    selectWorkingTree(value as WalkthroughWorkingTreeScope);
+                  }}
+                >
+                  <DropdownMenuLabel className={MENU_GROUP_LABEL_CLASS}>
+                    {t('walkthrough.scope.group.workingTree')}
+                  </DropdownMenuLabel>
+                  {SCOPES.map((value) => (
+                    <DropdownMenuRadioItem key={value} value={value}>
+                      {value === 'all'
+                        ? t('walkthrough.scope.all')
+                        : value === 'staged'
+                          ? t('walkthrough.scope.staged')
+                          : t('walkthrough.scope.working')}
+                    </DropdownMenuRadioItem>
+                  ))}
+                  {currentBranch && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuRadioItem value="branch">
+                        {t('walkthrough.scope.branch')}
+                      </DropdownMenuRadioItem>
+                    </>
+                  )}
                   <DropdownMenuSeparator />
-                  <DropdownMenuRadioItem value="branch">
-                    {t('walkthrough.scope.branch')}
+                  <DropdownMenuRadioItem value="commit">
+                    {t('commitComparison.mode')}
                   </DropdownMenuRadioItem>
+                  {offersChangeRequests && (
+                    <DropdownMenuRadioItem value="pr">
+                      {t(changeRequestCopy('session.githubIntegration.tabs.pullRequests', changeRequestTerm))}
+                    </DropdownMenuRadioItem>
+                  )}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {isBranchScope && (
+              <div className="min-w-0 shrink">
+                <BranchComparisonSelector
+                  key={JSON.stringify([directory, currentBranch])}
+                  branches={branches?.all ?? []}
+                  defaultBranches={branches?.defaultBranches}
+                  primaryRemote={binding.contexts[0]?.primaryRemote}
+                  currentBranch={currentBranch}
+                  base={comparisonBase}
+                  automatic={comparisonBaseSource !== 'chosen'}
+                  onSelect={(base) => {
+                    if (directory && currentBranch) setBaseOverride(directory, currentBranch, base);
+                  }}
+                  onSelectAutomatic={() => {
+                    if (directory && currentBranch) clearBaseOverride(directory, currentBranch);
+                  }}
+                />
+              </div>
+            )}
+
+            {isCommitScope && (
+              <div className="min-w-0 shrink">
+                <CommitComparisonSelector
+                  key={JSON.stringify([directory, currentBranch])}
+                  commits={commitComparison.commits}
+                  selectedHash={selectedCommitHash}
+                  loading={commitComparison.loading}
+                  error={commitComparison.error}
+                  onSelect={commitComparison.select}
+                  onRefresh={() => void commitComparison.refresh()}
+                />
+              </div>
+            )}
+            {isPrScope && !prDiffUnavailable && (
+              <div className="min-w-0 shrink">
+                <PullRequestComparisonSelector key={JSON.stringify([directory, currentBranch])} comparison={prComparison} />
+              </div>
+            )}
+
+            <div className="ms-auto flex shrink-0 items-center gap-1">
+              {isPrScope && selectedPr && !prDiffUnavailable && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button variant="ghost" size="sm" className="walkthrough-header__option"
+                      aria-label={t('contextPanel.mode.diff')}
+                      onClick={openChanges}>
+                      <Icon name="arrow-left-right" className="size-4" />
+                      <span className="walkthrough-header__label">{t('contextPanel.mode.diff')}</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" sideOffset={6}>{t('contextTooltips.walkthrough.openChanges')}</TooltipContent>
+                </Tooltip>
+              )}
+
+              <WalkthroughExportMenu review={review} className="walkthrough-header__option" />
+              {headerOffersGeneration && (
+                <>
+                  <WalkthroughLanguagePicker review={review} className="walkthrough-header__option max-w-40" />
+                  <WalkthroughModelPicker review={review} className="walkthrough-header__option walkthrough-header__model h-7 min-w-0 max-w-48" />
                 </>
               )}
-              <DropdownMenuSeparator />
-              <DropdownMenuRadioItem value="commit">
-                {t('commitComparison.mode')}
-              </DropdownMenuRadioItem>
-              {offersChangeRequests && (
-                <DropdownMenuRadioItem value="pr">
-                  {t(changeRequestCopy('session.githubIntegration.tabs.pullRequests', changeRequestTerm))}
-                </DropdownMenuRadioItem>
+              {view && (
+                <>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="walkthrough-header__step-arrow"
+                        aria-label={t('walkthrough.action.previous')}
+                        onClick={() => review.step(-1)}
+                      >
+                        <Icon name="arrow-right-s" className="size-4 rotate-180" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" sideOffset={6}>{t('walkthrough.action.previous')}</TooltipContent>
+                  </Tooltip>
+                  {!showToc && <WalkthroughStepMenu review={review} view={view} />}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="walkthrough-header__step-arrow"
+                        aria-label={t('walkthrough.action.next')}
+                        onClick={() => review.step(1)}
+                      >
+                        <Icon name="arrow-right-s" className="size-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" sideOffset={6}>{t('walkthrough.action.next')}</TooltipContent>
+                  </Tooltip>
+                </>
               )}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
 
-        {isBranchScope && (
-          <div className="min-w-0 shrink">
-            <BranchComparisonSelector
-              key={JSON.stringify([directory, currentBranch])}
-              branches={branches?.all ?? []}
-              defaultBranches={branches?.defaultBranches}
-              primaryRemote={binding.contexts[0]?.primaryRemote}
-              currentBranch={currentBranch}
-              base={comparisonBase}
-              automatic={comparisonBaseSource !== 'chosen'}
-              onSelect={(base) => {
-                if (directory && currentBranch) setBaseOverride(directory, currentBranch, base);
-              }}
-              onSelectAutomatic={() => {
-                if (directory && currentBranch) clearBaseOverride(directory, currentBranch);
-              }}
+              {changeRequestReview && reviewProvider ? (
+                <ReviewSubmitButton review={changeRequestReview} provider={reviewProvider} labelClassName="walkthrough-header__label" />
+              ) : null}
+              {!prDiffUnavailable && (headerOffersGeneration || review.isGenerating) && (
+                <WalkthroughGenerateButton
+                  review={review}
+                  hasView={Boolean(view)}
+                  className="walkthrough-header__generate"
+                  labelClassName="walkthrough-header__label"
+                />
+              )}
+              <Popover.Root open={moreOpen} onOpenChange={setMoreOpen}>
+                <Tooltip disabled={moreOpen}>
+                  <TooltipTrigger asChild>
+                    <Popover.Trigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="walkthrough-header__more data-[popup-open]:bg-interactive-hover"
+                          aria-label={t('walkthrough.options.moreAria')}
+                        />
+                      }
+                    >
+                      <Icon name="more" className="size-4" />
+                    </Popover.Trigger>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" sideOffset={6}>{t('walkthrough.options.moreAria')}</TooltipContent>
+                </Tooltip>
+                <Popover.Portal>
+                  <Popover.Positioner side="bottom" align="end" sideOffset={4} className="z-50">
+                    <Popover.Popup
+                      aria-label={t('walkthrough.options.title')}
+                      className={cn(dropdownMenuPopupClass, 'w-64 max-w-[calc(100vw-2rem)] p-3')}
+                    >
+                      <WalkthroughOptions
+                        review={review}
+                        hasView={Boolean(view)}
+                        onOpenChanges={isPrScope && selectedPr ? openChanges : undefined}
+                        onActed={() => setMoreOpen(false)}
+                      />
+                      <GlassRedrawGuard />
+                    </Popover.Popup>
+                  </Popover.Positioner>
+                </Popover.Portal>
+              </Popover.Root>
+            </div>
+          </header>
+        </ContextPanelHeaderToolbar>
+
+        {!prDiffUnavailable && <WalkthroughBanners review={review} view={view} />}
+
+        <div className={cn('flex min-h-0 flex-1', showToc ? 'flex-row' : 'flex-col')}>
+          {prDiffUnavailable ? (
+            <ChangeRequestDiffUnavailable provider={prComparison.provider} className="p-8" />
+          ) : prNeedsSelection ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+              {!prComparison.error && !prComparison.loading && <Icon name="git-pull-request" className="size-6 text-muted-foreground" />}
+              <p className="typography-meta text-muted-foreground">{prComparison.error ?? (prComparison.loading
+                ? t(changeRequestCopy('session.githubPrPicker.loading.pullRequests', changeRequestTerm))
+                : t(changeRequestCopy('pullRequestComparison.pickAbove', changeRequestTerm)))}</p>
+            </div>
+          ) : commitNeedsSelection ? (
+            <div className="flex flex-1 items-center justify-center gap-2 p-8 typography-meta text-muted-foreground">
+              {commitComparison.loading ? <Icon name="loader-4" className="size-6 animate-spin" />
+                : commitComparison.error ?? t('commitComparison.noCommits')}
+            </div>
+          ) : branchNeedsBase ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+              {!comparisonBaseResolved && currentBranch ? (
+                <Icon name="loader-4" className="size-6 animate-spin text-muted-foreground" />
+              ) : (
+                <p className="typography-meta text-muted-foreground">
+                  {t('gitView.pr.toast.baseBranchRequired')}
+                </p>
+              )}
+            </div>
+          ) : review.blocked ? (
+            <WalkthroughBlocker
+              reason={review.blocked.reason}
+              model={review.blocked.model}
+              requiredChars={review.blocked.requiredChars}
+              availableChars={review.blocked.availableChars}
+              onRetry={review.retry}
+              onModelSaved={review.switchToSavedModel}
             />
-          </div>
-        )}
-
-        {isCommitScope && (
-          <div className="min-w-0 shrink">
-            <CommitComparisonSelector
-              key={JSON.stringify([directory, currentBranch])}
-              commits={commitComparison.commits}
-              selectedHash={selectedCommitHash}
-              loading={commitComparison.loading}
-              error={commitComparison.error}
-              onSelect={commitComparison.select}
-              onRefresh={() => void commitComparison.refresh()}
-            />
-          </div>
-        )}
-        {isPrScope && !prDiffUnavailable && (
-          <div className="min-w-0 shrink">
-            <PullRequestComparisonSelector key={JSON.stringify([directory, currentBranch])} comparison={prComparison} />
-          </div>
-        )}
-
-        <div className="ms-auto flex shrink-0 items-center gap-1">
-          {isPrScope && selectedPr && !prDiffUnavailable && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="sm" className="walkthrough-header__option"
-                  aria-label={t('contextPanel.mode.diff')}
-                  onClick={openChanges}>
-                  <Icon name="arrow-left-right" className="size-4" />
-                  <span className="walkthrough-header__label">{t('contextPanel.mode.diff')}</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>{t('contextTooltips.walkthrough.openChanges')}</TooltipContent>
-            </Tooltip>
-          )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="walkthrough-header__option"
-                aria-label={t('walkthrough.help.guide')}
-                onClick={openWalkthroughGuide}
-              >
-                <Icon name="question" className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p className="typography-micro leading-tight">{t('walkthrough.help.guide')}</p>
-            </TooltipContent>
-          </Tooltip>
-
-          <WalkthroughExportMenu review={review} className="walkthrough-header__option" />
-          {headerOffersGeneration && (
+          ) : review.showStages ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
+              <WalkthroughStages progress={review.stageProgress} />
+            </div>
+          ) : view ? (
             <>
-              <WalkthroughLanguagePicker review={review} className="walkthrough-header__option max-w-40" />
-              <WalkthroughModelPicker review={review} className="walkthrough-header__option walkthrough-header__model h-7 min-w-0 max-w-48" />
-            </>
-          )}
-          {view && (
-            <>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="walkthrough-header__step-arrow"
-                    aria-label={t('walkthrough.action.previous')}
-                    onClick={() => review.step(-1)}
-                  >
-                    <Icon name="arrow-right-s" className="size-4 rotate-180" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" sideOffset={6}>{t('walkthrough.action.previous')}</TooltipContent>
-              </Tooltip>
-              {!showToc && <WalkthroughStepMenu review={review} view={view} />}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="walkthrough-header__step-arrow"
-                    aria-label={t('walkthrough.action.next')}
-                    onClick={() => review.step(1)}
-                  >
-                    <Icon name="arrow-right-s" className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom" sideOffset={6}>{t('walkthrough.action.next')}</TooltipContent>
-              </Tooltip>
-            </>
-          )}
-
-          {changeRequestReview && reviewProvider ? (
-            <ReviewSubmitButton review={changeRequestReview} provider={reviewProvider} labelClassName="walkthrough-header__label" />
-          ) : null}
-          {!prDiffUnavailable && (headerOffersGeneration || review.isGenerating) && (
-            <WalkthroughGenerateButton
-              review={review}
-              hasView={Boolean(view)}
-              className="walkthrough-header__generate"
-              labelClassName="walkthrough-header__label"
-            />
-          )}
-          <Popover.Root open={moreOpen} onOpenChange={setMoreOpen}>
-            <Tooltip disabled={moreOpen}>
-              <TooltipTrigger asChild>
-                <Popover.Trigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="walkthrough-header__more data-[popup-open]:bg-interactive-hover"
-                      aria-label={t('walkthrough.options.moreAria')}
-                    />
-                  }
-                >
-                  <Icon name="more" className="size-4" />
-                </Popover.Trigger>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>{t('walkthrough.options.moreAria')}</TooltipContent>
-            </Tooltip>
-            <Popover.Portal>
-              <Popover.Positioner side="bottom" align="end" sideOffset={4} className="z-50">
-                <Popover.Popup
-                  aria-label={t('walkthrough.options.title')}
-                  className={cn(dropdownMenuPopupClass, 'w-64 max-w-[calc(100vw-2rem)] p-3')}
-                >
-                  <WalkthroughOptions
-                    review={review}
-                    hasView={Boolean(view)}
-                    onOpenChanges={isPrScope && selectedPr ? openChanges : undefined}
-                    onActed={() => setMoreOpen(false)}
+              {showToc && (
+                <>
+                  <WalkthroughToc
+                    view={view}
+                    activeStopId={review.activeStopId}
+                    visitedStopIds={review.visitedStopIds}
+                    onSelectStop={review.handleSelectStop}
+                    width={tocWidth}
                   />
-                  <GlassRedrawGuard />
-                </Popover.Popup>
-              </Popover.Positioner>
-            </Popover.Portal>
-          </Popover.Root>
-        </div>
-      </header>
-      </ContextPanelHeaderToolbar>
-
-      {!prDiffUnavailable && <WalkthroughBanners review={review} view={view} />}
-
-      <div className={cn('flex min-h-0 flex-1', showToc ? 'flex-row' : 'flex-col')}>
-        {prDiffUnavailable ? (
-          <ChangeRequestDiffUnavailable provider={prComparison.provider} className="p-8" />
-        ) : prNeedsSelection ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-            {!prComparison.error && !prComparison.loading && <Icon name="git-pull-request" className="size-6 text-muted-foreground" />}
-            <p className="typography-meta text-muted-foreground">{prComparison.error ?? (prComparison.loading
-              ? t(changeRequestCopy('session.githubPrPicker.loading.pullRequests', changeRequestTerm))
-              : t(changeRequestCopy('pullRequestComparison.pickAbove', changeRequestTerm)))}</p>
-          </div>
-        ) : commitNeedsSelection ? (
-          <div className="flex flex-1 items-center justify-center gap-2 p-8 typography-meta text-muted-foreground">
-            {commitComparison.loading ? <Icon name="loader-4" className="size-6 animate-spin" />
-              : commitComparison.error ?? t('commitComparison.noCommits')}
-          </div>
-        ) : branchNeedsBase ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-            {!comparisonBaseResolved && currentBranch ? (
-              <Icon name="loader-4" className="size-6 animate-spin text-muted-foreground" />
-            ) : (
-              <p className="typography-meta text-muted-foreground">
-                {t('gitView.pr.toast.baseBranchRequired')}
-              </p>
-            )}
-          </div>
-        ) : review.blocked ? (
-          <WalkthroughBlocker
-            reason={review.blocked.reason}
-            model={review.blocked.model}
-            requiredChars={review.blocked.requiredChars}
-            availableChars={review.blocked.availableChars}
-            onRetry={review.retry}
-            onModelSaved={review.switchToSavedModel}
-          />
-        ) : review.showStages ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
-            <WalkthroughStages progress={review.stageProgress} />
-          </div>
-        ) : view ? (
-          <>
-            {showToc && (
-              <>
-                <WalkthroughToc
+                  <div
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={t('walkthrough.toc.resize')}
+                    tabIndex={0}
+                    onPointerDown={handleTocResizeStart}
+                    onKeyDown={handleTocResizeKey}
+                    className={cn(
+                      'group relative w-1 shrink-0 cursor-col-resize',
+                      'before:absolute before:inset-y-0 before:-inset-s-1 before:-inset-e-1 before:content-[\'\']',
+                      'hover:bg-interactive-selection focus-visible:bg-interactive-selection focus-visible:outline-none',
+                      draggingToc && 'bg-interactive-selection'
+                    )}
+                  />
+                </>
+              )}
+              <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                {diffFind.isOpen && (
+                  <DiffFindBar
+                    query={diffFind.query}
+                    onQueryChange={diffFind.setQuery}
+                    total={diffFind.matches.length}
+                    currentIndex={diffFind.currentIndex}
+                    isSearching={diffFind.isSearching}
+                    failedCount={diffFind.failedCount}
+                    onNext={diffFind.next}
+                    onPrevious={diffFind.previous}
+                    onClose={diffFind.close}
+                    focusNonce={findInWalkthrough.focusNonce}
+                  />
+                )}
+                <WalkthroughStream
                   view={view}
                   activeStopId={review.activeStopId}
-                  visitedStopIds={review.visitedStopIds}
-                  onSelectStop={review.handleSelectStop}
-                  width={tocWidth}
+                  scrollToStopId={review.scrollToStopId}
+                  onActiveStopChange={review.handleActiveStopChange}
+                  onScrollHandled={review.clearScrollRequest}
+                  renderSideBySide={renderSideBySide}
+                  wrapLines={wrapLines}
+                  commentOrigin={commentOrigin}
+                  summary={showToc ? undefined : view.walkthrough.focus}
+                  uncoveredOpenRequest={findInWalkthrough.uncoveredOpenRequest}
+                  registerFindViewerRef={findInWalkthrough.registerViewer}
+                  onFindWordRequest={findInWalkthrough.openOnWord}
                 />
-                <div
-                  role="separator"
-                  aria-orientation="vertical"
-                  aria-label={t('walkthrough.toc.resize')}
-                  tabIndex={0}
-                  onPointerDown={handleTocResizeStart}
-                  onKeyDown={handleTocResizeKey}
-                  className={cn(
-                    'group relative w-1 shrink-0 cursor-col-resize',
-                    'before:absolute before:inset-y-0 before:-inset-s-1 before:-inset-e-1 before:content-[\'\']',
-                    'hover:bg-interactive-selection focus-visible:bg-interactive-selection focus-visible:outline-none',
-                    draggingToc && 'bg-interactive-selection'
-                  )}
-                />
-              </>
-            )}
-            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-              {diffFind.isOpen && (
-                <DiffFindBar
-                  query={diffFind.query}
-                  onQueryChange={diffFind.setQuery}
-                  total={diffFind.matches.length}
-                  currentIndex={diffFind.currentIndex}
-                  isSearching={diffFind.isSearching}
-                  failedCount={diffFind.failedCount}
-                  onNext={diffFind.next}
-                  onPrevious={diffFind.previous}
-                  onClose={diffFind.close}
-                  focusNonce={findInWalkthrough.focusNonce}
-                />
-              )}
-              <WalkthroughStream
-                view={view}
-                activeStopId={review.activeStopId}
-                scrollToStopId={review.scrollToStopId}
-                onActiveStopChange={review.handleActiveStopChange}
-                onScrollHandled={review.clearScrollRequest}
-                renderSideBySide={renderSideBySide}
-                wrapLines={wrapLines}
-                commentOrigin={commentOrigin}
-                summary={showToc ? undefined : view.walkthrough.focus}
-                uncoveredOpenRequest={findInWalkthrough.uncoveredOpenRequest}
-                registerFindViewerRef={findInWalkthrough.registerViewer}
-                onFindWordRequest={findInWalkthrough.openOnWord}
-              />
-            </div>
-          </>
-        ) : (
-          <WalkthroughEmptyState review={review} />
-        )}
+              </div>
+            </>
+          ) : (
+            <WalkthroughEmptyState review={review} />
+          )}
+        </div>
       </div>
-    </div>
     </ChangeRequestReviewContext.Provider>
   );
 };

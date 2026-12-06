@@ -1924,7 +1924,6 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.observation.asymmetryHint": "Dwie wersje tego samego działają inaczej, na przykład na dwóch platformach.",
   "walkthrough.observation.unproven": "Bez testu",
   "walkthrough.observation.unprovenHint": "Żaden test nie sprawdza głównej obietnicy tej zmiany.",
-  "walkthrough.help.guide": "Jak działają walkthroughy",
   "walkthrough.blocked.noModel.title": "Brak dostępnego małego modelu",
   "walkthrough.blocked.noModel.description": "Zaloguj się u dostawcy modeli, aby wygenerować przegląd.",
   "walkthrough.blocked.emptyDiff.title": "Nie ma czego przeglądać",

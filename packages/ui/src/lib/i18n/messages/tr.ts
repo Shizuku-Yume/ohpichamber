@@ -1469,7 +1469,6 @@ export const dict = {
   "walkthrough.observation.asymmetryHint": "Aynı şeyin iki sürümü farklı davranıyor, örneğin iki platformda.",
   "walkthrough.observation.unproven": "Test yok",
   "walkthrough.observation.unprovenHint": "Değişikliğin ana vaadini hiçbir test sınamıyor.",
-  "walkthrough.help.guide": "İnceleme turları nasıl çalışır",
   "walkthrough.blocked.noModel.title": "Kullanılabilir küçük model yok",
   "walkthrough.blocked.noModel.description": "Bir inceleme oluşturmak için bir model provider'ına giriş yap.",
   "walkthrough.blocked.emptyDiff.title": "İncelenecek bir şey yok",

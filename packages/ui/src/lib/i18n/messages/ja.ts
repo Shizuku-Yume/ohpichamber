@@ -1592,7 +1592,6 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.observation.asymmetryHint": "同じものの二つの実装が、たとえば二つのプラットフォームで異なる動きをします。",
   "walkthrough.observation.unproven": "未テスト",
   "walkthrough.observation.unprovenHint": "この変更の主な約束を確かめるテストがありません。",
-  "walkthrough.help.guide": "ウォークスルーの仕組み",
   "walkthrough.blocked.noModel.title": "利用できるスモールモデルがありません",
   "walkthrough.blocked.noModel.description": "レビューを生成するにはモデルプロバイダーにサインインしてください。",
   "walkthrough.blocked.emptyDiff.title": "レビュー対象がありません",

@@ -1581,7 +1581,6 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.observation.asymmetryHint": "Дві версії одного й того самого поводяться по-різному, наприклад на двох платформах.",
   "walkthrough.observation.unproven": "Без тесту",
   "walkthrough.observation.unprovenHint": "Головну обіцянку цієї зміни не перевіряє жоден тест.",
-  "walkthrough.help.guide": "Як працюють walkthrough",
   "walkthrough.export.markdown": "Експортувати як Markdown",
   "walkthrough.export.html": "Експортувати як HTML",
   "walkthrough.export.failed": "Не вдалося експортувати розбір",

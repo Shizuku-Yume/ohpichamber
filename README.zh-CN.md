@@ -50,16 +50,16 @@
 
 | 平台 | 构建产物与运行时 | 说明 |
 | --- | --- | --- |
-| **桌面端 (Electron)** | Linux x64 与 arm64 (`AppImage`)、Windows (`x64` / `arm64` 安装包与便携构建)、macOS (`arm64` / `x64` DMG 与 ZIP) | 原生桌面应用，详见[安装指南](packages/docs/content/docs/zh-cn/install.mdx)。 |
+| **桌面端 (Electron)** | Linux x64 与 arm64 (`AppImage`)、Windows (`x64` / `arm64` 安装包与便携构建)、macOS (`arm64` / `x64` DMG 与 ZIP) | 原生桌面应用。 |
 | **Web 与 PWA** | `ohpichamber` CLI（`npm` 包 `ohpichamber`） | 可在本地或服务器上运行，并可从浏览器安装为渐进式 Web 应用 (PWA)。 |
-| **移动端 (Capacitor)** | Android (`APK`)、iOS (`IPA`) | 连接至已有的 OhPiChamber 服务器，详见[移动应用指南](packages/docs/content/docs/zh-cn/mobile.mdx)。 |
+| **移动端 (Capacitor)** | Android (`APK`)、iOS (`IPA`) | 连接至已有的 OhPiChamber 服务器。 |
 | **Docker** | `linux/amd64`（`Dockerfile` 与 `docker-compose.yml`，内置 `cloudflared`） | 容器化主机部署。 |
 
 ## 安装
 
 ### 桌面端与移动端
 
-从 [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) 下载桌面端安装包与 Android APK，并参考[安装指南](packages/docs/content/docs/zh-cn/install.mdx)完成各平台安装。iOS 安装及二维码设备配对见[移动应用指南](packages/docs/content/docs/zh-cn/mobile.mdx)。
+从 [GitHub Releases](https://github.com/Shizuku-Yume/ohpichamber/releases/latest) 下载桌面端安装包与 Android APK。
 
 ### Web 与 PWA (CLI)
 
@@ -97,16 +97,9 @@ curl -fsS http://localhost:3000/api/agent/v1/ready
 | `bun run test` | 运行测试套件 |
 | `bun run type-check` | 对工作区包执行类型检查 |
 | `bun run lint` | 对工作区源码执行代码检查 |
-| `bun run docs:validate` | 校验文档页面与链接 |
 
 ## 文档
 
-- [安装指南](packages/docs/content/docs/zh-cn/install.mdx) — 各平台构建产物、前置依赖与部署方式
-- [快速开始](packages/docs/content/docs/zh-cn/quickstart.mdx) — 初始配置与应用选择
-- [移动应用指南](packages/docs/content/docs/zh-cn/mobile.mdx) — Android、iOS 安装与设备配对
-- [反向代理配置](docs/REVERSE_PROXY.md) — 在反向代理后运行 OhPiChamber（英文）
-- [自定义主题](docs/CUSTOM_THEMES.md) — 编写与加载自定义主题（英文）
-- [备份与恢复](docs/BACKUP_AND_RESTORE.md) — 数据保留与迁移（英文）
 - [桌面端说明](packages/electron/README.md) 与 [移动端说明](packages/mobile/README.md) — 各端构建参考（英文）
 - [Guest SDK](packages/sdk/DOCUMENTATION.md) — 开发第三方扩展（英文）
 - [安全策略](SECURITY.md) — 漏洞反馈（英文）

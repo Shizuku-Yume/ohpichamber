@@ -3516,7 +3516,6 @@ export const dict = {
   "walkthrough.observation.asymmetryHint": "Zwei Fassungen derselben Sache verhalten sich unterschiedlich, etwa auf zwei Plattformen.",
   "walkthrough.observation.unproven": "Ungetestet",
   "walkthrough.observation.unprovenHint": "Das Hauptversprechen der Änderung prüft kein Test.",
-  "walkthrough.help.guide": "So funktionieren Walkthroughs",
   "walkthrough.blocked.noModel.title": "Kein Modell ausgewählt",
   "walkthrough.blocked.noModel.description": "Wählen Sie zuerst ein Modell aus.",
   "walkthrough.blocked.emptyDiff.title": "Kein Diff vorhanden",

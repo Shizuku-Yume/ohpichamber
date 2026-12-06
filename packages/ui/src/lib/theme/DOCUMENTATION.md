@@ -7,7 +7,7 @@
 - Keep authored definitions separate from resolved runtime colors. `compactTheme` strips semantic defaults only and verifies resolved-color equality before replacing built-in JSON; coincidentally equal unrelated colors stay authored; existing custom files are never rewritten.
 - `color.ts` owns alpha composition and readable text selection via alpha-composited perceptual hue/chroma (unmeasurable legacy CSS colors stay valid authored CSS). `readableColors.ts` computes palettes for `cssGenerator.ts` and Guest SDK snapshots (including corrected selection foreground) on theme change only, not per render; Guest SDK applies received colors directly.
 
-See [STYLING.md](STYLING.md) (styling, buttons, keyboard nav, animation), [surface/token semantics](references/tokens-and-examples.md), [icons and sprites](references/icons.md), [theme authoring](references/adding-themes.md), and [custom theme format](../../../../../docs/CUSTOM_THEMES.md).
+See [STYLING.md](STYLING.md) (styling, buttons, keyboard nav, animation), [surface/token semantics](references/tokens-and-examples.md), [icons and sprites](references/icons.md), and [theme authoring](references/adding-themes.md).
 
 ## Syntax and code highlighting (`syntax.ts`)
 

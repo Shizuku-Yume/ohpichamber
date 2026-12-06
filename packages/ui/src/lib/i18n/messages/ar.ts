@@ -1513,7 +1513,6 @@ export const dict: Record<I18nKey, string> = {
   "walkthrough.observation.asymmetryHint": "نسختان من الشيء نفسه تتصرفان بشكل مختلف، على منصتين مثلًا.",
   "walkthrough.observation.unproven": "بلا اختبار",
   "walkthrough.observation.unprovenHint": "لا يتحقق أي اختبار من الوعد الأساسي لهذا التغيير.",
-  "walkthrough.help.guide": "كيف تعمل جولات الشرح",
   "walkthrough.blocked.noModel.title": "لا يتوفر نموذج صغير",
   "walkthrough.blocked.noModel.description": "سجّل الدخول إلى موفر نماذج لإنشاء مراجعة.",
   "walkthrough.blocked.emptyDiff.title": "لا شيء للمراجعة",

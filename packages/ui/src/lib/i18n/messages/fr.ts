@@ -1414,7 +1414,6 @@ const part1 = {
   "walkthrough.observation.asymmetryHint": "Deux versions d'une même chose se comportent différemment, par exemple sur deux plateformes.",
   "walkthrough.observation.unproven": "Non testé",
   "walkthrough.observation.unprovenHint": "Aucun test ne vérifie la promesse principale de ce changement.",
-  "walkthrough.help.guide": "Comment fonctionnent les walkthroughs",
   "walkthrough.blocked.noModel.title": "Aucun petit modèle disponible",
   "walkthrough.blocked.noModel.description": "Connectez-vous à un fournisseur de modèles pour générer une revue.",
   "walkthrough.blocked.emptyDiff.title": "Rien à examiner",

@@ -1512,7 +1512,6 @@ const part1 = {
   "walkthrough.observation.asymmetryHint": "שתי גרסאות של אותו דבר מתנהגות אחרת, למשל בשתי פלטפורמות.",
   "walkthrough.observation.unproven": "ללא בדיקה",
   "walkthrough.observation.unprovenHint": "אף בדיקה לא מוודאת את ההבטחה העיקרית של השינוי הזה.",
-  "walkthrough.help.guide": "איך עובדים סיורים מודרכים",
   "walkthrough.blocked.noModel.title": "אין מודל קטן זמין",
   "walkthrough.blocked.noModel.description": "יש להתחבר לספק מודלים כדי ליצור סקירה.",
   "walkthrough.blocked.emptyDiff.title": "אין מה לסקור",

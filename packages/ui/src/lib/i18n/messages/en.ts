@@ -1588,7 +1588,6 @@ const part1 = {
   "walkthrough.observation.asymmetryHint": "Two versions of the same thing behave differently, for example on two platforms.",
   "walkthrough.observation.unproven": "Untested",
   "walkthrough.observation.unprovenHint": "The change's main promise has no test that exercises it.",
-  "walkthrough.help.guide": "How walkthroughs work",
   "walkthrough.blocked.noModel.title": "No small model available",
   "walkthrough.blocked.noModel.description": "Sign in to a model provider to generate a review.",
   "walkthrough.blocked.emptyDiff.title": "Nothing to review",

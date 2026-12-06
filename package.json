@@ -72,7 +72,6 @@
     "mobile:sim:kill": "bun run --cwd packages/mobile sim:kill",
     "mobile:open:ios": "bun run --cwd packages/mobile open:ios",
     "mobile:open:android": "bun run --cwd packages/mobile open:android",
-    "docs:validate": "node scripts/docs/validate-docs.mjs",
     "dead-code": "bunx knip@5.80.0 --include files,exports,nsExports,types,nsTypes,enumMembers,duplicates",
     "doctor": "node scripts/react-doctor.mjs",
     "deslop": "node scripts/anti-slop.mjs",

@@ -8,7 +8,7 @@ Drop a JSON file into `~/.config/ohpichamber/themes/`. No rebuild needed.
 2. In app: **Settings → Theme → Reload themes**
 3. Select from dropdown
 
-See the [custom theme format](../../../../../../docs/CUSTOM_THEMES.md) for supported fields.
+Supported fields are the `Theme` type in `packages/ui/src/types/theme.ts`; `flexoki-dark.json` below is a complete example.
 
 ## Built-in Themes (Development)
 
@@ -60,4 +60,3 @@ Both do the mechanical work of steps 1–2 and are run by hand:
 - Theme types: `packages/ui/src/types/theme.ts`
 - Presets: `packages/ui/src/lib/theme/themes/presets.ts`
 - Example: `packages/ui/src/lib/theme/themes/flexoki-dark.json`
-- Custom themes doc: [CUSTOM_THEMES.md](../../../../../../docs/CUSTOM_THEMES.md)

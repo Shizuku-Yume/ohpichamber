@@ -41,7 +41,7 @@ Design: `packages/ui/src/styles/design-system.css` and `typography.css` (tokens)
 `.workflow/decisions.md` - decisions still in force; `done/<effort>/closeout.md` keeps each closed effort's record.
 `.workflow/upstream-baseline.json` - the v2.8.0 fork point that `scripts/upstream-gaps.mjs` and `scripts/upstream-watch.mjs` compare against.
 `packages/**/DOCUMENTATION.md` - module-owned contracts.
-`docs` and `packages/docs` - operational references, assets, and inherited product guides.
+`docs/references` - brand and README images (no product guides; the docs site was removed 2026-12-06).
 
 ## How code is written here
 

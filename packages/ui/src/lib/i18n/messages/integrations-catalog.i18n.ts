@@ -45,7 +45,6 @@ export const integrationsCatalogI18n = {
     'integrationsCatalog.category.all': 'All',
     'integrationsCatalog.filter.installed': 'Installed',
     'integrationsCatalog.category.product': 'Project tools',
-    'integrationsCatalog.category.ohpichamber': 'OhPiChamber',
     'integrationsCatalog.category.code': 'Code',
     'integrationsCatalog.category.design': 'Design',
     'integrationsCatalog.category.cloud': 'Cloud',
@@ -433,7 +432,6 @@ export const integrationsCatalogI18n = {
     'integrationsCatalog.entry.make.details': 'Connect Make so the agent can run scenarios and view or change them along with their connections, webhooks and data stores. Comes with Make skills for exploring, building and running scenarios.',
     'integrationsCatalog.entry.ifttt.details': 'Connect IFTTT so the agent can run actions across more than a thousand services and create or update Applets.',
     'integrationsCatalog.entry.windmill.details': 'Connect Windmill so the agent can run your scripts and flows and work with the resources in your workspace.',
-    'integrationsCatalog.entry.opencode-search-providers.description': 'Web search with SearXNG, Brave Search, Kagi, Perplexity, Linkup and Serper',
   },
   'zh-CN': {
     'integrationsCatalog.page.title': '集成',
@@ -480,7 +478,6 @@ export const integrationsCatalogI18n = {
     'integrationsCatalog.category.all': '全部',
     'integrationsCatalog.filter.installed': '已安装',
     'integrationsCatalog.category.product': '项目工具',
-    'integrationsCatalog.category.ohpichamber': 'OhPiChamber',
     'integrationsCatalog.category.code': '代码',
     'integrationsCatalog.category.design': '设计',
     'integrationsCatalog.category.cloud': '云',
@@ -868,6 +865,5 @@ export const integrationsCatalogI18n = {
     'integrationsCatalog.entry.make.details': '连接 Make 后，智能体可以运行场景，并查看或修改场景及其连接、Webhook 和数据存储。附带 Make 的场景浏览、构建和运行技能。',
     'integrationsCatalog.entry.ifttt.details': '连接 IFTTT 后，智能体可以在一千多个服务中运行操作，并创建或更新 Applet。',
     'integrationsCatalog.entry.windmill.details': '连接 Windmill 后，智能体可以运行你的脚本和流程，并使用你工作区中的资源。',
-    'integrationsCatalog.entry.opencode-search-providers.description': '通过 SearXNG、Brave Search、Kagi、Perplexity、Linkup 和 Serper 进行网页搜索',
   },
 } as const;

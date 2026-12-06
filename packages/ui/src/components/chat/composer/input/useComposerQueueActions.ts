@@ -47,7 +47,6 @@ import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { CONTEXT_METADATA_KEY, draftFromContextPayload } from '@/lib/messages/contextParts';
 import { toast } from '@/components/ui';
 import { toContextReference, withComposerReferences } from '../../composer/composerReferences';
-
 import { withMissingCitations } from '@/lib/attachmentIdentity';
 import { filterMissingInlineAttachments } from '../../composer/attachments/inlineMentionAttachments';
 import { buildComposerContext, expandCommentSnippets } from '../../composer/submit/buildOutgoingMessage';

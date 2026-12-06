@@ -40,8 +40,6 @@ const quotaTransport = async (path: string): Promise<Response> => {
   fetched.push(pathname)
   if (quotaRequestsFail) throw new Error("network down")
   if (pathname.startsWith("/api/config/settings")) return json({ usageDropdownProviders: savedDropdown })
-  // The extensions' usage providers, read beside the settings; none installed here.
-  if (pathname === "/api/quota/extensions") return json({ extensions: [] })
   if (pathname === "/api/quota/providers" && listGate) await listGate
   if (pathname === "/api/quota/providers") return configuredProviders ? Response.json({ providers: configuredProviders }) : new Response("{}", { status: 500 })
   if (pathname === "/api/quota/claude" && claudeGateForSwitch) await claudeGateForSwitch
@@ -131,7 +129,7 @@ describe("Usage quotas are loaded once per ready instance", () => {
     expect(state.phase).toBe("ready")
     expect(state.loadedRuntimeKey).toBe(runtimeKey)
     expect(state.lastUpdated).not.toBeNull()
-    expect(fetched.filter((path) => path.startsWith("/api/quota/") && path !== "/api/quota/extensions")).toEqual([])
+    expect(fetched.filter((path) => path.startsWith("/api/quota/"))).toEqual([])
   })
 
   test("a second ask for the same instance does not refetch", async () => {
@@ -211,7 +209,7 @@ describe("Usage quotas are loaded once per ready instance", () => {
 })
 
 describe("Quotas are requested only for providers with a credential", () => {
-  const requested = () => fetched.filter((path) => path.startsWith("/api/quota/") && path !== "/api/quota/providers" && path !== "/api/quota/extensions")
+  const requested = () => fetched.filter((path) => path.startsWith("/api/quota/") && path !== "/api/quota/providers")
 
   beforeEach(() => {
     resetFakeRuntimeFetch()

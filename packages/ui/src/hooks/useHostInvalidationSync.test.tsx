@@ -34,7 +34,6 @@ test('the mounted sync composition drives a provider refetch on quota-providers-
   const quotaReads: string[] = [];
   const fetch = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input), dom.location.href);
-    if (url.pathname === '/api/quota/extensions') return Response.json({ extensions: [] });
     if (url.pathname === '/api/quota/providers') {
       return Response.json({ providers: ['codex'], nativeToLogical: { 'openai-codex': 'codex' } });
     }

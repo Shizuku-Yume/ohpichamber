@@ -308,8 +308,15 @@ describe('settings helpers', () => {
       expect(helpers.sanitizeSettingsUpdate({ locale })).toEqual({ locale });
     }
     expect(helpers.sanitizeSettingsUpdate({ locale: 'xx' })).toEqual({});
-    expect(helpers.sanitizeSettingsUpdate({ locale: ['uk'] })).toEqual({});
+    expect(helpers.sanitizeSettingsUpdate({ locale: ['en'] })).toEqual({});
     expect(helpers.sanitizeSettingsUpdate({ locale: 1 })).toEqual({});
+  });
+
+  it('drops a persisted language the interface no longer offers instead of failing', () => {
+    const helpers = createTestHelpers();
+
+    expect(helpers.sanitizeSettingsUpdate({ locale: 'de' })).toEqual({});
+    expect(helpers.formatSettingsResponse({ locale: 'de' }).locale).toBeUndefined();
   });
 
   it('persists valid tool JSON view modes', () => {

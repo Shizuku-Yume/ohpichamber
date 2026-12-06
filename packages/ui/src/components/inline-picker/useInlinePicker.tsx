@@ -41,11 +41,10 @@ export type InlinePickerHost = {
   caretCoords: (position: number) => CaretCoords | null;
   getBounds?: () => DOMRect | null;
   portalTarget?: () => Element | null;
-  rightToLeft?: boolean;
 };
 
 export function useInlinePicker(host: InlinePickerHost) {
-  const { pickers, getText, getCaret, replaceRange, caretCoords, getBounds, portalTarget, rightToLeft = false } = host;
+  const { pickers, getText, getCaret, replaceRange, caretCoords, getBounds, portalTarget } = host;
   const [open, setOpen] = React.useState<OpenPicker | null>(null);
   const [placement, setPlacement] = React.useState<ReturnType<typeof placeCaretPopup> | null>(null);
   const style = React.useMemo(() => (placement ? fixedPopupStyle(placement) : null), [placement]);
@@ -81,7 +80,7 @@ export function useInlinePicker(host: InlinePickerHost) {
       const bounds = getBounds?.() ?? anchorRef.current?.parentElement?.getBoundingClientRect() ?? null;
       if (!caret || !bounds) return;
       const caretBottom = caretCoords(getCaret())?.bottom ?? caret.bottom;
-      const next = placeCaretPopup({ caret, caretBottom, bounds, limits: viewportLimits(), width, rightToLeft });
+      const next = placeCaretPopup({ caret, caretBottom, bounds, limits: viewportLimits(), width });
       setPlacement((current) => (samePlacement(current, next) ? current : next));
     };
     measure();
@@ -96,7 +95,7 @@ export function useInlinePicker(host: InlinePickerHost) {
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-  }, [caretCoords, from, getBounds, getCaret, query, rightToLeft, width]);
+  }, [caretCoords, from, getBounds, getCaret, query, width]);
 
   const openRef = React.useRef(open);
   React.useLayoutEffect(() => {

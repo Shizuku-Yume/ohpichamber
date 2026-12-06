@@ -30,11 +30,11 @@ const answering = (bodies: string[]) => {
 describe('createGuestStatusViewReader', () => {
   test('asks the source path with the panel directory and keeps unchanged rows', async () => {
     const service = answering([JSON.stringify(view('10%')), JSON.stringify(view('10%')), JSON.stringify(view('25%'))]);
-    const reader = createGuestStatusViewReader('monitor', '/status', { directory: '/repo', locale: 'de' }, service.read);
+    const reader = createGuestStatusViewReader('monitor', '/status', { directory: '/repo', locale: 'zh-CN' }, service.read);
     const first = await reader();
     const same = await reader();
     const next = await reader();
-    expect(service.requests[0]).toEqual({ guestId: 'monitor', request: { method: 'GET', path: '/status', query: { directory: '/repo', locale: 'de' } } });
+    expect(service.requests[0]).toEqual({ guestId: 'monitor', request: { method: 'GET', path: '/status', query: { directory: '/repo', locale: 'zh-CN' } } });
     if (!first.ok || !same.ok || !next.ok) throw new Error('expected three views');
     expect(same.view).toBe(first.view);
     expect(next.view).not.toBe(first.view);

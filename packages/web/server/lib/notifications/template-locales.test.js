@@ -33,12 +33,15 @@ describe('notification template locales', () => {
   it('matches a language tag the way a runtime reports it', () => {
     expect(normalizeNotificationLocale('zh-CN')).toBe('zh-CN');
     expect(normalizeNotificationLocale('zh-cn')).toBe('zh-CN');
-    expect(normalizeNotificationLocale('zh_TW')).toBe('zh-TW');
-    expect(normalizeNotificationLocale('pt-BR')).toBe('pt-BR');
-    expect(normalizeNotificationLocale('pt_br')).toBe('pt-BR');
-    expect(normalizeNotificationLocale('fr-CA')).toBe('fr');
-    expect(normalizeNotificationLocale('de-DE')).toBe('de');
-    expect(normalizeNotificationLocale('ko-KR')).toBe('ko');
+    expect(normalizeNotificationLocale('en-US')).toBe('en');
+    expect(normalizeNotificationLocale('en_GB')).toBe('en');
+  });
+
+  it('maps every Chinese regional tag to Simplified Chinese', () => {
+    expect(normalizeNotificationLocale('zh_TW')).toBe('zh-CN');
+    expect(normalizeNotificationLocale('zh-HK')).toBe('zh-CN');
+    expect(normalizeNotificationLocale('zh-Hant')).toBe('zh-CN');
+    expect(normalizeNotificationLocale('zh')).toBe('zh-CN');
   });
 
   it('falls back to English for a tag it does not know', () => {
@@ -57,12 +60,12 @@ describe('notification template locales', () => {
   });
 
   it('takes the default for an empty field and keeps the one the user wrote', () => {
-    const defaults = defaultNotificationTemplates('de');
+    const defaults = defaultNotificationTemplates('zh-CN');
     expect(withTemplateDefaults({ title: '', message: '' }, defaults.completion)).toEqual(defaults.completion);
-    expect(withTemplateDefaults({ title: 'Fertig', message: '' }, defaults.completion))
-      .toEqual({ title: 'Fertig', message: defaults.completion.message });
-    expect(withTemplateDefaults({ title: '   ', message: 'Meins' }, defaults.completion))
-      .toEqual({ title: defaults.completion.title, message: 'Meins' });
+    expect(withTemplateDefaults({ title: 'Done', message: '' }, defaults.completion))
+      .toEqual({ title: 'Done', message: defaults.completion.message });
+    expect(withTemplateDefaults({ title: '   ', message: 'Mine' }, defaults.completion))
+      .toEqual({ title: defaults.completion.title, message: 'Mine' });
     expect(withTemplateDefaults(undefined, defaults.error)).toEqual(defaults.error);
   });
 });

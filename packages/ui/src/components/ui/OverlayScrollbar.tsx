@@ -1,7 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/useUIStore";
-import { isRightToLeft } from '@/lib/i18n';
 
 export type OverlayScrollbarProps = {
   containerRef: React.RefObject<HTMLElement | null>;
@@ -63,7 +62,6 @@ function bindScrollbar(
 
   let verticalThumbPixelsPerScrollPixel = 0;
   let horizontalThumbPixelsPerScrollPixel = 0;
-  let horizontalScrollOrigin = 0;
 
   let hideTimerId: ReturnType<typeof setTimeout> | null = null;
   let hideDeadlineMs = 0;
@@ -128,7 +126,6 @@ function bindScrollbar(
 
     if (horizontal) {
       horizontalThumbPixelsPerScrollPixel = horizontal.thumbPixelsPerScrollPixel;
-      horizontalScrollOrigin = isRightToLeft(container) ? scrollWidth - clientWidth : 0;
       setHidden(horizontalThumb, false);
       setStyle(horizontalThumb, "width", `${horizontal.length}px`);
     } else {
@@ -142,7 +139,7 @@ function bindScrollbar(
       verticalThumb.style.transform = `translate3d(0, ${TRACK_INSET + options.verticalTrackStart + container.scrollTop * verticalThumbPixelsPerScrollPixel}px, 0)`;
     }
     if (!horizontalThumb.hidden) {
-      horizontalThumb.style.transform = `translate3d(${TRACK_INSET + (horizontalScrollOrigin + container.scrollLeft) * horizontalThumbPixelsPerScrollPixel}px, 0, 0)`;
+      horizontalThumb.style.transform = `translate3d(${TRACK_INSET + container.scrollLeft * horizontalThumbPixelsPerScrollPixel}px, 0, 0)`;
     }
   };
 

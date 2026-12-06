@@ -40,7 +40,6 @@ const i18nModule = await import('@/lib/i18n');
 mock.module('@/lib/i18n', () => ({
     ...i18nModule,
     useI18n: () => ({ t: (key: string) => key }),
-    isRightToLeft: () => false,
 }));
 mock.module('@/hooks/useLocalTTS', () => ({ useLocalTTS: () => ({}) }));
 mock.module('@/lib/voice/browserVoiceService', () => ({ browserVoiceService: { waitForVoices: async () => [] } }));

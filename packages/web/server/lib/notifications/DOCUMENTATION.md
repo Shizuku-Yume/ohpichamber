@@ -21,7 +21,7 @@ Notification formatting, trigger runtime, SSE/UI broadcast, Web Push, native APN
 - `runtime.ts` — canonical event trigger runtime (run completion/failure, approvals, questions) with 500 ms debounce, subtask/goal suppression, auto-review/share-answer/pull-request notifications, and push fanout.
 - `push-tags-store.ts` — atomic persistence (`0o600`) of pending push tags (`{ tag, nativeTag, nid, sessionId, at }`) and the 20 most recently cleared `tag@nid` entries (`MAX_RECENTLY_CLEARED = 20`). Mints monotonically rising `nid` values, expires entries after 7 days (`MAX_AGE_MS`), caps total tags at 500 (`MAX_TAGS`) and plugin tags at 10 per session / 100 total (evicting plugin tags before other kinds on overflow). Invalid entries are skipped with a warning; unreadable files disable persistence rather than overwriting disk state, while delivery continues on write errors.
 - `template-runtime.ts` — template interpolation, last-assistant-message extraction from canonical `sessionService.open` / `history`, and `buildTemplateVariables`.
-- `template-locales.ts` / `pull-request-locales.ts` — localized default notification texts per interface language (unknown tags fall back to English).
+- `template-locales.ts` / `pull-request-locales.ts` — localized default notification texts per interface language (regional tags of a shipped language resolve to it, e.g. every `zh*` tag to `zh-CN`; anything else falls back to English).
 - `message.ts` — `truncateNotificationText` and `prepareNotificationLastMessage`.
 
 ## Plugin notification route

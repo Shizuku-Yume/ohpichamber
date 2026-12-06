@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { isRightToLeft } from '@/lib/i18n';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { textareaCaretCoords } from './placement';
 import { useInlinePicker, type InlinePicker } from './useInlinePicker';
@@ -65,7 +64,6 @@ export function useTextareaInlinePicker(
     caretCoords: React.useCallback((position: number) => (field ? textareaCaretCoords(field, position) : null), [field]),
     getBounds: React.useCallback(() => field?.getBoundingClientRect() ?? null, [field]),
     portalTarget: React.useCallback(() => field?.closest('[data-slot="dialog-content"], [role="dialog"]') ?? null, [field]),
-    rightToLeft: field ? isRightToLeft(field) : false,
   });
 
   React.useEffect(() => {

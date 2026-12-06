@@ -27,8 +27,8 @@ const settled = (promise: Promise<void>) => promise.then(() => 'resolved', (erro
 describe('the shared page submitter', () => {
   test('posts one answer as the viewer reads it and settles on its reply', async () => {
     const { sent, inits, submit, fromViewer } = setup();
-    fromViewer({ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk' });
-    expect(inits).toEqual([{ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk' }]);
+    fromViewer({ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'zh-CN' });
+    expect(inits).toEqual([{ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'zh-CN' }]);
     const answer = settled(submit({ value: 'b', fields: { when: '2026-11-20' } }, ' B · Friday '));
     expect(sent).toEqual([{ source: 'ohpichamber-share-document', type: 'submit', data: { value: 'b', fields: { when: '2026-11-20' } }, summary: 'B · Friday' }]);
     expect(await settled(submit({}, 'again'))).toBe('rejected: An answer is already on its way');

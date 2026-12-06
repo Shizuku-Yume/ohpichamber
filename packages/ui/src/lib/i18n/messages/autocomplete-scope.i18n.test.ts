@@ -2,9 +2,9 @@ import { describe, expect, test } from 'bun:test';
 
 import { autocompleteScopeI18n } from './autocomplete-scope.i18n';
 
-const locales = ['en', 'de', 'fr', 'nl', 'es', 'ja', 'pt-BR', 'uk', 'ko', 'pl', 'zh-CN', 'zh-TW', 'tr', 'ar', 'he'] as const;
+const locales = ['en', 'zh-CN'] as const;
 // Product names stay as written in every locale, and so does a word some languages share with English.
-const sameAsEnglish = (locale: string, key: string) => key.endsWith('.omp') || key.endsWith('.ohpichamber') || (locale === 'nl' && key.endsWith('.project'));
+const sameAsEnglish = (key: string) => key.endsWith('.omp') || key.endsWith('.ohpichamber');
 
 describe('autocomplete scope translations', () => {
   test('provides every key in every supported locale, translated', () => {
@@ -15,7 +15,7 @@ describe('autocomplete scope translations', () => {
       expect(Object.keys(translated)).toEqual(keys);
       for (const key of keys) {
         expect(translated[key]).toBeTruthy();
-        if (locale !== 'en' && !sameAsEnglish(locale, key)) expect(translated[key]).not.toBe(english[key]);
+        if (locale !== 'en' && !sameAsEnglish(key)) expect(translated[key]).not.toBe(english[key]);
       }
     }
   });

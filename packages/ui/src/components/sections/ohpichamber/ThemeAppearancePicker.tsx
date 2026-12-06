@@ -51,7 +51,7 @@ const filterThemes = (themes: Theme[], query: string): Theme[] => {
 };
 
 export function ThemeAppearancePicker() {
-  const { t, direction } = useI18n();
+  const { t } = useI18n();
   const { isMobile } = useDeviceInfo();
   const {
     currentTheme,
@@ -118,10 +118,8 @@ export function ThemeAppearancePicker() {
                     selectMode(option.value);
                     return;
                   }
-                  const forward = direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-                  const backward = direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
-                  const step = event.key === forward || event.key === 'ArrowDown' ? 1
-                    : event.key === backward || event.key === 'ArrowUp' ? -1 : 0;
+                  const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1
+                    : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
                   if (!step) return;
                   event.preventDefault();
                   const next = MODE_OPTIONS[(index + step + MODE_OPTIONS.length) % MODE_OPTIONS.length];

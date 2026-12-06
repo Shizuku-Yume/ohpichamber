@@ -2,42 +2,38 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'bun:test';
 import { I18nProvider } from '@/lib/i18n';
 import { dict as en } from '@/lib/i18n/messages/en';
-import { dict as de } from '@/lib/i18n/messages/de';
-import { dict as es } from '@/lib/i18n/messages/es';
-import { dict as fr } from '@/lib/i18n/messages/fr';
-import { dict as ja } from '@/lib/i18n/messages/ja';
-import { dict as ko } from '@/lib/i18n/messages/ko';
-import { dict as pl } from '@/lib/i18n/messages/pl';
-import { dict as ptBR } from '@/lib/i18n/messages/pt-BR';
-import { dict as uk } from '@/lib/i18n/messages/uk';
 import { dict as zhCN } from '@/lib/i18n/messages/zh-CN';
-import { dict as zhTW } from '@/lib/i18n/messages/zh-TW';
 import { GitOperationStatus } from './GitOperationStatus';
 import type { GitActionRecovery } from './useGitOperationRecovery';
 
 const entry: GitActionRecovery = {
   executing: false, checking: false,
-  reads: [{ runtimeKey: 'runtime-a', availability: 'available', operation: {
-    operationId: 'git_original', runtimeIdentity: { id: 'server-a', platform: 'web' },
-    transport: { fetch: { mode: 'system', verification: { status: 'unverified', reason: 'system-credentials' } }, push: { mode: 'system', verification: { status: 'unverified', reason: 'system-credentials' } } },
-    target: { operation: 'sync', repositoryId: 'repo-a', bindingRevision: 1, configRevision: 'config-a',
-      fetch: { name: 'origin', endpoint: { displayUrl: 'https://example.com/repo.git', fingerprint: 'fetch' }, sourceRef: 'refs/heads/main', destinationRef: 'refs/remotes/origin/main' },
-      pull: { destinationRef: 'refs/heads/main' },
-      push: { name: 'origin', endpoint: { displayUrl: 'https://example.com/repo.git', fingerprint: 'push' }, sourceRef: 'refs/heads/main', destinationRef: 'refs/heads/main' },
-    },
-    state: 'partial', error: { code: 'TRANSPORT_FAILED', message: 'Push rejected' },
-    completedSteps: ['transferred', 'updated-local-repository'],
-    stepResults: [{ step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'succeeded' }, { step: 'push', status: 'failed' }],
-  } }],
+  reads: [{
+    runtimeKey: 'runtime-a', availability: 'available', operation: {
+      operationId: 'git_original', runtimeIdentity: { id: 'server-a', platform: 'web' },
+      transport: { fetch: { mode: 'system', verification: { status: 'unverified', reason: 'system-credentials' } }, push: { mode: 'system', verification: { status: 'unverified', reason: 'system-credentials' } } },
+      target: {
+        operation: 'sync', repositoryId: 'repo-a', bindingRevision: 1, configRevision: 'config-a',
+        fetch: { name: 'origin', endpoint: { displayUrl: 'https://example.com/repo.git', fingerprint: 'fetch' }, sourceRef: 'refs/heads/main', destinationRef: 'refs/remotes/origin/main' },
+        pull: { destinationRef: 'refs/heads/main' },
+        push: { name: 'origin', endpoint: { displayUrl: 'https://example.com/repo.git', fingerprint: 'push' }, sourceRef: 'refs/heads/main', destinationRef: 'refs/heads/main' },
+      },
+      state: 'partial', error: { code: 'TRANSPORT_FAILED', message: 'Push rejected' },
+      completedSteps: ['transferred', 'updated-local-repository'],
+      stepResults: [{ step: 'fetch', status: 'succeeded' }, { step: 'pull', status: 'succeeded' }, { step: 'push', status: 'failed' }],
+    }
+  }],
 };
-const render = (entry: GitActionRecovery) => renderToStaticMarkup(<I18nProvider><GitOperationStatus entry={entry} onRefresh={() => {}} onCancel={() => {}} /></I18nProvider>);
+const render = (entry: GitActionRecovery) => renderToStaticMarkup(<I18nProvider><GitOperationStatus entry={entry} onRefresh={() => { }} onCancel={() => { }} /></I18nProvider>);
 
 describe('Git operation feedback', () => {
   test('a restored reference shows uncertainty, never planned or running history', () => {
-    const html = render({ reads: [], executing: false, checking: true, problem: 'reconciling', pending: [{
-      runtimeKey: 'a'.repeat(64), runtimeIdentity: { id: 'server-a', platform: 'web' }, repositoryId: 'repo-a',
-      operationId: 'git_saved', operation: 'push', targetDigest: 'b'.repeat(64),
-    }] });
+    const html = render({
+      reads: [], executing: false, checking: true, problem: 'reconciling', pending: [{
+        runtimeKey: 'a'.repeat(64), runtimeIdentity: { id: 'server-a', platform: 'web' }, repositoryId: 'repo-a',
+        operationId: 'git_saved', operation: 'push', targetDigest: 'b'.repeat(64),
+      }]
+    });
     expect(html).toContain('git_saved');
     expect(html).toContain('Status unknown');
     expect(html).toContain('Checking the previous Git transfer');
@@ -99,12 +95,10 @@ describe('Git operation feedback', () => {
     expect(html).toContain('https://modules.example/module.git');
   });
 
-  test('all 11 shipped dictionaries contain translated operation feedback', () => {
+  test('the Chinese dictionary contains translated operation feedback', () => {
     const keys = Object.keys(en).filter((key) => key.startsWith('gitView.operation.'));
-    for (const dictionary of [de, es, fr, ja, ko, pl, ptBR, uk, zhCN, zhTW]) {
-      const translated = new Map(Object.entries(dictionary));
-      for (const key of keys) expect(translated.get(key)).toBeTruthy();
-      expect(dictionary['gitView.operation.unknownHint']).not.toBe(en['gitView.operation.unknownHint']);
-    }
+    const translated = new Map(Object.entries(zhCN));
+    for (const key of keys) expect(translated.get(key)).toBeTruthy();
+    expect(zhCN['gitView.operation.unknownHint']).not.toBe(en['gitView.operation.unknownHint']);
   });
 });

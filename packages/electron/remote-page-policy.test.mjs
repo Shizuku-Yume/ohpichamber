@@ -91,7 +91,7 @@ describe('remote tray commands', () => {
 
 describe('parseTrayLocale', () => {
   test('accepts the UI locale codes the tray has labels for', () => {
-    for (const value of ['en', 'de', 'uk', 'pt-BR', 'zh-TW']) {
+    for (const value of ['en', 'zh-CN']) {
       expect(parseTrayLocale(value)).toBe(value);
     }
   });

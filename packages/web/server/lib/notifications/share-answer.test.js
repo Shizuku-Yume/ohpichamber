@@ -81,7 +81,7 @@ describe('shared page answer notifications', () => {
   });
 
   it('collapses answers delivered close together into one notification about the newest', async () => {
-    const h = harness({ locale: 'uk' });
+    const h = harness({ locale: 'zh-CN' });
     h.runtime.notifyShareAnswer(answer('Yulia', 'ses_1'));
     await vi.advanceTimersByTimeAsync(1_000);
     h.runtime.notifyShareAnswer(answer('Denis', 'ses_2'));
@@ -90,7 +90,7 @@ describe('shared page answer notifications', () => {
     await settle();
 
     expect(h.ui).toHaveBeenCalledTimes(1);
-    expect(h.ui.mock.calls[0][0]).toMatchObject({ title: 'Відповідей на поширені сторінки: 3', body: 'Yulia, Denis', sessionId: 'ses_3', tag: 'share-ses_3' });
+    expect(h.ui.mock.calls[0][0]).toMatchObject({ title: '共享页面收到 3 条回复', body: 'Yulia, Denis', sessionId: 'ses_3', tag: 'share-ses_3' });
   });
 
   it('stays silent with the completion toggle off', async () => {

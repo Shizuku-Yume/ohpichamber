@@ -61,40 +61,39 @@ describe('escapeRegexLiterals after esbuild ASCII', () => {
 describe('locale slices', () => {
   const feature = `export const routingI18n = {
   en: { 'a': 'Auto' },
-  uk: { 'a': 'Авто' },
   'zh-CN': { 'a': '自动' },
 };`;
   const featureId = '/repo/packages/ui/src/lib/i18n/messages/routing.i18n.ts';
 
   test('a locale dictionary gets only its own locale', () => {
-    expect(sliceLocale(feature, `${featureId}?i18n-locale=uk`)?.code).toContain("export const routingI18n = {uk: { 'a': 'Авто' }}");
+    expect(sliceLocale(feature, `${featureId}?i18n-locale=en`)?.code).toContain("export const routingI18n = {en: { 'a': 'Auto' }}");
   });
 
   test('a quoted locale key is matched', () => {
     const sliced = sliceLocale(feature, `${featureId}?i18n-locale=zh-CN`);
     expect(sliced?.code).toContain('自动');
-    expect(sliced?.code).not.toContain('Авто');
+    expect(sliced?.code).not.toContain('Auto');
     expect(sliced?.missingLocale).toBe(false);
   });
 
   test('a locale the aggregate does not carry slices to an empty object', () => {
-    const sliced = sliceLocale(feature, `${featureId}?i18n-locale=he`);
+    const sliced = sliceLocale(feature, `${featureId}?i18n-locale=xx`);
     expect(sliced?.missingLocale).toBe(true);
     expect(sliced?.code).toContain('export const routingI18n = {}');
   });
 
   test('a module of another shape and one without the query are left whole', () => {
-    expect(sliceLocale('export const a = { en: {} };\nexport const b = 1;', `${featureId}?i18n-locale=uk`)).toBeNull();
-    expect(sliceLocale('export const a = { ...base, uk: {} };', `${featureId}?i18n-locale=uk`)).toBeNull();
+    expect(sliceLocale('export const a = { en: {} };\nexport const b = 1;', `${featureId}?i18n-locale=en`)).toBeNull();
+    expect(sliceLocale('export const a = { ...base, en: {} };', `${featureId}?i18n-locale=en`)).toBeNull();
     expect(sliceLocale(feature, featureId)).toBeNull();
   });
 
   test('only imports of a feature file from a locale dictionary are redirected', () => {
-    expect(dictionaryLocale('/x/i18n/messages/pt-BR.settings.ts')).toBe('pt-BR');
-    expect(dictionaryLocale('/x/i18n/messages/uk.ts')).toBe('uk');
+    expect(dictionaryLocale('/x/i18n/messages/zh-CN.settings.ts')).toBe('zh-CN');
+    expect(dictionaryLocale('/x/i18n/messages/en.ts')).toBe('en');
     expect(dictionaryLocale('/x/components/Panel.tsx')).toBeNull();
-    expect(localeSliceId(featureId, 'uk')).toBe(`${featureId}?i18n-locale=uk`);
-    expect(localeSliceId('/x/i18n/messages/en.ts', 'uk')).toBeNull();
+    expect(localeSliceId(featureId, 'en')).toBe(`${featureId}?i18n-locale=en`);
+    expect(localeSliceId('/x/i18n/messages/en.ts', 'en')).toBeNull();
   });
 });
 

@@ -28,20 +28,7 @@ type I18nModule = { readonly dict: Partial<I18nDictionary> };
 // import instead of asserted after a union of import results.
 const DICTIONARY_LOADERS = {
   en: () => import('./messages/en'),
-  de: () => import('./messages/de'),
-  fr: () => import('./messages/fr'),
-  nl: () => import('./messages/nl'),
   'zh-CN': () => import('./messages/zh-CN'),
-  'zh-TW': () => import('./messages/zh-TW'),
-  uk: () => import('./messages/uk'),
-  es: () => import('./messages/es'),
-  'pt-BR': () => import('./messages/pt-BR'),
-  ko: () => import('./messages/ko'),
-  pl: () => import('./messages/pl'),
-  ja: () => import('./messages/ja'),
-  tr: () => import('./messages/tr'),
-  ar: () => import('./messages/ar'),
-  he: () => import('./messages/he'),
 } satisfies Record<Locale, () => Promise<I18nModule>>;
 
 async function loadDictionary(locale: Locale): Promise<I18nDictionary> {

@@ -256,27 +256,27 @@ describe('useWalkthroughStore — walkthrough language', () => {
   // The read carries it too: readiness is an answer about a specific request,
   // and the language instruction is part of that request.
   test('sends the resolved language with both the read and the generation', async () => {
-    await useWalkthroughStore.getState().load('/repo', SOURCE, { language: 'uk' });
+    await useWalkthroughStore.getState().load('/repo', SOURCE, { language: 'zh-CN' });
     await flush();
-    expect(lastReadLanguage).toBe('uk');
+    expect(lastReadLanguage).toBe('zh-CN');
 
-    void useWalkthroughStore.getState().generate('/repo', SOURCE, { language: 'uk' });
+    void useWalkthroughStore.getState().generate('/repo', SOURCE, { language: 'zh-CN' });
     await flush();
-    expect(lastGenerateLanguage).toBe('uk');
+    expect(lastGenerateLanguage).toBe('zh-CN');
     releaseGeneration?.();
     await flush();
   });
 
   test('keeps an explicit choice apart per source', () => {
     const branch: WalkthroughTarget = { source: { kind: 'branch', baseRef: 'main', headRef: 'feature' } };
-    useWalkthroughStore.getState().selectLanguage('/repo', SOURCE, 'ja');
+    useWalkthroughStore.getState().selectLanguage('/repo', SOURCE, 'zh-CN');
 
     expect(useWalkthroughStore.getState().getSelectedLanguage('/repo', branch)).toBe(undefined);
-    expect(useWalkthroughStore.getState().getSelectedLanguage('/repo', SOURCE)).toBe('ja');
+    expect(useWalkthroughStore.getState().getSelectedLanguage('/repo', SOURCE)).toBe('zh-CN');
   });
 
   test('clearing the choice returns to no explicit language', () => {
-    useWalkthroughStore.getState().selectLanguage('/repo', SOURCE, 'ja');
+    useWalkthroughStore.getState().selectLanguage('/repo', SOURCE, 'zh-CN');
     useWalkthroughStore.getState().selectLanguage('/repo', SOURCE, null);
 
     expect(useWalkthroughStore.getState().getSelectedLanguage('/repo', SOURCE)).toBe(undefined);
@@ -285,10 +285,10 @@ describe('useWalkthroughStore — walkthrough language', () => {
   test('a re-attach after a reload still names the language it would ask for', async () => {
     readResult = result({ generating: true });
 
-    await useWalkthroughStore.getState().load('/repo', SOURCE, { language: 'pl' });
+    await useWalkthroughStore.getState().load('/repo', SOURCE, { language: 'zh-CN' });
     await flush();
 
-    expect(lastGenerateLanguage).toBe('pl');
+    expect(lastGenerateLanguage).toBe('zh-CN');
     releaseGeneration?.();
     await flush();
   });
@@ -306,7 +306,7 @@ describe('useWalkthroughStore — target authority', () => {
 
   test('separates entries and selections for two accounts reviewing the same PR', async () => {
     useWalkthroughStore.getState().selectModel('/repo', PR_TARGET_A, 'anthropic/model-a');
-    useWalkthroughStore.getState().selectLanguage('/repo', PR_TARGET_A, 'uk');
+    useWalkthroughStore.getState().selectLanguage('/repo', PR_TARGET_A, 'zh-CN');
 
     readResult = prResult(PR_TARGET_A);
     await useWalkthroughStore.getState().load('/repo', PR_TARGET_A);

@@ -98,15 +98,6 @@ describe('tab strip wheel scrolling', () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  test('converts line deltas and scrolls toward later tabs in RTL', async () => {
-    host.dir = 'rtl';
-    const strip = await render();
-    await wheel(strip, { deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE });
-    expect(strip.scrollLeft).toBe(-48);
-    await wheel(strip, { deltaY: -1, deltaMode: WheelEvent.DOM_DELTA_LINE });
-    expect(strip.scrollLeft).toBe(-32);
-  });
-
   test('leaves horizontal gestures and modified wheels to the browser', async () => {
     const strip = await render();
     strip.scrollLeft = 100;

@@ -41,7 +41,4 @@ describe('caret popup placement', () => {
     expect(viewportLimits().bottom).toBe(800);
   });
 
-  test('right to left, it runs leftward from the caret', () => {
-    expect(placeCaretPopup({ caret: { top: 700, bottom: 720, left: 600 }, bounds, limits, width: 320, rightToLeft: true }).left).toBe(292);
-  });
 });

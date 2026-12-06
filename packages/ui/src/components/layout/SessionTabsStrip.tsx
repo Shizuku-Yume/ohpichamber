@@ -18,7 +18,6 @@ import {
 import {
   SortableContext,
   horizontalListSortingStrategy,
-  rectSortingStrategy,
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS as DndCSS } from '@dnd-kit/utilities';
@@ -29,7 +28,7 @@ import type { Session } from '@ohpichamber/agent-contract';
 import { contextSessionMenuSlots, type SessionMenuSlots } from '@/components/session/sidebar/sessions/sessionMenuSlots';
 import { Icon } from '@/components/icon/Icon';
 import { cn } from '@/lib/utils';
-import { isRightToLeft, useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { GLOBAL_SESSION_TAB_SCOPE, useSessionTabsStore } from '@/stores/useSessionTabsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -224,9 +223,7 @@ export const SessionTabsStrip: React.FC<{
   menuReturnsFocus?: () => boolean;
   children: React.ReactNode;
 }> = ({ renderMenu, onMenuOpenChangeComplete, suppressActiveTabControls = false, menuReturnsFocus, children }) => {
-  const { t, direction } = useI18n();
-  // external: https://docs.dndkit.com/presets/sortable/sortable-strategies RTL uses rectangle sorting because horizontal-list sorting assumes later items are farther right.
-  const isRtl = direction === 'rtl';
+  const { t } = useI18n();
   const tabIds = useSessionTabsStore((state) => state.tabIds);
   const previewTabId = useSessionTabsStore((state) => state.previewTabId);
   const ensureTab = useSessionTabsStore((state) => state.ensureTab);
@@ -345,9 +342,8 @@ export const SessionTabsStrip: React.FC<{
     const node = scrollRef.current;
     if (!node) return;
     const max = node.scrollWidth - node.clientWidth;
-    const fromLeft = isRightToLeft(node) ? max + node.scrollLeft : node.scrollLeft;
-    const left = fromLeft > 2;
-    const right = fromLeft < max - 2;
+    const left = node.scrollLeft > 2;
+    const right = node.scrollLeft < max - 2;
     setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
     const bounds = node.getBoundingClientRect();
     let previous: DOMRect | null = null;
@@ -405,7 +401,7 @@ export const SessionTabsStrip: React.FC<{
           modifiers={[restrictToXAxis]}
           onDragEnd={handleDragEnd}
         >
-          <SortableContext items={tabIdsInOrder} strategy={isRtl ? rectSortingStrategy : horizontalListSortingStrategy}>
+          <SortableContext items={tabIdsInOrder} strategy={horizontalListSortingStrategy}>
             {tabs.map((tab, index) => (
               <SessionTabItem
                 tabNumber={index + 1}

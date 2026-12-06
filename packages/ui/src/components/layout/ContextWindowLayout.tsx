@@ -17,7 +17,7 @@ import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useTerminalSessionKeepalive } from '@/hooks/useTerminalSessionKeepalive';
 import { useContextWindowPanel } from '@/hooks/useContextWindowPanel';
 import { getDesktopMacosMajorVersion, isDesktopShell } from '@/lib/desktop';
-import { getInlineStartSide, useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { isZoneShown } from '@/lib/workspace/zones';
 import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
@@ -35,20 +35,19 @@ const useFollowedLabel = (): string => {
 };
 
 const ContextWindowHeader: React.FC = () => {
-  const { direction } = useI18n();
   const label = useFollowedLabel();
   const macosMajor = getDesktopMacosMajorVersion();
   const hasMacTrafficLights = Number.isFinite(macosMajor) && macosMajor > 0;
   const { usesFramelessChrome, side } = useDesktopWindowControlsLayout();
-  const controlsAtStart = usesFramelessChrome && side === getInlineStartSide(direction);
+  const controlsAtStart = usesFramelessChrome && side === 'left';
   const controlsAtEnd = usesFramelessChrome && !controlsAtStart;
   const macosHeight = hasMacTrafficLights ? (macosMajor >= 26 ? 'h-11' : macosMajor <= 15 ? 'h-14' : 'h-12') : 'h-12';
   return (
     <header
       className={cn(
         'app-region-drag flex shrink-0 select-none items-center gap-3 bg-background',
-        hasMacTrafficLights ? 'pl-[88px]' : direction === 'rtl' && controlsAtEnd ? 'pl-0' : 'pl-3',
-        direction === 'ltr' && controlsAtEnd ? 'pr-0' : 'pr-3',
+        hasMacTrafficLights ? 'pl-[88px]' : 'pl-3',
+        controlsAtEnd ? 'pr-0' : 'pr-3',
         macosHeight,
       )}
     >

@@ -3,7 +3,6 @@ import { describe, expect, test } from 'bun:test';
 import { formatMessage, type I18nKey, type I18nParams } from '@/lib/i18n';
 import type { I18nDictionary } from '@/lib/i18n/store';
 import { dict as en } from '@/lib/i18n/messages/en';
-import { dict as de } from '@/lib/i18n/messages/de';
 import { dict as zhCn } from '@/lib/i18n/messages/zh-CN';
 import { formatCompactDuration, formatRelativeTime } from './scheduledTasksRelativeTime';
 
@@ -32,7 +31,6 @@ describe('formatCompactDuration', () => {
 
   test('a single unit renders alone', () => {
     expect(formatCompactDuration([[9, 'hour']], 'en-US')).toBe('9h');
-    expect(formatCompactDuration([[3, 'day']], 'de-DE')).toBe('3 T');
   });
 });
 
@@ -53,11 +51,6 @@ describe('formatRelativeTime', () => {
     expect(at(-(9 * HOUR + 10 * MINUTE), zhCn, 'zh-CN')).toBe('9小时10分钟 前');
     expect(at(42 * MINUTE, zhCn, 'zh-CN')).toBe('42 分钟后');
     expect(at(9 * HOUR + 10 * MINUTE, zhCn, 'zh-CN')).not.toContain('h');
-  });
-
-  test('a third locale follows its own unit words and phrasing', () => {
-    expect(at(9 * HOUR + 10 * MINUTE, de, 'de-DE')).toBe('in 9h, 10 Min.');
-    expect(at(-(3 * DAY + 2 * HOUR), de, 'de-DE')).toBe('3 T, 2h her');
   });
 
   test('an absent or non-finite next run renders nothing', () => {

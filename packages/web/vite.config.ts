@@ -72,9 +72,9 @@ export default defineConfig({
       },
     },
     // Locale dictionaries keep only their own locale's slices of the shared
-    // i18n aggregates, so the eager bootstrap stops carrying all fifteen
-    // locales. Build-time only transform: the sources stay untouched for the
-    // upstream merge and the key-parity tests.
+    // i18n aggregates, so the eager bootstrap does not carry every locale's
+    // copy of them. Build-time only transform: the sources stay untouched for
+    // the key-parity tests.
     ...localeSlicesPlugins(),
     themeJsonHmrPlugin(),
     VitePWA({

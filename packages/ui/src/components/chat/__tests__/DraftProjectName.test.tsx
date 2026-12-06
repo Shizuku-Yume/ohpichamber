@@ -146,12 +146,12 @@ test('useDraftHeading returns literal {project} template when requested', async 
   expect(textResult).not.toContain('{project}');
 });
 
-test('renderDraftTitle keeps RTL isolation and trailing punctuation intact', async () => {
+test('renderDraftTitle keeps trailing punctuation attached to the inserted project label', async () => {
   await act(async () => root.render(
     <h1>{renderDraftTitle('מה בונים ב-{project}?', 'MyProject')}</h1>,
   ));
   const heading = host.querySelector('h1');
-  expect(heading?.textContent).toBe('מה בונים ב-\u2068MyProject\u2069?');
+  expect(heading?.textContent).toBe('מה בונים ב-MyProject?');
   const nowrapTail = heading?.querySelector('span > span.whitespace-nowrap');
-  expect(nowrapTail?.textContent).toBe('t\u2069?');
+  expect(nowrapTail?.textContent).toBe('t?');
 });

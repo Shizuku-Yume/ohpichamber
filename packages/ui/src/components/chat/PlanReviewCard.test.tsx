@@ -3,18 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { QuestionRequest } from '@ohpichamber/agent-contract';
 import { I18nProvider } from '@/lib/i18n';
 import { dict as en } from '@/lib/i18n/messages/en';
-import { dict as de } from '@/lib/i18n/messages/de';
-import { dict as es } from '@/lib/i18n/messages/es';
-import { dict as fr } from '@/lib/i18n/messages/fr';
-import { dict as ja } from '@/lib/i18n/messages/ja';
-import { dict as ko } from '@/lib/i18n/messages/ko';
-import { dict as nl } from '@/lib/i18n/messages/nl';
-import { dict as pl } from '@/lib/i18n/messages/pl';
-import { dict as ptBR } from '@/lib/i18n/messages/pt-BR';
-import { dict as tr } from '@/lib/i18n/messages/tr';
-import { dict as uk } from '@/lib/i18n/messages/uk';
 import { dict as zhCN } from '@/lib/i18n/messages/zh-CN';
-import { dict as zhTW } from '@/lib/i18n/messages/zh-TW';
 import { SyncContext, SyncRuntimeContext } from '@/sync/sync-context';
 import { PlanReviewCard } from './PlanReviewCard';
 
@@ -72,18 +61,15 @@ describe('PlanReviewCard', () => {
         expect(renderCard({ ...form, schema: { type: 'omp.ask', questions: [] } })).toBe('');
     });
 
-    test('provides translated plan-review messages in every shipped dictionary', () => {
+    test('provides translated plan-review messages in the Chinese dictionary', () => {
         const keys = [
             'chat.planReview.title', 'chat.planReview.reference', 'chat.planReview.approve',
             'chat.planReview.approveCompact', 'chat.planReview.feedback',
             'chat.planReview.feedbackPlaceholder', 'chat.planReview.sendFeedback', 'chat.planReview.reject',
         ] as const;
-        for (const dictionary of [de, es, fr, ja, ko, nl, pl, ptBR, tr, uk, zhCN, zhTW]) {
-            for (const key of keys) {
-                expect(dictionary[key].trim()).not.toBe('');
-                // “Feedback” is also the established German and Dutch noun.
-                if (key !== 'chat.planReview.feedback') expect(dictionary[key]).not.toBe(en[key]);
-            }
+        for (const key of keys) {
+            expect(zhCN[key].trim()).not.toBe('');
+            expect(zhCN[key]).not.toBe(en[key]);
         }
     });
 });

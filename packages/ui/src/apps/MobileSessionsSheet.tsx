@@ -501,14 +501,14 @@ export const MobileSessionsSheet: React.FC<MobileSessionsSheetProps> = ({ open, 
             mobile
             placeholder={t('mobile.sessions.search.placeholder')}
             clearLabel={t('mobile.sessions.clearSearchAria')}
-              trailing={searchText !== '' ? <>
-                <SearchStatusMark status={searchStatus} scope={searchScope} />
-                <SearchInMenu mobile scope={searchScope} onChange={setSearchScope} />
-              </> : undefined}
-            />
-            {searchText !== '' && searchFailure ? <p role="status" className="px-2.5 pt-1 typography-micro text-muted-foreground">{searchFailure}</p> : null}
-          </div>
-        ) : null}
+            trailing={searchText !== '' ? <>
+              <SearchStatusMark status={searchStatus} scope={searchScope} />
+              <SearchInMenu mobile scope={searchScope} onChange={setSearchScope} />
+            </> : undefined}
+          />
+          {searchText !== '' && searchFailure ? <p role="status" className="px-2.5 pt-1 typography-micro text-muted-foreground">{searchFailure}</p> : null}
+        </div>
+      ) : null}
       {empty ? (
         <div className="min-h-0 flex-1">
           <MobileSessionsEmpty
@@ -713,7 +713,6 @@ const MobileSessionsDrawerContainer: React.FC<{
   ariaLabel: string;
   children: React.ReactNode;
 }> = ({ open, onClose, onSwipeClose, ariaLabel, children }) => {
-  const { direction } = useI18n();
   const rootRef = React.useRef<HTMLElement | null>(null);
   const drawerRef = React.useRef<HTMLElement>(null);
   useMobileDrawerFocus(drawerRef, open);
@@ -731,7 +730,7 @@ const MobileSessionsDrawerContainer: React.FC<{
   const closeFromEdge = () => (onSwipeCloseRef.current ?? onCloseRef.current)();
   useEdgeSwipe(drawerRef, {
     enabled: open,
-    ...(direction === 'rtl' ? { onLeftEdgeSwipe: closeFromEdge } : { onRightEdgeSwipe: closeFromEdge }),
+    onRightEdgeSwipe: closeFromEdge,
   });
 
   if (typeof document !== 'undefined' && !rootRef.current) {
@@ -782,7 +781,7 @@ const MobileSessionsDrawerContainer: React.FC<{
       className="oc-keyboard-inset-surface oc-side-safe-area fixed inset-0 z-50 flex flex-col bg-background text-foreground"
       style={{
         paddingTop: 'var(--oc-safe-area-top, 0px)',
-        transform: entered ? 'none' : direction === 'rtl' ? 'translateX(100%)' : 'translateX(-100%)',
+        transform: entered ? 'none' : 'translateX(-100%)',
         transition: `transform ${DRAWER_ENTER_DURATION_MS}ms ${DRAWER_EASING}`,
         visibility: visible ? 'visible' : 'hidden',
         pointerEvents: open ? 'auto' : 'none',

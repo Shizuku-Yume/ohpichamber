@@ -23,7 +23,7 @@ Object.assign(globalThis, {
 
 const { resetUIStore } = await import('@/stores/test-support/uiStore');
 
-mock.module('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }), isRightToLeft: () => false }));
+mock.module('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 mock.module('@/sync/sync-context', () => ({ useSessionDirectory: () => '/project' }));
 mock.module('@/lib/secretRequestAnswer', () => ({ answerSecretRequest: async () => undefined, readSecretRunFields: async () => null, forgetSavedSecret: async () => null }));
 mock.module('@/components/ui', () => ({ toast: { error: () => undefined } }));

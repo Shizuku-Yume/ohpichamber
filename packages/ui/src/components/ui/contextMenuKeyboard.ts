@@ -5,12 +5,11 @@ export const openContextMenuFromKeyboard = (event: React.KeyboardEvent<HTMLEleme
   const target = event.target instanceof HTMLElement ? event.target : event.currentTarget;
   event.preventDefault();
   const rect = target.getBoundingClientRect();
-  const rtl = getComputedStyle(target).direction === 'rtl';
   target.dispatchEvent(new MouseEvent('contextmenu', {
     bubbles: true,
     cancelable: true,
     button: 2,
-    clientX: rtl ? rect.right - 8 : rect.left + 8,
+    clientX: rect.left + 8,
     clientY: rect.bottom,
   }));
 };

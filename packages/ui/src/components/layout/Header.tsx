@@ -47,7 +47,7 @@ import { HeaderProjectControls } from './HeaderProjectControls';
 import { HeaderTerminalAction } from './HeaderTerminalAction';
 import { canUseElectronDesktopIPC, getDesktopMacosMajorVersion, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, startDesktopWindowDrag } from '@/lib/desktop';
 import { Icon } from "@/components/icon/Icon";
-import { getInlineStartSide, useI18n } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { useShallow } from 'zustand/react/shallow';
 import { toast } from '@/components/ui';
 import { handleSessionRenameKeyDown } from '@/components/session/sessionRenameKeyboard';
@@ -80,7 +80,7 @@ type HeaderSessionSnapshot = {
 
 export const Header: React.FC = () => {
   streamPerfCount('ui.header.render');
-  const { t, direction } = useI18n();
+  const { t } = useI18n();
   const isSidebarOpen = useUIStore((state) => state.isSidebarOpen);
   const layoutAnimationMs = useLayoutAnimationMs();
   const sessionTabsEnabled = useUIStore((state) => state.sessionTabsEnabled);
@@ -542,22 +542,15 @@ export const Header: React.FC = () => {
   const titlebarRightInset = (!isDesktopApp || usesFramelessChrome)
     ? 'calc(0.625rem + var(--oc-wco-right-inset, 0px))'
     : '0.625rem';
-  const isRtl = direction === 'rtl';
-  const titlebarStartInset = isRtl ? titlebarRightInset : titlebarLeftInset;
-  const titlebarEndInset = isRtl ? titlebarLeftInset : titlebarRightInset;
-  const endEdgeOwnedByInWindowControls = usesFramelessChrome && windowControlsSide !== getInlineStartSide(direction);
+  const endEdgeOwnedByInWindowControls = usesFramelessChrome && windowControlsSide !== 'left';
 
   useEffect(() => {
     if (typeof document === 'undefined') {
       return;
     }
-    // `--oc-titlebar-start-inset` is the logical edge the titlebar line starts
-    // from; `--oc-titlebar-left-inset` is the physical left clearance that the
-    // sidebar's top strip and the persistent overlay still read, since they keep
-    // their physical props until the RTL conversion lands.
-    document.documentElement.style.setProperty('--oc-titlebar-start-inset', titlebarStartInset);
+    document.documentElement.style.setProperty('--oc-titlebar-start-inset', titlebarLeftInset);
     document.documentElement.style.setProperty('--oc-titlebar-left-inset', titlebarLeftInset);
-  }, [titlebarLeftInset, titlebarStartInset]);
+  }, [titlebarLeftInset]);
 
   const headerInsetSpacerWidth = isSidebarOpen ? '0.75rem' : 'var(--oc-titlebar-start-inset, 0.75rem)';
   const headerControlsSpacerWidth = isSidebarOpen
@@ -629,11 +622,11 @@ export const Header: React.FC = () => {
     }
 
     const style: React.CSSProperties = { minHeight: height, height };
-    if (!endEdgeOwnedByInWindowControls && (!sizesItsOwnHeader || isRtl)) {
-      style.paddingInlineEnd = titlebarEndInset;
+    if (!endEdgeOwnedByInWindowControls && !sizesItsOwnHeader) {
+      style.paddingInlineEnd = titlebarRightInset;
     }
     return style;
-  }, [endEdgeOwnedByInWindowControls, isDesktopApp, isMacPlatform, isRtl, titlebarEndInset, titlebarMinHeight, usesFramelessChrome]);
+  }, [endEdgeOwnedByInWindowControls, isDesktopApp, isMacPlatform, titlebarRightInset, titlebarMinHeight, usesFramelessChrome]);
 
   const publishedHeaderHeightRef = React.useRef<number | null>(null);
   const publishHeaderHeight = React.useCallback((height: number | undefined) => {

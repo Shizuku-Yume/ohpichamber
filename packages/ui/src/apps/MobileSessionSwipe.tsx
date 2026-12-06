@@ -39,82 +39,80 @@ export const MobileSwipeActionsRow: React.FC<{
   contentClassName = 'relative flex w-full items-center bg-background',
   children,
 }) => {
-  const { direction } = useI18n();
-  const sign = direction === 'rtl' ? -1 : 1;
-  const contentRef = React.useRef<HTMLDivElement>(null);
-  const actionsRef = React.useRef<HTMLDivElement>(null);
-  const startRef = React.useRef<{ x: number; y: number } | null>(null);
-  const draggingRef = React.useRef(false);
-  const offsetRef = React.useRef(0);
-  const revealedRef = React.useRef(revealed);
+    const contentRef = React.useRef<HTMLDivElement>(null);
+    const actionsRef = React.useRef<HTMLDivElement>(null);
+    const startRef = React.useRef<{ x: number; y: number } | null>(null);
+    const draggingRef = React.useRef(false);
+    const offsetRef = React.useRef(0);
+    const revealedRef = React.useRef(revealed);
 
-  const applyOffset = React.useCallback((px: number, animate: boolean) => {
-    const el = contentRef.current;
-    if (!el) return;
-    setActionsShown(actionsRef.current, px !== 0 || (animate && px !== offsetRef.current));
-    el.style.transition = animate ? `transform ${ROW_SWIPE_SNAP_MS}ms ease-out` : 'none';
-    el.style.transform = px === 0 ? 'none' : `translateX(${px * sign}px)`;
-    offsetRef.current = px;
-  }, [sign]);
+    const applyOffset = React.useCallback((px: number, animate: boolean) => {
+      const el = contentRef.current;
+      if (!el) return;
+      setActionsShown(actionsRef.current, px !== 0 || (animate && px !== offsetRef.current));
+      el.style.transition = animate ? `transform ${ROW_SWIPE_SNAP_MS}ms ease-out` : 'none';
+      el.style.transform = px === 0 ? 'none' : `translateX(${px}px)`;
+      offsetRef.current = px;
+    }, []);
 
-  const handleTransitionEnd = (event: React.TransitionEvent) => {
-    if (event.target === contentRef.current && event.propertyName === 'transform' && offsetRef.current === 0) setActionsShown(actionsRef.current, false);
-  };
+    const handleTransitionEnd = (event: React.TransitionEvent) => {
+      if (event.target === contentRef.current && event.propertyName === 'transform' && offsetRef.current === 0) setActionsShown(actionsRef.current, false);
+    };
 
-  React.useLayoutEffect(() => {
-    revealedRef.current = revealed;
-    applyOffset(revealed ? actionsWidth : 0, true);
-  }, [actionsWidth, applyOffset, revealed]);
+    React.useLayoutEffect(() => {
+      revealedRef.current = revealed;
+      applyOffset(revealed ? actionsWidth : 0, true);
+    }, [actionsWidth, applyOffset, revealed]);
 
-  const handleTouchStart = (event: React.TouchEvent) => {
-    if (event.touches.length !== 1) return;
-    const touch = event.touches[0];
-    startRef.current = { x: touch.clientX, y: touch.clientY };
-    draggingRef.current = false;
-  };
+    const handleTouchStart = (event: React.TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      startRef.current = { x: touch.clientX, y: touch.clientY };
+      draggingRef.current = false;
+    };
 
-  const handleTouchMove = (event: React.TouchEvent) => {
-    if (!startRef.current) return;
-    const touch = event.touches[0];
-    const dx = (touch.clientX - startRef.current.x) * sign;
-    const dy = touch.clientY - startRef.current.y;
-    if (!draggingRef.current) {
-      if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
-      draggingRef.current = true;
-    }
-    const base = revealedRef.current ? actionsWidth : 0;
-    applyOffset(Math.max(0, Math.min(actionsWidth, base + dx)), false);
-  };
+    const handleTouchMove = (event: React.TouchEvent) => {
+      if (!startRef.current) return;
+      const touch = event.touches[0];
+      const dx = touch.clientX - startRef.current.x;
+      const dy = touch.clientY - startRef.current.y;
+      if (!draggingRef.current) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
+        draggingRef.current = true;
+      }
+      const base = revealedRef.current ? actionsWidth : 0;
+      applyOffset(Math.max(0, Math.min(actionsWidth, base + dx)), false);
+    };
 
-  const handleTouchEnd = () => {
-    startRef.current = null;
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    const shouldReveal = offsetRef.current > actionsWidth / 2;
-    applyOffset(shouldReveal ? actionsWidth : 0, true);
-    if (shouldReveal !== revealedRef.current) onRevealedChange(shouldReveal);
-  };
+    const handleTouchEnd = () => {
+      startRef.current = null;
+      if (!draggingRef.current) return;
+      draggingRef.current = false;
+      const shouldReveal = offsetRef.current > actionsWidth / 2;
+      applyOffset(shouldReveal ? actionsWidth : 0, true);
+      if (shouldReveal !== revealedRef.current) onRevealedChange(shouldReveal);
+    };
 
-  return (
-    <div
-      data-active-session={dataActiveSession || undefined}
-      data-mobile-session-row={sessionId}
-      className="relative oc-row-clip rounded-lg"
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchEnd}
-      style={{ touchAction: 'pan-y' }}
-    >
-      <div ref={actionsRef} className="absolute inset-y-0 inset-s-0 flex items-stretch" style={{ width: actionsWidth }} aria-hidden={!revealed}>
-        {actions}
+    return (
+      <div
+        data-active-session={dataActiveSession || undefined}
+        data-mobile-session-row={sessionId}
+        className="relative oc-row-clip rounded-lg"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
+        style={{ touchAction: 'pan-y' }}
+      >
+        <div ref={actionsRef} className="absolute inset-y-0 inset-s-0 flex items-stretch" style={{ width: actionsWidth }} aria-hidden={!revealed}>
+          {actions}
+        </div>
+        <div ref={contentRef} className={`${contentClassName} rounded-[inherit]`} onTransitionEnd={handleTransitionEnd} onTransitionCancel={handleTransitionEnd}>
+          {children}
+        </div>
       </div>
-      <div ref={contentRef} className={`${contentClassName} rounded-[inherit]`} onTransitionEnd={handleTransitionEnd} onTransitionCancel={handleTransitionEnd}>
-        {children}
-      </div>
-    </div>
-  );
-};
+    );
+  };
 
 export const MobileSessionRowActions: React.FC<{
   sessionId: string;

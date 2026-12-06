@@ -4,20 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parsePlacement } from '@ohpichamber/agent-contract';
 import { dict as enDict } from '@/lib/i18n/messages/en';
-import { dict as esDict } from '@/lib/i18n/messages/es';
-import { dict as deDict } from '@/lib/i18n/messages/de';
-import { dict as frDict } from '@/lib/i18n/messages/fr';
-import { dict as nlDict } from '@/lib/i18n/messages/nl';
-import { dict as jaDict } from '@/lib/i18n/messages/ja';
-import { dict as koDict } from '@/lib/i18n/messages/ko';
-import { dict as plDict } from '@/lib/i18n/messages/pl';
-import { dict as ptBrDict } from '@/lib/i18n/messages/pt-BR';
-import { dict as ukDict } from '@/lib/i18n/messages/uk';
 import { dict as zhCnDict } from '@/lib/i18n/messages/zh-CN';
-import { dict as zhTwDict } from '@/lib/i18n/messages/zh-TW';
-import { dict as trDict } from '@/lib/i18n/messages/tr';
-import { dict as arDict } from '@/lib/i18n/messages/ar';
-import { dict as heDict } from '@/lib/i18n/messages/he';
 import { SETTINGS_SEARCH_ITEMS } from '@/lib/settings/search';
 
 import {
@@ -34,20 +21,7 @@ const OMP_SETTING_IDS = ompLayoutSettingIds();
 
 const localeDictionaries = {
   en: enDict,
-  de: deDict,
-  fr: frDict,
-  nl: nlDict,
-  es: esDict,
-  ja: jaDict,
-  'pt-BR': ptBrDict,
-  uk: ukDict,
-  ko: koDict,
-  pl: plDict,
   'zh-CN': zhCnDict,
-  'zh-TW': zhTwDict,
-  tr: trDict,
-  ar: arDict,
-  he: heDict,
 } satisfies Record<string, Record<string, string>>;
 
 /** Engine ids the agent service places on the OMP page, read from its placement table. */
@@ -118,7 +92,7 @@ describe('OMP settings layout', () => {
     expect(tabOf('read.summarize.enabled')).toBe('editing');
   });
 
-  test('every tab and group title has copy in all fifteen locales', () => {
+  test('every tab and group title has copy in both shipped locales', () => {
     const keys = [
       ...OMP_SETTINGS_LAYOUT.map((tab) => `settings.omp.tab.${tab.id}`),
       ...OMP_SETTINGS_LAYOUT.flatMap((tab) => tab.groups.map((group) => `settings.omp.group.${group.id}`)),
@@ -130,7 +104,7 @@ describe('OMP settings layout', () => {
       }
     }
     expect(missing).toEqual([]);
-    expect(Object.keys(localeDictionaries)).toHaveLength(15);
+    expect(Object.keys(localeDictionaries)).toHaveLength(2);
   });
 
   test('every layout row has a label and description in the English dictionary', () => {

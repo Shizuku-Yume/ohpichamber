@@ -111,10 +111,10 @@ describe('the shell between the app and a received page', () => {
     shell.send(shell.page, { source: 'ohpichamber-share-document', type: 'other' });
     shell.send(shell.page, 'text');
     expect(shell.toApp).toEqual([]);
-    shell.send(shell.app, { source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk', answer: { a: 1 }, extra: 1 });
+    shell.send(shell.app, { source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'zh-CN', answer: { a: 1 }, extra: 1 });
     shell.send(shell.app, { source: 'ohpichamber-share-document', type: 'submit', summary: 'x' });
     shell.send(shell.app, { source: 'ohpichamber-share-viewer', type: 'surprise' });
     shell.send({ postMessage: () => undefined }, { source: 'ohpichamber-share-viewer', type: 'submit-result', ok: true });
-    expect(shell.toPage).toEqual([{ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'uk', answer: { a: 1 } }]);
+    expect(shell.toPage).toEqual([{ source: 'ohpichamber-share-viewer', type: 'init', wantsAnswer: true, locale: 'zh-CN', answer: { a: 1 } }]);
   });
 });

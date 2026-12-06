@@ -6,20 +6,7 @@ import { copy as enCopy } from './copy/en';
 import type { EasterEggCopy } from './copy/types';
 
 const LOADERS = {
-  de: () => import('./copy/de'),
-  fr: () => import('./copy/fr'),
-  nl: () => import('./copy/nl'),
   'zh-CN': () => import('./copy/zh-CN'),
-  'zh-TW': () => import('./copy/zh-TW'),
-  uk: () => import('./copy/uk'),
-  es: () => import('./copy/es'),
-  'pt-BR': () => import('./copy/pt-BR'),
-  ko: () => import('./copy/ko'),
-  pl: () => import('./copy/pl'),
-  ja: () => import('./copy/ja'),
-  tr: () => import('./copy/tr'),
-  ar: () => import('./copy/ar'),
-  he: () => import('./copy/he'),
 } satisfies Record<Exclude<Locale, 'en'>, () => Promise<{ copy: EasterEggCopy }>>;
 
 const useCopyStore = create<{ byLocale: Partial<Record<Locale, EasterEggCopy>> }>(() => ({ byLocale: { en: enCopy } }));

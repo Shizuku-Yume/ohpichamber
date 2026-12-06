@@ -388,9 +388,8 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   const geometry = ZONE_GEOMETRY[zone];
   const layoutAnimationMs = useLayoutAnimationMs();
   const isVertical = geometry.axis === 'y';
-  const { t, direction } = useI18n();
+  const { t } = useI18n();
   const { files, runtime } = useRuntimeAPIs();
-  const isRtl = direction === 'rtl';
   const effectiveDirectory = useEffectiveDirectory() ?? '';
   const changeRequestTerm = useChangeRequestTerm(useRepositoryReferenceProvider(effectiveDirectory || null));
   const tabT = React.useCallback<TranslateFn>(
@@ -666,8 +665,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       }
       const pointer = isVertical ? event.clientY : event.clientX;
       const towardChat = zone === 'left' ? pointer - startPointerRef.current : startPointerRef.current - pointer;
-      const delta = !isVertical && isRtl ? -towardChat : towardChat;
-      const nextSize = clampSizeForDrag(startSizeRef.current + delta);
+      const nextSize = clampSizeForDrag(startSizeRef.current + towardChat);
       if (resizingSizeRef.current === nextSize) {
         return;
       }
@@ -698,7 +696,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       window.removeEventListener('pointercancel', handleUp);
       window.removeEventListener('blur', handleWindowBlur);
     };
-  }, [applyResizeSize, clampSizeForDrag, finishResize, isResizing, isRtl, isVertical, zone]);
+  }, [applyResizeSize, clampSizeForDrag, finishResize, isResizing, isVertical, zone]);
 
   React.useEffect(() => {
     if (!isResizing) {
@@ -819,12 +817,12 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       const closeOthers = () => requestCloseTabs(allIds.filter((tabId) => tabId !== id));
       const before = allIds.slice(0, index);
       const after = allIds.slice(index + 1);
-      const closeToLeft = () => requestCloseTabs(isRtl ? after : before);
-      const closeToRight = () => requestCloseTabs(isRtl ? before : after);
+      const closeToLeft = () => requestCloseTabs(before);
+      const closeToRight = () => requestCloseTabs(after);
       const closeAll = () => requestCloseTabs(allIds);
       const hasOthers = allIds.length > 1;
-      const nothingToLeft = isRtl ? index === allIds.length - 1 : index === 0;
-      const nothingToRight = isRtl ? index === 0 : index === allIds.length - 1;
+      const nothingToLeft = index === 0;
+      const nothingToRight = index === allIds.length - 1;
       return (
         <>
           {filePath && (
@@ -876,7 +874,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
         </>
       );
     },
-    [activeTab, directoryKey, effectiveDirectory, files, isRtl, requestCloseTabs, runtime.platform, t, tabs],
+    [activeTab, directoryKey, effectiveDirectory, files, requestCloseTabs, runtime.platform, t, tabs],
   );
 
   const handleTabDragOut = React.useCallback((tabId: string, isOutside: (point: { x: number; y: number }) => boolean) => {

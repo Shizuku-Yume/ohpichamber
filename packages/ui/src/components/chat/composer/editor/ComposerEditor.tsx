@@ -15,7 +15,6 @@ import { cn } from '@/lib/utils';
 import type { ComposerLanguageContext } from '../language/tokenize';
 import type { ComposerAutoCorrect } from './autocorrect';
 import { composerLanguage, setLanguageContext } from './composerLanguage';
-import { composerBidi } from './bidi';
 import { replaceWithCaret } from './documentEdits';
 import type { ComposerEditorViewStore } from './viewStore';
 import { ComposerEditorView } from './ComposerEditorView';
@@ -221,7 +220,6 @@ export const ComposerEditor = React.memo(React.forwardRef<ComposerEditorHandle, 
                             ...historyKeymap,
                         ]),
                         composerLanguage(handlersRef.current.languageContext),
-                        composerBidi,
                         editableCompartment.of(
                             EditorView.editable.of(handlersRef.current.editable ?? true),
                         ),

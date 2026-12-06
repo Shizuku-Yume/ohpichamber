@@ -69,7 +69,7 @@ test('opens Git Settings after repository configuration finishes closing', async
 
 test('every locale supplies repository context copy', async () => {
   const keys = ['configure', 'description', 'needsAttention', 'settings'];
-  for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'pl', 'pt-BR', 'uk', 'zh-CN', 'zh-TW']) {
+  for (const locale of ['en', 'zh-CN']) {
     const { dict } = await import(`../../../lib/i18n/messages/${locale}.ts`);
     for (const key of keys) expect(dict[`gitView.context.${key}`]).toBeTruthy();
   }
@@ -83,7 +83,7 @@ test('every locale supplies checkout hydration repair copy', async () => {
     'status.invalid', 'status.client-missing', 'status.not-needed',
   ] as const;
   const { dict: english } = await import('../../../lib/i18n/messages/en.ts');
-  for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'pl', 'pt-BR', 'uk', 'zh-CN', 'zh-TW']) {
+  for (const locale of ['en', 'zh-CN']) {
     const { dict } = await import(`../../../lib/i18n/messages/${locale}.ts`);
     for (const key of keys) {
       const messageKey = `gitView.hydration.${key}` as const;
@@ -95,7 +95,7 @@ test('every locale supplies checkout hydration repair copy', async () => {
 
 test('every locale supplies the copy for a repository\u2019s other remotes', async () => {
   const { dict: english } = await import('../../../lib/i18n/messages/en.ts');
-  for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'pl', 'pt-BR', 'tr', 'uk', 'zh-CN', 'zh-TW']) {
+  for (const locale of ['en', 'zh-CN']) {
     const { dict } = await import(`../../../lib/i18n/messages/${locale}.ts`);
     for (const key of ['title', 'description'] as const) {
       const messageKey = `gitView.remotes.${key}` as const;
@@ -103,8 +103,7 @@ test('every locale supplies the copy for a repository\u2019s other remotes', asy
       if (locale !== 'en') expect(dict[messageKey]).not.toBe(english[messageKey]);
     }
     // The hydration editor asks for an identity per endpoint, and says what a
-    // stopped run needs; Turkish is covered here because the older lists above
-    // exempt it over Git terms it keeps untranslated.
+    // stopped run needs.
     for (const key of ['gitView.hydration.identity', 'gitView.hydration.authorizationNeeded'] as const) {
       expect(dict[key]).toBeTruthy();
       if (locale !== 'en') expect(dict[key]).not.toBe(english[key]);

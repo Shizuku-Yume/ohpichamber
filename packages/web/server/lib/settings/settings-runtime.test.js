@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import { createProjectIdFromPath, projectConfigFileStemOf } from '../projects/project-id.js';
 import { createSettingsRuntime } from './settings-runtime.js';
+import { createSettingsHelpers } from './settings-helpers.js';
 import { directoryReachability } from '../directory-reachability/index.js';
 
 const createRuntime = async ({
@@ -861,6 +862,64 @@ describe('settings runtime', () => {
       expect(capturedTmp).toBeTruthy();
       const files = await fsPromises.readdir(tempRoot);
       expect(files.some((f) => f.startsWith('settings.json.tmp-'))).toBe(false);
+    } finally {
+      await fsPromises.rm(tempRoot, { recursive: true, force: true });
+    }
+  });
+  it('writes settings even when settings.json holds a removed legacy locale value, preserving unrelated keys', async () => {
+    const realHelpers = createSettingsHelpers({
+      normalizePathForPersistence: (value) => value,
+      normalizeTunnelBootstrapTtlMs: (value) => value,
+      normalizeTunnelSessionTtlMs: (value) => value,
+      normalizeTunnelProvider: (value) => value,
+      normalizeTunnelMode: (value) => value,
+      normalizeOptionalPath: (value) => value,
+      normalizeManagedRemoteTunnelHostname: (value) => value,
+      normalizeManagedRemoteTunnelPresets: () => undefined,
+      normalizeManagedRemoteTunnelPresetTokens: () => undefined,
+      sanitizeTypographySizesPartial: () => undefined,
+      normalizeStringArray: (input) => input,
+      sanitizeModelRefs: () => undefined,
+      sanitizeSkillCatalogs: () => undefined,
+      sanitizeProjects: () => undefined,
+    });
+    const tempRoot = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'oc-settings-runtime-'));
+    const settingsFilePath = path.join(tempRoot, 'settings.json');
+    await fsPromises.writeFile(
+      settingsFilePath,
+      JSON.stringify({ locale: 'de', inputHistoryLimit: 42, linearClientId: 'legacy-kept', someUnrelatedKey: 'kept' }, null, 2),
+      'utf8',
+    );
+    const runtime = createSettingsRuntime({
+      fsPromises,
+      path,
+      crypto,
+      SETTINGS_FILE_PATH: settingsFilePath,
+      sanitizeProjects: (projects) => Array.isArray(projects) ? projects : [],
+      sanitizeSettingsUpdate: realHelpers.sanitizeSettingsUpdate,
+      mergePersistedSettings: realHelpers.mergePersistedSettings,
+      normalizeSettingsPaths: (settings) => ({ settings, changed: false }),
+      normalizeStringArray: (values) => values,
+      formatSettingsResponse: realHelpers.formatSettingsResponse,
+      resolveDirectoryCandidate: (value) => value,
+      managedChatsRoot: path.join(tempRoot, 'relocated-managed-chats'),
+      normalizeManagedRemoteTunnelHostname: (value) => value,
+      normalizeManagedRemoteTunnelPresets: (value) => value,
+      normalizeManagedRemoteTunnelPresetTokens: (value) => value,
+      syncManagedRemoteTunnelConfigWithPresets: async () => { },
+      upsertManagedRemoteTunnelToken: async () => { },
+    });
+    try {
+      const current = await runtime.readSettingsFromDisk();
+      expect(current.locale).toBeUndefined();
+      expect(current.inputHistoryLimit).toBe(42);
+
+      await runtime.writeSettingsToDisk({ ...current, inputHistoryLimit: 100 });
+
+      const onDisk = JSON.parse(await fsPromises.readFile(settingsFilePath, 'utf8'));
+      expect(onDisk.inputHistoryLimit).toBe(100);
+      expect(onDisk.linearClientId).toBe('legacy-kept');
+      expect(onDisk.someUnrelatedKey).toBe('kept');
     } finally {
       await fsPromises.rm(tempRoot, { recursive: true, force: true });
     }

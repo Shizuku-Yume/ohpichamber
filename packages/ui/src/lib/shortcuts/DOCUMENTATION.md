@@ -26,7 +26,7 @@
 
 ## Native Menu (`nativeMenu`)
 
-`useMenuActions` sends effective `nativeMenu` combos to Electron main (`packages/electron/menu-shortcuts.mjs`) so accelerators work across focused terminals, in-app browser, extension frames, Mini Chat, and hung pages while keeping hints current. In web, terminal capture also handles the three zoom bindings when focused (desktop/mobile do not). `isShortcutAvailable` excludes unavailable menu keys from Settings, Help, and conflict checks; the recorder restricts `nativeMenu` actions to one chord with a non-Shift modifier. `abort_run` stays out of Settings (double Escape in composer).
+`useMenuActions` sends effective `nativeMenu` combos to Electron main (`packages/electron/menu-shortcuts.mjs`) so accelerators work across focused terminals, in-app browser, Mini Chat, and hung pages while keeping hints current. In web, terminal capture also handles the three zoom bindings when focused (desktop/mobile do not). `isShortcutAvailable` excludes unavailable menu keys from Settings, Help, and conflict checks; the recorder restricts `nativeMenu` actions to one chord with a non-Shift modifier. `abort_run` stays out of Settings (double Escape in composer).
 
 ## Dispatching and Suspension
 

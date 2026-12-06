@@ -7,7 +7,7 @@ export const firstPartyIntegrationsI18n = {
     'settings.integrations.firstParty.title': 'Built-in integrations',
     'settings.integrations.browse.label': 'Browse integrations',
     'settings.integrations.browse.hint': 'Catalog of MCP servers and skills',
-    'settings.integrations.firstParty.info': 'Accounts for services and built-in extensions shipped with OhPiChamber. Credentials stay on the selected instance.',
+    'settings.integrations.firstParty.info': 'Accounts for the source-control providers shipped with OhPiChamber. Credentials stay on the selected instance.',
   },
   'zh-CN': {
     'settings.sourceControl.provider.description.pullRequest': '连接 {provider} 账号以处理拉取请求和议题。',
@@ -16,6 +16,6 @@ export const firstPartyIntegrationsI18n = {
     'settings.integrations.firstParty.title': '内置集成',
     'settings.integrations.browse.label': '浏览集成',
     'settings.integrations.browse.hint': 'MCP 服务器和技能的目录',
-    'settings.integrations.firstParty.info': 'OhPiChamber 自带服务和内置扩展的账户。凭据保存在所选实例上。',
+    'settings.integrations.firstParty.info': 'OhPiChamber 自带的源代码托管服务的账户。凭据保存在所选实例上。',
   },
 } as const;

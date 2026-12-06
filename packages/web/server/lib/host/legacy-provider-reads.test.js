@@ -19,6 +19,7 @@ import { createSettingsRuntime } from '../settings/settings-runtime.js';
 import { createHostSessionState } from './session-state.js';
 
 const openHostStates = [];
+const pendingRouteStartup = [];
 let directory;
 
 beforeEach(async () => {
@@ -28,6 +29,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  while (pendingRouteStartup.length > 0) {
+    await pendingRouteStartup.pop();
+  }
   while (openHostStates.length > 0) {
     await openHostStates.pop().close();
   }
@@ -167,10 +171,11 @@ const createLegacyReadApp = async () => {
     resolveTransportRepository: async () => structuredClone(repository),
     readTransportAccount: async () => null,
   });
-  registerSourceControlRoutes(app, {
+  const sourceControlRoutes = registerSourceControlRoutes(app, {
     configRoot: directory,
     bindingService,
   });
+  pendingRouteStartup.push(sourceControlRoutes.whenReady);
   const hostState = createHostSessionState({ dataDir: directory });
   openHostStates.push(hostState);
   await hostState.initialize();

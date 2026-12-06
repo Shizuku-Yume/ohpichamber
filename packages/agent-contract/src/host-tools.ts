@@ -18,7 +18,7 @@ export const OHPICHAMBER_WAIT_DESCRIPTION_WITH_SCRIPT = 'wait.list lists this se
 
 export const OHPICHAMBER_TOOL_DESCRIPTION = 'Invoke retained OhPiChamber project/model, session, pull request watch, schedule or file.open actions in the captured workspace. '
   + 'Pass action parameters inside input, for example {"action":"pr.watch","input":{"url":"https://github.com/owner/repo/pull/123"}} or {"action":"session.list","input":{}}. '
-  + 'pr.watch watches a pull or merge request at url (GitHub/GitLab) for check status, reviews/comments, conflicts, or merge, waking the session with a message on change; requires url, optional sessionId (defaults to calling session) and directory. '
+  + 'pr.watch watches a GitHub pull request at url for check status, reviews/comments, conflicts, or merge, waking the session with a message on change; requires url, optional sessionId (defaults to calling session) and directory. '
   + 'pr.unwatch stops watching a pull request for optional sessionId (defaults to calling session) without waking it. '
   + 'session.track puts a root project session In work; session.markDone removes it. Both accept sessionId, defaulting to this session. Pinned sessions and worktrees cannot be tracked. '
   + OHPICHAMBER_WAIT_DESCRIPTION_WITHOUT_SCRIPT;

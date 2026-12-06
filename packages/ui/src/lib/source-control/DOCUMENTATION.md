@@ -93,7 +93,7 @@ Invariants:
 
 ### Decisions
 
-- **Server-fetched descriptors**: avoids client/server version mismatch across desktop/mobile versions (`providers/runtimeList.ts` shares snapshot/no-op/wait helpers with the tracker registry).
+- **Server-fetched descriptors**: avoids client/server version mismatch across desktop/mobile versions (`providers/runtimeList.ts` owns the snapshot/no-op/wait helpers).
 - **Closed terminology and field kinds**: closed `ChangeRequestTerm`, CI terms, and settings field kinds map to translated UI templates while keeping product names, prefixes, and URLs literal.
 - **Older-server fallback**: `packages/web/src/api/source-control-providers.ts` synthesizes the built-in GitHub descriptor on 404 and normalizes instances by `instances.format`, keeping `packages/ui` provider-neutral.
 

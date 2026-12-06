@@ -115,7 +115,7 @@ export class WorkerShell {
   /**
    * Follow a native session rekey (a completed `/btw` branch). Every job this
    * shell owns is addressed by its root session id, so the running and ended
-   * records, the guest job keys and the scope all move together; a stale id
+   * records, the shell job keys and the scope all move together; a stale id
    * answers 404 to the Host's root-addressed output read.
    */
   rekey(sessionId: string): void {

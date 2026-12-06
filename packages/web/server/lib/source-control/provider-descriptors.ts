@@ -4,9 +4,6 @@ import type { ProviderDescriptor, ProviderId, PublicProviderDescriptor } from '.
 
 const BUILT_IN_DESCRIPTORS = Object.freeze([githubDescriptor]);
 
-export const builtInDefaultHosts = Object.freeze(new Set(BUILT_IN_DESCRIPTORS.flatMap((descriptor) => (
-  descriptor.instance.defaultInstances.map((instance) => new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(instance) ? instance : `https://${instance}`).hostname)
-))));
 const SHELL_ROUTE_NAMES = Object.freeze(['binding', 'instances', 'providers', 'repository-context']);
 
 const invalidId = (id: ProviderId | null | undefined) => new Error(`Source control provider id is invalid: ${String(id)}`);

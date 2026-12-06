@@ -24,7 +24,7 @@ async function createQuotePopoverFixture() {
     import '@/index.css';
 
     const root = createRoot(document.getElementById('root'));
-    const i18n = { locale: 'en', direction: 'ltr', locales: ['en'], setLocale() {}, label: locale => locale, t: key => dict[key] };
+    const i18n = { locale: 'en', locales: ['en'], setLocale() {}, label: locale => locale, t: key => dict[key] };
     function SavedQuote({ left }) {
       const [comment, setComment] = React.useState('Short');
       const [editing, setEditing] = React.useState(false);

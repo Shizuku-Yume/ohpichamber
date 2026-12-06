@@ -65,7 +65,7 @@ export const computeTrayTooltip = (counts, sessionCount, locale = 'en') => {
   if (counts.busy > 0) bits.push(t('working', counts.busy));
   if (counts.unseen > 0) bits.push(t('unread', counts.unseen));
   const category = new Intl.PluralRules(normalizeMenuLocale(locale)).select(sessionCount);
-  const sessionKey = category === 'one' ? 'sessionOne' : category === 'few' ? 'sessionFew' : 'sessionMany';
+  const sessionKey = category === 'one' ? 'sessionOne' : 'sessionMany';
   return `OhPiChamber — ${t(sessionKey, sessionCount)} · ${bits.length ? bits.join(', ') : t('idle')}`;
 };
 

@@ -6,7 +6,7 @@ import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useUIStore } from '@/stores/useUIStore';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { useMobileAutocompleteMaxHeight } from './useMobileAutocompleteMaxHeight';
-import { AutocompleteLoadingRow, AutocompleteRowDetail, type AutocompleteScope } from "./composer/ui/AutocompleteRowParts";
+import { AutocompleteLoadingRow, AutocompleteRowDetail } from "./composer/ui/AutocompleteRowParts";
 import { useAutocompleteSelectionScroll } from './composer/ui/useAutocompleteSelectionScroll';
 import { rankSkillAutocompleteItems } from './skillAutocompleteItems';
 
@@ -27,11 +27,6 @@ interface SkillAutocompleteProps {
   onClose: () => void;
   style?: React.CSSProperties;
 }
-
-const skillRowScope = (skill: SkillInfo): AutocompleteScope => {
-  if (skill.name === "ohpichamber-extensions") return "ohpichamber";
-  return skill.scope === "workspace" ? "project" : "user";
-};
 
 export const SkillAutocomplete = React.forwardRef<SkillAutocompleteHandle, SkillAutocompleteProps>(({
   searchQuery,
@@ -133,7 +128,7 @@ export const SkillAutocomplete = React.forwardRef<SkillAutocompleteHandle, Skill
         }}
       >
         <span className="max-w-[60%] shrink-0 truncate font-semibold">{skill.name}</span>
-        <AutocompleteRowDetail scope={skillRowScope(skill)} description={skill.description} />
+        <AutocompleteRowDetail scope={skill.scope === "workspace" ? "project" : "user"} description={skill.description} />
       </div>
     );
   };

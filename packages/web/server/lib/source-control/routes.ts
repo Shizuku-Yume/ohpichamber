@@ -172,10 +172,10 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
     auditStore: dependencies.auditStore,
     runtimeIdentity: dependencies.runtimeIdentity,
   });
-  const adoptConnectedAccount = (account: AccountIdentity, credential: ConnectedAccount['credential']) => {
-    if (!credential?.providerUserId || !Number.isSafeInteger(credential.credentialRevision)) return;
+  const adoptConnectedAccount = (account: AccountIdentity, credential: ConnectedAccount['credential']): Promise<void> => {
+    if (!credential?.providerUserId || !Number.isSafeInteger(credential.credentialRevision)) return Promise.resolve();
     const { credentialRevision, providerUserId } = credential;
-    bindingService.accountConnected({ ...account, credentialRevision, providerUserId }).catch((error) => {
+    return bindingService.accountConnected({ ...account, credentialRevision, providerUserId }).then(() => undefined, (error) => {
       console.warn('Failed to move repository bindings to the connected account:', errorFields(error).message ?? error);
     });
   };
@@ -391,12 +391,13 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
   app.use('/api/source-control', (_req, res) => {
     problem(res, 404, 'NOT_FOUND', 'Source control provider is unavailable', { details: { reason: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } });
   });
-  void (async () => {
-    for (const { account, credential } of await listConnectedAccounts()) adoptConnectedAccount(account, credential);
+  const whenReady = (async () => {
+    for (const { account, credential } of await listConnectedAccounts()) await adoptConnectedAccount(account, credential);
   })().catch((cause: unknown) => console.warn('Failed to repair repository bindings of connected accounts:', errorFields(cause).message ?? cause));
 
   return Object.freeze({
     ...bindingService,
+    whenReady,
     backfillConnectedIdentities,
     readChangeRequestPatch: shell.readChangeRequestPatch,
     readChangeRequestFile: shell.readChangeRequestFile,

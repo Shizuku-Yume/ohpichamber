@@ -59,7 +59,7 @@ This package owns the browser build, Vite plugins, development launchers and web
 
 ### Why declarations are copied separately from compiler output
 
-Declaration-only `.d.ts` contracts (such as tracker, source-control, and ambient
+Declaration-only `.d.ts` contracts (such as source-control and ambient
 runtime declarations) are not emitted by `tsc`. Copying them with `COPYFILE_EXCL`
 preserves emitted type references without overwriting `tsc`-generated declarations.
 `preserveSymlinks` keeps inferred dependency names portable with Bun's isolated

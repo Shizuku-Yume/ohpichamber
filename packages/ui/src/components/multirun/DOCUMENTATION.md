@@ -16,7 +16,7 @@ This module owns multi-run selectors, lane cards and overview interactions. `lib
 
 ### Why portal pickers and not container-only popups
 
-The composer clips its contents, so its model picker mounts over the page through a portal. The popup anchors to the trigger's start edge, including its right edge in RTL layouts.
+The composer clips its contents, so its model picker mounts over the page through a portal. The popup anchors to the trigger's start edge.
 
 ### Why separate popup height bounds and not one container bound
 

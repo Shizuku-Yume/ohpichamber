@@ -9,7 +9,7 @@ This module owns shared file-tree behavior, file-editor handoffs and artifact pr
 ## Invariants
 
 - Folder disclosure releases pinned rows even when loading fails or yields no rows; closing ghosts keep their clipped end state until removed.
-- Content-search callers debounce queries before calling the hook. Search-result paths keep left-to-right marks inside RTL folder labels so a leading dot stays next to its name.
+- Content-search callers debounce queries before calling the hook. Search-result paths keep left-to-right embedding marks inside folder labels so a leading dot stays next to its name.
 - Git baseline resolution preserves trailing filename whitespace. Change batches preserve the caller's root spelling, including Windows drive-letter case.
 - `fileViewPaths.normalizePath` is the single directory-key normalizer shared by the tree and `stores/ui/contextTabs.ts`. It preserves filesystem roots (`/` and `C:/`) so root-scoped stores key consistently.
 - Folder badges count files by Git status letter rather than diff-style `+`/`-` labels.

@@ -1,6 +1,6 @@
 
 import type { QueuedContextPart } from '@/stores/messageQueueHydration';
-import type { JsonValue } from 'ohpichamber-sdk';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 import type { SourceControlProvider } from '@/lib/api/types';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';

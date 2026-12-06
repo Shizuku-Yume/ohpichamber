@@ -22,7 +22,7 @@ import type { AccountEvents, ConnectedAccount, ProviderDescriptor, ProviderImple
 import type { createSourceControlAuthStore } from '../source-control/auth-storage.js';
 import type { GitHubEnvelope, Octokit } from './contracts.js';
 import type { PullSummaryRef, SummaryRef } from './pr-summaries.js';
-import type { SourceControlMutationTarget } from 'ohpichamber-sdk';
+import type { SourceControlMutationTarget } from '../source-control/wire-types.js';
 import type { readGitHubChangeRequestPatch, readGitHubChangeRequestFile } from './change-request-patch.js';
 
 type SessionAccount = ReturnType<GitHubResourceOptions['accountOf']>;

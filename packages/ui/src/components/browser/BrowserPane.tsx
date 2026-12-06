@@ -42,8 +42,8 @@ import { isPreviewFrameGuard, pushPreviewFrameGuard } from '@/lib/router/backGua
 import { Spinner } from '@/components/ui/spinner';
 import { useDevServerWait } from '@/hooks/useDevServerWait';
 import { buildQuietScript } from '@/lib/browser/pageActions';
-import { createPageDriver, pageActionParametersSchema, type DriveStep, type JsonObject } from '@/lib/browser/pageDriver';
-import type { JsonValue } from 'ohpichamber-sdk';
+import { createPageDriver, pageActionParametersSchema, type DriveStep } from '@/lib/browser/pageDriver';
+import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import { stageBrowserUpload, type UploadTicket } from '@/lib/browser/uploads';
 import { BrowserToolbar } from './BrowserToolbar';
 import { BrowserDeviceBar, type BrowserColorScheme } from './BrowserDeviceBar';

@@ -1,4 +1,4 @@
-import type { BrowserProviderContext } from 'ohpichamber-sdk';
+import type { BrowserProviderContext } from './context.js';
 import type { UploadTicket } from './uploads.js';
 
 const DEFAULT_TIMEOUT_MS = 20_000;

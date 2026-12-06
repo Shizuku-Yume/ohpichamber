@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { readHostError } from './hostProblem';
 import type { Spy } from 'bun:test';
-import type { JsonValue } from 'ohpichamber-sdk';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
 import { getDefaultMagicPromptTemplate, loadMagicPrompts, resolveMagicPromptTemplate } from './magicPrompts';
 import { switchRuntimeEndpoint } from './runtime-switch';

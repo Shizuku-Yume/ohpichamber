@@ -1,8 +1,5 @@
 import { z } from 'zod';
 
-import { WAIT_SUMMARY_MAX } from 'ohpichamber-sdk';
-import { waitArgsSchema } from 'ohpichamber-sdk/schemas';
-
 import {
   SCRIPT,
   SCRIPT_SOURCE,
@@ -10,6 +7,7 @@ import {
   runScriptOnce,
   serializeStateCapped,
 } from './script-wait.js';
+import { WAIT_SUMMARY_MAX, waitArgsSchema } from './wait-args.js';
 import { JsonValueSchema } from '../shared/json-values.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { ScriptArgs, ScriptCheck } from './script-wait.js';

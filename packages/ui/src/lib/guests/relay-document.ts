@@ -1,5 +1,7 @@
 import { GUEST_BOOTSTRAP_SCRIPT, guestFramePolicy } from 'ohpichamber-sdk';
 
+import { toDataUrl } from '@/lib/dataUrl';
+
 const DOCUMENT_ORIGIN = 'https://extension.invalid';
 const MAX_FILES = 500;
 const MAX_BYTES = 40 * 1024 * 1024;
@@ -7,15 +9,6 @@ const MAX_DOCUMENT_CHARS = 64 * 1024 * 1024;
 const GUEST_BOOTSTRAP_ATTRIBUTE = 'data-ohpichamber-guest-bootstrap';
 
 type LoadAsset = (path: string) => Promise<Response>;
-
-export const toDataUrl = async (blob: Blob): Promise<string> => {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 8192) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
-  }
-  return `data:${blob.type || 'application/octet-stream'};base64,${btoa(binary)}`;
-};
 
 const decodeCssUrl = (value: string): string => value.replace(/\\(?:([0-9a-f]{1,6})\s?|([\s\S]))/gi, (_match, hex: string | undefined, escaped: string | undefined) => {
   if (hex) {
@@ -57,7 +50,7 @@ export const loadRelayGuestDocument = async (
         chunks.push(new Uint8Array(value));
       }
     } catch (error) {
-      await reader.cancel().catch(() => {});
+      await reader.cancel().catch(() => { });
       throw error;
     } finally {
       reader.releaseLock();

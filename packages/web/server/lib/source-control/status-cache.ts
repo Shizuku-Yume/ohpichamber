@@ -1,5 +1,5 @@
 import { isFiniteNumber } from '../shared/guards.js';
-import type { SourceControlJsonObject } from 'ohpichamber-sdk';
+import type { SourceControlJsonObject } from './wire-types.js';
 
 export interface StatusCacheContext {
   instance: string;

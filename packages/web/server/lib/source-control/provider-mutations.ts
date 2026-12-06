@@ -7,7 +7,7 @@ import { mutationReceipt } from './mutation-executor.js';
 import { classifyMutationError } from './mutation-classification.js';
 import { isProviderUserId } from './provider-id.js';
 import { assertMutationContextObject } from './binding-input.js';
-import type { SourceControlJson } from 'ohpichamber-sdk';
+import type { SourceControlJson } from './wire-types.js';
 import type { Response } from '../shared/http-contracts.js';
 import type { AccountIdentity, ProviderMutationContext } from './provider-contract.js';
 import type { createMutationExecutor } from './mutation-executor.js';

@@ -7,6 +7,7 @@ Routes agent browser actions from the server to the client owning the in-app bro
 ## Boundaries
 
 - `broker.js`: owns pending request lifetime—publishes one action via `emitRequest` and settles on a client result, timeout, or abort signal. Transport-agnostic.
+- `context.ts`: owns `BrowserProviderContext` (`{ directory, sessionId }`, either field `null` when unknown), the scoping shape the broker broadcasts with every action. The core copy lives here rather than in `ohpichamber-sdk` because the server reads it for every request regardless of provider; the extension-provider wire keeps its own identical definition in `packages/sdk/src/service-providers.ts`.
 - `routes.js`: registers `POST /api/browser-control/active` (4 KB JSON limit), `POST /api/browser-control/claim` (4 KB), and `POST /api/browser-control/result` (2 MB, sized for full page snapshots).
 - `uploads.js`: validates `browser.upload` paths (max 10 files, 25 MB total) and serves them under a 2-minute token at `GET /api/browser-control/uploads/:token/:index` (`Cache-Control: no-store`). Reads only the calling session's directory or `os.tmpdir()/opencode` via `realpath` checks; model-supplied directory overrides cannot widen scope.
 - `../../index.js`: supplies `emitRequest`, broadcasting to OhPiChamber SSE clients with `{ directory, sessionId }` context (`null` when unknown).

@@ -67,8 +67,8 @@ capabilities use `RuntimeAPIs` and `runtimeFetch`.
   selection with its opening scroll position.
 - Closed dialog shells preserve queries, but message and goal subscriptions mount
   only while visible or closing.
-- Non-active message rows avoid context-store updates; extension actions read
-  their record on click so part updates do not rebuild action lists.
+- Non-active message rows avoid context-store updates so part updates do not
+  rebuild action lists.
 - Long-answer slices share their message ID for search and quoting while only
   the first slice owns the navigation anchor. Turn-level copy includes earlier
   assistant steps before the final answer.

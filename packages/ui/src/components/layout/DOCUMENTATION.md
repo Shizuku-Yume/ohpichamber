@@ -3,9 +3,9 @@
 ## Ownership
 
 This module owns the shared layout header, session sidebar, workspace zone
-frames, file tree, project-action controls, and guest extension hosts. Tab
-store scopes and seeding belong to `stores/DOCUMENTATION.md`
-(`useSessionTabsStore`); surface implementations own their content and editors.
+frames, file tree, and project-action controls. Tab store scopes and seeding
+belong to `stores/DOCUMENTATION.md` (`useSessionTabsStore`); surface
+implementations own their content and editors.
 
 ## Context panel file tabs
 
@@ -119,15 +119,13 @@ listings across sidebar toggles.
 - Knowledge tabs resolve ownership through the shared ownership hook without
   borrowing the active project for unknown directories.
 - Rail visibility stores hidden surfaces so new surfaces appear by default;
-  hidden entries drop digit shortcuts. Settings retain temporarily unavailable
-  extensions and runtime-filtered entries while keeping groups contiguous.
+  hidden entries drop digit shortcuts. Settings retain unknown IDs and
+  runtime-filtered entries while keeping groups contiguous.
 - Rail modifier badges clear on release, blur, or digit use; consumed digits
   wait for the next hold, and the configuration button takes no digit or sort
   slot. Disconnected integrations close their surfaces.
 - The Git rail badge shares `GitView`'s root/nested repository selection and
   refreshes nested repositories independently.
-- Guest badges clear when the visible panel opens while microphone activity
-  remains visible; counts stay in accessible labels and tooltips.
 - Context fill uses the final round-trip's reported window so multi-step cached
   prompts are not summed. Cache hit rate includes non-cached input, cache reads,
   and cache writes in its denominator. Breakdown shares the window denominator
@@ -171,38 +169,16 @@ listings across sidebar toggles.
   so list updates cannot move the user's selection. Auto-discovery listens
   without guessing addresses, opens a sole candidate and stops collecting, or
   keeps listening while presenting multiple candidates.
-- Extension frames derive identity from the mounted guest and current
-  `contentWindow`; payloads cannot spoof guest, overlay entry, or directory, and
-  paused/unapproved guests stay unmounted.
-- Only the rail panel consumes parked items and clears badges (preserving Strict
-  Mode double-mount consumption). Off-screen execution neither consumes items
-  nor clears badges, retains generation answers, and never acquires a
-  microphone. Closing the rail zone drops its handed item (`null` on reopen),
-  while tab switches, covering, fit-arbiter swaps, and mobile drawers keep it.
-- A new guest document retires prior generation waiters while retaining late
-  answers for the next listening frame. File delivery and command registration
-  wait for hello/load; theme and session pushes do not reload file editors.
-  Package changes defer reloading file editors until reopen; scoped auth renews
-  on navigation after expiry, and OAuth polling stops only on true unmount.
-- Guest turns start only from focused user interaction inside that frame.
-  Microphone tickets retire on close while active audio may run behind another
-  tab until document, grant, or extension ends.
-- Shared extension surfaces acknowledge every frame (including decode failures),
-  preserve socket order for input/clipboard, suppress host shortcuts on focus,
-  ignore hover-only agent takeover, and release buttons on touch cancel. Unseen
-  shared pictures unmount to let the service idle while docked pages remain
-  mounted within half-panel bounds; mobile popovers use modal sheets.
 
 ## Decisions
 
 ### Why lazy surfaces and keep-alive panes
 
-Git, files, diffs, walkthroughs, settings, and guest hosts load lazily so their
-editor/view graphs stay out of initial startup; failed loads close so the next
-open can retry. Editors, terminals, walkthroughs, and extension pages mount in
-movable keep-alive host elements (`moveBefore` where supported) so moving
-between zones preserves React and DOM state (Electron webviews still reload on
-moves).
+Git, files, diffs, walkthroughs, and settings load lazily so their editor/view
+graphs stay out of initial startup; failed loads close so the next open can
+retry. Editors, terminals, and walkthroughs mount in movable keep-alive host
+elements (`moveBefore` where supported) so moving between zones preserves React
+and DOM state (Electron webviews still reload on moves).
 
 ### Why conditional measurements and direct drag styles
 

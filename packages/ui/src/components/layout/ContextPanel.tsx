@@ -27,7 +27,7 @@ import { WorkflowsPanel } from '@/components/chat/workflows/WorkflowsPanel';
 import { SubagentsPanel } from '@/components/chat/subagents/SubagentsPanel';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useRepositoryReferenceProvider } from '@/components/references/referenceSources';
-import { useGuestSurfaces, useGuestTabsInScope } from '@/hooks/useGuestSurfaces';
+
 import { cn, getRevealLabelKey } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
 import { useBrowserFaviconStore } from '@/stores/useBrowserFaviconStore';
@@ -47,10 +47,6 @@ import { ContextPanelContent } from './ContextSidebarTab';
 import { browserUrlLabel } from '@/lib/browser/url';
 import { Icon } from "@/components/icon/Icon";
 import type { IconName } from "@/components/icon/icons";
-import { GuestIcon } from './GuestRailIcon';
-import { useGuestsStore } from '@/lib/guests/store';
-import { FALLBACK_GUEST_ICON } from '@/lib/guests/icon';
-import { isPluginContextPanelMode, pluginIdFromMode } from '@/lib/surfaces/modes';
 import { CONTEXT_SURFACES } from '@/lib/surfaces/registry';
 import { beginLayoutAnimation, cancelWhenLayoutSettled, holdLayoutAnimation, LAYOUT_ANIMATION_EASING, runWhenLayoutSettled } from '@/lib/layoutAnimation';
 import { useLayoutAnimationMs } from '@/hooks/useLayoutAnimationMs';
@@ -113,10 +109,6 @@ const getModeLabel = (
   mode: ContextPanelMode,
   t: TranslateFn
 ): string => {
-  if (isPluginContextPanelMode(mode)) {
-    const guest = useGuestsStore.getState().guests.find((entry) => entry.id === pluginIdFromMode(mode));
-    return guest?.name ?? t('contextRail.surface.plugin');
-  }
   return t(CONTEXT_SURFACES.find((surface) => surface.mode === mode)?.labelKey ?? 'contextPanel.mode.context');
 };
 
@@ -177,12 +169,6 @@ const getTabLabel = (
   }
 
   return getModeLabel(tab.mode, t);
-};
-
-const ContextGuestIcon: React.FC<{ mode: ContextPanelMode }> = ({ mode }) => {
-  const surfaces = useGuestSurfaces();
-  const surface = surfaces.find((entry) => entry.mode === mode);
-  return <GuestIcon icon={surface?.icon ?? FALLBACK_GUEST_ICON} iconSrc={surface?.iconSrc} className="h-3.5 w-3.5" />;
 };
 
 const ChatTabIcon: React.FC<{ sessionId: string }> = ({ sessionId }) => {
@@ -255,10 +241,6 @@ const getTabIcon = (
     return sessionId
       ? <ChatTabIcon sessionId={sessionId} />
       : <Icon name="chat-4" className="h-3.5 w-3.5" />;
-  }
-
-  if (isPluginContextPanelMode(tab.mode)) {
-    return <ContextGuestIcon mode={tab.mode} />;
   }
 
   if (tab.mode === 'browser') {
@@ -388,7 +370,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
   );
   const directoryKey = React.useMemo(() => normalizeDirectoryKey(effectiveDirectory), [effectiveDirectory]);
 
-  const panelState = useGuestTabsInScope(useUIStore((state) => (directoryKey ? state.contextPanelByDirectory[directoryKey] : undefined)));
+  const panelState = useUIStore((state) => (directoryKey ? state.contextPanelByDirectory[directoryKey] : undefined));
   const placement = useUIStore((state) => state.contextSurfaceZones);
   const pinContextPanelTab = useUIStore((state) => state.pinContextPanelTab);
   const toggleContextPanelExpanded = useUIStore((state) => state.toggleContextPanelExpanded);

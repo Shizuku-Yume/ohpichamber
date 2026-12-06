@@ -20,8 +20,6 @@ export const findWebLinks = (text: string): WebLinkRange[] => {
 };
 
 const referenceLinkTarget = (link: string, urls: RepositoryUrlMatcher): ReferenceLinkTarget | null => {
-    const resolver = urls.resolverFor?.(link);
-    if (resolver) return { source: 'repository-url', ...resolver };
     const item = urls.match(link);
     if (!item || item.kind === 'discussion') return null;
     return { source: 'repository', provider: item.provider, instance: item.instance, owner: item.owner, repo: item.repo, kind: item.kind, number: item.number };

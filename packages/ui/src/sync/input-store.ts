@@ -1,6 +1,5 @@
 
 import { create } from "zustand"
-import type { AttachIssueRequest } from 'ohpichamber-sdk'
 import type { ContextPartMetadata } from '@/lib/messages/contextParts'
 import type { AttachedFile } from "@/stores/types/sessionTypes"
 import type { InlineCommentDraftTarget } from "@/stores/useInlineCommentDraftStore"
@@ -200,8 +199,6 @@ export type InputState = {
   */
  pendingPresetSubmit: { text: string; type: "command" | "skill" } | null
  pendingDraftSubmit: { draftId: number; text: string } | null
- /** Guest rail/dialog attach. ChatInput consumes this into the composer chip. */
- pendingGuestIssue: AttachIssueRequest | null
  pendingDraftContents: Map<number, { content: PendingDraftContent; isCurrent: () => boolean }>
  requestDraftContent: (draftId: number, content: Omit<PendingDraftContent, 'draftId'>) => void
  consumePendingDraftContent: (draftId: number) => PendingDraftContent | null
@@ -224,8 +221,6 @@ export type InputState = {
  consumePendingPresetSubmit: () => { text: string; type: "command" | "skill" } | null
  requestDraftSubmit: (draftId: number, text: string) => void
  consumePendingDraftSubmit: (draftId: number | null) => string | null
- setPendingGuestIssue: (issue: AttachIssueRequest | null) => void
- consumePendingGuestIssue: () => AttachIssueRequest | null
  requestBtwComposer: (request: PendingBtwComposerRequest) => void
  consumePendingBtwComposerRequest: (parentSessionId: string | null) => PendingBtwComposerRequest | null
  setPendingSyntheticParts: (parts: SyntheticContextPart[] | null, target?: string | null) => void
@@ -286,7 +281,6 @@ export const useInputStore = create<InputState>()((set, get) => ({
  pinnedSyntheticParts: new Map(),
  pendingPresetSubmit: null,
  pendingDraftSubmit: null,
- pendingGuestIssue: null,
  pendingDraftContents: new Map(),
  pendingDraftDictation: null,
  requestDraftDictation: (draftId) => set({ pendingDraftDictation: { draftId } }),
@@ -388,15 +382,6 @@ export const useInputStore = create<InputState>()((set, get) => ({
   if (pendingDraftSubmit === null) return null
   set({ pendingDraftSubmit: null })
   return pendingDraftSubmit.draftId === draftId ? pendingDraftSubmit.text : null
- },
-
- setPendingGuestIssue: (issue) => set({ pendingGuestIssue: issue }),
-
- consumePendingGuestIssue: () => {
-  const { pendingGuestIssue } = get()
-  if (pendingGuestIssue === null) return null
-  set({ pendingGuestIssue: null })
-  return pendingGuestIssue
  },
 
  requestBtwComposer: (request) => set({ pendingBtwComposerRequest: request }),

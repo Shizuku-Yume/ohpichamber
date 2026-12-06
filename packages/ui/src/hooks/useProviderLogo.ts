@@ -1,5 +1,4 @@
 import { useState, useCallback, useEffect } from 'react';
-import { guestProviderLogoOf } from '@/lib/guests/provider-logos';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
 
@@ -124,8 +123,6 @@ const buildLogoCandidates = (providerId: string | null | undefined, withBrands =
     return [...new Set(candidates)];
 };
 
-export const providerLogoIds = (providerId: string): string[] => [providerId, ...buildLogoCandidates(providerId, false)];
-
 /**
  * The remote logo URL for a provider the catalog knows, or null. This is the
  * only place a `models.dev` address is built: an id absent from the known
@@ -163,7 +160,6 @@ const resolveProviderLogoSrc = (providerId: string | null | undefined): string |
 const preloadProviderLogo = (providerId: string | null | undefined): void => {
     if (typeof Image === 'undefined') return;
     if (providerId && useUIStore.getState().customProviderLogos[providerId]) return;
-    if (providerId && guestProviderLogoOf(providerLogoIds(providerId))) return;
     const src = resolveProviderLogoSrc(providerId);
     if (!src || PRELOADED_LOGO_SRCS.has(src)) return;
 

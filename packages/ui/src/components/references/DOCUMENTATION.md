@@ -1,6 +1,6 @@
 # Reference picker
 
-Picker for a project's issues, change requests, and discussions on its source-control provider. The composer attaches any number of items together; New Worktree attaches one item, which names the branch. The Source Board (`components/sourceBoard`) lists the same items on a full page. Extensions draw their own search in an iframe and attach through `host.attach`; the `+` menu lists the repository's provider and each extension as separate rows.
+Picker for a project's issues, change requests, and discussions on its source-control provider. The composer attaches any number of items together; New Worktree attaches one item, which names the branch. The Source Board (`components/sourceBoard`) lists the same items on a full page.
 
 ## Invariants
 

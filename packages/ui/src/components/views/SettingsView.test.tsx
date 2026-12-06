@@ -63,7 +63,7 @@ test('SettingsView renders the restored Behavior page in the agent navigation gr
     root.render(
       <RuntimeAPIContext.Provider value={runtime}>
         <I18nProvider>
-          <SettingsView onClose={() => {}} forceMobile={false} />
+          <SettingsView onClose={() => { }} forceMobile={false} />
         </I18nProvider>
       </RuntimeAPIContext.Provider>
     );
@@ -81,12 +81,12 @@ test('SettingsView renders the restored Behavior page in the agent navigation gr
   expect(navTexts.some((text) => text === 'MCP')).toBe(true);
 });
 
-test('SettingsView displays clarified Guest Extensions, OMP Plugins, and Prompt Templates labels', async () => {
+test('SettingsView displays clarified OMP Plugins and Prompt Templates labels without a guest extensions entry', async () => {
   await act(async () => {
     root.render(
       <RuntimeAPIContext.Provider value={runtime}>
         <I18nProvider>
-          <SettingsView onClose={() => {}} forceMobile={false} />
+          <SettingsView onClose={() => { }} forceMobile={false} />
         </I18nProvider>
       </RuntimeAPIContext.Provider>
     );
@@ -95,12 +95,12 @@ test('SettingsView displays clarified Guest Extensions, OMP Plugins, and Prompt 
   const buttonElements = Array.from(container.querySelectorAll('button'));
   const navTexts = buttonElements.map((b) => b.textContent?.trim() || '');
   // Verify clarified names in settings navigation
-  expect(navTexts.some((text) => text === 'Guest Extensions')).toBe(true);
   expect(navTexts.some((text) => text === 'OMP Plugins')).toBe(true);
   expect(navTexts.some((text) => text === 'Prompt Templates')).toBe(true);
 
   // Verify old unclarified names are no longer used as standalone nav items
   expect(navTexts.includes('Extensions')).toBe(false);
+  expect(navTexts.includes('Guest Extensions')).toBe(false);
   expect(navTexts.includes('Plugins')).toBe(false);
   expect(navTexts.includes('Snippets')).toBe(false);
 });
@@ -111,7 +111,7 @@ test('the phone Settings list offers every page a deep link can open', async () 
     root.render(
       <RuntimeAPIContext.Provider value={runtime}>
         <I18nProvider>
-          <SettingsView onClose={() => {}} forceMobile initialMobileStage="nav" visiblePageSlugs={[...MOBILE_SETTINGS_PAGES]} />
+          <SettingsView onClose={() => { }} forceMobile initialMobileStage="nav" visiblePageSlugs={[...MOBILE_SETTINGS_PAGES]} />
         </I18nProvider>
       </RuntimeAPIContext.Provider>
     );
@@ -130,7 +130,7 @@ test('a phone deep link to a page the list shows opens the page', async () => {
     root.render(
       <RuntimeAPIContext.Provider value={runtime}>
         <I18nProvider>
-          <SettingsView onClose={() => {}} forceMobile initialMobileStage="page-content" visiblePageSlugs={[...MOBILE_SETTINGS_PAGES]} />
+          <SettingsView onClose={() => { }} forceMobile initialMobileStage="page-content" visiblePageSlugs={[...MOBILE_SETTINGS_PAGES]} />
         </I18nProvider>
       </RuntimeAPIContext.Provider>
     );
@@ -145,7 +145,7 @@ test('a phone deep link to the keyboard-only Shortcuts page stays on the list', 
     root.render(
       <RuntimeAPIContext.Provider value={runtime}>
         <I18nProvider>
-          <SettingsView onClose={() => {}} forceMobile initialMobileStage="nav" visiblePageSlugs={[...MOBILE_SETTINGS_PAGES]} />
+          <SettingsView onClose={() => { }} forceMobile initialMobileStage="nav" visiblePageSlugs={[...MOBILE_SETTINGS_PAGES]} />
         </I18nProvider>
       </RuntimeAPIContext.Provider>
     );

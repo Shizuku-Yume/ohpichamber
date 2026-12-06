@@ -30,20 +30,9 @@ export const WORK_STATUS_SECTION_LABEL_KEYS = {
   contextSources: 'chat.workStatus.section.contextBreakdown',
 } as const satisfies Record<WorkStatusSectionId, I18nKey>;
 
-export type ExtensionSectionId = `ext:${string}`;
+export type WorkStatusPanelSectionId = WorkStatusSectionId;
 
-export type WorkStatusPanelSectionId = WorkStatusSectionId | ExtensionSectionId;
-
-const EXTENSION_SECTION_ID = /^ext:[a-z][a-z0-9-]*$/;
-
-export const extensionSectionId = (guestId: string): ExtensionSectionId => `ext:${guestId}`;
-
-export const isExtensionSectionId = (value: string): value is ExtensionSectionId => EXTENSION_SECTION_ID.test(value);
-
-const storedSectionIdSchema = z.union([
-  z.enum(WORK_STATUS_SECTION_IDS),
-  z.templateLiteral(['ext:', z.string().regex(/^[a-z][a-z0-9-]*$/)]),
-]);
+const storedSectionIdSchema = z.enum(WORK_STATUS_SECTION_IDS);
 
 const readStoredSectionId = (value: unknown): WorkStatusPanelSectionId | null => {
   const parsed = storedSectionIdSchema.safeParse(value);
@@ -90,18 +79,10 @@ export const sanitizeWorkStatusSectionOrder = (
 
 export const resolveWorkStatusSectionOrder = (
   stored: readonly string[] | null | undefined,
-  extensionIds: readonly ExtensionSectionId[],
   unavailable: readonly WorkStatusSectionId[] = [],
 ): WorkStatusPanelSectionId[] => {
-  const available = new Set<string>(extensionIds);
   const missing = new Set<string>(unavailable);
-  const order = sanitizeWorkStatusSectionOrder(stored)
-    .filter((id) => !missing.has(id) && (!isExtensionSectionId(id) || available.has(id)));
-  const placed = new Set<string>(order);
-  for (const id of extensionIds) {
-    if (!placed.has(id)) order.push(id);
-  }
-  return order;
+  return sanitizeWorkStatusSectionOrder(stored).filter((id) => !missing.has(id));
 };
 
 export const isWorkStatusSectionVisible = (
@@ -111,12 +92,10 @@ export const isWorkStatusSectionVisible = (
 
 export const areAllWorkStatusSectionsHidden = (
   hidden: readonly string[] | null | undefined,
-  extensionIds: readonly ExtensionSectionId[] = [],
   unavailable: readonly WorkStatusSectionId[] = [],
 ): boolean =>
   hidden != null
-  && WORK_STATUS_SECTION_IDS.every((id) => unavailable.includes(id) || hidden.includes(id))
-  && extensionIds.every((id) => hidden.includes(id));
+  && WORK_STATUS_SECTION_IDS.every((id) => unavailable.includes(id) || hidden.includes(id));
 
 export const getWorkStatusPanelPresentation = ({
   visible,

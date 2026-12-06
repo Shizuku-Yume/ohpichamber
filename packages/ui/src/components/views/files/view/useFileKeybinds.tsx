@@ -1,20 +1,17 @@
 import { useKeybinds, useKeybind } from '@/hooks/useKeybind';
 import { type useFileSaving } from './useFileSaving';
-import { type useFileCanvasState } from './useFileCanvas';
 import { type useFileEditor } from './useFileEditorExtensions';
 import { type useFileMarkdownPreview } from './useFileMarkdownPreview';
 import { type useFileKinds } from './useFileKinds';
 import { type useFileViewModes } from './useFilePreviewModes';
 
-export function useFileKeybinds({ canvasState, editor, fileSaving, markdownPreview, isMarkdownPreview, isMobile }: {
-  canvasState: Pick<ReturnType<typeof useFileCanvasState>, 'canvasWrapperRef'>;
+export function useFileKeybinds({ editor, fileSaving, markdownPreview, isMarkdownPreview, isMobile }: {
   editor: Pick<ReturnType<typeof useFileEditor>, 'editorWrapperRef' | 'setIsSearchOpen'>;
   fileSaving: Pick<ReturnType<typeof useFileSaving>, 'saveNow'>;
   markdownPreview: Pick<ReturnType<typeof useFileMarkdownPreview>, 'mdPreviewContainerRef' | 'setMdPreviewFindFocusNonce' | 'setMdPreviewFindOpen'>;
   isMarkdownPreview: () => boolean;
   isMobile: boolean;
 }) {
-  const { canvasWrapperRef } = canvasState;
   const { editorWrapperRef, setIsSearchOpen } = editor;
   const { saveNow } = fileSaving;
   const { mdPreviewContainerRef, setMdPreviewFindFocusNonce, setMdPreviewFindOpen } = markdownPreview;
@@ -22,7 +19,7 @@ export function useFileKeybinds({ canvasState, editor, fileSaving, markdownPrevi
   useKeybinds({
     save_file: (event) => {
       if (!(event.target instanceof Node)) return false;
-      if (!editorWrapperRef.current?.contains(event.target) && !canvasWrapperRef.current?.contains(event.target)) return false;
+      if (!editorWrapperRef.current?.contains(event.target)) return false;
       saveNow();
     },
     find_in_file: (event) => {
@@ -77,5 +74,5 @@ export function useFileEditorKeybinds({ editor, fileKinds, viewModes, isMobile }
     setIsSymbolsOpen(true);
   });
 
-  return {  };
+  return {};
 }

@@ -99,8 +99,6 @@ without extra runtime dependencies or subscriptions.
 - Bookkeeping references are attach-time snapshots whose failures do not fail an
   accepted send; new-session bookkeeping reads the minted ID only when the
   captured send had no session.
-- Extension chips reopen their declared panel or dialog with their item without
-  toggling an open panel closed; unavailable extensions report an error.
 - Model metadata, visible-agent arrays, language registries, and controlled
   selections retain object identity across unchanged content to avoid
   rescanning catalogs or retokenizing on keystrokes.
@@ -118,7 +116,7 @@ memoization avoids reapplying attributes during streamed updates.
 ### Why optional dialogs mount on first open
 
 Closed lazy components still load their chunks; gating dialog bodies behind a
-first-open flag defers diff/Shiki/guest bundles until opened while keeping them
+first-open flag defers diff/Shiki bundles until opened while keeping them
 mounted for exit animations.
 
 ### Why mobile composer state outlives the editor node

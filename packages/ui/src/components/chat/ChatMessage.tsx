@@ -11,12 +11,8 @@ import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { cn } from '@/lib/utils';
 import { useChatSurfaceMode } from './useChatSurfaceMode';
 
-import MessageBody, { type MessageExtraAction } from './message/MessageBody';
+import MessageBody from './message/MessageBody';
 import { TimelineNoticeCard } from './message/parts/TimelineNoticeCard';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
-import { useGuestActions } from '@/hooks/useGuestSurfaces';
-import { buildGuestMessageItem, guestMessageActionsFor } from '@/lib/guests/actions';
-import { runGuestAction } from '@/lib/guests/run-action';
 import type { StreamPhase, ToolPopupContent } from './message/types';
 import { filterVisibleParts, normalizeParts } from './message/partUtils';
 import { isHiddenUserMessage } from './message/hiddenUserMessage';
@@ -324,26 +320,6 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
         void revertAndReportFiles(sessionId, message.messageId);
     }, [sessionId, message.messageId]);
 
-    const guestActionEntries = useGuestActions();
-    const messageRecordRef = React.useRef(message);
-    messageRecordRef.current = message;
-    const guestMessageActions = React.useMemo<MessageExtraAction[] | undefined>(() => {
-        if (guestActionEntries.length === 0 || !sessionId) return undefined;
-        const entries = guestMessageActionsFor(guestActionEntries, isUser ? 'user' : 'assistant');
-        if (entries.length === 0) return undefined;
-        return entries.map((entry) => ({
-            id: `guest:${entry.guest.id}:${entry.action.id}`,
-            label: entry.action.label,
-            icon: <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="size-3.5" />,
-            onSelect: () => {
-                const sessionTitle = useGlobalSessionsStore.getState().entityById.get(sessionId)?.title ?? null;
-                const directory = useSessionUIStore.getState().getDirectoryForSession(sessionId);
-                const item = buildGuestMessageItem(entry.action.id, { sessionId, sessionTitle, directory }, messageRecordRef.current);
-                void runGuestAction(entry, item, t);
-            },
-        }));
-    }, [guestActionEntries, isUser, sessionId, t]);
-
     const { onSelectMessages, promptUnitKey } = useMessageSelectionEntry({
         sessionId,
         messageId: message.messageId,
@@ -503,7 +479,6 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                                             userMessagePart="bubble"
                                             isPending={isWaitingSteer}
                                             stickyUserHeaderEnabled={stickyUserHeader}
-                                            extraActions={guestMessageActions}
                                         />
                                     </div>
                                 </div>
@@ -540,7 +515,6 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                                     userMessagePart="actions"
                                     isPending={isWaitingSteer}
                                     stickyUserHeaderEnabled={stickyUserHeader}
-                                    extraActions={guestMessageActions}
                                 />
                             </div>
                         </FadeInOnReveal>
@@ -578,7 +552,6 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                                 footerProviderID={headerProviderID}
                                 footerModelName={headerModelName}
                                 isDarkTheme={isDarkTheme}
-                                extraActions={guestMessageActions}
                                 onSelectMessages={onSelectMessages}
                             />
                         </div>

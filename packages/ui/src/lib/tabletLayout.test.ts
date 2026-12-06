@@ -71,7 +71,7 @@ describe('readTabletLayout', () => {
     // An unfolded iPhone Duo, and a 13-inch iPad in portrait.
     expect(withViewport(951, 669)).toEqual({ enabled: true, roomyForPanels: false, roomyForOnePanel: true });
     expect(withViewport(1032, 1376)).toEqual({ enabled: true, roomyForPanels: false, roomyForOnePanel: true });
-    // An 11-inch iPad in portrait keeps the guest sidebar and the drawer.
+    // An 11-inch iPad in portrait keeps one panel and the drawer.
     expect(withViewport(834, 1194).roomyForOnePanel).toBe(false);
     // Room for both: the one-at-a-time rule is off.
     expect(withViewport(1194, 834)).toEqual({ enabled: true, roomyForPanels: true, roomyForOnePanel: false });

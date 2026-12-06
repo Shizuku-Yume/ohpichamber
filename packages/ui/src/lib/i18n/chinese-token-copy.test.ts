@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
 import { chatWorkbenchI18n } from './messages/chat-workbench.i18n';
-import { extensionsSettingsI18n } from './messages/extensions.settings.i18n';
 import { ompSettingsI18n } from './messages/omp-settings.i18n';
 import { usageStatsI18n } from './messages/usage-stats.i18n';
 import { dict as zhCnDict } from './messages/zh-CN';
@@ -44,24 +43,6 @@ const CREDENTIAL_ALLOWLIST: Record<string, true> = {
   'settings.sourceControl.token.label': true,
   'settings.sourceControl.token.info': true,
   'settings.sourceControl.accountSource.pat': true,
-  'settings.integrations.guests.info': true,
-  'settings.integrations.guests.field.token': true,
-  'settings.integrations.guests.field.token.info': true,
-  'settings.integrations.guests.toast.tokenRequired': true,
-  'settings.integrations.guests.toast.tokenInvalid': true,
-  'settings.extensions.capability.service.providesSourceControl': true,
-  'settings.extensions.capability.service.providesNotifications': true,
-  'settings.extensions.capability.service.providesTracker.tokens': true,
-  'settings.integrations.tracker.field.token': true,
-  'settings.integrations.tracker.field.token.info': true,
-  'settings.integrations.tracker.field.token.scopes': true,
-  'settings.integrations.tracker.method.token': true,
-  'settings.integrations.tracker.toast.tokenRequired': true,
-  'settings.integrations.tracker.toast.tokenRefused': true,
-  'settings.integrations.channels.invalid.hint': true,
-  'settings.integrations.channels.field.token.info': true,
-  'settings.integrations.channels.field.token.scopes': true,
-  'settings.integrations.channels.toast.tokenRefused': true,
   'integrationsCatalog.status.token': true,
   'integrationsCatalog.action.token.install': true,
   'integrationsCatalog.token.label': true,
@@ -137,7 +118,6 @@ describe('Chinese copy writes LLM tokens as "Token"', () => {
 
     const modules = [
       { name: 'chatWorkbenchI18n', module: chatWorkbenchI18n },
-      { name: 'extensionsSettingsI18n', module: extensionsSettingsI18n },
       { name: 'ompSettingsI18n', module: ompSettingsI18n },
       { name: 'usageStatsI18n', module: usageStatsI18n },
     ];

@@ -246,13 +246,6 @@ Manually added instances lack a relay identity; storing the server's reported ID
 separately from the token key lets push notifications match and switch to the
 instance without re-pairing.
 
-### Why visited extension tabs keep their frames while live screens unmount
-
-Keeping one mounted frame per visited extension tab preserves scroll, partial
-forms, and handed items across tab switches (unmounting only if removed from the
-catalog), while live screen streams mount only when visible to avoid holding
-background sockets.
-
 ### Why mobile proxy headers bind to one entered address
 
 Binding custom headers to the user-entered address prevents proxy credentials
@@ -286,8 +279,7 @@ flags.
 Android WebView grants `navigator.wakeLock` without a user gesture, whereas
 WKWebView denies non-gesture wake locks (`KeepAwake.swift` toggles
 `UIApplication.isIdleTimerDisabled`). "While working" tracks the session's run
-and subagents, excluding long idle waits on PRs, extensions, or background
-commands.
+and subagents, excluding long idle waits on PRs or background commands.
 
 ### Why mobile uses the shared Projects page for chat defaults
 

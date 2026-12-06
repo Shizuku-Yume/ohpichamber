@@ -15,7 +15,6 @@ import type { useComposerAttachmentPreview } from './useComposerAttachmentPrevie
 import React from 'react';
 import { ProviderIcon } from '@/components/sourceControl/ProviderIcon';
 import { ReviewFlowDialog } from '@/components/session/ReviewFlowDialog';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { MobileSheetRow } from '@/components/ui/MobileSheetList';
 import { ReferencePickerDialog } from '@/components/references/ReferencePickerDialog';
@@ -25,19 +24,19 @@ import { NewWorktreeDialog } from '@/components/session/NewWorktreeDialog';
 import { SharedPageCardDialog } from '../../sharePages/received/SharedPageCardDialog';
 import { SharedPageChip } from '../../sharePages/received/SharedPageChip';
 import { AttachmentPickerInput } from './ComposerAttachmentPickerInput';
-import { GuestAttachDialog, ToolOutputDialog } from './ComposerLazyDialogs';
+import { ToolOutputDialog } from './ComposerLazyDialogs';
 
 type Dependencies = {
     referencePickerState: Pick<ReturnType<typeof useComposerReferencePickerState>, 'referencePicker' | 'setReferencePicker'>;
     mobileShell: Pick<ReturnType<typeof useComposerMobileShell>, 'mobileShell'>;
     language: Pick<ReturnType<typeof useComposerLanguage>, 'referencePickerDirectory' | 'referenceScope' | 'linkedReferences' | 'openSharedPageKey' | 'setOpenSharedPageKey'>;
     referencePicker: Pick<ReturnType<typeof useComposerReferencePicker>, 'attachReferences' | 'repositoryDescriptor' | 'openGitHubPicker'>;
-    referenceDrafts: Pick<ReturnType<typeof useComposerReferenceDrafts>, 'attachDialogGuestId' | 'attachDialogItem' | 'setAttachDialogGuestId' | 'setAttachDialogItem' | 'updateLinkedReferences'>;
+    referenceDrafts: Pick<ReturnType<typeof useComposerReferenceDrafts>, 'updateLinkedReferences'>;
     sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'reviewDialogMounted' | 'reviewDialogOpen' | 'setReviewDialogOpen' | 'currentSessionDirectoryForSync' | 'currentDirectory'>;
     reviewFlow: Pick<ReturnType<typeof useComposerReviewFlow>, 'reviewFlowSubmitting' | 'handleStartReviewFlow'>;
     attachmentPreview: Pick<ReturnType<typeof useComposerAttachmentPreview>, 'attachmentPreviewMounted' | 'attachmentPreview' | 'handleAttachmentPreviewOpenChange'>;
     preferences: Pick<ReturnType<typeof useComposerPreferences>, 'isMobile' | 'currentTheme'>;
-    referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'openSharedPage' | 'guestAttachItems' | 'openGuestAttach'>;
+    referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'openSharedPage'>;
     filePicker: Pick<ReturnType<typeof useComposerFilePicker>, 'fileInputRef' | 'handleLocalFileSelect' | 'handlePickLocalFiles'>;
     mobilePanels: Pick<ReturnType<typeof useComposerMobilePanels>, 'mobileAttachMenuOpen' | 'setMobileAttachMenuOpen' | 'mobileDraftPicker'>;
     i18n: Pick<ReturnType<typeof useI18n>, 't'>;
@@ -53,10 +52,7 @@ export function renderComposerDialogs({
     const { mobileShell } = mobile;
     const { referencePickerDirectory, referenceScope, linkedReferences, openSharedPageKey, setOpenSharedPageKey } = language;
     const { attachReferences, repositoryDescriptor, openGitHubPicker } = pickerActions;
-    const {
-        attachDialogGuestId, attachDialogItem, setAttachDialogGuestId, setAttachDialogItem,
-        updateLinkedReferences,
-    } = referenceDrafts;
+    const { updateLinkedReferences } = referenceDrafts;
     const {
         reviewDialogMounted, reviewDialogOpen, setReviewDialogOpen, currentSessionDirectoryForSync,
         currentDirectory,
@@ -64,7 +60,7 @@ export function renderComposerDialogs({
     const { reviewFlowSubmitting, handleStartReviewFlow } = reviewFlow;
     const { attachmentPreviewMounted, attachmentPreview, handleAttachmentPreviewOpenChange } = preview;
     const { isMobile, currentTheme } = preferences;
-    const { openSharedPage, guestAttachItems, openGuestAttach } = referenceActions;
+    const { openSharedPage } = referenceActions;
     const { fileInputRef, handleLocalFileSelect, handlePickLocalFiles } = filePicker;
     const { mobileAttachMenuOpen, setMobileAttachMenuOpen, mobileDraftPicker } = mobilePanels;
     const { t } = i18n;
@@ -95,20 +91,6 @@ export function renderComposerDialogs({
                     initialGitHubKind={referencePicker.source === 'repository' ? referencePicker.kind : undefined}
                     onConfirm={attachReferences}
                 />
-            ) : null}
-            {attachDialogGuestId ? (
-                <React.Suspense fallback={null}>
-                    <GuestAttachDialog
-                        guestId={attachDialogGuestId}
-                        item={attachDialogItem}
-                        onOpenChange={(open) => {
-                            if (!open) {
-                                setAttachDialogGuestId(null);
-                                setAttachDialogItem(null);
-                            }
-                        }}
-                    />
-                </React.Suspense>
             ) : null}
             {reviewDialogMounted ? <ReviewFlowDialog
                 open={reviewDialogOpen}
@@ -172,19 +154,6 @@ export function renderComposerDialogs({
                     >
                         {t(`chat.chatInput.actions.linkRepositoryItem.${repositoryDescriptor.terminology.changeRequest}`, { provider: repositoryDescriptor.label })}
                     </MobileSheetRow>
-                    {guestAttachItems.map((guest) => (
-                        <MobileSheetRow
-                            key={guest.id}
-                            leading={<GuestIcon icon={guest.icon} iconSrc={guest.iconSrc} className="size-4 flex-shrink-0 text-muted-foreground" />}
-                            onClick={() => {
-                                mobileShell.skipNextOverlayCloseRestore();
-                                setMobileAttachMenuOpen(false);
-                                requestAnimationFrame(() => openGuestAttach(guest.id));
-                            }}
-                        >
-                            {guest.name}
-                        </MobileSheetRow>
-                    ))}
                 </MobileOverlayPanel>
             ) : null}
 

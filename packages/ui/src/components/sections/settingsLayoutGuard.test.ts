@@ -147,10 +147,6 @@ const RAW_FORM_EXEMPTIONS = new Map(Object.entries({
     tags: ['input'], inputTypes: ['range'],
     reason: '<input type="range"> sliders for speech rate/pitch/volume; the shared kit has no slider',
   },
-  'extensions/ExtensionsPage.tsx': {
-    tags: ['input'], inputTypes: ['file'],
-    reason: 'hidden <input type="file"> extension .zip picker; no shared primitive exists',
-  },
   'providers/ProviderLogoImageControl.tsx': {
     tags: ['input'], inputTypes: ['file'],
     reason: 'hidden <input type="file"> provider logo picker; no shared primitive exists',
@@ -328,16 +324,6 @@ const TOAST_EXEMPTIONS: ReadonlyArray<{ file: RegExp; keys: RegExp; reason: stri
     file: /(^|\/)commands\/CommandsPage\.tsx$/,
     keys: /\.created'/,
     reason: 'command create lifecycle confirmation',
-  },
-  {
-    file: /(^|\/)integrations\/GuestIntegrationsSection\.tsx$/,
-    keys: /\.(?:connected|disconnected)'/,
-    reason: 'guest connect/disconnect lifecycle confirmation',
-  },
-  {
-    file: /(^|\/)integrations\/NotificationChannelCard\.tsx$/,
-    keys: /\.(?:connected|disconnected)'/,
-    reason: 'notification channel connect/disconnect lifecycle confirmation',
   },
   {
     file: /(^|\/)mcp\/McpPage\.tsx$/,

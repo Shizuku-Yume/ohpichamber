@@ -208,7 +208,7 @@ describe('useComposerSubmission control command draft retention', () => {
             } as never,
             language: {
                 readSessionMentionsBeforeSend: async () => true,
-                guestCommands: [], availableSkills: [], linkedReferences: [],
+                availableSkills: [], linkedReferences: [],
                 referenceLinksIn: () => [], sessionMentionsIn: () => [],
                 loadCommands: async () => true,
             } as never,

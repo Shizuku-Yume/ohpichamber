@@ -135,6 +135,3 @@ export const createContextWindowUIStorage = ({
   };
 };
 
-export const panelWindowPlacedModes = (storage: Pick<StateStorage, 'getItem'>): ReadonlySet<string> => (
-  new Set(Object.keys(readContextWindowRecord(storage).placement))
-);

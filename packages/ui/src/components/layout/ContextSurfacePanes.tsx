@@ -20,9 +20,6 @@ import { cn } from '@/lib/utils';
 import { registerBrowserCloser, registerBrowserOpener, registerBrowserTabActivity, registerSleepingBrowserTab, setShownBrowserTab } from '@/lib/browser/controlClient';
 import { AGENT_TAB_IDLE_MS, dropIdleAgentTabs, pickLiveBrowserTabs, touchRecentBrowserTab } from '@/lib/browser/liveTabs';
 import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
-import { useGuestsStore } from '@/lib/guests/store';
-import { guestHasSharedSurface, guestSurfaceDocking, type GuestSurfaceDocking } from '@/lib/guests/surfaces';
-import { isPluginContextPanelMode, pluginIdFromMode } from '@/lib/surfaces/modes';
 import {
   getZoneView,
   resolveZoneActiveTab,
@@ -44,7 +41,6 @@ import { useZoneHostsStore } from './zoneHosts';
 import { useRightSlotStore } from './rightSlot';
 import { useOpenUntilSettled, useOpenWhenSettled } from './useOpenUntilSettled';
 import { useClosingZoneTab } from './useClosingZoneTab';
-import { isZoneDisplaced } from './zoneFitWatch';
 import { isZoneExposed, ZoneInteractiveContext } from './zoneInteractiveContext';
 import { PauseClock } from '@/components/ui/pause-clock';
 import { DockedPanelSurfaceContext } from '@/hooks/usePageColors';
@@ -53,7 +49,6 @@ const WalkthroughView = lazyWithChunkRecovery(() => import('@/components/views/w
 const GitView = lazyWithChunkRecovery(() => import('@/components/views/GitView').then((m) => ({ default: m.GitView })));
 const DiffView = lazyWithChunkRecovery(() => import('@/components/views/DiffView').then((m) => ({ default: m.DiffView })));
 const FilesView = lazyWithChunkRecovery(() => import('@/components/views/FilesView').then((m) => ({ default: m.FilesView })));
-const GuestPanelContent = React.lazy(() => import('./GuestPanelContent').then((module) => ({ default: module.GuestPanelContent })));
 const ReceivedPagePanel = lazyWithChunkRecovery(() => import('@/components/chat/sharePages/received/ReceivedPagePanel').then((module) => ({ default: module.ReceivedPagePanel })));
 
 type PanelBrowserTab = {
@@ -351,22 +346,7 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
     [tabs],
   );
   const walkthroughTab = React.useMemo(() => tabs.find((tab) => tab.mode === 'walkthrough') ?? null, [tabs]);
-  const pluginTabs = React.useMemo(() => tabs.filter((tab) => isPluginContextPanelMode(tab.mode)), [tabs]);
   const pageTabs = React.useMemo(() => tabs.filter((tab) => tab.mode === 'pages' && tab.targetPath), [tabs]);
-  const guests = useGuestsStore((state) => state.guests);
-  const surfaceGuestIds = React.useMemo(
-    () => new Set(guests.filter(guestHasSharedSurface).map((guest) => guest.id)),
-    [guests],
-  );
-  const surfaceDockings = React.useMemo(() => {
-    const dockings = new Map<string, GuestSurfaceDocking>();
-    for (const guest of guests) {
-      const docking = guestSurfaceDocking(guest);
-      if (docking) dockings.set(guest.id, docking);
-    }
-    return dockings;
-  }, [guests]);
-
   const terminalZoneOfPlacement = terminalZone.zone;
   const terminalDragOut = React.useCallback((isOutside: (point: { x: number; y: number }) => boolean) => {
     const gesture = startZoneDragGesture({ mode: 'terminal', label: t('layout.mainTab.terminal'), from: terminalZoneOfPlacement }, isOutside);
@@ -376,14 +356,14 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
   const headerSlotFor = (zone: ContextZone, active: boolean): HTMLElement | null => (active ? headerSlots[zone] : null);
 
 
-  const [seenPluginTabs, setSeenPluginTabs] = React.useState<ReadonlySet<string>>(() => new Set());
-  const newlyShownPluginTabs = [...pluginTabs, ...pageTabs].filter((tab) => {
-    if (seenPluginTabs.has(tab.id)) return false;
+  const [seenPageTabs, setSeenPageTabs] = React.useState<ReadonlySet<string>>(() => new Set());
+  const newlyShownPageTabs = pageTabs.filter((tab) => {
+    if (seenPageTabs.has(tab.id)) return false;
     const zone = zoneFor(tab.mode);
     return zone.isOpen && zone.activeTab?.id === tab.id;
   });
-  if (newlyShownPluginTabs.length > 0) {
-    setSeenPluginTabs(new Set([...seenPluginTabs, ...newlyShownPluginTabs.map((tab) => tab.id)]));
+  if (newlyShownPageTabs.length > 0) {
+    setSeenPageTabs(new Set([...seenPageTabs, ...newlyShownPageTabs.map((tab) => tab.id)]));
   }
 
   return (
@@ -551,7 +531,7 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
       ) : null}
       {pageTabs.map((tab) => {
         const pageZone = zoneFor(tab.mode);
-        if (!seenPluginTabs.has(tab.id) || !tab.targetPath) return null;
+        if (!seenPageTabs.has(tab.id) || !tab.targetPath) return null;
         return (
           <ZonePane
             key={tab.id}
@@ -563,31 +543,6 @@ export const ContextSurfacePanes: React.FC<{ fileTabCloseGuard: React.RefObject<
           >
             <React.Suspense fallback={null}>
               <ReceivedPagePanel receivedId={tab.targetPath} />
-            </React.Suspense>
-          </ZonePane>
-        );
-      })}
-      {pluginTabs.map((tab) => {
-        if (!isPluginContextPanelMode(tab.mode)) return null;
-        const pluginZone = zoneFor(tab.mode);
-        if (!seenPluginTabs.has(tab.id)) return null;
-        const guestId = pluginIdFromMode(tab.mode);
-        const sharedSurface = surfaceGuestIds.has(guestId);
-        const docking = surfaceDockings.get(guestId);
-        const shown = pluginZone.activeTab?.id === tab.id;
-        const surfaceMounted = shown && pluginZone.isOpen;
-        if (sharedSurface && !docking && !surfaceMounted) return null;
-        return (
-          <ZonePane
-            key={tab.id}
-            zone={pluginZone.zone}
-            interactive={interactive[pluginZone.zone]}
-            isOpen={pluginZone.isOpen}
-            hidden={contentHidden(pluginZone.zone)}
-            className={cn('absolute inset-0', shown ? 'block' : 'hidden')}
-          >
-            <React.Suspense fallback={null}>
-              <GuestPanelContent mode={tab.mode} sharedSurface={sharedSurface} docking={docking ?? null} surfaceMounted={surfaceMounted} panelOpen={Boolean(panelState && getZoneView(panelState, pluginZone.zone).isOpen) || isZoneDisplaced(directoryKey, pluginZone.zone)} />
             </React.Suspense>
           </ZonePane>
         );

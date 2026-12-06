@@ -87,19 +87,6 @@ export function chipsFromMessageParts(parts: readonly Part[]): RestoredContextCh
                     contextText: part.content,
                 });
                 break;
-            case 'guest-issue':
-            case 'guest-pr':
-                restored.references.push({
-                    kind: 'guest',
-                    providerId: payload.providerId,
-                    id: payload.id,
-                    title: payload.title,
-                    url: payload.url,
-                    contextText: part.content,
-                    thread: payload.kind === 'guest-pr' ? 'pull' : 'issue',
-                    data: payload.data,
-                });
-                break;
             default: {
                 const draft = draftFromContextPayload(payload);
                 if (draft) restored.drafts.push(draft);

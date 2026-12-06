@@ -14,93 +14,6 @@ class EventSourceFixture {
   emit(type: string, properties: { providerId?: string } = {}) { this.onmessage?.({ data: JSON.stringify({ type, properties }) }); }
 }
 
-test('quota cards follow Host catalog invalidations and reconnects without losing rows on failure', async () => {
-  const dom = new Window({ url: 'http://quota-sync.test' });
-  const originals = new Map<string, PropertyDescriptor | undefined>();
-  for (const [name, value] of Object.entries({
-    window: dom, document: dom.document, navigator: dom.navigator, localStorage: dom.localStorage,
-    Element: dom.Element, HTMLElement: dom.HTMLElement, Node: dom.Node, Event: dom.Event, CustomEvent: dom.CustomEvent,
-    EventSource: EventSourceFixture, IS_REACT_ACT_ENVIRONMENT: true,
-  })) {
-    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
-    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
-  }
-  EventSourceFixture.instances = [];
-  let reads = 0;
-  let fail = false;
-  let empty = false;
-  const fetch = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    const path = new URL(input instanceof Request ? input.url : String(input), dom.location.href).pathname;
-    if (path !== '/api/quota/extensions') return Response.json({});
-    reads += 1;
-    if (fail) return Response.json({ error: 'Catalog unavailable' }, { status: 503 });
-    return Response.json({ extensions: empty ? [] : [{ id: 'ext-ci', name: 'CI', icon: 'gauge', guestId: 'ci' }] });
-  });
-  const warn = spyOn(console, 'warn').mockImplementation(() => { });
-  const { createRoot } = await import('react-dom/client');
-  const { useQuotaStore } = await import('@/stores/useQuotaStore');
-  const { useQuotaProviderSync } = await import('./useQuotaProviderSync');
-  const refreshAfterCredentialChange = useQuotaStore.getState().refreshAfterCredentialChange;
-  const refreshProviderAfterChange = useQuotaStore.getState().refreshProviderAfterChange;
-  const refresh = spyOn(useQuotaStore.getState(), 'refreshAfterCredentialChange').mockResolvedValue();
-  const refreshProvider = spyOn(useQuotaStore.getState(), 'refreshProviderAfterChange').mockResolvedValue();
-  const root = createRoot(document.body.appendChild(document.createElement('div')));
-  function Probe() { useQuotaProviderSync(); return null; }
-  const ids = () => useQuotaStore.getState().extensionProviders.map((provider) => provider.id);
-  try {
-    await act(async () => root.render(<Probe />));
-    expect(reads).toBe(0);
-    const source = EventSourceFixture.instances[0];
-    await act(async () => source.emit('ohpichamber:terminal-sessions-changed'));
-    expect(reads).toBe(0);
-    // A scoped extension usage-provider announcement refreshes the extension
-    // providers and the provider's own card.
-    await act(async () => source.emit('ohpichamber:quota-providers-changed', { providerId: 'ext-ci' }));
-    expect(reads).toBe(1);
-    expect(ids()).toEqual(['ext-ci']);
-    expect(refreshProvider).toHaveBeenCalledTimes(1);
-    expect(refreshProvider).toHaveBeenLastCalledWith('ext-ci');
-    // The same envelope without its scope is malformed and ignored.
-    await act(async () => source.emit('ohpichamber:quota-providers-changed'));
-    expect(reads).toBe(1);
-    await act(async () => source.emit('ohpichamber:guests-changed'));
-    expect(reads).toBe(2);
-    fail = true;
-    await act(async () => source.emit('ohpichamber:guests-changed'));
-    expect(reads).toBe(3);
-    expect(ids()).toEqual(['ext-ci']);
-    expect(warn).toHaveBeenCalled();
-    fail = false;
-    empty = true;
-    await act(async () => source.emit('ohpichamber:event-stream-ready'));
-    expect(reads).toBe(4);
-    expect(ids()).toEqual([]);
-    expect(refresh).toHaveBeenCalledTimes(1);
-    // A scoped built-in provider announcement refreshes only that provider's
-    // card; the extension list is not read again.
-    await act(async () => source.emit('ohpichamber:quota-providers-changed', { providerId: 'claude' }));
-    expect(refreshProvider).toHaveBeenCalledTimes(2);
-    expect(refreshProvider).toHaveBeenLastCalledWith('claude');
-    expect(reads).toBe(4);
-    await act(async () => root.unmount());
-    source.emit('ohpichamber:guests-changed');
-    expect(reads).toBe(4);
-  } finally {
-    await act(async () => root.unmount());
-    useQuotaStore.getState().resetForRuntimeSwitch();
-    refresh.mockRestore();
-    useQuotaStore.setState({ refreshAfterCredentialChange, refreshProviderAfterChange });
-    refreshProvider.mockRestore();
-    fetch.mockRestore();
-    warn.mockRestore();
-    for (const [name, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
-    await dom.happyDOM.close();
-  }
-});
-
 test('a scoped built-in provider announcement refetches that provider through the real store', async () => {
   const dom = new Window({ url: 'http://quota-sync-scoped.test' });
   const originals = new Map<string, PropertyDescriptor | undefined>();
@@ -117,7 +30,6 @@ test('a scoped built-in provider announcement refetches that provider through th
   let providerListReads = 0;
   const fetch = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input), dom.location.href);
-    if (url.pathname === '/api/quota/extensions') return Response.json({ extensions: [] });
     if (url.pathname === '/api/quota/providers') {
       providerListReads += 1;
       return Response.json({ providers: ['claude'], nativeToLogical: { anthropic: 'claude' } });
@@ -190,7 +102,6 @@ test('a narrowed dropdown subset does not drop a built-in provider announcement'
   const quotaReads: string[] = [];
   const fetch = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input), dom.location.href);
-    if (url.pathname === '/api/quota/extensions') return Response.json({ extensions: [] });
     if (url.pathname === '/api/quota/providers') return Response.json({ providers: ['claude', 'codex'], nativeToLogical: {} });
     if (url.pathname === '/api/quota/claude' || url.pathname === '/api/quota/codex') {
       const id = url.pathname.endsWith('claude') ? 'claude' : 'codex';

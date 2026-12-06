@@ -20,8 +20,6 @@ import { useRouter } from '@/hooks/useRouter';
 import { usePushVisibilityBeacon } from '@/hooks/usePushVisibilityBeacon';
 import { useWebNotificationStream } from '@/hooks/useWebNotificationStream';
 import { bootServerStateStores, installServerStateBootEvents } from '@/stores/serverStateBoot';
-import { useGuestCatalogSync } from '@/hooks/useGuestCatalogSync';
-import { useGuestInstallLinks } from '@/hooks/useGuestInstallLinks';
 import { useProviderSyncs } from '@/hooks/useProviderSyncs';
 import { useHostInvalidationSync } from '@/hooks/useHostInvalidationSync';
 import { useRelayLimitToast } from '@/hooks/useRelayLimitToast';
@@ -582,12 +580,6 @@ function App({ apis }: AppProps) {
 
   usePushVisibilityBeacon();
   useWebNotificationStream();
-  // The extension catalog follows the server while the app runs: another
-  // window, another device, or an author rebuilding a folder install can
-  // change it, and the rail must not wait for a reload. Install links that
-  // reached the shell before this page could listen are taken here too.
-  useGuestCatalogSync();
-  useGuestInstallLinks();
   useProviderSyncs(apis.sourceControl);
   useHostInvalidationSync();
   // Desktop windows on a relay host; the phone has its own handling in MobileApp.

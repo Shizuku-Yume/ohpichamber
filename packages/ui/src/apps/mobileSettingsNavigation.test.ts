@@ -51,11 +51,11 @@ describe('mobile Settings navigation', () => {
     useUIStore.setState({ isSettingsDialogOpen: false, settingsPage: 'home' });
     const opened: MobileSettingsStage[] = [];
     disconnect = connectMobileSettingsNavigation(MOBILE_SETTINGS_PAGES, (stage) => { opened.push(stage); });
-    for (const slug of ['home', 'shortcuts', 'extensions']) {
+    for (const slug of ['home', 'shortcuts']) {
       useUIStore.getState().setSettingsPage(slug);
       useUIStore.getState().setSettingsDialogOpen(true);
     }
-    expect(opened).toEqual(['nav', 'nav', 'nav']);
+    expect(opened).toEqual(['nav', 'nav']);
   });
 
   test('handles a request made before it connected, and none after it disconnects', () => {

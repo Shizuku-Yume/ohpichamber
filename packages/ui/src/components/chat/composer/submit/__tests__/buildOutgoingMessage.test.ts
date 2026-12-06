@@ -247,73 +247,6 @@ describe('synthetic context', () => {
             .toEqual({ kind: 'repository-issue', number: 3, title: 'Bug', url: 'https://x/issues/3' });
     });
 
-    test('a linked guest issue is sent as context', () => {
-        const result = buildOutgoingMessage(input({
-            composerText: 'fix it',
-            references: [{
-                kind: 'guest',
-                providerId: 'hello',
-                id: 'HELLO-1',
-                title: 'Sample ticket',
-                url: 'https://example.com/HELLO-1',
-                contextText: 'guest body',
-            }],
-        }), deps());
-        expect(result.additionalParts).toHaveLength(1);
-        expect(result.additionalParts[0].text).toBe('guest body');
-        expect(result.additionalParts[0].metadata?.[CONTEXT_METADATA_KEY])
-            .toEqual({
-                kind: 'guest-issue',
-                providerId: 'hello',
-                id: 'HELLO-1',
-                title: 'Sample ticket',
-                url: 'https://example.com/HELLO-1',
-            });
-    });
-
-    test('a linked guest issue keeps its opaque data in metadata only', () => {
-        const data = { status: 'open', comments: ['hi'] };
-        const result = buildOutgoingMessage(input({
-            composerText: 'fix it',
-            references: [{
-                kind: 'guest',
-                providerId: 'hello',
-                id: 'HELLO-1',
-                title: 'Sample ticket',
-                url: 'https://example.com/HELLO-1',
-                contextText: 'guest body',
-                data,
-            }],
-        }), deps());
-        expect(result.additionalParts[0].text).toBe('guest body');
-        expect(result.additionalParts[0].metadata?.[CONTEXT_METADATA_KEY]).toMatchObject({ kind: 'guest-issue', data });
-    });
-
-    test('a linked guest pull is sent as guest-pr context', () => {
-        const result = buildOutgoingMessage(input({
-            composerText: 'fix it',
-            references: [{
-                kind: 'guest',
-                providerId: 'acme',
-                id: 'PR-12',
-                title: 'Fix login',
-                url: 'https://acme.example.com/app/pulls/12',
-                contextText: 'guest pr body',
-                thread: 'pull',
-            }],
-        }), deps());
-        expect(result.additionalParts).toHaveLength(1);
-        expect(result.additionalParts[0].text).toBe('guest pr body');
-        expect(result.additionalParts[0].metadata?.[CONTEXT_METADATA_KEY])
-            .toEqual({
-                kind: 'guest-pr',
-                providerId: 'acme',
-                id: 'PR-12',
-                title: 'Fix login',
-                url: 'https://acme.example.com/app/pulls/12',
-            });
-    });
-
     test('synthetic texts precede the linked references', () => {
         const result = buildOutgoingMessage(input({
             composerText: 'x',
@@ -370,10 +303,9 @@ describe('several references', () => {
             references: [
                 { kind: 'repository-issue', number: 3, title: 'Bug', url: 'https://x/issues/3', contextText: 'issue 3' },
                 { kind: 'repository-issue', number: 4, title: 'Bug', url: 'https://x/issues/4', contextText: 'issue 4' },
-                { kind: 'guest', providerId: 'jira', id: 'OPS-2', title: 'Ops', url: 'https://jira/OPS-2', contextText: 'jira' },
             ],
         }), deps());
-        expect(result.additionalParts.map((p) => p.text)).toEqual(['issue 3', 'issue 4', 'jira']);
+        expect(result.additionalParts.map((p) => p.text)).toEqual(['issue 3', 'issue 4']);
     });
 });
 
@@ -477,7 +409,6 @@ describe('composer reference assembly', () => {
         const onlyLinked: Partial<OutgoingMessageInput>[] = [
             { references: [{ kind: 'repository-issue', number: 12, title: 'Attached', url: 'https://github.com/acme/app/issues/12', contextText: 'body' }] },
             { references: [{ kind: 'change-request', provider: 'github', number: 34, title: 'Attached', url: 'https://github.com/acme/app/pull/34', context: 'body' }] },
-            { references: [{ kind: 'guest', providerId: 'guest.example', id: 'guest-1', title: 'Attached', url: 'https://example.com/issues/1', contextText: 'body' }] },
         ];
 
         for (const linked of onlyLinked) {

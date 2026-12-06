@@ -34,7 +34,6 @@ test('the mounted sync composition drives a provider refetch on quota-providers-
   const quotaReads: string[] = [];
   const fetch = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input), dom.location.href);
-    if (url.pathname === '/api/quota/extensions') return Response.json({ extensions: [] });
     if (url.pathname === '/api/quota/providers') {
       return Response.json({ providers: ['codex'], nativeToLogical: { 'openai-codex': 'codex' } });
     }
@@ -45,8 +44,8 @@ test('the mounted sync composition drives a provider refetch on quota-providers-
         usage: { windows: { '5h': { usedPercent: 10, remainingPercent: 90, windowSeconds: 18000, resetAfterSeconds: null, resetAt: null, resetAtFormatted: null, resetAfterFormatted: null } } },
       });
     }
-    // The guest-marks sibling in the composition reads its own endpoint; the
-    // promise never resolves so its retry loop cannot interfere here.
+    // Any other endpoint the composition polls never resolves here, so its
+    // retry loop cannot interfere.
     return new Promise<Response>(() => undefined);
   });
   const warn = spyOn(console, 'warn').mockImplementation(() => { });

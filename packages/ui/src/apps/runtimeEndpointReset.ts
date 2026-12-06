@@ -1,5 +1,3 @@
-import { useGuestsStore } from '@/lib/guests/store';
-import { useGuestOauthStore } from '@/lib/guests/oauth-store';
 import { hostFilesystem } from '@/lib/host-filesystem';
 import { subscribeRuntimeEndpointChanged, type RuntimeEndpointChangedDetail } from '@/lib/runtime-switch';
 import { disposeTerminalInputTransport } from '@/lib/terminalApi';
@@ -97,8 +95,6 @@ export const resetAppForRuntimeEndpointChange = (detail: RuntimeEndpointChangedD
   useWalkthroughStore.getState().reset();
   usePullRequestSelectionStore.setState({ selections: new Map(), diffRequests: new Map(), diffContexts: new Map(), changesRepositories: new Map() });
   useFilesViewTabsStore.getState().resetForRuntimeSwitch(detail.runtimeKey);
-  useGuestsStore.getState().resetForRuntimeSwitch(detail.runtimeKey);
-  useGuestOauthStore.getState().resetForRuntimeSwitch();
   useSourceControlAuthStore.getState().resetForRuntimeSwitch();
   useSourceControlProviderRegistry.getState().resetForRuntimeSwitch(detail.runtimeKey);
   // Work-status readouts served from the instance: quotas, MCP servers, skills
@@ -109,7 +105,6 @@ export const resetAppForRuntimeEndpointChange = (detail: RuntimeEndpointChangedD
   resetServerStateStores(detail.runtimeKey);
   useSessionUIStore.getState().restoreForRuntimeSwitch(detail.runtimeKey, detail.previousRuntimeKey);
   useSessionWorktreeStore.setState({ worktreeDiscoveryByProject: new Map() });
-  useUIStore.getState().setOpenGuestPage(null);
   useUIStore.setState({ customProviderLogos: {} });
   resetStreamingState();
   queueMicrotask(() => void syncDesktopSettings());

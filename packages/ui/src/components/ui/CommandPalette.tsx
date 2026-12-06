@@ -1,17 +1,3 @@
-import { useGuestActions } from '@/hooks/useGuestSurfaces';
-import { useGuestsStore } from '@/lib/guests/store';
-import { useComposerConfigDirectory } from '@/hooks/useComposerConfigDirectory';
-import { selectCommandsForComposer, useCommandsStore } from '@/stores/useCommandsStore';
-import { reservedComposerCommandNames } from '@/components/chat/composer/submit/guestCommands';
-import { useGuestCommands } from '@/hooks/useGuestSurfaces';
-import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
-import type { GuestActionEntry } from '@/lib/guests/actions';
-import { runGuestSessionAction } from '@/lib/guests/session-action';
-import { guestSessionActions } from '@/lib/guests/actions';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
-import { getRuntimeUrlResolver } from '@/lib/runtime-url';
-import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
-import { useInputStore } from '@/sync/input-store';
 import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { getRuntimeKey } from '@/lib/runtime-switch';
@@ -524,83 +510,10 @@ export const CommandPalette: React.FC = () => {
     overviewAvailable,
   ]);
 
-  const hasCurrentSession = useSessionUIStore((s) => Boolean(s.currentSessionId));
-  const guestActions = useGuestActions();
-  const guestGuests = useGuestsStore((s) => s.guests);
-  const composerCommandsTarget = useComposerConfigDirectory(effectiveDirectory);
-  const composerCommands = useCommandsStore((s) => selectCommandsForComposer(s, composerCommandsTarget));
-  const reservedCommandNames = React.useMemo(() => reservedComposerCommandNames(composerCommands), [composerCommands]);
-  const guestCommands = useGuestCommands(reservedCommandNames);
-  const loadSessionRecords = useSessionMessageRecordsForExport();
-
-  const runCurrentSessionGuestAction = React.useCallback((entry: GuestActionEntry) => {
-    const { currentSessionId: sessionId, currentSessionDirectory } = useSessionUIStore.getState();
-    if (!sessionId) return;
-    const session = useGlobalSessionsStore.getState().entityById.get(sessionId);
-    const directory = (session ? resolveGlobalSessionDirectory(session) : null) ?? currentSessionDirectory;
-    void runGuestSessionAction({
-      entry,
-      t,
-      session: { id: sessionId, title: session?.title, directory },
-      loadRecords: async () => {
-        if (!directory) return null;
-        try {
-          return await loadSessionRecords({ sessionId: sessionId, directory });
-        } catch {
-          return null;
-        }
-      },
-      onLoadFailed: () => toast.error(t('sessions.sidebar.session.export.failedLoadHistory')),
-    });
-  }, [loadSessionRecords, t]);
-
-  const extensionCommands = React.useMemo<CommandEntry[]>(() => {
-    const list: CommandEntry[] = [];
-    if (hasCurrentSession) {
-      for (const entry of guestSessionActions(guestActions)) {
-        list.push({
-          id: `extension-action:${entry.guest.id}:${entry.action.id}`,
-          secondary: true,
-          title: entry.action.label,
-          detail: entry.guest.name,
-          icon: <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="me-2 h-4 w-4" />,
-          searchText: entry.action.label,
-          keywords: entry.guest.name,
-          onSelect: run(() => runCurrentSessionGuestAction(entry)),
-        });
-      }
-    }
-    if (guestCommands.length > 0) {
-      const authenticatedAsset = getRuntimeUrlResolver().authenticatedAsset;
-      const guestsById = new Map(guestGuests.map((guest) => [guest.id, guest]));
-      for (const entry of guestCommands) {
-        const guestIcon = guestsById.get(entry.guestId)?.icon ?? '';
-        const title = `/${entry.command.name}`;
-        list.push({
-          id: `extension-command:${entry.guestId}:${entry.command.name}`,
-          secondary: true,
-          title,
-          detail: entry.guestName,
-          icon: <GuestIcon icon={resolveGuestIconName(guestIcon)} iconSrc={guestPackageIconSrc(entry.guestId, guestIcon, authenticatedAsset)} className="me-2 h-4 w-4" />,
-          searchText: title,
-          keywords: `${entry.guestName} ${entry.command.description ?? ''}`,
-          onSelect: run(() => {
-            const ui = useUIStore.getState();
-            ui.setSettingsDialogOpen(false);
-            ui.closeMainSurfaces();
-            useInputStore.getState().setPendingInputText(`/${entry.command.name} `, 'replace');
-          }),
-        });
-      }
-    }
-    return list;
-  }, [guestActions, guestCommands, guestGuests, hasCurrentSession, run, runCurrentSessionGuestAction]);
-
   const settingsRuntimeCtx = React.useMemo<SettingsRuntimeContext>(() => {
     const isDesktop = isDesktopShell();
     return { isWeb: !isDesktop && isWebRuntime(), isDesktop, isMobile };
   }, [isMobile]);
-
   const settingsEntries = React.useMemo<CommandEntry[]>(() => {
     return SETTINGS_PAGE_METADATA
       .filter((p) => p.slug !== 'home')
@@ -831,16 +744,15 @@ export const CommandPalette: React.FC = () => {
     if (!hasQuery) {
       return commands.filter((item) => !item.secondary).map((item) => ({ item, score: 0, ranges: NO_RANGES }));
     }
-    const all = [...commands, ...extensionCommands];
-    const candidates = all.filter((item) => matchesWordStarts(item.searchText, liveTrimmed));
-    const byKeywords = all.filter((item) => item.keywords
+    const candidates = commands.filter((item) => matchesWordStarts(item.searchText, liveTrimmed));
+    const byKeywords = commands.filter((item) => item.keywords
       && !matchesWordStarts(item.searchText, liveTrimmed)
       && matchesWordStarts(`${item.searchText} ${item.keywords}`, liveTrimmed));
     return [
       ...rankBySubsequence(candidates, liveTrimmed, (c) => c.searchText),
       ...rankBySubsequence(byKeywords, liveTrimmed, (c) => `${c.searchText} ${c.keywords}`),
     ].slice(0, 7);
-  }, [commands, extensionCommands, liveTrimmed, hasQuery]);
+  }, [commands, liveTrimmed, hasQuery]);
 
   const scoredSettings = React.useMemo(() => {
     if (!hasQuery) return [];

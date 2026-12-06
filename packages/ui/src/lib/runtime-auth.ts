@@ -205,13 +205,11 @@ const getRuntimeAuthCredential = async (): Promise<RuntimeAuthCredential> => {
   return token ? { type: 'bearer', token } : null;
 };
 
-type UrlAuthScope = `guest:${string}`;
-
 type MintedUrlAuthToken = { token: string; expiresAt: number };
 
 const mintedUrlAuthTokenSchema = z.object({ token: z.string(), expiresAt: z.number(), expiresIn: z.number().optional() });
 
-const postUrlAuthTokenMint = async (apiBaseUrl: string | null | undefined, scope?: UrlAuthScope): Promise<MintedUrlAuthToken> => {
+const postUrlAuthTokenMint = async (apiBaseUrl: string | null | undefined): Promise<MintedUrlAuthToken> => {
   const credential = await getRuntimeAuthCredential();
   const headers = new Headers();
   for (const [key, value] of Object.entries(getRuntimeExtraHeadersSync())) {
@@ -220,7 +218,7 @@ const postUrlAuthTokenMint = async (apiBaseUrl: string | null | undefined, scope
   if (credential?.type === 'bearer') {
     headers.set('Authorization', `Bearer ${credential.token}`);
   }
-  const route = scope ? `/auth/url-token?scope=${encodeURIComponent(scope)}` : '/auth/url-token';
+  const route = '/auth/url-token';
   const relay = getActiveRelayTunnel();
   const response = relay
     ? await relay.fetch(route, { method: 'POST', headers })
@@ -236,14 +234,6 @@ const postUrlAuthTokenMint = async (apiBaseUrl: string | null | undefined, scope
   if (!parsed.success) return { token: '', expiresAt: 0 };
   const { token, expiresAt, expiresIn } = parsed.data;
   return { token: token.trim(), expiresAt: expiresIn === undefined ? expiresAt : Date.now() + expiresIn };
-};
-
-export const mintGuestFrameUrlAuthToken = async (guestId: string): Promise<MintedUrlAuthToken> => {
-  const minted = await postUrlAuthTokenMint(null, `guest:${guestId}`);
-  if (!minted.token) {
-    throw new Error('Guest URL auth token response was invalid');
-  }
-  return minted;
 };
 
 const mintRuntimeUrlAuthToken = (apiBaseUrl?: string | null): Promise<string> => {

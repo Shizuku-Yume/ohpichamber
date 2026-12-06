@@ -428,15 +428,6 @@ export const getDesktopWindowVisibility = async (): Promise<boolean | null> => {
  return parsed.success ? parsed.data.visible : null;
 };
 
-export const focusDesktopWindow = async (): Promise<boolean> => {
- if (!isDesktopShell()) return false;
- try {
-  return Boolean(await invokeDesktop('desktop_focus_window'));
- } catch {
-  return false;
- }
-};
-
 export const openSessionInOwningHostWindow = (
  sessionId: string,
  runtimeKey: string | null,
@@ -470,17 +461,6 @@ const pendingSessionLinksSchema = z.array(z.object({
 }));
 
 type PendingDesktopSessionLink = { sessionId: string; messageId: string | null; runtimeKey: string | null; requireKnownSession: boolean };
-
-export const takePendingDesktopExtensionInstalls = async (): Promise<string[]> => {
- if (!isDesktopShell() || !isDesktopLocalOriginActive()) return [];
- try {
-  const parsed = z.array(z.string()).safeParse(await invokeDesktop('desktop_take_pending_extension_installs'));
-  return parsed.success ? parsed.data : [];
- } catch (error) {
-  console.warn('Failed to read pending extension installs', error);
-  return [];
- }
-};
 
 /**
  * Session links (`ohpichamber://session/...`) that reached the desktop app

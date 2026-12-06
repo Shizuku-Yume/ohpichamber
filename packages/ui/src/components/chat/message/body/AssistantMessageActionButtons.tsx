@@ -7,10 +7,8 @@ import { useI18n } from '@/lib/i18n';
 import { useChatSurfaceMode } from '@/components/chat/useChatSurfaceMode';
 import { useMessageTTS } from '@/hooks/useMessageTTS';
 import { useConfigStore } from '@/stores/useConfigStore';
-import type { MessageExtraAction } from './messageBodyProps';
 import { AssistantCopyButton } from './AssistantCopyButton';
 import { CopyMessageLinkButton } from './CopyMessageLinkButton';
-import { MessageExtraActionButtons } from './MessageExtraActionButtons';
 
 interface AssistantMessageActionButtonsProps {
     hasCopyableText: boolean;
@@ -25,7 +23,6 @@ interface AssistantMessageActionButtonsProps {
     onShareImage: (sourceElement?: HTMLElement | null) => Promise<void>;
     ttsText: string;
     ttsReadingKey?: string;
-    extraActions?: MessageExtraAction[];
 }
 
 export const AssistantMessageActionButtons = React.memo(({
@@ -37,7 +34,6 @@ export const AssistantMessageActionButtons = React.memo(({
     onShareImage,
     ttsText,
     ttsReadingKey,
-    extraActions,
 }: AssistantMessageActionButtonsProps) => {
     const { t } = useI18n();
     const chatSurfaceMode = useChatSurfaceMode();
@@ -194,7 +190,6 @@ export const AssistantMessageActionButtons = React.memo(({
                     <TooltipContent sideOffset={6}>{readAloudTooltip}</TooltipContent>
                 </Tooltip>
             )}
-            {chatSurfaceMode !== 'mini-chat' ? <MessageExtraActionButtons actions={extraActions} /> : null}
         </>
     );
 });

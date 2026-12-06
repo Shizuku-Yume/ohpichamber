@@ -127,7 +127,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
                 takeQueuedItem: (_t: MessageQueueTarget, messageId: string) => { takeCalls.push({ messageId }); lastTake = Promise.resolve(takeResult); return lastTake; },
             } as never,
             language: {
-                guestCommands: [], readSessionMentionsBeforeSend: async () => true, linkedReferences: [], availableSkills: [],
+                readSessionMentionsBeforeSend: async () => true, linkedReferences: [], availableSkills: [],
                 referenceLinksIn: () => [], sessionMentionsIn: () => [], rememberSessionMentions: () => undefined, loadCommands: async () => undefined,
             } as never,
             selection: {

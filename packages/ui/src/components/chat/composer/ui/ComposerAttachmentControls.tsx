@@ -4,14 +4,12 @@ import React from 'react';
 import { Icon } from '@/components/icon/Icon';
 import { ProviderIcon } from '@/components/sourceControl/ProviderIcon';
 import { useSourceControlProvider } from '@/lib/source-control/providers/registry';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { GuestAttachItem } from '@/hooks/useGuestSurfaces';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -25,8 +23,6 @@ type ComposerAttachmentControlsProps = {
     onOpenSettings?: () => void;
     onMenuOpenChange?: (open: boolean) => void;
     onOpenMobileSheet?: () => void;
-    attachGuests?: readonly GuestAttachItem[];
-    onOpenGuestAttach?: (guestId: string) => void;
     filesOnly?: boolean;
 };
 
@@ -39,8 +35,6 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
         openGitHubPicker,
         repositoryProvider = null,
         onOpenSettings,
-        attachGuests,
-        onOpenGuestAttach,
         filesOnly = false,
     } = props;
     const repositoryDescriptor = useSourceControlProvider(repositoryProvider);
@@ -102,7 +96,7 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
                                     requestAnimationFrame(handlePickLocalFiles);
                                 }}
                             >
-                                <Icon name="attachment-2"/>
+                                <Icon name="attachment-2" />
                                 {t('chat.chatInput.actions.attachFiles')}
                             </DropdownMenuItem>
                             <DropdownMenuItem
@@ -110,20 +104,9 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
                                     requestAnimationFrame(openGitHubPicker);
                                 }}
                             >
-                                <ProviderIcon descriptor={repositoryDescriptor}/>
+                                <ProviderIcon descriptor={repositoryDescriptor} />
                                 {t(`chat.chatInput.actions.linkRepositoryItem.${repositoryDescriptor.terminology.changeRequest}`, { provider: repositoryDescriptor.label })}
                             </DropdownMenuItem>
-                            {attachGuests?.map((guest) => (
-                                <DropdownMenuItem
-                                    key={guest.id}
-                                    onSelect={() => {
-                                        requestAnimationFrame(() => onOpenGuestAttach?.(guest.id));
-                                    }}
-                                >
-                                    <GuestIcon icon={guest.icon} iconSrc={guest.iconSrc} className="size-4" />
-                                    {guest.name}
-                                </DropdownMenuItem>
-                            ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}
@@ -152,9 +135,6 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
     && prev.onOpenSettings === next.onOpenSettings
     && prev.onMenuOpenChange === next.onMenuOpenChange
     && prev.onOpenMobileSheet === next.onOpenMobileSheet
-    && prev.onOpenGuestAttach === next.onOpenGuestAttach
     && prev.filesOnly === next.filesOnly
     && prev.repositoryProvider === next.repositoryProvider
-    && (prev.attachGuests ?? []).map((guest) => `${guest.id}:${guest.name}:${guest.mode}`).join()
-        === (next.attachGuests ?? []).map((guest) => `${guest.id}:${guest.name}:${guest.mode}`).join()
 ));

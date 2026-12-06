@@ -25,9 +25,7 @@ type BuiltInQuotaProviderId =
   | 'xai'
   | 'mistral';
 
-export type ExtensionQuotaProviderId = `ext-${string}`;
-
-export type QuotaProviderId = BuiltInQuotaProviderId | ExtensionQuotaProviderId;
+export type QuotaProviderId = BuiltInQuotaProviderId;
 
 export interface UsageWindowGiftReset {
   recordId: number;

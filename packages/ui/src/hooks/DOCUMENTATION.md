@@ -6,7 +6,7 @@
 
 ## Invariants
 
-- **Host invalidation sync**: Quota cards reload their provider catalog on `guests-changed` and control-stream reconnect (coalescing reads, rejecting stale runtimes, keeping the prior catalog on failure). `useHostInvalidationSync` mounts once in both app roots (`App` and `MobileApp`) for Guest marks and quota providers so all surfaces share the same invalidations.
+- **Host invalidation sync**: Quota cards reload on `quota-providers-changed` and control-stream reconnect (coalescing reads, rejecting stale runtimes, keeping the prior catalog on failure). `useHostInvalidationSync` mounts once in both app roots (`App` and `MobileApp`) so all surfaces share quota invalidations.
 
 ### Per-turn diff reads
 
@@ -34,7 +34,7 @@
 
 - One shared clock drives all live readouts and waiting indicators to batch frames: spinners step every 250 ms, counters/blinks step every 1 s, and idle pages draw 0 frames.
 - `useOnDemandComponent` loads modules before rendering instead of using `React.lazy`/`Suspense` (avoiding React's 300 ms minimum fallback delay on first open).
-- Provider logo discovery wraps `import.meta.glob` fallibly so non-Vite runtimes (e.g. Bun tests) fall back to remote URLs. Custom brand aliases (`BRAND_LOGO_ALIAS`: `GLM`, `Grok`, `Kimi`) map to bundled artwork while staying out of `providerLogoIds` so extension `glm` logos are not replaced by `zhipuai`; `REMOTE_LOGO_ALIAS` bridges models.dev naming differences.
+- Provider logo discovery wraps `import.meta.glob` fallibly so non-Vite runtimes (e.g. Bun tests) fall back to remote URLs. Custom brand aliases (`BRAND_LOGO_ALIAS`: `GLM`, `Grok`, `Kimi`) map to bundled artwork while staying out of `providerLogoIds`; `REMOTE_LOGO_ALIAS` bridges models.dev naming differences.
 
 ### Chat timeline & list scroll memory
 
@@ -52,8 +52,7 @@
 ### Polling, control-stream sync & settings
 
 - Live streams are authoritative for the session list; timed snapshots only catch missed deletions while visible (desktop shells use shell visibility events rather than `document.visibilityState`, because disabled background throttling keeps hidden windows reporting visible and a hidden-start window would never start polling). After a stream gap, only the head of the list is read; deletions wait for the next full sweep.
-- Catalog hooks (guests, marks, source control, quota providers) re-read on control-stream reconnect; hooks that only read stores leave loading/switching to the owning surface. Notifications share the single control stream (avoiding extra HTTP/1.1 `EventSource` slots).
-- When an active `browserProvider` extension is paused, removed, or loses approval, the server resets it to `builtin` and announces the reset; the hook mirrors the store and notifies the user.
+- Catalog hooks (source control, quota providers) re-read on control-stream reconnect; hooks that only read stores leave loading/switching to the owning surface. Notifications share the single control stream (avoiding extra HTTP/1.1 `EventSource` slots).
 - `useConversationSearch` discards stale non-current responses; `useMessageSearch` keeps prior hits visible while the next query loads to avoid flashing empty.
 - `useSettingsFileSync` listens for `settings-files-changed` and reconnects, invalidating the settings cache immediately on event arrival (advancing the read revision so in-flight reads cannot commit stale documents or discard racing save echoes) and coalescing sync + theme adoption to one follow-up read.
 

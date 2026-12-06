@@ -12,7 +12,6 @@ import React from 'react';
 
 import { ComposerDictation } from '@/components/dictation/ComposerDictation';
 import { Icon } from '@/components/icon/Icon';
-import type { GuestAttachItem } from '@/hooks/useGuestSurfaces';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useConfigStore } from '@/stores/useConfigStore';
@@ -63,8 +62,6 @@ interface ComposerFooterProps {
     onPickLocalFiles: () => void;
     onOpenGitHubPicker: () => void;
     repositoryProvider?: SourceControlProvider;
-    attachGuests?: readonly GuestAttachItem[];
-    onOpenGuestAttach?: (guestId: string) => void;
     onOpenAttachSheet: () => void;
     onToggleExpandedInput: () => void;
     onCyclePermissionMode: () => void;
@@ -134,8 +131,6 @@ function ComposerFooterView(props: ComposerFooterProps) {
         onPickLocalFiles,
         onOpenGitHubPicker,
         repositoryProvider,
-        attachGuests,
-        onOpenGuestAttach,
         onOpenAttachSheet,
         onToggleExpandedInput,
         onCyclePermissionMode,
@@ -189,8 +184,6 @@ function ComposerFooterView(props: ComposerFooterProps) {
                                 repositoryProvider={repositoryProvider}
                                 onOpenSettings={isBtw ? undefined : onOpenSettings}
                                 onOpenMobileSheet={onOpenAttachSheet}
-                                attachGuests={attachGuests}
-                                onOpenGuestAttach={onOpenGuestAttach}
                                 filesOnly={isBtw}
                             />
                             {!isBtw ? <PermissionAutoAcceptButton
@@ -210,7 +203,7 @@ function ComposerFooterView(props: ComposerFooterProps) {
                                             <button
                                                 type="button"
                                                 className={footerIconButtonClass}
-                                    onMouseDown={(event) => event.preventDefault()}
+                                                onMouseDown={(event) => event.preventDefault()}
                                                 onPointerDownCapture={(event) => {
                                                     if (event.pointerType === "touch") {
                                                         event.preventDefault();
@@ -260,8 +253,6 @@ function ComposerFooterView(props: ComposerFooterProps) {
                             openGitHubPicker={onOpenGitHubPicker}
                             repositoryProvider={repositoryProvider}
                             onOpenSettings={isBtw ? undefined : onOpenSettings}
-                            attachGuests={attachGuests}
-                            onOpenGuestAttach={onOpenGuestAttach}
                             filesOnly={isBtw}
                         />
                         {!isBtw ? <FocusModeButton

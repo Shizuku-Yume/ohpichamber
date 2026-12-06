@@ -45,9 +45,8 @@ This folder owns renderers for chat message parts (text, tools, reasoning, place
 - `ReadToolGroup.tsx`
   - Groups consecutive `read` calls within a turn into a collapsible tree with line ranges, status icons, and non-interactive labels for internal URIs (`proc://`, `agent://`); preserves error outputs when expanded.
 
-- `toolPresentation.tsx` & Guest tool presentations (`contributes.tools`)
-  - `getToolIcon` maps tool names and optional guest rules (`icon` wins when present in the sprite).
-  - The Guest SDK catalog loads on web/PWA and Electron embedded Node Host (`useGuestToolPresentation` / `resolveGuestToolPresentation`; exact matches beat suffix wildcards; no namespace stripping maps custom tools onto built-ins). Result headers can combine paired input and decoded output; `GuestToolTable.tsx` renders tabular JSON up to 200 rows. Hosted mobile and Capacitor mark the guest catalog unsupported while keeping built-in tool rendering unchanged.
+- `toolPresentation.tsx`
+  - `getToolIcon` maps tool names to core sprite icons.
 
 - `toolRenderUtils.ts`
   - Defines `isStaticTool`, `isExpandableTool`, and `isStandaloneTool`.
@@ -75,7 +74,7 @@ This folder owns renderers for chat message parts (text, tools, reasoning, place
 
 ### Why a `write` row prefers a reported diff to its input preview
 
-Native `write` calls report no diff, so the row renders call content as a diff preview; plugins that replace file tools can return a reported diff (which also includes deletions on overwrite and supplies `resolveToolQuickOpenTarget` line numbers). `ToolPart` gates the input preview by whether the result actually draws a valid patch (`ToolPart.write-row-diff.test.tsx`), falling back to the input preview when an extension overrides the output or the diff field holds unusable text/diagnostics.
+Native `write` calls report no diff, so the row renders call content as a diff preview; when a result returns a reported diff, it includes deletions on overwrite and supplies `resolveToolQuickOpenTarget` line numbers. `ToolPart` gates the input preview by whether the result actually draws a valid patch (`ToolPart.write-row-diff.test.tsx`), falling back to the input preview when the diff field holds unusable text/diagnostics.
 
 ### Message parts, media, and attachments
 
@@ -107,7 +106,7 @@ Descriptions must not invent protocol metadata or infer mutations from call inpu
 ## File map
 
 - Text: `AssistantTextPart.tsx`, `UserTextPart.tsx`, `UserContextPart.tsx`, `assistantTextVisibility.ts`
-- Tools: `ToolPart.tsx`, `ToolStructuredBody.tsx`, `VibeToolCard.tsx`, `WaitToolCard.tsx`, `StructuredToolCards.tsx`, `structuredCards/*`, `toolDisplayContent.ts`, `findOutputParser.ts`, `ProgressiveGroup.tsx`, `ReadToolGroup.tsx`, `toolPresentation.tsx`, `toolRenderUtils.ts`, `ToolRevealOnMount.tsx`, `GuestToolTable.tsx`, `ShownToolCard.tsx`, `SecretRequestCard.tsx`, `HtmlRenderFrame.tsx`, `UiPageFrame.tsx`
+- Tools: `ToolPart.tsx`, `ToolStructuredBody.tsx`, `VibeToolCard.tsx`, `WaitToolCard.tsx`, `StructuredToolCards.tsx`, `structuredCards/*`, `toolDisplayContent.ts`, `findOutputParser.ts`, `ProgressiveGroup.tsx`, `ReadToolGroup.tsx`, `toolPresentation.tsx`, `toolRenderUtils.ts`, `ToolRevealOnMount.tsx`, `ShownToolCard.tsx`, `SecretRequestCard.tsx`, `HtmlRenderFrame.tsx`, `UiPageFrame.tsx`
 - Reasoning/justification: `ReasoningPart.tsx`, `JustificationBlock.tsx`, `reasoningText.ts`
 - Status/placeholders: `WorkingPlaceholder.tsx`, `BusyDots.tsx`
 - Utility: `MinDurationShineText.tsx`

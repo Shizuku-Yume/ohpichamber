@@ -87,7 +87,6 @@ export const AssistantMessageBody = React.memo(({
     footerModelName,
     footerAgentName,
     footerVariant,
-    extraActions,
     onSelectMessages,
 }: Omit<MessageBodyProps, 'isUser'>) => {
     const { locale } = useI18n();
@@ -283,9 +282,8 @@ export const AssistantMessageBody = React.memo(({
             ttsText={assistantPlanText}
             ttsReadingKey={messageId}
             reviewTransferAction={reviewTransferAction}
-            extraActions={extraActions}
         />
-    ), [assistantPlanText, extraActions, hasCopyableText, isTouchContext, messageId, onCopyLink, onCopyMessage, reviewTransferAction, shareShownMessageAsImage]);
+    ), [assistantPlanText, hasCopyableText, isTouchContext, messageId, onCopyLink, onCopyMessage, reviewTransferAction, shareShownMessageAsImage]);
 
     const onCopyFooter = onCopyTurn ?? onCopyMessage;
 
@@ -406,7 +404,6 @@ export const AssistantMessageBody = React.memo(({
         contextPinPending,
         contextPinned,
         currentProjectRef,
-        extraActions,
         handleForkClick,
         handleForkFromHere,
         handleSaveAsPlanClick,

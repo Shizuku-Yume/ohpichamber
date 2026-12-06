@@ -23,7 +23,6 @@ test('file tab guards scope dirty confirmations and retain pending actions after
     const closeState = useFileCloseState();
     confirmations = closeState.confirmDiscardOpen;
     closing = useFileClosing({
-      canvasState: { setCanvasDirty: noop, setCanvasRemountNonce: noop },
       closeState,
       draft: { setDraftContent: noop },
       fileDocument: { fileContent: '', setDesktopImageSrc: noop, setFileContent: noop, setFileError: noop, setLoadedFilePath: noop },

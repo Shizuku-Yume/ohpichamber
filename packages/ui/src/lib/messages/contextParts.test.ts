@@ -207,44 +207,15 @@ describe('round-trip through part metadata', () => {
         })).toBeNull();
     });
 
-    test('guest references carry picker-built text and no github number', () => {
-        const payload: ContextPartPayload = {
-            kind: 'guest-issue',
-            providerId: 'hello',
-            id: 'HELLO-1',
-            title: 'Sample ticket',
-            url: 'https://example.com/HELLO-1',
-        };
-        const part = asPart(payload, 'guest body');
-        expect(part.text).toBe('guest body');
-        expect(readContextPart(part)).toEqual(payload);
-    });
-
-    test('guest references keep opaque data in metadata, not in text', () => {
-        const payload: ContextPartPayload = {
-            kind: 'guest-issue',
-            providerId: 'hello',
-            id: 'HELLO-1',
-            title: 'Sample ticket',
-            url: 'https://example.com/HELLO-1',
-            data: { status: 'open', comments: [{ author: 'mara', text: 'hi' }] },
-        };
-        const part = asPart(payload, 'guest body');
-        expect(part.text).toBe('guest body');
-        expect(readContextPart(part)).toEqual(payload);
-    });
-
-    test('guest pull references carry picker-built text and no github number', () => {
-        const payload: ContextPartPayload = {
-            kind: 'guest-pr',
-            providerId: 'acme',
-            id: 'PR-12',
-            title: 'Fix login',
-            url: 'https://acme.example.com/app/pulls/12',
-        };
-        const part = asPart(payload, 'guest pr body');
-        expect(part.text).toBe('guest pr body');
-        expect(readContextPart(part)).toEqual(payload);
+    test('drops stored guest-issue and guest-pr parts on read while keeping unrelated parts', () => {
+        for (const kind of ['guest-issue', 'guest-pr'] as const) {
+            expect(readContextPart({
+                type: 'text',
+                metadata: { [CONTEXT_METADATA_KEY]: { kind, providerId: 'hello', id: 'HELLO-1', title: 'Sample ticket', url: 'https://example.com/HELLO-1' } },
+            })).toBeNull();
+        }
+        const valid: ContextPartPayload = { kind: 'repository-issue', number: 3, title: 'Bug', url: 'https://x/issues/3' };
+        expect(readContextPart(asPart(valid, 'context'))).toEqual(valid);
     });
 
     test('code comments also carry OpenCode Desktop metadata', () => {

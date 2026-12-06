@@ -11,7 +11,6 @@ import { I18nProvider } from '@/lib/i18n';
 import { SyncProvider } from '@/sync/sync-context';
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
 import { getDefaultTheme } from '@/lib/theme/themes';
-import { useGuestsStore } from '@/lib/guests/store';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
@@ -121,7 +120,6 @@ async function withToolPartHarness(
     const previousGlobal = useGlobalSessionsStore.getState();
     const previousUI = useUIStore.getState();
     const previousSelection = useSessionUIStore.getState();
-    const previousGuests = useGuestsStore.getState();
     const previousProjects = useProjectsStore.getState();
     const previousDirectory = useDirectoryStore.getState().currentDirectory;
     const previousSubagents = useSubagentsStore.getState();
@@ -159,7 +157,6 @@ async function withToolPartHarness(
     try {
         registerWorkspaceDirectory(PARENT_SESSION.workspaceId, WORKSPACE_DIR);
         useGlobalSessionsStore.getState().applySnapshot([PARENT_SESSION], []);
-        useGuestsStore.setState({ status: 'ready', guests: [], runtimeKey: 'test' });
         useProjectsStore.setState({
             projects: [{ id: PARENT_SESSION.projectId, path: WORKSPACE_DIR }],
             activeProjectId: PARENT_SESSION.projectId,
@@ -177,7 +174,6 @@ async function withToolPartHarness(
         useGlobalSessionsStore.setState(previousGlobal);
         useUIStore.setState(previousUI);
         useSessionUIStore.setState(previousSelection);
-        useGuestsStore.setState(previousGuests);
         useProjectsStore.setState(previousProjects);
         useDirectoryStore.setState({ currentDirectory: previousDirectory });
         useSubagentsStore.setState(previousSubagents);

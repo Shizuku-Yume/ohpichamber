@@ -1,9 +1,6 @@
 import React from 'react';
 import type { IconName } from '@/components/icon/icons';
-import { useGuestPages } from '@/hooks/useGuestSurfaces';
 import { useI18n } from '@/lib/i18n';
-import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
-import { getRuntimeUrlResolver } from '@/lib/runtime-url';
 import type { ShortcutActionId } from '@/lib/shortcuts';
 import { useSessionDisplayStore } from '@/stores/useSessionDisplayStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -26,7 +23,6 @@ export type SidebarPage = {
   id: string;
   label: string;
   icon: IconName;
-  iconSrc: string | null;
   open: boolean;
   toggle: () => void;
   shortcut: ShortcutActionId | null;
@@ -57,14 +53,12 @@ const useAvailableSidebarPages = (enabled: boolean): readonly SidebarPage[] => {
   const isArchiveOpen = useUIStore((state) => state.isArchivePageOpen);
   const isUsageOpen = useUIStore((state) => state.isUsageStatsPageOpen);
   const isIntegrationsCatalogOpen = useUIStore((state) => state.isIntegrationsCatalogOpen);
-  const openGuestPageId = useUIStore((state) => state.openGuestPageId);
-  const guestPages = useGuestPages();
 
   return React.useMemo((): readonly SidebarPage[] => {
     if (!enabled) return [];
     const ui = useUIStore.getState;
     const builtin = (id: BuiltinPageId, label: string, open: boolean, set: (open: boolean) => void, shortcut: ShortcutActionId | null = null): SidebarPage => (
-      { id, label, icon: builtinPageIcon(id), iconSrc: null, open, toggle: () => set(!open), shortcut }
+      { id, label, icon: builtinPageIcon(id), open, toggle: () => set(!open), shortcut }
     );
     const pages: SidebarPage[] = [];
     if (overviewAvailable) {
@@ -77,18 +71,6 @@ const useAvailableSidebarPages = (enabled: boolean): readonly SidebarPage[] => {
       builtin('stats', t('usageStats.openAction'), isUsageOpen, (open) => ui().setUsageStatsPageOpen(open)),
     );
     pages.push(builtin('integrations', t('integrationsCatalog.sidebar.open'), isIntegrationsCatalogOpen, (open) => ui().setIntegrationsCatalogOpen(open)));
-    for (const guest of guestPages) {
-      const open = openGuestPageId === guest.id;
-      pages.push({
-        id: `guest:${guest.id}`,
-        label: guest.pageTitle ?? guest.name,
-        icon: resolveGuestIconName(guest.icon),
-        iconSrc: guestPackageIconSrc(guest.id, guest.icon, getRuntimeUrlResolver().authenticatedAsset) ?? null,
-        open,
-        toggle: () => ui().setOpenGuestPage(open ? null : guest.id),
-        shortcut: null,
-      });
-    }
     return pages;
-  }, [enabled, guestPages, isArchiveOpen, isIntegrationsCatalogOpen, isOverviewOpen, isScheduledOpen, isSourceBoardOpen, isUsageOpen, openGuestPageId, overviewAvailable, t]);
+  }, [enabled, isArchiveOpen, isIntegrationsCatalogOpen, isOverviewOpen, isScheduledOpen, isSourceBoardOpen, isUsageOpen, overviewAvailable, t]);
 };

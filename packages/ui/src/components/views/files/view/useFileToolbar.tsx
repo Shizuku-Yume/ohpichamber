@@ -13,7 +13,6 @@ import { renderFileOpenInApps } from './renderFileOpenInApps';
 import { buildFileModeActions } from './buildFileModeActions';
 import { buildFileSourceActions } from './buildFileSourceActions';
 import { renderFileSaveStatus } from './renderFileSaveStatus';
-import { type useFileCanvasState } from './useFileCanvas';
 import { type useFileEditor } from './useFileEditorExtensions';
 import { type useFileDocument } from './useFileDocument';
 import { type useFileExternalActions } from './useFileExternalActions';
@@ -24,16 +23,15 @@ import { useI18n } from '@/lib/i18n';
 import { buildFileActions } from './buildFileActions';
 import { renderFileToolbarPath } from './renderFileToolbarPath';
 
-export function useFileToolbar({ fileAssets, draft, fileKinds, canvasState, viewModes, diagram, editor, fileDocument, filePreviewModes, externalActions, fileSaving, markdownPreview, tabs, fileComments, files, isMobile, t }: {
+export function useFileToolbar({ fileAssets, draft, fileKinds, viewModes, diagram, editor, fileDocument, filePreviewModes, externalActions, fileSaving, markdownPreview, tabs, fileComments, files, isMobile, t }: {
   fileAssets: Pick<ReturnType<typeof useFileAssets>, 'annotateWhenLoadedRef' | 'canAnnotateHtmlPreview' | 'exportDocument' | 'htmlPreviewAnnotation' | 'htmlPreviewUnreachable'>;
   draft: Pick<ReturnType<typeof useFileDraft>, 'autoSaveEnabled' | 'autoSaveStatus' | 'isSaving' | 'setAutoSaveEnabled' | 'shortcutOverrides'>;
-  fileKinds: Pick<ReturnType<typeof useFileKinds>, 'binaryCanvas' | 'canCopy' | 'canCopyPath' | 'canEdit' | 'canUseShikiFileView' | 'displaySelectedPath' | 'hasCanvas' | 'isDrawio' | 'isHtml' | 'isJson' | 'isMarkdown' | 'isMermaid' | 'isNotebook' | 'isSelectedSvg' | 'isTable' | 'isTableView' | 'isTextFile' | 'sourceEditorShown'>;
-  canvasState: Pick<ReturnType<typeof useFileCanvasState>, 'canvasSaved' | 'setCanvasSaved'>;
-  viewModes: Pick<ReturnType<typeof useFileViewModes>, 'canvasViewMode' | 'drawioViewMode' | 'jsonViewMode' | 'mermaidViewMode' | 'svgViewMode' | 'tableViewMode' | 'textViewMode'>;
+  fileKinds: Pick<ReturnType<typeof useFileKinds>, 'canCopy' | 'canCopyPath' | 'canEdit' | 'canUseShikiFileView' | 'displaySelectedPath' | 'isDrawio' | 'isHtml' | 'isJson' | 'isMarkdown' | 'isMermaid' | 'isNotebook' | 'isSelectedSvg' | 'isTable' | 'isTableView' | 'isTextFile' | 'sourceEditorShown'>;
+  viewModes: Pick<ReturnType<typeof useFileViewModes>, 'drawioViewMode' | 'jsonViewMode' | 'mermaidViewMode' | 'svgViewMode' | 'tableViewMode' | 'textViewMode'>;
   diagram: Pick<ReturnType<typeof useFileDiagram>, 'diagramAutoSaveTimerRef' | 'diagramEditorRef' | 'diagramSaved' | 'setDiagramSaved'>;
   editor: Pick<ReturnType<typeof useFileEditor>, 'editorViewRef' | 'handleToolbarDropdownOpenChange' | 'isGoToLineOpen' | 'isSearchOpen' | 'isSymbolsOpen' | 'setIsGoToLineOpen' | 'setIsSearchOpen' | 'setIsSymbolsOpen' | 'setWrapLines' | 'wrapLines'>;
   fileDocument: Pick<ReturnType<typeof useFileDocument>, 'fileContent'>;
-  filePreviewModes: Pick<ReturnType<typeof useFilePreviewModes>, 'getHtmlViewMode' | 'getMdViewMode' | 'saveCanvasViewMode' | 'saveDiagramXml' | 'saveDrawioViewMode' | 'saveHtmlViewMode' | 'saveJsonViewMode' | 'saveMdViewMode' | 'saveMermaidViewMode' | 'saveSvgViewMode' | 'saveTableViewMode' | 'saveTextViewMode'>;
+  filePreviewModes: Pick<ReturnType<typeof useFilePreviewModes>, 'getHtmlViewMode' | 'getMdViewMode' | 'saveDiagramXml' | 'saveDrawioViewMode' | 'saveHtmlViewMode' | 'saveJsonViewMode' | 'saveMdViewMode' | 'saveMermaidViewMode' | 'saveSvgViewMode' | 'saveTableViewMode' | 'saveTextViewMode'>;
   externalActions: Pick<ReturnType<typeof useFileExternalActions>, 'handleOpenInApp' | 'loadOpenInApps' | 'openInApps' | 'openInCacheStale'>;
   fileSaving: Pick<ReturnType<typeof useFileSaving>, 'isDirty' | 'saveDraft'>;
   markdownPreview: Pick<ReturnType<typeof useFileMarkdownPreview>, 'mdPreviewFindOpen' | 'mdPreviewOutlineOpen' | 'setMdPreviewFindFocusNonce' | 'setMdPreviewFindOpen' | 'setMdPreviewOutlineOpen'>;
@@ -53,7 +51,7 @@ export function useFileToolbar({ fileAssets, draft, fileKinds, canvasState, view
 
   const { selectedFile } = tabs;
   const { wholeFileComment } = fileComments;
-  const saveButtons = useFileSaveButtons({ canvasState, diagram, filePreviewModes, fileSaving, tabs });
+  const saveButtons = useFileSaveButtons({ diagram, filePreviewModes, tabs });
 
   const readAloud = useFileReadAloud({ fileDocument });
 
@@ -111,7 +109,7 @@ export function useFileToolbar({ fileAssets, draft, fileKinds, canvasState, view
       onSelect: () => setAutoSaveEnabled(!autoSaveEnabled),
     } : null;
 
-    const { status } = renderFileSaveStatus({ canvasState, diagram, draft, fileKinds, fileSaving, saveButtons, viewModes, saveShortcut, t });
+    const { status } = renderFileSaveStatus({ diagram, draft, fileKinds, fileSaving, saveButtons, viewModes, saveShortcut, t });
     return (
       <ActionToolbar
         className="flex-1"

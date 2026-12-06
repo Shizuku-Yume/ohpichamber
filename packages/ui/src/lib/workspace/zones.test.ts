@@ -78,7 +78,7 @@ describe('workspace zones', () => {
       diff: 'top',
       'plugin:notes-x': 'left',
       'not a mode': 'left',
-    })).toEqual({ file: 'left', terminal: 'bottom', 'plugin:notes-x': 'left' });
+    })).toEqual({ file: 'left', terminal: 'bottom' });
     expect(zonePlacementSchema.parse('left')).toEqual({});
     expect(zonePlacementSchema.parse(undefined)).toEqual({});
   });

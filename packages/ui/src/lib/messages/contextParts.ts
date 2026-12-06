@@ -1,7 +1,7 @@
 
 import { z } from 'zod';
 import type { SourceControlProvider } from '@/lib/source-control/types';
-import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
+import type { JsonObject } from '@ohpichamber/agent-contract';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import { chatQuoteAnchorSchema, type ChatQuoteAnchor } from '@/lib/chatQuoteAnchor';
 import { diffCommentOriginSchema, type DiffCommentOrigin } from '@/lib/diffCommentOrigin';
@@ -101,23 +101,6 @@ type ChangeRequestContext = {
     sourceLinks?: string[];
 };
 
-type GuestIssueContext = {
-    kind: 'guest-issue';
-    providerId: string;
-    id: string;
-    title: string;
-    url: string;
-    data?: JsonValue;
-};
-
-type GuestPrContext = {
-    kind: 'guest-pr';
-    providerId: string;
-    id: string;
-    title: string;
-    url: string;
-    data?: JsonValue;
-};
 
 type SessionContext = {
     kind: 'session';
@@ -154,8 +137,6 @@ export type ContextPartPayload =
     | RepositoryIssueContext
     | RepositoryDiscussionContext
     | ChangeRequestContext
-    | GuestIssueContext
-    | GuestPrContext
     | SessionContext
     | SessionMessageContext;
 
@@ -246,8 +227,6 @@ export function formatContextText(payload: ContextPartPayload): string {
         case 'repository-issue':
         case 'repository-discussion':
         case 'change-request':
-        case 'guest-issue':
-        case 'guest-pr':
         case 'session':
         case 'session-message':
         case 'shared-page':
@@ -421,22 +400,6 @@ const canonicalContextPayloadSchema = z.discriminatedUnion('kind', [
         sourceLinks: z.array(z.string()).optional(),
     }),
     z.object({
-        kind: z.literal('guest-issue'),
-        providerId: z.string().min(1),
-        id: z.string().min(1),
-        title: z.string(),
-        url: z.string(),
-        data: z.json().optional(),
-    }),
-    z.object({
-        kind: z.literal('guest-pr'),
-        providerId: z.string().min(1),
-        id: z.string().min(1),
-        title: z.string(),
-        url: z.string(),
-        data: z.json().optional(),
-    }),
-    z.object({
         kind: z.literal('session'),
         sessionId: z.string().min(1),
         title: z.string(),
@@ -596,8 +559,6 @@ export function draftFromContextPayload(
         case 'repository-issue':
         case 'repository-discussion':
         case 'change-request':
-        case 'guest-issue':
-        case 'guest-pr':
         case 'session':
         case 'session-message':
         case 'shared-page':

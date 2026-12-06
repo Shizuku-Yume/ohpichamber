@@ -10,14 +10,14 @@ const COMMIT_SHA = /^[0-9a-f]{7,64}$/i;
 
 const isCommitSha = (value: string): boolean => COMMIT_SHA.test(value);
 
-export type OpenCommitErrorCode =
+type OpenCommitErrorCode =
   | 'HOST_UNAVAILABLE'
   | 'HOST_REJECTED'
   | 'NO_DIRECTORY'
   | 'NOT_FOUND'
   | 'UNSUPPORTED';
 
-export type OpenCommitResult =
+type OpenCommitResult =
   | { ok: true }
   | { ok: false; code: OpenCommitErrorCode; message: string };
 

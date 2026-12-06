@@ -6,7 +6,6 @@ import { pathToFileURL } from 'node:url';
 import { Window } from 'happy-dom';
 import type { ChangeRequestContext, Issue, RuntimeAPIs, SourceControlReadContext } from '@/lib/api/types';
 import type { ReferencePickerSelection } from '@/components/references/referencePickerItems';
-import { acmeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import type { ReferencePickerConfirmFailure } from '@/components/references/ReferencePickerDialog';
 
 const browser = new Window({ url: 'http://localhost/' });
@@ -45,15 +44,7 @@ const responseFor = (input: RequestInfo | URL) => {
   if (path.endsWith('/session-warming')) return Response.json({ revision: 0, enabled: false, minutes: 60, sessions: [] });
   return Response.json({ location, data: [], cursor: {} });
 };
-let resolvePortalUrl: ((url: string) => Response) | undefined;
-spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-  const path = new URL(input instanceof Request ? input.url : input.toString(), 'http://localhost/').pathname;
-  if (path === '/api/guests/portal/service/request' && resolvePortalUrl) {
-    const { body } = JSON.parse(String(init?.body));
-    return resolvePortalUrl(JSON.parse(body).url);
-  }
-  return responseFor(input);
-});
+spyOn(globalThis, 'fetch').mockImplementation(async (input) => responseFor(input));
 plugin({
   name: 'composer-references-vite-modules',
   setup(build) {
@@ -71,7 +62,7 @@ const context: SourceControlReadContext = {
   provider: 'github', instance: 'github.com', directory: DIRECTORY, repositoryId: 'repo',
   accountId: 'account', bindingRevision: 1, primaryRemote: 'origin',
 };
-let readContext = context;
+const readContext = context;
 const referenceSources = await import('@/components/references/referenceSources');
 mock.module('@/components/references/referenceSources', () => ({
   ...referenceSources,
@@ -109,11 +100,8 @@ const { useDirectoryStore } = await import('@/stores/useDirectoryStore');
 const { useProjectsStore } = await import('@/stores/useProjectsStore');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
 const { useConfigStore } = await import('@/stores/useConfigStore');
-const { useSourceControlProviderRegistry } = await import('@/lib/source-control/providers/registry');
-const { useSourceControlAuthStore } = await import('@/stores/useSourceControlAuthStore');
 const { EditorView } = await import('@codemirror/view');
 const { openSessionDraft } = await import('@/components/session/sidebar/works/openSessionDraft');
-const { useInputStore } = await import('@/sync/input-store');
 const { useBtwStore } = await import('@/stores/useBtwStore');
 const { createChatDraftIdentity, readChatDraft, writeChatDraft } = await import('@/lib/chatDraftPersistence');
 const { getRuntimeKey } = await import('@/lib/runtime-switch');
@@ -153,6 +141,7 @@ let readChangeRequest = async (_number: number): Promise<ChangeRequestContext> =
 // SAFETY: Offline fixture implements the runtime capabilities these scenarios call.
 const runtimeAPIs = {
   runtime: { platform: 'web', isDesktop: false },
+  files: { readFile: async (_path: string): Promise<string> => { throw new Error('readFile unavailable in this scenario'); } },
   sourceControl: { issueGet: (_context: SourceControlReadContext, number: number) => readIssue(number), issueComments: async () => [], changeRequestContext: (_context: SourceControlReadContext, number: number) => readChangeRequest(number) },
 } as unknown as RuntimeAPIs;
 const identity = (sessionId: string) => createChatDraftIdentity(getRuntimeKey(), DIRECTORY, sessionId);
@@ -165,7 +154,6 @@ const withComposer = async (run: (container: HTMLElement) => Promise<void>, pinn
   useSessionUIStore.setState({ newSessionDraft: { ...useSessionUIStore.getState().newSessionDraft, open: false } });
   selectSession('session-a');
   useBtwStore.setState({ byParent: {} });
-  useInputStore.setState({ pendingGuestIssue: null });
   useLinkedReferenceDrafts.setState({ drafts: new Map() });
   usePendingComposerReferences.setState({ pending: [] });
   const container = document.createElement('div');
@@ -261,22 +249,6 @@ test('reselecting an MR in a background draft preserves its portal link', async 
     await act(async () => { resolveContext(changeRequestContext); expect(await pending).toBeNull(); });
     expect(readLinkedReferences(target)).toMatchObject([{ url, title: 'Captured MR', sourceLinks: [portal] }]);
     expect(readChatDraft(target).text).toBe(portal);
-  });
-});
-
-test('a pending guest waits through expanded btw and appears on the parent after collapse', async () => {
-  await withComposer(async (container) => {
-    await act(async () => useBtwStore.getState().setPanelState('session-a', { pending: true }));
-    expect(container.querySelector('[data-btw-composer="true"]')).not.toBeNull();
-    const guest = { providerId: 'extension', id: 'EXT-7', title: 'Deferred guest', url: 'https://example.com/7' };
-    await act(async () => useInputStore.getState().setPendingGuestIssue(guest));
-    expect(useInputStore.getState().pendingGuestIssue).toEqual(guest);
-    expect(useLinkedReferenceDrafts.getState().drafts.size).toBe(0);
-    await act(async () => useBtwStore.getState().setPanelState('session-a', { collapsed: true }));
-    expect(useInputStore.getState().pendingGuestIssue).toBeNull();
-    expect(readLinkedReferences(identity('session-a'))).toMatchObject([{ kind: 'guest', id: 'EXT-7' }]);
-    expect(useLinkedReferenceDrafts.getState().drafts.size).toBe(1);
-    expect(container.textContent).toContain(guest.title);
   });
 });
 
@@ -427,132 +399,3 @@ test('a failed first send retries with its references and chips attached during 
   });
 });
 
-test('only a paste converts a portal link, only to a change request, and a send converts nothing', async () => {
-  const previousRegistry = useSourceControlProviderRegistry.getState();
-  const { identities } = useSourceControlAuthStore.getState();
-  const instance = 'https://forge.example.test';
-  const alias = 'https://review.example.test';
-  const descriptor = acmeDescriptor({ id: 'ext-portal', extension: { guestId: 'portal', name: 'Portal', version: '1.0.0' } });
-  descriptor.urls.resolve = '/resolve';
-  const provider = descriptor.id;
-  const project = { ...issue.project, provider, instance, url: `${instance}/acme/app` };
-  readContext = { ...context, provider, instance };
-  useSourceControlProviderRegistry.setState({ ordered: [descriptor], byId: new Map([[provider, descriptor]]), status: 'ready', holdsList: true });
-  useSourceControlAuthStore.setState({ identities: [{ provider, instance, instanceAliases: [alias] }] });
-  try {
-    await withComposer(async (container) => {
-      await act(async () => useConfigStore.setState({ currentProviderId: 'provider', currentModelId: 'model', isConnected: true, hasEverConnected: true }));
-      const portal = (number: number) => `${alias}/review/${number}`;
-      const converted: number[] = [];
-      resolvePortalUrl = (url) => {
-        const number = Number(url.split('/').at(-1));
-        converted.push(number);
-        const kind = number === 8 ? 'issues' : 'pulls';
-        return Response.json({ status: 200, body: JSON.stringify({ url: `${instance}/acme/app/${kind}/${number}` }) });
-      };
-      const capturedChangeRequest = changeRequestContext.changeRequest;
-      if (!capturedChangeRequest) throw new Error('Missing change request fixture');
-      readChangeRequest = async (number) => ({
-        ...changeRequestContext,
-        identity: { provider, instance },
-        project,
-        changeRequest: { ...capturedChangeRequest, provider, instance, project, id: String(number), number, title: `Context ${number}`, url: `${instance}/acme/app/pulls/${number}` },
-      });
-      readIssue = async (number) => ({ ...issue, id: String(number), number, provider, instance, url: `${instance}/acme/app/issues/${number}`, title: `Context ${number}`, project });
-      const attempts: string[][] = [];
-      const sendSpy = spyOn(draftSubmit, 'submitSessionMessage').mockImplementation(async (_content: string, _providerID: string, _modelID: string, _agent?: string | null, _attachments?: Parameters<SubmitSessionMessage>[4], _agentMentionName?: string, additionalParts?: Parameters<SubmitSessionMessage>[6]) => {
-        attempts.push((additionalParts ?? []).map((part) => part.text));
-      });
-      const content = container.querySelector<HTMLElement>('.cm-content');
-      const view = content ? EditorView.findFromDOM(content) : null;
-      const form = container.querySelector('form');
-      if (!view || !content || !form) throw new Error('Missing composer');
-      const pasted = `${portal(7)} ${portal(8)}`;
-      const clipboardData = new DataTransfer();
-      clipboardData.setData('text/plain', pasted);
-      await act(async () => {
-        content.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-        if (!view.state.doc.toString().includes(alias)) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: pasted }, userEvent: 'input.paste' });
-      });
-      expect(converted.sort()).toEqual([7, 8]);
-      await act(async () => {
-        view.dispatch({ changes: { from: view.state.doc.length, insert: ` ${portal(9)}` }, userEvent: 'input.type' });
-      });
-      await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-      expect(converted).toEqual([7, 8]);
-      expect(attempts).toHaveLength(1);
-      const sent = attempts[0].join('\n');
-      expect(sent).toContain('Context 7');
-      expect(sent).not.toContain('Context 8');
-      expect(sent).not.toContain('Context 9');
-      sendSpy.mockRestore();
-    });
-  } finally {
-    resolvePortalUrl = undefined;
-    readContext = context;
-    useSourceControlProviderRegistry.setState(previousRegistry);
-    useSourceControlAuthStore.setState({ identities });
-  }
-});
-
-for (const answer of ['remap', 'none'] as const) {
-  test(`pasting a restored portal link again replaces its old change request (${answer})`, async () => {
-    const previousRegistry = useSourceControlProviderRegistry.getState();
-    const { identities } = useSourceControlAuthStore.getState();
-    const instance = 'https://forge.example.test';
-    const alias = 'https://review.example.test';
-    const descriptor = acmeDescriptor({ id: 'ext-portal', extension: { guestId: 'portal', name: 'Portal', version: '1.0.0' } });
-    descriptor.urls.resolve = '/resolve';
-    const provider = descriptor.id;
-    const project = { ...issue.project, provider, instance, url: `${instance}/acme/app` };
-    readContext = { ...context, provider, instance };
-    useSourceControlProviderRegistry.setState({ ordered: [descriptor], byId: new Map([[provider, descriptor]]), status: 'ready', holdsList: true });
-    useSourceControlAuthStore.setState({ identities: [{ provider, instance, instanceAliases: [alias] }] });
-    try {
-      await withComposer(async (container) => {
-        await act(async () => useConfigStore.setState({ currentProviderId: 'provider', currentModelId: 'model', isConnected: true, hasEverConnected: true }));
-        const portal = `${alias}/review/42`;
-        resolvePortalUrl = () => Response.json({ status: 200, body: JSON.stringify(answer === 'remap' ? { url: `${instance}/acme/app/pulls/77` } : null) });
-        const capturedChangeRequest = changeRequestContext.changeRequest;
-        if (!capturedChangeRequest) throw new Error('Missing change request fixture');
-        readChangeRequest = async (number) => ({
-          ...changeRequestContext,
-          identity: { provider, instance },
-          project,
-          changeRequest: { ...capturedChangeRequest, provider, instance, project, id: String(number), number, title: `Context ${number}`, url: `${instance}/acme/app/pulls/${number}` },
-        });
-        const attempts: string[][] = [];
-        spyOn(draftSubmit, 'submitSessionMessage').mockImplementation(async (_content: string, _providerID: string, _modelID: string, _agent?: string | null, _attachments?: Parameters<SubmitSessionMessage>[4], _agentMentionName?: string, additionalParts?: Parameters<SubmitSessionMessage>[6]) => {
-          attempts.push((additionalParts ?? []).map((part) => part.text));
-        });
-        const content = container.querySelector<HTMLElement>('.cm-content');
-        const view = content ? EditorView.findFromDOM(content) : null;
-        const form = container.querySelector('form');
-        if (!view || !content || !form) throw new Error('Missing composer');
-        await act(async () => {
-          view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: `${portal} ` }, selection: { anchor: portal.length + 1 }, userEvent: 'input.type' });
-          useLinkedReferenceDrafts.getState().set([{
-            kind: 'change-request', provider, number: 42, title: 'Restored MR', url: `${instance}/acme/app/pulls/42`,
-            sourceLinks: [portal], contextText: 'restored context 42', head: '', base: '', includeDiff: false,
-          }], identity('session-a'));
-        });
-        const clipboardData = new DataTransfer();
-        clipboardData.setData('text/plain', portal);
-        await act(async () => {
-          content.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-        });
-        await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-        expect(attempts).toHaveLength(1);
-        const sent = attempts[0].join('\n');
-        expect(sent).not.toContain('restored context 42');
-        if (answer === 'remap') expect(sent).toContain('Context 77');
-        else expect(sent).not.toContain('Context 77');
-      });
-    } finally {
-      resolvePortalUrl = undefined;
-      readContext = context;
-      useSourceControlProviderRegistry.setState(previousRegistry);
-      useSourceControlAuthStore.setState({ identities });
-    }
-  });
-}

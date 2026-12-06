@@ -24,7 +24,6 @@ export const BUILTIN_STARTERS: readonly BuiltInStarter[] = [
     { name: 'weigh', icon: 'scales-3', labelKey: 'chat.draftPresets.weigh.label', command: '/weigh' },
     { name: 'craft-goal', icon: 'target', labelKey: 'chat.draftPresets.craftGoal.label', command: '/craft-goal' },
     { name: 'schedule-task', icon: 'calendar-schedule', labelKey: 'chat.draftPresets.scheduleTask.label', command: '/schedule-task' },
-    { name: 'new-extension', icon: 'puzzle', labelKey: 'chat.draftPresets.newExtension.label', command: '/new-extension' },
 ];
 
 const BUILTIN_BY_NAME = new Map<string, BuiltInStarter>(BUILTIN_STARTERS.map((s) => [s.name, s]));

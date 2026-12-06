@@ -10,10 +10,7 @@ const LEGACY_REPOSITORY_ISSUE_LINK_MIMES: ReadonlyMap<string, string> = new Map(
     ['application/vnd.github.issue-link', 'github'],
 ]);
 const CHANGE_REQUEST_LINK_MIME = 'application/vnd.github.pull-request-link';
-const GUEST_ISSUE_LINK_MIME = 'application/vnd.ohpichamber.guest-issue-link';
-const GUEST_PR_LINK_MIME = 'application/vnd.ohpichamber.guest-pr-link';
-
-type IssueLinkKind = 'repository-issue' | 'change-request' | 'guest-issue' | 'guest-pr';
+type IssueLinkKind = 'repository-issue' | 'change-request';
 
 const providerParameterOf = (mime: string, base: string): string | null => {
     const [type, ...parameters] = mime.split(';').map((segment) => segment.trim());
@@ -39,8 +36,6 @@ const getRepositoryIssueLinkProvider = (file: { mime?: string }): string | null 
 export const getIssueLinkKind = (file: { mime?: string }): IssueLinkKind | null => {
     if (getRepositoryIssueLinkProvider(file) !== null) return 'repository-issue';
     if (file.mime === CHANGE_REQUEST_LINK_MIME) return 'change-request';
-    if (file.mime === GUEST_ISSUE_LINK_MIME) return 'guest-issue';
-    if (file.mime === GUEST_PR_LINK_MIME) return 'guest-pr';
     return null;
 };
 

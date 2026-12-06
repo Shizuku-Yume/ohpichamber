@@ -19,7 +19,6 @@ import { usePreviewDismissLayer } from '@/hooks/usePreviewDismissLayer';
 import { JsonTreeView } from '@/components/ui/JsonTreeView';
 import { Icon } from "@/components/icon/Icon";
 import { getToolIcon } from './parts/toolPresentation';
-import { useGuestToolPresentation } from '@/lib/guests/tool-presentation';
 import { useI18n, type I18nKey, type I18nParams } from '@/lib/i18n';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { MermaidLoadFailure, getMermaidDataUrlSourcePromise, isCurrentMermaidLoadRequest, isMermaidLoadFailure, nextMermaidLoadRequestId } from './toolOutputDialogMermaid';
@@ -916,7 +915,6 @@ const ToolOutputDialog: React.FC<ToolOutputDialogProps> = ({ popup, onOpenChange
     const [diffViewMode, setDiffViewMode] = React.useState<DiffViewMode>(defaultDiffViewMode);
     const pierreThemeConfig = usePierreThemeConfig();
     const popupToolName = popup.toolName ?? popup.toolResult?.toolName ?? null;
-    const popupToolPresentation = useGuestToolPresentation(popupToolName);
     const popupInput = popup.input;
     const hasPopupInput = Boolean(popupInput && Object.keys(popupInput).length > 0);
     const argumentsText = React.useMemo(() => {
@@ -953,7 +951,7 @@ const ToolOutputDialog: React.FC<ToolOutputDialogProps> = ({ popup, onOpenChange
             >
                 <div className="flex-shrink-0 pb-1">
                     <div className="flex items-start gap-2 text-foreground typography-ui-header font-semibold">
-                        {popupToolName ? getToolIcon(popupToolName, popupToolPresentation) : (
+                        {popupToolName ? getToolIcon(popupToolName) : (
                             <Icon name="tools" className="h-3.5 w-3.5 text-foreground flex-shrink-0" />
                         )}
                         <span className="break-words flex-1 leading-tight">{popup.title}</span>

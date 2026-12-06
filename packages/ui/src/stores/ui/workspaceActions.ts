@@ -1,4 +1,4 @@
-import { shownMobileWorkspaceTabs, storedMobileWorkspaceTabOrder } from '@/lib/mobileWorkspaceTabs';
+import { orderMobileWorkspaceTabs, shownMobileWorkspaceTabs } from '@/lib/mobileWorkspaceTabs';
 import { carrySurfaceToZone, getZoneView, resolveZoneActiveTabId, withZoneView, zoneOfMode, CONTEXT_ZONES } from '@/lib/workspace/zones';
 import type { ContextZonePlacement } from '@/lib/workspace/zones';
 import { sanitizeWorkStatusSectionOrder } from '@/components/chat/work-status/sections';
@@ -357,17 +357,17 @@ export const createWorkspaceActions: UIStoreSlice<
   },
 
   setMobileWorkspaceTabOrder: (order) => {
-    set((state) => ({ mobileWorkspaceTabOrder: storedMobileWorkspaceTabOrder(order, state.mobileWorkspaceTabOrder) }));
+    set({ mobileWorkspaceTabOrder: orderMobileWorkspaceTabs(order) });
   },
 
-  setMobileWorkspaceTabVisible: (tab, visible, extensions) => {
+  setMobileWorkspaceTabVisible: (tab, visible) => {
     set((state) => {
       const hidden = state.mobileWorkspaceHiddenTabs;
       if (visible) {
         return hidden.includes(tab) ? { mobileWorkspaceHiddenTabs: hidden.filter((entry) => entry !== tab) } : state;
       }
       if (hidden.includes(tab)) return state;
-      const shown = shownMobileWorkspaceTabs(state.mobileWorkspaceTabOrder, hidden, extensions);
+      const shown = shownMobileWorkspaceTabs(state.mobileWorkspaceTabOrder, hidden);
       if (shown.length <= 1) return state;
       return { mobileWorkspaceHiddenTabs: [...hidden, tab] };
     });

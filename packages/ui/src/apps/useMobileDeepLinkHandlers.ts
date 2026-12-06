@@ -19,7 +19,6 @@ type MobileShell = {
   openChangesSurface: (diff: MobileChangesInitialDiff | null) => void;
   openSettingsSurface: (stage: 'nav' | 'page-content') => void;
   closeSurface: () => void;
-  closeGuestPage: () => void;
   closeWorkspace: () => void;
 };
 
@@ -35,7 +34,6 @@ export function useMobileDeepLinkHandlers({
   openChangesSurface,
   openSettingsSurface,
   closeSurface,
-  closeGuestPage,
   closeWorkspace,
 }: MobileShell): void {
   const handlers = React.useMemo(
@@ -44,7 +42,6 @@ export function useMobileDeepLinkHandlers({
         closeAllBackLayers();
         setOpenReceivedPage(null);
         closeSurface();
-        closeGuestPage();
         closeWorkspace();
         setSessionsSheetOpen(false);
         useUIStore.getState().setRunOverviewKey(null);
@@ -74,7 +71,6 @@ export function useMobileDeepLinkHandlers({
       },
     }),
     [
-      closeGuestPage,
       closeSurface,
       closeWorkspace,
       isTabletLayout,

@@ -30,31 +30,19 @@ const pull: Extract<ComposerReference, { kind: 'change-request' }> = {
     contextText: 'pr 7',
 };
 
-const guest: ComposerReference = {
-    kind: 'guest',
-    providerId: 'jira',
-    id: 'OPS-2',
-    title: 'Ops',
-    url: 'https://jira/OPS-2',
-    contextText: 'jira',
-    thread: 'issue',
-    data: { status: 'open' },
-};
-
 test('references from every source sit side by side in attach order', () => {
-    const list = withComposerReferences([issue(1)], [pull, guest, issue(2)]);
+    const list = withComposerReferences([issue(1)], [pull, issue(2)]);
     expect(list.map(composerReferenceKey)).toEqual([
         'repository:https://github.com/acme/app/issues/1',
         'repository:https://github.com/acme/app/pull/7',
-        'guest:jira:OPS-2',
         'repository:https://github.com/acme/app/issues/2',
     ]);
 });
 
 test('attaching an item again replaces it where it stands', () => {
     const withDiff = { ...pull, includeDiff: true, contextText: 'pr 7 with diff' };
-    const list = withComposerReferences([issue(1), pull, guest], [withDiff, issue(1, 'Renamed')]);
-    expect(list).toHaveLength(3);
+    const list = withComposerReferences([issue(1), pull], [withDiff, issue(1, 'Renamed')]);
+    expect(list).toHaveLength(2);
     expect(list[1]).toEqual(withDiff);
     expect(list[0]).toMatchObject({ title: 'Renamed' });
 });
@@ -78,17 +66,15 @@ test('change request source links merge without the canonical URL and survive pi
 });
 
 test('removing one keeps the rest', () => {
-    const list = withoutComposerReference([issue(1), pull, guest], composerReferenceKey(pull));
-    expect(list.map(composerReferenceKey)).toEqual(['repository:https://github.com/acme/app/issues/1', 'guest:jira:OPS-2']);
+    const list = withoutComposerReference([issue(1), pull], composerReferenceKey(pull));
+    expect(list.map(composerReferenceKey)).toEqual(['repository:https://github.com/acme/app/issues/1']);
 });
 
-test('a reference sends its text and identity, and a guest keeps its data', () => {
+test('a reference sends its text and identity', () => {
     expect(toContextReference(pull)).toEqual({ kind: 'change-request', provider: 'github', number: 7, title: 'Fix login', url: 'https://github.com/acme/app/pull/7', context: 'pr 7' });
-    expect(toContextReference(guest)).toEqual({ kind: 'guest', providerId: 'jira', id: 'OPS-2', title: 'Ops', url: 'https://jira/OPS-2', contextText: 'jira', thread: 'issue', data: { status: 'open' } });
 });
 
 test('a sent reference becomes the session link the sidebar reads', () => {
     expect(toLinkedIssue(pull, 5)).toMatchObject({ id: 'acme/app#7', kind: 'pull', number: 7, linkedAt: 5 });
     expect(toLinkedIssue(issue(3), 5)).toMatchObject({ id: 'acme/app#3', kind: 'issue' });
-    expect(toLinkedIssue(guest, 5)).toMatchObject({ id: 'guest:jira:OPS-2', kind: 'guest', thread: 'issue', data: { status: 'open' } });
 });

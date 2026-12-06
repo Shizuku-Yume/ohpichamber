@@ -1,7 +1,7 @@
 import type { IconName } from '@/components/icon/icons';
 import type { I18nKey } from '@/lib/i18n';
 
-export type CatalogCategory = 'product' | 'ohpichamber' | 'code' | 'design' | 'cloud' | 'data' | 'quality' | 'ai' | 'other';
+export type CatalogCategory = 'product' | 'code' | 'design' | 'cloud' | 'data' | 'quality' | 'ai' | 'other';
 
 export type CatalogEntryStatus = 'stable' | 'beta';
 
@@ -66,13 +66,7 @@ export type CatalogSkillComponent = {
   termsUrl?: string;
 };
 
-type CatalogExtensionComponent = {
-  kind: 'extension';
-  guestId: string;
-  gitUrl: string;
-};
-
-export type CatalogComponent = CatalogMcpComponent | CatalogSkillComponent | CatalogExtensionComponent;
+export type CatalogComponent = CatalogMcpComponent | CatalogSkillComponent;
 
 export type CatalogEntry = {
   id: string;
@@ -2421,38 +2415,11 @@ export const CATALOG_ENTRIES: readonly CatalogEntry[] = [
   // --- Native OMP plugins (npm, pinned to a major, explicit confirmation) ---
   // No entry yet: the upstream plugins in this catalog position (Langfuse,
   // LangSmith, Claude Code, Search Providers) load only in a runtime OMP does not provide.
-
-  {
-    id: 'excalidraw',
-    name: 'Excalidraw',
-    publisher: 'OhPiChamber',
-    verified: true,
-    descriptionKey: 'integrationsCatalog.entry.excalidraw.description',
-    detailsKey: 'integrationsCatalog.entry.excalidraw.details',
-    categories: ['ohpichamber'],
-    icon: 'pencil-ruler-2',
-    homepage: 'https://github.com/openchamber/openchamber-excalidraw',
-    status: 'stable',
-    components: [{ kind: 'extension', guestId: 'excalidraw', gitUrl: 'https://github.com/openchamber/openchamber-excalidraw' }],
-  },
-  {
-    id: 'resource-monitor',
-    name: 'Resource Monitor',
-    publisher: 'OhPiChamber',
-    verified: true,
-    descriptionKey: 'integrationsCatalog.entry.resource-monitor.description',
-    detailsKey: 'integrationsCatalog.entry.resource-monitor.details',
-    categories: ['ohpichamber'],
-    icon: 'pulse',
-    homepage: 'https://github.com/openchamber/openchamber-resource-monitor',
-    status: 'stable',
-    components: [{ kind: 'extension', guestId: 'resource-monitor', gitUrl: 'https://github.com/openchamber/openchamber-resource-monitor' }],
-  },
 ];
 
 export const CATALOG_FEATURED_IDS: readonly string[] = ['linear', 'github', 'atlassian', 'figma', 'supabase', 'cloudflare'];
 
-export const CATALOG_CATEGORY_ORDER: readonly CatalogCategory[] = ['product', 'ohpichamber', 'code', 'design', 'cloud', 'data', 'quality', 'ai', 'other'];
+export const CATALOG_CATEGORY_ORDER: readonly CatalogCategory[] = ['product', 'code', 'design', 'cloud', 'data', 'quality', 'ai', 'other'];
 
 export const getCatalogEntry = (id: string): CatalogEntry | undefined =>
   CATALOG_ENTRIES.find((entry) => entry.id === id);
@@ -2474,6 +2441,5 @@ export const catalogEntryHasAllInputs = (entry: CatalogEntry, values: Record<str
 
 export const catalogComponentName = (entry: CatalogEntry, component: CatalogComponent): string => {
   if (component.kind === 'mcp') return entry.name;
-  if (component.kind === 'extension') return component.guestId;
   return component.skillDir;
 };

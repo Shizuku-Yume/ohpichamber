@@ -48,7 +48,6 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import { Icon } from '@/components/icon/Icon';
 import { MinDurationShineText } from '../MinDurationShineText';
 import { getToolIcon } from '../toolPresentation';
-import { renderGuestToolHeader, useGuestToolPresentation } from '@/lib/guests/tool-presentation';
 import { capToolOutputText, nativeToolResultContent } from '../../toolRenderers';
 import { getToolDiffs, getToolFileChanges, normalizeWorkspaceToolPath } from '../toolDiffUtils';
 import { getRelativeFilePath } from '@/lib/path-utils';
@@ -161,7 +160,7 @@ export const ToolPartContent: React.FC<ToolPartProps> = ({
     const call = part.type === 'tool_call' ? part
         : pairedCall?.toolCallId === part.toolCallId && pairedCall.toolName === part.toolName ? pairedCall : undefined;
     const result = part.type === 'tool_result' ? part : undefined;
-    const presentation = useGuestToolPresentation(part.toolName);
+
     const rawResultContent = React.useMemo(() => nativeToolResultContent(result), [result]);
     const resultContent = React.useMemo(
         () => (result && !result.isError ? preferToolDisplayContent(toolName, rawResultContent) : rawResultContent),
@@ -171,11 +170,6 @@ export const ToolPartContent: React.FC<ToolPartProps> = ({
     const displayName = toolRow.label;
     const fileChanges = React.useMemo(() => getToolFileChanges(part, call), [part, call]);
     const diffs = React.useMemo(() => getToolDiffs(part, call), [part, call]);
-    const guestHeader = React.useMemo(() => presentation ? renderGuestToolHeader(presentation, {
-        input: call?.input,
-        output: result ? resultContent.text : undefined,
-        metadata: undefined,
-    }) : null, [call?.input, presentation, result, resultContent.text]);
 
     const described = React.useMemo<{ text: string; path: string | null }>(() => {
         if (!call) return { text: '', path: null };
@@ -301,12 +295,12 @@ export const ToolPartContent: React.FC<ToolPartProps> = ({
         const rawIntent = call ? z.string().safeParse(call.input.i).data : undefined;
         return rawIntent === undefined ? null : normalizeIntent(rawIntent);
     }, [call]);
-    const primaryDescription = guestHeader?.subtitle ?? (described.text || intent || '');
-    const secondaryIntent = intent && primaryDescription && intent !== primaryDescription && !guestHeader?.subtitle
+    const primaryDescription = described.text || intent || '';
+    const secondaryIntent = intent && primaryDescription && intent !== primaryDescription
         ? intent
         : null;
     const description = primaryDescription;
-    const title = guestHeader?.title ?? displayName;
+    const title = displayName;
 
     const callStatus = call?.status;
     const failed = result?.isError ?? (callStatus === 'failed' || callStatus === 'denied');
@@ -397,7 +391,7 @@ export const ToolPartContent: React.FC<ToolPartProps> = ({
                                 )}
                                 style={iconStyle}
                             >
-                                {getToolIcon(toolName, presentation)}
+                                {getToolIcon(toolName)}
                             </span>
                             <span
                                 className={cn(
@@ -511,7 +505,6 @@ export const ToolPartContent: React.FC<ToolPartProps> = ({
                             currentDirectory={currentDirectory}
                             isExpanded={isExpanded}
                             onShowPopup={onShowPopup}
-                            presentation={presentation}
                             resultContent={resultContent}
                             fileChanges={fileChanges}
                             toolName={toolName}

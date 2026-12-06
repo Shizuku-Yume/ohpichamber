@@ -280,14 +280,14 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
       const descriptor = urlMatcher.descriptorOf(ref.provider);
       return ref.thread === 'pull' ? formatChangeRequestReference(descriptor, ref.number) : `${descriptor.terminology.issuePrefix}${ref.number}`;
     }
-    return entry.kind === 'guest' || entry.kind === 'external' ? entry.identifier : `#${entry.number}`;
+    return entry.kind === 'external' ? entry.identifier : `#${entry.number}`;
   };
   const openLinkedAriaLabel = (entry: Extract<LinkedIssue, { kind: 'issue' | 'pull' }>) => {
     const ref = getRepositoryThreadRef(entry, urlMatcher);
     // A link no served provider recognises names no provider.
     return ref
       ? t('chat.workStatus.linkedIssues.openOnProvider', { reference: renderedIdentifier(entry), provider: urlMatcher.descriptorOf(ref.provider).label })
-      : t('chat.workStatus.linkedIssues.openGuest', { id: renderedIdentifier(entry) });
+      : t('chat.workStatus.linkedIssues.openExternal', { id: renderedIdentifier(entry) });
   };
   // The kind, never the author: an agent's link has no avatar, and a mix of
   // faces and icons hid which row was a PR. An issue reads as an issue
@@ -332,8 +332,8 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
           // On the board, selected, in this session's project; Cmd or Ctrl,
           // and anything the board does not list, opens the link.
           onClick={(event) => openTrackerItem(entry.url, directory, event)}
-          ariaLabel={entry.kind === 'guest' || entry.kind === 'external'
-            ? t('chat.workStatus.linkedIssues.openGuest', { id: entry.identifier })
+          ariaLabel={entry.kind === 'external'
+            ? t('chat.workStatus.linkedIssues.openExternal', { id: entry.identifier })
             : openLinkedAriaLabel(entry)}
         />
       ))}

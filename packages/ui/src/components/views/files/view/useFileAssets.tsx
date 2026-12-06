@@ -142,13 +142,6 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
     return response;
   }, [resolveFileReadOptions, root, t]);
 
-  const loadCanvasBytes = React.useCallback(async (): Promise<Uint8Array<ArrayBuffer>> => {
-    const path = selectedFilePathRef.current;
-    if (!path) throw new Error('No file is open.');
-    const response = await fetchRawFile(path, AbortSignal.timeout(60_000));
-    return new Uint8Array(await response.arrayBuffer());
-  }, [fetchRawFile, selectedFilePathRef]);
-
   const maxDataBytes = isMobile ? MAX_OFFICE_PREVIEW_BYTES : MAX_DATA_PREVIEW_BYTES;
   const loadOfficeBytes = React.useCallback(async (path: string, cancel: AbortSignal): Promise<Uint8Array<ArrayBuffer>> => {
     const signal = AbortSignal.any([cancel, AbortSignal.timeout(60_000)]);
@@ -232,6 +225,6 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
   return {
     htmlPreviewUnreachable, assetAuthErrorFallback, htmlPreview, htmlPreviewFrameRef, htmlPreviewAnnotation,
     canAnnotateHtmlPreview, annotateWhenLoadedRef, rawAsset, isPdfAssetAuthLoading, imageSrc, pdfSrc, downloadButton,
-    loadCanvasBytes, maxDataBytes, loadOfficeBytes, loadDataBytes, exportDocument, saveOfficeBytes, binaryFileActions, tableDelimiter,
+    maxDataBytes, loadOfficeBytes, loadDataBytes, exportDocument, saveOfficeBytes, binaryFileActions, tableDelimiter,
   };
 }

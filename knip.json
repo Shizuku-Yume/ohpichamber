@@ -31,8 +31,6 @@
         "src/share-document/shims/desktop.ts",
         "src/share-document/shims/effective-directory.ts",
         "src/share-document/shims/emoji-picker.ts",
-        "src/share-document/shims/extension-block-frame.tsx",
-        "src/share-document/shims/extension-blocks.ts",
         "src/share-document/shims/i18n.ts",
         "src/share-document/shims/markdown.tsx",
         "src/share-document/shims/ui-store.ts"

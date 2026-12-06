@@ -21,7 +21,6 @@ import { formatTimestampForDisplay } from '../timeFormat';
 import { dispatchRowExpand } from '../../lib/scroll/timelineScrollIntent';
 import { useI18n } from '@/lib/i18n';
 import { delay } from '@/lib/timing/delay';
-import type { MessageExtraAction } from './messageBodyProps';
 import { CONTAIN_LAYOUT_STYLE } from './messageBodyStyles';
 import { INLINE_TEXT_LINK_STYLE, USER_BUBBLE_TEXT_LINK_CLASS } from './userBubbleLinkStyle';
 
@@ -56,7 +55,6 @@ export const UserMessageBody = React.memo(({
     userMessagePart,
     userActionsMode = 'inline',
     stickyUserHeaderEnabled = true,
-    extraActions,
     isPending = false,
 }: {
     sessionId?: string;
@@ -82,7 +80,6 @@ export const UserMessageBody = React.memo(({
     userMessagePart?: 'bubble' | 'actions';
     userActionsMode?: 'inline' | 'external-content' | 'external-actions';
     stickyUserHeaderEnabled?: boolean;
-    extraActions?: MessageExtraAction[];
     isPending?: boolean;
 }) => {
     const { locale, t } = useI18n();
@@ -265,11 +262,8 @@ export const UserMessageBody = React.memo(({
                 onSelect: () => { onRevert(); },
             });
         }
-        for (const extra of extraActions ?? []) {
-            actions.push({ id: extra.id, label: extra.label, icon: extra.icon, onSelect: extra.onSelect });
-        }
         return actions;
-    }, [canCopyMessage, contextPinPending, contextPinned, effectiveOnFork, extraActions, hasCopyableText, onCopyLink, onCopyMessage, onRevert, onSaveAsSnippet, onSelectMessages, onToggleContextPin, t]);
+    }, [canCopyMessage, contextPinPending, contextPinned, effectiveOnFork, hasCopyableText, onCopyLink, onCopyMessage, onRevert, onSaveAsSnippet, onSelectMessages, onToggleContextPin, t]);
 
     const userMenuActions = userSheetActions.filter((action) => action.id !== 'copy' && action.id !== 'revert');
 
@@ -281,8 +275,7 @@ export const UserMessageBody = React.memo(({
         return formatted.length > 0 ? formatted : null;
     }, [isPending, locale, messageCreatedAt, timeFormatPreference]);
 
-    const hasExtraActions = Boolean(extraActions && extraActions.length > 0);
-    const actionsBlock = chatSurfaceMode !== 'peek' && ((canCopyMessage && hasCopyableText) || onCopyLink || onRevert || effectiveOnFork || onToggleContextPin || hasExtraActions) && showUserActions ? (
+    const actionsBlock = chatSurfaceMode !== 'peek' && ((canCopyMessage && hasCopyableText) || onCopyLink || onRevert || effectiveOnFork || onToggleContextPin) && showUserActions ? (
         <div
             data-user-message-actions=""
             className={cn(

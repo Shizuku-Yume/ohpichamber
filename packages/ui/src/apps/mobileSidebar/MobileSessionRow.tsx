@@ -3,13 +3,7 @@ import { Icon } from '@/components/icon/Icon';
 import { SessionActivityDuration } from '@/components/session/SessionActivityDuration';
 import { SessionActivityIndicator } from '@/components/session/SessionActivityIndicator';
 import { SessionReadMenuItem } from '@/components/session/SessionReadMenuItem';
-import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
-import { toast } from '@/components/ui';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
-import { useGuestActions } from '@/hooks/useGuestSurfaces';
-import { guestSessionActions, type GuestActionEntry } from '@/lib/guests/actions';
-import { runGuestSessionAction } from '@/lib/guests/session-action';
-import { useSessionMessageRecordsForExport } from '@/sync/use-sync';
+import { ContextMenuItem } from '@/components/ui/context-menu';
 import { useSessionAiRenameAction } from '@/components/session/useSessionAiRenameAction';
 import { resolveTooltipBranchLabel, selectBlockingBadgeSessions } from '@/components/session/sidebar/sessions/sessionNodeItemUtils';
 import { useShowsOpenHiddenSession } from '@/components/session/sidebar/sessions/useShowsOpenHiddenSession';
@@ -49,8 +43,6 @@ import { useMobileRowSwipe, useMobileSidebarActions, useMobileSidebarRowsStore }
 import { MobileRowMenu } from './MobileRowMenu';
 import { MOBILE_ACTIVE_ROW_CLASS, MobileRowChevron, MobileSlotChevron, MobileTwoLineLayout } from './mobileRowParts';
 
-import { useSessionRowGuestMarks } from '@/components/session/sidebar/sessions/useRowGuestMarks';
-import { MobileGuestMarks } from './MobileGuestMarks';
 
 type SessionRowModel = Extract<SessionSidebarRow, { kind: 'session' }>;
 
@@ -128,21 +120,6 @@ export const MobileSessionRow: React.FC<{
       {withLabel && moreRefCount > 0 ? <span className="leading-none tabular-nums text-muted-foreground">+{moreRefCount}</span> : null}
     </span>
   ) : null);
-  const projectRoot = useProjectsStore(React.useCallback(
-    (state) => (row.projectId ? state.projects.find((entry) => entry.id === row.projectId)?.path ?? null : null),
-    [row.projectId],
-  ));
-  const guestMarks = useSessionRowGuestMarks({
-    shown: true,
-    sessionId: session.sessionId,
-    directory: getSessionDirectory(session) ?? null,
-    projectId: row.projectId ?? null,
-    projectRoot,
-    worktree: node.worktree,
-    inProjectTree: row.renderContext === 'project' && !row.archived,
-    metaBranch: row.secondaryMeta?.branchLabel ?? null,
-  });
-  const marks = <MobileGuestMarks marks={guestMarks} onOpenRow={() => selectMobileSession(session, row.projectId, actions.close)} />;
   const toggle = hasChildren
     ? () => toggleParent(sessionExpansionKey(row.renderContext, row.archived, session.sessionId))
     : undefined;
@@ -156,19 +133,6 @@ export const MobileSessionRow: React.FC<{
     selectMobileSession(session, row.projectId, actions.close);
   };
   const stopRename = () => useMobileSidebarRowsStore.getState().stopRename();
-  const guestActions = guestSessionActions(useGuestActions([directory, projectRoot]));
-  const loadRecords = useSessionMessageRecordsForExport();
-  const runGuestAction = (entry: GuestActionEntry) => {
-    void runGuestSessionAction({
-      entry,
-      t,
-      session: { id: session.sessionId, title: session.title, directory },
-      loadRecords: () => (directory
-        ? loadRecords({ directory, sessionId: session.sessionId }).catch(() => null)
-        : Promise.resolve(null)),
-      onLoadFailed: () => toast.error(t('sessions.sidebar.session.export.failedLoadHistory')),
-    });
-  };
   const waitingOnUser = pendingRequests.hasPermission || pendingRequests.hasForm;
   const openPendingRequest = (kind: BlockingRequestKind) => {
     if (revealed) {
@@ -238,7 +202,6 @@ export const MobileSessionRow: React.FC<{
           : <>
             {titleText}
             {doneHint}
-            {hasSecondLine ? null : marks}
             {pinMarker}
             {liveState}
             {timeSlot}
@@ -252,7 +215,6 @@ export const MobileSessionRow: React.FC<{
           <span className="ms-auto flex shrink-0 items-center gap-1.5">
             <MobileSessionGoalGlyph session={session} />
             {refMark(true)}
-            {marks}
             {pendingBadgeButtons
               ? <span aria-hidden="true" className="invisible flex shrink-0 items-center gap-1.5"><MobileSessionPendingBadges {...pendingRequests} /></span>
               : <MobileSessionPendingBadges {...pendingRequests} />}
@@ -279,7 +241,6 @@ export const MobileSessionRow: React.FC<{
           {doneHint}
           <MobileSessionGoalGlyph session={session} />
           {refMark(false)}
-          {marks}
           {pendingBadgeButtons ? null : <MobileSessionPendingBadges {...pendingRequests} />}
           {pinMarker}
           {liveState}
@@ -313,13 +274,6 @@ export const MobileSessionRow: React.FC<{
         <Icon name="archive" className="me-1 size-4" />
         {t('sessions.sidebar.bulkActions.archive')}
       </ContextMenuItem>
-      {guestActions.length > 0 ? <ContextMenuSeparator /> : null}
-      {guestActions.map((entry) => (
-        <ContextMenuItem key={`${entry.guest.id}:${entry.action.id}`} onClick={() => runGuestAction(entry)}>
-          <GuestIcon icon={entry.icon} iconSrc={entry.iconSrc} className="me-1 size-4" />
-          {entry.action.label}
-        </ContextMenuItem>
-      ))}
     </>
   );
 

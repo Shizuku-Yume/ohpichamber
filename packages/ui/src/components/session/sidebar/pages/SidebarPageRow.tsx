@@ -1,5 +1,5 @@
 import React from 'react';
-import { GuestIcon } from '@/components/layout/GuestRailIcon';
+import { Icon } from '@/components/icon/Icon';
 import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
@@ -23,7 +23,7 @@ export const SidebarPageRow: React.FC<{ page: SidebarPage }> = ({ page }) => {
       )}
     >
       <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center text-muted-foreground">
-        <GuestIcon icon={page.icon} iconSrc={page.iconSrc ?? undefined} className="size-3.5" />
+        <Icon name={page.icon} className="size-3.5" />
       </span>
       <span className={cn('min-w-0 flex-1 truncate typography-ui-label', page.open ? 'text-interactive-selection-foreground' : 'oc-title-rest')} dir="auto">
         {page.label}

@@ -11,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { useGuestSurfaces } from '@/hooks/useGuestSurfaces';
 import { contextSurfaceGroup, sortContextSurfaces } from '@/lib/surfaces/registry';
 
 export const ContextRailSurfacesDialog: React.FC<{
@@ -25,11 +24,10 @@ export const ContextRailSurfacesDialog: React.FC<{
   const setSurfaceVisible = useUIStore((state) => state.setContextRailSurfaceVisible);
   const setHiddenSurfaces = useUIStore((state) => state.setContextRailHiddenSurfaces);
 
-  const guestSurfaces = useGuestSurfaces();
   const workflowsAvailable = useUIStore(selectWorkflowsShown);
   const surfaces = React.useMemo(
-    () => sortContextSurfaces(contextRailOrder, guestSurfaces).filter((surface) => workflowsAvailable || surface.id !== 'workflows'),
-    [contextRailOrder, guestSurfaces, workflowsAvailable],
+    () => sortContextSurfaces(contextRailOrder).filter((surface) => workflowsAvailable || surface.id !== 'workflows'),
+    [contextRailOrder, workflowsAvailable],
   );
 
   const allVisible = hidden.length === 0;
@@ -37,12 +35,12 @@ export const ContextRailSurfacesDialog: React.FC<{
   const dragging = React.useRef(false);
   const items = React.useMemo(() => surfaces.map((surface, index) => ({
     id: surface.id,
-    label: surface.label ?? t(surface.labelKey),
+    label: t(surface.labelKey),
     visible: !hidden.includes(surface.id),
     groupStart: index > 0 && contextSurfaceGroup(surfaces[index - 1]) !== contextSurfaceGroup(surface),
   })), [hidden, surfaces, t]);
   const handleReorder = (next: string[]) => {
-    const grouped = sortContextSurfaces(next, guestSurfaces).map((surface) => surface.id).filter((id) => next.includes(id));
+    const grouped = sortContextSurfaces(next).map((surface) => surface.id).filter((id) => next.includes(id));
     const shown = new Set<string>(grouped);
     setSurfaceOrder([...grouped, ...contextRailOrder.filter((id) => !shown.has(id))]);
   };

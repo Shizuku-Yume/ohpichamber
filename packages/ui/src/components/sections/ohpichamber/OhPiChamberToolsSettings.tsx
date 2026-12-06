@@ -6,17 +6,7 @@ import type { IconName } from '@/components/icon/icons';
 import { SETTINGS_SPACE_ROW_CLASS, SettingsCheckboxRow, SettingsControlGroup, SettingsNewBadge, SettingsSection } from '@/components/sections/shared/SettingsSection';
 import { SettingsInfoHint } from '@/components/sections/shared/SettingsInfoHint';
 import { Switch } from '@/components/ui/switch';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { BUILTIN_BROWSER_PROVIDER, browserProviderGuests } from '@/lib/guests/browser-providers';
-import { loadGuestCatalog } from '@/lib/guests/load-catalog';
-import { useGuestsStore } from '@/lib/guests/store';
 import { updateDesktopSettings } from '@/lib/persistence';
 import { useOmpPageSettings, type UseOmpPageSettingsResult } from '@/components/sections/shared/useOmpPageSettings';
 import { useUIStore } from '@/stores/useUIStore';
@@ -43,7 +33,6 @@ interface ToolRowProps {
 }
 
 const TOOL_LIST_CLASS = 'max-w-[44rem] space-y-1';
-const TOOL_OPTION_TRIGGER_CLASS = 'ms-auto w-auto min-w-0 max-w-[16rem]';
 
 const ToolRow: React.FC<ToolRowProps> = ({ icon, title, summary, ariaLabel, checked, onChange, settingsItem, children, reveals = [], disabled = false }) => (
   <div className="py-2">
@@ -256,25 +245,9 @@ export const OhPiChamberToolsSettings: React.FC = () => {
   const omp = useOmpPageSettings('general');
   const webTool = useToolToggle('agentWebToolEnabled');
   const workflowTool = useToolToggle('agentWorkflowToolEnabled');
-  const browserProvider = useUIStore((state) => state.browserProvider);
-  const setBrowserProvider = useUIStore((state) => state.setBrowserProvider);
   const agentBrowserSharesLogins = useUIStore((state) => state.agentBrowserSharesLogins);
   const setAgentBrowserSharesLogins = useUIStore((state) => state.setAgentBrowserSharesLogins);
-  const guests = useGuestsStore((state) => state.guests);
   const agentWorkflowAvailable = useUIStore((state) => state.agentWorkflowFeatureAvailable);
-
-  React.useEffect(() => {
-    void loadGuestCatalog();
-  }, []);
-  const providerGuests = React.useMemo(() => browserProviderGuests(guests), [guests]);
-  const providerValue = providerGuests.some((guest) => guest.id === browserProvider)
-    ? browserProvider
-    : BUILTIN_BROWSER_PROVIDER;
-
-  const handleBrowserProviderChange = React.useCallback((value: string) => {
-    setBrowserProvider(value);
-    void updateDesktopSettings({ browserProvider: value });
-  }, [setBrowserProvider]);
 
   const handleAgentBrowserSharesLoginsChange = React.useCallback((enabled: boolean) => {
     setAgentBrowserSharesLogins(enabled);
@@ -300,47 +273,13 @@ export const OhPiChamberToolsSettings: React.FC = () => {
         <ToolRow
           icon="global"
           settingsItem="sessions.agent-web-tool"
-          reveals={['sessions.browser-provider', 'sessions.agent-browser-logins']}
+          reveals={['sessions.agent-browser-logins']}
           checked={webTool.checked}
           onChange={webTool.onChange}
           title={t('settings.ohpichamber.tools.name.web')}
           summary={t('settings.ohpichamber.tools.field.agentWebToolSummary')}
           ariaLabel={t('settings.ohpichamber.tools.field.agentWebToolAria')}
         >
-          {webTool.checked ? (
-            <ToolOption
-              settingsItem="sessions.browser-provider"
-              label={t('settings.ohpichamber.tools.browserProvider.label')}
-              info={t('settings.ohpichamber.tools.browserProvider.info')}
-            >
-              <Select<string>
-                value={providerValue}
-                onValueChange={handleBrowserProviderChange}
-                disabled={providerGuests.length === 0}
-              >
-                <SelectTrigger
-                  className={TOOL_OPTION_TRIGGER_CLASS}
-                  aria-label={t('settings.ohpichamber.tools.browserProvider.aria')}
-                >
-                  <SelectValue>
-                    {(value) => (
-                      value === BUILTIN_BROWSER_PROVIDER
-                        ? t('settings.ohpichamber.tools.browserProvider.option.builtin')
-                        : providerGuests.find((guest) => guest.id === value)?.name ?? null
-                    )}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={BUILTIN_BROWSER_PROVIDER}>
-                    {t('settings.ohpichamber.tools.browserProvider.option.builtin')}
-                  </SelectItem>
-                  {providerGuests.map((guest) => (
-                    <SelectItem key={guest.id} value={guest.id}>{guest.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </ToolOption>
-          ) : null}
           {webTool.checked && isElectronShell() ? (
             <div className="ps-7">
               <SettingsCheckboxRow

@@ -5,7 +5,7 @@ import type { IconName } from '@/components/icon/icons';
 import { preloadProviderLogos } from '@/hooks/useProviderLogo';
 import { useTabletLayout } from '@/lib/device';
 import { useI18n } from '@/lib/i18n';
-import { clampPercent, isExtensionQuotaProviderId, resolveUsageTone } from '@/lib/quota';
+import { clampPercent, resolveUsageTone } from '@/lib/quota';
 import { UsageProviderCards } from '@/components/usage/UsageProviderCards';
 import { useUsageProviderGroups, type UsageProviderGroup } from '@/components/usage/usageGroups';
 import { cn } from '@/lib/utils';
@@ -207,10 +207,10 @@ const SessionMetadataOverlay: React.FC<{
           maxHeight: 'min(72dvh, calc(100dvh - var(--oc-safe-area-top, 0px) - var(--oc-header-height, 56px) - 1rem))',
           ...(isPopover
             ? {
-                top: 8,
-                left: anchorLeft ?? 8,
-                width: `min(${TABLET_METADATA_POPOVER_WIDTH}px, calc(100% - 16px))`,
-              }
+              top: 8,
+              left: anchorLeft ?? 8,
+              width: `min(${TABLET_METADATA_POPOVER_WIDTH}px, calc(100% - 16px))`,
+            }
             : null),
         }}
       >
@@ -337,7 +337,7 @@ export const MobileSessionMetadataButton = React.memo(function MobileSessionMeta
 
 
   React.useEffect(() => {
-    preloadProviderLogos(dropdownProviderIds.filter((id) => !isExtensionQuotaProviderId(id)));
+    preloadProviderLogos(dropdownProviderIds);
   }, [dropdownProviderIds]);
 
 
@@ -385,7 +385,7 @@ export const MobileSessionMetadataButton = React.memo(function MobileSessionMeta
 
   React.useEffect(() => {
     if (!open || usageGroups.length === 0) return;
-    preloadProviderLogos(usageGroups.map((group) => group.providerId).filter((id) => !isExtensionQuotaProviderId(id)));
+    preloadProviderLogos(usageGroups.map((group) => group.providerId));
   }, [open, usageGroups]);
 
   return (

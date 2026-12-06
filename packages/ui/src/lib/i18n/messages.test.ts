@@ -238,12 +238,6 @@ describe('i18n dictionaries', () => {
     expect(syntaxFailures).toEqual([]);
 
     const auditedOpenCodeKeys = new Set([
-      'integrationsCatalog.entry.resource-monitor.details',
-      'settings.extensions.capability.service.providesQuota',
-      'settings.extensions.capability.service.providesQuota.credentials',
-      'settings.extensions.capability.service.providesQuota.none',
-      'settings.extensions.service.providesQuota',
-      'settings.extensions.service.providesQuota.none',
       'settings.omp.items.commands.enableOpencodeProject.description',
       'settings.omp.items.commands.enableOpencodeProject.label',
       'settings.omp.items.commands.enableOpencodeUser.description',

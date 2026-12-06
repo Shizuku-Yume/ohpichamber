@@ -85,7 +85,7 @@ const PreviewFrame: React.FC<{ pinned: boolean; header: React.ReactNode; meta: R
 };
 
 
-export const StatePill: React.FC<{
+const StatePill: React.FC<{
     icon: React.ComponentProps<typeof Icon>['name'];
     color: string;
     label: string;

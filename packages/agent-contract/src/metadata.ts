@@ -103,42 +103,42 @@ export const SessionMetadataSchema = z.strictObject({
   color: z.string().optional(), icon: z.string().optional(), notes: z.string().optional(), ohpichamber: operationalSchema.optional(),
 });
 export type SessionMetadata = z.infer<typeof SessionMetadataSchema>;
-const linkedIssueReadEntries = (entries: unknown[]): z.infer<typeof linkedIssueSchema>[] => entries.flatMap((entry) => {
-  const parsed = linkedIssueSchema.safeParse(entry);
-  return parsed.success ? [parsed.data] : [];
+export const StoredSessionMetadataSchema = z.record(z.string(), z.unknown()).catch({});
+export type StoredSessionMetadata = z.infer<typeof StoredSessionMetadataSchema>;
+const linkedIssueReadArraySchema = z.array(linkedIssueSchema.nullish().catch(null))
+  .transform((entries) => entries.filter((entry) => entry !== null));
+
+const operationalReadSchema = z.object({
+  goal: goalSchema.optional().catch(() => undefined),
+  assist: assistSchema.optional().catch(() => undefined),
+  knowledge_context_delivered: z.string().optional().catch(() => undefined),
+  context_obligatory_last_compaction_message_id: EntityIdSchema.optional().catch(() => undefined),
+  project_context_pins: pinsSchema.optional().catch(() => undefined),
+  context_obligatory_messages: z.array(contextMessageSchema).optional().catch(() => undefined),
+  linked_issues: linkedIssueReadArraySchema.optional().catch(() => undefined),
+  work: workSchema.optional().catch(() => undefined),
+  reviewOffer: reviewOfferSchema.optional().catch(() => undefined),
+  pinned: pinnedSchema.optional().catch(() => undefined),
+  workbench: workbenchSchema.optional().catch(() => undefined),
+  turn: turnSchema.optional().catch(() => undefined),
+  reviewSessionID: EntityIdSchema.optional().catch(() => undefined),
+  kind: z.literal('review').optional().catch(() => undefined),
+  originalSessionID: EntityIdSchema.optional().catch(() => undefined),
+  multirun: multirunSchema.optional().catch(() => undefined),
+  uiBlockAnswers: uiBlockAnswersSchema.optional().catch(() => undefined),
 });
 
-// Persisted metadata outlives the build that wrote it: reads project stored
-// JSON into the strict wire shape, dropping linked entries of kinds no build
-// can serve anymore and namespace keys the contract does not know, instead of
-// failing the whole session read. The stored document is never rewritten by
-// this projection; writes re-validate against the strict schema.
-export const projectSessionMetadataForRead = (value: unknown): SessionMetadata => {
-  const input = z.record(z.string(), z.unknown()).safeParse(value);
-  if (!input.success) return {};
-  const source = input.data;
-  const result: Record<string, unknown> = {};
-  const presentationKeys = { folder: z.string(), isPinned: z.boolean(), color: z.string(), icon: z.string(), notes: z.string() } as const;
-  for (const [key, schema] of Object.entries(presentationKeys)) {
-    if (source[key] !== undefined && schema.safeParse(source[key]).success) result[key] = source[key];
-  }
-  const namespace = z.record(z.string(), z.unknown()).safeParse(source.ohpichamber);
-  if (namespace.success) {
-    const operational: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(namespace.data)) {
-      if (!Object.hasOwn(operationalSchema.shape, key)) continue;
-      if (key === 'linked_issues') {
-        operational[key] = linkedIssueReadEntries(Array.isArray(entry) ? entry : []);
-        continue;
-      }
-      const fieldSchema = operationalSchema.shape[key as keyof typeof operationalSchema.shape];
-      if (!(fieldSchema instanceof z.ZodType)) continue;
-      if (fieldSchema.safeParse(entry).success) operational[key] = entry;
-    }
-    result.ohpichamber = operational;
-  }
-  return SessionMetadataSchema.parse(result);
-};
+const sessionMetadataReadSchema = z.object({
+  folder: z.string().optional().catch(() => undefined),
+  isPinned: z.boolean().optional().catch(() => undefined),
+  color: z.string().optional().catch(() => undefined),
+  icon: z.string().optional().catch(() => undefined),
+  notes: z.string().optional().catch(() => undefined),
+  ohpichamber: operationalReadSchema.optional().catch(() => undefined),
+});
+
+export const projectSessionMetadataForRead = (stored: StoredSessionMetadata): SessionMetadata =>
+  SessionMetadataSchema.parse(sessionMetadataReadSchema.catch({}).parse(stored));
 
 
 export const SessionMetadataStateSchema = z.strictObject({

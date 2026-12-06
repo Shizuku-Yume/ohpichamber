@@ -18,6 +18,7 @@ import { createSettingsNormalizationRuntime } from '../settings/settings-normali
 import { createSettingsRuntime } from '../settings/settings-runtime.js';
 import { createHostSessionState } from './session-state.js';
 
+const openHostStates = [];
 let directory;
 
 beforeEach(async () => {
@@ -27,6 +28,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  while (openHostStates.length > 0) {
+    await openHostStates.pop().close();
+  }
   await fs.rm(directory, { recursive: true, force: true });
 });
 
@@ -168,6 +172,7 @@ const createLegacyReadApp = async () => {
     bindingService,
   });
   const hostState = createHostSessionState({ dataDir: directory });
+  openHostStates.push(hostState);
   await hostState.initialize();
   await hostState.agentScopeStore.ensureWorkspace({
     hostProjectId: 'proj_legacy',

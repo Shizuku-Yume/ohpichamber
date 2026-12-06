@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { parseAppearanceChangedEvent } from './appearanceEvents';
 import { trackedItemRecordsSchema } from './trackedItems/model';
 import { workflowRunSchema, type WorkflowRun } from './workflows/model';
-import { projectSessionMetadataForRead, SessionMetadataStateSchema, type SessionMetadataState } from '@ohpichamber/agent-contract';
+import { projectSessionMetadataForRead, SessionMetadataStateSchema, StoredSessionMetadataSchema, type SessionMetadataState } from '@ohpichamber/agent-contract';
 import { permissionPolicyWireSchema } from '@/stores/utils/permissionAutoAccept';
 import type { JsonValue } from '@ohpichamber/agent-contract';
 import { guestMarksChangedPropertiesSchema, type GuestMarksChangedProperties } from './guests/marks';
@@ -426,7 +426,7 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   const parsed = SessionMetadataStateSchema.safeParse({
    sessionId,
    revision: raw.revision,
-   metadata: raw.metadata == null ? null : projectSessionMetadataForRead(raw.metadata),
+   metadata: raw.metadata == null ? null : projectSessionMetadataForRead(StoredSessionMetadataSchema.parse(raw.metadata)),
   });
   if (parsed.success) {
    for (const listener of listeners) listener({ type: 'session-metadata', state: parsed.data });

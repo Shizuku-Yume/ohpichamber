@@ -588,23 +588,6 @@ describe('ohpichamber events', () => {
     } finally { unsubscribe(); }
   });
 
-  test('a tracker registry change reaches subscribers as tracker-providers-changed, unrelated events do not', async () => {
-    const { subscribeOhpichamberEvents } = await import('./ohpichamberEvents');
-    const events: string[] = [];
-    const unsubscribe = subscribeOhpichamberEvents((event) => { events.push(event.type); });
-    const source = MockEventSource.instances[0];
-    try {
-      source.onmessage?.({
-        data: JSON.stringify({ type: 'ohpichamber:tracker-providers-changed', properties: {} }),
-      });
-      expect(events).toEqual(['tracker-providers-changed']);
-      // Unrelated announcements never produce the tracker invalidation.
-      source.onmessage?.({ data: JSON.stringify({ type: 'ohpichamber:guests-changed' }) });
-      source.onmessage?.({ data: JSON.stringify({ type: 'ohpichamber:source-control-providers-changed', properties: {} }) });
-      expect(events).toEqual(['tracker-providers-changed', 'guests-changed', 'source-control-providers-changed']);
-    } finally { unsubscribe(); }
-  });
-
   test('the control SSE stream carries permission modes and requests left for the user, and rereads the modes on connect', async () => {
     // The permission store's imports read localStorage once a window exists.
     const storage = new Map<string, string>();

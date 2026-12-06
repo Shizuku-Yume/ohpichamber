@@ -1,10 +1,10 @@
-import { afterAll, expect, mock, spyOn, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
 import { plugin } from 'bun';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Window } from 'happy-dom';
-import type { ChangeRequestContext, Issue, RuntimeAPIs, SourceControlReadContext } from '@/lib/api/types';
+import type { ChangeRequestContext, Issue, RuntimeAPIs, SourceControlBindingRead, SourceControlReadContext } from '@/lib/api/types';
 import { acmeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 
 const browser = new Window({ url: 'http://localhost/' });
@@ -61,19 +61,27 @@ const context: SourceControlReadContext = {
   provider: 'github', instance: 'github.com', directory: DIRECTORY, repositoryId: 'repo',
   accountId: 'account', bindingRevision: 1, primaryRemote: 'origin',
 };
+// The read context the fixture repository is bound to. Scenarios re-point it
+// at their own provider and instance; the real repository-binding resolution
+// derives the composer's read context from it, exactly as a host binding would.
 let readContext = context;
-const referenceSources = await import('@/components/references/referenceSources');
-mock.module('@/components/references/referenceSources', () => ({
-  ...referenceSources,
-  useRepositoryReadContext: () => readContext,
-  useRepositoryFolderReadContexts: (folders: readonly string[]) => folders.map((directory) => ({ directory, context: readContext })),
-}));
-
-mock.module('../composer/ui/ComposerAttachmentControls', () => ({
-  ComposerAttachmentControls: ({ openGitHubPicker }: { openGitHubPicker: () => void }) => (
-    <button onClick={openGitHubPicker}>Open references</button>
-  ),
-}));
+const ENDPOINT = { displayUrl: 'https://forge.example.test/acme/app', fingerprint: 'origin-fetch' };
+const bindingReadFor = (read: SourceControlReadContext): SourceControlBindingRead => ({
+  status: 'bound',
+  revision: read.bindingRevision,
+  repository: {
+    repositoryId: read.repositoryId, configRevision: 'rev', bare: false,
+    remotes: [{ name: read.primaryRemote, fetch: ENDPOINT, push: ENDPOINT }],
+  },
+  binding: {
+    repositoryId: read.repositoryId, configRevision: 'rev', revision: read.bindingRevision, state: 'bound',
+    providers: [{
+      provider: read.provider, instance: read.instance, accountId: read.accountId, primaryRemote: read.primaryRemote,
+      readiness: 'ready', endpoint: ENDPOINT, repository: { owner: 'acme', name: 'app' },
+    }],
+    remotes: [], auxiliary: [],
+  },
+});
 
 const { act } = await import('react');
 const { createRoot } = await import('react-dom/client');
@@ -89,7 +97,7 @@ const { useProjectsStore } = await import('@/stores/useProjectsStore');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
 const { useConfigStore } = await import('@/stores/useConfigStore');
 const { useSourceControlProviderRegistry } = await import('@/lib/source-control/providers/registry');
-const { useSourceControlAuthStore } = await import('@/stores/useSourceControlAuthStore');
+const { useSourceControlAuthStore, getSourceControlAuthKey } = await import('@/stores/useSourceControlAuthStore');
 const { EditorView } = await import('@codemirror/view');
 const { useBtwStore } = await import('@/stores/useBtwStore');
 const { createChatDraftIdentity } = await import('@/lib/chatDraftPersistence');
@@ -100,6 +108,7 @@ const draftSubmit = await import('@/sync/draft-submit');
 type SubmitSessionMessage = typeof draftSubmit.submitSessionMessage;
 
 const { ChatColumnSessionContext, ChatColumnActionsContext } = await import('../chatColumnSession');
+const { createWebAPIs } = await import('../../../../../web/src/api/index');
 
 const issue: Issue = {
   provider: 'github', instance: 'github.com', id: '7', number: 7,
@@ -118,12 +127,25 @@ const changeRequestContext: ChangeRequestContext = {
   issueComments: [], reviewComments: [], files: [],
 };
 let readChangeRequest = async (_number: number): Promise<ChangeRequestContext> => changeRequestContext;
-// SAFETY: Offline fixture implements the runtime capabilities these scenarios call.
-const runtimeAPIs = {
-  runtime: { platform: 'web', isDesktop: false },
-  files: { readFile: async (_path: string): Promise<string> => { throw new Error('readFile unavailable in this scenario'); } },
-  sourceControl: { issueGet: (_context: SourceControlReadContext, number: number) => readIssue(number), issueComments: async () => [], changeRequestContext: (_context: SourceControlReadContext, number: number) => readChangeRequest(number) },
-} as unknown as RuntimeAPIs;
+// The offline fixture overrides only what these scenarios read on top of the
+// real web adapter; everything else answers through the fetch fixture.
+const webAPIs = createWebAPIs();
+const runtimeAPIs: RuntimeAPIs = {
+  ...webAPIs,
+  files: { ...webAPIs.files, readFile: async (_path: string): Promise<{ content: string; path: string }> => { throw new Error('readFile unavailable in this scenario'); } },
+  git: {
+    ...webAPIs.git,
+    checkIsGitRepository: async () => true,
+    getGitStatus: async () => ({ current: 'main', tracking: null, ahead: 0, behind: 0, files: [], isClean: true, unborn: false, aheadBase: null }),
+  },
+  sourceControl: {
+    ...webAPIs.sourceControl,
+    issueGet: (_context: SourceControlReadContext, number: number) => readIssue(number),
+    issueComments: async () => [],
+    changeRequestContext: (_context: SourceControlReadContext, number: number) => readChangeRequest(number),
+    repositoryBinding: async (directory: string) => bindingReadFor({ ...readContext, directory }),
+  },
+};
 const identity = (sessionId: string) => createChatDraftIdentity(getRuntimeKey(), DIRECTORY, sessionId);
 const selectSession = (sessionId: string) => useSessionUIStore.setState({ currentSessionId: sessionId, currentSessionDirectory: DIRECTORY });
 
@@ -131,6 +153,16 @@ const withComposer = async (run: (container: HTMLElement) => Promise<void>, pinn
   useDirectoryStore.setState({ currentDirectory: DIRECTORY });
   // Admit the fixture folder before mount; the settings answer keeps it registered.
   useProjectsStore.setState({ projects: [{ id: 'project', path: DIRECTORY }] });
+  // The composer reads its references through the real repository-binding
+  // resolution: the fixture's git answers admit the folder as a repository and
+  // the binding carries the scenario's provider. Auth is already checked so the
+  // host is not pending.
+  useSourceControlAuthStore.setState({
+    entries: {
+      ...useSourceControlAuthStore.getState().entries,
+      [getSourceControlAuthKey({ provider: readContext.provider, instance: readContext.instance })]: { status: null, isLoading: false, hasChecked: true },
+    },
+  });
   useSessionUIStore.setState({ newSessionDraft: { ...useSessionUIStore.getState().newSessionDraft, open: false } });
   selectSession('session-a');
   useBtwStore.setState({ byParent: {} });
@@ -217,11 +249,7 @@ test('only a paste converts an alias link, only to a change request, and a send 
       // The composer settles its registry and matcher subscriptions before
       // the paste lands, so the link read sees the admitted provider.
       for (let round = 0; round < 20; round += 1) {
-        await act(async () => {
-          const { promise, resolve } = Promise.withResolvers<void>();
-          setTimeout(resolve, 25);
-          await promise;
-        });
+        await act(async () => { await Promise.resolve(); });
       }
       const attempts: string[][] = [];
       const sendSpy = spyOn(draftSubmit, 'submitSessionMessage').mockImplementation(async (_content: string, _providerID: string, _modelID: string, _agent?: string | null, _attachments?: Parameters<SubmitSessionMessage>[4], _agentMentionName?: string, additionalParts?: Parameters<SubmitSessionMessage>[6]) => {
@@ -239,11 +267,7 @@ test('only a paste converts an alias link, only to a change request, and a send 
         if (!view.state.doc.toString().includes(alias)) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: pasted }, userEvent: 'input.paste' });
       });
       for (let round = 0; round < 100 && converted.length < 1; round += 1) {
-        await act(async () => {
-          const { promise, resolve } = Promise.withResolvers<void>();
-          setTimeout(resolve, 25);
-          await promise;
-        });
+        await act(async () => { await Promise.resolve(); });
       }
       expect(converted).toEqual([7]);
       await act(async () => {
@@ -252,11 +276,7 @@ test('only a paste converts an alias link, only to a change request, and a send 
       await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
       // Typed alias links never convert; the send waits out the paste reads.
       for (let round = 0; round < 50 && attempts.length === 0; round += 1) {
-        await act(async () => {
-          const { promise, resolve } = Promise.withResolvers<void>();
-          setTimeout(resolve, 25);
-          await promise;
-        });
+        await act(async () => { await Promise.resolve(); });
       }
       expect(converted).toEqual([7]);
       expect(attempts).toHaveLength(1);
@@ -341,11 +361,7 @@ for (const answer of ['fresh', 'none'] as const) {
         // The paste read asks for the pull the link's number names; the
         // answer then replaces the restored reference in the draft.
         for (let round = 0; round < 100 && readNumbers.length === 0; round += 1) {
-          await act(async () => {
-            const { promise, resolve } = Promise.withResolvers<void>();
-            setTimeout(resolve, 25);
-            await promise;
-          });
+          await act(async () => { await Promise.resolve(); });
         }
         expect(readNumbers).toEqual(answer === 'fresh' ? [42] : [42, 42]);
         // A fresh read lands its context in the draft; a failed one only
@@ -357,19 +373,11 @@ for (const answer of ['fresh', 'none'] as const) {
             ? links.some((link) => link.kind === 'change-request' && link.title === `Context ${readAs}`)
             : true;
           if (settled) break;
-          await act(async () => {
-            const { promise, resolve } = Promise.withResolvers<void>();
-            setTimeout(resolve, 25);
-            await promise;
-          });
+          await act(async () => { await Promise.resolve(); });
         }
         await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
         for (let round = 0; round < 50 && attempts.length === 0; round += 1) {
-          await act(async () => {
-            const { promise, resolve } = Promise.withResolvers<void>();
-            setTimeout(resolve, 25);
-            await promise;
-          });
+          await act(async () => { await Promise.resolve(); });
         }
         expect(attempts).toHaveLength(1);
         const sent = attempts[0].join('\n');

@@ -15,13 +15,14 @@ import {
   requestedGuestCapabilities,
   resolveWaitInterval,
 } from 'ohpichamber-sdk';
-import { waitArgsSchema, waitCheckOutcomeSchema, waitCheckResultSchema, waitStartResultSchema } from 'ohpichamber-sdk/schemas';
+import { waitCheckOutcomeSchema, waitCheckResultSchema, waitStartResultSchema } from 'ohpichamber-sdk/schemas';
 
 import { retainSessions } from '../canonical-session-state.js';
 import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { controlErrorProblem } from '../shared/http-problem.js';
 import { JsonValueSchema } from '../shared/json-values.js';
 import { isString } from '../shared/guards.js';
+import { waitArgsSchema } from './wait-args.js';
 import { buildWakeMessage, subjectOf } from './wake-message.js';
 import type { CanonicalEvent, PromptRequest } from '@ohpichamber/agent-contract';
 import type { GuestWaitParam, WaitContribution } from 'ohpichamber-sdk';

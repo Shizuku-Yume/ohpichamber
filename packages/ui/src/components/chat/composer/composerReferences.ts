@@ -1,5 +1,5 @@
 
-import type { JsonValue } from 'ohpichamber-sdk';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 
 import type { SourceControlProvider } from '@/lib/api/types';
 

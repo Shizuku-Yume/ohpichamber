@@ -1,5 +1,3 @@
-import { isGuestCommitSha, type HostRequestErrorCode } from 'ohpichamber-sdk';
-
 import type { GitAPI } from '@/lib/api/types';
 import { openMobileWorkspace } from '@/lib/mobileWorkspaceTabs';
 import { getRuntimeKey } from '@/lib/runtime-switch';
@@ -8,11 +6,22 @@ import { commitSelectionKey, useCommitSelectionStore } from '@/stores/useCommitS
 import { useGitStore } from '@/stores/useGitStore';
 import { useUIStore } from '@/stores/useUIStore';
 
-export type GuestOpenCommitResult =
-  | { ok: true }
-  | { ok: false; code: HostRequestErrorCode; message: string };
+export const COMMIT_SHA = /^[0-9a-f]{7,64}$/i;
 
-type OpenGuestCommitOptions = {
+export const isCommitSha = (value: string): boolean => COMMIT_SHA.test(value);
+
+export type OpenCommitErrorCode =
+  | 'HOST_UNAVAILABLE'
+  | 'HOST_REJECTED'
+  | 'NO_DIRECTORY'
+  | 'NOT_FOUND'
+  | 'UNSUPPORTED';
+
+export type OpenCommitResult =
+  | { ok: true }
+  | { ok: false; code: OpenCommitErrorCode; message: string };
+
+type OpenCommitOptions = {
   sha: string;
   directory: string | null;
   git: Pick<GitAPI, 'getGitLog'> | null;
@@ -20,9 +29,9 @@ type OpenGuestCommitOptions = {
   supported: boolean;
 };
 
-export const openGuestCommit = async ({ sha, directory, git, currentBranch, supported }: OpenGuestCommitOptions): Promise<GuestOpenCommitResult> => {
+export const openCommit = async ({ sha, directory, git, currentBranch, supported }: OpenCommitOptions): Promise<OpenCommitResult> => {
   if (!supported) return { ok: false, code: 'UNSUPPORTED', message: 'This OhPiChamber surface has no Diff view.' };
-  if (!isGuestCommitSha(sha)) return { ok: false, code: 'HOST_REJECTED', message: 'Commit id must be 7 to 64 hex characters.' };
+  if (!isCommitSha(sha)) return { ok: false, code: 'HOST_REJECTED', message: 'Commit id must be 7 to 64 hex characters.' };
   if (!directory) return { ok: false, code: 'NO_DIRECTORY', message: 'No project is open.' };
   if (!git) return { ok: false, code: 'HOST_UNAVAILABLE', message: 'Git is not available yet.' };
   const runtimeKey = getRuntimeKey();

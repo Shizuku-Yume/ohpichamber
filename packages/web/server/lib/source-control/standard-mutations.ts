@@ -1,7 +1,7 @@
 import { isPlainObject, isSafeInteger, isTagString } from '../shared/guards.js';
 import { digestMutationInput } from './mutation-executor.js';
 import { reviewDraftEntries } from './review-position.js';
-import type { SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from 'ohpichamber-sdk';
+import type { SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from './wire-types.js';
 import type { AccountIdentity, ProviderDescriptor } from './provider-contract.js';
 import type { MutationContextInput } from './binding-service-contracts.js';
 

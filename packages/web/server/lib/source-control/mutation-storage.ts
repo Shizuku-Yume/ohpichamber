@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { withSourceControlFileLock } from './file-lock.js';
 import { allowsTopLevelProjects } from './project-path.js';
 import { sourceControlProviderDescriptors } from './provider-descriptors.js';
-import type { SourceControlMutationTarget, SourceControlProjectRef } from 'ohpichamber-sdk';
+import type { SourceControlMutationTarget, SourceControlProjectRef } from './wire-types.js';
 import type { AccountIdentity, ResolvedMutationTarget } from './provider-contract.js';
 
 export interface MutationResult {

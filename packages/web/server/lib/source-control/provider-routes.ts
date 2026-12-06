@@ -16,7 +16,7 @@ import { createChangeRequestStatusCache } from './status-cache.js';
 import { allowsTopLevelProjects } from './project-path.js';
 import { MUTATION_ROUTES } from './mutation-routes.js';
 import { isProviderUsername } from './provider-id.js';
-import type { SourceControlJson } from 'ohpichamber-sdk';
+import type { SourceControlJson } from './wire-types.js';
 import type { Query, QueryValue, Request, RequestHandler, Response, Router } from '../shared/http-contracts.js';
 import type { ProviderDescriptor, ProviderMutationContext, ProviderReadContext, ReadContextRequest } from './provider-contract.js';
 import type { createMutationExecutor } from './mutation-executor.js';

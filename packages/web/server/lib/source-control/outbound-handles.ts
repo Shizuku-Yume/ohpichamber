@@ -9,7 +9,7 @@ import {
 import { sourceControlProviderSchemasV1 } from 'ohpichamber-sdk/schemas';
 
 import { joinGuestRequestUrl } from '../guests/request.js';
-import { readBoundedResponseText } from '../guests/response-body.js';
+import { readBoundedResponseText } from '../shared/bounded-response.js';
 import { isProviderUsername } from './provider-id.js';
 
 export interface OutboundAttempt {

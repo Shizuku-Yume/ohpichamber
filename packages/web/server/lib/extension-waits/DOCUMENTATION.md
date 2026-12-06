@@ -4,6 +4,8 @@
 
 Owns session waits for extension services (`contributes.waits`, contract in `packages/sdk/src/waits.ts`) plus two built-in Host sources: `timer` (`{ minutes }`) and `script` (`{ code, minutes, hours? }`). Agents subscribe via the `ohpichamber` tool's `wait.list`, `wait.start`, and `wait.stop`, then end their turn; this module polls `/waits/check` on the type's interval (or runs the timer/sandboxed script) and wakes the session with one synthetic message when it fires. One wake ends the wait.
 
+`wait-args.ts` owns the core copies of `waitArgsSchema` and `WAIT_SUMMARY_MAX` used by every wait this module starts or polls, built-in and extension alike, so the built-in `timer`/`script` waits do not depend on the Guest SDK. The guest wire contract keeps its own definitions in `packages/sdk/src/waits*.ts`; the shapes must stay identical because extension services validate against the SDK copies while the Host validates against these. `WAIT_SUMMARY_MAX` (`2,000`) and the string-argument cap (`2,000`) mirror the SDK values verbatim.
+
 The `script` source is off by default (`agentScriptWaitsEnabled`): `wait.start` refuses it with `403` and `wait.list` omits it while off. Existing script waits never execute while the setting is off, remaining paused and re-checked each minute until re-enabled.
 
 Wired in `server/index.js` after `../pr-watch`, passed to `ohpichamber-control` (`extensionWaits`), reconciled on extension activation/deactivation (`onExtensionWaitsChanged` in `server-frame/feature-routes-runtime.ts`), and stopped in `server-frame/shutdown-runtime.ts` alongside guest admission close. Extension services are called via `../guests/service.js` (`proxyGuestServiceRequest`) with `10`-minute idle stop (`SERVICE_IDLE_STOP_MS`).

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import { readSourceControlProviderRequest } from 'ohpichamber-sdk';
-import type { SourceControlJson, SourceControlJsonObject } from 'ohpichamber-sdk';
+import type { SourceControlJson, SourceControlJsonObject } from '../wire-types.js';
 
 const isJsonObject = (value: SourceControlJson): value is SourceControlJsonObject =>
   value !== null && typeof value === 'object' && !Array.isArray(value);

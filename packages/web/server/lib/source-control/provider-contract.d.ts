@@ -1,6 +1,6 @@
 
 import type { ProviderId } from './provider-id.js';
-import type { SourceControlChangeRequestSource, SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from 'ohpichamber-sdk';
+import type { SourceControlChangeRequestSource, SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from './wire-types.js';
 import type { MutationCompletionInput, MutationRecord } from './mutation-storage.js';
 import type { BindingMutationTarget } from './binding-service-contracts.js';
 import type { LiveSummariesResult, ThreadRef } from '../tracked-items/contracts.js';

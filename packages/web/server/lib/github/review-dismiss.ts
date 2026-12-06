@@ -2,7 +2,7 @@ import { isProviderString } from './mappers.js';
 import { isPlainObject } from '../shared/guards.js';
 import { fieldAt } from './contracts.js';
 import type { Octokit } from './contracts.js';
-import type { SourceControlMutationTarget } from 'ohpichamber-sdk';
+import type { SourceControlMutationTarget } from '../source-control/wire-types.js';
 import type { MutationCompletion } from '../source-control/mutation-storage.js';
 
 type Project = { owner: string; name: string };

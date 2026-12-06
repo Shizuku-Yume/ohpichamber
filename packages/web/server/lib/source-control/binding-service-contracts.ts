@@ -1,4 +1,4 @@
-import type { SourceControlJson, SourceControlMutationTarget } from 'ohpichamber-sdk';
+import type { SourceControlJson, SourceControlMutationTarget } from './wire-types.js';
 import type { PlannedRemote } from '../git/service-contracts.js';
 export type { PlannedRemote };
 import type { BindingDraft } from './binding-contract.js';

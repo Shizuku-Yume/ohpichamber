@@ -4,7 +4,7 @@ import type { GitAPI, GitLogEntry, GitLogOptions } from '@/lib/api/types';
 import { commitSelectionKey, useCommitSelectionStore } from '@/stores/useCommitSelectionStore';
 import { useGitStore } from '@/stores/useGitStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { openGuestCommit } from './open-commit';
+import { openCommit } from './openCommit';
 
 const commit: GitLogEntry = {
   hash: 'abcdef1234567890abcdef1234567890abcdef12', date: '2026-09-24T10:00:00Z', message: 'Fix the graph', refs: '', body: '',
@@ -19,12 +19,12 @@ const fakeGit = (entries: GitLogEntry[], seen: GitLogOptions[] = []): Pick<GitAP
 });
 const noBranch = async () => null;
 
-describe('openGuestCommit', () => {
+describe('openCommit', () => {
   afterEach(() => { useCommitSelectionStore.setState({ selections: new Map() }); });
 
   test('reads the commit itself, selects it, and opens the Git panel in commit scope', async () => {
     const seen: GitLogOptions[] = [];
-    const result = await openGuestCommit({ sha: 'abcdef1', directory: '/repo', git: fakeGit([commit], seen), supported: true, currentBranch: noBranch });
+    const result = await openCommit({ sha: 'abcdef1', directory: '/repo', git: fakeGit([commit], seen), supported: true, currentBranch: noBranch });
     expect(result).toEqual({ ok: true });
     expect(seen).toEqual([{ maxCount: 1, to: 'abcdef1' }]);
     const key = commitSelectionKey('/repo', null, useGitStore.getState().runtimeKey);
@@ -36,16 +36,16 @@ describe('openGuestCommit', () => {
   test('refuses before touching git when unsupported, malformed, or without a project', async () => {
     const seen: GitLogOptions[] = [];
     const git = fakeGit([commit], seen);
-    expect(await openGuestCommit({ sha: 'abcdef1', directory: '/repo', git, supported: false, currentBranch: noBranch })).toMatchObject({ ok: false, code: 'UNSUPPORTED' });
-    expect(await openGuestCommit({ sha: '--output=x', directory: '/repo', git, supported: true, currentBranch: noBranch })).toMatchObject({ ok: false, code: 'HOST_REJECTED' });
-    expect(await openGuestCommit({ sha: 'abcdef1', directory: null, git, supported: true, currentBranch: noBranch })).toMatchObject({ ok: false, code: 'NO_DIRECTORY' });
+    expect(await openCommit({ sha: 'abcdef1', directory: '/repo', git, supported: false, currentBranch: noBranch })).toMatchObject({ ok: false, code: 'UNSUPPORTED' });
+    expect(await openCommit({ sha: '--output=x', directory: '/repo', git, supported: true, currentBranch: noBranch })).toMatchObject({ ok: false, code: 'HOST_REJECTED' });
+    expect(await openCommit({ sha: 'abcdef1', directory: null, git, supported: true, currentBranch: noBranch })).toMatchObject({ ok: false, code: 'NO_DIRECTORY' });
     expect(seen).toEqual([]);
   });
 
   test('a hash git resolves to a different commit is not found', async () => {
-    expect(await openGuestCommit({ sha: '1234567', directory: '/repo', git: fakeGit([commit]), supported: true, currentBranch: noBranch }))
+    expect(await openCommit({ sha: '1234567', directory: '/repo', git: fakeGit([commit]), supported: true, currentBranch: noBranch }))
       .toMatchObject({ ok: false, code: 'NOT_FOUND' });
-    expect(await openGuestCommit({ sha: '1234567', directory: '/repo', git: fakeGit([]), supported: true, currentBranch: noBranch }))
+    expect(await openCommit({ sha: '1234567', directory: '/repo', git: fakeGit([]), supported: true, currentBranch: noBranch }))
       .toMatchObject({ ok: false, code: 'NOT_FOUND' });
   });
 });

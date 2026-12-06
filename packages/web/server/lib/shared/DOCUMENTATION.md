@@ -230,6 +230,19 @@ then return `undefined`. Callers bail out in one line:
 the single source of validation truth: routes do not hand-check types after
 parsing.
 
+## Bounded response reads
+
+`bounded-response.ts` owns `readBoundedResponseText(response, maxBytes)`, the
+shared cap enforcement for upstream HTTP answers. A declared `content-length`
+over the cap cancels the body without reading it; otherwise the body streams in
+chunks and cancels the moment the running size crosses the cap, answering
+`{ tooLarge: true }` either way. A body with no reader (already consumed or
+absent) reads as empty. The name stays guest-free because core callers — TTS
+voice listing (`../tts/voices.ts`), source-control outbound reads
+(`../source-control/outbound-handles.ts`) — depend on it alongside the guest
+request paths (`../guests/request.ts`, `../guests/service.ts`) it was moved
+out of.
+
 ## HTTP and WebSocket contracts
 
 `json-values.ts` describes decoded JSON and in-memory JSON documents that may

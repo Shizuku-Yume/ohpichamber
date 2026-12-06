@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { readBoundedResponseText } from '../guests/response-body.js';
+import { readBoundedResponseText } from '../shared/bounded-response.js';
 
 const VOICE_LIST_TIMEOUT_MS = 5_000;
 const VOICE_LIST_MAX_BYTES = 1024 * 1024;

@@ -1,5 +1,5 @@
 import { isPlainObject, isTagString } from '../shared/guards.js';
-import type { SourceControlJson, SourceControlJsonObject } from 'ohpichamber-sdk';
+import type { SourceControlJson, SourceControlJsonObject } from './wire-types.js';
 
 export const bindingInputError = (message: string) => {
   const error = Object.assign(new Error(message), { code: 'INVALID_SOURCE_CONTROL_BINDING', status: 400 });

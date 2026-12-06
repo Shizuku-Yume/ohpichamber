@@ -41,7 +41,7 @@ import {
 
 import type { GuestFileProxyResult, GuestFileRequest } from '@/lib/guests/files';
 import type { GuestGenerateProxyResult } from '@/lib/guests/generate';
-import type { GuestOpenCommitResult } from '@/lib/guests/open-commit';
+import type { OpenCommitResult } from '@/lib/openCommit';
 import type { GuestOpenWalkthroughResult } from '@/lib/guests/open-walkthrough';
 import type { GuestRequestProxyResult } from '@/lib/guests/oauth';
 
@@ -91,7 +91,7 @@ type HostBridgeEffects = {
   file: (request: GuestFileRequest) => Promise<GuestFileProxyResult>;
   generate: (request: GenerateRequest) => Promise<GuestGenerateProxyResult>;
   setBadge: (count: number | null) => void;
-  openCommit: (sha: string) => Promise<GuestOpenCommitResult>;
+  openCommit: (sha: string) => Promise<OpenCommitResult>;
   openWalkthrough: (base: string) => Promise<GuestOpenWalkthroughResult>;
   resize: (height: number) => void;
   answerBlock: (text: string) => Promise<void>;

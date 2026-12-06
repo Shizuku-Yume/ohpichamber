@@ -17,7 +17,7 @@ import { trackedItemRecordsSchema } from './trackedItems/model';
 import { workflowRunSchema, type WorkflowRun } from './workflows/model';
 import { SessionMetadataStateSchema, type SessionMetadataState } from '@ohpichamber/agent-contract';
 import { permissionPolicyWireSchema } from '@/stores/utils/permissionAutoAccept';
-import type { JsonValue } from 'ohpichamber-sdk';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { guestMarksChangedPropertiesSchema, type GuestMarksChangedProperties } from './guests/marks';
 import { quotaProvidersChangedPropertiesSchema, type QuotaProvidersChangedProperties } from './quota/extensionProviders';
 

@@ -3,16 +3,9 @@ import { z } from 'zod';
 import { problem } from '../shared/http-problem.js';
 import { giftResetTypes, useZaiGiftReset } from './providers/zai-gift-reset.js';
 import { requireSelectedCredential, SELECTED_CREDENTIAL_UNAVAILABLE } from './providers/selected-credential.js';
-import {
-  extensionQuotaGuest,
-  isExtensionQuotaProviderId,
-  listExtensionQuotaProviders,
-  type ExtensionQuotaGuest,
-} from './extension-registry.js';
-import { readExtensionQuotaProvider } from './extension-service.js';
 import type { ReadNativeReports } from './native.js';
 import type { Application, Request } from '../shared/http-contracts.js';
-import type { SelectedCredential, SelectedCredentialResolver } from '../tts/service.js';
+import type { SelectedCredentialResolver } from '../tts/service.js';
 import type * as QuotaProvidersModule from './providers/index.js';
 
 export interface QuotaCatalogSelection {
@@ -23,29 +16,12 @@ export interface QuotaCatalogSelection {
   quotaProviderId?: string | undefined;
 }
 
-export interface ExtensionServiceRequestParams {
-  method: string;
-  path: string;
-  headers: Record<string, string>;
-  body: string;
-  responseMax: number;
-  timeoutMs: number;
-}
-
-export interface ExtensionServiceResponse {
-  status: number;
-  body: string;
-}
-
-export interface QuotaRoutesDependencies<Guest extends ExtensionQuotaGuest = ExtensionQuotaGuest> {
+export interface QuotaRoutesDependencies {
   getQuotaProviders: () => Promise<typeof QuotaProvidersModule>;
   resolveQuotaSelection: (req: Request, providerId: string) => Promise<QuotaCatalogSelection>;
   listQuotaSelections: (req: Request) => Promise<QuotaCatalogSelection[]>;
   resolveCredential: SelectedCredentialResolver;
   readNativeReports?: ReadNativeReports | undefined;
-  listExtensionQuotaGuests?: () => Promise<Guest[]>;
-  readExtensionCredential?: (req: Request, guest: Guest, nativeProviderId: string) => Promise<SelectedCredential>;
-  requestExtensionService?: (guest: Guest, params: ExtensionServiceRequestParams) => Promise<ExtensionServiceResponse>;
 }
 
 const unavailableErrorSchema = z.object({
@@ -57,7 +33,7 @@ const giftResetBodySchema = z.object({
   resetType: z.string().refine((value) => giftResetTypes.includes(value)),
 });
 
-export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = ExtensionQuotaGuest>(
+export function registerQuotaRoutes(
   app: Application,
   {
     getQuotaProviders,
@@ -65,10 +41,7 @@ export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = Extensio
     listQuotaSelections,
     resolveCredential,
     readNativeReports,
-    listExtensionQuotaGuests,
-    readExtensionCredential,
-    requestExtensionService,
-  }: QuotaRoutesDependencies<Guest>,
+  }: QuotaRoutesDependencies,
 ): void {
   if (
     !z.function().safeParse(getQuotaProviders).success
@@ -78,16 +51,6 @@ export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = Extensio
   ) {
     throw new TypeError('Quota routes require selected workspace catalogs and credential resolver');
   }
-
-  app.get('/api/quota/extensions', async (_req, res) => {
-    if (!listExtensionQuotaGuests || !z.function().safeParse(listExtensionQuotaGuests).success) return res.json({ extensions: [] });
-    try {
-      res.json({ extensions: listExtensionQuotaProviders(await listExtensionQuotaGuests()) });
-    } catch (error) {
-      console.warn('[quota] extension usage providers could not be listed:', error instanceof Error ? error.message : error);
-      return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Extension usage provider catalog unavailable');
-    }
-  });
 
   app.get('/api/quota/providers', async (req, res) => {
     try {
@@ -109,28 +72,6 @@ export function registerQuotaRoutes<Guest extends ExtensionQuotaGuest = Extensio
 
   app.get('/api/quota/:providerId', async (req, res) => {
     const providerId = req.params.providerId ?? '';
-    if (isExtensionQuotaProviderId(providerId)) {
-      if (
-        !listExtensionQuotaGuests || !requestExtensionService || !readExtensionCredential
-        || !z.function().safeParse(listExtensionQuotaGuests).success
-        || !z.function().safeParse(requestExtensionService).success
-        || !z.function().safeParse(readExtensionCredential).success
-      ) {
-        return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Extension usage providers are unavailable on this server');
-      }
-      try {
-        const guest = extensionQuotaGuest(await listExtensionQuotaGuests(), providerId);
-        if (!guest) return problem(res, 404, 'NOT_FOUND', 'Unsupported provider');
-        const result = await readExtensionQuotaProvider({
-          guest,
-          readCredential: (nativeProviderId: string) => readExtensionCredential(req, guest, nativeProviderId),
-          request: (params: ExtensionServiceRequestParams) => requestExtensionService(guest, params),
-        });
-        return res.json(result);
-      } catch {
-        return problem(res, 503, 'SERVICE_UNAVAILABLE', 'Extension usage provider unavailable');
-      }
-    }
     try {
       const providers = await getQuotaProviders();
       let selection: QuotaCatalogSelection;

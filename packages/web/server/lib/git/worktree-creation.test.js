@@ -2,7 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorktreeCreationError, createWorktreeCreation } from './worktree-creation.js';
 import { resolveRepositoryGitPaths, getRepositoryRemoteUrls } from './repository-reads.js';
 import { validateWorktreeCreate } from './worktree-create-validation.js';
@@ -25,8 +25,6 @@ import { createWorktreeBootstrapStore } from './worktree-bootstrap-storage.js';
 import { createSourceControlAuditStore } from '../source-control/audit-storage.js';
 import { createBindingService } from '../source-control/binding-service.js';
 import { createBindingStore } from '../source-control/binding-storage.js';
-import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
-import { githubDescriptor } from '../github/descriptor.js';
 import { createRepositoryIdResolver, resolveRepositoryIdentity } from '../source-control/repository-identity.js';
 
 const sourceRequest = {
@@ -101,87 +99,6 @@ describe('worktree creation from a change request', () => {
     });
   });
 
-  describe('service-login primary remote', () => {
-    const provider = 'ext-codebase-cli';
-    const context = { ...sourceRequest.context, provider, primaryRemote: 'company' };
-    const source = {
-      ...resolvedSource, context, classification: 'same-repository', sourceProject: sourceRequest.project,
-      endpoint: 'https://code.example.com/acme/app.git',
-    };
-    const remoteUrl = 'git@code.example.com:acme/app.git';
-    const input = { ...request, changeRequestSource: { ...sourceRequest, context } };
-    const descriptor = { id: provider, capabilities: {}, authMethods: { cli: { kind: 'service' } } };
-    const serviceSetup = (transfer = { state: 'succeeded' }) => setup({
-      libraries: { getRepositoryRemoteUrls: vi.fn(async () => [{ name: 'company', fetchUrl: remoteUrl }]) },
-      dependencies: {
-        resolveChangeRequestSource: vi.fn(async () => source),
-        resolveSourceControlAccount: vi.fn(async () => null),
-        getSourceControlBinding: vi.fn(async () => ({ repository: { configRevision: 'config_one', remotes: [{ name: 'origin' }, { name: 'company' }] }, binding: null })),
-        networkOperations: {
-          plan: vi.fn(async () => ({ operationId: 'git_fetch' })),
-          execute: vi.fn(async () => transfer),
-          transferContributorHead: vi.fn(), hydrateBoundCheckout: vi.fn(),
-        },
-      },
-    });
-
-    beforeAll(() => sourceControlProviderDescriptors.attachExtension(descriptor));
-    afterAll(() => sourceControlProviderDescriptors.detachExtension(provider));
-
-    it('uses ordinary fetch without requesting a provider credential', async () => {
-      const { creation, dependencies, libraries } = serviceSetup();
-      await creation.create('/repo', input);
-      expect(dependencies.networkOperations.plan).toHaveBeenCalledExactlyOnceWith({
-        operation: 'fetch', directory: '/repo', repositoryId: 'repo_one', bindingRevision: 2,
-        configRevision: 'config_one', transportMode: 'system',
-        remote: { name: 'company', endpoint: { displayUrl: remoteUrl, fingerprint: expect.any(String) } },
-        sourceRef: source.headRef, destinationRef: 'refs/remotes/company/feature',
-      });
-      expect(dependencies.networkOperations.execute).toHaveBeenCalledExactlyOnceWith('git_fetch');
-      expect(dependencies.networkOperations.transferContributorHead).not.toHaveBeenCalled();
-      expect(dependencies.resolveSourceControlAccount).not.toHaveBeenCalled();
-      expect(dependencies.createHttpsCredentialReference).not.toHaveBeenCalled();
-      expect(dependencies.resolveChangeRequestSource).toHaveBeenCalledTimes(2);
-      expect(libraries.createWorktree).toHaveBeenCalledWith('/repo', expect.objectContaining({
-        existingBranch: 'remotes/company/feature', expectedRevision: source.headSha,
-        ensureRemoteName: 'company', ensureRemoteUrl: remoteUrl, contributorFork: false,
-      }), expect.anything());
-      const [, , options] = libraries.createWorktree.mock.calls[0];
-      await options.hydrateCheckout({ directory: '/worktrees/feature', parentRemoteName: 'company' });
-      expect(dependencies.networkOperations.hydrateBoundCheckout).toHaveBeenCalledWith(expect.objectContaining({ parentEndpoint: remoteUrl }));
-    });
-
-    it('preserves a fetch refusal without creating a checkout', async () => {
-      const { creation, dependencies, libraries } = serviceSetup({ state: 'conflicted', error: { code: 'REMOTE_CHANGED', message: 'Remote changed' } });
-      await expect(creation.create('/repo', input)).rejects.toMatchObject({ code: 'REMOTE_CHANGED', message: 'Remote changed' });
-      expect(libraries.createWorktree).not.toHaveBeenCalled();
-      expect(dependencies.networkOperations.transferContributorHead).not.toHaveBeenCalled();
-    });
-
-    it('refuses a fork instead of fetching it through the primary remote', async () => {
-      const { creation, dependencies, libraries } = serviceSetup();
-      dependencies.resolveChangeRequestSource.mockResolvedValue({ ...source, classification: 'contributor-fork' });
-      await expect(creation.create('/repo', input)).rejects.toMatchObject({ status: 501, code: 'RUNTIME_UNSUPPORTED' });
-      expect(dependencies.networkOperations.plan).not.toHaveBeenCalled();
-      expect(dependencies.networkOperations.transferContributorHead).not.toHaveBeenCalled();
-      expect(libraries.createWorktree).not.toHaveBeenCalled();
-    });
-
-    it('keeps managed contributor transfer for a provider that also offers token login', async () => {
-      sourceControlProviderDescriptors.attachExtension({ ...descriptor, authMethods: { ...descriptor.authMethods, pat: true } });
-      try {
-        const { creation, dependencies } = setup({
-          dependencies: {
-            resolveChangeRequestSource: vi.fn(async () => ({ ...resolvedSource, context })),
-          }
-        });
-        await creation.create('/repo', input);
-        expect(dependencies.networkOperations.transferContributorHead).toHaveBeenCalledWith(expect.objectContaining({ credentialId: 'credential_reference' }));
-      } finally {
-        sourceControlProviderDescriptors.attachExtension(descriptor);
-      }
-    });
-  });
 
   describe('GitHub Enterprise primary remote', () => {
     const instance = 'git.example.com';
@@ -356,54 +273,6 @@ describe('worktree creation from a change request', () => {
     });
   });
 
-  describe('a change host\'s revision head', () => {
-    // No built-in provider creates changes by push, so the change host is an
-    // extension-style registration beside one that creates by API.
-    const changeHost = 'ext-changehost';
-    const changeRegistration = {
-      ...githubDescriptor,
-      id: changeHost,
-      label: 'Change Host',
-      iconId: 'changehost',
-      instance: {
-        form: 'origin',
-        defaultInstances: [],
-        normalize: (instance) => instance,
-        origin: (instance) => new URL(instance),
-      },
-      capabilities: { ...githubDescriptor.capabilities, createVia: 'push' },
-    };
-    beforeAll(() => sourceControlProviderDescriptors.attachExtension(changeRegistration));
-    afterAll(() => sourceControlProviderDescriptors.detachExtension(changeHost));
-
-    const changeContext = { ...sourceRequest.context, provider: changeHost, instance: 'https://review.example.com' };
-    const changeSource = {
-      ...resolvedSource, context: changeContext, sourceProject: sourceRequest.project, headRef: 'refs/changes/42/42/3',
-      classification: 'same-repository', requestedRemoteName: 'origin', endpoint: 'https://review.example.com/acme/app',
-    };
-    const changeRequest = { ...request, branchName: 'whatever', changeRequestSource: { ...sourceRequest, context: changeContext } };
-    const libraries = { getRepositoryRemoteUrls: vi.fn(async () => [{ name: 'origin', fetchUrl: 'https://review.example.com/acme/app' }]) };
-
-    it('fetches the revision ref and checks it out on change-<number>', async () => {
-      const { dependencies, creation, libraries: used } = setup({ libraries, dependencies: { resolveChangeRequestSource: vi.fn(async () => changeSource) } });
-      await creation.create('/repo', changeRequest);
-      expect(dependencies.networkOperations.transferContributorHead).toHaveBeenCalledWith(expect.objectContaining({
-        destinationRef: 'refs/remotes/origin/change-42',
-      }));
-      const [, input] = used.createWorktree.mock.calls[0];
-      expect(input).toMatchObject({ branchName: 'change-42', existingBranch: 'remotes/origin/change-42', contributorFork: false });
-    });
-
-    it.each([
-      ['a provider that creates by API', { context: { ...changeContext, provider: 'github' } }],
-      ['a fork', { classification: 'contributor-fork' }],
-      ['a malformed revision ref', { headRef: 'refs/changes/41/42/3' }],
-    ])('refuses it from %s', async (_name, overrides) => {
-      const { dependencies, creation } = setup({ libraries, dependencies: { resolveChangeRequestSource: vi.fn(async () => ({ ...changeSource, ...overrides })) } });
-      await expect(creation.create('/repo', changeRequest)).rejects.toMatchObject({ status: 409, code: 'INVALID_REQUEST' });
-      expect(dependencies.networkOperations.transferContributorHead).not.toHaveBeenCalled();
-    });
-  });
 });
 
 describe('the first worktree from a contributor fork, with real Git', () => {
@@ -452,7 +321,7 @@ describe('the first worktree from a contributor fork, with real Git', () => {
       validateGitTransportContext: binding.validateGitTransportContext,
       validateGitAuxiliaryContext: binding.validateGitAuxiliaryContext,
       credentialResolver: { resolve: async () => { throw new Error('System transport needs no credential'); } },
-      credentialBroker: { start: async () => {}, issue: vi.fn(), revoke: vi.fn() },
+      credentialBroker: { start: async () => { }, issue: vi.fn(), revoke: vi.fn() },
       auditStore: { ...auditStore, start: async (id) => { await onStart?.(id); return auditStore.start(id); } },
       runtimeIdentity: { id: 'fixture', platform: 'web' },
       // Only the network is replaced: the child comes from a local repository.
@@ -571,7 +440,7 @@ describe('the first worktree from a contributor fork, with real Git', () => {
   });
 
   it('finishes a checkout whose submodule the create command already filled, whatever changed after planning', async () => {
-    let change = () => {};
+    let change = () => { };
     const { creation, settled, clones } = forkSetup({ hydrate: () => change() });
     await settled(await creation.create(repository, forkRequest));
     change = () => git(repository, 'remote', 'add', 'other', 'https://github.com/other/app.git');
@@ -591,11 +460,13 @@ describe('the first worktree from a contributor fork, with real Git', () => {
     let release;
     const held = new Promise((resolve) => { release = resolve; });
     let first = true;
-    const { creation, resolve, source, settled, clones } = forkSetup({ hydrate: async () => {
-      if (!first) return;
-      first = false;
-      await held;
-    } });
+    const { creation, resolve, source, settled, clones } = forkSetup({
+      hydrate: async () => {
+        if (!first) return;
+        first = false;
+        await held;
+      }
+    });
     const other = {
       ...source, number: 43, headRef: 'refs/heads/other',
       sourceProject: { id: 'Bob/app', owner: 'Bob', name: 'app' }, endpoint: 'https://github.com/Bob/app.git',
@@ -655,7 +526,7 @@ describe('the first worktree from a contributor fork, with real Git', () => {
   });
 
   it('finishes a running transfer when another first-time fork is created in the middle of it', async () => {
-    let interrupt = async () => {};
+    let interrupt = async () => { };
     const { creation, resolve, source, settled } = forkSetup({ onStart: () => interrupt() });
     const other = {
       ...source, number: 43, headRef: 'refs/heads/other',
@@ -664,7 +535,7 @@ describe('the first worktree from a contributor fork, with real Git', () => {
     resolve.mockImplementation(async ({ number }) => (number === 43 ? other : source));
     let second;
     interrupt = async () => {
-      interrupt = async () => {};
+      interrupt = async () => { };
       second = await creation.create(repository, {
         ...forkRequest, branchName: 'other', worktreeName: 'other', changeRequestSource: { ...sourceRequest, number: 43 },
       });

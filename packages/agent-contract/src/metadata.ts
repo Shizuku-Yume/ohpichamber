@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CounterSchema, EntityIdSchema, JsonValueSchema, TimestampSchema } from './primitives.ts';
+import { CounterSchema, EntityIdSchema, TimestampSchema } from './primitives.ts';
 
 const countSchema = z.number().int().nonnegative();
 const goalFields = {
@@ -61,11 +61,6 @@ const linkedAuthorFields = { author: z.string().optional(), authorAvatarUrl: z.s
 const linkedIssueSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('issue'), number: z.number().int().positive() }),
   z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('pull'), number: z.number().int().positive() }),
-  z.strictObject({
-    ...linkedItemFields, kind: z.literal('guest'), providerId: EntityIdSchema, identifier: EntityIdSchema,
-    thread: z.enum(['issue', 'pull']).optional(), author: z.string().optional(), head: z.string().optional(),
-    base: z.string().optional(), data: JsonValueSchema.optional(),
-  }),
   z.strictObject({ ...linkedItemFields, kind: z.literal('external'), thread: z.enum(['issue', 'change']), identifier: EntityIdSchema }),
 ]);
 const multirunSchema = z.strictObject({

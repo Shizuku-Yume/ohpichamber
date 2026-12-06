@@ -31,8 +31,7 @@ import type { ProjectKnowledgeDependencies } from './project-knowledge.js';
 import { writeScreenshot } from './screenshots.js';
 import { resolveUploadFiles, UploadRefusedError } from '../browser-control/uploads.js';
 import type { createUploadStore } from '../browser-control/uploads.js';
-import type { BrowserControlParameters } from '../browser-control/broker.js';
-import type { createBrowserControlRouter } from '../browser-control/provider.js';
+import type { BrowserControlParameters, createBrowserControlBroker } from '../browser-control/broker.js';
 import { createPageAnswers, createRenderPageAction } from './render-page.js';
 import type { PageAnswerInput, PageAnswersOptions, RenderPageDependencies } from './render-page.js';
 import { createSecretRequests } from './secret-request.js';
@@ -508,7 +507,7 @@ export interface ControlPrWatch {
   unwatch: (sessionID: string | null) => Promise<JsonValue | object>;
 }
 
-export interface ControlExtensionWaits {
+export interface ControlWaits {
   listWaits: (sessionId: string | null | undefined) => Promise<JsonValue | object>;
   stopWaits: (sessionId: string | null | undefined, waitId: ControlInput['waitId']) => Promise<JsonValue | object>;
   startWait: (input: { sessionID: string | null | undefined; directory: string | null; source: ControlInput['source']; args: ControlInput['args'] }) => Promise<JsonValue | object>;
@@ -528,7 +527,7 @@ export interface OhPiChamberControlDependencies {
   listWorkspaceScopes: () => Promise<ControlWorkspaceScopesListing>;
   listProjects: () => Promise<ControlProjectsListing>;
   scheduledTaskService: ControlScheduledTaskService;
-  browserControl?: Pick<ReturnType<typeof createBrowserControlRouter>, 'request'> | null;
+  browserControl?: Pick<ReturnType<typeof createBrowserControlBroker>, 'request'> | null;
   browserUploads?: Pick<ReturnType<typeof createUploadStore>, 'put'> | null;
   getTerminalRuntime?: (() => ProjectActionsTerminalRuntime | null) | null;
   projectActions?: Omit<ProjectActionsDependencies, 'getTerminalRuntime'> | null;
@@ -559,7 +558,7 @@ export interface OhPiChamberControlDependencies {
   onPageWaitChange?: PageAnswersOptions['onWaitChange'];
   dispatchResults?: ControlDispatchResults | null;
   prWatch?: ControlPrWatch | null;
-  extensionWaits?: ControlExtensionWaits | null;
+  waits?: ControlWaits | null;
   laterPages?: (RenderPageDependencies['laterPages'] & { answer: (input: PageAnswerInput) => Promise<{ answered: boolean }> }) | null;
   sharePages?: RenderPageDependencies['sharePages'];
   archiveStore?: Pick<ReturnType<typeof createArchiveStore>, 'archivedAt'> | null;
@@ -604,7 +603,7 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
     onPageWaitChange = () => { },
     dispatchResults = null,
     prWatch = null,
-    extensionWaits = null,
+    waits = null,
     laterPages = null,
     sharePages = null,
     archiveStore = null,
@@ -1549,11 +1548,11 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
         );
       }
       if (action === 'wait.list' || action === 'wait.start' || action === 'wait.stop') {
-        if (!extensionWaits) throw new OhPiChamberControlError('Waits are not available on this server', 503);
+        if (!waits) throw new OhPiChamberControlError('Waits are not available on this server', 503);
         const sessionID = options.contextSessionId;
-        if (action === 'wait.list') return extensionWaits.listWaits(sessionID);
-        if (action === 'wait.stop') return extensionWaits.stopWaits(sessionID, input.waitId);
-        return extensionWaits.startWait({ sessionID, directory: asNonEmptyString(contextDirectory), source: input.source, args: input.args });
+        if (action === 'wait.list') return waits.listWaits(sessionID);
+        if (action === 'wait.stop') return waits.stopWaits(sessionID, input.waitId);
+        return waits.startWait({ sessionID, directory: asNonEmptyString(contextDirectory), source: input.source, args: input.args });
       }
       if (action === 'pr.watch' || action === 'pr.unwatch') {
         if (!prWatch) throw new OhPiChamberControlError('Pull request watches are not available on this server', 503);

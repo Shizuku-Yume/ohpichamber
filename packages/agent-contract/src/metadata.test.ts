@@ -23,7 +23,6 @@ const goal = {
 const links = [
   { kind: 'issue', id: 'link_1', title: 'Issue', url: 'https://example.test/i', linkedAt: 1, number: 1, author: 'A', authorAvatarUrl: 'avatar' },
   { kind: 'pull', id: 'link_2', title: 'Pull', url: 'https://example.test/p', linkedAt: 2, number: 2 },
-  { kind: 'guest', id: 'link_4', title: 'Guest', url: 'https://example.test/g', linkedAt: 4, providerId: 'provider_1', identifier: 'guest_1', thread: 'issue', data: { ok: true } },
   { kind: 'external', id: 'link_5', title: 'External', url: 'https://example.test/e', linkedAt: 5, thread: 'change', identifier: 'ext_1' },
 ];
 const multirun = {

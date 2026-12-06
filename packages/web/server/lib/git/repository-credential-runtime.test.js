@@ -6,7 +6,7 @@ import express from 'express';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createGitRepositoryCredentialRuntime } from './repository-credential-runtime.js';
 import { createGitCredentialResolver, createHttpsCredentialReference } from './credential-resolver.js';
-import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { createProviderDescriptors } from '../source-control/provider-descriptors.js';
 import { githubDescriptor } from '../github/descriptor.js';
 
 const GITHUB = 'https://github.com/owner/repo.git';
@@ -45,7 +45,7 @@ const ask = async (runtime, { secret, body, remoteAddress = '127.0.0.1' }) => {
   let answer;
   await handler(
     { socket: { remoteAddress }, headers: { authorization: `Bearer ${secret}` }, body },
-    { set: () => {}, status: (code) => { status = code; return { end: () => {} }; }, json: (value) => { answer = value; } },
+    { set: () => { }, status: (code) => { status = code; return { end: () => { } }; }, json: (value) => { answer = value; } },
   );
   return { status, answer };
 };
@@ -124,9 +124,10 @@ describe('createGitRepositoryCredentialRuntime', () => {
 
   it('answers a provider\'s loopback HTTP instance under the managed transfer rule, and no other plain HTTP host', async () => {
     // No built-in provider permits plain HTTP, so the loopback half of the
-    // matrix registers an extension that does.
-    const loopbackProvider = 'ext-loopforge';
-    sourceControlProviderDescriptors.attachExtension({
+    // matrix resolves providers through a local registry that carries one
+    // that does.
+    const loopbackProvider = 'loopforge';
+    const providers = createProviderDescriptors([githubDescriptor, {
       ...githubDescriptor,
       id: loopbackProvider,
       label: 'Loop Forge',
@@ -142,7 +143,7 @@ describe('createGitRepositoryCredentialRuntime', () => {
         ...githubDescriptor.presentation,
         instances: { ...githubDescriptor.presentation.instances, allowLoopbackHttp: true },
       },
-    });
+    }]);
     const localRead = (url, provider, instance) => {
       const credentialId = createHttpsCredentialReference({ provider, instance, credentialId: 'cred', credentialRevision: 1, providerUserId: `${instance}#7` });
       return {
@@ -153,7 +154,7 @@ describe('createGitRepositoryCredentialRuntime', () => {
     };
     // The real resolver: it decides whether this provider may be reached over loopback HTTP.
     const resolver = createGitCredentialResolver({
-      describeProvider: sourceControlProviderDescriptors.get,
+      describeProvider: providers.get,
       readTransportCredential: async ({ instance }) => ({
         credentialId: 'cred', credentialRevision: 1, providerUserId: `${instance}#7`, status: 'valid', secret: 'local-secret', user: { login: 'alice' },
       }),

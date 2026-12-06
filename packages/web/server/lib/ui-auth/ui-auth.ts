@@ -52,18 +52,11 @@ interface AuthInput extends ClientInput {
   trustDevice?: JsonValue;
   issueClientToken?: JsonValue;
   clientLabel?: JsonValue;
-  scope?: JsonValue;
-}
-
-interface UrlAuthScope {
-  kind: 'guest';
-  id: string;
 }
 
 interface UrlAuthEntry {
   sessionToken: string;
   expiresAt: number;
-  scope: UrlAuthScope | null;
 }
 
 interface RateLimitRecord {
@@ -361,23 +354,6 @@ const isWebSocketUpgrade = (req: AuthRequest) => {
   return String(upgradeValue || '').toLowerCase() === 'websocket';
 };
 
-const GUEST_URL_AUTH_SCOPE = /^guest:([a-z][a-z0-9-]*)$/;
-
-const parseUrlAuthScope = (value: AuthInput['scope']): UrlAuthScope | null | undefined => {
-  const raw = Array.isArray(value) ? value[0] : value;
-  if (raw === undefined || raw === null || raw === '') return null;
-  if (!isString(raw)) return undefined;
-  const match = raw.trim().match(GUEST_URL_AUTH_SCOPE);
-  return match?.[1] !== undefined ? { kind: 'guest', id: match[1] } : undefined;
-};
-
-const GUEST_ASSET_EXTENSION = /\.(?:html|js|css|svg|json|png)$/i;
-
-const isGuestScopedAssetPath = (pathname: string, guestId: string) => {
-  const prefix = `/api/guests/${guestId}/`;
-  return pathname.startsWith(prefix) && GUEST_ASSET_EXTENSION.test(pathname.slice(prefix.length));
-};
-
 const MARKDOWN_IMAGE_GRANT_PATH = /^\/api\/ohpichamber\/sessions\/[^/]+\/markdown-image-grants\/[^/]+\/raw$/;
 
 const isUrlAuthReadableHttpPath = (pathname: string) => {
@@ -390,8 +366,6 @@ const isUrlAuthReadableHttpPath = (pathname: string) => {
     || sourceControlProviderDescriptors.list().some((provider) => provider.capabilities.uploads && pathname.startsWith(`/api/source-control/${provider.id}/uploads/`))
     || pathname.startsWith('/api/preview/proxy/')
     || /^\/api\/projects\/[^/]+\/icon$/.test(pathname)
-    || pathname === '/api/guests'
-    || /^\/api\/guests\/[a-z][a-z0-9-]*\//.test(pathname)
     || MARKDOWN_IMAGE_GRANT_PATH.test(pathname);
 };
 
@@ -402,16 +376,12 @@ const isUrlAuthWebSocketPath = (pathname: string) => {
     || pathname === '/api/terminal/ws'
     || pathname === '/api/dictation/ws'
     || pathname === '/api/dev-tunnel'
-    || /^\/api\/guests\/[a-z][a-z0-9-]*\/surface\/ws$/.test(pathname)
     || pathname.startsWith('/api/preview/proxy/');
 };
 
-const canUseUrlAuthTokenForRequest = (req: AuthRequest, scope: UrlAuthScope | null = null) => {
+const canUseUrlAuthTokenForRequest = (req: AuthRequest) => {
   const method = req?.method !== undefined ? req.method.toUpperCase() : 'GET';
   const pathname = getRequestPathname(req);
-  if (scope?.kind === 'guest') {
-    return !isWebSocketUpgrade(req) && method === 'GET' && isGuestScopedAssetPath(pathname, scope.id);
-  }
   if (isWebSocketUpgrade(req)) {
     return isUrlAuthWebSocketPath(pathname);
   }
@@ -519,11 +489,11 @@ export const createUiAuth = ({
     }
   };
 
-  const issueUrlAuthTokenForSession = (sessionToken: string, scope: UrlAuthScope | null = null) => {
+  const issueUrlAuthTokenForSession = (sessionToken: string) => {
     sweepUrlAuthTokens();
     const token = `${URL_AUTH_TOKEN_PREFIX}${crypto.randomBytes(24).toString('base64url')}`;
     const expiresAt = Date.now() + URL_AUTH_TOKEN_TTL_MS;
-    urlAuthTokens.set(token, { sessionToken, expiresAt, scope });
+    urlAuthTokens.set(token, { sessionToken, expiresAt });
     return { token, expiresAt, expiresIn: URL_AUTH_TOKEN_TTL_MS };
   };
 
@@ -535,11 +505,9 @@ export const createUiAuth = ({
       urlAuthTokens.delete(token);
       return null;
     }
-    if (!canUseUrlAuthTokenForRequest(req, entry.scope)) return null;
+    if (!canUseUrlAuthTokenForRequest(req)) return null;
     return { ok: true, sessionToken: entry.sessionToken || 'url:authenticated' };
   };
-
-  const readRequestedUrlAuthScope = (req: Request) => parseUrlAuthScope(readBody(req)?.scope ?? req?.query?.scope);
 
   const authenticateClientRequest = async (req: AuthRequest, { allowUrlToken = true } = {}): Promise<ClientAuthentication | null> => {
     if (allowUrlToken) {
@@ -723,21 +691,17 @@ export const createUiAuth = ({
         return res.json({ authenticated: true, disabled: true, sessionToken });
       },
       handleUrlAuthToken: async (req: Request, res: Response) => {
-        const scope = readRequestedUrlAuthScope(req);
-        if (scope === undefined) {
-          return problem(res, 400, 'INVALID_REQUEST', 'Unknown URL token scope');
-        }
         const clientAuth = await authenticateClientRequest(req, { allowUrlToken: false });
         if (clientAuth) {
           res.setHeader('Cache-Control', 'no-store');
-          return res.json(issueUrlAuthTokenForSession(clientSessionToken(clientAuth), scope));
+          return res.json(issueUrlAuthTokenForSession(clientSessionToken(clientAuth)));
         }
         if (requireClientAuth) {
           return problem(res, 401, 'UNAUTHORIZED', 'Client authentication required', { details: { locked: true, clientAuthRequired: true } });
         }
         const sessionToken = await ensureSessionToken(req, res);
         res.setHeader('Cache-Control', 'no-store');
-        return res.json(issueUrlAuthTokenForSession(sessionToken, scope));
+        return res.json(issueUrlAuthTokenForSession(sessionToken));
       },
       handlePasskeyStatus: (_req: Request, res: Response) => {
         res.json({ enabled: false, hasPasskeys: false, passkeyCount: 0, rpID: null });
@@ -914,17 +878,13 @@ export const createUiAuth = ({
   };
 
   const handleUrlAuthToken = async (req: Request, res: Response) => {
-    const scope = readRequestedUrlAuthScope(req);
-    if (scope === undefined) {
-      return problem(res, 400, 'INVALID_REQUEST', 'Unknown URL token scope');
-    }
     const sessionToken = await resolveAuthenticatedSessionToken(req, { allowUrlToken: false });
     if (!sessionToken) {
       clearSessionCookie(req, res);
       return respondUnauthorized(req, res);
     }
     res.setHeader('Cache-Control', 'no-store');
-    return res.json(issueUrlAuthTokenForSession(sessionToken, scope));
+    return res.json(issueUrlAuthTokenForSession(sessionToken));
   };
 
   const admitLoginAttempt = async (req: Request, res: Response) => {

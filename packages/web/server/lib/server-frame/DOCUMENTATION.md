@@ -10,7 +10,7 @@ This module owns the frame around feature runtimes: CLI options and entry (`cli-
 - Learned server addresses carry the stable signing-key identity so clients can verify an address before sending it a bearer token. Reachable non-loopback browser origins supplement interface discovery because a reverse-proxy domain may be the only usable direct address.
 - UI sessions and the desktop shell's local client can manage all devices; other client tokens are limited to their own record. Push registrations are removed before revoked device rows, while their ownership can still be identified; cleanup failure preserves rows for retry. A revocation already persisted remains successful if its later push cleanup fails.
 - The repository credential helper authenticates with its own per-start secret and same-machine restriction. It cannot obtain a UI session, so the common session guard exempts its exact route and leaves authority checking to the helper route. Sandboxed preview and extension reads similarly rely on path grants, and OAuth callbacks rely on issued state.
-- Shutdown closes guest admission and stops event subscribers and wait checks in the same tick. Otherwise a healthy service can receive a shutdown refusal through a still-active subscriber and be classified as broken or backed off.
+- Shutdown stops event subscribers and wait checks in the same tick. Otherwise a healthy service can receive a shutdown refusal through a still-active subscriber and be classified as broken or backed off.
 - An HTML document in the dist root, requested by any spelling `express.static` would resolve to it (percent-encoded characters or separators, repeated or `.` segments) or through the SPA fallback, gets a validator derived from its bytes, so the static routes never answer 304 to a copy of a different document. The route decodes and normalizes the path and takes it only when the result is a file directly in the dist root, so the lookup never leaves it. Hashed files under `assets/` stay `immutable`.
 
 ## Decisions
@@ -107,7 +107,7 @@ mapping layer.
   - `GET/POST /auth/session`, `POST /auth/url-token`, `GET /auth/passkey/status`, `POST /auth/passkey/{authenticate,register}/{options,verify}`, `GET/PATCH/DELETE /api/passkeys/:id`, `POST /api/auth/reset`, `GET /connect`
   - `GET/POST/DELETE /api/client-auth/clients`, `POST/GET/DELETE /api/client-auth/pairing/sessions`, `POST /api/client-auth/pairing/redeem`, `GET /api/client-auth/connection/candidates`, `GET /api/client-auth/pairing/transports`
   - `POST /api/system/probe-url` (loopback HTTP(S) only), `GET /api/host/legacy-data`
-  - `app.use('/api', ...)` auth/tunnel guard (`api-auth-gate.ts` exempts `/api/git/repository-credential`, guest/MCP OAuth callbacks, `/fs/preview/...`, `/guest-files/...`, and self-authenticated `POST /api/notifications/emit` and `GET|HEAD /api/system/free-port`).
+  - `app.use('/api', ...)` auth/tunnel guard (`api-auth-gate.ts` exempts `/api/git/repository-credential`, MCP OAuth callbacks, `/fs/preview/...`, and self-authenticated `POST /api/notifications/emit` and `GET|HEAD /api/system/free-port`).
 - **Settings utility (`registerSettingsUtilityRoutes`):**
   - `GET /api/config/themes`, `POST /api/config/themes`, `DELETE /api/config/themes/:id`, and `registerThemeCatalogRoutes(app)`.
 - **Free port (`free-port-route.ts`):**
@@ -118,7 +118,7 @@ mapping layer.
 ## Startup and shutdown
 
 - `startup-pipeline-runtime.ts` binds the listener and publishes `activePort` (`tunnelRuntimeContext.setActivePort`) before calling `onListenerReady` and `startAgentService()`.
-- `shutdown-runtime.ts` shares one `shutdownPromise` across signals, `POST /api/system/shutdown`, and embedded `stop()`. Guest admission closes synchronously first, followed by best-effort cleanup: `stopExecCommands` (active `/api/fs/exec` process groups), relay reconciliation timer, guest surface runtime, realtime proxy, relay service, dictation runtime, [chat-directory cleanup](../chat-directories/DOCUMENTATION.md), session services/runtimes, global event hub, all guest services, terminal runtime, and message-stream WS runtime. It then closes the HTTP server and tracked sockets (`trackServerConnections`), closes `hostAgentRuntime` and `hostSessionState`, disposes `uiAuthController`, and stops any active tunnel.
+- `shutdown-runtime.ts` shares one `shutdownPromise` across signals, `POST /api/system/shutdown`, and embedded `stop()`. Shutdown is best-effort cleanup: `stopExecCommands` (active `/api/fs/exec` process groups), relay reconciliation timer, realtime proxy, relay service, dictation runtime, [chat-directory cleanup](../chat-directories/DOCUMENTATION.md), session services/runtimes, global event hub, terminal runtime, and message-stream WS runtime. It then closes the HTTP server and tracked sockets (`trackServerConnections`), closes `hostAgentRuntime` and `hostSessionState`, disposes `uiAuthController`, and stops any active tunnel.
 
 ## Non-problem endpoint exclusions
 

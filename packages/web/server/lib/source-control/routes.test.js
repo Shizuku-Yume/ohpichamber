@@ -5,68 +5,23 @@ import { once } from 'node:events';
 import { createBindingService } from './binding-service.js';
 import { configureWebAuxiliaryBinding, configureWebTransportBinding, createWebSourceControlAPI } from '../../../src/api/source-control';
 import { createHttpsCredentialReference } from '../git/credential-resolver.js';
-import { buildExtensionDescriptor } from './extension-descriptor.js';
-import { createProviderDescriptors } from './provider-descriptors.js';
 import { createSourceControlProviders } from './provider-registry.js';
-import { githubDescriptor } from '../github/descriptor.js';
 
-// A second provider the instance listing can merge and fail independently of
-// GitHub: an extension-shaped host whose inventory the test owns outright.
-const forgeContribution = {
-  wire: 1,
-  label: 'Forge',
-  terminology: { changeRequest: 'pullRequest', ci: 'checks' },
-  referencePrefix: { changeRequest: '#', issue: '#' },
-  repositoryPath: 'owner/name',
-  instances: {
-    defaultInstances: [],
-    custom: true,
-    allowLoopbackHttp: true,
-    allowPort: true,
-    placeholder: 'https://forge.example.com',
+// Instance-listing tests own the github provider inventory outright: the
+// loader answers the configured instances or fails, so the listing merge and
+// its failure isolation can be observed through the one remaining provider.
+const githubProviders = ({ instances = [], failing = false } = {}) => createSourceControlProviders({
+  loaders: {
+    github: async () => ({ createProvider: () => ({
+      classifyFailure: () => 'provider-error',
+      auth: {
+        listInstances: failing ? async () => { throw new Error('store unreadable'); } : async () => instances,
+        listConnectedAccounts: async () => [],
+      },
+      resources: {},
+    }) }),
   },
-  capabilities: {
-    projects: true, issues: true, changeRequests: true, draftChangeRequests: false,
-    merge: { methods: ['merge'] }, ci: false, comments: true, commentEdit: false, reviews: false,
-    state: true, labels: false, reviewers: false, changeRequestPatch: false, liveSummaries: true,
-  },
-  token: { header: 'authorization', scheme: 'token', scopes: ['repo'] },
-  transport: { httpsUsername: { kind: 'login' }, appendDotGitToHttpsClone: false },
-  limits: { commentMaxLength: 65_536, reviewerId: 'numeric', labelsMax: 20, reviewersMax: 10 },
-  trackedItems: { batchLimit: 25 },
-  presentation: {
-    abbreviation: 'PR',
-    promptNoun: 'pull request',
-    sharedNumberSpace: true,
-    iconPath: 'M2 6h15v5.5z',
-    urls: { changeRequest: ['/{owner}/{repo}/pulls/{number}'], issue: ['/{owner}/{repo}/issues/{number}'] },
-    features: { authorCanReview: true, issueCloseReason: false },
-    changeRequestTemplates: [],
-  },
-};
-const forgeProviders = ({ instances = [], failing = false } = {}) => {
-  const descriptor = buildExtensionDescriptor({ guestId: 'forge', contribution: forgeContribution, guest: { name: 'Forge', version: '1.0.0' } });
-  const descriptors = createProviderDescriptors([githubDescriptor]);
-  descriptors.attachExtension(descriptor);
-  return createSourceControlProviders({
-    descriptors,
-    loaders: {
-      github: async () => ({ createProvider: () => ({
-        classifyFailure: () => 'provider-error',
-        auth: { listInstances: async () => [], listConnectedAccounts: async () => [] },
-        resources: {},
-      }) }),
-      [descriptor.id]: async () => ({ createProvider: () => ({
-        classifyFailure: () => 'provider-error',
-        auth: {
-          listInstances: failing ? async () => { throw new Error('store unreadable'); } : async () => instances,
-          listConnectedAccounts: async () => [],
-        },
-        resources: {},
-      }) }),
-    },
-  });
-};
+});
 
 it('configures managed HTTPS through the web Git adapter, HTTP route and binding service without leaking secrets', async () => {
   const endpoint = { rawUrl: 'https://github.com/team/repo.git', displayUrl: 'https://github.com/team/repo.git', fingerprint: 'fingerprint' };
@@ -269,7 +224,7 @@ describe('source-control provider registry', () => {
       use: vi.fn(),
     };
     registerSourceControlRoutes(app, {
-      providers: forgeProviders({ instances: ['https://forge.example.com', 'https://forge.example.com'] }),
+      providers: githubProviders({ instances: ['ghe.example.com', 'ghe.example.com'] }),
     });
     const json = vi.fn();
 
@@ -277,7 +232,7 @@ describe('source-control provider registry', () => {
 
     expect(json).toHaveBeenCalledWith({ instances: [
       { provider: 'github', instance: 'github.com' },
-      { provider: 'ext-forge', instance: 'https://forge.example.com' },
+      { provider: 'github', instance: 'ghe.example.com' },
     ] });
     } finally {
       if (previousConfigDir === undefined) delete process.env.GH_CONFIG_DIR;
@@ -285,7 +240,7 @@ describe('source-control provider registry', () => {
     }
   });
 
-  it('lists the other providers\' instances when one provider cannot list its own', async () => {
+  it('answers no instances and names the provider when its inventory cannot be read', async () => {
     const previousConfigDir = process.env.GH_CONFIG_DIR;
     process.env.GH_CONFIG_DIR = '/oc-no-gh-cli-config';
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -297,14 +252,14 @@ describe('source-control provider registry', () => {
         }),
         post: vi.fn(), put: vi.fn(), delete: vi.fn(), use: vi.fn(),
       };
-      registerSourceControlRoutes(app, { providers: forgeProviders({ failing: true }) });
+      registerSourceControlRoutes(app, { providers: githubProviders({ failing: true }) });
       const json = vi.fn();
 
       await handlers.get('/api/source-control/instances')({}, { json });
 
       expect(json).toHaveBeenCalledWith({
-        instances: [{ provider: 'github', instance: 'github.com' }],
-        unavailableProviders: ['ext-forge'],
+        instances: [],
+        unavailableProviders: ['github'],
       });
     } finally {
       warn.mockRestore();
@@ -326,65 +281,6 @@ describe('source-control provider registry', () => {
     });
     expect(app.put).not.toHaveBeenCalledWith('/api/source-control/binding', expect.anything());
     expect(app.delete).not.toHaveBeenCalledWith('/api/source-control/binding', expect.anything());
-  });
-
-  it('reconciles bindings before an exact provider account is removed', async () => {
-    const handlers = new Map();
-    const account = { id: 'https://forge.example.com#9', token: 'secret', user: { id: 9, login: 'user' }, source: 'pat', status: 'valid' };
-    const accountUnavailable = vi.fn(async () => []);
-    const app = {
-      get: vi.fn(),
-      post: vi.fn(),
-      put: vi.fn(),
-      delete: vi.fn((route, handler) => {
-        if (Object.prototype.toString.call(route) === '[object String]') handlers.set(route, handler);
-      }),
-      use: vi.fn(),
-    };
-    // The provider's own removal emits `removed` before it deletes the
-    // credential; the route's listener reconciles bindings inside that event.
-    const removeAccount = vi.fn(async () => true);
-    const descriptor = buildExtensionDescriptor({ guestId: 'forge', contribution: forgeContribution, guest: { name: 'Forge', version: '1.0.0' } });
-    const descriptors = createProviderDescriptors([githubDescriptor]);
-    descriptors.attachExtension(descriptor);
-    let events;
-    const providers = createSourceControlProviders({
-      descriptors,
-      loaders: {
-        github: async () => ({ createProvider: () => ({
-          classifyFailure: () => 'provider-error',
-          auth: { listInstances: async () => [], listConnectedAccounts: async () => [] },
-          resources: {},
-        }) }),
-        [descriptor.id]: async () => ({ createProvider: ({ events: emitted }) => {
-          events = emitted;
-          return {
-            classifyFailure: () => 'provider-error',
-            auth: {
-              listInstances: async () => [],
-              listConnectedAccounts: async () => [],
-              remove: async ({ instance, accountId }) => {
-                await emitted.removed({ provider: descriptor.id, instance, accountId });
-                return { removed: await removeAccount(instance, accountId) };
-              },
-            },
-            resources: {},
-          };
-        } }),
-      },
-    });
-    registerSourceControlRoutes(app, {
-      providers,
-      bindingService: { accountUnavailable },
-    });
-    const json = vi.fn();
-
-    await handlers.get(`/api/source-control/${descriptor.id}/auth`)({ query: { instance: 'https://forge.example.com', accountId: account.id } }, { json });
-
-    expect(accountUnavailable).toHaveBeenCalledWith({ provider: descriptor.id, instance: 'https://forge.example.com', accountId: account.id });
-    expect(removeAccount).toHaveBeenCalledWith('https://forge.example.com', account.id);
-    expect(accountUnavailable.mock.invocationCallOrder[0]).toBeLessThan(removeAccount.mock.invocationCallOrder[0]);
-    expect(events).toBeDefined();
   });
 
   it('returns binding authority plus provider-neutral source resolution', async () => {

@@ -28,7 +28,7 @@ export function findServerJavaScript(root = webRoot) {
   return ['server', 'bin'].flatMap((folder) => fs.readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll(path.sep, '/')))
-    .filter((file) => file.endsWith('.js') && !file.startsWith('server/built-in-extensions/')
+    .filter((file) => file.endsWith('.js')
       && !NOT_IMPLEMENTATION.test(file) && !JAVASCRIPT_ENTRIES.includes(file));
 }
 

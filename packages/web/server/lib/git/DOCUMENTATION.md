@@ -127,16 +127,16 @@ Test-support files (`*.test.js`, `*.fixture.ts`, `*.test-support.ts`) are delibe
 - SSH key verification ignores stdin `EPIPE` (`ssh-keygen` may close stdin early; exit code and verified output are authoritative). Async directory iteration closes its handle before cleanup, ignoring only `ERR_DIR_CLOSED`; import cleanup failures replace pending results or errors.
 - `repository-credential-helper-runtime.ts` parses the endpoint with `new URL` while passing the original JSON field to `http.request` (a single-element array passes `new URL` and fails `http.request` with `ERR_INVALID_ARG_TYPE`).
 - `worktreeBootstrapFailureMessage` performs a prototype-inclusive lookup on unchecked codes; `scrubBootstrapState` uses own-key checks.
-- Change-request read context comes from source-control authority (working directory and binding revision); service-login fetches read config revision from a separate binding read, and worktree hydration retains explicit `null` authority when absent.
+- Change-request read context comes from source-control authority (working directory and binding revision); GitHub Enterprise primary-remote fetches read config revision from a separate binding read, and worktree hydration retains explicit `null` authority when absent.
 
 ### Identity and provenance
 
 - Identity records store provider account references; provider auth stores own credentials. Disconnected accounts cannot resolve through cached secrets.
 - `contributor-provenance-storage.ts` imports `../shared/object-guards.js` directly rather than untyped JS guard entries.
-- Input guards once spread across `git/input-guards.ts`, `source-control/input-guards.ts`, and `guests/input-guards.ts` are folded into `../shared/object-guards.ts` and re-exported through the established `../shared/guards.js` barrel; the three per-module files no longer exist.
+- Input guards once spread across `git/input-guards.ts` and `source-control/input-guards.ts` are folded into `../shared/object-guards.ts` and re-exported through the established `../shared/guards.js` barrel; the per-module files no longer exist.
 - Provenance `sourceSha` validation uses a regex on an `unknown` stored field; checkout-trust routes narrow `sourceSha` to a string before inspection and `headSha` assignment (non-strings yield `409 STALE_CONFIG`).
 - Sparse listing inputs preserve `undefined` slots through provenance resolvers (`path.join` fails naturally before the filesystem catch).
-- `StoredGitIdentityProfile` validates only `id`, `userName`, and `userEmail`, typing other fields (including legacy `sshKey`) as `unknown`. `toPublicGitIdentityProfile` drops unreadable fields; `prepareGuestGitNetwork` in `../guests/clone.ts` treats non-string `sshKey` as absent and falls back to host SSH configuration. Stored identity state preserves retained migration fields on write.
+- `StoredGitIdentityProfile` validates only `id`, `userName`, and `userEmail`, typing other fields (including legacy `sshKey`) as `unknown`. `toPublicGitIdentityProfile` drops unreadable fields. Stored identity state preserves retained migration fields on write.
 - Provisioning tolerates partial provider account/user metadata (`noReplyEmail` handles absent user IDs), skips unknown providers or accounts without a usable signature so one incomplete account leaves others intact, and `chmod`s permissive legacy identity files to private on read.
 - Provenance listing tolerates entries whose Git directory cannot resolve; action-time identity reads remain strict. Relative `gitdir:` targets preserve `..` until filesystem resolution to match Git symlink traversal.
 
@@ -204,7 +204,7 @@ Every Git process runs under a deadline so a hung child cannot hold the mutation
 
 ## Public API
 
-Extension source-control user IDs are non-empty strings up to 256 characters. Git identity profiles preserve exact account references; HTTPS credential references encode/decode instance-prefixed provider user IDs untrimmed. Identity metadata grants no CLI credential or managed transport to service-login accounts.
+Git identity profiles preserve exact account references; HTTPS credential references encode/decode instance-prefixed provider user IDs untrimmed.
 
 ### Repository Operations
 - `isGitRepository(directory, { strict, failOnGitError })`: Checks whether `directory` is a supported Git repository. With `failOnGitError: true`, only "not a git repository", missing directory, or unsupported root (`home` or filesystem root via `unsupportedRepositoryRootReason` in `repository-root.ts`) returns `false`; unstartable Git, refused `safe.directory`, or the 30 s timeout throws `GIT_REPOSITORY_UNREADABLE`. `strict: true` implies `failOnGitError: true` and also throws for missing/inaccessible directories (used by scheduled tasks). `GET /api/git/check`, `GET /api/git/status` (500 problem, `details.reason: 'GIT_REPOSITORY_UNREADABLE'`), and `POST /api/git/projects` (per-directory `{ directory, error, code }` entries, a data payload rather than a problem) use `failOnGitError: true`.

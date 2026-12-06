@@ -1,5 +1,5 @@
 import express from 'express';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cancelWalkthroughGeneration as clientCancelWalkthroughGeneration,
   fetchWalkthrough as clientFetchWalkthrough,
@@ -7,19 +7,25 @@ import {
   generateWalkthrough as clientGenerateWalkthrough,
 } from '../../../../ui/src/lib/walkthrough/api.ts';
 import { configureRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolver } from '../../../../ui/src/lib/runtime-url.ts';
-import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { createProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { githubDescriptor } from '../github/descriptor.js';
 import { registerWalkthroughRoutes } from './routes.js';
 
-// A path-style extension provider: nested namespaces, top-level projects, and
-// revisions are what the walkthrough routes read from its descriptor.
+// A path-style fixture provider: nested namespaces, top-level projects, and
+// revisions are what the walkthrough routes read from its descriptor. The
+// production registry is GitHub-only now, so the tests register the routes
+// with one that carries the fixture beside github, built through the same
+// validation production descriptors pass.
 const forge = {
-  id: 'ext-forge',
-  terminology: { changeRequest: 'mergeRequest' },
-  referencePrefix: { changeRequest: '!' },
+  ...githubDescriptor,
+  id: 'forge',
+  label: 'Forge',
+  terminology: { ...githubDescriptor.terminology, changeRequest: 'mergeRequest' },
+  referencePrefix: { ...githubDescriptor.referencePrefix, changeRequest: '!' },
   repositoryPath: 'path',
-  capabilities: { changeRequestPatch: true, revisions: true },
-  authMethods: {},
+  capabilities: { ...githubDescriptor.capabilities, changeRequestPatch: true, revisions: true },
 };
+const descriptors = createProviderDescriptors([githubDescriptor, forge]);
 
 // These run over real HTTP on purpose. The bug this file exists for was
 // invisible to unit tests: the service and the store were both correct, and the
@@ -35,9 +41,6 @@ const PR_CONTEXT = {
   bindingRevision: 4,
   primaryRemote: 'upstream',
 };
-
-beforeAll(() => sourceControlProviderDescriptors.attachExtension(forge));
-afterAll(() => sourceControlProviderDescriptors.detachExtension(forge.id));
 
 describe('walkthrough routes', () => {
   let server;
@@ -132,7 +135,7 @@ describe('walkthrough routes', () => {
     getWalkthroughService = vi.fn(async () => service);
     validateReadContext = vi.fn(async (context) => ({ ...context, instance: 'github.com' }));
     resolveWorkspaceDirectory = vi.fn(async () => ({ workspaceId: 'workspace-1' }));
-    registerWalkthroughRoutes(app, { getWalkthroughService, validateReadContext, resolveWorkspaceDirectory, resolveRepositoryWorkspace: resolveWorkspaceDirectory });
+    registerWalkthroughRoutes(app, { getWalkthroughService, validateReadContext, resolveWorkspaceDirectory, resolveRepositoryWorkspace: resolveWorkspaceDirectory, descriptors });
     server = app.listen(0);
     await new Promise((resolve) => server.once('listening', resolve));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -214,7 +217,7 @@ describe('walkthrough routes', () => {
     const source = { kind: 'pr', number: 42, sourceRepo: { owner: '', repo: 'demo' } };
     expect((await prDiff(source)).status).toBe(400);
     expect(lastArgs).toBeUndefined();
-    const response = await prDiff(source, { ...PR_CONTEXT, provider: 'ext-forge', instance: 'https://forge.example.com' });
+    const response = await prDiff(source, { ...PR_CONTEXT, provider: 'forge', instance: 'https://forge.example.com' });
     expect(response.status).toBe(200);
     expect(lastArgs.options.sourceRepo).toEqual({ owner: '', repo: 'demo' });
   });
@@ -480,11 +483,11 @@ describe('walkthrough routes', () => {
   });
 
   it('serves a merge request of a merge-request-worded provider through the same validated context', async () => {
-    const forgeContext = { ...PR_CONTEXT, provider: 'ext-forge', instance: 'https://forge.example.com', accountId: 'occred:v1:ext-forge:abc:r1' };
+    const forgeContext = { ...PR_CONTEXT, provider: 'forge', instance: 'https://forge.example.com', accountId: 'occred:v1:forge:abc:r1' };
     validateReadContext.mockResolvedValue({ ...forgeContext, directory: '/repo' });
     const response = await prDiff({ kind: 'pr', number: 3 }, forgeContext);
     expect(response.status).toBe(200);
-    expect(lastArgs.readContext).toMatchObject({ provider: 'ext-forge', accountId: forgeContext.accountId });
+    expect(lastArgs.readContext).toMatchObject({ provider: 'forge', accountId: forgeContext.accountId });
   });
 
   // The read used to reach `git rev-parse` in the real service, whose plain

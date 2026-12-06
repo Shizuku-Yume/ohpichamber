@@ -99,8 +99,6 @@ export default defineConfig({
   ],
   resolve: {
     alias: [
-      { find: 'ohpichamber-sdk/schemas', replacement: path.resolve(__dirname, '../sdk/src/schemas.ts') },
-      { find: 'ohpichamber-sdk', replacement: path.resolve(__dirname, '../sdk/src/index.ts') },
       { find: '@ohpichamber/ui', replacement: path.resolve(__dirname, '../ui/src') },
       { find: '@web', replacement: path.resolve(__dirname, './src') },
       { find: '@', replacement: path.resolve(__dirname, '../ui/src') },

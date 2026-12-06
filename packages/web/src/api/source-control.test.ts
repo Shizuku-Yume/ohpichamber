@@ -110,14 +110,13 @@ afterEach(() => {
 });
 
 describe('createWebSourceControlAPI', () => {
-  it('keeps extension user IDs as strings in auth and accepts their exact mutation actor', async () => {
+  it('keeps non-numeric user IDs as strings in auth and accepts a positive-integer user ID', async () => {
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });
-    const extension = { provider: 'ext-forge', instance: 'https://forge.example' };
-    runtimeFetchMock.mockResolvedValueOnce(Response.json({ connected: true, user: { id: ' ', login: 'mona' }, accounts: [] }));
-    expect(await api.authStatus(extension)).toMatchObject({ user: { id: ' ', username: 'mona' } });
-    const receipt = { ...mutationReceipt(), actor: { ...extension, providerAccountId: `${extension.instance}#member:mona` } };
-    runtimeFetchMock.mockResolvedValueOnce(Response.json(receipt));
-    expect(await api.issueComment({ ...mutationContext, ...extension, body: 'Synthetic comment' })).toEqual(receipt);
+    const ghe = { provider: 'github', instance: 'github.example.com' };
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ connected: true, user: { id: 'member:mona', login: 'mona' }, accounts: [] }));
+    expect(await api.authStatus(ghe)).toMatchObject({ user: { id: 'member:mona', username: 'mona' } });
+    runtimeFetchMock.mockResolvedValueOnce(Response.json({ connected: true, user: { id: 42, login: 'mona' }, accounts: [] }));
+    expect(await api.authStatus(ghe)).toMatchObject({ user: { id: '42', username: 'mona' } });
   });
   it('posts across-search contexts and parses items with their directory and folder outcomes', async () => {
     const api = createWebSourceControlAPI({ fetch: runtimeFetchMock });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseSource } from './sources.js';
-import { supportsChangeRequestPatch, supportsChangeRequestRevisions } from './pull-request.js';
+import { supportsChangeRequestPatch, supportsChangeRequestRevisions, type ProviderDescriptorRegistry } from './pull-request.js';
 import { allowsTopLevelProjects } from '../source-control/project-path.js';
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
 import type { Application, QueryValue, Response } from '../shared/http-contracts.js';
@@ -89,6 +89,7 @@ export interface WalkthroughRouteDependencies {
   }) => Promise<ProviderReadContext>;
   resolveWorkspaceDirectory: (directory: string) => Promise<{ workspaceId?: string } | null | undefined>;
   resolveRepositoryWorkspace: (directory: string) => Promise<{ workspaceId?: string } | null | undefined>;
+  descriptors?: ProviderDescriptorRegistry | undefined;
 }
 
 const isWalkthroughBody = (value: unknown): value is WalkthroughBody =>
@@ -112,7 +113,7 @@ const clientIsGone = (res: Response) => res.writableEnded || res.destroyed;
 
 export function registerWalkthroughRoutes(
   app: Application,
-  { getWalkthroughService, validateReadContext, resolveWorkspaceDirectory, resolveRepositoryWorkspace }: WalkthroughRouteDependencies,
+  { getWalkthroughService, validateReadContext, resolveWorkspaceDirectory, resolveRepositoryWorkspace, descriptors = sourceControlProviderDescriptors }: WalkthroughRouteDependencies,
 ) {
   const respondWithError = (res: Response, cause: unknown, fallback: string) => {
     const error = isRouteFailure(cause) ? cause : undefined;
@@ -172,16 +173,16 @@ export function registerWalkthroughRoutes(
       bindingRevision: Number(input?.bindingRevision),
       primaryRemote: input?.primaryRemote,
     });
-    if (!supportsChangeRequestPatch(readContext.provider)) {
+    if (!supportsChangeRequestPatch(readContext.provider, descriptors)) {
       throw Object.assign(new Error('This source control provider does not offer change request walkthroughs'), {
         statusCode: 422,
         code: 'UNSUPPORTED_WALKTHROUGH_PROVIDER',
       });
     }
-    if ((isRepositoryInput(source.sourceRepo) ? source.sourceRepo.owner : undefined) === '' && !allowsTopLevelProjects(sourceControlProviderDescriptors.get(readContext.provider))) {
+    if ((isRepositoryInput(source.sourceRepo) ? source.sourceRepo.owner : undefined) === '' && !allowsTopLevelProjects(descriptors.get(readContext.provider))) {
       throw Object.assign(new Error('pr sources require a valid repository'), { statusCode: 400 });
     }
-    if (source.revision !== undefined && !supportsChangeRequestRevisions(readContext.provider)) {
+    if (source.revision !== undefined && !supportsChangeRequestRevisions(readContext.provider, descriptors)) {
       throw Object.assign(new Error('This source control provider does not keep change request revisions'), {
         statusCode: 400,
         code: 'INVALID_SOURCE_CONTROL_READ_CONTEXT',

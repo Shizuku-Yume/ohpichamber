@@ -320,9 +320,6 @@ const prepareSide = async (side, source, options, log) => {
     }
     // An older commit predates the diagnostic config; it is a build tool, not app code.
     if (!existsSync(join(web, "vite.diag.config.ts"))) copyFileSync(join(REPO_ROOT, "packages/web/vite.diag.config.ts"), join(web, "vite.diag.config.ts"))
-    if (existsSync(join(worktree, "scripts/build-builtin-extensions.mjs"))) {
-      await runOrThrow(`${side}: builtin extensions`, "bun", ["../../scripts/build-builtin-extensions.mjs"], { cwd: web, env, log: join(logs, `${side}-build-diag.log`) })
-    }
     await runOrThrow(`${side}: diagnostic build`, "bun", ["x", "vite", "build", "--config", "vite.diag.config.ts"], { cwd: web, env, log: join(logs, `${side}-build-diag.log`) })
   })
   const updated = readJson(stampFile)

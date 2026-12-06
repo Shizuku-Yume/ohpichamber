@@ -1,14 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import { createGitIdentityProvisioning } from './identity-provisioning.js';
 import { githubDescriptor } from '../github/descriptor.js';
-import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { createProviderDescriptors } from '../source-control/provider-descriptors.js';
 
-// The second fixture provider is an origin-form extension with no no-reply
-// convention, so several instances of it can sit beside github.com.
-const forge = { provider: 'ext-forge', instance: 'https://forge.example.com', accountId: 'occred:v1:ext-forge:one:r1' };
+// The second fixture provider is an origin-form provider with no no-reply
+// convention, so several instances of it can sit beside github.com. The
+// built-in registry is GitHub-only, so the harness injects a registry that
+// carries both descriptors.
 const forgeDescriptor = {
   ...githubDescriptor,
-  id: 'ext-forge',
+  id: 'forge',
   label: 'Forge',
   iconId: 'forge',
   instance: {
@@ -19,10 +20,11 @@ const forgeDescriptor = {
   },
   identity: { noReplyEmail: null },
 };
-sourceControlProviderDescriptors.attachExtension(forgeDescriptor);
+const providers = createProviderDescriptors([githubDescriptor, forgeDescriptor]);
+const forge = { provider: 'forge', instance: 'https://forge.example.com', accountId: 'occred:v1:forge:one:r1' };
 
 const github = { provider: 'github', instance: 'github.com', accountId: 'occred:v1:github:one:r1' };
-const sourcehut = { provider: 'sourcehut', instance: 'https://git.example.com', accountId: 'occred:v1:sourcehut:one:r1' };
+const unknown = { provider: 'notaprovider', instance: 'https://git.example.com', accountId: 'occred:v1:notaprovider:one:r1' };
 
 const harness = (profiles = []) => {
   const state = [...profiles];
@@ -30,7 +32,7 @@ const harness = (profiles = []) => {
   return {
     profiles: state,
     provisioning: createGitIdentityProvisioning({
-      describeProvider: (provider) => sourceControlProviderDescriptors.get(provider),
+      describeProvider: (provider) => providers.get(provider),
       store: {
         getProfiles: () => state.map((profile) => ({ ...profile })),
         createProfile: (profile) => { state.push({ ...profile }); return { ...profile }; },
@@ -71,7 +73,7 @@ describe('ensureAccountIdentity', () => {
     // The Forge publishes no no-reply convention, so an account with no address
     // leaves the identity to the person rather than inventing one.
     expect(provisioning.ensureAccountIdentity({ account: forge, user: { id: 42, login: 'ada' } })).toBeNull();
-    expect(provisioning.ensureAccountIdentity({ account: sourcehut, user: { id: 1, login: 'a', email: 'a@b.c' } })).toBeNull();
+    expect(provisioning.ensureAccountIdentity({ account: unknown, user: { id: 1, login: 'a', email: 'a@b.c' } })).toBeNull();
     expect(profiles).toHaveLength(0);
   });
 
@@ -92,7 +94,7 @@ describe('ensureAccountIdentity', () => {
 
     // Disconnecting leaves the identity behind; connecting again mints a new
     // credential id, and the person expects their identity, not a second one.
-    const renewed = { ...forge, accountId: 'occred:v1:ext-forge:two:r1' };
+    const renewed = { ...forge, accountId: 'occred:v1:forge:two:r1' };
     const again = provisioning.ensureAccountIdentity({ account: renewed, user });
     expect(again.id).toBe(first.id);
     expect(again.account).toEqual(renewed);
@@ -111,13 +113,13 @@ describe('ensureAccountIdentity', () => {
     const { provisioning, profiles } = harness();
     const user = { id: 7, login: 'ada', name: 'Ada', email: 'ada@example.com' };
     const onInstance = (instance, accountId) =>
-      provisioning.ensureAccountIdentity({ account: { provider: 'ext-forge', instance, accountId }, user }).name;
+      provisioning.ensureAccountIdentity({ account: { provider: 'forge', instance, accountId }, user }).name;
 
-    expect(onInstance('https://forge.example.com', 'occred:v1:ext-forge:one:r1')).toBe('ada');
-    expect(onInstance('https://git.example.test', 'occred:v1:ext-forge:two:r1')).toBe('ada (Forge)');
+    expect(onInstance('https://forge.example.com', 'occred:v1:forge:one:r1')).toBe('ada');
+    expect(onInstance('https://git.example.test', 'occred:v1:forge:two:r1')).toBe('ada (Forge)');
     // A third Forge cannot use the provider name either, so the host that
     // tells them apart is what names it.
-    expect(onInstance('https://git.other.test', 'occred:v1:ext-forge:three:r1')).toBe('ada (git.other.test)');
+    expect(onInstance('https://git.other.test', 'occred:v1:forge:three:r1')).toBe('ada (git.other.test)');
     expect(profiles).toHaveLength(3);
   });
 });
@@ -127,7 +129,7 @@ describe('repointAccountIdentities', () => {
     const { provisioning, profiles } = harness();
     const user = { id: 42, login: 'ada', name: 'Ada L.', email: 'ada@example.com' };
     provisioning.ensureAccountIdentity({ account: forge, user });
-    const renewed = { ...forge, accountId: 'occred:v1:ext-forge:two:r1' };
+    const renewed = { ...forge, accountId: 'occred:v1:forge:two:r1' };
 
     const updated = provisioning.repointAccountIdentities({ from: forge, to: renewed });
     expect(updated).toHaveLength(1);

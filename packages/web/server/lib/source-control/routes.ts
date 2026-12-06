@@ -236,7 +236,7 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
     }
   };
   app.get('/api/source-control/providers', (_req, res) => {
-    res.json({ providers: providers.list().map((descriptor, order) => publicProviderDescriptor(descriptor, order, descriptor.extension)) });
+    res.json({ providers: providers.list().map((descriptor, order) => publicProviderDescriptor(descriptor, order)) });
   });
   app.get('/api/source-control/instances', async (_req, res) => {
     const instances = [];
@@ -388,7 +388,6 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
       return sendBindingError(res, error);
     }
   });
-  app.use(shell.extensionDispatcher);
   app.use('/api/source-control', (_req, res) => {
     problem(res, 404, 'NOT_FOUND', 'Source control provider is unavailable', { details: { reason: 'SOURCE_CONTROL_PROVIDER_UNAVAILABLE' } });
   });
@@ -399,18 +398,6 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
   return Object.freeze({
     ...bindingService,
     backfillConnectedIdentities,
-    registerExtensionProvider: ({ descriptor, guest }: Parameters<typeof providers.registerExtension>[0]) => {
-      providers.registerExtension({ descriptor, guest });
-      shell.mountExtension(descriptor);
-      void (async () => {
-        const impl = await providers.implementation(descriptor.id);
-        for (const { account, credential } of (await impl?.auth.listConnectedAccounts()) ?? []) adoptConnectedAccount(account, credential);
-      })().catch((cause: unknown) => console.warn('Failed to repair repository bindings of an extension provider:', redactSensitiveText(errorFields(cause).message)));
-    },
-    unregisterExtensionProvider: (id: ProviderId) => {
-      shell.unmountExtension(id);
-      providers.unregisterExtension(id);
-    },
     readChangeRequestPatch: shell.readChangeRequestPatch,
     readChangeRequestFile: shell.readChangeRequestFile,
     readLiveSummaries: shell.readLiveSummaries,

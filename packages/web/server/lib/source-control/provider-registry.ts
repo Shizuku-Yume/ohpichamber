@@ -3,7 +3,6 @@ import type { createSettingsRuntime } from '../settings/settings-runtime.js';
 import type { AccountEvents, ProviderDescriptor, ProviderId, ProviderImplementation, ProviderMutations } from './provider-contract.js';
 import type { BindingTransportAccount } from './binding-service-contracts.js';
 import type { createSourceControlAuthStore } from './auth-storage.js';
-import type { createExtensionProvider, ExtensionProviderOptions } from './extension-provider.js';
 import type { GitHubProviderOptions } from '../github/provider.js';
 
 export type AccountEventPayloads = {
@@ -15,7 +14,6 @@ type ReadSettings = ReturnType<typeof createSettingsRuntime>['readSettingsFromDi
 type AuthStore = ReturnType<typeof createSourceControlAuthStore>;
 type AccountListener = { [Kind in keyof AccountEventPayloads]?: (payload: AccountEventPayloads[Kind]) => void | Promise<void> };
 
-type ExtensionServices = Pick<ExtensionProviderOptions, 'handles' | 'persistPath' | 'currentGuest' | 'reconcile'>;
 export type RegisteredMutationInput = object;
 type RegisteredProviderTarget = object;
 export interface TransportCredentialRequest {
@@ -31,7 +29,7 @@ export interface RegisteredProvider {
   };
   resources: ProviderImplementation['resources'];
   mutations?: ProviderMutations<RegisteredMutationInput, RegisteredProviderTarget>;
-  classifyFailure(cause: unknown): ReturnType<ReturnType<typeof createExtensionProvider>['classifyFailure']>;
+  classifyFailure(cause: unknown): string;
 }
 
 export interface ProviderServices {
@@ -86,12 +84,6 @@ interface RegistryOptions {
   hostServices?: HostServices;
   descriptors?: typeof sourceControlProviderDescriptors;
   loaders?: ProviderLoaders;
-  extensionServices?: ExtensionServices | null;
-}
-type ExtensionRegistration = Pick<ExtensionProviderOptions, 'descriptor' | 'guest'>;
-interface ExtensionEntry extends ExtensionRegistration {
-  services: ExtensionServices;
-  loading: Promise<ReturnType<typeof createExtensionProvider>> | null;
 }
 
 export function createSourceControlProviders({
@@ -102,27 +94,11 @@ export function createSourceControlProviders({
   hostServices = {},
   descriptors = sourceControlProviderDescriptors,
   loaders = BUILT_IN_LOADERS,
-  extensionServices = null,
 }: RegistryOptions) {
   const events = createAccountEvents();
   const implementations = new Map<ProviderId, Promise<RegisteredProvider>>();
-  const extensions = new Map<ProviderId, ExtensionEntry>();
-
-  const extensionImplementation = (entry: ExtensionEntry) => {
-    entry.loading ??= import('./extension-provider.js').then((module) => module.createExtensionProvider({
-      ...entry.services,
-      descriptor: entry.descriptor,
-      guest: entry.guest,
-      store: authStore.section(entry.descriptor.id),
-      events,
-    }));
-    entry.loading.catch(() => { entry.loading = null; });
-    return entry.loading;
-  };
 
   const implementation = (id: ProviderId): Promise<RegisteredProvider | null> => {
-    const extension = extensions.get(id);
-    if (extension) return extensionImplementation(extension);
     const descriptor = descriptors.get(id);
     const load = descriptor ? loaders[id] : null;
     if (!descriptor || !(load instanceof Function)) return Promise.resolve(null);
@@ -143,29 +119,9 @@ export function createSourceControlProviders({
     return loading;
   };
 
-  const registerExtension = ({ descriptor, guest }: ExtensionRegistration) => {
-    if (!extensionServices) throw new Error('Extension source-control providers are unavailable in this runtime');
-    const previous = extensions.get(descriptor.id);
-    descriptors.attachExtension(descriptor);
-    extensions.set(descriptor.id, { descriptor, guest, services: extensionServices, loading: null });
-    if (previous) extensionServices.handles.revokeGuest(previous.guest.id);
-  };
-
-  const unregisterExtension = (id: ProviderId) => {
-    const entry = extensions.get(id);
-    if (!entry) return false;
-    extensions.delete(id);
-    descriptors.detachExtension(id);
-    entry.services.handles.revokeGuest(entry.guest.id);
-    entry.loading?.then((impl) => impl.dispose(), () => undefined);
-    return true;
-  };
-
   return Object.freeze({
     descriptors,
     events,
-    registerExtension,
-    unregisterExtension,
     has: (id: ProviderId) => descriptors.has(id),
     list: () => descriptors.list(),
     describe: (id: ProviderId) => descriptors.get(id),

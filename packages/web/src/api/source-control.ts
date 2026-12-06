@@ -86,7 +86,7 @@ import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
 import type { RuntimeFetchOptions } from '@ohpichamber/ui/lib/runtime-fetch';
 import { readHostError, type HostRequestError } from '@ohpichamber/ui/lib/hostProblem';
 import { parseBindingResponse, resolveBindingReadiness } from '../../server/lib/source-control/binding-contract.js';
-import { isExtensionProviderId, isProviderUserId } from '../../server/lib/source-control/provider-id.js';
+import { isProviderUserId } from '../../server/lib/source-control/provider-id.js';
 import type { SourceControlProviderDescriptor } from '@ohpichamber/ui/lib/source-control/providers/descriptor';
 import { fetchChangeRequestListStatuses, fetchChangeRequestReviewState, fetchRepositoryReferenceDetail, fetchRepositoryReferences, fetchRepositoryReferencesAcross, parseReviewSummaries } from './repository-references';
 import { isHttpUrl, parseSourceReferenceLinks } from './source-reference-link';
@@ -552,7 +552,7 @@ export const parseMutationReceipt = <TResult>(
     || payload.status !== 'succeeded' || !isBooleanValue(payload.replayed)
     || !actor || !hasExactKeys(actor, ['provider', 'instance', 'providerAccountId'])
     || actor.provider !== identity.provider || actor.instance !== identity.instance
-    || !isNonEmptyString(actor.providerAccountId) || !isProviderUserId(identity.provider, identity.instance, actor.providerAccountId)
+    || !isNonEmptyString(actor.providerAccountId) || !isProviderUserId(identity.instance, actor.providerAccountId)
     || !target || !hasExactKeys(target, [
       'repositoryId', 'bindingRevision', 'primaryRemote', 'project',
       ...(['number', 'head', 'base', 'headSha'] as const).filter((key) => target[key] !== undefined),
@@ -683,9 +683,7 @@ const parseDraftMutationResult = (result: MutationResultDTO): SourceControlDraft
 
 const parseSourceUser = (user: SourceUserDTO, identity: SourceControlIdentity): SourceControlUser => {
   const username = user?.username || user?.login;
-  const validId = isExtensionProviderId(identity.provider)
-    ? typeof user?.id === 'string' && user.id.length > 0 && user.id.length <= 256 || isPositiveSafeInteger(user?.id)
-    : user && isValidId(user.id);
+  const validId = user && isValidId(user.id);
   if (!user || !validId || !isNonEmptyString(username)
     || !hasCompatibleIdentity(user, identity)
     || (user.avatarUrl !== undefined && !isHttpUrl(user.avatarUrl))

@@ -4,8 +4,6 @@ import type { CanonicalEvent, SessionSnapshot } from '@ohpichamber/agent-contrac
 import { parseCanonicalEvent } from '../event-stream/validated-event.js';
 import { redactGitText } from '../git/redaction.js';
 import type { JsonValue, NotificationPayload } from './contracts.js';
-import type { ExtensionNotificationDelivery } from './extension-channels.js';
-import { hasErrorMessage } from './inputs.js';
 import { truncateNotificationText } from './message.js';
 import { pullRequestNotificationTitle } from './pull-request-locales.js';
 import type { PullRequestNotificationEvent } from './pull-request-locales.js';
@@ -83,7 +81,6 @@ export interface NotificationTriggerDependencies {
   now?: () => number;
   getIsWindowFocused?: (() => boolean) | undefined;
   getIsSessionAutoAccepting?: ((sessionId: string, scope: NotificationScope, approvalId: string) => Promise<boolean> | boolean) | undefined;
-  deliverToExtensionChannels?: ((delivery: ExtensionNotificationDelivery) => Promise<void> | void) | null;
 }
 
 interface WebPushPayload {
@@ -189,7 +186,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     prepareNotificationLastMessage, buildTemplateVariables, fetchLastAssistantMessageText,
     resolveNotificationTemplate, shouldApplyResolvedTemplateMessage,
     emitDesktopNotification, broadcastUiNotification, sendPushToAllUiSessions, sendApnsToAllUiSessions,
-    isAnyInteractiveClientVisible, now = Date.now, deliverToExtensionChannels = null,
+    isAnyInteractiveClientVisible, now = Date.now,
   } = deps;
   if (!isCallable(sessionService?.open) || !isCallable(sessionService?.list) || !isCallable(resolveSessionScope)) {
     throw new TypeError('Canonical session reader and Host scope resolver are required');
@@ -367,7 +364,6 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
       }
     }
     await fanoutPush({ title, body, phoneBody, tag, data: { url: deepLink(event.sessionId), sessionId: event.sessionId, sessionName, type: kind } });
-    sendToChannels({ kind, title, body, tag, sessionId: event.sessionId, directory: resolved.cwd, sessionName }, settings);
   };
   const processCanonicalEvent = async (input: CanonicalEvent | JsonValue | undefined, scope: NotificationScope | null | undefined) => {
     if (stopped) return;
@@ -422,34 +418,6 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         .finally(() => { if (pending.get(key) === entry) pending.delete(key); });
     }, 500);
   };
-  const sendToChannels = (
-    { kind, title, body, tag, sessionId, directory, sessionName }: {
-      kind: ExtensionNotificationDelivery['notification']['kind'];
-      title: string;
-      body: string;
-      tag: string;
-      sessionId?: string | undefined;
-      directory?: string | undefined;
-      sessionName?: string | undefined;
-    },
-    settings: NotificationSettings | undefined,
-  ) => {
-    if (!isCallable(deliverToExtensionChannels)) return;
-    const notification: ExtensionNotificationDelivery['notification'] = {
-      kind,
-      title,
-      body,
-      tag,
-      at: Date.now(),
-      sessionId: sessionId || null,
-      sessionName: isString(sessionName) && sessionName.trim() ? sessionName.trim() : null,
-      directory: isString(directory) && directory ? directory : null,
-      url: sessionId ? deepLink(sessionId) : null,
-    };
-    Promise.resolve(deliverToExtensionChannels({ notification, requireHidden: settings?.notificationMode !== 'always' })).catch((error) => {
-      console.warn('[Notification] extension channel delivery failed:', (hasErrorMessage(error) ? error.message : undefined) ?? error);
-    });
-  };
 
   const notifyPullRequest = async ({ item, event }: PullRequestNotificationInput) => {
     const settings = await readSettingsFromDisk();
@@ -465,7 +433,6 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
       broadcastUiNotification(payload, { desktopNotificationDelivered });
     }
     await fanoutPush({ title, body, phoneBody: `${title}: ${body}`, tag, data: { url: '/', type: 'pull-request' } });
-    sendToChannels({ kind: 'pull-request', title, body, tag }, settings);
   };
 
   const clearShareClaim = async (sessionId: string) => {
@@ -534,7 +501,6 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
       title, body, phoneBody: phoneBodyOf(title, body) || title, tag, apnsTag: claim.tag,
       data: { url: deepLink(sessionId), sessionId, sessionName, type: 'share-answer' },
     });
-    sendToChannels({ ...payload, kind: 'share-answer', title, body, tag, sessionName }, settings);
   };
   const notifyShareAnswer = (answer: ShareAnswerNotice) => {
     if (stopped) return;
@@ -603,8 +569,6 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         phoneBody: phoneBodyOf(safeText(title, safeScope), safeText(body, safeScope)) || safeText(title, safeScope), tag,
         data: { url: deepLink(sessionId), sessionId, sessionName, type },
       });
-      const settings = await readSettingsFromDisk();
-      sendToChannels({ kind: type, title: safeText(title, safeScope), body: safeText(body, safeScope), tag, sessionId, directory: directory ?? scope?.cwd, sessionName }, settings);
     },
     async notifyAutoReviewEnded({ sessionId, directory, status, error }: AutoReviewEndedInput) {
       const settings = await readSettingsFromDisk();
@@ -630,7 +594,6 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
       let sessionName = '';
       try { sessionName = safeText((await buildTemplateVariables(null, sessionId, safeScope)).session_name, safeScope); } catch { void 0; }
       await fanoutPush({ title, body, phoneBody: phoneBodyOf(title, body) || title, tag, data: { url: deepLink(sessionId), sessionId, sessionName, type: 'review' } });
-      sendToChannels({ kind: 'review', title, body, tag, sessionId, directory: directory ?? scope?.cwd, sessionName }, settings);
     },
     notifyPullRequest,
     invalidateSession(sessionId: string) { clearPending(sessionId); goalNotified.delete(sessionId); },

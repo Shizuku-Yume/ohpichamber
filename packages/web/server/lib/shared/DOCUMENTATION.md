@@ -77,7 +77,6 @@ their owners.
 Adjacent predicates with different semantics stay local to their owners:
 
 - The `[object String]` tag checks in `github/mappers.ts`, `github/repo/fork-detection.ts`, `tracked-items/items.ts` and `source-control/binding-contract.ts`: the tag check accepts boxed `String` objects, which `isString` rejects. Where a module needs the same acceptance as a shared export it uses `isTagString`; these modules validate provider/persisted payloads as one strict layer and keep the inline spelling deliberately.
-- `guests/oauth.ts` aliases the shared `isJsonObject` as `isPlainObject` at import: the narrow is array-excluding and prototype-agnostic, unlike the shared `isPlainObject`.
 - `appearance/provider-logo-routes.ts`, `git/storage-process.fixture.ts`: `value != null` gates that accept primitives; they guard property access, not object shape.
 - `projects/project-config.ts`: uses shared guards from `object-guards.ts` and keeps its config normalization pipeline local.
 
@@ -236,11 +235,7 @@ shared cap enforcement for upstream HTTP answers. A declared `content-length`
 over the cap cancels the body without reading it; otherwise the body streams in
 chunks and cancels the moment the running size crosses the cap, answering
 `{ tooLarge: true }` either way. A body with no reader (already consumed or
-absent) reads as empty. The name stays guest-free because core callers — TTS
-voice listing (`../tts/voices.ts`), source-control outbound reads
-(`../source-control/outbound-handles.ts`) — depend on it alongside the guest
-request paths (`../guests/request.ts`, `../guests/service.ts`) it was moved
-out of.
+absent) reads as empty.
 
 ## HTTP and WebSocket contracts
 

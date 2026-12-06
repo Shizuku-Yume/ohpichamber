@@ -1,7 +1,5 @@
 import { githubDescriptor } from '../github/descriptor.js';
-import {
-  EXTENSION_PROVIDER_PREFIX, isExtensionProviderId, isProviderId, isReservedProviderId,
-} from './provider-id.js';
+import { isProviderId, isReservedProviderId } from './provider-id.js';
 import type { ProviderDescriptor, ProviderId, PublicProviderDescriptor } from './provider-contract.js';
 
 const BUILT_IN_DESCRIPTORS = Object.freeze([githubDescriptor]);
@@ -33,45 +31,24 @@ function assertChangeCapabilities(descriptor: ProviderDescriptor) {
 export function createProviderDescriptors(descriptors: readonly ProviderDescriptor[] = BUILT_IN_DESCRIPTORS) {
   const byId = new Map<ProviderId, ProviderDescriptor>();
   for (const descriptor of descriptors) {
-    if (!isProviderId(descriptor?.id) || isReservedProviderId(descriptor.id) || descriptor.id.startsWith(EXTENSION_PROVIDER_PREFIX)
+    if (!isProviderId(descriptor?.id) || isReservedProviderId(descriptor.id)
       || SHELL_ROUTE_NAMES.includes(descriptor.id) || byId.has(descriptor.id)) {
       throw invalidId(descriptor?.id);
     }
     assertChangeCapabilities(descriptor);
     byId.set(descriptor.id, descriptor);
   }
-  const fixed = [...byId.values()];
-  const extensions = new Map<ProviderId, ProviderDescriptor>();
-  let list = Object.freeze([...fixed]);
-  const rebuild = () => {
-    const attached = [...extensions.keys()].sort().map((id) => {
-      const descriptor = extensions.get(id);
-      if (descriptor === undefined) throw new Error('Registered extension descriptor is missing');
-      return descriptor;
-    });
-    list = Object.freeze([...fixed, ...attached]);
-  };
+  const list = Object.freeze([...byId.values()]);
   return Object.freeze({
-    get: (id: ProviderId) => byId.get(id) ?? extensions.get(id) ?? null,
-    has: (id: ProviderId) => byId.has(id) || extensions.has(id),
+    get: (id: ProviderId) => byId.get(id) ?? null,
+    has: (id: ProviderId) => byId.has(id),
     list: () => list,
-    attachExtension: (descriptor: ProviderDescriptor) => {
-      if (!isExtensionProviderId(descriptor?.id)) throw invalidId(descriptor?.id);
-      assertChangeCapabilities(descriptor);
-      extensions.set(descriptor.id, descriptor);
-      rebuild();
-    },
-    detachExtension: (id: ProviderId) => {
-      if (!extensions.delete(id)) return false;
-      rebuild();
-      return true;
-    },
   });
 }
 
 export const sourceControlProviderDescriptors = createProviderDescriptors();
 
-export function publicProviderDescriptor(descriptor: ProviderDescriptor, order: number, extension?: NonNullable<PublicProviderDescriptor['extension']>): PublicProviderDescriptor {
+export function publicProviderDescriptor(descriptor: ProviderDescriptor, order: number): PublicProviderDescriptor {
   const { presentation } = descriptor;
   const cli = descriptor.authMethods.cli || undefined;
   const methods = (['device', 'pat', 'cli'] as const).filter((method) => Boolean(descriptor.authMethods[method]));
@@ -126,7 +103,6 @@ export function publicProviderDescriptor(descriptor: ProviderDescriptor, order: 
   if (presentation.urls.resolve) published.urls.resolve = presentation.urls.resolve;
   if (legacyFlow) published.instances.legacyFlow = { instance: legacyFlow.instance, kind: legacyFlow.kind };
   if (cli?.tool) published.auth.cliName = cli.tool;
-  if (cli?.kind === 'service') published.auth.login = { kind: cli.kind, hint: cli.hint };
   if (presentation.token) {
     published.auth.token = { scopes: [...presentation.token.scopes] };
     if (presentation.token.createPath) published.auth.token.createPath = presentation.token.createPath;
@@ -144,8 +120,5 @@ export function publicProviderDescriptor(descriptor: ProviderDescriptor, order: 
   }
   if (presentation.urls.commit) published.urls.commit = [...presentation.urls.commit];
   if (presentation.urls.user) published.urls.user = [...presentation.urls.user];
-  if (extension) {
-    published.extension = { guestId: extension.guestId, name: extension.name, version: extension.version };
-  }
   return published;
 }

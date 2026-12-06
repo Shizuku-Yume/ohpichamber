@@ -57,7 +57,7 @@ export interface ProviderDescriptor {
   repositoryPath: 'owner/name' | 'namespace/name' | 'path';
   projectPathOfRemote?(remote: { protocol: string; path: string }): string;
   capabilities: ProviderCapabilities;
-  authMethods: { device: boolean; pat: boolean; cli: false | { tool: string; kind?: never; hint?: never } | { kind: 'service'; hint: string; tool?: never } };
+  authMethods: { device: boolean; pat: boolean; cli: false | { tool: string } };
   transport: {
     httpsUsername: { kind: 'fixed'; value: string } | { kind: 'login' };
     managedHttpsInstances: 'default-only' | 'any';
@@ -100,12 +100,6 @@ export interface ProviderDescriptor {
     retiredPost: readonly string[];
     extraAuthAliases: Record<string, string>;
   };
-  extension?: {
-    guestId: string;
-    name: string;
-    version: string;
-    token?: { header: 'authorization' | 'private-token'; scheme: 'bearer' | 'token' | 'basic' | 'none' };
-  };
 }
 
 export interface PublicProviderDescriptor {
@@ -137,7 +131,6 @@ export interface PublicProviderDescriptor {
   auth: {
     methods: Array<'device' | 'pat' | 'cli'>;
     cliName?: string;
-    login?: { kind: 'service'; hint: string };
     cliTransport: boolean;
     token?: { scopes: string[]; createPath?: string };
   };
@@ -156,7 +149,6 @@ export interface PublicProviderDescriptor {
     reviewDismiss?: 'others' | 'own';
     reviewUndismiss?: boolean;
   };
-  extension?: { guestId: string; name: string; version: string };
 }
 
 export interface AccountIdentity { provider: ProviderId; instance: string; accountId: string }

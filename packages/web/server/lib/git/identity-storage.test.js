@@ -64,12 +64,16 @@ describe('git identity storage', () => {
     // A signature that pushes with the machine's own Git needs no account,
     // and may still name one so it answers for issues and change requests.
     expect(store.createProfile(profile('personal'))).toMatchObject({ account: null, transport: 'system' });
-    const externalAccount = { provider: 'ext-forge', instance: 'https://forge.example', accountId: 'https://forge.example#cli:alice ' };
-    expect(store.createProfile({ ...profile('personal-with-account'), account: externalAccount, transport: 'system' }))
-      .toMatchObject({ account: externalAccount, transport: 'system' });
+    const storedAccount = { provider: 'ext-forge', instance: 'https://forge.example', accountId: 'https://forge.example#cli:alice' };
+    // An account id is always trimmed, whatever the provider is.
+    expect(store.createProfile({
+      ...profile('personal-with-account'),
+      account: { ...storedAccount, accountId: 'https://forge.example#cli:alice ' }, transport: 'system'
+    }))
+      .toMatchObject({ account: storedAccount, transport: 'system' });
     const reopened = createGitIdentityStore({ filePath }).getProfile('personal-with-account');
-    expect(reopened.account).toEqual(externalAccount);
-    expect(toPublicGitIdentityProfile(reopened).account).toEqual(externalAccount);
+    expect(reopened.account).toEqual(storedAccount);
+    expect(toPublicGitIdentityProfile(reopened).account).toEqual(storedAccount);
   });
 
   it('refuses an identity whose transport and credentials disagree', async () => {

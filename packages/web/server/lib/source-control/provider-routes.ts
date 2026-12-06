@@ -1,5 +1,4 @@
 import { Readable } from 'node:stream';
-import express from 'express';
 import { pipeline } from 'node:stream/promises';
 
 import { hasProperties, isString } from '../shared/guards.js';
@@ -204,26 +203,7 @@ export function registerProviderRoutes(app: Router, {
 
   for (const descriptor of providers.list()) registerProvider(descriptor);
 
-  const extensionRouters = new Map<string, Router>();
-  const EXTENSION_PATH = /^\/api\/source-control\/(ext-[a-z0-9-]+)(?:\/|$)/;
-  const mountExtension = (descriptor: ProviderDescriptor) => {
-    const router = express.Router();
-    statusCaches.delete(descriptor.id);
-    registerProvider(descriptor, router);
-    extensionRouters.set(descriptor.id, router);
-  };
-  const unmountExtension = (id: string) => {
-    extensionRouters.delete(id);
-    statusCaches.delete(id);
-  };
-  const extensionDispatcher: RequestHandler = (req, res, next) => {
-    const match = EXTENSION_PATH.exec(req.path);
-    const router = match?.[1] === undefined ? null : extensionRouters.get(match[1]);
-    if (!router) return next();
-    return router(req, res, next);
-  };
-
-  function registerProvider(descriptor: ProviderDescriptor, target: Router = app) {
+  function registerProvider(descriptor: ProviderDescriptor) {
     const { id, label } = descriptor;
     const base = `/api/source-control/${id}`;
     const statusCache = statusCacheFor(id);
@@ -244,16 +224,16 @@ export function registerProviderRoutes(app: Router, {
       const retired: ProviderHandler = (_req, res) => problem(res, 410, 'OPERATION_FAILED', `Legacy ${label} repository API is retired`, {
         details: { reason: 'SOURCE_CONTROL_CONTEXT_REQUIRED' },
       });
-      for (const suffix of aliases.retiredGet) target.get(`${aliases.authAliasPrefix}${suffix}`, retired);
-      for (const suffix of aliases.retiredPost) target.post(`${aliases.authAliasPrefix}${suffix}`, retired);
+      for (const suffix of aliases.retiredGet) app.get(`${aliases.authAliasPrefix}${suffix}`, retired);
+      for (const suffix of aliases.retiredPost) app.post(`${aliases.authAliasPrefix}${suffix}`, retired);
     }
 
     const route = (method: 'get' | 'post', suffix: string, capability: string | null, handler: ProviderHandler, path: string | string[] = `${base}${suffix}`) => {
       if (capability && !enabled(descriptor.capabilities, capability)) {
-        target[method](path, (_req, res) => unsupportedCapability(res));
+        app[method](path, (_req, res) => unsupportedCapability(res));
         return;
       }
-      target[method](path, handler);
+      app[method](path, handler);
     };
 
     const topLevelProjects = allowsTopLevelProjects(descriptor);
@@ -358,7 +338,7 @@ export function registerProviderRoutes(app: Router, {
       return resource;
     };
 
-    target.get(`${base}/capabilities`, async (req, res) => {
+    app.get(`${base}/capabilities`, async (req, res) => {
       let impl;
       try {
         impl = await loadImplementation(id);
@@ -384,7 +364,7 @@ export function registerProviderRoutes(app: Router, {
       }
     });
 
-    target.get(authPaths('/auth/status'), async (req, res) => {
+    app.get(authPaths('/auth/status'), async (req, res) => {
       try {
         const impl = await loadImplementation(id);
         return res.json(await impl.auth.status({ instance: requestInstance(req) }));
@@ -408,7 +388,7 @@ export function registerProviderRoutes(app: Router, {
       }
     });
 
-    target.get(authPaths('/auth/accounts'), async (req, res) => {
+    app.get(authPaths('/auth/accounts'), async (req, res) => {
       try {
         const impl = await loadImplementation(id);
         const instance = requestInstance(req);
@@ -484,7 +464,7 @@ export function registerProviderRoutes(app: Router, {
     }, authPaths('/auth/complete'));
 
     const takesUsername = descriptor.settings.some((field) => field.type === 'username');
-    target.post(authPaths('/auth/token'), async (req, res) => {
+    app.post(authPaths('/auth/token'), async (req, res) => {
       let impl;
       try {
         impl = await loadImplementation(id);
@@ -518,7 +498,7 @@ export function registerProviderRoutes(app: Router, {
     });
 
     const takesSshUrl = descriptor.settings.some((field) => field.key === 'sshUrl');
-    target.post(authPaths('/auth/ssh-url'), async (req, res) => {
+    app.post(authPaths('/auth/ssh-url'), async (req, res) => {
       let impl;
       try {
         impl = await loadImplementation(id);
@@ -541,7 +521,7 @@ export function registerProviderRoutes(app: Router, {
       }
     });
 
-    target.post(authPaths('/auth/activate'), async (req, res) => {
+    app.post(authPaths('/auth/activate'), async (req, res) => {
       try {
         const impl = await loadImplementation(id);
         const instance = requestInstance(req);
@@ -555,7 +535,7 @@ export function registerProviderRoutes(app: Router, {
       }
     });
 
-    target.post(authPaths('/auth/cli'), async (req, res) => {
+    app.post(authPaths('/auth/cli'), async (req, res) => {
       try {
         const impl = await loadImplementation(id);
         if (!descriptor.authMethods.cli || !(impl.auth.setCliDisabled instanceof Function)) return unsupportedCapability(res);
@@ -569,7 +549,7 @@ export function registerProviderRoutes(app: Router, {
       }
     });
 
-    target.delete(authPaths('/auth'), async (req, res) => {
+    app.delete(authPaths('/auth'), async (req, res) => {
       try {
         const impl = await loadImplementation(id);
         const instance = requestInstance(req);
@@ -872,7 +852,7 @@ export function registerProviderRoutes(app: Router, {
       validate: (req) => (!namesProject(req) ? 'owner and repo are required' : null),
     });
 
-    target.get(authPaths('/me'), (_req, res) => problem(res, 410, 'OPERATION_FAILED', `${label} account user route is retired`, {
+    app.get(authPaths('/me'), (_req, res) => problem(res, 410, 'OPERATION_FAILED', `${label} account user route is retired`, {
       details: { reason: 'SOURCE_CONTROL_ACCOUNT_CONTEXT_REQUIRED' },
     }));
   }
@@ -931,9 +911,6 @@ export function registerProviderRoutes(app: Router, {
   };
 
   return Object.freeze({
-    mountExtension,
-    unmountExtension,
-    extensionDispatcher,
     invalidateBranchStatus: ({ directory, branch }: { directory: string; branch: string }) => {
       for (const cache of statusCaches.values()) cache.invalidate({ directory, branch });
     },

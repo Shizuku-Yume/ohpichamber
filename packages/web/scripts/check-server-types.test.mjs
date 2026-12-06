@@ -107,14 +107,14 @@ test('a new JavaScript module under server or bin is refused; entries, tests and
     for (const file of [
       'server/index.js', 'bin/cli.js', 'server/lib/git/ssh-wrapper.js',
       'server/lib/leaf/value.test.js', 'server/lib/leaf/store.fixture.js',
-      'server/built-in-extensions/panel/index.js', 'server/lib/leaf/built-in-extensions/helper.js',
+      'server/lib/leaf/helper.js',
       'server/lib/leaf/value.js', 'bin/lib/command.js',
     ]) {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       fs.writeFileSync(path.join(root, file), '');
     }
     fs.mkdirSync(path.join(root, 'server/lib/folder.js'));
-    expect(findServerJavaScript(root).sort()).toEqual(['bin/lib/command.js', 'server/lib/leaf/built-in-extensions/helper.js', 'server/lib/leaf/value.js']);
+    expect(findServerJavaScript(root).sort()).toEqual(['bin/lib/command.js', 'server/lib/leaf/helper.js', 'server/lib/leaf/value.js']);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

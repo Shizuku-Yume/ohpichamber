@@ -18,7 +18,7 @@ afterEach(() => {
 
 const harness = (settings = {}, { visible = false, readSession } = {}) => {
   const native = vi.fn(() => true);
-  const ui = vi.fn(); const push = vi.fn(); const apns = vi.fn(); const channels = vi.fn(); const clearApns = vi.fn(async () => {});
+  const ui = vi.fn(); const push = vi.fn(); const apns = vi.fn(); const clearApns = vi.fn(async () => { });
   const runtime = createNotificationTriggerRuntime({
     sessionService: {
       open: readSession ?? (async (sessionId) => snapshot([], [], { sessionId, rootSessionId: sessionId, title: 'Schema work' })),
@@ -29,9 +29,8 @@ const harness = (settings = {}, { visible = false, readSession } = {}) => {
     emitDesktopNotification: native, broadcastUiNotification: ui, sendPushToAllUiSessions: push,
     sendApnsToAllUiSessions: apns, clearApnsNotifications: clearApns,
     isAnyInteractiveClientVisible: () => visible, isAnyUiVisible: () => visible,
-    deliverToExtensionChannels: channels,
   });
-  return { runtime, native, ui, push, apns, channels, clearApns };
+  return { runtime, native, ui, push, apns, clearApns };
 };
 
 const answer = (label, sessionId = 'ses_1') => ({ sessionId, label, title: 'Migration schema', summary: `${label} picked B` });
@@ -41,15 +40,17 @@ const settle = async () => {
 
 describe('shared page answer notifications', () => {
   it.each(['unavailable', 'foreign workspace'])('does not fan out an answer with a %s canonical snapshot', async (state) => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const h = harness({}, { readSession: async () => {
-      if (state === 'unavailable') throw new Error('Snapshot unavailable');
-      return snapshot([], [], { sessionId: 'ses_1', rootSessionId: 'ses_1', workspaceId: 'other-workspace' });
-    } });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
+    const h = harness({}, {
+      readSession: async () => {
+        if (state === 'unavailable') throw new Error('Snapshot unavailable');
+        return snapshot([], [], { sessionId: 'ses_1', rootSessionId: 'ses_1', workspaceId: 'other-workspace' });
+      }
+    });
     try {
       h.runtime.notifyShareAnswer(answer('Yulia'));
       await settle();
-      for (const sink of [h.native, h.ui, h.push, h.apns, h.channels]) expect(sink).not.toHaveBeenCalled();
+      for (const sink of [h.native, h.ui, h.push, h.apns]) expect(sink).not.toHaveBeenCalled();
       expect(warn).toHaveBeenCalledWith('[Notification] shared page answer notification failed');
     } finally { h.runtime.stop(); warn.mockRestore(); }
   });
@@ -65,7 +66,6 @@ describe('shared page answer notifications', () => {
     expect(h.ui.mock.calls[0][0]).toMatchObject({ kind: 'share-answer', showWhenFocused: true, toastOnly: false });
     expect(h.push.mock.calls[0][0]).toMatchObject({ tag: 'share-ses_1', data: { sessionId: 'ses_1', type: 'share-answer' } });
     expect(h.apns).toHaveBeenCalledTimes(1);
-    expect(h.channels).toHaveBeenCalledTimes(1);
   });
 
   it('shows only the toast while a window is in use, and still fires once per answer', async () => {
@@ -97,7 +97,7 @@ describe('shared page answer notifications', () => {
     const h = harness({ notifyOnCompletion: false });
     h.runtime.notifyShareAnswer(answer('Yulia'));
     await settle();
-    for (const sink of [h.native, h.ui, h.push, h.apns, h.channels]) expect(sink).not.toHaveBeenCalled();
+    for (const sink of [h.native, h.ui, h.push, h.apns]) expect(sink).not.toHaveBeenCalled();
   });
 
   const busy = (h, sessionId = 'ses_1', createdAt = 1) => {
@@ -142,6 +142,6 @@ describe('shared page answer notifications', () => {
     await busy(moved);
     await busy(moved);
     await settle();
-    for (const sink of [moved.native, moved.ui, moved.push, moved.apns, moved.channels]) expect(sink).not.toHaveBeenCalled();
+    for (const sink of [moved.native, moved.ui, moved.push, moved.apns]) expect(sink).not.toHaveBeenCalled();
   });
 });

@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { withSourceControlFileLockSync } from '../source-control/file-lock.js';
-import { isExtensionProviderId, isProviderId } from '../source-control/provider-id.js';
+import { isProviderId } from '../source-control/provider-id.js';
 import type { ProviderId } from '../source-control/provider-id.js';
 
 const TRANSPORTS = ['account', 'ssh', 'system', 'anonymous'] as const;
@@ -84,8 +84,7 @@ const parseIdentityAccount = <Value>(value: Value): GitIdentityAccount | null =>
   if (provider === null || instance === null || accountId === null || !isProviderId(provider)) {
     throw new TypeError('Invalid Git identity account');
   }
-  return { provider, instance: instance.trim(),
-    accountId: isExtensionProviderId(provider) ? accountId : accountId.trim() };
+  return { provider, instance: instance.trim(), accountId: accountId.trim() };
 };
 
 const readGitIdentityAccount = <Value>(value: Value) => {

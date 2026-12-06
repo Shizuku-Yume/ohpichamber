@@ -221,50 +221,6 @@ describe('source-control auth storage', () => {
     expect(() => store.section('Not An Id')).toThrow();
   });
 
-  it('drops an extension provider section in one write and refuses built-in sections', async () => {
-    const { filePath, store } = await makeStore();
-    const origin = 'https://forge.example.com';
-    const forge = store.section('ext-forge');
-    await forge.setAccount(origin, { token: 'forge-pat', user: { id: 5, login: 'five' }, source: 'pat' });
-    await forge.setAccount('https://other.example.com', { token: 'other-pat', user: { id: 6, login: 'six' }, source: 'pat' });
-    const other = await store.section('ext-other').setAccount(origin, { token: 'other-pat', user: { id: 5, login: 'five' }, source: 'pat' });
-
-    await expect(store.dropSection('ext-forge')).resolves.toBe(true);
-    const written = JSON.parse(await fs.readFile(filePath, 'utf8'));
-    expect(Object.keys(written.providers)).toEqual(['github', 'ext-other']);
-    await expect(forge.listInstances()).resolves.toEqual([]);
-    await expect(store.section('ext-other').readAccount(origin, other.id)).resolves.toMatchObject({ token: 'other-pat' });
-    await expect(store.dropSection('ext-forge')).resolves.toBe(false);
-
-    for (const id of ['github', 'ext-', 'Not An Id', 'ext-other']) {
-      if (id === 'ext-other') continue;
-      await expect(store.dropSection(id)).rejects.toThrow(/cannot be dropped/);
-    }
-    await expect(store.dropSection('ext-other')).resolves.toBe(true);
-  });
-
-  it('refuses to drop a section that is not an extension section', async () => {
-    const { filePath, store } = await makeStore();
-    const origin = 'https://forge.example.com';
-    await store.section('sourcehut').setAccount(origin, { token: 'pat', user: { id: 5, login: 'five' }, source: 'pat' });
-    const before = JSON.parse(await fs.readFile(filePath, 'utf8'));
-
-    for (const id of ['github', 'sourcehut', 'ext-', 'Not An Id']) {
-      await expect(store.dropSection(id)).rejects.toThrow(/cannot be dropped/);
-    }
-    expect(JSON.parse(await fs.readFile(filePath, 'utf8'))).toEqual(before);
-  });
-
-  it('drops an extension section this build cannot parse', async () => {
-    const { filePath, store } = await makeStore();
-    await fs.writeFile(filePath, JSON.stringify({
-      version: 4,
-      providers: { github: { instances: {} }, 'ext-forge': { instances: { 'not an origin': {} } } },
-    }), 'utf8');
-
-    await expect(store.dropSection('ext-forge')).resolves.toBe(true);
-    expect(JSON.parse(await fs.readFile(filePath, 'utf8'))).toEqual({ version: 3, providers: { github: { instances: {} } } });
-  });
 
   it('round trips a section of a provider this build does not know, byte for byte', async () => {
     const { filePath, store } = await makeStore();
@@ -306,18 +262,18 @@ describe('source-control auth storage', () => {
         github: { instances: {} },
         // A newer build's provider keyed by bare host, with a credential field this build does not know.
         bitbucket: { instances: { 'bitbucket.org': { credentials: [{ credentialId: 'x', workspace: 'w' }] } } },
-        // A section this build owns but cannot read.
-        'ext-forge': { instances: { 'not an origin': {} } },
+        // A section shaped like one this build owns, but holding an instance key that is no origin.
+        sourcehut: { instances: { 'not an origin': {} } },
       },
     };
     await fs.writeFile(filePath, JSON.stringify(original), 'utf8');
 
     const github = await store.github.setAccount('ghe.example.com', { accessToken: 'pat', user: { id: 1, login: 'one' }, source: 'pat' });
     await expect(store.github.listInstances()).resolves.toEqual(['ghe.example.com']);
-    await expect(store.section('ext-forge').listInstances()).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_AUTH' });
+    await expect(store.section('sourcehut').listInstances()).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_AUTH' });
     const written = JSON.parse(await fs.readFile(filePath, 'utf8'));
     expect(written.providers.bitbucket).toEqual(original.providers.bitbucket);
-    expect(written.providers['ext-forge']).toEqual(original.providers['ext-forge']);
+    expect(written.providers.sourcehut).toEqual(original.providers.sourcehut);
     await store.github.removeAccount('ghe.example.com', github.id);
     expect(JSON.parse(await fs.readFile(filePath, 'utf8'))).toEqual(original);
   });
@@ -482,17 +438,30 @@ describe('source-control auth storage', () => {
     expect(JSON.parse(await fs.readFile(filePath, 'utf8'))).toEqual(original);
   });
 
-  it('omits nullable profile fields while preserving extension string identities', async () => {
+  it('omits nullable profile fields on a numeric identity', async () => {
     const { store } = await makeStore();
     const origin = 'https://forge.example.com';
     const credential = await store.section('ext-forge').setAccount(origin, {
       token: 'pat', source: 'pat',
-      user: { id: 'external-user', login: 'person', name: null, email: null, avatarUrl: null },
+      user: { id: 9, login: 'person', name: null, email: null, avatarUrl: null },
     });
-    expect(credential.user).toEqual({ id: 'external-user', login: 'person' });
+    expect(credential.user).toEqual({ id: 9, login: 'person' });
     await expect(store.section('ext-forge').readAccount(origin, credential.id)).resolves.toMatchObject({
-      user: { id: 'external-user', login: 'person' },
+      user: { id: 9, login: 'person' },
     });
+  });
+
+  it('refuses a non-numeric user identity without writing it', async () => {
+    const { filePath, store } = await makeStore();
+    const origin = 'https://forge.example.com';
+    const before = { version: 3, providers: { github: { instances: {} } } };
+    await fs.writeFile(filePath, JSON.stringify(before), 'utf8');
+    await expect(store.section('ext-forge').setAccount(origin, {
+      token: 'pat', source: 'pat',
+      user: { id: 'external-user', login: 'person' },
+    })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_AUTH' });
+    await expect(store.section('ext-forge').listInstances()).resolves.toEqual([]);
+    expect(JSON.parse(await fs.readFile(filePath, 'utf8'))).toEqual(before);
   });
 
   it('keeps version 5 while an unparsed extra section carries an SSH address, and returns to version 4 once it is cleared', async () => {

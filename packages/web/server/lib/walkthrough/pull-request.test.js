@@ -1,16 +1,28 @@
-import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
-import { getPullRequestDiff, getPullRequestFileContents, supportsChangeRequestPatch } from './pull-request.js';
-import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { describe, expect, it, vi } from 'vitest';
 
-// A merge-request-worded extension provider: its descriptor carries the
-// terminology and the patch capability the assertions read.
-const forge = {
-  id: 'ext-forge',
-  terminology: { changeRequest: 'mergeRequest' },
-  referencePrefix: { changeRequest: '!' },
-  capabilities: { changeRequestPatch: true },
-  authMethods: {},
-};
+// The reader is provider-neutral: it words its answers in the terminology of
+// the registry it reads. The production singleton is GitHub-only now, so this
+// module graph swaps in a registry that carries a merge-request-worded and a
+// pull-request-worded fixture beside github, built through the same
+// validation production descriptors pass.
+vi.mock('../source-control/provider-descriptors.js', async (importOriginal) => {
+  const { createProviderDescriptors } = await importOriginal();
+  const { githubDescriptor } = await import('../github/descriptor.js');
+  const mergeForge = {
+    ...githubDescriptor,
+    id: 'mergeforge',
+    label: 'Merge Forge',
+    terminology: { ...githubDescriptor.terminology, changeRequest: 'mergeRequest' },
+    referencePrefix: { ...githubDescriptor.referencePrefix, changeRequest: '!' },
+  };
+  const pullForge = { ...githubDescriptor, id: 'pullforge', label: 'Pull Forge' };
+  return {
+    createProviderDescriptors,
+    sourceControlProviderDescriptors: createProviderDescriptors([githubDescriptor, mergeForge, pullForge]),
+  };
+});
+
+const { getPullRequestDiff, getPullRequestFileContents, supportsChangeRequestPatch } = await import('./pull-request.js');
 
 const PATCH = `diff --git a/src/a.ts b/src/a.ts
 --- a/src/a.ts
@@ -24,12 +36,9 @@ const contextOf = (provider) => ({
   repositoryId: 'repo-1', bindingRevision: 2, directory: '/repo', primaryRemote: 'origin',
 });
 
-beforeAll(() => sourceControlProviderDescriptors.attachExtension(forge));
-afterAll(() => sourceControlProviderDescriptors.detachExtension(forge.id));
-
 describe('change request reads', () => {
   it('hands the validated context to the provider-neutral reader and keeps the empty-diff rule in the provider\'s words', async () => {
-    const context = contextOf('ext-forge');
+    const context = contextOf('mergeforge');
     const readChangeRequestPatch = vi.fn(async () => ({ patch: PATCH, meta: { owner: 'o', repo: 'r', number: 3 } }));
     const sourceRepo = { owner: 'o', repo: 'r' };
     await expect(getPullRequestDiff('/repo', 3, context, { sourceRepo, readChangeRequestPatch }))
@@ -57,8 +66,8 @@ describe('change request reads', () => {
 
   it('offers walkthroughs for the providers whose descriptor serves change request patches only', () => {
     expect(supportsChangeRequestPatch('github')).toBe(true);
-    expect(supportsChangeRequestPatch('ext-forge')).toBe(true);
-    expect(supportsChangeRequestPatch('sourcehut')).toBe(false);
+    expect(supportsChangeRequestPatch('mergeforge')).toBe(true);
+    expect(supportsChangeRequestPatch('notaprovider')).toBe(false);
     expect(supportsChangeRequestPatch(undefined)).toBe(false);
   });
 

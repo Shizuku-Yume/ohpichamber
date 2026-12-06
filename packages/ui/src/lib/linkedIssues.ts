@@ -48,6 +48,8 @@ type LinkedExternalItem = {
 
 export type LinkedIssue = LinkedRepositoryIssue | LinkedGuestIssue | LinkedExternalItem;
 
+type PersistedLinkedIssue = LinkedRepositoryIssue | LinkedExternalItem;
+
 const isLinkedRepositoryIssue = (value: unknown): value is LinkedRepositoryIssue => (
   isRecord(value)
   && typeof value.id === 'string'
@@ -371,7 +373,8 @@ export const withLinkedIssue = (
     ? linkedIssueListSchema.parse(ohpichamber.linked_issues)
     : [];
   const withoutIssue = current.filter((entry) => !isSameLinkedEntry(entry, issue));
-  const next = linked ? [...withoutIssue, issue] : withoutIssue;
+  const isPersistableEntry = (entry: LinkedIssue): entry is PersistedLinkedIssue => entry.kind !== 'guest';
+  const next: PersistedLinkedIssue[] = (linked ? [...withoutIssue, issue] : withoutIssue).filter(isPersistableEntry);
 
   return {
     ...metadata,

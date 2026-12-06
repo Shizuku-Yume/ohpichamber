@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { hasNumericCode, isFiniteNumber, isPlainObject, isSafeInteger, isTagString } from '../shared/guards.js';
 import { withSourceControlFileLock } from './file-lock.js';
 import { normalizeOriginInstance } from './origin-instance.js';
-import { isExtensionProviderId, isProviderId } from './provider-id.js';
+import { isProviderId } from './provider-id.js';
 import { normalizeSshUrl } from './ssh-url.js';
 
 export type AuthJson = null | boolean | number | string | AuthJson[] | { [key: string]: AuthJson };
@@ -131,17 +131,15 @@ function jsonObject(value: AuthJson | AuthUserInput | undefined) {
   return isPlainObject(value);
 }
 const integer = (value: AuthJson | undefined): value is number => Number.isInteger(value);
-const userId = (value: AuthJson | undefined, provider: string | undefined): value is number | string => isExtensionProviderId(provider)
-  ? isSafeInteger(value) && value > 0 || isTagString(value) && value.length > 0 && value.length <= 256
-  : integer(value);
+const userId = (value: AuthJson | undefined): value is number => integer(value);
 type CredentialInput = Omit<OriginCredential, 'providerUserId' | 'user' | 'invalidReason' | 'refreshToken' | 'expiresAt'> & {
   providerUserId: AuthJson; user: AuthJson; invalidReason?: AuthJson; refreshToken?: AuthJson; expiresAt?: AuthJson;
 };
-const credentialInput = (value: AuthJson, provider: string): value is CredentialInput => jsonObject(value)
+const credentialInput = (value: AuthJson): value is CredentialInput => jsonObject(value)
   && exactKeys(value, ['credentialId', 'revision', 'providerUserId', 'token', 'user', 'source', 'scope', 'status'],
     ['invalidReason', 'refreshToken', 'expiresAt'])
   && validText(value.credentialId) && isSafeInteger(value.revision) && value.revision >= 1
-  && (isExtensionProviderId(provider) || validText(value.providerUserId)) && validText(value.token)
+  && validText(value.providerUserId) && validText(value.token)
   && (value.source === 'oauth' || value.source === 'pat') && isTagString(value.scope)
   && (value.status === 'valid' || value.status === 'invalid');
 const credentialOptions = (value: CredentialInput): value is CredentialInput & Pick<OriginCredential, 'invalidReason' | 'refreshToken' | 'expiresAt'> =>
@@ -178,9 +176,9 @@ function newCredentialId(provider: string) {
   return `occred:v1:${provider}:${randomUUID()}:r1`;
 }
 
-function parseUser(value: AuthJson | AuthUserInput | undefined, provider?: string) {
+function parseUser(value: AuthJson | AuthUserInput | undefined) {
   const id = jsonObject(value) ? value.id : undefined;
-  const validId = userId(id, provider);
+  const validId = userId(id);
   if (!jsonObject(value) || !validId || !validText(value.login)
     || !exactKeys(value, ['id', 'login'], ['avatarUrl', 'name', 'email'])) throw invalidState();
   const user: AuthUser = { id, login: value.login };
@@ -199,9 +197,9 @@ function runtimeGitHubCredential(value: GitHubCredential) {
   return { ...value, id: value.credentialId, accountId: value.credentialId, credentialRevision: value.revision };
 }
 
-function parseCredential(value: AuthJson, origin: string, provider: string) {
-  if (!credentialInput(value, provider)) throw invalidState();
-  const user = parseUser(value.user, provider);
+function parseCredential(value: AuthJson, origin: string) {
+  if (!credentialInput(value)) throw invalidState();
+  const user = parseUser(value.user);
   if (providerUserId(origin, user.id) !== value.providerUserId) throw invalidState();
   if (!credentialOptions(value)) throw invalidState();
   return runtimeCredential({ ...value, providerUserId: value.providerUserId, user });
@@ -250,7 +248,7 @@ const originInstanceParser = (provider: string) => ({
     catch (error) { throw invalidState(error); }
     return origin;
   },
-  parseCredentialFor: (credential: AuthJson, origin: string) => parseCredential(credential, origin, provider),
+  parseCredentialFor: (credential: AuthJson, origin: string) => parseCredential(credential, origin),
 });
 const githubInstanceParser = {
   parseInstanceKey: (raw: string) => {
@@ -528,7 +526,7 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
     },
     setAccount: (origin: string, { token, user, source, scope = '', refreshToken, expiresIn }: OriginAccountInput) => mutate((state) => {
       if (!validText(token) || !['oauth', 'pat'].includes(source) || !isTagString(scope)) throw invalidState();
-      const parsedUser = parseUser(user, provider);
+      const parsedUser = parseUser(user);
       const credentialId = newCredentialId(provider);
       const credential: ReturnType<typeof runtimeCredential> = runtimeCredential({
         credentialId,
@@ -622,18 +620,8 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
     return created;
   };
 
-  const dropSection = (provider: string) => {
-    if (!isExtensionProviderId(provider)) return Promise.reject(new Error(`Source control auth section cannot be dropped: ${provider}`));
-    return mutate((state) => {
-      if (!Object.hasOwn(state.providers, provider)) return { changed: false, value: false };
-      delete state.providers[provider];
-      return { changed: true, value: true };
-    });
-  };
-
   return Object.freeze({
     section,
-    dropSection,
     github: Object.freeze({
       listInstances: () => read((state) => Object.keys(state.providers.github.instances)),
       listAccounts: (host: string) => read((state) => state.providers.github.instances[host]?.credentials ?? []),

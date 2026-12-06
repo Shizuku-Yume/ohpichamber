@@ -19,14 +19,6 @@ export interface SessionLifecycleUiEvent {
   properties?: JsonObject | undefined;
 }
 
-export interface SessionExtensionEvents {
-  runAccepted: (accepted: { sessionId: string; runId?: string | undefined; directory?: string | null }) => void;
-  sessionCreated: (created: { sessionId: string; directory?: string | null; parentId?: string | null }) => void;
-  sessionArchived: (archived: { sessionId: string; archivedAt: number; directory?: string | null }) => void;
-  sessionUnarchived: (restored: { sessionId: string }) => void;
-  sessionDeleted: (deleted: { sessionIds: readonly string[]; directory?: string | null }) => void;
-}
-
 export interface SessionControlService {
   stopProjectActionRuns: (sessionId: string) => Promise<number>;
 }
@@ -37,7 +29,6 @@ export interface SessionArchiveScopeStore {
 
 export interface SessionObservationDependencies {
   hub: SessionObservationHub;
-  extensionSessionEvents: SessionExtensionEvents;
   controlService: SessionControlService;
   agentScopeStore: SessionArchiveScopeStore;
 }
@@ -47,9 +38,6 @@ export interface SessionObservation {
   publishSessionEvent: (event: SessionLifecycleUiEvent) => void;
   onArchiveDeleted: (scope: { rootSessionId: string }, ack: { sessionId: string }) => Promise<void>;
   onSessionsRetired: (sessionIds: readonly string[]) => void;
-  onSessionArchiveChanged: (change: { archived: Array<{ id: string; archivedAt: number | null; directory: string | null }> }) => void;
-  onSessionDeleted: (deleted: { sessionIds: readonly string[]; directory: string | null }) => void;
-  notifyRunAccepted: (input: { sessionId: string; runId?: string | undefined; directory?: string | null }) => void;
 }
 
 const warnObservationFailure = (code: string): void => {
@@ -58,7 +46,6 @@ const warnObservationFailure = (code: string): void => {
 
 export const createSessionObservation = ({
   hub,
-  extensionSessionEvents,
   controlService,
   agentScopeStore,
 }: SessionObservationDependencies): SessionObservation => {
@@ -85,14 +72,6 @@ export const createSessionObservation = ({
         void hub.subscribeSession(sessionId)
           .catch((error) => warnObservationFailure(errorDetailsSchema.safeParse(error).data?.code ?? 'SERVICE_UNAVAILABLE'));
       }
-      if (event?.type === 'ohpichamber:session-created') {
-        const properties = z.object({ directory: z.string().optional(), parentSessionId: z.string().optional() }).passthrough().safeParse(event?.properties).data;
-        extensionSessionEvents.sessionCreated({
-          sessionId,
-          directory: properties?.directory ?? null,
-          parentId: properties?.parentSessionId ?? null,
-        });
-      }
     }
   };
 
@@ -110,29 +89,10 @@ export const createSessionObservation = ({
     }
   };
 
-  const onSessionArchiveChanged = ({ archived }: { archived: Array<{ id: string; archivedAt: number | null; directory: string | null }> }): void => {
-    for (const entry of archived) {
-      if (entry.archivedAt === null) extensionSessionEvents.sessionUnarchived({ sessionId: entry.id });
-      else extensionSessionEvents.sessionArchived({ sessionId: entry.id, archivedAt: entry.archivedAt, directory: entry.directory ?? null });
-    }
-  };
-
-  const onSessionDeleted = ({ sessionIds, directory }: { sessionIds: readonly string[]; directory: string | null }): void => {
-    extensionSessionEvents.sessionDeleted({ sessionIds, directory });
-  };
-
-  const notifyRunAccepted = (input: { sessionId: string; runId?: string | undefined; directory?: string | null }): void => {
-    extensionSessionEvents.runAccepted(input);
-  };
-
   return {
     observeAcceptedRun,
     publishSessionEvent,
     onArchiveDeleted,
     onSessionsRetired,
-    onSessionArchiveChanged,
-    onSessionDeleted,
-    notifyRunAccepted,
   };
 };
-

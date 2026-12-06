@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createChangeRequestStatusCache } from './status-cache.js';
 
 const context = (overrides = {}) => ({
-  instance: 'https://gitlab.example.com', accountId: 'acct', credentialRevision: 1,
+  instance: 'https://forge.example.com', accountId: 'acct', credentialRevision: 1,
   repositoryId: 'repo_one', bindingRevision: 2, directory: '/repo', branch: 'feature', remote: 'origin',
   ...overrides,
 });
@@ -30,10 +30,10 @@ describe('createChangeRequestStatusCache', () => {
     cache.store(context(), { branch: 'feature' });
     cache.store(context({ repositoryId: 'repo_two' }), { branch: 'feature' });
     cache.store(context({ accountId: 'other' }), { branch: 'feature' });
-    cache.invalidate({ instance: 'https://gitlab.example.com', accountId: 'acct', repositoryId: 'repo_one' });
+    cache.invalidate({ instance: 'https://forge.example.com', accountId: 'acct', repositoryId: 'repo_one' });
     expect(cache.last(context())).toBeNull();
     expect(cache.last(context({ repositoryId: 'repo_two' }))).not.toBeNull();
-    cache.invalidate({ instance: 'https://gitlab.example.com', accountId: 'acct' });
+    cache.invalidate({ instance: 'https://forge.example.com', accountId: 'acct' });
     expect(cache.last(context({ repositoryId: 'repo_two' }))).toBeNull();
     expect(cache.last(context({ accountId: 'other' }))).not.toBeNull();
   });

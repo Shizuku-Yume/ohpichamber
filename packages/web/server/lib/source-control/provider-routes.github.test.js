@@ -169,7 +169,7 @@ describe('POST /api/source-control/github/references/across', () => {
 
   it('rejects oversized and malformed requests before context or credential access', async () => {
     await search(Array.from({ length: 101 }, (_value, index) => context(`/folder${index}`))).expect(400);
-    await search([{ ...context('/a'), provider: 'gitlab' }]).expect(400);
+    await search([{ ...context('/a'), provider: 'sourcehut' }]).expect(400);
     await search([{ ...context('/a'), bindingRevision: '1' }]).expect(400);
     expect(validate).not.toHaveBeenCalled();
     expect(calls).toHaveLength(0);
@@ -1318,7 +1318,7 @@ describe('POST /api/source-control/github/auth/cli toggles a GitHub Enterprise i
   it('refuses an untrusted instance', async () => {
     await request(app)
       .post('/api/source-control/github/auth/cli')
-      .query({ instance: 'gitlab.example.org' })
+      .query({ instance: 'notgithub.example.org' })
       .send({ disabled: true })
       .expect(400);
   });
@@ -1428,8 +1428,8 @@ describe('pull request head for a worktree made by number', () => {
   });
 });
 
-// A GitHub Enterprise host takes a personal access token directly (the same
-// per-instance model GitLab uses). The route verifies the token against the
+// A GitHub Enterprise host takes a personal access token directly (the
+// per-instance model the other Git hosts use). The route verifies the token against the
 // instance before it is stored, and the host-trust gate stays the first word:
 // a host the user registered with a PAT is verified and stored; the stored
 // PAT is what makes the host trusted, so no gh login or environment is needed.
@@ -1492,7 +1492,7 @@ describe('POST /api/source-control/github/auth/token (GitHub Enterprise PAT)', (
       accessToken: 'ghe-pat', source: 'pat', user: { id: 42, login: 'ghe-user' },
     });
     expect(fetch).toHaveBeenCalled();
-    // The PAT lives in the server token store GitLab uses, keyed by the instance;
+    // The PAT lives in the shared server token store, keyed by the instance;
     // github.com's own github-auth.json (whose path is bound at module load,
     // outside this suite's data dir) does not get the host's credential.
     const stored = JSON.parse(fs.readFileSync(path.join(dataDir, 'source-control-auth.json'), 'utf8'));
@@ -1625,7 +1625,7 @@ describe('GET /api/source-control/github/pr/status host answers without a creden
     execFileSync('git', ['init', '-q', gheProject]);
     execFileSync('git', ['-C', gheProject, 'remote', 'add', 'origin', 'https://github.example.com/example/project.git']);
     execFileSync('git', ['init', '-q', otherProject]);
-    execFileSync('git', ['-C', otherProject, 'remote', 'add', 'origin', 'https://gitlab.example.org/group/project.git']);
+    execFileSync('git', ['-C', otherProject, 'remote', 'add', 'origin', 'https://notgithub.example.org/group/project.git']);
     fs.writeFileSync(path.join(ghConfigDir, 'hosts.yml'), 'github.example.com:\n  user: ghe-user\n  oauth_token: gho_ghe\n');
     accountId = '';
     const { setGhCliDisabled, setGhCliActiveForHost, getGitHubAuthForHost, removeGitHubAuthAccountForHost } = await import('../github/auth.js');
@@ -1682,7 +1682,7 @@ describe('GET /api/source-control/github/pr/status host answers without a creden
       .query({ ...readContext(otherProject), branch: 'feature' })
       .expect(200);
 
-    // A gitlab.example.org remote is not a GitHub host: no credential is
+    // A notgithub.example.org remote is not a GitHub host: no credential is
     // expected there, so the answer is the plain no-repo read.
     expect(res.body).toMatchObject({ identity: { provider: 'github', instance: 'github.com' }, project: null, changeRequest: null });
     expect(fetch).not.toHaveBeenCalled();

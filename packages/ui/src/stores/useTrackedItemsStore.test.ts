@@ -3,11 +3,11 @@ import { trackedItemKey, trackedItemRecordSchema, type TrackedItem, type Tracked
 import { readTrackedIssueState, useTrackedItemsStore } from './useTrackedItemsStore';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
-const item: TrackedItem = { provider: 'gitlab', instance: 'https://gitlab.com', kind: 'pull', owner: 'group/sub', repo: 'app', number: 3 };
+const item: TrackedItem = { provider: 'acme', instance: 'https://forge.example.com', kind: 'pull', owner: 'group/sub', repo: 'app', number: 3 };
 const pullState = (state: 'open' | 'merged', fetchedAt: number) => trackedItemRecordSchema.parse({
   key: trackedItemKey(item),
   item,
-  state: { owner: 'group/sub', repo: 'app', number: 3, state, draft: false, title: 'MR', mergeable: null, mergeableState: null, checks: null },
+  state: { owner: 'group/sub', repo: 'app', number: 3, state, draft: false, title: 'PR', mergeable: null, mergeableState: null, checks: null },
   fetchedAt,
 });
 

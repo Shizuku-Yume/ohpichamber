@@ -178,11 +178,11 @@ describe('extension persist', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
     directories.push(dir);
     const file = extensionsPersistPath(dir);
-      await Promise.all(Array.from({ length: 12 }, (_, index) => (
-        writeExtensionStore(file, { paths: [`/guests/${index}`] })
-      )));
-      const store = await readExtensionStore(file);
-      expect(store.paths).toHaveLength(1);
+    await Promise.all(Array.from({ length: 12 }, (_, index) => (
+      writeExtensionStore(file, { paths: [`/guests/${index}`] })
+    )));
+    const store = await readExtensionStore(file);
+    expect(store.paths).toHaveLength(1);
   });
 
   test('drops grants this build no longer knows instead of refusing the store', async () => {
@@ -193,9 +193,9 @@ describe('extension persist', () => {
       paths: ['/tmp/old-echo', '/tmp/tasks'],
       capabilityGrants: { 'old-echo': ['agent'], tasks: ['prompt', 'made-up', 'sessions'] },
     }));
-      const store = await readExtensionStore(persistPath);
-      expect(store.paths).toEqual(['/tmp/old-echo', '/tmp/tasks']);
-      expect(store.capabilityGrants).toEqual({ 'old-echo': [], tasks: ['prompt', 'sessions'] });
+    const store = await readExtensionStore(persistPath);
+    expect(store.paths).toEqual(['/tmp/old-echo', '/tmp/tasks']);
+    expect(store.capabilityGrants).toEqual({ 'old-echo': [], tasks: ['prompt', 'sessions'] });
   });
 
   test('refuses a corrupt store', async () => {
@@ -249,65 +249,65 @@ describe('concurrent store changes', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
     directories.push(dir);
     const file = extensionsPersistPath(dir);
-      await writeExtensionStore(file, { paths: ['/old', '/other'] });
-      const old = await ensureGuestStorageIds(file, [{ id: 'board', storedPath: '/old', builtIn: false }]);
-      await updateExtensionStore(file, (current) => ({ ...current, paths: current.paths.filter((entry) => entry !== '/old') }));
-      expect(await ensureGuestStorageIds(file, [{ id: 'board', storedPath: '/old', builtIn: false }])).toEqual({});
-      expect((await readExtensionStore(file)).storageIds?.board).toBe(old.board);
-      await updateExtensionStore(file, (current) => {
-        const storageIds = { ...current.storageIds };
-        delete storageIds.board;
-        return { ...current, paths: [...current.paths, '/new'], storageIds };
-      });
-      const fresh = await ensureGuestStorageIds(file, [{ id: 'board', storedPath: '/new', builtIn: false }]);
-      expect(fresh.board).not.toBe(old.board);
-      await Promise.all([
-        ensureGuestStorageIds(file, [{ id: 'other', storedPath: '/other', builtIn: false }]),
-        setCapabilityGrants('board', file, ['prompt'], null),
-      ]);
-      const store = await readExtensionStore(file);
-      expect(store.storageIds?.other).toMatch(/^[0-9a-f-]{36}$/);
-      expect(store.capabilityGrants.board).toEqual(['prompt']);
+    await writeExtensionStore(file, { paths: ['/old', '/other'] });
+    const old = await ensureGuestStorageIds(file, [{ id: 'board', storedPath: '/old', builtIn: false }]);
+    await updateExtensionStore(file, (current) => ({ ...current, paths: current.paths.filter((entry) => entry !== '/old') }));
+    expect(await ensureGuestStorageIds(file, [{ id: 'board', storedPath: '/old', builtIn: false }])).toEqual({});
+    expect((await readExtensionStore(file)).storageIds?.board).toBe(old.board);
+    await updateExtensionStore(file, (current) => {
+      const storageIds = { ...current.storageIds };
+      delete storageIds.board;
+      return { ...current, paths: [...current.paths, '/new'], storageIds };
+    });
+    const fresh = await ensureGuestStorageIds(file, [{ id: 'board', storedPath: '/new', builtIn: false }]);
+    expect(fresh.board).not.toBe(old.board);
+    await Promise.all([
+      ensureGuestStorageIds(file, [{ id: 'other', storedPath: '/other', builtIn: false }]),
+      setCapabilityGrants('board', file, ['prompt'], null),
+    ]);
+    const store = await readExtensionStore(file);
+    expect(store.storageIds?.other).toMatch(/^[0-9a-f-]{36}$/);
+    expect(store.capabilityGrants.board).toEqual(['prompt']);
   });
 
   test('two approvals at once both land', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
     directories.push(dir);
     const file = extensionsPersistPath(dir);
-      await writeExtensionStore(file, { paths: ['/a', '/b'] });
-      await Promise.all([
-        setCapabilityGrants('alpha', file, ['prompt'], null),
-        setCapabilityGrants('beta', file, ['filesystem'], { filesystem: ['~/notes/**'] }),
-      ]);
-      const store = await readExtensionStore(file);
-      expect(store.capabilityGrants).toEqual({ alpha: ['prompt'], beta: ['filesystem'] });
-      expect(store.capabilityScopes).toEqual({ beta: { filesystem: ['~/notes/**'] } });
+    await writeExtensionStore(file, { paths: ['/a', '/b'] });
+    await Promise.all([
+      setCapabilityGrants('alpha', file, ['prompt'], null),
+      setCapabilityGrants('beta', file, ['filesystem'], { filesystem: ['~/notes/**'] }),
+    ]);
+    const store = await readExtensionStore(file);
+    expect(store.capabilityGrants).toEqual({ alpha: ['prompt'], beta: ['filesystem'] });
+    expect(store.capabilityScopes).toEqual({ beta: { filesystem: ['~/notes/**'] } });
   });
 
   test('withdrawing approval also drops the recorded scope', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
     directories.push(dir);
     const file = extensionsPersistPath(dir);
-      await writeExtensionStore(file, { paths: ['/a'] });
-      await setCapabilityGrants('alpha', file, ['network'], { apiOrigin: 'https://api.example' });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: { apiOrigin: 'https://api.example' } });
-      await setCapabilityGrants('alpha', file, []);
-      const store = await readExtensionStore(file);
-      expect(store.capabilityGrants).toEqual({});
-      expect(store.capabilityScopes).toEqual({});
+    await writeExtensionStore(file, { paths: ['/a'] });
+    await setCapabilityGrants('alpha', file, ['network'], { apiOrigin: 'https://api.example' });
+    expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: { apiOrigin: 'https://api.example' } });
+    await setCapabilityGrants('alpha', file, []);
+    const store = await readExtensionStore(file);
+    expect(store.capabilityGrants).toEqual({});
+    expect(store.capabilityScopes).toEqual({});
   });
 
   test('drops a malformed scope entry on read instead of refusing the store', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
     directories.push(dir);
     const file = extensionsPersistPath(dir);
-      await fs.writeFile(file, JSON.stringify({
-        paths: ['/a'],
-        capabilityGrants: { alpha: ['filesystem'], beta: ['network'] },
-        capabilityScopes: { alpha: { filesystem: 'not-a-list' }, beta: { apiOrigin: 'https://api.example' } },
-      }));
-      const store = await readExtensionStore(file);
-      expect(store.capabilityScopes).toEqual({ beta: { apiOrigin: 'https://api.example' } });
+    await fs.writeFile(file, JSON.stringify({
+      paths: ['/a'],
+      capabilityGrants: { alpha: ['filesystem'], beta: ['network'] },
+      capabilityScopes: { alpha: { filesystem: 'not-a-list' }, beta: { apiOrigin: 'https://api.example' } },
+    }));
+    const store = await readExtensionStore(file);
+    expect(store.capabilityScopes).toEqual({ beta: { apiOrigin: 'https://api.example' } });
   });
 });
 
@@ -316,22 +316,22 @@ describe('session event scopes', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
     directories.push(dir);
     const file = extensionsPersistPath(dir);
-      const scope = { service: { exec: [], sockets: [], sessionEvents: { events: ['question-asked', 'turn-finished'], content: true } } };
-      await writeExtensionStore(file, {
-        paths: ['/a'],
-        sources: {},
-        gitOrigins: {},
-        capabilityGrants: { alpha: ['service', 'transcript'] },
-        capabilityScopes: { alpha: scope },
-      });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: scope });
-      // A malformed subscription drops that guest's scope, as any other malformed scope does.
-      await fs.writeFile(file, JSON.stringify({
-        paths: ['/a'],
-        capabilityGrants: { alpha: ['service'] },
-        capabilityScopes: { alpha: { service: { exec: [], sockets: [], sessionEvents: { events: 'turn-finished', content: true } } } },
-      }));
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({});
+    const scope = { service: { exec: [], sockets: [], sessionEvents: { events: ['question-asked', 'turn-finished'], content: true } } };
+    await writeExtensionStore(file, {
+      paths: ['/a'],
+      sources: {},
+      gitOrigins: {},
+      capabilityGrants: { alpha: ['service', 'transcript'] },
+      capabilityScopes: { alpha: scope },
+    });
+    expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: scope });
+    // A malformed subscription drops that guest's scope, as any other malformed scope does.
+    await fs.writeFile(file, JSON.stringify({
+      paths: ['/a'],
+      capabilityGrants: { alpha: ['service'] },
+      capabilityScopes: { alpha: { service: { exec: [], sockets: [], sessionEvents: { events: 'turn-finished', content: true } } } },
+    }));
+    expect((await readExtensionStore(file)).capabilityScopes).toEqual({});
   });
 });
 
@@ -340,12 +340,12 @@ describe('notification channel scopes', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
     directories.push(dir);
     const file = extensionsPersistPath(dir);
-      const scope = { service: { exec: [], sockets: [], notifications: { kind: 'fixed', origin: 'https://slack.com' } } };
-      await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: scope } });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: scope });
-      const typed = { service: { exec: [], sockets: [], notifications: { kind: 'user' } } };
-      await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: typed } });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: typed });
+    const scope = { service: { exec: [], sockets: [], notifications: { kind: 'fixed', origin: 'https://slack.com' } } };
+    await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: scope } });
+    expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: scope });
+    const typed = { service: { exec: [], sockets: [], notifications: { kind: 'user' } } };
+    await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: typed } });
+    expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: typed });
   });
 });
 
@@ -354,26 +354,12 @@ describe('quota scopes', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
     directories.push(dir);
     const file = extensionsPersistPath(dir);
-      const scope = { service: { exec: [], sockets: [], quota: { providers: ['deepinfra', 'openrouter'] } } };
-      await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: scope } });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: scope });
-      const empty = { service: { exec: [], sockets: [], quota: { providers: [] } } };
-      await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: empty } });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: empty });
-  });
-});
-
-describe('tracker scopes', () => {
-  test('round-trips the service grant\'s tracker scope', async () => {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
-    directories.push(dir);
-    const file = extensionsPersistPath(dir);
-      const scope = { service: { exec: [], sockets: [], tracker: { instances: { kind: 'fixed', origin: 'https://acme.atlassian.net' }, oauth: { authorizeUrl: 'https://auth.example/a', tokenUrl: 'https://auth.example/t' }, urls: ['/browse/{id}'] } } };
-      await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: scope } });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: scope });
-      const typed = { service: { exec: [], sockets: [], tracker: { instances: { kind: 'user' }, oauth: null, urls: ['/issue/{id}'] } } };
-      await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: typed } });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: typed });
+    const scope = { service: { exec: [], sockets: [], quota: { providers: ['deepinfra', 'openrouter'] } } };
+    await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: scope } });
+    expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: scope });
+    const empty = { service: { exec: [], sockets: [], quota: { providers: [] } } };
+    await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['service'] }, capabilityScopes: { alpha: empty } });
+    expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: empty });
   });
 });
 
@@ -382,11 +368,11 @@ describe('links scopes', () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-guest-persist-'));
     directories.push(dir);
     const file = extensionsPersistPath(dir);
-      const scope = { links: { action: 'open', keys: ['DEMO'], origin: 'https://tasks.example.com', identifier: 'key-number', urls: ['/tasks/{id}'] } };
-      await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['links'] }, capabilityScopes: { alpha: scope } });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: scope });
-      const textOnly = { links: { action: 'open', keys: ['DEMO'], origin: null, identifier: null, urls: [] } };
-      await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['links'] }, capabilityScopes: { alpha: textOnly } });
-      expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: textOnly });
+    const scope = { links: { action: 'open', keys: ['DEMO'], origin: 'https://tasks.example.com', identifier: 'key-number', urls: ['/tasks/{id}'] } };
+    await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['links'] }, capabilityScopes: { alpha: scope } });
+    expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: scope });
+    const textOnly = { links: { action: 'open', keys: ['DEMO'], origin: null, identifier: null, urls: [] } };
+    await writeExtensionStore(file, { paths: ['/a'], sources: {}, gitOrigins: {}, capabilityGrants: { alpha: ['links'] }, capabilityScopes: { alpha: textOnly } });
+    expect((await readExtensionStore(file)).capabilityScopes).toEqual({ alpha: textOnly });
   });
 });

@@ -214,14 +214,14 @@ describe('extension source-control descriptors', () => {
   });
 
   it('never serves a host a built-in provider serves, declared or entered', () => {
-    for (const origin of ['https://github.com', 'https://gitlab.com', 'https://GitHub.com/']) {
+    for (const origin of ['https://github.com', 'https://GitHub.com/']) {
       expect(() => build({ instances: { ...contribution().instances, defaultInstances: [origin] } })).toThrow(/default instance.*built-in/);
     }
     const open = build({ instances: { ...contribution().instances, custom: true, allowPort: true } });
     expect(() => open.instance.normalize('https://github.com')).toThrow(/built-in/);
-    expect(() => open.instance.normalize('gitlab.com')).toThrow(/built-in/);
-    expect(() => open.instance.normalize('https://gitlab.com:8443')).toThrow(/built-in/);
-    expect(open.instance.normalize('https://gitlab.example.com')).toBe('https://gitlab.example.com');
+    expect(() => open.instance.normalize('github.com')).toThrow(/built-in/);
+    expect(() => open.instance.normalize('https://github.com:8443')).toThrow(/built-in/);
+    expect(open.instance.normalize('https://git.example.com')).toBe('https://git.example.com');
   });
 
   it('refuses a guest id too long for a provider id, a foreign wire and broken defaults', () => {
@@ -359,7 +359,7 @@ describe('extension source-control descriptors', () => {
     const descriptor = build();
     sourceControlProviderDescriptors.attachExtension(descriptor);
     expect(sourceControlProviderDescriptors.get('ext-forge')).toBe(descriptor);
-    expect(sourceControlProviderDescriptors.list().map((entry) => entry.id)).toEqual(['github', 'gitlab', 'gitea', 'gerrit', 'forgejo', 'ext-forge']);
+    expect(sourceControlProviderDescriptors.list().map((entry) => entry.id)).toEqual(['github', 'ext-forge']);
   });
 });
 

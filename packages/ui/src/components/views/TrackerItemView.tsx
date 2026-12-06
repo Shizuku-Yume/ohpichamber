@@ -9,14 +9,12 @@ import {
     useRepositoryReadContext,
     useRepositoryReferenceDetail,
     useRepositoryReferenceList,
-    useTrackerItemDetail,
 } from '@/components/references/referenceSources';
 import { IDLE_PULL_STATUS } from '@/components/references/useReferenceBrowser';
 import { SourceBoardActions, SourceBoardPullLinks, SourceBoardStateMenuItems } from '@/components/sourceBoard/SourceBoardActions';
 import { SourceBoardChecksDialog } from '@/components/sourceBoard/SourceBoardChecksDialog';
 import { SourceBoardAssignees, SourceBoardLabels, SourceBoardReviewerPicker } from '@/components/sourceBoard/SourceBoardMetaEditors';
 import { SourceBoardReply } from '@/components/sourceBoard/SourceBoardReply';
-import { SourceBoardTrackerStatus } from '@/components/sourceBoard/SourceBoardTrackerStatus';
 import { isSameRepositoryItemLink, settleTrackerItemRequest, trackerTargetOfUrl, useShowTrackerItem, wasTrackerItemRequested } from '@/components/sourceBoard/openTrackerItem';
 import { useLinkRepository } from '@/components/sourceBoard/boardRepository';
 import { usePullAttachments } from '@/components/sourceBoard/pullAttachments';
@@ -32,9 +30,7 @@ import { useI18n } from '@/lib/i18n';
 import { repositoryItemLink, repositoryLinkContextOfUrl } from '@/lib/source-control/repositoryLinks';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { useTrackedItems } from '@/lib/trackedItems/interest';
-import { isTrackedWorkItem, type TrackedItem } from '@/lib/trackedItems/model';
-import { useTrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
-import { useTrackerSourceStatus } from '@/lib/trackers/sources';
+import { type TrackedItem } from '@/lib/trackedItems/model';
 import { openExternalUrl } from '@/lib/url';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -52,8 +48,7 @@ type TrackerItemViewProps = {
 
 export const TrackerItemView: React.FC<TrackerItemViewProps> = (props) => {
     const urls = useRepositoryUrlMatcher();
-    const trackerUrls = useTrackerUrlMatcher();
-    const target = trackerTargetOfUrl(props.url, urls, trackerUrls);
+    const target = trackerTargetOfUrl(props.url, urls);
     useBoardRevalidation(props.visible);
     const { panelDirectory, tabId, url } = props;
     const fallBack = React.useCallback(() => {
@@ -65,9 +60,7 @@ export const TrackerItemView: React.FC<TrackerItemViewProps> = (props) => {
 
     const content = !target
         ? <UnavailableState url={url} />
-        : target.source === 'tracker'
-            ? <TrackerWorkItem url={url} provider={target.provider} identifier={target.identifier} visible={props.visible} onUnavailable={fallBack} onShown={settle} />
-            : <RepositoryTrackerItem {...props} kind={target.kind} onUnavailable={fallBack} onShown={settle} />;
+        : <RepositoryTrackerItem {...props} kind={target.kind} onUnavailable={fallBack} onShown={settle} />;
 
     return <div className="h-full min-h-0">{content}</div>;
 };
@@ -143,7 +136,7 @@ const RepositoryTrackerItem: React.FC<TrackerItemViewProps & { kind: RepositoryR
     const context = React.useMemo(() => (boundContext && linked ? { ...boundContext, linked: true as const } : boundContext), [boundContext, linked]);
     const writeContext = linked ? null : context;
     const followed = React.useMemo(
-        () => lookup.followed.filter((item) => !isTrackedWorkItem(item) && item.number === reference?.number),
+        () => lookup.followed.filter((item) => item.number === reference?.number),
         [lookup.followed, reference],
     );
     useTrackedItems(visible ? followed : NO_FOLLOWED);
@@ -214,7 +207,6 @@ const RepositoryTrackerItem: React.FC<TrackerItemViewProps & { kind: RepositoryR
                 item={item}
                 directory={readDirectory}
                 pullStatus={pull ? pullStatusOf(pull) : IDLE_PULL_STATUS}
-                trackerDetail={{ status: 'idle' }}
                 repositoryDetail={detail}
                 purpose="attach"
                 pinned
@@ -264,57 +256,5 @@ const RepositoryTrackerItem: React.FC<TrackerItemViewProps & { kind: RepositoryR
                 />
             ) : null}
         </>
-    );
-};
-
-const TrackerWorkItem: React.FC<{
-    url: string;
-    provider: string;
-    identifier: string;
-    visible: boolean;
-    onUnavailable: FallBack;
-    onShown: () => void;
-}> = ({ url, provider, identifier, visible, onUnavailable, onShown }) => {
-    const { t } = useI18n();
-    const source = useTrackerSourceStatus(provider);
-    const { detail, refresh, refreshFromHost, followed } = useTrackerItemDetail(source === 'ready' ? { provider, id: identifier, identifier } : null, true);
-    useTrackedItems(visible ? followed : NO_FOLLOWED);
-    const showTrackerItem = useShowTrackerItem();
-    const now = useMinuteTickerNow(true);
-
-    const disconnected = source !== 'ready';
-    const failed = detail.status === 'error';
-    const ready = detail.status === 'ready';
-    React.useEffect(() => {
-        if (disconnected || failed) onUnavailable();
-    }, [disconnected, failed, onUnavailable]);
-    React.useEffect(() => {
-        if (ready) onShown();
-    }, [onShown, ready]);
-
-    if (disconnected) return <UnavailableState url={url} />;
-    if (detail.status === 'error') {
-        return <TrackerState message={detail.error || t('contextPanel.tracker.loadFailed')} onRetry={() => void refresh()} />;
-    }
-    if (detail.status !== 'ready') return <TrackerState message={t('common.loading')} />;
-
-    const item: ReferencePickerItem = { source: 'tracker', provider, item: detail.value };
-    return (
-        <ReferencePreview
-            item={item}
-            directory={null}
-            pullStatus={IDLE_PULL_STATUS}
-            trackerDetail={detail}
-            repositoryDetail={{ status: 'idle' }}
-            purpose="attach"
-            pinned
-            includeDiff={false}
-            onIncludeDiffChange={() => undefined}
-            now={now}
-            footer={<SourceBoardActions item={item} project={null} context={null} onStartWorktree={() => undefined} onChanged={() => void refresh()} worktreeAvailable={false} />}
-            trackerStateControl={<SourceBoardTrackerStatus item={detail.value} onChanged={() => void refresh()} />}
-            onOpenTrackerItem={(child) => { showTrackerItem(child.url, null); }}
-            onRefresh={refreshFromHost}
-        />
     );
 };

@@ -5,21 +5,17 @@ import type { BindingTransportAccount } from './binding-service-contracts.js';
 import type { createSourceControlAuthStore } from './auth-storage.js';
 import type { createExtensionProvider, ExtensionProviderOptions } from './extension-provider.js';
 import type { GitHubProviderOptions } from '../github/provider.js';
-import type { GitLabProviderOptions } from '../gitlab/provider.js';
-import type { GiteaProviderOptions } from '../gitea/provider.js';
-import type { GerritProviderOptions } from '../gerrit/provider.js';
-import type { ForgejoProviderOptions } from '../forgejo/provider.js';
 
 export type AccountEventPayloads = {
   connected: Parameters<AccountEvents['connected']>[0];
   invalidated: { provider: string; instance: unknown; accountId: unknown };
   removed: Parameters<AccountEvents['removed']>[0];
 };
-type AccountListener = { [Kind in keyof AccountEventPayloads]?: (payload: AccountEventPayloads[Kind]) => void | Promise<void> };
 type ReadSettings = ReturnType<typeof createSettingsRuntime>['readSettingsFromDisk'];
 type AuthStore = ReturnType<typeof createSourceControlAuthStore>;
-type ExtensionServices = Pick<ExtensionProviderOptions, 'handles' | 'persistPath' | 'currentGuest' | 'reconcile'>;
+type AccountListener = { [Kind in keyof AccountEventPayloads]?: (payload: AccountEventPayloads[Kind]) => void | Promise<void> };
 
+type ExtensionServices = Pick<ExtensionProviderOptions, 'handles' | 'persistPath' | 'currentGuest' | 'reconcile'>;
 export type RegisteredMutationInput = object;
 type RegisteredProviderTarget = object;
 export interface TransportCredentialRequest {
@@ -55,20 +51,12 @@ type HostOptions<Options> = Options extends unknown
   : never;
 export interface BuiltInHostServices {
   readonly github?: HostOptions<GitHubProviderOptions>;
-  readonly gitlab?: HostOptions<GitLabProviderOptions>;
-  readonly gitea?: HostOptions<GiteaProviderOptions>;
-  readonly gerrit?: HostOptions<GerritProviderOptions>;
-  readonly forgejo?: HostOptions<ForgejoProviderOptions>;
 }
 type ProviderHostServices = NonNullable<BuiltInHostServices[keyof BuiltInHostServices]>;
 type HostServices = BuiltInHostServices & { readonly [id: ProviderId]: ProviderHostServices | undefined };
 
 const BUILT_IN_LOADERS: ProviderLoaders = Object.freeze({
   github: () => import('../github/provider.js'),
-  gitlab: () => import('../gitlab/provider.js'),
-  gitea: () => import('../gitea/provider.js'),
-  gerrit: () => import('../gerrit/provider.js'),
-  forgejo: () => import('../forgejo/provider.js'),
 });
 
 export function createAccountEvents() {

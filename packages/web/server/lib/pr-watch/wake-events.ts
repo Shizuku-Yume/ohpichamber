@@ -33,7 +33,6 @@ export const prWatchSnapshotSchema = z.object({
 export type PrWatchPullSnapshot = z.output<typeof prWatchSnapshotSchema>;
 
 const GITHUB_PULL = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)(?:\/|$)/;
-const GITLAB_MERGE_REQUEST = /^\/(.+)\/([^/]+)\/-\/merge_requests\/(\d+)(?:\/|$)/;
 
 export const parsePullRequestUrl = (value: JsonValue | undefined): TrackedThread | null => {
   const address = parse(z.string().trim().min(1), value);
@@ -45,11 +44,6 @@ export const parsePullRequestUrl = (value: JsonValue | undefined): TrackedThread
   if (github) {
     const [, owner, repo, number] = github;
     return parseTrackedItem({ provider: 'github', instance: host === 'github.com' ? undefined : host, kind: 'pull', owner, repo, number: Number(number) });
-  }
-  const gitlab = GITLAB_MERGE_REQUEST.exec(url.pathname);
-  if (gitlab) {
-    const [, owner, repo, number] = gitlab;
-    return parseTrackedItem({ provider: 'gitlab', instance: url.origin, kind: 'pull', owner, repo, number: Number(number) });
   }
   return null;
 };

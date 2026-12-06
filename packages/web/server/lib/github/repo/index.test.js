@@ -172,7 +172,7 @@ describe('resolveGitHubRepoFromDirectory', () => {
   });
 
   test('rejects a remote for a host gh never authenticated with, even with an enterprise token in the environment', async () => {
-    const dir = createCheckout('https://gitlab.com/acme/app.git');
+    const dir = createCheckout('https://codeberg.org/acme/app.git');
     const previousToken = process.env.GH_ENTERPRISE_TOKEN;
     process.env.GH_ENTERPRISE_TOKEN = 'env-enterprise-token';
     try {
@@ -181,7 +181,7 @@ describe('resolveGitHubRepoFromDirectory', () => {
       // The remote is still reported, so routes can distinguish a remote that
       // exists but is not an approved host (repo null, remoteUrl set) from one
       // that could not be read (both null).
-      expect(result.remoteUrl).toBe('https://gitlab.com/acme/app.git');
+      expect(result.remoteUrl).toBe('https://codeberg.org/acme/app.git');
     } finally {
       if (previousToken === undefined) delete process.env.GH_ENTERPRISE_TOKEN;
       else process.env.GH_ENTERPRISE_TOKEN = previousToken;
@@ -194,7 +194,7 @@ describe('resolveGitHubRepoFromDirectory', () => {
 
     const result = await resolveGitHubRepoFromDirectory(dir, 'origin', resolveHostName);
     expect(result.repo).toEqual({ owner: 'acme', repo: 'app', host: 'github.com', url: 'https://github.com/acme/app' });
-    await expect(resolveGitHubRepoFromDirectory(dir, 'origin', async () => 'gitlab.com')).resolves.toMatchObject({ repo: null });
+    await expect(resolveGitHubRepoFromDirectory(dir, 'origin', async () => 'codeberg.org')).resolves.toMatchObject({ repo: null });
     await expect(resolveGitHubRepoFromDirectory(dir, 'origin', async () => null)).resolves.toMatchObject({ repo: null });
 
     const userless = createCheckout('gh-work:acme/app.git');

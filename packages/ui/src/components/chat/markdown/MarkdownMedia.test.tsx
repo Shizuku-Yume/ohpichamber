@@ -27,7 +27,7 @@ function Chat({ children, settled = true, id = 'message' }: { children: React.Re
   return <MarkdownMediaProvider content={id} mode="assistant" sessionId="session" messageId={id} directory="/repo" settled={settled}>{children}</MarkdownMediaProvider>;
 }
 function Document({ children, scheme = 'dark' }: { children: React.ReactNode; scheme?: 'light' | 'dark' }) {
-  return <MarkdownMediaProvider content="document" mode="document" directory="/repo" settled documentAssets={{ filePath: '/repo/docs/readme.md', workspaceRoot: '/repo', onOpenFile: () => {}, colorScheme: scheme }}>{children}</MarkdownMediaProvider>;
+  return <MarkdownMediaProvider content="document" mode="document" directory="/repo" settled documentAssets={{ filePath: '/repo/docs/readme.md', workspaceRoot: '/repo', onOpenFile: () => { }, colorScheme: scheme }}>{children}</MarkdownMediaProvider>;
 }
 beforeEach(() => {
   const dom = new Window({ url: 'https://app.test' });
@@ -221,7 +221,7 @@ describe('React-owned Markdown media', () => {
         enter = () => callback([{ isIntersecting: true, intersectionRatio: 1, target: host, time: 0, boundingClientRect: host.getBoundingClientRect(), intersectionRect: host.getBoundingClientRect(), rootBounds: null }], this);
       }
       observe() { observers += 1; }
-      unobserve() {}
+      unobserve() { }
       disconnect() { if (this.observing) { observers -= 1; this.observing = false; } }
       takeRecords() { return []; }
       private observing = true;
@@ -340,7 +340,7 @@ describe('React-owned Markdown media', () => {
       constructor(callback: IntersectionObserverCallback) {
         enter = () => callback([{ isIntersecting: true, intersectionRatio: 1, target: host, time: 0, boundingClientRect: host.getBoundingClientRect(), intersectionRect: host.getBoundingClientRect(), rootBounds: null }], this);
       }
-      observe() {} unobserve() {} disconnect() {} takeRecords() { return []; }
+      observe() { } unobserve() { } disconnect() { } takeRecords() { return []; }
     }
     Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: Observer });
     try {
@@ -364,7 +364,7 @@ describe('React-owned Markdown media', () => {
         observers.push(this.record);
       }
       observe(target: Element) { this.record.targets.push(target); }
-      unobserve() {} disconnect() {} takeRecords() { return []; }
+      unobserve() { } disconnect() { } takeRecords() { return []; }
     }
     Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: Observer });
     host.style.overflowY = 'auto';
@@ -396,7 +396,7 @@ describe('React-owned Markdown media', () => {
     expect(host.querySelector('source')?.getAttribute('srcset')).toBe('blob:document-image');
   });
   test('a body reads a project upload route itself and leaves any other path a plain address', async () => {
-    const upload = '/api/source-control/gitlab/uploads/66dbcd21ec5d24ed6ea225176098d52b/shot.png?owner=team';
+    const upload = '/api/source-control/github/uploads/66dbcd21ec5d24ed6ea225176098d52b/shot.png?owner=team';
     await act(async () => root.render(<MarkdownMediaProvider content="body" mode="document" directory="/repo" settled><MarkdownImage src={upload} alt="shot" /></MarkdownMediaProvider>));
     await flush();
     expect(host.querySelector('img')?.getAttribute('src')).toBe('blob:document-image');
@@ -408,7 +408,7 @@ describe('React-owned Markdown media', () => {
     expect(requests).toEqual([]);
   });
   test('a body reads a failed project upload again when it is shown again', async () => {
-    const upload = '/api/source-control/gitlab/uploads/66dbcd21ec5d24ed6ea225176098d52b/shot.png?owner=team';
+    const upload = '/api/source-control/github/uploads/66dbcd21ec5d24ed6ea225176098d52b/shot.png?owner=team';
     const answered = globalThis.fetch;
     globalThis.fetch = async () => new Response(null, { status: 503 });
     const body = (shown: boolean) => <MarkdownMediaProvider content="body" mode="document" directory="/repo" settled>{shown ? <MarkdownImage src={upload} alt="shot" /> : null}</MarkdownMediaProvider>;
@@ -472,14 +472,14 @@ describe('React-owned Markdown media', () => {
     expect(host.querySelector('p')?.style.maxWidth).toContain('100px');
   });
   test('picture keeps a valid fallback image while a document source is still loading', async () => {
-    globalThis.fetch = () => new Promise(() => {});
+    globalThis.fetch = () => new Promise(() => { });
     await act(async () => root.render(<Document><MarkdownPicture><MarkdownSource srcSet="./theme.png" /><MarkdownImage src="./fallback.png" alt="fallback" /></MarkdownPicture></Document>));
     expect(host.querySelector('picture > img')?.getAttribute('alt')).toBe('fallback');
     expect(host.querySelector('picture > span')).toBeNull();
     expect(host.querySelector('picture > img')?.hasAttribute('src')).toBe(false);
   });
   test('refreshes expired grants once per part when opening a multi-image gallery', async () => {
-    const part = <MarkdownMediaProvider content="expiry" mode="assistant" sessionId="expiry" messageId="expiry" directory="/repo" settled onShowPopup={() => {}}><MarkdownImage src="first.png" /><MarkdownImage src="second.png" /></MarkdownMediaProvider>;
+    const part = <MarkdownMediaProvider content="expiry" mode="assistant" sessionId="expiry" messageId="expiry" directory="/repo" settled onShowPopup={() => { }}><MarkdownImage src="first.png" /><MarkdownImage src="second.png" /></MarkdownMediaProvider>;
     globalThis.fetch = async (input, init) => {
       if (String(input).includes('url-token')) return Response.json({ token: 'short', expiresAt: Date.now() + 60_000 });
       const body = JSON.parse(String(init?.body)) as { sources: string[] }; batches.push(body.sources);
@@ -614,10 +614,10 @@ describe('React-owned Markdown media', () => {
     };
     const { MarkdownContent } = await import('../MarkdownRendererImpl');
     const { I18nProvider } = await import('@/lib/i18n');
-    await act(async () => root.render(<I18nProvider><MarkdownContent content="![flow](../assets/flow.png)" directory="/repo" enableFileReferences={false} documentAssets={{ filePath: '/home/user/plans/plan.md', workspaceRoot: '/repo', onOpenFile: () => {}, colorScheme: 'dark' }} /></I18nProvider>)); await flush();
+    await act(async () => root.render(<I18nProvider><MarkdownContent content="![flow](../assets/flow.png)" directory="/repo" enableFileReferences={false} documentAssets={{ filePath: '/home/user/plans/plan.md', workspaceRoot: '/repo', onOpenFile: () => { }, colorScheme: 'dark' }} /></I18nProvider>)); await flush();
     expect(requests.some((url) => url.includes('path=%2Fhome%2Fuser%2Fassets%2Fflow.png'))).toBe(true);
     expect(host.querySelector('img')?.getAttribute('src')).toBe('blob:document-image');
-    await act(async () => root.render(<I18nProvider><MarkdownContent content={'<picture><source srcset="./hero.png"><img alt="Hero"></picture>'} directory="/repo" allowRawHtml enableFileReferences={false} documentAssets={{ filePath: '/repo/docs/readme.md', workspaceRoot: '/repo', onOpenFile: () => {}, colorScheme: 'dark' }} /></I18nProvider>)); await flush();
+    await act(async () => root.render(<I18nProvider><MarkdownContent content={'<picture><source srcset="./hero.png"><img alt="Hero"></picture>'} directory="/repo" allowRawHtml enableFileReferences={false} documentAssets={{ filePath: '/repo/docs/readme.md', workspaceRoot: '/repo', onOpenFile: () => { }, colorScheme: 'dark' }} /></I18nProvider>)); await flush();
     expect(host.querySelector('picture > img')?.getAttribute('alt')).toBe('Hero');
     expect(host.querySelector('picture > source')?.getAttribute('srcset')).toBe('blob:document-image');
   });

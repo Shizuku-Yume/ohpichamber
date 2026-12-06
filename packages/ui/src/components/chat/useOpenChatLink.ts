@@ -19,8 +19,8 @@ export function useOpenChatLink(directory: string) {
   const inWorkspace = useChatSurfaceMode() !== 'mini-chat';
 
   const openElsewhere = React.useCallback((url: string) => {
-    const { openTrackerLinksOnBoard, openLinksInBrowserPanel, openContextPreview } = useUIStore.getState();
-    if (inWorkspace && openTrackerLinksOnBoard && showTrackerItem(url, directory)) return;
+    const { openLinksInBrowserPanel, openContextPreview } = useUIStore.getState();
+    if (inWorkspace && showTrackerItem(url, directory)) return;
     if (inWorkspace && openLinksInBrowserPanel && !mobile && isDesktopShell() && directory) {
       openContextPreview(directory, url);
       return;

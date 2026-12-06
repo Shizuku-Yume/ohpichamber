@@ -410,7 +410,7 @@ const UNINDEXED_ANCHORS = new Map(Object.entries({
   // no stable registry entry can name it (registry rule: no dynamic entities).
   'integrations.extensions.': 'per-extension catalog card: `integrations.extensions.${definition.guestId}`',
   'integrations.channels.': 'per-channel card: `integrations.channels.${channel.providerId}`',
-  'integrations.source-control.': 'per-provider card: `integrations.source-control.${descriptor.id}` beyond the indexed github/gitlab ids',
+  'integrations.source-control.': 'per-provider card: `integrations.source-control.${descriptor.id}` beyond the indexed github id',
   'layout.mobile-workspace-tabs.': 'per-tab row: `${settingsItemPrefix}${item.id}` in SettingsSortableVisibilityList',
   'plugins.fileName': 'filename field inside the add-plugin draft dialog; the indexed `plugins.spec` target already lands the user in that dialog',
 }));
@@ -441,15 +441,9 @@ const SEARCH_TARGET_REDIRECTS = new Map(Object.entries({
  * to one file. Each entry names the mechanism that writes its anchor.
  */
 const UNANCHORED_SEARCH_ITEMS = new Map(Object.entries({
-  'integrations.linear': 'tracker card anchor is `integrations.${providerId}`; provider ids are runtime-registered',
-  'integrations.linear.add-workspace': '`integrations.${providerId}.add-workspace` on the linear tracker card',
-  'integrations.linear.mapping': '`integrations.${providerId}.mapping` on the linear tracker card',
-  'integrations.linear.session-comments': '`integrations.${providerId}.session-comments` on the linear tracker card',
   'integrations.extensions.excalidraw': '`integrations.extensions.${guestId}` catalog card for guestId excalidraw',
   'integrations.source-control.github': '`integrations.source-control.${descriptor.id}` card; provider ids are runtime-registered',
-  'integrations.source-control.gitlab': '`integrations.source-control.${descriptor.id}` card; provider ids are runtime-registered',
   'integrations.source-control.github.connect': '`${settingsItem}.connect` inside the github source-control card',
-  'integrations.source-control.gitlab.connect': '`${settingsItem}.connect` inside the gitlab source-control card',
   'behavior.files.rules-md': '`itemAnchor` expression picks rules-md on the global scope in BehaviorSidebar',
   'behavior.files.system-md': '`itemAnchor` expression picks system-md on the global scope in BehaviorSidebar',
 }));

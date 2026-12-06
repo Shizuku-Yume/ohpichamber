@@ -143,12 +143,10 @@ const until = async (check, timeoutMs = 2_000) => {
 };
 
 describe('parsePullRequestUrl', () => {
-  it('reads GitHub, GitHub Enterprise and GitLab addresses, and nothing else', () => {
+  it('reads GitHub and GitHub Enterprise addresses, and nothing else', () => {
     expect(parsePullRequestUrl('https://github.com/acme/app/pull/7/files')).toMatchObject({ provider: 'github', owner: 'acme', repo: 'app', number: 7 });
     expect(parsePullRequestUrl('https://git.acme.com/team/app/pull/3')).toMatchObject({ provider: 'github', instance: 'git.acme.com', number: 3 });
-    expect(parsePullRequestUrl('https://gitlab.com/group/sub/app/-/merge_requests/12')).toMatchObject({
-      provider: 'gitlab', instance: 'https://gitlab.com', owner: 'group/sub', repo: 'app', number: 12,
-    });
+    expect(parsePullRequestUrl('https://gitlab.com/group/sub/app/-/merge_requests/12')).toBeNull();
     expect(parsePullRequestUrl('https://github.com/acme/app/issues/7')).toBeNull();
     expect(parsePullRequestUrl('not a url')).toBeNull();
   });

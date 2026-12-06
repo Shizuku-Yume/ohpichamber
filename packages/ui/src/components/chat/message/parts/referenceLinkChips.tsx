@@ -4,17 +4,16 @@ import { isSameRepositoryItemLink } from '@/components/sourceBoard/openTrackerIt
 import { PromptContextSchema, type PromptContext, type SessionMetadata } from '@ohpichamber/agent-contract';
 import { referenceLinkChip, type ReferenceLinkChip } from '@/lib/messages/referenceLinkChip';
 import { useRepositoryUrlMatcher, type RepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { useTrackerUrlMatcher, type TrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
 import { findWebLinks } from '../../composer/referenceLinks';
 import { CONTEXT_METADATA_KEY, readContextPart, type ContextPartPayload } from '@/lib/messages/contextParts';
 import type { InlineTextNode } from './attachmentCitationChips';
 import { ReferenceLinkChipButton } from './ReferenceLinkChipButton';
 
-type InlineLinkedItem = Extract<ContextPartPayload, { kind: 'repository-issue' | 'repository-discussion' | 'change-request' | 'tracker-item' }>;
+type InlineLinkedItem = Extract<ContextPartPayload, { kind: 'repository-issue' | 'repository-discussion' | 'change-request' }>;
 
 const linkedItemOfPromptContext = (part: PromptContext): InlineLinkedItem | null => {
     const payload = part.kind === 'context' ? readContextPart(part) : null;
-    return payload && (payload.kind === 'repository-issue' || payload.kind === 'repository-discussion' || payload.kind === 'change-request' || payload.kind === 'tracker-item') ? payload : null;
+    return payload && (payload.kind === 'repository-issue' || payload.kind === 'repository-discussion' || payload.kind === 'change-request') ? payload : null;
 };
 
 type InlineReferenceLink = { chip: ReferenceLinkChip; url: string; part: PromptContext };
@@ -28,21 +27,10 @@ const withoutCode = (text: string): string => text
     .replace(/^(?: {4}|\t).*$/gm, ' ')
     .replace(/(`+)[\s\S]*?\1/g, ' ');
 
-const namesItem = (link: string, item: InlineLinkedItem, urls: RepositoryUrlMatcher, trackerUrls: TrackerUrlMatcher): boolean => {
-    const tracked = trackerUrls(link);
-    if (tracked) {
-        return item.kind === 'tracker-item'
-            && item.provider === tracked.provider
-            && item.identifier.toUpperCase() === tracked.identifier.toUpperCase();
-    }
-    return item.kind !== 'tracker-item' && isSameRepositoryItemLink(link, item.url, urls);
-};
-
 export function referenceLinkChipsOf(
     texts: readonly string[],
     parts: readonly PromptContext[],
     urls: RepositoryUrlMatcher,
-    trackerUrls: TrackerUrlMatcher,
 ): ReferenceLinkChips {
     const items = parts.flatMap((part) => {
         const item = linkedItemOfPromptContext(part);
@@ -54,7 +42,7 @@ export function referenceLinkChipsOf(
         for (const { link } of findWebLinks(withoutCode(text))) {
             if (chips?.has(link)) continue;
             const linked = items.find(({ item }) => item.kind === 'change-request' && item.sourceLinks?.includes(link))
-                ?? items.find(({ item }) => namesItem(link, item, urls, trackerUrls));
+                ?? items.find(({ item }) => isSameRepositoryItemLink(link, item.url, urls));
             if (!linked) continue;
             chips ??= new Map();
             chips.set(link, { chip: referenceLinkChip(linked.item, urls.descriptorOf), url: linked.item.url, part: linked.part });
@@ -71,8 +59,6 @@ export function referenceContextsOfLinks(links: LinkedItems | undefined, urls: R
         if (link.kind === 'issue' || link.kind === 'pull') {
             const provider = urls.match(link.url)?.provider;
             payload = { kind: link.kind === 'issue' ? 'repository-issue' : 'change-request', number: link.number, title: link.title, url: link.url, ...(provider ? { provider } : {}) };
-        } else if (link.kind === 'linear' || link.kind === 'tracker') {
-            payload = { kind: 'tracker-item', provider: link.kind === 'linear' ? 'linear' : link.provider, identifier: link.identifier, title: link.title, url: link.url };
         } else return [];
         return [PromptContextSchema.parse({ kind: 'context', text: '', metadata: { [CONTEXT_METADATA_KEY]: payload } })];
     });
@@ -80,8 +66,7 @@ export function referenceContextsOfLinks(links: LinkedItems | undefined, urls: R
 
 export function useSessionReferenceLinkChips(text: string, links: LinkedItems | undefined): ReferenceLinkChips {
     const urls = useRepositoryUrlMatcher();
-    const trackerUrls = useTrackerUrlMatcher();
-    return React.useMemo(() => referenceLinkChipsOf([text], referenceContextsOfLinks(links, urls), urls, trackerUrls), [links, text, trackerUrls, urls]);
+    return React.useMemo(() => referenceLinkChipsOf([text], referenceContextsOfLinks(links, urls), urls), [links, text, urls]);
 }
 
 export const ReferenceLinkChipsContext = React.createContext<ReferenceLinkChips>(NO_CHIPS);

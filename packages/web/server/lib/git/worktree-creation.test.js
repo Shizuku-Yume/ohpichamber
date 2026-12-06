@@ -26,6 +26,7 @@ import { createSourceControlAuditStore } from '../source-control/audit-storage.j
 import { createBindingService } from '../source-control/binding-service.js';
 import { createBindingStore } from '../source-control/binding-storage.js';
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { githubDescriptor } from '../github/descriptor.js';
 import { createRepositoryIdResolver, resolveRepositoryIdentity } from '../source-control/repository-identity.js';
 
 const sourceRequest = {
@@ -356,13 +357,32 @@ describe('worktree creation from a change request', () => {
   });
 
   describe('a change host\'s revision head', () => {
-    const changeContext = { ...sourceRequest.context, provider: 'gerrit', instance: 'https://gerrit.example.com' };
+    // No built-in provider creates changes by push, so the change host is an
+    // extension-style registration beside one that creates by API.
+    const changeHost = 'ext-changehost';
+    const changeRegistration = {
+      ...githubDescriptor,
+      id: changeHost,
+      label: 'Change Host',
+      iconId: 'changehost',
+      instance: {
+        form: 'origin',
+        defaultInstances: [],
+        normalize: (instance) => instance,
+        origin: (instance) => new URL(instance),
+      },
+      capabilities: { ...githubDescriptor.capabilities, createVia: 'push' },
+    };
+    beforeAll(() => sourceControlProviderDescriptors.attachExtension(changeRegistration));
+    afterAll(() => sourceControlProviderDescriptors.detachExtension(changeHost));
+
+    const changeContext = { ...sourceRequest.context, provider: changeHost, instance: 'https://review.example.com' };
     const changeSource = {
       ...resolvedSource, context: changeContext, sourceProject: sourceRequest.project, headRef: 'refs/changes/42/42/3',
-      classification: 'same-repository', requestedRemoteName: 'origin', endpoint: 'https://gerrit.example.com/acme/app',
+      classification: 'same-repository', requestedRemoteName: 'origin', endpoint: 'https://review.example.com/acme/app',
     };
     const changeRequest = { ...request, branchName: 'whatever', changeRequestSource: { ...sourceRequest, context: changeContext } };
-    const libraries = { getRepositoryRemoteUrls: vi.fn(async () => [{ name: 'origin', fetchUrl: 'https://gerrit.example.com/acme/app' }]) };
+    const libraries = { getRepositoryRemoteUrls: vi.fn(async () => [{ name: 'origin', fetchUrl: 'https://review.example.com/acme/app' }]) };
 
     it('fetches the revision ref and checks it out on change-<number>', async () => {
       const { dependencies, creation, libraries: used } = setup({ libraries, dependencies: { resolveChangeRequestSource: vi.fn(async () => changeSource) } });
@@ -375,7 +395,7 @@ describe('worktree creation from a change request', () => {
     });
 
     it.each([
-      ['a provider that creates by API', { context: { ...changeContext, provider: 'gitea' } }],
+      ['a provider that creates by API', { context: { ...changeContext, provider: 'github' } }],
       ['a fork', { classification: 'contributor-fork' }],
       ['a malformed revision ref', { headRef: 'refs/changes/41/42/3' }],
     ])('refuses it from %s', async (_name, overrides) => {

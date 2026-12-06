@@ -8,12 +8,9 @@ import type {
     ChangeRequestListStatus,
     RepositoryReference,
     SourceControlReadContext,
-    TrackerItemSummary,
 } from '@/lib/api/types';
 import { useRepositoryUrlMatcher, type RepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { workItem } from '@/lib/trackedItems/fromLinks';
-import { trackedItemKey, type TrackedItem, type TrackedItemState, type TrackedThread, type TrackedWorkItem } from '@/lib/trackedItems/model';
-import { isSettledTrackerState } from '@/lib/trackers/stateLook';
+import { trackedItemKey, type TrackedItem, type TrackedItemState, type TrackedThread } from '@/lib/trackedItems/model';
 import { useTrackedRecords } from '@/stores/useTrackedItemsStore';
 
 import type { PageRead, ReadStamp } from './referenceCache';
@@ -50,10 +47,6 @@ function trackedThreadOf(
     };
 }
 
-const trackedWorkItemOf = (item: TrackerItemSummary): TrackedWorkItem | null => (
-    isSettledTrackerState(item.state?.category) ? null : workItem(item.provider, item.identifier)
-);
-
 type PullPatch = Partial<Pick<RepositoryChangeRequestReference, 'state' | 'draft' | 'title' | 'headSha' | 'base'>>;
 type IssuePatch = Partial<Pick<RepositoryIssueReference, 'state' | 'title'>>;
 type DiscussionPatch = Partial<Pick<RepositoryDiscussionReference, 'state' | 'title' | 'answered'>>;
@@ -77,14 +70,6 @@ function referencePatch(reference: RepositoryReference, record: TrackedItemState
         return { state, title, answered };
     }
     return null;
-}
-
-function workItemPatch(item: TrackerItemSummary, record: TrackedItemState): Pick<TrackerItemSummary, 'title' | 'state'> | null {
-    if (record.type !== 'work-item' || !record.state) return null;
-    const { title, state } = record.state;
-    if (title === item.title && state.name === item.state?.name && state.category === item.state?.category) return null;
-    const id = state.name === item.state?.name ? item.state?.id ?? null : null;
-    return { title, state: { id, name: state.name, category: state.category } };
 }
 
 function overlay<T>(
@@ -123,14 +108,6 @@ export function useLiveReferences<T extends RepositoryReference>(
     const tracked = React.useMemo(() => items.map((item) => trackedThreadOf(item, contextOf(item), urls)), [contextOf, items, urls]);
     const records = useTrackedRecords(tracked);
     const live = React.useMemo(() => overlay(items, records, pageReads, referencePatch), [items, pageReads, records]);
-    const followed = React.useMemo(() => followedOf(tracked), [tracked]);
-    return { items: live, followed };
-}
-
-export function useLiveTrackerItems<T extends TrackerItemSummary>(items: T[], pageReads: readonly PageRead[]): LiveItems<T> {
-    const tracked = React.useMemo(() => items.map(trackedWorkItemOf), [items]);
-    const records = useTrackedRecords(tracked);
-    const live = React.useMemo(() => overlay(items, records, pageReads, workItemPatch), [items, pageReads, records]);
     const followed = React.useMemo(() => followedOf(tracked), [tracked]);
     return { items: live, followed };
 }

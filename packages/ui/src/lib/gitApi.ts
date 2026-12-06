@@ -292,7 +292,6 @@ const PULL_REQUEST_TEMPLATE_PATHS = [
   'PULL_REQUEST_TEMPLATE.md',
   'docs/pull_request_template.md',
   'docs/PULL_REQUEST_TEMPLATE.md',
-  '.gitlab/merge_request_templates/Default.md',
 ] as const;
 
 const PULL_REQUEST_TEMPLATE_CHAR_LIMIT = 8_000;
@@ -322,7 +321,7 @@ const readOptionalRepoTextFile = async (directory: string, relativePath: string)
 // the template wins over the built-in section layout. Missing template is the
 // normal case, not a failure: probing stops at the first file that has content.
 const collectPullRequestTemplate = async (directory: string, provider: ChangeRequestProviderWords | undefined, assertCurrent: () => void): Promise<string> => {
-  // A provider's own templates (GitLab's merge request template) come before any GitHub-style one the project may also carry.
+  // A provider's own templates come before any GitHub-style one the project may also carry.
   const own = provider?.features?.changeRequestTemplates ?? [];
   const paths = [...own, ...PULL_REQUEST_TEMPLATE_PATHS.filter((candidate) => !own.includes(candidate))];
   const noun = provider?.terminology.promptNoun ?? 'pull request';

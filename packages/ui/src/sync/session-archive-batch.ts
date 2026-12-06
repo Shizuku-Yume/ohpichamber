@@ -2,7 +2,7 @@
 import { SessionMetadataSchema, type SessionMetadata, type SessionMetadataPatch } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import { z } from 'zod';
-import { toStoredLinkedIssue, type LinkedIssue } from '@/lib/linkedIssues';
+import type { LinkedIssue } from '@/lib/linkedIssues';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 
 const archiveResponseSchema = z.object({
@@ -127,7 +127,7 @@ export async function requestSessionLinksUpdate(
     response = await runtimeFetch(`/api/ohpichamber/sessions/${encodeURIComponent(sessionID)}/links`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ entries: entries.map(toStoredLinkedIssue), linked }),
+      body: JSON.stringify({ entries, linked }),
       directory,
     });
   } catch (error) {

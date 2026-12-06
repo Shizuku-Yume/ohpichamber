@@ -5,7 +5,7 @@ import { Window } from 'happy-dom';
 import type { SourceControlAuthStatus, SourceControlIdentity } from '@/lib/api/types';
 import { getSourceControlAuthKey, getSourceControlReadContextAuthState, useSourceControlAuthStore } from './useSourceControlAuthStore';
 
-const identity = { provider: 'gitlab', instance: 'https://gitlab.example.com' } satisfies SourceControlIdentity;
+const identity = { provider: 'acme', instance: 'https://forge.example.com' } satisfies SourceControlIdentity;
 const connectedStatus: SourceControlAuthStatus = {
   ...identity,
   status: 'connected',
@@ -131,13 +131,13 @@ describe('source-control auth store', () => {
     expect(useSourceControlAuthStore.getState().entries[getSourceControlAuthKey(identity)]?.status?.status).toBe('disconnected');
   });
 
-  test('keeps multiple accounts isolated by GitLab instance', async () => {
-    const gitlabCom = { provider: 'gitlab', instance: 'https://gitlab.com' } satisfies SourceControlIdentity;
-    const privateGitLab = { provider: 'gitlab', instance: 'https://gitlab.example.com' } satisfies SourceControlIdentity;
+  test('keeps multiple accounts isolated by provider instance', async () => {
+    const acmeCom = { provider: 'acme', instance: 'https://forge.example.com' } satisfies SourceControlIdentity;
+    const privateAcme = { provider: 'acme', instance: 'https://git.example.com' } satisfies SourceControlIdentity;
     const sourceControl = {
-      authInstances: mock(async () => [gitlabCom, privateGitLab]),
+      authInstances: mock(async () => [acmeCom, privateAcme]),
       authStatus: mock(async (target: SourceControlIdentity): Promise<SourceControlAuthStatus> => {
-        const isPrivate = target.instance === privateGitLab.instance;
+        const isPrivate = target.instance === privateAcme.instance;
         const firstId = `${target.instance}#${isPrivate ? '3' : '1'}`;
         const secondId = `${target.instance}#${isPrivate ? '4' : '2'}`;
         const firstUsername = isPrivate ? 'private-one' : 'com-one';
@@ -158,9 +158,9 @@ describe('source-control auth store', () => {
     await useSourceControlAuthStore.getState().refreshAll(sourceControl, { force: true });
 
     const state = useSourceControlAuthStore.getState();
-    const gitlabComStatus = state.entries[getSourceControlAuthKey(gitlabCom)]?.status;
-    const privateStatus = state.entries[getSourceControlAuthKey(privateGitLab)]?.status;
-    expect(gitlabComStatus?.connected && gitlabComStatus.accounts.map((account) => account.user.username)).toEqual(['com-one', 'com-two']);
+    const acmeComStatus = state.entries[getSourceControlAuthKey(acmeCom)]?.status;
+    const privateStatus = state.entries[getSourceControlAuthKey(privateAcme)]?.status;
+    expect(acmeComStatus?.connected && acmeComStatus.accounts.map((account) => account.user.username)).toEqual(['com-one', 'com-two']);
     expect(privateStatus?.connected && privateStatus.accounts.map((account) => account.user.username)).toEqual(['private-one', 'private-two']);
   });
 
@@ -299,7 +299,7 @@ describe('source-control auth store', () => {
   });
 
   test('bootstraps inventory again after reset and isolates one failed instance', async () => {
-    const otherIdentity: SourceControlIdentity = { provider: 'gitlab', instance: 'https://gitlab.com' };
+    const otherIdentity: SourceControlIdentity = { provider: 'acme', instance: 'https://acme.example.com' };
     let instanceCalls = 0;
     let statusCalls = 0;
     const api = {
@@ -323,8 +323,8 @@ describe('source-control auth store', () => {
   test('a forced instance refresh does not join an in-flight non-forced read', async () => {
     const nonForcedResponse = deferred<SourceControlIdentity[]>();
     const forcedResponse = deferred<SourceControlIdentity[]>();
-    const firstList = [{ ...identity, instance: 'https://gitlab.example.com/first' }];
-    const secondList = [{ ...identity, instance: 'https://gitlab.example.com/second' }];
+    const firstList = [{ ...identity, instance: 'https://forge.example.com/first' }];
+    const secondList = [{ ...identity, instance: 'https://forge.example.com/second' }];
     let calls = 0;
     const sourceControl = {
       authInstances: mock(() => {
@@ -346,8 +346,8 @@ describe('source-control auth store', () => {
   test('a stale non-forced read cannot overwrite a newer forced list', async () => {
     const staleResponse = deferred<SourceControlIdentity[]>();
     const forcedResponse = deferred<SourceControlIdentity[]>();
-    const staleList = [{ ...identity, instance: 'https://gitlab.example.com/stale' }];
-    const freshList = [{ ...identity, instance: 'https://gitlab.example.com/fresh' }];
+    const staleList = [{ ...identity, instance: 'https://forge.example.com/stale' }];
+    const freshList = [{ ...identity, instance: 'https://forge.example.com/fresh' }];
     let calls = 0;
     const sourceControl = {
       authInstances: mock(() => {
@@ -399,7 +399,7 @@ describe('source-control auth store', () => {
         requests.push(url.href);
         return Response.json({ instances: [identity] });
       }
-      if (url.pathname === '/api/source-control/gitlab/auth/status') {
+      if (url.pathname === '/api/source-control/acme/auth/status') {
         requests.push(url.href);
         const response = deferred<Response>();
         statuses.push(response);

@@ -11,10 +11,6 @@ import type {
     RepositoryReferencePeople,
     RepositoryReferenceState,
     RepositoryReferenceKind,
-    TrackerItemSummary,
-    TrackerPeopleFilter,
-    TrackerPriority,
-    TrackerPriorityFilter,
 } from '@/lib/api/types';
 import type { I18nKey } from '@/lib/i18n';
 import { prVisualStateOf } from '@/lib/source-control/prVisualState';
@@ -25,31 +21,11 @@ const STATE_QUALIFIER = /(^|\s)(is:(open|closed|merged|unmerged|answered|unanswe
 
 export const stateQualifierIn = (query: string): string | null => query.match(STATE_QUALIFIER)?.[0].trim() ?? null;
 
-export type TrackerReferenceSource = `tracker:${string}`;
+export type ReferencePickerSource = 'repository';
 
-export type ReferencePickerSource = 'repository' | TrackerReferenceSource;
+export type ReferencePickerItem = { source: 'repository'; reference: RepositoryReference; directory?: string };
 
-export const trackerReferenceSource = (provider: string): TrackerReferenceSource => `tracker:${provider}`;
-
-export const trackerOfSource = (source: ReferencePickerSource): string | null => (
-    source.startsWith('tracker:') ? source.slice('tracker:'.length) : null
-);
-
-export type ReferencePickerItem =
-    | { source: 'repository'; reference: RepositoryReference; directory?: string }
-    | { source: 'tracker'; provider: string; item: TrackerItemSummary };
-
-export type ReferencePickerSelection =
-    | { source: 'repository'; reference: RepositoryReference; includeDiff: boolean; directory?: string }
-    | { source: 'tracker'; provider: string; item: TrackerItemSummary };
-
-export type TrackerReferenceFilter = {
-    state: string;
-    people: TrackerPeopleFilter;
-    priority: TrackerPriorityFilter;
-};
-
-export const DEFAULT_TRACKER_FILTER: TrackerReferenceFilter = { state: 'open', people: 'any', priority: 'all' };
+export type ReferencePickerSelection = { source: 'repository'; reference: RepositoryReference; includeDiff: boolean; directory?: string };
 
 export const referenceNumberLabel = (reference: RepositoryReference, descriptor: SourceControlProviderDescriptor): string => (
     reference.kind === 'pull'
@@ -60,7 +36,6 @@ export const referenceNumberLabel = (reference: RepositoryReference, descriptor:
 const KEY_MARKERS = { pull: '!', issue: '#', discussion: '~' } as const satisfies Record<RepositoryReferenceKind, string>;
 
 export const referencePickerItemKey = (item: ReferencePickerItem | ReferencePickerSelection): string => {
-    if (item.source === 'tracker') return `${item.provider}:${item.item.identifier.toUpperCase()}`;
     const { sourceRepo, number, kind, provider } = item.reference;
     return `${provider}:${sourceRepo.owner.toLowerCase()}/${sourceRepo.repo.toLowerCase()}${KEY_MARKERS[kind]}${number}`;
 };
@@ -104,43 +79,6 @@ export const REPOSITORY_PEOPLE = {
     pull: ['any', 'assigned', 'created', 'reviewRequested'],
     discussion: ['any', 'created'],
 } as const satisfies Record<RepositoryReferenceKind, readonly RepositoryReferencePeople[]>;
-
-
-export const TRACKER_PEOPLE_FILTERS = ['any', 'me', 'created'] as const satisfies readonly TrackerPeopleFilter[];
-export const TRACKER_PRIORITY_FILTERS = ['all', 'urgent', 'high', 'medium', 'low', 'none'] as const satisfies readonly TrackerPriorityFilter[];
-
-const TRACKER_STATE_FILTER_LABEL_KEYS = new Map<string, I18nKey>([
-    ['open', 'references.picker.filter.tracker.state.open'],
-    ['all', 'references.picker.filter.tracker.state.all'],
-    ['triage', 'references.picker.filter.tracker.state.triage'],
-    ['backlog', 'references.picker.filter.tracker.state.backlog'],
-    ['todo', 'references.picker.filter.tracker.state.todo'],
-    ['in-progress', 'references.picker.filter.tracker.state.inProgress'],
-    ['done', 'references.picker.filter.tracker.state.done'],
-    ['canceled', 'references.picker.filter.tracker.state.canceled'],
-    ['inReview', 'references.picker.filter.tracker.linear.inReview'],
-    ['duplicate', 'references.picker.filter.tracker.linear.duplicate'],
-]);
-
-export const trackerStateFilterLabel = (state: string, t: (key: I18nKey) => string): string => {
-    const key = TRACKER_STATE_FILTER_LABEL_KEYS.get(state);
-    return key ? t(key) : state;
-};
-
-export const TRACKER_PEOPLE_LABEL_KEYS = {
-    any: 'references.picker.filter.tracker.people.any',
-    me: 'references.picker.filter.assigned',
-    created: 'references.picker.filter.created',
-} as const satisfies Record<TrackerPeopleFilter, I18nKey>;
-
-export const TRACKER_PRIORITY_LABEL_KEYS = {
-    all: 'references.picker.filter.tracker.priority.all',
-    urgent: 'tracker.priority.urgent',
-    high: 'tracker.priority.high',
-    medium: 'tracker.priority.medium',
-    low: 'tracker.priority.low',
-    none: 'references.picker.filter.tracker.priority.none',
-} as const satisfies Record<TrackerPriorityFilter, I18nKey>;
 
 export const REPOSITORY_STATE_LABEL_KEYS = {
     open: 'references.picker.filter.open',
@@ -214,13 +152,6 @@ export const canChangeReferenceState = (reference: RepositoryReference, detail: 
     return detail.writeAccess !== false || detail.viewerCanUpdate !== false;
 };
 
-export const TRACKER_PRIORITY_KEYS = {
-    urgent: 'tracker.priority.urgent',
-    high: 'tracker.priority.high',
-    medium: 'tracker.priority.medium',
-    low: 'tracker.priority.low',
-} as const satisfies Record<Exclude<TrackerPriority, 'none'>, I18nKey>;
-
 type RelativeTime =
     | { key: 'common.relative.justNow' }
     | {
@@ -259,10 +190,3 @@ export const labelColor = (color: string | null | undefined): string | null => {
     const hex = color.startsWith('#') ? color.slice(1) : color;
     return /^[0-9a-f]{6}$/i.test(hex) ? `#${hex}` : null;
 };
-
-export function newerTrackerRead(listed: TrackerItemSummary, detail: TrackerItemSummary | null): TrackerItemSummary {
-    if (!detail || detail.id !== listed.id) return listed;
-    const listedAt = Date.parse(listed.updatedAt ?? '');
-    const detailAt = Date.parse(detail.updatedAt ?? '');
-    return listedAt > detailAt ? listed : detail;
-}

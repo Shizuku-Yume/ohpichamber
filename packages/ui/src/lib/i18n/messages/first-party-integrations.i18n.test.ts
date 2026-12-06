@@ -4,7 +4,7 @@ import { firstPartyIntegrationsI18n } from './first-party-integrations.i18n';
 const locales = ['en', 'zh-CN'] as const;
 
 // Product names, the same in every language.
-const sameAsEnglish = new Set<string>(['settings.integrations.linear.title', 'settings.integrations.github.title']);
+const sameAsEnglish = new Set<string>(['settings.integrations.github.title']);
 
 describe('first-party integration translations', () => {
   test('provides every key in every supported locale, translated', () => {

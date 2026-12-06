@@ -6,7 +6,6 @@ import type { TrackedItem } from '@/lib/trackedItems/model';
 import { getLinkedSidebarChanges } from '@/lib/linkedIssues';
 import { repositoryThread } from '@/lib/trackedItems/fromLinks';
 import { getLinkedSidebarIssues } from '@/lib/linkedIssues';
-import { workItem } from '@/lib/trackedItems/fromLinks';
 import { useTrackedItems } from '@/lib/trackedItems/interest';
 import React from 'react';
 import { mapWithConcurrency } from '@/lib/concurrency';
@@ -293,7 +292,6 @@ export function useOverviewData(): OverviewData {
       for (const change of getLinkedSidebarChanges(session, urlMatcher)) if (change.repository) items.push(repositoryThread('pull', change.repository));
       for (const issue of getLinkedSidebarIssues(session, urlMatcher)) {
         if (issue.source === 'repository') items.push(repositoryThread(issue.ref.thread, issue.ref));
-        else if (issue.source === 'tracker') items.push(workItem(issue.provider, issue.identifier));
       }
     }
     return items;

@@ -439,9 +439,8 @@ describe('ui auth client credential seam', () => {
       url: `/api/source-control/${provider}/uploads/abc/clip.png?owner=o&repo=r&oc_url_token=${encodeURIComponent(urlToken)}`,
       headers: { accept: 'image/png' },
     });
-    expect(await auth.ensureSessionToken(uploadOf('gitlab'), null)).toBe('client:device-1');
     expect(await auth.ensureSessionToken(uploadOf('github'), null)).toBe('client:device-1');
-    expect(await auth.ensureSessionToken(uploadOf('gitea'), null)).toBe(null);
+    expect(await auth.ensureSessionToken(uploadOf('sourcehut'), null)).toBe(null);
 
     const devTunnelSubpathWsReq = {
       method: 'GET',

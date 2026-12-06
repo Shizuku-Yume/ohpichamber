@@ -1,7 +1,5 @@
 import type { IconName } from '@/components/icon/icons';
-import type { IssueLiveSummary, TrackerLiveSummary, TrackerStateCategory } from '@/lib/api/types';
-import { trackerPresentation } from '@/lib/trackers/presentation';
-import { trackerIssueLook } from '@/lib/trackers/stateLook';
+import type { IssueLiveSummary } from '@/lib/api/types';
 import type { LinkedSidebarChange, LinkedSidebarIssue } from '@/lib/linkedIssues';
 import type { PrVisualSummary } from '@/stores/useGitHubPrStatusStore';
 
@@ -105,20 +103,14 @@ export const getIssueStateLook = (state: IssueLiveSummary['state']): { color: st
   return { color, statusKey };
 };
 
-export const getTrackerItemStateLook = (category: TrackerStateCategory): { color: string; priority: number } => {
-  const { color, priority } = ISSUE_STATE_LOOK[trackerIssueLook(category)];
-  return { color, priority };
-};
 
 const UNKNOWN_ISSUE_PRIORITY = 1;
 
 export const buildSessionIssueItems = (
   issues: readonly LinkedSidebarIssue[],
   repositoryStates: ReadonlyArray<IssueLiveSummary | null>,
-  trackerStates: ReadonlyArray<TrackerLiveSummary | null> = [],
 ): SessionIssueItem[] => {
   let repositoryIndex = 0;
-  let trackerIndex = 0;
   const ranked = issues.map((issue) => {
     if (issue.source === 'repository') {
       const state = repositoryStates[repositoryIndex] ?? null;
@@ -131,22 +123,6 @@ export const buildSessionIssueItems = (
         color: look?.color ?? null,
         statusKey: look?.statusKey ?? null,
         statusText: null,
-        url: issue.url,
-        title: state?.title || issue.title,
-      };
-      return { item, priority: look?.priority ?? UNKNOWN_ISSUE_PRIORITY };
-    }
-    if (issue.source === 'tracker') {
-      const state = trackerStates[trackerIndex] ?? null;
-      trackerIndex += 1;
-      const look = state ? getTrackerItemStateLook(state.state.category) : null;
-      const item: SessionIssueItem = {
-        key: issue.key,
-        label: issue.identifier,
-        icon: trackerPresentation(issue.provider).icon,
-        color: look?.color ?? null,
-        statusKey: null,
-        statusText: state?.state.name ?? null,
         url: issue.url,
         title: state?.title || issue.title,
       };

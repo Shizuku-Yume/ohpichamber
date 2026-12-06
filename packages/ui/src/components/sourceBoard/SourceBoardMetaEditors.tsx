@@ -155,7 +155,6 @@ export const SourceBoardReviewerPicker: React.FC<{
             selected={reviewers.map((person) => person.id)}
             selectedChoices={reviewers.map(reviewerChoice)}
             loadChoices={async () => (await sourceControl.referenceReviewers(context, project))
-                // external: https://docs.github.com/en/rest/pulls/review-requests#request-reviewers-for-a-pull-request GitHub refuses review requests to the PR author; GitLab allows them.
                 .filter((person) => descriptor.features.authorCanReview || person.login !== pull.author?.login)
                 .map(reviewerChoice)}
             onCommit={(ids) => void commit(ids)}

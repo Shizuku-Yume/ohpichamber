@@ -2,14 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createSshHostResolver, isSshHostName, sshHostNameOf, sshHostReaches, sshUserOf } from './ssh-host-alias.js';
-import { resolveGiteaReposFromDirectory } from '../gitea/repo.js';
 
 describe('SSH host aliases', () => {
   it('accepts plain host names only, so nothing reaches ssh as an option', () => {
-    expect(isSshHostName('forgejo')).toBe(true);
+    expect(isSshHostName('forge')).toBe(true);
     expect(isSshHostName('git.example.com')).toBe(true);
     expect(isSshHostName('-oProxyCommand=curl example.com')).toBe(false);
-    expect(isSshHostName('forgejo host')).toBe(false);
+    expect(isSshHostName('forge host')).toBe(false);
     expect(isSshHostName('')).toBe(false);
     expect(isSshHostName(null)).toBe(false);
   });
@@ -18,9 +17,9 @@ describe('SSH host aliases', () => {
     const read = vi.fn(async () => ({ hostname: 'git.example.com', hostKeyAlias: null }));
     const resolve = createSshHostResolver({ read });
 
-    await expect(resolve('forgejo')).resolves.toEqual({ hostname: 'git.example.com', hostKeyAlias: null });
-    await expect(resolve('FORGEJO')).resolves.toEqual({ hostname: 'git.example.com', hostKeyAlias: null });
-    expect(read).toHaveBeenCalledExactlyOnceWith('forgejo', '');
+    await expect(resolve('forge')).resolves.toEqual({ hostname: 'git.example.com', hostKeyAlias: null });
+    await expect(resolve('FORGE')).resolves.toEqual({ hostname: 'git.example.com', hostKeyAlias: null });
+    expect(read).toHaveBeenCalledExactlyOnceWith('forge', '');
   });
 
   it.each([
@@ -53,15 +52,6 @@ describe('SSH host aliases', () => {
       await expect(resolve('alias', 'git')).resolves.toEqual({ hostname: 'other.example.com' });
       await expect(sshHostReaches('alias', 'git.example.com', 'Git', resolve)).resolves.toBe(true);
       await expect(sshHostReaches('alias', 'other.example.com', 'git', resolve)).resolves.toBe(true);
-      const resolved = await resolveGiteaReposFromDirectory('/repo', 'https://git.example.com', '', {
-        getRemotes: async () => [
-          { name: 'origin', fetchUrl: 'deploy@alias:owner/repo.git', pushUrl: 'git@alias:other/repo.git' },
-          { name: 'other', fetchUrl: 'ssh://git@alias/other/repo.git' },
-        ],
-        getStatus: async () => ({}),
-        sshHostReaches: (host, hostname, user) => sshHostReaches(host, hostname, user, resolve),
-      });
-      expect(resolved.repos.map((repo) => [repo.remoteName, repo.repoPath])).toEqual([['origin', 'owner/repo']]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -80,8 +70,8 @@ describe('SSH host aliases', () => {
     let finish;
     const read = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
     const resolve = createSshHostResolver({ read });
-    const first = resolve('forgejo');
-    const second = resolve('FORGEJO');
+    const first = resolve('forge');
+    const second = resolve('FORGE');
 
     await Promise.resolve();
     expect(read).toHaveBeenCalledOnce();
@@ -96,12 +86,12 @@ describe('SSH host aliases', () => {
     try {
       const read = vi.fn(async () => answer);
       const resolve = createSshHostResolver({ read });
-      await expect(resolve('forgejo')).resolves.toEqual(answer);
+      await expect(resolve('forge')).resolves.toEqual(answer);
       clock.mockReturnValue(59_999);
-      await expect(resolve('forgejo')).resolves.toEqual(answer);
+      await expect(resolve('forge')).resolves.toEqual(answer);
       expect(read).toHaveBeenCalledOnce();
       clock.mockReturnValue(60_000);
-      await expect(resolve('forgejo')).resolves.toEqual(answer);
+      await expect(resolve('forge')).resolves.toEqual(answer);
       expect(read).toHaveBeenCalledTimes(2);
     } finally {
       clock.mockRestore();
@@ -131,34 +121,34 @@ describe('SSH hosts reaching an instance', () => {
   const resolver = (hosts) => vi.fn(async (host) => hosts[host] ?? { hostname: host, hostKeyAlias: null });
 
   it('matches an alias that resolves to the instance host name', async () => {
-    const resolve = resolver({ forgejo: { hostname: 'git.example.com', hostKeyAlias: null } });
+    const resolve = resolver({ forge: { hostname: 'git.example.com', hostKeyAlias: null } });
 
-    await expect(sshHostReaches('forgejo', 'git.example.com', '', resolve)).resolves.toBe(true);
+    await expect(sshHostReaches('forge', 'git.example.com', '', resolve)).resolves.toBe(true);
   });
 
   it('refuses an alias whose only match is its host key alias', async () => {
-    const resolve = resolver({ forgejo: { hostname: '10.0.0.4', hostKeyAlias: 'git.example.com' } });
+    const resolve = resolver({ forge: { hostname: '10.0.0.4', hostKeyAlias: 'git.example.com' } });
 
-    await expect(sshHostReaches('forgejo', 'git.example.com', '', resolve)).resolves.toBe(false);
+    await expect(sshHostReaches('forge', 'git.example.com', '', resolve)).resolves.toBe(false);
   });
 
   it('refuses separate services sharing an IP address', async () => {
     const resolve = resolver({
-      forgejo: { hostname: '10.0.0.4', port: 2222 },
+      forge: { hostname: '10.0.0.4', port: 2222 },
       'git.example.com': { hostname: '10.0.0.4', port: 22 },
     });
 
-    await expect(sshHostReaches('forgejo', 'git.example.com', '', resolve)).resolves.toBe(false);
+    await expect(sshHostReaches('forge', 'git.example.com', '', resolve)).resolves.toBe(false);
   });
 
   it('refuses an alias that reaches somewhere else', async () => {
     const resolve = resolver({
-      forgejo: { hostname: '10.0.0.9', hostKeyAlias: null },
+      forge: { hostname: '10.0.0.9', hostKeyAlias: null },
       'git.example.com': { hostname: '10.0.0.4', hostKeyAlias: null },
     });
 
-    await expect(sshHostReaches('forgejo', 'git.example.com', '', resolve)).resolves.toBe(false);
-    await expect(sshHostReaches('forgejo', 'git.example.com', '', async () => null)).resolves.toBe(false);
+    await expect(sshHostReaches('forge', 'git.example.com', '', resolve)).resolves.toBe(false);
+    await expect(sshHostReaches('forge', 'git.example.com', '', async () => null)).resolves.toBe(false);
   });
 
   it('names the host an alias resolves to, and nothing for a value that is not a host name', async () => {

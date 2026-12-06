@@ -130,17 +130,17 @@ test('the note speaks the host\'s own change-request term', () => withDom(async 
   const { createRoot } = await import('react-dom/client');
   const { I18nProvider } = await import('@/lib/i18n');
   const { useSourceControlProviderRegistry } = await import('@/lib/source-control/providers/registry');
-  const { gitlabLikeDescriptor } = await import('@/lib/source-control/providers/descriptor.fixture');
-  const gitlab = gitlabLikeDescriptor();
-  const descriptor = { ...gitlab, features: { ...gitlab.features, changeRequestPatch: false } };
+  const { acmeDescriptor } = await import('@/lib/source-control/providers/descriptor.fixture');
+  const acme = acmeDescriptor();
+  const descriptor = { ...acme, features: { ...acme.features, changeRequestPatch: false } };
   useSourceControlProviderRegistry.setState({ ordered: [descriptor], byId: new Map([[descriptor.id, descriptor]]), status: 'ready', holdsList: true });
   const { ChangeRequestDiffUnavailable } = await import('./ChangeRequestDiffUnavailable');
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
   try {
-    await act(async () => { root.render(<I18nProvider><ChangeRequestDiffUnavailable provider="gitlab" /></I18nProvider>); });
-    expect(container.textContent).toContain("GitLab doesn't serve merge request diffs");
+    await act(async () => { root.render(<I18nProvider><ChangeRequestDiffUnavailable provider="acme" /></I18nProvider>); });
+    expect(container.textContent).toContain("Acme Forge doesn't serve pull request diffs");
   } finally {
     await act(async () => root.unmount());
   }

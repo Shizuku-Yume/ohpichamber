@@ -6,7 +6,7 @@ import type { SourceControlAuthStatus, SourceControlIdentity } from '@/lib/api/t
 import { getSourceControlAuthKey, useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 
-const identity: SourceControlIdentity = { provider: 'gitlab', instance: 'https://gitlab.example' };
+const identity: SourceControlIdentity = { provider: 'mergehost', instance: 'https://merge.example.com' };
 const connected: SourceControlAuthStatus = {
   ...identity, status: 'connected', connected: true,
   user: { ...identity, id: 'one', username: 'one' },

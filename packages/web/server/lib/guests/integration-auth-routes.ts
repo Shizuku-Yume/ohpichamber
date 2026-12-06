@@ -7,7 +7,6 @@ import type { Application, Request } from '../shared/http-contracts.js';
 import { operationFailedProblem, problem, reasonProblem } from '../shared/http-problem.js';
 import { isRecord, isString } from '../shared/guards.js';
 import { redactGitText } from '../git/redaction.js';
-import type { TrackerRegistry } from '../trackers/tracker-contract.js';
 import type { InstalledGuest } from './catalog.js';
 import type { GuestRecord } from './contracts.js';
 import { getGuestAuth, patchGuestAuth } from './auth-store.js';
@@ -23,7 +22,6 @@ import {
   toPublicGuestAuth,
   toolLinkSettingsOf,
 } from './oauth.js';
-import { disconnectHostGuest, startHostGuestAuthorization, toGuestAuthResponse } from './host-session.js';
 
 const json16 = express.json({ limit: '16kb' });
 
@@ -40,7 +38,6 @@ const tokenBodySchema = z.object({
 export type GuestIntegrationAuthRoutesOptions = {
   authPath: string;
   loadGuest: (id: string | undefined) => Promise<InstalledGuest | null>;
-  trackers: TrackerRegistry | null;
   announce: () => void;
 };
 
@@ -101,7 +98,7 @@ const queryValue = (req: Request, key: string) => {
   return isString(value) ? value.trim() : '';
 };
 
-export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath, loadGuest, trackers, announce }: GuestIntegrationAuthRoutesOptions) => {
+export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath, loadGuest, announce }: GuestIntegrationAuthRoutesOptions) => {
   app.get('/api/guests/:id/oauth/status', async (req, res) => {
     try {
       const guest = await loadGuest(req.params.id);
@@ -112,7 +109,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       const stored = await takeUsableGuestAuth(guest, authPath);
       const auth = resolveIntegrationAuth(guest.integration ?? {});
       res.json({
-        ...await toGuestAuthResponse(guest.integration, stored, trackers),
+        ...toPublicGuestAuth(stored, guest.integration),
         redirectUri: auth === 'oauth' && origin ? guestRedirectUri(origin, guest.id) : '',
       });
     } catch (error) {
@@ -162,7 +159,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       }
       await saveGuestAccessToken({ guest, persistPath: authPath, token: parsed.data.token, username: parsed.data.username });
       const stored = await getGuestAuth(guest.id, authPath);
-      res.json(await toGuestAuthResponse(guest.integration, stored, trackers));
+      res.json(toPublicGuestAuth(stored, guest.integration));
     } catch (error) {
       if (error instanceof GuestOAuthError) {
         return problem(res, 400, 'INVALID_REQUEST', error.message, { details: { reason: error.code } });
@@ -202,7 +199,7 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
         };
       }, authPath);
       if (JSON.stringify(linkSettingsBefore) !== JSON.stringify(toolLinkSettingsOf(stored, guest))) announce();
-      res.json(await toGuestAuthResponse(guest.integration, stored, trackers));
+      res.json(toPublicGuestAuth(stored, guest.integration));
     } catch (error) {
       console.error('Failed to save guest settings:', redactGitText(error));
       operationFailedProblem(res, 'Failed to save guest settings');
@@ -214,14 +211,6 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       const guest = await loadGuest(req.params.id);
       if (!guest?.integration) {
         return reasonProblem(res, 404, 'The extension is not installed.', 'not-found');
-      }
-      const auth = resolveIntegrationAuth(guest.integration);
-      if (auth === 'host') {
-        const started = await startHostGuestAuthorization(guest.integration, trackers);
-        if (!started) {
-          return problem(res, 400, 'INVALID_REQUEST', 'The extension does not declare a host integration.', { details: { reason: 'NO_INTEGRATION' } });
-        }
-        return res.json(started);
       }
       const origin = requestOrigin(req);
       if (!origin) {
@@ -271,10 +260,9 @@ export const registerGuestIntegrationAuthRoutes = (app: Application, { authPath,
       if (!guest) {
         return reasonProblem(res, 404, 'The extension is not installed.', 'not-found');
       }
-      await disconnectHostGuest(guest.integration, trackers);
       await disconnectGuestAuth(guest.id, authPath);
       const stored = await getGuestAuth(guest.id, authPath);
-      res.json(await toGuestAuthResponse(guest.integration, stored, trackers));
+      res.json(toPublicGuestAuth(stored, guest.integration));
     } catch (error) {
       console.error('Failed to disconnect guest oauth:', redactGitText(error));
       operationFailedProblem(res, 'Failed to disconnect guest oauth');

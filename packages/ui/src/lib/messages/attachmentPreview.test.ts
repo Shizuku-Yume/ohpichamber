@@ -5,11 +5,9 @@ import {
     decodeDataUrlText,
     findAttachmentPart,
     getIssueLinkKind,
-    getTrackerItemLinkProvider,
     isOpenableAttachmentName,
     isTextLikeFile,
     resolveAttachmentOpenTarget,
-    trackerItemLinkMime,
 } from './attachmentPreview';
 
 const file = (over: Partial<FilePart> = {}): FilePart => ({
@@ -79,13 +77,9 @@ describe('what opening a sent attachment does', () => {
         expect(resolveAttachmentOpenTarget(issue, [issue])).toEqual({ kind: 'external', url: issue.url });
     });
 
-    test('a tracker item link names its tracker; a Linear link from before trackers reads as Linear', () => {
-        expect(getTrackerItemLinkProvider({ mime: trackerItemLinkMime('linear') })).toBe('linear');
-        expect(getTrackerItemLinkProvider({ mime: 'application/vnd.ohpichamber.linear-issue-link' })).toBe('linear');
-        expect(getTrackerItemLinkProvider({ mime: 'application/vnd.github.issue-link' })).toBeNull();
-        expect(getIssueLinkKind({ mime: 'application/vnd.ohpichamber.linear-issue-link' })).toBe('tracker-item');
-        const item = file({ mime: trackerItemLinkMime('linear'), filename: 'ENG-1: Login', url: 'https://linear.app/x/issue/ENG-1' });
-        expect(resolveAttachmentOpenTarget(item, [item])).toEqual({ kind: 'external', url: item.url });
+    test('a link attachment written by a removed tracker is not treated as an issue link', () => {
+        expect(getIssueLinkKind({ mime: 'application/vnd.ohpichamber.linear-issue-link' })).toBeNull();
+        expect(getIssueLinkKind({ mime: 'application/vnd.ohpichamber.tracker-item-link; provider=linear' })).toBeNull();
     });
 
     test('a pdf sent inline opens the document dialog', () => {

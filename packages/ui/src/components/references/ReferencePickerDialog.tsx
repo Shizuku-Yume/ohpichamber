@@ -3,7 +3,6 @@ import * as React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
 import { ProviderIcon } from '@/components/sourceControl/ProviderIcon';
-import { trackerPresentation } from '@/lib/trackers/presentation';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
@@ -88,9 +87,7 @@ function ReferencePickerSurface({
     }, []);
 
     const toSelection = React.useCallback((item: ReferencePickerItem): ReferencePickerSelection => (
-        item.source === 'tracker'
-            ? item
-            : { source: 'repository', reference: item.reference, includeDiff: diffIncluded.has(referencePickerItemKey(item)), directory: item.directory }
+        { source: 'repository', reference: item.reference, includeDiff: diffIncluded.has(referencePickerItemKey(item)), directory: item.directory }
     ), [diffIncluded]);
 
     const confirm = React.useCallback(async (extra: ReferencePickerItem | null) => {
@@ -124,9 +121,7 @@ function ReferencePickerSurface({
         void confirm(selection === 'multiple' && checked.size > 0 ? null : highlightedItem);
     };
 
-    const title = browser.tracker
-        ? t(`references.picker.title.tracker.${purpose}`, { provider: browser.trackerDescriptor.name })
-        : t(`references.picker.title.repository.${purpose}`, { provider: descriptor.label });
+    const title = t(`references.picker.title.repository.${purpose}`, { provider: descriptor.label });
 
     const openSettings = () => {
         const ui = useUIStore.getState();
@@ -156,8 +151,7 @@ function ReferencePickerSurface({
         <ReferencePreview
             item={previewItem}
             directory={itemDirectory(previewItem, browser.directory)}
-            pullStatus={previewItem?.source === 'repository' ? browser.pullStatusOf(previewItem.reference, previewItem.directory) : IDLE_PULL_STATUS}
-            trackerDetail={browser.trackerDetail}
+            pullStatus={previewItem ? browser.pullStatusOf(previewItem.reference, previewItem.directory) : IDLE_PULL_STATUS}
             repositoryDetail={browser.repositoryDetail}
             purpose={purpose}
             pinned={!isMobile}
@@ -166,7 +160,6 @@ function ReferencePickerSurface({
                 if (previewKey) setIncludeDiff(previewKey, include);
             }}
             now={browser.now}
-            onOpenTrackerItem={(item) => browser.openItem({ source: 'tracker', provider: item.provider, item })}
         />
     );
 
@@ -254,9 +247,7 @@ function ReferencePickerSurface({
                 <div className="flex shrink-0 flex-col gap-3 border-b border-edge px-5 pb-3 pt-4">
                     <div className="flex flex-wrap items-center gap-3 pe-8">
                         <DialogTitle className="flex shrink-0 items-center gap-2 typography-ui-header">
-                            {browser.tracker
-                                ? <Icon name={trackerPresentation(browser.tracker).icon} className="size-5" />
-                                : <ProviderIcon descriptor={descriptor} className="size-5" />}
+                            <ProviderIcon descriptor={descriptor} className="size-5" />
                             {title}
                         </DialogTitle>
                         <DialogDescription className="sr-only">

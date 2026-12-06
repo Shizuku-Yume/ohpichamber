@@ -18,30 +18,18 @@ export const parseIssueReference = (value: string): IssueReference | null => {
 
   try {
     const url = new URL(trimmed);
+    if (url.hostname.toLowerCase() !== 'github.com') return null;
     const segments = url.pathname.split('/').filter(Boolean);
-    const separatorIndex = segments.findIndex((segment, index) => (
-      segment === '-' && segments[index + 1] === 'issues'
-    ));
-    const issuesIndex = separatorIndex >= 0
-      ? separatorIndex + 1
-      : segments.findIndex((segment) => segment === 'issues');
-    if (issuesIndex < 2 || issuesIndex + 1 >= segments.length) return null;
+    const issuesIndex = segments.findIndex((segment) => segment === 'issues');
+    if (issuesIndex !== 2 || issuesIndex + 1 >= segments.length) return null;
 
     const number = Number(segments[issuesIndex + 1]);
     if (!Number.isFinite(number) || number <= 0) return null;
 
-    const projectNameIndex = separatorIndex >= 0 ? separatorIndex - 1 : issuesIndex - 1;
-    const owner = segments.slice(0, projectNameIndex).join('/');
-    const name = segments[projectNameIndex];
-    if (!owner || !name) return null;
-
-    const github = url.hostname.toLowerCase() === 'github.com' && separatorIndex < 0;
     return {
       number,
-      identity: github
-        ? { provider: 'github', instance: 'github.com' }
-        : { provider: 'gitlab', instance: url.origin },
-      project: { owner, name },
+      identity: { provider: 'github', instance: 'github.com' },
+      project: { owner: segments[0], name: segments[1] },
     };
   } catch {
     return null;

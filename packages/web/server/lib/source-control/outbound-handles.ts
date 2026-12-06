@@ -129,7 +129,7 @@ export function createOutboundHandles({ fetch: fetchImpl = (input, init) => fetc
       response = await fetchImpl(url, {
         method: request.method,
         headers,
-        body: request.method === 'GET' ? undefined : request.body,
+        body: request.method === 'GET' ? null : (request.body ?? null),
         redirect: 'manual',
         signal: AbortSignal.timeout(Math.min(SOURCE_CONTROL_OUTBOUND_TIMEOUT_MS, remaining)),
       });

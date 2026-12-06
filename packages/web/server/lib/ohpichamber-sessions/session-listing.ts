@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   RuntimeSessionSchema,
   SessionSchema,
+  projectSessionMetadataForRead,
   ProblemCodeSchema,
 } from '@ohpichamber/agent-contract';
 import type {
@@ -108,7 +109,7 @@ export const createSessionListing = (dependencies: SessionListingDependencies) =
               }
               const projectedInput: z.input<typeof SessionSchema> = {
                 ...session,
-                metadata: metadataState?.metadata ?? null,
+                metadata: metadataState?.metadata == null ? null : projectSessionMetadataForRead(metadataState.metadata),
                 metadataRevision: metadataState?.revision ?? '0',
                 archiveRevision: archiveState?.revision ?? '0',
               };

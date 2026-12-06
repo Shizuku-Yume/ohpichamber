@@ -38,7 +38,6 @@ export const SourceBoardReply: React.FC<{
     const label = referenceNumberLabel(reference, descriptor);
     const project = { owner: reference.sourceRepo.owner, name: reference.sourceRepo.repo };
     const openPull = reference.kind === 'pull' && reference.state === 'open' ? reference : null;
-    // external: https://docs.gitlab.com/api/discussions/#create-a-new-thread-in-the-merge-request GitLab threads general MR comments; GitHub starts review threads on diff lines.
     const canStartThread = reference.kind === 'pull' && descriptor.features.startThread;
     const body = text.trim() ? text : null;
     const shortcut = formatShortcutForDisplay('mod+enter');
@@ -91,7 +90,6 @@ export const SourceBoardReply: React.FC<{
             const receipt = await sourceControl.changeRequestReview(input);
             const doneKey = verdict === 'approve' ? 'sourceBoard.reply.toast.approved' : 'sourceBoard.reply.toast.changesRequested';
             if (body && !receipt.result.commented) {
-                // external: https://docs.gitlab.com/api/merge_request_approvals/#approve-merge-request GitLab posts the verdict separately from its text; a failed text post leaves the verdict in place.
                 toast.warning(t(doneKey, { reference: label }), { description: t('sourceBoard.reply.toast.textNotPosted') });
             } else {
                 setText('');

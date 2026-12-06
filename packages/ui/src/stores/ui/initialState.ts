@@ -103,7 +103,6 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'openLinksInBrowserPanel'
   | 'liveBrowserTabLimit'
   | 'agentBrowserSharesLogins'
-  | 'openTrackerLinksOnBoard'
   | 'autoDeleteAfterDays'
   | 'sessionRetentionAction'
   | 'sessionRetentionOnlyArchived'
@@ -319,7 +318,6 @@ export const createInitialUIState = (): Pick<UIStore,
   openLinksInBrowserPanel: false,
   liveBrowserTabLimit: LIVE_BROWSER_TABS_DEFAULT,
   agentBrowserSharesLogins: false,
-  openTrackerLinksOnBoard: true,
   autoDeleteAfterDays: 30,
   sessionRetentionAction: 'archive',
   sessionRetentionOnlyArchived: false,

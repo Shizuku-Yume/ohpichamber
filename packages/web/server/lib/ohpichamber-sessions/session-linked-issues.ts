@@ -1,22 +1,7 @@
 import { z } from 'zod';
 import type { JsonValue } from '../shared/json-values.js';
 
-const LINKED_ISSUE_KINDS = ['issue', 'pull', 'linear', 'tracker', 'guest', 'external'] as const;
-
-const trackerEntrySchema = z.strictObject({
-  id: z.string().min(1),
-  kind: z.literal('tracker'),
-  provider: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
-  identifier: z.string().min(1).refine((value) => value.trim() === value),
-  title: z.string().min(1),
-  url: z.string().min(1),
-  linkedAt: z.number().int().nonnegative(),
-  author: z.string().optional(),
-  authorAvatarUrl: z.string().optional(),
-}).refine((entry) => entry.id === `${entry.provider}:${entry.identifier}`, {
-  path: ['id'],
-  message: 'tracker id must match provider and identifier',
-});
+const LINKED_ISSUE_KINDS = ['issue', 'pull', 'guest', 'external'] as const;
 
 const linkedEntrySchema = z.looseObject({
   id: z.string().min(1),
@@ -25,14 +10,6 @@ const linkedEntrySchema = z.looseObject({
   kind: z.enum(LINKED_ISSUE_KINDS),
   provider: z.string().optional(),
   number: z.number().optional(),
-}).superRefine((entry, ctx) => {
-  if (entry.kind !== 'tracker') return;
-  const tracker = trackerEntrySchema.safeParse(entry);
-  if (!tracker.success) {
-    for (const issue of tracker.error.issues) {
-      ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path });
-    }
-  }
 });
 
 export type LinkedIssueEntry = z.infer<typeof linkedEntrySchema>;
@@ -68,9 +45,7 @@ export const parseLinkOperation = (payload: JsonValue | undefined): ParseLinkOpe
   }
   return {
     ok: true,
-    entries: parsed.data.entries.map((entry) => (
-      entry.kind === 'tracker' && entry.provider === 'linear' ? { ...entry, kind: 'linear' as const } : entry
-    )),
+    entries: parsed.data.entries,
     linked: parsed.data.linked,
   };
 };

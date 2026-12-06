@@ -2,7 +2,6 @@
 import type { ReferenceLinkTarget } from '@/components/references/resolveComposerReferences';
 import { referenceLinkChip as presentReferenceLinkChip } from '@/lib/messages/referenceLinkChip';
 import type { RepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import type { TrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
 
 import { composerReferenceKey, withReferenceSourceLinks, type ComposerReference } from './composerReferences';
 
@@ -20,9 +19,7 @@ export const findWebLinks = (text: string): WebLinkRange[] => {
     return found;
 };
 
-const referenceLinkTarget = (link: string, urls: RepositoryUrlMatcher, trackerUrls: TrackerUrlMatcher): ReferenceLinkTarget | null => {
-    const tracked = trackerUrls(link);
-    if (tracked) return { source: 'tracker', provider: tracked.provider, identifier: tracked.identifier };
+const referenceLinkTarget = (link: string, urls: RepositoryUrlMatcher): ReferenceLinkTarget | null => {
     const resolver = urls.resolverFor?.(link);
     if (resolver) return { source: 'repository-url', ...resolver };
     const item = urls.match(link);
@@ -33,13 +30,12 @@ const referenceLinkTarget = (link: string, urls: RepositoryUrlMatcher, trackerUr
 export const findReferenceLinks = (
     text: string,
     urls: RepositoryUrlMatcher,
-    trackerUrls: TrackerUrlMatcher,
 ): Array<{ link: string; target: ReferenceLinkTarget }> => {
     const seen = new Set<string>();
     return findWebLinks(text).flatMap(({ link }) => {
         if (seen.has(link)) return [];
         seen.add(link);
-        const target = referenceLinkTarget(link, urls, trackerUrls);
+        const target = referenceLinkTarget(link, urls);
         return target ? [{ link, target }] : [];
     });
 };

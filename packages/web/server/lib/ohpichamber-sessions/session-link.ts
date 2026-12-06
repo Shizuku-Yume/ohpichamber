@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
 import { buildLinkedIssuesPatch } from './session-linked-issues.js';
-import type { TrackerRegistry, TrackerImplementation } from '../trackers/tracker-contract.js';
 import type { LinkedIssuesPatch } from './session-linked-issues.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { SessionMetadata } from './session-metadata-store.js';
@@ -11,7 +10,7 @@ export type LinkEntry = {
   id: string;
   title: string;
   url: string;
-  kind: 'issue' | 'pull' | 'tracker' | 'linear' | 'external';
+  kind: 'issue' | 'pull' | 'external';
   linkedAt: number;
   number?: number;
   provider?: string;
@@ -20,10 +19,6 @@ export type LinkEntry = {
 };
 
 type LinkEntryResult = { entry: LinkEntry; error?: never } | { error: string; entry?: never };
-type MatchTrackerUrl = (url: string) => { provider: string; identifier: string } | null;
-interface LinkMatchOptions {
-  matchTrackerUrl?: MatchTrackerUrl | undefined;
-}
 interface LinkerOptions {
   updateMetadata: (
     sessionId: string,
@@ -31,7 +26,6 @@ interface LinkerOptions {
     options: { directory: string },
   ) => Promise<{ changed: boolean }>;
   createError: (message: string, status: number) => Error;
-  trackers?: TrackerRegistry | null;
   now?: () => number;
 }
 interface LinkRequest {
@@ -73,9 +67,7 @@ const threadPathOf = (host: string, pathname: string) => {
   return null;
 };
 
-const trackerEntryKind = (provider: string) => (provider === 'linear' ? 'linear' : 'tracker');
-
-export const buildLinkEntry = (input: LinkRequest['link'], linkedAt: number, { matchTrackerUrl = () => null }: LinkMatchOptions = {}): LinkEntryResult => {
+export const buildLinkEntry = (input: LinkRequest['link'], linkedAt: number): LinkEntryResult => {
   const parsed = linkInputSchema.safeParse(input);
   if (!parsed.success) return { error: 'Pass the link as parameters.link: { url, title, kind: "change" | "issue", identifier? }; the link was not added' };
   const { title, kind, identifier } = parsed.data;
@@ -94,22 +86,6 @@ export const buildLinkEntry = (input: LinkRequest['link'], linkedAt: number, { m
         title,
         url: url.toString(),
         kind: threadKind === 'pull' ? 'pull' : 'issue',
-        linkedAt,
-      }
-    };
-  }
-
-  const tracked = matchTrackerUrl(url.toString());
-  if (tracked) {
-    const itemIdentifier = tracked.identifier.toUpperCase();
-    return {
-      entry: {
-        id: `${tracked.provider}:${itemIdentifier}`,
-        kind: trackerEntryKind(tracked.provider),
-        provider: tracked.provider,
-        identifier: itemIdentifier,
-        title,
-        url: url.toString(),
         linkedAt,
       }
     };
@@ -151,23 +127,6 @@ export const buildLinkPatch = (metadata: SessionMetadata | JsonValue | undefined
   return { ohpichamber: { linked_issues: next } };
 };
 
-const trackerUrlMatcher = async (trackers: TrackerRegistry | null) => {
-  const matchers: { provider: string; matchUrl: TrackerImplementation['matchUrl'] }[] = [];
-  for (const provider of trackers?.list() ?? []) {
-    try {
-      const tracker = await trackers?.implementation(provider);
-      if (tracker?.matchUrl instanceof Function) matchers.push({ provider, matchUrl: tracker.matchUrl });
-    } catch { continue; }
-  }
-  return (url: string) => {
-    for (const { provider, matchUrl } of matchers) {
-      const identifier = matchUrl(url);
-      if (identifier) return { provider, identifier };
-    }
-    return null;
-  };
-};
-
 const storedLinkSchema = z.looseObject({
   id: z.string(),
   url: z.string().optional().catch(undefined),
@@ -192,10 +151,10 @@ const storedLinks = (metadata: SessionMetadata | JsonValue | undefined) => linkM
     return parsed.success ? [parsed.data] : [];
   });
 
-const findLinkedEntries = (metadata: SessionMetadata | JsonValue | undefined, { url, identifier }: { url: string | null; identifier: string | null }, { matchTrackerUrl = () => null }: LinkMatchOptions = {}) => {
+const findLinkedEntries = (metadata: SessionMetadata | JsonValue | undefined, { url, identifier }: { url: string | null; identifier: string | null }) => {
   const stored = storedLinks(metadata);
   if (url) {
-    const id = buildLinkEntry({ url, title: 'unlink', kind: 'issue' }, 0, { matchTrackerUrl }).entry?.id;
+    const id = buildLinkEntry({ url, title: 'unlink', kind: 'issue' }, 0).entry?.id;
     const address = comparableUrl(url);
     return stored.filter((entry) => entry.id === id || (address !== null && entry.url !== undefined && comparableUrl(entry.url) === address));
   }
@@ -212,10 +171,10 @@ const findLinkedEntries = (metadata: SessionMetadata | JsonValue | undefined, { 
 
 const trimmedText = (value: JsonValue | undefined) => (isString(value) && value.trim() ? value.trim() : null);
 
-export const createSessionLinker = ({ updateMetadata, createError, trackers = null, now = Date.now }: LinkerOptions) => {
+export const createSessionLinker = ({ updateMetadata, createError, now = Date.now }: LinkerOptions) => {
   const link = async ({ sessionId, directory, link: input }: LinkRequest) => {
     if (!sessionId) throw createError('sessionId is required when the call does not come from a session', 400);
-    const { entry, error } = buildLinkEntry(input, now(), { matchTrackerUrl: await trackerUrlMatcher(trackers) });
+    const { entry, error } = buildLinkEntry(input, now());
     if (error !== undefined) throw createError(error, 400);
 
     const { changed } = await updateMetadata(sessionId, (current) => buildLinkPatch(current, entry), { directory: directory ?? '' });
@@ -227,12 +186,11 @@ export const createSessionLinker = ({ updateMetadata, createError, trackers = nu
     const url = trimmedText(target?.url);
     const identifier = trimmedText(target?.identifier);
     if (!url && !identifier) throw createError('Name the link to remove by url or identifier, the way it was linked', 400);
-    const matchTrackerUrl = url ? await trackerUrlMatcher(trackers) : undefined;
 
     let matches: StoredLink[] = [];
     let linkedUrls: string[] = [];
     const { changed } = await updateMetadata(sessionId, (current) => {
-      matches = findLinkedEntries(current, { url, identifier }, { matchTrackerUrl });
+      matches = findLinkedEntries(current, { url, identifier });
       if (matches.length === 0) {
         linkedUrls = storedLinks(current).map((entry) => entry.url ?? entry.id);
         return null;

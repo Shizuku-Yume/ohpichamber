@@ -100,11 +100,6 @@ const createRecordingMembers = (record) => {
         record.push('contextObligatory');
       }),
     },
-    linearSessionStatusRuntime: {
-      processCanonicalEvent: vi.fn(() => {
-        record.push('linearStatus');
-      }),
-    },
     dispatchResultsRuntime: {
       processCanonicalEvent: vi.fn(async () => {
         await gateAll('dispatchResults');
@@ -142,7 +137,6 @@ const MIDDLE_AFTER_QUEUE = [
   'assist',
   'sessionWork',
   'contextObligatory',
-  'linearStatus',
 ];
 
 describe('host event pipeline ordering', () => {

@@ -78,7 +78,7 @@ describe('open provider ids in repository bindings', () => {
     const { filePath, encoded, store } = await setup();
     await expect(store.read('repo_one')).resolves.toMatchObject({ revision: 2, binding: { providers: [{ provider: 'sourcehut' }, { provider: 'github' }] } });
     // Reconciling another provider's account rewrites nothing of this one.
-    await store.reconcileAccount({ provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'nobody' });
+    await store.reconcileAccount({ provider: 'codeberg', instance: 'https://codeberg.org', accountId: 'nobody' });
     expect(await fs.readFile(filePath, 'utf8')).toBe(encoded);
   });
 

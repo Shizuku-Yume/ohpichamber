@@ -313,18 +313,6 @@ describe('errorFieldsOf', () => {
 });
 
 describe('re-exported public APIs', () => {
-  it('linear/parse.js re-exports the shared predicates', async () => {
-    const parse = await import('../linear/parse.js');
-    expect(parse.isString).toBe(isString);
-    expect(parse.isPlainObject).toBe(isPlainObject);
-  });
-
-  it('gitlab/validation.js re-exports the shared predicates', async () => {
-    const validation = await import('../gitlab/validation.js');
-    expect(validation.isString).toBe(isString);
-    expect(validation.isPlainObject).toBe(isPlainObject);
-  });
-
   it('does not restore the retired OpenCode configuration reader', async () => {
     expect(existsSync(new URL('../opencode/config-v2.js', import.meta.url))).toBe(false);
   });

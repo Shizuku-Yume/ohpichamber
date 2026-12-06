@@ -20,7 +20,6 @@ import { repositoryBindingOwner } from '@/lib/source-control/repository-binding'
 import { useChangeRequestContextStore } from '@/stores/useChangeRequestContextStore';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { fileTreeChanges } from '@/lib/fileTreeChanges';
-import { useTrackerAuthStore } from '@/stores/useTrackerAuthStore';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
 import { useCommandsStore } from '@/stores/useCommandsStore';
 import { useAgentsStore } from '@/stores/useAgentsStore';
@@ -100,7 +99,6 @@ export const resetAppForRuntimeEndpointChange = (detail: RuntimeEndpointChangedD
   useFilesViewTabsStore.getState().resetForRuntimeSwitch(detail.runtimeKey);
   useGuestsStore.getState().resetForRuntimeSwitch(detail.runtimeKey);
   useGuestOauthStore.getState().resetForRuntimeSwitch();
-  useTrackerAuthStore.getState().resetForRuntimeSwitch();
   useSourceControlAuthStore.getState().resetForRuntimeSwitch();
   useSourceControlProviderRegistry.getState().resetForRuntimeSwitch(detail.runtimeKey);
   // Work-status readouts served from the instance: quotas, MCP servers, skills

@@ -165,10 +165,6 @@ Root and review sessions read composer selection; subagents read their own recor
 
 Passing model selection at creation avoids an extra switch message in the transcript; failed worktree checkouts report `bootstrap-failed` and keep the worktree (`packages/sdk/API.md`).
 
-### Why the host answers the first-party Linear read itself
-
-Host handles `GET /api/linear/issues/get` with host auth so Linear credentials never traverse the guest proxy.
-
 ### Why the install link parser is pure
 
 `install-link.ts` has no DOM/runtime imports so the Markdown sanitizer can run it in workers; external `ohpichamber://extensions/install?url=…` links allow `?url=` only, while in-app chat links also allow `?path=…`.

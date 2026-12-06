@@ -72,6 +72,7 @@ export const isTrackerBranchTab = (tab: { mode: ContextPanelMode; targetPath: st
   tab.mode === 'pr' && !tab.targetPath
 );
 
+
 const normalizeContextTabLabel = (value: string | null | undefined): string | null => {
   if (typeof value !== 'string') {
     return null;

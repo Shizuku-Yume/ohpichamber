@@ -78,17 +78,15 @@ Adjacent predicates with different semantics stay local to their owners:
 
 - The `[object String]` tag checks in `github/mappers.ts`, `github/repo/fork-detection.ts`, `tracked-items/items.ts` and `source-control/binding-contract.ts`: the tag check accepts boxed `String` objects, which `isString` rejects. Where a module needs the same acceptance as a shared export it uses `isTagString`; these modules validate provider/persisted payloads as one strict layer and keep the inline spelling deliberately.
 - `guests/oauth.ts` aliases the shared `isJsonObject` as `isPlainObject` at import: the narrow is array-excluding and prototype-agnostic, unlike the shared `isPlainObject`.
-- `appearance/provider-logo-routes.ts`, `gitlab/resources.ts`, `git/storage-process.fixture.ts`: `value != null` gates that accept primitives; they guard property access, not object shape.
-- `gerrit/client.ts` and `gerrit/verify.ts` (`errorRecord`): accept functions alongside objects for error-property reads.
-- `trackers/registry.ts` (`isFreezable`): `Array.isArray(value) || isPlainObject(value)`; deep-freeze must skip class instances, dates and maps whose methods depend on mutable internal state.
+- `appearance/provider-logo-routes.ts`, `git/storage-process.fixture.ts`: `value != null` gates that accept primitives; they guard property access, not object shape.
 - `projects/project-config.ts`: uses shared guards from `object-guards.ts` and keeps its config normalization pipeline local.
 
 ## Re-exported public APIs
 
 The modules below re-export shared functions under their existing entrypoints:
 
-- `gitlab/validation.ts`: `isString`, `isPlainObject`, `isPresent`
 - `quota/utils/transformers.ts`: `asNonEmptyString`
+
 ## Notes for contributors
 
 - Add a predicate here only when two or more feature modules need identical behavior; keep divergent variants local.
@@ -97,8 +95,9 @@ The modules below re-export shared functions under their existing entrypoints:
 
 ## Bounded mapping
 
-`map-limited.ts` owns the identical worker loop used by Gitea and Gerrit resource
-reads. `mapLimited(items, limit, task)` runs at most `limit` tasks at once and
+`map-limited.ts` owns the bounded-concurrency worker loop shared across server
+reads (for example `git/contributor-provenance-storage.ts` identity listings).
+`mapLimited(items, limit, task)` runs at most `limit` tasks at once and
 returns results in input order. Callers supply a positive integer limit. A task
 receives only its item. A rejection stops that worker and rejects the returned
 promise; other workers continue taking items. It adds no retries or cancellation.

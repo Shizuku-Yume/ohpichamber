@@ -3,6 +3,7 @@ import {
   SessionMetadataPatchSchema,
   SessionMetadataSchema,
   SessionMetadataStateSchema,
+  projectSessionMetadataForRead,
 } from './metadata.ts';
 
 test('metadata patches accept an optional decimal revision and reject malformed preconditions', () => {
@@ -22,7 +23,6 @@ const goal = {
 const links = [
   { kind: 'issue', id: 'link_1', title: 'Issue', url: 'https://example.test/i', linkedAt: 1, number: 1, author: 'A', authorAvatarUrl: 'avatar' },
   { kind: 'pull', id: 'link_2', title: 'Pull', url: 'https://example.test/p', linkedAt: 2, number: 2 },
-  { kind: 'linear', id: 'link_3', title: 'Linear', url: 'https://example.test/l', linkedAt: 3, identifier: 'LIN-1' },
   { kind: 'guest', id: 'link_4', title: 'Guest', url: 'https://example.test/g', linkedAt: 4, providerId: 'provider_1', identifier: 'guest_1', thread: 'issue', data: { ok: true } },
   { kind: 'external', id: 'link_5', title: 'External', url: 'https://example.test/e', linkedAt: 5, thread: 'change', identifier: 'ext_1' },
 ];
@@ -177,4 +177,28 @@ test('workbench patches advance a watermark, replace a pin and delete each field
     { changes: { ohpichamber: { turn: { endedAt: 1 } } } },
     { changes: { ohpichamber: { turn: { endedAt: 1, durationMs: -5 } } } },
   ]) expect(SessionMetadataPatchSchema.safeParse(invalid).success).toBe(false);
+});
+
+test('the read projection drops unwritable linked entries and unknown keys instead of failing the read', () => {
+  const legacyLinear = { kind: 'linear', id: 'linear:ENG-1', identifier: 'ENG-1', title: 'Spec', url: 'https://linear.app/x', linkedAt: 9, provider: 'linear' };
+  const legacyTracker = { kind: 'tracker', id: 'tracker:OPS-7', identifier: 'OPS-7', title: 'Outage', url: 'https://tracker.example/OPS-7', linkedAt: 10 };
+  const stored = {
+    folder: 'folder_1',
+    unknownTopLevel: { future: true },
+    ohpichamber: {
+      linked_issues: [legacyLinear, links[0], null, 42, legacyTracker, links[1]],
+      custom_field: { text: 'kept in storage, dropped on the wire' },
+      pinned: { at: 4 },
+    },
+  };
+  expect(projectSessionMetadataForRead(stored)).toEqual({
+    folder: 'folder_1',
+    ohpichamber: { linked_issues: [links[0], links[1]], pinned: { at: 4 } },
+  });
+  expect(projectSessionMetadataForRead(null)).toEqual({});
+  expect(projectSessionMetadataForRead({ ohpichamber: 'junk' })).toEqual({});
+  expect(projectSessionMetadataForRead({ isPinned: 'yes' })).toEqual({});
+  // Malformed values of known keys drop only their own key.
+  expect(projectSessionMetadataForRead({ ohpichamber: { pinned: { at: 'never' }, turn: { endedAt: 5, durationMs: 4 } } }))
+    .toEqual({ ohpichamber: { turn: { endedAt: 5, durationMs: 4 } } });
 });

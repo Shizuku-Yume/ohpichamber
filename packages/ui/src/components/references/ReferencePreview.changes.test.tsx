@@ -40,7 +40,7 @@ const renderChange = (reference: RepositoryChangeRequestReference, revisionChoic
             <I18nProvider>
                 <ReferencePreview
                     item={{ source: 'repository', reference }} directory={null} pinned purpose="attach" now={0}
-                    pullStatus={{ status: 'idle' }} repositoryDetail={{ status: 'ready', value: detail }} trackerDetail={{ status: 'idle' }}
+                    pullStatus={{ status: 'idle' }} repositoryDetail={{ status: 'ready', value: detail }}
                     includeDiff={false} onIncludeDiffChange={() => undefined} revisionChoice={revisionChoice}
                 />
             </I18nProvider>

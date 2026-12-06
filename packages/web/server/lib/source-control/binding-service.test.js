@@ -6,6 +6,50 @@ import { createHttpsCredentialReference, createSshCredentialReference } from '..
 import { parseBinding, parseBindingResponse, resolveBindingReadiness } from './binding-contract.js';
 import { sourceControlProviderDescriptors } from './provider-descriptors.js';
 import { detachExtensionDescriptors } from './provider-descriptors.test-support.js';
+import { buildExtensionDescriptor } from './extension-descriptor.js';
+
+// An extension-shaped origin-form host the binding validation can own: its
+// instance is an https origin, its remote host matches by that origin's rules,
+// and it can carry a separate SSH address.
+const FORGE_INSTANCE = 'https://forge.example.com';
+const forgeContribution = {
+  wire: 1,
+  label: 'Forge',
+  terminology: { changeRequest: 'pullRequest', ci: 'checks' },
+  referencePrefix: { changeRequest: '#', issue: '#' },
+  repositoryPath: 'owner/name',
+  instances: {
+    defaultInstances: [],
+    custom: true,
+    allowLoopbackHttp: true,
+    allowPort: true,
+    placeholder: FORGE_INSTANCE,
+  },
+  capabilities: {
+    projects: true, issues: true, changeRequests: true, draftChangeRequests: false,
+    merge: { methods: ['merge'] }, ci: false, comments: true, commentEdit: false, reviews: false,
+    state: true, labels: false, reviewers: false, changeRequestPatch: false, liveSummaries: true,
+  },
+  token: { header: 'authorization', scheme: 'token', scopes: ['repo'] },
+  transport: { httpsUsername: { kind: 'login' }, appendDotGitToHttpsClone: false },
+  limits: { commentMaxLength: 65_536, reviewerId: 'numeric', labelsMax: 20, reviewersMax: 10 },
+  trackedItems: { batchLimit: 25 },
+  presentation: {
+    abbreviation: 'PR',
+    promptNoun: 'pull request',
+    sharedNumberSpace: true,
+    iconPath: 'M2 6h15v5.5z',
+    urls: { changeRequest: ['/{owner}/{repo}/pulls/{number}'], issue: ['/{owner}/{repo}/issues/{number}'] },
+    features: { authorCanReview: true, issueCloseReason: false },
+    changeRequestTemplates: [],
+  },
+};
+const attachForge = () => {
+  if (sourceControlProviderDescriptors.has('ext-forge')) return;
+  sourceControlProviderDescriptors.attachExtension(
+    buildExtensionDescriptor({ guestId: 'forge', contribution: forgeContribution, guest: { name: 'Forge', version: '1.0.0' } }),
+  );
+};
 
 afterEach(() => detachExtensionDescriptors());
 
@@ -138,7 +182,7 @@ describe('explicit remote transport configuration', () => {
   it('lets remotes without their own grant follow the identity: System everywhere, an account on its own host', async () => {
     const ssh = (url) => ({ rawUrl: url, displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
     const wide = {
-      ...context, remotes: [remote('origin'), remote('fork'), remote('elsewhere', 'gitlab.com'),
+      ...context, remotes: [remote('origin'), remote('fork'), remote('elsewhere', 'elsewhere.example.com'),
       { name: 'ssh-fork', fetch: ssh('git@github.com:fork/repo.git'), push: ssh('git@github.com:fork/repo.git') }]
     };
     const { files, fsImpl } = createMemoryBindingFs();
@@ -582,7 +626,7 @@ describe('explicit remote transport configuration', () => {
     const { service, input, readTransportAccount } = await setup();
     const { unverifiedConfirmed: _confirmation, ...authority } = input;
     const https = { ...authority, transport: 'https', credentialAccount: account };
-    await expect(service.configureTransportBinding({ ...https, credentialAccount: { ...account, provider: 'gitlab', instance: 'https://gitlab.com' } }))
+    await expect(service.configureTransportBinding({ ...https, credentialAccount: { ...account, instance: 'ghe.example.com' } }))
       .rejects.toThrow('does not match');
     expect(readTransportAccount).not.toHaveBeenCalled();
     for (const resolved of [null, { ...resolvedAccount, credentialId: 'another' },
@@ -593,14 +637,14 @@ describe('explicit remote transport configuration', () => {
     }
   });
 
-  it('pins an exact self-managed GitLab account and rejects a different push host or port', async () => {
+  it('pins an exact self-managed enterprise account and rejects a different push host or port', async () => {
     const { service, input, readTransportAccount, resolveTransportRepository } = await setup();
-    const selectedAccount = { provider: 'gitlab', instance: 'https://gitlab.example:8443', accountId: 'gitlab-credential-four' };
-    const origin = remote('origin', 'gitlab.example:8443');
+    const selectedAccount = { provider: 'github', instance: 'ghe.example.com', accountId: 'github-credential-four' };
+    const origin = remote('origin', 'ghe.example.com');
     resolveTransportRepository.mockResolvedValue({ ...context, remotes: [origin] });
     const selectedCredential = {
       id: selectedAccount.accountId, credentialId: selectedAccount.accountId, credentialRevision: 4,
-      providerUserId: 'https://gitlab.example:8443#42', status: 'valid', secret: 'private-gitlab-token',
+      providerUserId: 'ghe.example.com#42', status: 'valid', secret: 'private-github-token',
     };
     readTransportAccount.mockResolvedValue(selectedCredential);
     const { unverifiedConfirmed: _confirmation, ...authority } = input;
@@ -615,7 +659,7 @@ describe('explicit remote transport configuration', () => {
       credentialId: selectedCredential.credentialId, credentialRevision: selectedCredential.credentialRevision,
       providerUserId: selectedCredential.providerUserId,
     }));
-    for (const host of ['gitlab.example', 'other.example:8443']) {
+    for (const host of ['other-ghe.example.com', 'ghe.example.com:8443']) {
       const changed = { ...origin, push: endpoint(`https://${host}/team/repo.git`) };
       resolveTransportRepository.mockResolvedValue({ ...context, remotes: [changed] });
       await expect(service.configureTransportBinding({ ...intent, expectedRevision: 1, expectedPushFingerprint: changed.push.fingerprint }))
@@ -664,13 +708,13 @@ const providerRemotes = {
   origin: repository.remotes[0],
   mirror: {
     ...repository.remotes[0], name: 'mirror',
-    fetch: { displayUrl: 'https://gitlab.example.com/team/repo.git', fingerprint: 'mirror-fetch' },
-    push: { displayUrl: 'git@gitlab.example.com:team/repo.git', fingerprint: 'mirror-push' },
+    fetch: { displayUrl: 'https://ghe.example.com/team/repo.git', fingerprint: 'mirror-fetch' },
+    push: { displayUrl: 'git@ghe.example.com:team/repo.git', fingerprint: 'mirror-push' },
   },
   sibling: {
     ...repository.remotes[0], name: 'sibling',
-    fetch: { displayUrl: 'https://gitlab.com/team/repo.git', fingerprint: 'sibling-fetch' },
-    push: { displayUrl: 'git@gitlab.com:team/repo.git', fingerprint: 'sibling-push' },
+    fetch: { displayUrl: 'https://ghe-other.example.com/team/repo.git', fingerprint: 'sibling-fetch' },
+    push: { displayUrl: 'git@ghe-other.example.com:team/repo.git', fingerprint: 'sibling-push' },
   },
 };
 const readyProvider = (provider) => ({
@@ -684,9 +728,9 @@ const wholeBindingInput = (directory, expectedRevision, binding, context = repos
 
 describe('narrow provider association mutations', () => {
   const original = { provider: 'github', instance: 'github.com', accountId: 'github#1', primaryRemote: 'origin' };
-  const sibling = { provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'gitlab#2', primaryRemote: 'sibling', repository: { owner: 'team', name: 'repo' } };
+  const sibling = { provider: 'github', instance: 'ghe-other.example.com', accountId: 'github#2', primaryRemote: 'sibling', repository: { owner: 'team', name: 'repo' } };
   const context = { ...repository, remotes: [providerRemotes.origin, providerRemotes.mirror, providerRemotes.sibling] };
-  const additional = { provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: 'gitlab#3', primaryRemote: 'mirror' };
+  const additional = { provider: 'github', instance: 'ghe.example.com', accountId: 'github#3', primaryRemote: 'mirror' };
   const setup = async () => {
     const { fsImpl } = createMemoryBindingFs();
     const store = createBindingStore({ filePath: '/bindings.json', fsImpl });
@@ -753,10 +797,8 @@ describe('narrow provider association mutations', () => {
   });
 
   it.each([
-    ['gitea', 'https://gitea.example.com', 'gitea.example.com'],
-    ['forgejo', 'https://gitea.example.com', 'gitea.example.com'],
     ['github', 'github.com', 'github.com'],
-    ['gitlab', 'https://gitlab.com', 'gitlab.com'],
+    ['github', 'ghe.example.com', 'ghe.example.com'],
   ])('accepts a %s SSH remote that reaches the instance through a host alias', async (providerId, instance, hostname) => {
     const ssh = (url) => ({ displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
     const aliased = {
@@ -785,7 +827,7 @@ describe('narrow provider association mutations', () => {
     expect(sshHostReaches).toHaveBeenCalledExactlyOnceWith('work-alias', hostname, 'git');
   });
 
-  it.each([['github', 'github.com'], ['gitlab', 'https://gitlab.com']])(
+  it.each([['github', 'github.com'], ['github', 'ghe.example.com']])(
     'refuses a %s SSH alias that reaches another host', async (providerId, instance) => {
       const url = 'git@work-alias:owner/repo.git';
       const endpoint = { displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) };
@@ -837,7 +879,7 @@ describe('narrow provider association mutations', () => {
     expect(sshHostName).toHaveBeenCalledWith('work-alias', 'git');
   });
 
-  it.each(['git@forgejo:owner/repo.git', 'ssh://git@forgejo:2222/owner/repo.git'])(
+  it.each(['git@work-host:owner/repo.git', 'ssh://git@work-host:2222/owner/repo.git'])(
     'refuses an SSH alias with a mismatched or unavailable user: %s', async (remoteUrl) => {
       const ssh = (url) => ({ displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
       const aliased = {
@@ -851,7 +893,7 @@ describe('narrow provider association mutations', () => {
         store, resolveRepository: async () => aliased,
         resolveTransportRepository: async () => structuredClone(aliased), sshHostReaches
       });
-      const provider = { provider: 'gitea', instance: 'https://gitea.example.com', accountId: 'gitea#1', primaryRemote: 'origin' };
+      const provider = { provider: 'github', instance: 'ghe.example.com', accountId: 'github#1', primaryRemote: 'origin' };
       const before = await service.set(wholeBindingInput('/repo', 0, { providers: [], remotes: [], auxiliary: [], state: 'bound' }, aliased));
 
       await expect(service.mutateProvider({
@@ -860,7 +902,7 @@ describe('narrow provider association mutations', () => {
       })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_BINDING' });
       expect(await store.read(aliased.repositoryId)).toEqual({ revision: before.revision, binding: before.binding });
       if (remoteUrl.includes('://')) expect(sshHostReaches).not.toHaveBeenCalled();
-      else expect(sshHostReaches).toHaveBeenCalledWith('forgejo', 'gitea.example.com', 'git');
+      else expect(sshHostReaches).toHaveBeenCalledWith('work-host', 'ghe.example.com', 'git');
     },
   );
 
@@ -868,21 +910,22 @@ describe('narrow provider association mutations', () => {
     const sshEndpoint = (url) => ({ displayUrl: url, fingerprint: fingerprintRemoteUrl(url) });
     const sshRemote = {
       name: 'origin',
-      fetch: sshEndpoint('ssh://git@giteassh.example.com:2222/team/repo.git'),
-      push: sshEndpoint('ssh://git@giteassh.example.com:2222/team/repo.git'),
+      fetch: sshEndpoint('ssh://git@forgessh.example.com:2222/team/repo.git'),
+      push: sshEndpoint('ssh://git@forgessh.example.com:2222/team/repo.git'),
     };
     const sshContext = { ...context, configRevision: 'ssh-topology', remotes: [sshRemote] };
-    const provider = { provider: 'gitea', instance: 'https://gitea.example.com', accountId: 'gitea#1', primaryRemote: 'origin', repository: { owner: 'team', name: 'repo' } };
+    const provider = { provider: 'ext-forge', instance: 'https://forge.example.com', accountId: 'forge#1', primaryRemote: 'origin', repository: { owner: 'team', name: 'repo' } };
+    attachForge();
     const { fsImpl } = createMemoryBindingFs();
     const store = createBindingStore({ filePath: '/bindings.json', fsImpl });
-    const readProviderSshUrl = vi.fn(async () => 'ssh://giteassh.example.com:2222');
+    const readProviderSshUrl = vi.fn(async () => 'ssh://forgessh.example.com:2222');
     const service = createBindingService({ store, resolveRepository: async () => sshContext, readProviderSshUrl });
 
     const after = await service.mutateProvider({
       directory: '/repo', expectedRepositoryId: sshContext.repositoryId, expectedRevision: 0, operation: 'add', provider,
     });
 
-    expect(readProviderSshUrl).toHaveBeenCalledWith({ provider: 'gitea', instance: 'https://gitea.example.com' });
+    expect(readProviderSshUrl).toHaveBeenCalledWith({ provider: 'ext-forge', instance: 'https://forge.example.com' });
     expect(after.binding.providers).toEqual([expect.objectContaining({ ...provider, readiness: 'ready' })]);
 
     const withoutSshUrl = createBindingService({ store: createBindingStore({ filePath: '/other.json', fsImpl }), resolveRepository: async () => sshContext });
@@ -893,7 +936,7 @@ describe('narrow provider association mutations', () => {
 
   it('binds a split SSH host through its address while the SSH configuration resolves nothing', async () => {
     const ssh = (url) => ({ displayUrl: redactRemoteUrl(url), fingerprint: fingerprintRemoteUrl(url) });
-    const remoteUrl = 'git@giteassh.example.com:team/repo.git';
+    const remoteUrl = 'git@forgessh.example.com:team/repo.git';
     const splitContext = {
       ...context, configRevision: 'ssh-split-topology',
       remotes: [{ name: 'origin', fetch: ssh(remoteUrl), push: ssh(remoteUrl) }]
@@ -901,22 +944,23 @@ describe('narrow provider association mutations', () => {
     const { fsImpl } = createMemoryBindingFs();
     const store = createBindingStore({ filePath: '/bindings.json', fsImpl });
     const sshHostReaches = vi.fn(async () => false);
-    const readProviderSshUrl = vi.fn(async () => 'ssh://giteassh.example.com');
+    const readProviderSshUrl = vi.fn(async () => 'ssh://forgessh.example.com');
     const service = createBindingService({ store, resolveRepository: async () => splitContext, sshHostReaches, readProviderSshUrl });
-    const provider = { provider: 'gitea', instance: 'https://gitea.example.com', accountId: 'gitea#1', primaryRemote: 'origin' };
+    const provider = { provider: 'ext-forge', instance: 'https://forge.example.com', accountId: 'forge#1', primaryRemote: 'origin' };
+    attachForge();
 
     const after = await service.mutateProvider({
       directory: '/repo', expectedRepositoryId: splitContext.repositoryId, expectedRevision: 0, operation: 'add', provider,
     });
 
     expect(after.binding.providers).toEqual([expect.objectContaining({
-      provider: 'gitea', readiness: 'ready',
+      provider: 'ext-forge', readiness: 'ready',
       endpoint: { displayUrl: remoteUrl, fingerprint: fingerprintRemoteUrl(remoteUrl) },
       repository: { owner: 'team', name: 'repo' }
     })]);
-    expect(readProviderSshUrl).toHaveBeenCalledWith({ provider: 'gitea', instance: 'https://gitea.example.com' });
+    expect(readProviderSshUrl).toHaveBeenCalledWith({ provider: 'ext-forge', instance: 'https://forge.example.com' });
     // The configuration arm answered nothing, so the address alone accepted it.
-    expect(sshHostReaches).toHaveBeenCalledWith('giteassh.example.com', 'gitea.example.com', 'git');
+    expect(sshHostReaches).toHaveBeenCalledWith('forgessh.example.com', 'forge.example.com', 'git');
   });
 
   it('rejects provider writes when repository topology changes during validation', async () => {
@@ -1045,7 +1089,8 @@ describe('source-control binding service', () => {
   it('keeps a binding readable when an unsafe extension identity cannot be presented', async () => {
     const provider = 'ext-opaque';
     const instance = 'https://forge.example';
-    sourceControlProviderDescriptors.attachExtension({ ...sourceControlProviderDescriptors.get('gitea'), id: provider });
+    attachForge();
+    sourceControlProviderDescriptors.attachExtension({ ...sourceControlProviderDescriptors.get('ext-forge'), id: provider });
     for (const id of ['alice ', 'alice\nteam']) {
       const providerUserId = `${instance}#${id}`;
       const endpoint = { displayUrl: `${instance}/team/repo.git`, fingerprint: 'endpoint' };
@@ -1085,8 +1130,8 @@ describe('source-control binding service', () => {
 
   it('projects safe exact credential metadata once per managed reference and isolates failures', async () => {
     const httpsReference = createHttpsCredentialReference({
-      provider: 'gitlab', instance: 'https://gitlab.example.com', credentialId: 'credential-one',
-      credentialRevision: 7, providerUserId: 'https://gitlab.example.com#42',
+      provider: 'github', instance: 'ghe.example.com', credentialId: 'credential-one',
+      credentialRevision: 7, providerUserId: 'ghe.example.com#42',
     });
     const staleReference = createHttpsCredentialReference({
       provider: 'github', instance: 'github.com', credentialId: 'credential-stale',
@@ -1112,7 +1157,7 @@ describe('source-control binding service', () => {
       providers: [], remotes, auxiliary: []
     };
     const readTransportAccount = vi.fn(async ({ accountId }) => accountId === 'credential-one' ? {
-      credentialId: 'credential-one', credentialRevision: 7, providerUserId: 'https://gitlab.example.com#42',
+      credentialId: 'credential-one', credentialRevision: 7, providerUserId: 'ghe.example.com#42',
       status: 'valid', source: 'pat', user: { id: 42, login: 'safe-user' }, token: 'private-secret-token',
     } : null);
     const readManagedSshCredentialPresentation = vi.fn(async (credentialId) => {
@@ -1127,12 +1172,12 @@ describe('source-control binding service', () => {
     const read = await service.get('/repository');
     expect(read.binding.remotes.map((remote) => remote.presentation)).toEqual([
       {
-        status: 'available', transport: 'https', provider: 'gitlab', instance: 'https://gitlab.example.com',
-        source: 'pat', username: 'safe-user', providerUserId: 'https://gitlab.example.com#42'
+        status: 'available', transport: 'https', provider: 'github', instance: 'ghe.example.com',
+        source: 'pat', username: 'safe-user', providerUserId: 'ghe.example.com#42'
       },
       {
-        status: 'available', transport: 'https', provider: 'gitlab', instance: 'https://gitlab.example.com',
-        source: 'pat', username: 'safe-user', providerUserId: 'https://gitlab.example.com#42'
+        status: 'available', transport: 'https', provider: 'github', instance: 'ghe.example.com',
+        source: 'pat', username: 'safe-user', providerUserId: 'ghe.example.com#42'
       },
       { status: 'unavailable' },
       { status: 'available', transport: 'ssh', fingerprint },
@@ -1141,7 +1186,7 @@ describe('source-control binding service', () => {
     expect(read.binding.remotes.map((remote) => remote.readiness)).toEqual(Array(5).fill('ready'));
     expect(readTransportAccount).toHaveBeenCalledTimes(2);
     expect(readTransportAccount).toHaveBeenCalledWith({
-      provider: 'gitlab', instance: 'https://gitlab.example.com',
+      provider: 'github', instance: 'ghe.example.com',
       accountId: 'credential-one', credentialRevision: 7
     });
     expect(readTransportAccount).toHaveBeenCalledWith({
@@ -1261,7 +1306,7 @@ describe('source-control binding service', () => {
     });
     const binding = {
       repositoryId: 'repo_one', revision: 3, state: 'bound', configRevision: 'config_one', auxiliary: [],
-      providers: [association('gitea', 'origin'), association('gitlab', 'origin', 'account-unavailable'), association('github', 'upstream')],
+      providers: [association('ext-one', 'origin'), association('ext-two', 'origin', 'account-unavailable'), association('github', 'upstream')],
       remotes: [{
         name: 'origin', fetch: repository.remotes[0].fetch, push: repository.remotes[0].push,
         mode: 'managed', credentialId: 'credential_one', readiness: 'ready',
@@ -1275,7 +1320,7 @@ describe('source-control binding service', () => {
     await expect(service.validateGitTransportContext({
       directory: '/repository', repositoryId: 'repo_one', bindingRevision: 3,
       configRevision: 'config_one', remote: 'origin', endpointKind: 'push',
-    })).resolves.toMatchObject({ primaryOf: ['gitea'] });
+    })).resolves.toMatchObject({ primaryOf: ['ext-one'] });
   });
 
   it('keeps an LFS grant saved at the old address of a remote without .git, and never trades it for the parent\'s', async () => {
@@ -1389,14 +1434,14 @@ describe('source-control binding service', () => {
       .validateGitAuxiliaryContext(input('https://github.com/owner/child.git')))
       .resolves.toMatchObject({ transportMode: 'managed', credentialId: parentCredentialId });
     await expect(service({ ...base, remotes: remotes('managed', { credentialId: parentCredentialId }) })
-      .validateGitAuxiliaryContext(input('https://gitlab.com/owner/child.git')))
+      .validateGitAuxiliaryContext(input('https://elsewhere.example.com/owner/child.git')))
       .rejects.toMatchObject({ code: 'GIT_AUXILIARY_AUTHORIZATION_REQUIRED' });
     // A System parent hands every submodule to the machine's own Git.
     await expect(service({ ...base, remotes: remotes('system') })
-      .validateGitAuxiliaryContext(input('https://gitlab.com/owner/child.git')))
+      .validateGitAuxiliaryContext(input('https://elsewhere.example.com/owner/child.git')))
       .resolves.toMatchObject({ transportMode: 'system' });
     // So does an unbound repository.
-    await expect(service(null, 0).validateGitAuxiliaryContext(input('https://gitlab.com/owner/child.git', 0)))
+    await expect(service(null, 0).validateGitAuxiliaryContext(input('https://elsewhere.example.com/owner/child.git', 0)))
       .resolves.toMatchObject({ transportMode: 'system' });
   });
 
@@ -1624,8 +1669,8 @@ describe('source-control binding service', () => {
     const binding = {
       repositoryId: 'repo_one', revision: 3, state: 'bound', configRevision: 'config_one', remotes: [], auxiliary: [],
       providers: [
-        { provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: 'account-one', primaryRemote: 'origin', readiness: 'ready', endpoint: repositoryWithUpstream.remotes[0].fetch },
-        { provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: 'account-two', primaryRemote: 'upstream', readiness: 'ready', endpoint: repositoryWithUpstream.remotes[1].fetch },
+        { provider: 'github', instance: 'ghe.example.com', accountId: 'account-one', primaryRemote: 'origin', readiness: 'ready', endpoint: repositoryWithUpstream.remotes[0].fetch },
+        { provider: 'github', instance: 'ghe.example.com', accountId: 'account-two', primaryRemote: 'upstream', readiness: 'ready', endpoint: repositoryWithUpstream.remotes[1].fetch },
       ],
     };
     const service = createBindingService({
@@ -1633,7 +1678,7 @@ describe('source-control binding service', () => {
       resolveRepository: async () => repositoryWithUpstream,
     });
     const context = (accountId, primaryRemote) => ({
-      directory: '/repository', repositoryId: 'repo_one', provider: 'gitlab', instance: 'gitlab.example.com',
+      directory: '/repository', repositoryId: 'repo_one', provider: 'github', instance: 'ghe.example.com',
       accountId, bindingRevision: 3, primaryRemote,
     });
 
@@ -1715,8 +1760,8 @@ describe('source-control binding service', () => {
     await expect(service.validateReadContext(context)).resolves.toMatchObject({ accountId: 'github.com#1', primaryRemote: 'origin' });
     // The unbound revision is the tombstone revision; a later binding invalidates it.
     await expect(service.validateReadContext({ ...context, bindingRevision: 1 })).rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_STALE' });
-    // A GitLab account cannot read a repository whose remote is on github.com.
-    await expect(service.validateReadContext({ ...context, provider: 'gitlab', instance: 'https://gitlab.com' }))
+    // An account on another host cannot read a repository whose remote is on github.com.
+    await expect(service.validateReadContext({ ...context, provider: 'github', instance: 'ghe.example.com' }))
       .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_CONTEXT_MISMATCH' });
     await expect(service.validateReadContext({ ...context, primaryRemote: 'nowhere' }))
       .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_CONTEXT_MISMATCH' });
@@ -1741,7 +1786,7 @@ describe('source-control binding service', () => {
     };
 
     await expect(service.validateReadContext(context)).resolves.toMatchObject({ provider: 'github', primaryRemote: 'origin' });
-    await expect(service.validateReadContext({ ...context, provider: 'gitlab', instance: 'https://gitlab.com' }))
+    await expect(service.validateReadContext({ ...context, provider: 'github', instance: 'ghe.example.com' }))
       .rejects.toMatchObject({ code: 'SOURCE_CONTROL_BINDING_CONTEXT_MISMATCH' });
   });
 
@@ -1750,21 +1795,22 @@ describe('source-control binding service', () => {
       ...repository,
       remotes: [{
         name: 'origin',
-        fetch: { displayUrl: 'ssh://git@giteassh.example.com:2222/team/repo.git', fingerprint: 'ssh-fetch' },
-        push: { displayUrl: 'ssh://git@giteassh.example.com:2222/team/repo.git', fingerprint: 'ssh-push' },
+        fetch: { displayUrl: 'ssh://git@forgessh.example.com:2222/team/repo.git', fingerprint: 'ssh-fetch' },
+        push: { displayUrl: 'ssh://git@forgessh.example.com:2222/team/repo.git', fingerprint: 'ssh-push' },
       }],
     };
     const context = {
-      directory: '/repository', repositoryId: 'repo_one', provider: 'gitea', instance: 'https://gitea.example.com',
-      accountId: 'gitea#1', bindingRevision: 0, primaryRemote: 'origin',
+      directory: '/repository', repositoryId: 'repo_one', provider: 'ext-forge', instance: 'https://forge.example.com',
+      accountId: 'forge#1', bindingRevision: 0, primaryRemote: 'origin',
     };
+    attachForge();
     const service = createBindingService({
       store: { read: vi.fn(async () => ({ revision: 0, binding: null })), compareAndSwap: vi.fn() },
       resolveRepository: async () => sshRepository,
-      readProviderSshUrl: async () => 'ssh://giteassh.example.com:2222',
+      readProviderSshUrl: async () => 'ssh://forgessh.example.com:2222',
     });
 
-    await expect(service.validateReadContext(context)).resolves.toMatchObject({ provider: 'gitea', primaryRemote: 'origin' });
+    await expect(service.validateReadContext(context)).resolves.toMatchObject({ provider: 'ext-forge', primaryRemote: 'origin' });
 
     const withoutSshUrl = createBindingService({
       store: { read: vi.fn(async () => ({ revision: 0, binding: null })), compareAndSwap: vi.fn() },
@@ -1839,18 +1885,18 @@ describe('source-control binding service', () => {
   });
 
   it.each([
-    ['GitHub', 'github', 'github.com', 'https://GitHub.com/'],
-    ['GitLab', 'gitlab', 'gitlab.example.com', 'https://gitlab.example.com/'],
-  ])('rejects normalization-equivalent duplicate %s provider bindings', async (_label, provider, first, second) => {
-    const compareAndSwap = vi.fn();
-    const providerRepository = provider === 'github' ? repository : {
+    ['GitHub', 'github', 'github.com', 'https://GitHub.com/', repository],
+    ['an extension', 'ext-forge', 'https://forge.example.com', 'https://forge.example.com/', {
       ...repository,
       remotes: [{
         ...repository.remotes[0],
-        fetch: { displayUrl: 'https://gitlab.example.com/owner/repo.git', fingerprint: 'fetch' },
-        push: { displayUrl: 'git@gitlab.example.com:owner/repo.git', fingerprint: 'push' },
+        fetch: { displayUrl: 'https://forge.example.com/owner/repo.git', fingerprint: 'fetch' },
+        push: { displayUrl: 'git@forge.example.com:owner/repo.git', fingerprint: 'push' },
       }],
-    };
+    }],
+  ])('rejects normalization-equivalent duplicate %s provider bindings', async (_label, provider, first, second, providerRepository) => {
+    attachForge();
+    const compareAndSwap = vi.fn();
     const service = createBindingService({
       store: { read: vi.fn(async () => ({ revision: 0, binding: null })), compareAndSwap },
       resolveRepository: async () => providerRepository,
@@ -1966,8 +2012,9 @@ describe('source-control binding service', () => {
 
   it.each([
     ['github', 'https://GitHub.com/', 'github.com'],
-    ['gitlab', 'gitlab.example.com/', 'https://gitlab.example.com'],
+    ['ext-forge', 'forge.example.com/', 'https://forge.example.com'],
   ])('normalizes %s account identity before binding reconciliation', async (provider, instance, normalizedInstance) => {
+    attachForge();
     const reconcileAccount = vi.fn(async () => [{ revision: 2 }]);
     const service = createBindingService({
       store: { read: vi.fn(), compareAndSwap: vi.fn(), reconcileAccount },

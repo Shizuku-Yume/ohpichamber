@@ -3,7 +3,7 @@ import type { JsonValue } from '@ohpichamber/agent-contract';
 
 import type { SourceControlProvider } from '@/lib/api/types';
 
-import { buildLinkedDiscussion, buildLinkedGuestIssue, buildLinkedIssue, buildLinkedTrackerItem, type LinkedIssue } from '@/lib/linkedIssues';
+import { buildLinkedDiscussion, buildLinkedGuestIssue, buildLinkedIssue, type LinkedIssue } from '@/lib/linkedIssues';
 
 import type { ComposerContextReference } from './submit/buildOutgoingMessage';
 
@@ -52,15 +52,6 @@ export type ComposerReference =
         author?: ComposerReferenceAuthor;
     }
     | {
-        kind: 'tracker-item';
-        provider: string;
-        identifier: string;
-        title: string;
-        url: string;
-        contextText: string;
-        author?: ComposerReferenceAuthor;
-    }
-    | {
         kind: 'guest';
         providerId: string;
         id: string;
@@ -80,8 +71,6 @@ export const composerReferenceKey = (reference: ComposerReference): string => {
         case 'repository-discussion':
         case 'change-request':
             return `repository:${reference.url.toLowerCase()}`;
-        case 'tracker-item':
-            return `${reference.provider}:${reference.identifier.toUpperCase()}`;
         case 'guest':
             return `guest:${reference.providerId}:${reference.id}`;
         case 'shared-page':
@@ -132,15 +121,6 @@ export const toLinkedIssue = (reference: ComposerReference, linkedAt: number): L
             });
         case 'repository-discussion':
             return buildLinkedDiscussion({ url: reference.url, number: reference.number, title: reference.title, linkedAt });
-        case 'tracker-item':
-            return buildLinkedTrackerItem({
-                provider: reference.provider,
-                identifier: reference.identifier,
-                title: reference.title,
-                url: reference.url,
-                author: reference.author,
-                linkedAt,
-            });
         case 'guest':
             return buildLinkedGuestIssue({
                 providerId: reference.providerId,
@@ -198,15 +178,6 @@ export const toContextReference = (reference: ComposerReference): ComposerContex
             if (reference.sourceLinks?.length) entry.sourceLinks = reference.sourceLinks;
             return entry;
         }
-        case 'tracker-item':
-            return {
-                kind: 'tracker-item',
-                provider: reference.provider,
-                identifier: reference.identifier,
-                title: reference.title,
-                url: reference.url,
-                contextText: reference.contextText,
-            };
         case 'guest': {
             const entry: Extract<ComposerContextReference, { kind: 'guest' }> = {
                 kind: 'guest',

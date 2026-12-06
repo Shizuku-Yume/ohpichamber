@@ -19,7 +19,6 @@ function contextPreview(payload: ContextPartPayload): string {
         case 'repository-issue':
         case 'repository-discussion':
         case 'change-request':
-        case 'tracker-item':
         case 'guest-issue':
         case 'guest-pr':
             return payload.title.trim() || payload.url;

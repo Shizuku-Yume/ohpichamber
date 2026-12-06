@@ -9,7 +9,6 @@ import type {
     RepositoryReferenceComment,
     RepositoryReferenceDetail,
     SourceControlReferenceLink,
-    TrackerItem,
 } from '@/lib/api/types';
 
 import type { CachedValue } from './referenceCache';
@@ -97,24 +96,13 @@ const detail = (overrides: Partial<RepositoryReferenceDetail> = {}): RepositoryR
     ...overrides,
 });
 
-const trackerItem: TrackerItem = {
-    provider: 'linear', id: 'issue', identifier: 'ENG-12', title: 'Preview layout', url: 'https://linear.app/acme/issue/ENG-12',
-    state: { id: 'started', name: 'In progress', category: 'in-progress' },
-    assignee: null, container: { id: 'eng', key: 'ENG', name: 'Engineering' }, priority: 'none', labels: [],
-    description: '', comments: [],
-};
-
 const setRegistries = async () => {
-    const [{ useSourceControlProviderRegistry }, { githubLikeDescriptor }, { useTrackerRegistry }, { linearLikeTrackerDescriptor }] = await Promise.all([
+    const [{ useSourceControlProviderRegistry }, { githubLikeDescriptor }] = await Promise.all([
         import('@/lib/source-control/providers/registry'),
         import('@/lib/source-control/providers/descriptor.fixture'),
-        import('@/lib/trackers/registry'),
-        import('@/lib/trackers/descriptor.fixture'),
     ]);
     const github = githubLikeDescriptor();
     useSourceControlProviderRegistry.setState({ ordered: [github], byId: new Map([[github.id, github]]), status: 'ready', holdsList: true });
-    const linear = linearLikeTrackerDescriptor();
-    useTrackerRegistry.setState({ ordered: [linear], byId: new Map([[linear.id, linear]]), status: 'ready', holdsList: true });
 };
 
 const note = (overrides: Partial<RepositoryReferenceComment> = {}): RepositoryReferenceComment => ({
@@ -125,7 +113,6 @@ const note = (overrides: Partial<RepositoryReferenceComment> = {}): RepositoryRe
 const show = async (options: {
     reference?: RepositoryChangeRequestReference;
     repositoryDetail?: CachedValue<RepositoryReferenceDetail>;
-    tracker?: TrackerItem;
     commentAttachments?: CommentAttachments;
 } = {}) => {
     const [{ ReferencePreview }, { I18nProvider }, { RuntimeAPIContext }, { createWebAPIs }] = await Promise.all([
@@ -136,9 +123,7 @@ const show = async (options: {
     ]);
     await setRegistries();
     const apis = createWebAPIs();
-    const item = options.tracker
-        ? { source: 'tracker' as const, provider: 'linear' as const, item: options.tracker }
-        : { source: 'repository' as const, reference: options.reference ?? pull() };
+    const item = { source: 'repository' as const, reference: options.reference ?? pull() };
     await act(async () => {
         root.render(
             <I18nProvider>
@@ -148,7 +133,6 @@ const show = async (options: {
                             item={item}
                             directory={null}
                             pullStatus={{ status: 'idle' }}
-                            trackerDetail={options.tracker ? { status: 'ready', value: options.tracker } : { status: 'idle' }}
                             repositoryDetail={options.repositoryDetail ?? { status: 'ready', value: detail() }}
                             purpose="attach"
                             pinned={false}
@@ -226,10 +210,6 @@ describe('preview display menu', () => {
         expect(document.querySelector('[role="menu"]')).not.toBeNull();
     });
 
-    test('is also in the tracker preview', async () => {
-        await show({ tracker: trackerItem });
-        expect(trigger()).not.toBeNull();
-    });
 });
 
 describe('activity filter', () => {
@@ -302,69 +282,6 @@ describe('newest first', () => {
         expect(shas()).toEqual(['bbbbbbb', 'aaaaaaa']);
     });
 
-    test('shows tracker comments in the provider order until Newest first sorts them, and again once it is off', async () => {
-        await show({
-            tracker: {
-                ...trackerItem,
-                comments: [
-                    { id: 'newest', body: 'Newest note', createdAt: '2026-10-03T09:00:00Z', author: { name: 'Newer author', avatarUrl: null } },
-                    { id: 'oldest', body: 'Oldest note', createdAt: '2026-10-01T09:00:00Z', author: { name: 'Older author', avatarUrl: null } },
-                ],
-            },
-        });
-        const text = () => host.textContent ?? '';
-        const order = () => ['Older author', 'Newer author'].sort((left, right) => text().indexOf(left) - text().indexOf(right));
-        expect(order()).toEqual(['Newer author', 'Older author']);
-
-        await act(async () => writeReferencePreviewDisplay({ referencePreviewNewestFirst: true }));
-        expect(order()).toEqual(['Newer author', 'Older author']);
-
-        await act(async () => writeReferencePreviewDisplay({ referencePreviewNewestFirst: false }));
-        expect(order()).toEqual(['Newer author', 'Older author']);
-    });
-
-    test('sorts oldest-first tracker comments when Newest first is on and restores them when it is off', async () => {
-        await show({
-            tracker: {
-                ...trackerItem,
-                comments: [
-                    { id: 'oldest', body: 'Oldest note', createdAt: '2026-10-01T09:00:00Z', author: { name: 'Older author', avatarUrl: null } },
-                    { id: 'newest', body: 'Newest note', createdAt: '2026-10-03T09:00:00Z', author: { name: 'Newer author', avatarUrl: null } },
-                ],
-            },
-        });
-        const text = () => host.textContent ?? '';
-        expect(text().indexOf('Older author')).toBeLessThan(text().indexOf('Newer author'));
-
-        await act(async () => writeReferencePreviewDisplay({ referencePreviewNewestFirst: true }));
-        expect(text().indexOf('Newer author')).toBeLessThan(text().indexOf('Older author'));
-
-        await act(async () => writeReferencePreviewDisplay({ referencePreviewNewestFirst: false }));
-        expect(text().indexOf('Older author')).toBeLessThan(text().indexOf('Newer author'));
-    });
-
-    test('keeps an undated tracker comment where the provider put it while off, and after the dated ones when on', async () => {
-        await show({
-            tracker: {
-                ...trackerItem,
-                comments: [
-                    { id: 'newest', body: 'Newest note', createdAt: '2026-10-03T09:00:00Z', author: { name: 'Newer author', avatarUrl: null } },
-                    { id: 'undated', body: 'Undated note', createdAt: null, author: { name: 'Undated author', avatarUrl: null } },
-                    { id: 'oldest', body: 'Oldest note', createdAt: '2026-10-01T09:00:00Z', author: { name: 'Older author', avatarUrl: null } },
-                ],
-            },
-        });
-        const text = () => host.textContent ?? '';
-        const order = () => ['Older author', 'Newer author', 'Undated author'].sort((left, right) => text().indexOf(left) - text().indexOf(right));
-        expect(order()).toEqual(['Newer author', 'Undated author', 'Older author']);
-
-        await act(async () => writeReferencePreviewDisplay({ referencePreviewNewestFirst: true }));
-        expect(order()).toEqual(['Newer author', 'Older author', 'Undated author']);
-
-        await act(async () => writeReferencePreviewDisplay({ referencePreviewNewestFirst: false }));
-        expect(order()).toEqual(['Newer author', 'Undated author', 'Older author']);
-    });
-
     test('attaches threads oldest first with each root followed by its replies, whichever order is shown', async () => {
         const attached: string[][] = [];
         const thread = (id: string, replies: RepositoryReferenceComment[]) => ({ id, resolved: false, canResolve: false, canReply: false, replies });
@@ -402,17 +319,13 @@ describe('newest first', () => {
 });
 
 describe('collapse description', () => {
-    test('collapses a real Markdown description in both the repository and the tracker preview', async () => {
+    test('collapses a real Markdown description in the repository preview', async () => {
         await act(async () => writeReferencePreviewDisplay({ referencePreviewCollapseDescription: true }));
         const prototype = browser.HTMLElement.prototype;
         const original = Object.getOwnPropertyDescriptor(prototype, 'scrollHeight');
         Object.defineProperty(prototype, 'scrollHeight', { configurable: true, get: () => 400 });
         try {
             await show({ reference: pull({ body: 'A long description. '.repeat(40) }) });
-            expect(host.querySelector('[data-collapsed-body]')).not.toBeNull();
-            expect(Boolean(buttonNamed('Expand'))).toBe(true);
-
-            await show({ tracker: { ...trackerItem, description: 'A long tracker description. '.repeat(40) } });
             expect(host.querySelector('[data-collapsed-body]')).not.toBeNull();
             expect(Boolean(buttonNamed('Expand'))).toBe(true);
         } finally {

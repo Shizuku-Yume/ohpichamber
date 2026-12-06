@@ -114,7 +114,6 @@ const KIND_KEY = {
 const LINK_KEY = {
   pr: 'sessions.sidebar.sections.link.pr',
   issue: 'sessions.sidebar.sections.link.issue',
-  tracker: 'sessions.sidebar.sections.link.tracker',
   plan: 'sessions.sidebar.sections.link.plan',
   goal: 'sessions.sidebar.sections.link.goal',
 } as const satisfies Record<SidebarSectionFilter['links'][number], I18nKey>;

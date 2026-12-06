@@ -5,7 +5,6 @@ import { Icon } from '@/components/icon/Icon';
 import { ProviderIcon } from '@/components/sourceControl/ProviderIcon';
 import { useSourceControlProvider } from '@/lib/source-control/providers/registry';
 import { GuestIcon } from '@/components/layout/GuestRailIcon';
-import type { IconName } from '@/components/icon/icons';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,15 +16,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
-export type ComposerTrackerPicker = { provider: string; icon: IconName; label: string; open: () => void };
-
 type ComposerAttachmentControlsProps = {
     footerIconButtonClass: string;
     iconSizeClass: string;
     handlePickLocalFiles: () => void;
     openGitHubPicker: () => void;
     repositoryProvider?: string | null;
-    trackerPickers?: readonly ComposerTrackerPicker[];
     onOpenSettings?: () => void;
     onMenuOpenChange?: (open: boolean) => void;
     onOpenMobileSheet?: () => void;
@@ -42,7 +38,6 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
         handlePickLocalFiles,
         openGitHubPicker,
         repositoryProvider = null,
-        trackerPickers,
         onOpenSettings,
         attachGuests,
         onOpenGuestAttach,
@@ -118,17 +113,6 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
                                 <ProviderIcon descriptor={repositoryDescriptor}/>
                                 {t(`chat.chatInput.actions.linkRepositoryItem.${repositoryDescriptor.terminology.changeRequest}`, { provider: repositoryDescriptor.label })}
                             </DropdownMenuItem>
-                            {trackerPickers?.map((picker) => (
-                                <DropdownMenuItem
-                                    key={picker.provider}
-                                    onSelect={() => {
-                                        requestAnimationFrame(picker.open);
-                                    }}
-                                >
-                                    <Icon name={picker.icon}/>
-                                    {picker.label}
-                                </DropdownMenuItem>
-                            ))}
                             {attachGuests?.map((guest) => (
                                 <DropdownMenuItem
                                     key={guest.id}
@@ -165,7 +149,6 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
 }, (prev, next) => (
     prev.footerIconButtonClass === next.footerIconButtonClass
     && prev.iconSizeClass === next.iconSizeClass
-    && prev.trackerPickers === next.trackerPickers
     && prev.onOpenSettings === next.onOpenSettings
     && prev.onMenuOpenChange === next.onMenuOpenChange
     && prev.onOpenMobileSheet === next.onOpenMobileSheet

@@ -157,7 +157,7 @@ describe('isTrustedGitHubHost', () => {
   });
 
   test('rejects a host gh has never stored a login for', () => {
-    expect(isTrustedGitHubHost('gitlab.com')).toBe(false);
+    expect(isTrustedGitHubHost('codeberg.org')).toBe(false);
   });
 
   test('fails closed when hosts.yml is missing or malformed', () => {
@@ -253,11 +253,11 @@ describe('listTrustedGitHubHosts', () => {
       '  users:',
       '    admin:',
       '  git_protocol: https',
-      'gitlab.com:',
+      'codeberg.org:',
       '  user: ci',
       'empty.example.com:',
     ].join('\n'));
-    expect(listTrustedGitHubHosts()).toEqual(['ghe.example.com', 'github.acme.com', 'gitlab.com']);
+    expect(listTrustedGitHubHosts()).toEqual(['codeberg.org', 'ghe.example.com', 'github.acme.com']);
   });
 
   test('includes GH_HOST even without a hosts.yml login', () => {

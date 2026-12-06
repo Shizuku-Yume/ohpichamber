@@ -1409,7 +1409,18 @@ function runInventory(opts) {
     const fk = fkSearch.get(id);
     let status = 'present';
     const notes = [];
-    const hasUiAnchor = fkItems.has(id) || [...fkItems.keys()].some((k) => k.endsWith('*') && id.startsWith(k.slice(0, -1)));
+    const coversSearchId = (k) => {
+      // `@const-prefix:<head>*` is the fallback key for a const-bound anchor
+      // template (`const settingsItem = `<head>${x}``) whose rows could not be
+      // expanded to concrete anchors here. The runtime still stamps anchors
+      // under `<head>` for every row the component draws, so it covers search
+      // ids under that head exactly like an ordinary `<head>*` wildcard. Only
+      // the marker-plus-wildcard form is unmarked; a bare `@const-prefix:`
+      // key without the wildcard suffix is not a pattern.
+      const unmarked = k.startsWith('@const-prefix:') ? k.slice('@const-prefix:'.length) : k;
+      return unmarked.endsWith('*') && id.startsWith(unmarked.slice(0, -1));
+    };
+    const hasUiAnchor = fkItems.has(id) || [...fkItems.keys()].some(coversSearchId);
     if (up && !fk) {
       status = hasUiAnchor ? 'half-present' : 'missing';
       if (hasUiAnchor) notes.push('UI anchor still exists in fork, missing from search.ts');

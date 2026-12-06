@@ -1,9 +1,9 @@
 import { sourceControlProviderDescriptors as descriptors } from '../source-control/provider-descriptors.js';
 import { isPlainObject } from '../shared/guards.js';
-import { isProviderId, isReservedProviderId } from '../source-control/provider-id.js';
+import { isProviderId } from '../source-control/provider-id.js';
 import { allowsTopLevelProjects, joinProjectPath } from '../source-control/project-path.js';
 import type { ProviderDescriptor } from '../source-control/provider-contract.js';
-import type { CachedTrackedState, TrackedItem, TrackedItemInput, TrackedThread, TrackedWorkItem } from './contracts.js';
+import type { CachedTrackedState, TrackedItem, TrackedItemInput, TrackedThread } from './contracts.js';
 
 const isText = (value: unknown): value is { trim(): string } => Object.prototype.toString.call(value) === '[object String]';
 export const isTrackedItemInput = (value: unknown): value is TrackedItemInput => isPlainObject(value);
@@ -12,19 +12,11 @@ export const isCachedTrackedState = (value: unknown): value is CachedTrackedStat
 const threadKindOf = (kind: string, descriptor: ProviderDescriptor) => (
   kind === 'pull' || kind === 'issue' || (kind === 'discussion' && descriptor.capabilities.discussions === true) ? kind : null
 );
-const WORK_ITEM_KIND = 'work-item';
-const WORK_ITEM_IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const SEGMENT = /^[^\s/]+$/;
 const NAMESPACE = /^[^\s/]+(?:\/[^\s/]+)*$/;
 
 const isSafeInteger = (value: unknown): value is number => Number.isSafeInteger(value);
 const isPositiveNumber = (value: unknown): value is number => isSafeInteger(value) && value > 0;
-
-const parseWorkItem = (value: TrackedItemInput, provider: string): TrackedWorkItem | null => {
-  if (descriptors.has(provider) || isReservedProviderId(provider)) return null;
-  const identifier = (isText(value.identifier) ? value.identifier.trim() : '').toUpperCase();
-  return WORK_ITEM_IDENTIFIER.test(identifier) ? { provider, kind: WORK_ITEM_KIND, identifier } : null;
-};
 
 const parseThread = (value: TrackedItemInput, descriptor: ProviderDescriptor): TrackedThread | null => {
   const kind = threadKindOf(isText(value.kind) ? value.kind.trim() : '', descriptor);
@@ -57,20 +49,15 @@ export function parseTrackedItem(value: TrackedItemInput): TrackedItem | null {
   if (!isPlainObject(value)) return null;
   const provider = isText(value.provider) ? value.provider.trim() : '';
   if (!isProviderId(provider)) return null;
-  const kind = isText(value.kind) ? value.kind.trim() : '';
-  if (kind === WORK_ITEM_KIND || (!kind && provider === 'linear')) return parseWorkItem(value, provider);
   const descriptor = descriptors.get(provider);
   return descriptor ? parseThread(value, descriptor) : null;
 }
-
-export const isWorkItem = (item: TrackedItem): item is TrackedWorkItem => item.kind === WORK_ITEM_KIND;
 
 export const threadInstance = (item: TrackedThread) => (
   item.instance ?? descriptors.get(item.provider)?.trackedItems.defaultInstance ?? ''
 );
 
 export function trackedItemKey(item: TrackedItem) {
-  if (isWorkItem(item)) return `${item.provider}|${item.identifier.toUpperCase()}`;
   const thread = `${item.kind}|${joinProjectPath(item.owner, item.repo)}#${item.number}`.toLowerCase();
   const instance = threadInstance(item).toLowerCase();
   const account = item.accountId ? `@${item.accountId}` : '';

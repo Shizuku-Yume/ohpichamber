@@ -3,14 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Window } from 'happy-dom';
 
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
-import type { RepositoryChangeRequestReference, RepositoryReferenceDetail, TrackerItem } from '@/lib/api/types';
+import type { RepositoryChangeRequestReference, RepositoryReferenceDetail } from '@/lib/api/types';
 import { I18nProvider } from '@/lib/i18n';
 import { githubLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
-import { linearLikeTrackerDescriptor } from '@/lib/trackers/descriptor.fixture';
-import { useTrackerRegistry } from '@/lib/trackers/registry';
 import { createWebAPIs } from '../../../../web/src/api';
-import { loadMarkdownRendererModule } from '@/components/chat/markdownRendererLoader';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { ChildStoreManager } from '@/sync/child-store';
 import { SessionMessageLoader } from '@/sync/session-message-loader';
@@ -35,22 +32,12 @@ const repositoryDetail: RepositoryReferenceDetail = {
         commits: [], commitTotal: 0,
     },
 };
-const issue: TrackerItem = {
-    provider: 'linear', id: 'issue', identifier: 'ENG-12', title: 'Preview layout', url: 'https://linear.app/acme/issue/ENG-12',
-    state: { id: 'started', name: 'In progress', category: 'in-progress' },
-    assignee: { name: 'Alex', avatarUrl: null },
-    container: { id: 'eng', key: 'ENG', name: 'Engineering' }, priority: 'high', labels: [],
-    description: '', comments: [],
-};
-
-const items: ReferencePickerItem[] = [{ source: 'repository', reference: pull }, { source: 'tracker', provider: 'linear', item: issue }];
+const items: ReferencePickerItem[] = [{ source: 'repository', reference: pull }];
 const apis = createWebAPIs();
 
 // Static rendering reads the provider registry's first state, not its current one.
 const github = githubLikeDescriptor();
 Object.assign(useSourceControlProviderRegistry.getInitialState(), { ordered: [github], byId: new Map([[github.id, github]]), status: 'ready', holdsList: true });
-const linear = linearLikeTrackerDescriptor();
-Object.assign(useTrackerRegistry.getInitialState(), { ordered: [linear], byId: new Map([[linear.id, linear]]), status: 'ready', holdsList: true });
 
 const createTestSyncRuntime = () => {
     const childStores = new ChildStoreManager();
@@ -68,7 +55,6 @@ const createTestSyncRuntime = () => {
 function renderPreview(item: ReferencePickerItem, pinned: boolean, status: 'ready' | 'loading' | 'error' = 'ready', customFooter = true) {
     const pending = status === 'error' ? { status, error: 'Host unavailable' } as const : { status: 'loading' } as const;
     const github: CachedValue<RepositoryReferenceDetail> = status === 'ready' ? { status, value: repositoryDetail } : pending;
-    const tracker: CachedValue<TrackerItem> = status === 'ready' ? { status, value: issue } : pending;
     const dom = new Window();
     const container = dom.document.createElement('div');
     container.innerHTML = renderToStaticMarkup(
@@ -77,7 +63,7 @@ function renderPreview(item: ReferencePickerItem, pinned: boolean, status: 'read
                 <I18nProvider>
                     <ReferencePreview
                         item={item} directory={null} pinned={pinned} purpose="attach" now={0}
-                        pullStatus={{ status: 'idle' }} repositoryDetail={github} trackerDetail={tracker}
+                        pullStatus={{ status: 'idle' }} repositoryDetail={github}
                         includeDiff onIncludeDiffChange={() => undefined}
                         footer={customFooter ? <button data-footer>Attach</button> : undefined}
                         labelsControl={<button>Edit labels</button>}
@@ -112,7 +98,7 @@ describe('ReferencePreview layout', () => {
                 expect(meta?.parentElement?.classList.contains('border-b')).toBe(true);
                 expect(scroller?.contains(header)).toBe(false);
                 expect(header?.querySelector('h3')?.textContent).toBe('Preview layout');
-                expect(header?.querySelector('a')?.textContent).toBe(item.source === 'repository' ? 'GitHub' : 'Linear');
+                expect(header?.querySelector('a')?.textContent).toBe('GitHub');
                 expect(header?.parentElement?.classList.contains('shrink-0')).toBe(true);
                 expect(header?.parentElement?.classList.contains('border-b')).toBe(true);
                 expect(header?.querySelector('button[aria-label="Refresh"]')).not.toBeNull();
@@ -121,16 +107,11 @@ describe('ReferencePreview layout', () => {
                 expect(footer?.parentElement?.classList.contains('shrink-0')).toBe(true);
                 expect(footer?.parentElement?.classList.contains('border-t')).toBe(true);
                 expect(scroller?.parentElement?.nextElementSibling).toBe(footer?.parentElement);
-                if (item.source === 'repository') {
-                    expect(meta?.textContent).toContain('octocat');
-                    expect(meta?.textContent).toContain('feature');
-                    expect(meta?.textContent).toContain('Edit labels');
-                    expect(meta?.textContent).toContain('Edit reviewers');
-                    if (status === 'ready') expect(meta?.textContent).toContain('All passed');
-                } else {
-                    expect(meta?.textContent).toContain('Alex');
-                    expect(meta?.textContent).toContain('Engineering');
-                }
+                expect(meta?.textContent).toContain('octocat');
+                expect(meta?.textContent).toContain('feature');
+                expect(meta?.textContent).toContain('Edit labels');
+                expect(meta?.textContent).toContain('Edit reviewers');
+                if (status === 'ready') expect(meta?.textContent).toContain('All passed');
                 if (status === 'error') expect(scroller?.textContent).toContain('Host unavailable');
             });
         }
@@ -153,47 +134,6 @@ describe('ReferencePreview layout', () => {
         if (!checkbox) throw new Error('Expected picker diff checkbox');
         expect(checkbox?.closest('.overlay-scrollbar-container')).toBeNull();
         expect(container.lastElementChild?.lastElementChild?.contains(checkbox)).toBe(true);
-    });
-
-    test('folds +++ sections inside a tracker description into closed details', async () => {
-        await loadMarkdownRendererModule();
-        const childStores = new ChildStoreManager();
-        const client = nativeClient();
-        const runtimeKey = getRuntimeKey();
-        const sync = {
-            childStores,
-            client,
-            runtimeKey,
-            messageLoader: new SessionMessageLoader(childStores, { client, runtimeKey }),
-            currentDirectory: { get: () => '', subscribe: () => () => { } },
-        };
-        const collapsibleIssue: TrackerItem = {
-            ...issue,
-            description: 'Intro.\n\n+++ Agent notes\n\nSecret details.\n\n+++',
-        };
-        const dom = new Window();
-        const container = dom.document.createElement('div');
-        container.innerHTML = renderToStaticMarkup(
-            <SyncRuntimeContext.Provider value={sync}>
-                <RuntimeAPIContext.Provider value={apis}>
-                    <I18nProvider>
-                        <ReferencePreview
-                            item={{ source: 'tracker', provider: 'linear', item: collapsibleIssue }}
-                            directory={null} pinned={false} purpose="attach" now={0}
-                            pullStatus={{ status: 'idle' }}
-                            repositoryDetail={{ status: 'idle' }}
-                            trackerDetail={{ status: 'ready', value: collapsibleIssue }}
-                            includeDiff={false} onIncludeDiffChange={() => undefined}
-                            onRefresh={async () => undefined}
-                        />
-                    </I18nProvider>
-                </RuntimeAPIContext.Provider>
-            </SyncRuntimeContext.Provider>,
-        );
-        const details = container.querySelector('details');
-        expect(details).not.toBeNull();
-        expect(details?.hasAttribute('open')).toBe(false);
-        expect(details?.querySelector('summary')?.textContent).toBe('Agent notes');
     });
 
     test('offers the activity filter on pull requests with entries and omits it on issues', () => {
@@ -227,7 +167,6 @@ describe('ReferencePreview layout', () => {
                             directory={null} pinned={false} purpose="attach" now={0}
                             pullStatus={{ status: 'idle' }}
                             repositoryDetail={{ status: 'ready', value: prWithComment }}
-                            trackerDetail={{ status: 'idle' }}
                             includeDiff={false} onIncludeDiffChange={() => undefined}
                         />
                     </I18nProvider>

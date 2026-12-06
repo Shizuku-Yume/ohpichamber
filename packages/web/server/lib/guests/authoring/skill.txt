@@ -296,9 +296,9 @@ The SDK ships its full reference. Read these before guessing a method or a manif
 
 - `node_modules/ohpichamber-sdk/API.md`: every manifest key and host method.
 - `node_modules/ohpichamber-sdk/GUEST_SERVICES.md`: services, schedules, session events, the roles under `service.provides`.
-- https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk/examples: whole extensions. `agent-desk` uses nearly every point, `session-events-log` hears events, `notification-webhook` is a notification channel, `tracker-provider` a tracker, `github-token` an integration, `checklist-editor` a file editor, `tools-only` tool blocks in chat.
+- https://github.com/Shizuku-Yume/ohpichamber/tree/main/packages/sdk/examples: whole extensions. `agent-desk` uses nearly every point, `session-events-log` hears events, `notification-webhook` is a notification channel, `github-token` an integration, `checklist-editor` a file editor, `tools-only` tool blocks in chat.
 
-Service roles (`browser`, `source-control`, `notifications`, `tracker`, `quota`) each have their own manifest block and wire: read that role in `GUEST_SERVICES.md` first.
+Service roles (`browser`, `source-control`, `notifications`, `quota`) each have their own manifest block and wire: read that role in `GUEST_SERVICES.md` first.
 
 ## Publishing
 

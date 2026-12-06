@@ -94,7 +94,6 @@ import { configureIntegrateSessions, isInside, readProjectPaths, type IntegrateS
 import { createSessionAssistRuntime } from './lib/session-assist/runtime.js';
 import { createChatDirectoryCleanupRuntime } from './lib/chat-directories/runtime.js';
 import { createContextObligatoryRuntime } from './lib/context-obligatory/runtime.js';
-import { createLinearSessionStatusRuntime } from './lib/linear/status-runtime.js';
 import { createSessionKnowledgeRuntime } from './lib/session-knowledge/runtime.js';
 import { createMessageSearchRuntime } from './lib/message-search/runtime.js';
 import { createScheduledTasksRuntime } from './lib/scheduled-tasks/runtime.js';
@@ -954,8 +953,6 @@ const contextObligatoryRuntime = createContextObligatoryRuntime({
  readSessionMetadata: readStoredSessionMetadata,
  persistContextCursor: async (sessionID, directory, patch) => { await persistSessionMetadataPatch(sessionID, patch, { directory }); },
 });
-const linearSessionStatusRuntime = createLinearSessionStatusRuntime();
-
 const globalMessageStreamHub = createGlobalMessageStreamHub({
  service: hostAgentRuntime.service,
  resolveSessionScope: hostAgentRuntime.resolveSessionScope,
@@ -1176,7 +1173,6 @@ const hostEventPipeline = createHostEventPipeline({
  sessionAssistRuntime,
  sessionWorkRuntime,
  contextObligatoryRuntime,
- linearSessionStatusRuntime,
  dispatchResultsRuntime,
  notificationTriggerRuntime,
 });

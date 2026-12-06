@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
 import { parseRepositoryItemUrl } from './urlMatchers';
-import { acmeDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from './descriptor.fixture';
+import { acmeDescriptor, githubLikeDescriptor, mergeHostDescriptor } from './descriptor.fixture';
 
 const github = githubLikeDescriptor();
-const gitlab = gitlabLikeDescriptor();
+const mergehost = mergeHostDescriptor();
 const acme = acmeDescriptor();
-const registry = [github, gitlab, acme];
+const registry = [github, mergehost, acme];
 
 describe('parseRepositoryItemUrl', () => {
   test('reads github.com issues and pull requests, with anything after the number', () => {
@@ -29,7 +29,7 @@ describe('parseRepositoryItemUrl', () => {
 
   test('reads www. in front of a default instance as that instance', () => {
     expect(parseRepositoryItemUrl('https://www.github.com/acme/app/pull/12', registry, [])).toMatchObject({ provider: 'github', instance: 'github.com' });
-    expect(parseRepositoryItemUrl('https://www.gitlab.com/g/p/-/issues/3', registry, [])).toMatchObject({ provider: 'gitlab', instance: 'https://gitlab.com' });
+    expect(parseRepositoryItemUrl('https://www.merge.example.com/g/p/-/issues/3', registry, [])).toMatchObject({ provider: 'mergehost', instance: 'https://merge.example.com' });
     expect(parseRepositoryItemUrl('https://www.forge.example.com/org/tool/pulls/1', registry, [])).toMatchObject({ provider: 'acme', instance: 'https://www.forge.example.com' });
   });
 
@@ -38,12 +38,12 @@ describe('parseRepositoryItemUrl', () => {
       .toEqual({ provider: 'github', instance: 'ghe.example.com', owner: 'team', repo: 'svc', number: 3, kind: 'pull' });
   });
 
-  test('reads nested GitLab namespaces, merge requests and work items', () => {
-    expect(parseRepositoryItemUrl('https://gitlab.com/group/sub/project/-/merge_requests/5/diffs', registry, [])).toEqual({
-      provider: 'gitlab', instance: 'https://gitlab.com', owner: 'group/sub', repo: 'project', number: 5, kind: 'pull',
+  test('reads nested namespaces, merge requests and work items', () => {
+    expect(parseRepositoryItemUrl('https://merge.example.com/group/sub/project/-/merge_requests/5/diffs', registry, [])).toEqual({
+      provider: 'mergehost', instance: 'https://merge.example.com', owner: 'group/sub', repo: 'project', number: 5, kind: 'pull',
     });
-    expect(parseRepositoryItemUrl('https://gitlab.example.com:8443/g/p/-/work_items/9', registry, [])).toMatchObject({
-      provider: 'gitlab', instance: 'https://gitlab.example.com:8443', owner: 'g', repo: 'p', number: 9, kind: 'issue',
+    expect(parseRepositoryItemUrl('https://mergehost.example.com:8443/g/p/-/work_items/9', registry, [])).toMatchObject({
+      provider: 'mergehost', instance: 'https://mergehost.example.com:8443', owner: 'g', repo: 'p', number: 9, kind: 'issue',
     });
   });
 
@@ -55,12 +55,12 @@ describe('parseRepositoryItemUrl', () => {
 
   test('reads a link on an alias as the instance it aliases', () => {
     const known = [
-      { provider: 'gitlab', instance: 'https://code.internal.net', instanceAliases: ['https://domain-a.internal-a.net'] },
+      { provider: 'mergehost', instance: 'https://code.internal.net', instanceAliases: ['https://domain-a.internal-a.net'] },
       { provider: 'github', instance: 'ghe.example.com', instanceAliases: ['ghe-mirror.example.com'] },
       { provider: 'acme', instance: 'https://forge.example.com', instanceAliases: ['https://git.example.com'] },
     ];
     expect(parseRepositoryItemUrl('https://domain-a.internal-a.net/group/app/-/merge_requests/9873', registry, known)).toEqual({
-      provider: 'gitlab', instance: 'https://code.internal.net', owner: 'group', repo: 'app', number: 9873, kind: 'pull',
+      provider: 'mergehost', instance: 'https://code.internal.net', owner: 'group', repo: 'app', number: 9873, kind: 'pull',
     });
     expect(parseRepositoryItemUrl('https://ghe-mirror.example.com/team/svc/pull/3', registry, known))
       .toMatchObject({ provider: 'github', instance: 'ghe.example.com', number: 3 });

@@ -10,7 +10,7 @@ import type { DiffCommentOrigin } from '@/lib/diffCommentOrigin';
 
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { writeSourceControlProviderLookup } from '@/lib/source-control/providerLookup';
-import { acmeDescriptor, gitlabLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
+import { acmeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { usePullRequestSelectionStore } from '@/stores/usePullRequestSelectionStore';
 
 import { requestCommentPullRequest, useAnswerCommentJump } from './useReviewScopeCommentJump';
@@ -194,12 +194,12 @@ test('a comment pull request forwards its revision only when the provider serves
 
 test('a comment pull request without a revision never mints one', () => {
   const runtimeKey = getRuntimeKey();
-  const context = { provider: 'gitlab' as const, instance: 'gitlab.com', accountId: 'acct-1', directory: DIRECTORY, repositoryId: 'repo-1', bindingRevision: 1, primaryRemote: 'origin' };
-  const origin = { kind: 'change-request' as const, provider: 'gitlab' as const, number: 7 };
+  const context = { provider: 'acme' as const, instance: 'forge.example.com', accountId: 'acct-1', directory: DIRECTORY, repositoryId: 'repo-1', bindingRevision: 1, primaryRemote: 'origin' };
+  const origin = { kind: 'change-request' as const, provider: 'acme' as const, number: 7 };
   const request: CommentLocationRequest = {
     runtimeKey, directory: DIRECTORY, filePath: FILE.path, line: 12, side: 'additions', origin,
   };
-  writeSourceControlProviderLookup(runtimeKey, [gitlabLikeDescriptor()]);
+  writeSourceControlProviderLookup(runtimeKey, [acmeDescriptor()]);
   requestCommentPullRequest(DIRECTORY, request, context);
   const source = usePullRequestSelectionStore.getState().diffRequests.get(DIRECTORY)?.source;
   expect(source?.number).toBe(7);

@@ -533,10 +533,10 @@ describe("input-store guest attach", () => {
 
   test("holds a guest pull with author and branches", () => {
     const pull = {
-      providerId: "gitlab",
-      id: "!12",
+      providerId: "github",
+      id: "#12",
       title: "Fix login",
-      url: "https://gitlab.com/acme/app/-/merge_requests/12",
+      url: "https://github.com/acme/app/pull/12",
       kind: "pull" as const,
       author: "ada",
       branches: { head: "feature", base: "main" },

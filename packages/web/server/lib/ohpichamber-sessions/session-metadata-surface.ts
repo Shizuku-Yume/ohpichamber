@@ -5,6 +5,7 @@ import {
   SessionMetadataStateSchema,
   SessionMetadataPatchSchema,
   SessionTitleRequestSchema,
+  projectSessionMetadataForRead,
 } from '@ohpichamber/agent-contract';
 import type {
   Session,
@@ -97,7 +98,7 @@ export const createSessionMetadataSurface = (dependencies: SessionMetadataSurfac
     return SessionMetadataStateSchema.parse({
       sessionId: id,
       revision: state?.revision ?? '0',
-      metadata: state?.metadata ?? null,
+      metadata: state?.metadata == null ? null : projectSessionMetadataForRead(state.metadata),
     });
   };
 
@@ -119,7 +120,7 @@ export const createSessionMetadataSurface = (dependencies: SessionMetadataSurfac
     if (conflict) {
       throw new OhPiChamberControlError('Session metadata changed before the update', 409, { code: 'METADATA_CONFLICT' });
     }
-    return SessionMetadataStateSchema.parse({ sessionId: id, revision: result.revision, metadata: result.metadata });
+    return SessionMetadataStateSchema.parse({ sessionId: id, revision: result.revision, metadata: projectSessionMetadataForRead(result.metadata) });
   };
 
   const rename = async (id: string, payload: JsonValue | undefined = {}): Promise<Session> => {
@@ -145,7 +146,7 @@ export const createSessionMetadataSurface = (dependencies: SessionMetadataSurfac
     const [stored, archiveState] = await Promise.all([sessionMetadataStore.getState(id), archiveStore.getState(id)]);
     const projectedInput: z.input<typeof SessionSchema> = {
       ...runtime,
-      metadata: stored?.metadata ?? null,
+      metadata: stored?.metadata == null ? null : projectSessionMetadataForRead(stored.metadata),
       metadataRevision: stored?.revision ?? '0',
       archiveRevision: archiveState?.revision ?? '0',
     };
@@ -186,7 +187,7 @@ export const createSessionMetadataSurface = (dependencies: SessionMetadataSurfac
       (current) => buildLinkedIssuesPatch(current, parsed.entries, parsed.linked),
       scope.cwd,
     );
-    return { metadata: nextMetadata };
+    return { metadata: projectSessionMetadataForRead(nextMetadata) };
   };
 
   return { archive, unarchive, getMetadata, setMetadata, rename, setSessionLinks };

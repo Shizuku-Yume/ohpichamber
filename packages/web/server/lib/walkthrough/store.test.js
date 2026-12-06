@@ -91,7 +91,7 @@ describe('buildCacheKey', () => {
   it('separates every immutable pull request read identity field', () => {
     const original = buildCacheKey({ ...baseKeyInput, sourceKey: 'pr:22', readContext });
     for (const [field, value] of Object.entries({
-      provider: 'gitlab',
+      provider: 'ext-forge',
       instance: 'github.example.com',
       accountId: 'github.com#8',
       repositoryId: 'repo-2',

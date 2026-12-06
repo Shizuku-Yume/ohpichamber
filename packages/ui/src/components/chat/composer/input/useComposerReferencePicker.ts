@@ -11,7 +11,6 @@ import { useRepositoryAcrossProvider, useRepositoryReferenceProvider } from '@/c
 import { composerReferenceKey, withComposerReferences, type ComposerReference } from '../../composer/composerReferences';
 import { readLinkedReferences } from '../../composer/linkedReferenceDrafts';
 import { withMissingReferenceLinks } from '../../composer/referenceLinks';
-import { useTrackerSources } from '@/lib/trackers/sources';
 
 type Dependencies = {
     mobilePanels: Pick<ReturnType<typeof useComposerMobilePanels>, 'setMobileControlsPanel'>;
@@ -60,10 +59,8 @@ export function useComposerReferencePicker({
 
     const attachReferences = useAttachReferences(referenceScope.folders, addLinkedReferences);
 
-    const trackerSources = useTrackerSources();
-
     return {
-        trackerSources, handleOpenAgentPanel, openGitHubPicker, repositoryProvider, attachReferences,
+        handleOpenAgentPanel, openGitHubPicker, repositoryProvider, attachReferences,
         repositoryDescriptor,
     };
 }

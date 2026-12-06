@@ -102,16 +102,15 @@ Custom providers and built-in provider overrides edit OMP `models.yml` via `Prov
 
 ## Integrations: provider cards
 
-`integrations/IntegrationsPage.tsx` renders one `SourceControlProviderCard` per served source-control provider and one `TrackerSettings` per served tracker in registry order (`lib/source-control/providers/registry.ts`, `lib/trackers/registry.ts`).
+`integrations/IntegrationsPage.tsx` renders one `SourceControlProviderCard` per served source-control provider in registry order (`lib/source-control/providers/registry.ts`).
 
 `SourceControlProviderCard` derives labels, icons, and instance fields from the provider descriptor:
 
 - Cards with `auth.login` show the service-owned sign-in hint when unauthenticated and render the signed-in user without token, add-account, or CLI-switch controls; failed status reads retain prior auth metadata and report an error, clearing only on a successful empty response.
-- Where both device code (`oauth`) and token (`pat`) exist, a `SettingsChipGroup` switches between them (defaulting to the active account's method); CLI login keeps its own row. `username` and `http-password` fields adapt the token form (Gerrit); `sshUrl` (published as `instance-url` for compatibility) saves via `authSetSshUrl` (Gitea/Forgejo).
+- Where both device code (`oauth`) and token (`pat`) exist, a `SettingsChipGroup` switches between them (defaulting to the active account's method); CLI login keeps its own row. `username` and `http-password` fields adapt the token form; `sshUrl` (published as `instance-url` for compatibility) saves via `authSetSshUrl`.
 - `normalizeInstanceInput` validates origin/host, HTTPS (or loopback HTTP where allowed), ports, and reserved hosts.
 - Token inputs clear only after server acceptance and are never logged; `INVALID_TOKEN` and `SourceControlInstanceOtherProviderError` keep the typed token and show the error/target provider label inline. Async work guards against runtime switches (`captureRuntime`), `github-com-device` legacy flow hides under `"Other instances"`, unknown field kinds show an update notice, and search anchors follow `integrations.source-control.<id>[.connect]` and `integrations.<id>[.add-workspace|.mapping|.session-comments]`.
 
-`TrackerSettings` handles browser OAuth polling, disconnect, account switching (`multipleAccounts`), `TrackerProjectMapping`, and `TrackerSessionComments`. Extension-backed trackers (`ext-<guest id>`, `lib/trackers/extension.ts`) reuse `TrackerSettings` under `"Extension accounts"` in `GuestIntegrationsSection.tsx` (omitted on hosted and Capacitor mobile), reading `user` instance, `token` (`basic` scheme adds username), and `oauth` (`hasClient`) prompts from auth status `connect` and mapping connect error codes (`TOKEN_REQUIRED`, `TOKEN_REFUSED`, `USERNAME_REQUIRED`, `USERNAME_INVALID`, `INSTANCE_REQUIRED`, `INSTANCE_MISMATCH`, `UNSUPPORTED_INSTANCE`, `CLIENT_MISSING`, `TRACKER_UNAVAILABLE`, `CONNECT_SUPERSEDED`). Copy helpers in `sourceControlProviderSettings.ts` and `trackerSettingsCopy.ts` share `{provider}` / `{cli}` templates except where grammatical agreement requires tracker-specific keys.
 
 ## Magic Prompts
 
@@ -184,7 +183,6 @@ Custom agents remain editable, renameable, and deletable in `agents/AgentsPage.t
 - Re-authentication adds credentials so existing bindings keep their original credential; short handles appear only to disambiguate identical rows.
 - Stale-address and questionable-account grants stay unresolved in the endpoint editor; the System identity uses effective bindings via machine Git. Submodule and LFS grants require an identity with account and transport, and repository identities propose only for their own instance (including separate SSH hosts).
 - Instance capabilities reload on descriptor identity changes; account summaries prefer the acting account. CLI accounts apply only after explicit selection, and a saved CLI switch without a matching account row remains reachable separately.
-- Tracker mappings reload on account change; browser sign-in polling stops on card close/unmount. Tracker session comments default to off and govern completion/failure comments on the server.
 - Extension-channel read failure preserves the last list; approval/pause changes re-read the list.
 
 ### Desktop, models and status

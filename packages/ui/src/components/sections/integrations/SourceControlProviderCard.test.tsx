@@ -12,7 +12,7 @@ import type {
   SourceControlIdentity,
 } from '@/lib/api/types';
 import type { SourceControlProviderDescriptor } from '@/lib/source-control/providers/descriptor';
-import { acmeDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
+import { acmeDescriptor, githubLikeDescriptor, mergeHostDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
 import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
 import { normalizeInstanceInput } from '@/components/sections/ohpichamber/sourceControlProviderSettings';
@@ -98,10 +98,10 @@ describe('SourceControlProviderCard', () => {
   let cliDisabled = false;
   // A CLI switch the server keeps while the CLI cannot say whether its login exists.
   let cliUnanswered = false;
-  // The instance the server lists before anything is added (GitLab's default).
+  // The instance the server lists before anything is added (the provider's default).
   let listedDefault: SourceControlIdentity[] = [];
   // The provider the mounted card is for: the server lists instances per provider.
-  let mountedProvider = 'gitlab';
+  let mountedProvider = 'mergehost';
 
   const statusFor = (identity: SourceControlIdentity): SourceControlAuthStatus => {
     const current = savedInstances.has(identity.instance);
@@ -112,7 +112,7 @@ describe('SourceControlProviderCard', () => {
     if (cliUnanswered) {
       return { ...identity, status: 'disconnected', connected: false, accounts: [], cli: { available: false, disabled: false, active: true } };
     }
-    const accounts = !withCliLogin || identity.instance === 'https://gitlab.com' ? [] : [{
+    const accounts = !withCliLogin || identity.instance === 'https://merge.example.com' ? [] : [{
       id: `${identity.instance}#cli:user-one`,
       credentialId: `${identity.instance}#cli:user-one`,
       credentialRevision: 1,
@@ -201,10 +201,10 @@ describe('SourceControlProviderCard', () => {
     get permissions() { return unexpected(); }, get notifications() { return unexpected(); },
   };
 
-  // The server's GitLab descriptor: every method, the glab CLI, a default instance.
-  const gitlab: SourceControlProviderDescriptor = {
-    ...gitlabLikeDescriptor(),
-    auth: { methods: ['device', 'pat', 'cli'], cliName: 'glab', cliTransport: false, token: { scopes: ['api'] } },
+  // The server's Merge Host descriptor: every method, a CLI, a default instance.
+  const mergehost: SourceControlProviderDescriptor = {
+    ...mergeHostDescriptor(),
+    auth: { methods: ['device', 'pat', 'cli'], cliTransport: false, token: { scopes: ['api'] } },
   };
   // A provider the UI has no code for: PAT only, no default instance, a path icon.
   const acme: SourceControlProviderDescriptor = acmeDescriptor();
@@ -243,7 +243,7 @@ describe('SourceControlProviderCard', () => {
     accountSource = 'cli';
     cliDisabled = false;
     cliUnanswered = false;
-    listedDefault = [{ provider: 'gitlab', instance: 'https://gitlab.com' }];
+    listedDefault = [{ provider: 'mergehost', instance: 'https://merge.example.com' }];
     useSourceControlAuthStore.getState().resetForRuntimeSwitch();
     registerRuntimeAPIs(apis);
     container = document.createElement('div');
@@ -354,8 +354,8 @@ describe('SourceControlProviderCard', () => {
     await act(async () => { root?.unmount(); });
     available = { device: true, pat: false, cli: true };
     useSourceControlAuthStore.getState().resetForRuntimeSwitch();
-    await mount(gitlab);
-    expect(buttonLabels()).toContain('Connect GitLab');
+    await mount(mergehost);
+    expect(buttonLabels()).toContain('Connect Merge Host');
     expect(passwordInput()).toBeNull();
   });
 
@@ -384,18 +384,18 @@ describe('SourceControlProviderCard', () => {
   test('names the provider whose card an instance belongs on when the server refuses it here', async () => {
     withCliLogin = false;
     const registry = useSourceControlProviderRegistry.getState();
-    useSourceControlProviderRegistry.setState({ byId: new Map([['gitlab', gitlab]]) });
+    useSourceControlProviderRegistry.setState({ byId: new Map([['mergehost', mergehost]]) });
     try {
       await mount(acme);
       await addInstance('https://forge.example.com', 'https://forge.example.com');
       const input = passwordInput();
       if (!input) throw new Error('Missing token input');
 
-      tokenOwner = 'gitlab';
+      tokenOwner = 'mergehost';
       await type(input, 'secret-token');
       await click('Save Changes');
       expect(savedTokens).toEqual([]);
-      expect(container.textContent).toContain('This server belongs under GitLab. Add accounts for it there.');
+      expect(container.textContent).toContain('This server belongs under Merge Host. Add accounts for it there.');
 
       tokenOwner = null;
       await click('Save Changes');
@@ -415,27 +415,27 @@ describe('SourceControlProviderCard', () => {
 
   test('switches between sign-in methods with one form showing at a time', async () => {
     withCliLogin = false;
-    await mount(gitlab);
+    await mount(mergehost);
     const chips = () => [...container.querySelectorAll<HTMLButtonElement>('[role="group"] button[aria-pressed]')];
     // Starts on the first method the descriptor names: the device code, without a token field.
     expect(chips().map((chip) => [chip.textContent, chip.getAttribute('aria-pressed')])).toEqual([
       ['Device code', 'true'], ['Personal access token', 'false'],
     ]);
-    expect(buttonLabels()).toContain('Connect GitLab');
+    expect(buttonLabels()).toContain('Connect Merge Host');
     expect(passwordInput()).toBeNull();
 
     await act(async () => { chips()[1]?.click(); });
     expect(chips()[1]?.getAttribute('aria-pressed')).toBe('true');
     expect(passwordInput()).not.toBeNull();
-    expect(buttonLabels()).not.toContain('Connect GitLab');
+    expect(buttonLabels()).not.toContain('Connect Merge Host');
   });
 
   test('adding another account starts on the method the existing one came from', async () => {
     accountSource = 'pat';
-    await mount(gitlab);
-    await addInstance('https://gitlab.example.com', 'https://gitlab.first.example');
+    await mount(mergehost);
+    await addInstance('https://mergehost.example.com', 'https://merge.first.example');
     await click('Add account');
-    // The last switch is the added instance's; gitlab.com above still shows its own.
+    // The last switch is the added instance's; the default instance above still shows its own.
     const groups = [...container.querySelectorAll('[role="group"]')];
     const chips = [...(groups.at(-1)?.querySelectorAll<HTMLButtonElement>('button[aria-pressed]') ?? [])];
     expect(chips.map((chip) => [chip.textContent, chip.getAttribute('aria-pressed')])).toEqual([
@@ -446,7 +446,7 @@ describe('SourceControlProviderCard', () => {
   test('shows no method switch when the instance offers one way to connect', async () => {
     withCliLogin = false;
     available = { device: false, pat: true, cli: false };
-    await mount(gitlab);
+    await mount(mergehost);
     expect(container.querySelector('[role="group"] button[aria-pressed]')).toBeNull();
     expect(passwordInput()).not.toBeNull();
   });
@@ -492,72 +492,72 @@ describe('SourceControlProviderCard', () => {
   });
 
   describe('CLI instance registration', () => {
-    const firstInstance = 'https://gitlab.first.example';
-    const secondInstance = 'https://gitlab.second.example';
-    const identityFor = (instance: string): SourceControlIdentity => ({ provider: 'gitlab', instance });
+    const firstInstance = 'https://merge.first.example';
+    const secondInstance = 'https://merge.second.example';
+    const identityFor = (instance: string): SourceControlIdentity => ({ provider: 'mergehost', instance });
 
     test('keeps an activated CLI instance visible when a second custom domain is added', async () => {
-      await mount(gitlab);
-      await addInstance('https://gitlab.example.com', firstInstance);
-      await click('Use glab CLI');
+      await mount(mergehost);
+      await addInstance('https://mergehost.example.com', firstInstance);
+      await click('Use Merge Host CLI');
 
       expect(savedInstances.has(firstInstance)).toBe(true);
       expect(instanceReads).toBe(2);
       expect(useSourceControlAuthStore.getState().identities).toEqual([
-        identityFor('https://gitlab.com'), identityFor(firstInstance),
+        identityFor('https://merge.example.com'), identityFor(firstInstance),
       ]);
 
-      await addInstance('https://gitlab.example.com', secondInstance);
-      expect(container.textContent).toContain('gitlab.first.example');
-      expect(container.textContent).toContain('gitlab.second.example');
-      await click('Use glab CLI');
+      await addInstance('https://mergehost.example.com', secondInstance);
+      expect(container.textContent).toContain('merge.first.example');
+      expect(container.textContent).toContain('merge.second.example');
+      await click('Use Merge Host CLI');
       expect(instanceReads).toBe(3);
       expect(useSourceControlAuthStore.getState().identities).toEqual([
-        identityFor('https://gitlab.com'), identityFor(firstInstance), identityFor(secondInstance),
+        identityFor('https://merge.example.com'), identityFor(firstInstance), identityFor(secondInstance),
       ]);
 
       await act(async () => { root?.unmount(); });
       useSourceControlAuthStore.getState().resetForRuntimeSwitch();
-      await mount(gitlab);
-      expect(container.textContent).toContain('gitlab.first.example');
-      expect(container.textContent).toContain('gitlab.second.example');
+      await mount(mergehost);
+      expect(container.textContent).toContain('merge.first.example');
+      expect(container.textContent).toContain('merge.second.example');
     });
 
     test('keeps a failed activation available for retry without refreshing instances', async () => {
-      await mount(gitlab);
-      await addInstance('https://gitlab.example.com', firstInstance);
+      await mount(mergehost);
+      await addInstance('https://mergehost.example.com', firstInstance);
       activationFails = true;
-      await click('Use glab CLI');
+      await click('Use Merge Host CLI');
       expect(savedInstances.size).toBe(0);
       expect(instanceReads).toBe(1);
-      expect(container.textContent).toContain('gitlab.first.example');
+      expect(container.textContent).toContain('merge.first.example');
 
       activationFails = false;
-      await click('Use glab CLI');
-      await addInstance('https://gitlab.example.com', secondInstance);
-      expect(container.textContent).toContain('gitlab.first.example');
-      expect(container.textContent).toContain('gitlab.second.example');
+      await click('Use Merge Host CLI');
+      await addInstance('https://mergehost.example.com', secondInstance);
+      expect(container.textContent).toContain('merge.first.example');
+      expect(container.textContent).toContain('merge.second.example');
     });
 
     test('retains the temporary instance when discovery fails after successful activation', async () => {
-      await mount(gitlab);
-      await addInstance('https://gitlab.example.com', firstInstance);
+      await mount(mergehost);
+      await addInstance('https://mergehost.example.com', firstInstance);
       discoveryFails = true;
-      await click('Use glab CLI');
+      await click('Use Merge Host CLI');
       expect(savedInstances.has(firstInstance)).toBe(true);
       expect(instanceReads).toBe(2);
       expect(useSourceControlAuthStore.getState().identitiesError).toBe('Instance discovery failed');
-      expect(container.textContent).toContain('gitlab.first.example');
+      expect(container.textContent).toContain('merge.first.example');
       expect(container.textContent).toContain('cli-user');
     });
 
     test('ignores an activation that finishes after a runtime round trip', async () => {
-      await mount(gitlab);
-      await addInstance('https://gitlab.example.com', firstInstance);
+      await mount(mergehost);
+      await addInstance('https://mergehost.example.com', firstInstance);
       let finishActivation = () => { };
       const pendingActivation = new Promise<void>((resolve) => { finishActivation = resolve; });
       beforeActivation = () => pendingActivation;
-      await click('Use glab CLI');
+      await click('Use Merge Host CLI');
 
       await act(async () => {
         window.dispatchEvent(new Event('ohpichamber:runtime-endpoint-will-change'));
@@ -575,24 +575,24 @@ describe('SourceControlProviderCard', () => {
 
     test('lets the user turn off a kept CLI switch while the CLI cannot answer', async () => {
       cliUnanswered = true;
-      await mount(gitlab);
-      await addInstance('https://gitlab.example.com', 'https://gitlab.example.com');
+      await mount(mergehost);
+      await addInstance('https://mergehost.example.com', 'https://mergehost.example.com');
 
-      await click('Disable glab');
+      await click('Disable Merge Host');
 
       expect(cliDisabled).toBe(true);
-      expect(buttonLabels()).toContain('Enable glab');
+      expect(buttonLabels()).toContain('Enable Merge Host');
     });
 
     test('offers the CLI switch only for a provider whose descriptor names a CLI', async () => {
       cliDisabled = true;
-      await mount(gitlab);
-      expect(buttonLabels()).toContain('Enable glab');
+      await mount(mergehost);
+      expect(buttonLabels()).toContain('Enable Merge Host');
 
       await act(async () => { root?.unmount(); });
       useSourceControlAuthStore.getState().resetForRuntimeSwitch();
-      await mount({ ...gitlab, auth: { ...gitlab.auth, methods: ['device', 'pat'], cliName: undefined } });
-      expect(buttonLabels()).not.toContain('Enable glab');
+      await mount({ ...mergehost, auth: { ...mergehost.auth, methods: ['device', 'pat'], cliName: undefined } });
+      expect(buttonLabels()).not.toContain('Enable Merge Host');
     });
   });
 
@@ -639,7 +639,7 @@ describe('SourceControlProviderCard', () => {
   });
 
   test('offers no other addresses for a default instance or one no account made known yet', async () => {
-    await mount(gitlabLikeDescriptor());
+    await mount(mergeHostDescriptor());
     expect(container.querySelector('input[aria-label="Other addresses"]')).toBeNull();
 
     await act(async () => { root?.unmount(); });
@@ -674,13 +674,13 @@ describe('SourceControlProviderCard', () => {
   });
 
   test('asks before clearing a saved instance SSH address, keeping it when declined and clearing it on confirmation', async () => {
-    const base = gitlabLikeDescriptor();
+    const base = mergeHostDescriptor();
     const descriptor: SourceControlProviderDescriptor = {
       ...base,
       settings: { fields: [...base.settings.fields, { id: 'sshUrl', kind: 'instance-url', secret: false }] },
     };
-    const instance = 'https://gitlab.com';
-    const sshUrl = 'ssh://git@gitlab-ssh.example.com:2222';
+    const instance = 'https://merge.example.com';
+    const sshUrl = 'ssh://git@merge-ssh.example.com:2222';
     storedSshUrls.set(instance, sshUrl);
     await mount(descriptor);
 
@@ -695,11 +695,11 @@ describe('SourceControlProviderCard', () => {
 
     await clickInDialog('Cancel');
     expect(savedSshUrls).toEqual([]);
-    expect(useSourceControlAuthStore.getState().identities).toEqual([{ provider: 'gitlab', instance, instanceSshUrl: sshUrl }]);
+    expect(useSourceControlAuthStore.getState().identities).toEqual([{ provider: 'mergehost', instance, instanceSshUrl: sshUrl }]);
 
     await click('Save Changes');
     await clickInDialog('Clear SSH URL');
     expect(savedSshUrls).toEqual([[instance, null]]);
-    expect(useSourceControlAuthStore.getState().identities).toEqual([{ provider: 'gitlab', instance }]);
+    expect(useSourceControlAuthStore.getState().identities).toEqual([{ provider: 'mergehost', instance }]);
   });
 });

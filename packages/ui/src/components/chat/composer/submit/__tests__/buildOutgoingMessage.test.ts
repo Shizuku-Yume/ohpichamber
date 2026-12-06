@@ -227,13 +227,13 @@ describe('synthetic context', () => {
     test('a linked PR is sent as its context only, with no instructions guessing the intent', () => {
         const result = buildOutgoingMessage(input({
             composerText: 'review this',
-            references: [{ kind: 'change-request', provider: 'gitlab', number: 7, title: 'MR', url: 'https://x/mr/7', context: 'the diff' }],
+            references: [{ kind: 'change-request', provider: 'github', number: 7, title: 'PR', url: 'https://x/pull/7', context: 'the diff' }],
         }), deps());
         expect(result.additionalParts.map((p) => p.text)).toEqual(['the diff']);
         expect(result.additionalParts.every((p) => p.synthetic)).toBe(true);
-        // The provider rides the metadata, so the message shows `MR !7`.
+        // The provider rides the metadata, so the message shows `PR #7`.
         expect(result.additionalParts[0].metadata?.[CONTEXT_METADATA_KEY])
-            .toEqual({ kind: 'change-request', provider: 'gitlab', number: 7, title: 'MR', url: 'https://x/mr/7' });
+            .toEqual({ kind: 'change-request', provider: 'github', number: 7, title: 'PR', url: 'https://x/pull/7' });
     });
 
     test('a linked issue is sent as context', () => {
@@ -245,17 +245,6 @@ describe('synthetic context', () => {
         expect(result.additionalParts[0].text).toBe('issue body');
         expect(result.additionalParts[0].metadata?.[CONTEXT_METADATA_KEY])
             .toEqual({ kind: 'repository-issue', number: 3, title: 'Bug', url: 'https://x/issues/3' });
-    });
-
-    test('a linked Linear issue is sent as context', () => {
-        const result = buildOutgoingMessage(input({
-            composerText: 'fix it',
-            references: [{ kind: 'tracker-item', provider: 'linear', identifier: 'ENG-12', title: 'Login', url: 'https://linear.app/x/issue/ENG-12', contextText: 'linear body' }],
-        }), deps());
-        expect(result.additionalParts).toHaveLength(1);
-        expect(result.additionalParts[0].text).toBe('linear body');
-        expect(result.additionalParts[0].metadata?.[CONTEXT_METADATA_KEY])
-            .toEqual({ kind: 'tracker-item', provider: 'linear', identifier: 'ENG-12', title: 'Login', url: 'https://linear.app/x/issue/ENG-12' });
     });
 
     test('a linked guest issue is sent as context', () => {
@@ -305,10 +294,10 @@ describe('synthetic context', () => {
             composerText: 'fix it',
             references: [{
                 kind: 'guest',
-                providerId: 'gitlab',
-                id: '!12',
+                providerId: 'acme',
+                id: 'PR-12',
                 title: 'Fix login',
-                url: 'https://gitlab.com/acme/app/-/merge_requests/12',
+                url: 'https://acme.example.com/app/pulls/12',
                 contextText: 'guest pr body',
                 thread: 'pull',
             }],
@@ -318,10 +307,10 @@ describe('synthetic context', () => {
         expect(result.additionalParts[0].metadata?.[CONTEXT_METADATA_KEY])
             .toEqual({
                 kind: 'guest-pr',
-                providerId: 'gitlab',
-                id: '!12',
+                providerId: 'acme',
+                id: 'PR-12',
                 title: 'Fix login',
-                url: 'https://gitlab.com/acme/app/-/merge_requests/12',
+                url: 'https://acme.example.com/app/pulls/12',
             });
     });
 
@@ -379,13 +368,12 @@ describe('several references', () => {
         const result = buildOutgoingMessage(input({
             composerText: 'compare',
             references: [
-                { kind: 'tracker-item', provider: 'linear', identifier: 'ENG-1', title: 'A', url: 'https://linear.app/x/issue/ENG-1', contextText: 'linear' },
                 { kind: 'repository-issue', number: 3, title: 'Bug', url: 'https://x/issues/3', contextText: 'issue 3' },
                 { kind: 'repository-issue', number: 4, title: 'Bug', url: 'https://x/issues/4', contextText: 'issue 4' },
                 { kind: 'guest', providerId: 'jira', id: 'OPS-2', title: 'Ops', url: 'https://jira/OPS-2', contextText: 'jira' },
             ],
         }), deps());
-        expect(result.additionalParts.map((p) => p.text)).toEqual(['linear', 'issue 3', 'issue 4', 'jira']);
+        expect(result.additionalParts.map((p) => p.text)).toEqual(['issue 3', 'issue 4', 'jira']);
     });
 });
 
@@ -398,7 +386,6 @@ describe('full assembly order', () => {
             references: [
                 { kind: 'repository-issue', number: 3, title: 'Bug', url: 'https://x/issues/3', contextText: 'issue' },
                 { kind: 'change-request', provider: 'github', number: 7, title: 'PR', url: 'https://x/pr/7', context: 'pr-diff' },
-                { kind: 'tracker-item', provider: 'linear', identifier: 'ENG-12', title: 'Login', url: 'https://linear.app/x/issue/ENG-12', contextText: 'linear' },
             ],
         }), deps());
 
@@ -409,7 +396,6 @@ describe('full assembly order', () => {
             'synthetic',
             'issue',
             'pr-diff',
-            'linear',
         ]);
         expect(result.skillNames).toEqual(['deploy']);
     });
@@ -430,11 +416,10 @@ describe('capturing composer context for the queue', () => {
             references: [
                 { kind: 'repository-issue', number: 3, title: 'Bug', url: 'https://x/issues/3', contextText: 'issue' },
                 { kind: 'change-request', provider: 'github', number: 7, title: 'PR', url: 'https://x/pr/7', context: 'pr-diff' },
-                { kind: 'tracker-item', provider: 'linear', identifier: 'ENG-12', title: 'Login', url: 'https://linear.app/x/issue/ENG-12', contextText: 'linear' },
             ],
         }), 'use: deploy');
 
-        expect(context.map((part) => part.kind)).toEqual(['context', 'synthetic', 'context', 'context', 'context', 'instruction']);
+        expect(context.map((part) => part.kind)).toEqual(['context', 'synthetic', 'context', 'context', 'instruction']);
         expect(context[0]?.kind).toBe('context');
         expect(context[0]?.text).toContain('The user selected `src/app.ts` lines 3-5 (modified):');
         expect(context[0]?.kind === 'context' ? context[0].metadata[CONTEXT_METADATA_KEY] : null)
@@ -449,11 +434,11 @@ describe('capturing composer context for the queue', () => {
 
     test('change request source links survive queue capture and read-back without changing model text', () => {
         const sourceLinks = ['https://portal.example/review/42', 'https://portal.example/changes/42'];
-        const reference = { kind: 'change-request' as const, provider: 'gitlab' as const, number: 42, title: 'MR', url: 'https://gitlab.com/group/app/-/merge_requests/42', context: 'body and diff', sourceLinks };
+        const reference = { kind: 'change-request' as const, provider: 'github' as const, number: 42, title: 'PR', url: 'https://github.com/group/app/pull/42', context: 'body and diff', sourceLinks };
         const captured = buildComposerContext(contextInput({ references: [reference] }), null);
         const [part] = queuedContextToParts(captured);
         expect(part.text).toBe('body and diff');
-        expect(readContextPart(part)).toEqual({ kind: 'change-request', provider: 'gitlab', number: 42, title: 'MR', url: reference.url, sourceLinks });
+        expect(readContextPart(part)).toEqual({ kind: 'change-request', provider: 'github', number: 42, title: 'PR', url: reference.url, sourceLinks });
         const direct = buildOutgoingMessage(input({ composerText: sourceLinks.join(' '), references: [reference] }), deps());
         expect(direct.additionalParts).toEqual([part]);
     });
@@ -492,7 +477,6 @@ describe('composer reference assembly', () => {
         const onlyLinked: Partial<OutgoingMessageInput>[] = [
             { references: [{ kind: 'repository-issue', number: 12, title: 'Attached', url: 'https://github.com/acme/app/issues/12', contextText: 'body' }] },
             { references: [{ kind: 'change-request', provider: 'github', number: 34, title: 'Attached', url: 'https://github.com/acme/app/pull/34', context: 'body' }] },
-            { references: [{ kind: 'tracker-item', provider: 'linear', identifier: 'ENG-1', title: 'Attached', url: 'https://linear.app/acme/issue/ENG-1', contextText: 'body' }] },
             { references: [{ kind: 'guest', providerId: 'guest.example', id: 'guest-1', title: 'Attached', url: 'https://example.com/issues/1', contextText: 'body' }] },
         ];
 

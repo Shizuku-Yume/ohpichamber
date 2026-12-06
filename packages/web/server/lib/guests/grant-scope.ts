@@ -50,17 +50,6 @@ export const guestGrantScope = (guest: Partial<OhPiChamberManifest['contributes'
         ? { kind: 'fixed', origin: guest.notifications.instances.origin }
         : { kind: 'user' };
     }
-    if (serviceProvides(guest.service, 'tracker') && guest.tracker) {
-      scope.service.tracker = {
-        instances: guest.tracker.instances.kind === 'fixed'
-          ? { kind: 'fixed', origin: guest.tracker.instances.origin }
-          : { kind: 'user' },
-        oauth: guest.tracker.auth.oauth
-          ? { authorizeUrl: guest.tracker.auth.oauth.authorizeUrl, tokenUrl: guest.tracker.auth.oauth.tokenUrl }
-          : null,
-        urls: sortedUnique(guest.tracker.urls.item),
-      };
-    }
     if (serviceProvides(guest.service, 'quota') && guest.quota) {
       scope.service.quota = { providers: sortedUnique(guest.quota.providers) };
     }
@@ -108,13 +97,6 @@ const sameNotifications = (a: ServiceScope['notifications'], b: ServiceScope['no
   (!a && !b) || Boolean(a && b && a.kind === b.kind && ('origin' in a ? a.origin : null) === ('origin' in b ? b.origin : null))
 );
 
-const sameTracker = (a: ServiceScope['tracker'], b: ServiceScope['tracker']) => (
-  (!a && !b) || Boolean(a && b
-    && a.instances.kind === b.instances.kind && ('origin' in a.instances ? a.instances.origin : null) === ('origin' in b.instances ? b.instances.origin : null)
-    && sameOauth(a.oauth, b.oauth)
-    && sameList(a.urls, b.urls))
-);
-
 const sameQuota = (a: ServiceScope['quota'], b: ServiceScope['quota']) => (
   (!a && !b) || Boolean(a && b && sameList(a.providers, b.providers))
 );
@@ -159,7 +141,6 @@ export const effectiveGrants = (granted: GuestCapability[], stored: CapabilitySc
       && sameSourceControl(stored.service.sourceControl, current.service?.sourceControl)
       && sameSessionEvents(stored.service.sessionEvents, current.service?.sessionEvents)
       && sameNotifications(stored.service.notifications, current.service?.notifications)
-      && sameTracker(stored.service.tracker, current.service?.tracker)
       && sameQuota(stored.service.quota, current.service?.quota)
       && Boolean(stored.service.keepRunning) === Boolean(current.service?.keepRunning)
       && sameList(stored.service.schedule ?? [], current.service?.schedule ?? [])

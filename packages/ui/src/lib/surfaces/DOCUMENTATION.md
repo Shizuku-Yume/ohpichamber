@@ -34,11 +34,11 @@ Surfaces open in `right` (default), `left` (between session sidebar and chat), o
 
 ## Tracker
 
-The `pr` surface lists the checked-out branch's PR/MR or creation form (`views/PullRequestView.tsx`) pinned first without a close button (`closeContextPanelTabs` and tab budgets preserve it). Other tabs are issues/PRs/tracker items (`views/TrackerItemView.tsx`) opened via `useUIStore.openTrackerItem` with `targetPath` = link, dedupe key `${provider}:${IDENTIFIER}` (e.g. `linear:ENG-12`), and `targetDirectory` when cross-project (`components/sourceBoard/openTrackerItem.ts`, `lib/trackers/matchTrackerUrl.ts`). Multi-repo folders without a root repo resolve via matching remote (`useLinkRepository` in `sourceBoard/boardRepository.ts`, origin first then upstream) without altering Git selection. Unserved tracker links open in the browser.
+The `pr` surface lists the checked-out branch's PR/MR or creation form (`views/PullRequestView.tsx`) pinned first without a close button (`closeContextPanelTabs` and tab budgets preserve it). Other tabs are issues/PRs (`views/TrackerItemView.tsx`) opened via `useUIStore.openTrackerItem` with `targetPath` = link, dedupe key `<instance>/<owner>/<repo>#<number>`, and `targetDirectory` when cross-project (`components/sourceBoard/openTrackerItem.ts`). Multi-repo folders without a root repo resolve via matching remote (`useLinkRepository` in `sourceBoard/boardRepository.ts`, origin first then upstream) without altering Git selection. Links the provider registry cannot read open in the browser.
 
-If a link cannot be read on its very first open (`wasTrackerItemRequested`), the tab closes and opens in the browser; restored or previously loaded tabs show an inline error with Open in browser / Retry. Each tab's icon reflects live item state (`repositoryStateLook`, `trackerStateGlyph`) updated by `useTrackedItems` (`lib/trackedItems`) so background tabs stay current without keeping unmounted views alive (merged PRs stop polling).
+If a link cannot be read on its very first open (`wasTrackerItemRequested`), the tab closes and opens in the browser; restored or previously loaded tabs show an inline error with Open in browser / Retry. Each tab's icon reflects live item state (`repositoryStateLook`) updated by `useTrackedItems` (`lib/trackedItems`) so background tabs stay current without keeping unmounted views alive (merged PRs stop polling).
 
-Changes and walkthrough opened from another project's PR retain `targetDirectory` in memory (`usePullRequestSelectionStore`) and lock down scope/review/editor actions; opening from the rail returns to the panel's project. The rail icon is the descriptor's sprite (`github` by default, `gitlab` when the repository provider is gitlab). A Tracker whose account disconnected closes once the github.com default instance has answered an auth check.
+Changes and walkthrough opened from another project's PR retain `targetDirectory` in memory (`usePullRequestSelectionStore`) and lock down scope/review/editor actions; opening from the rail returns to the panel's project.
 
 ## Workflows
 
@@ -57,5 +57,5 @@ Single-instance toolbars (terminal, diff, walkthrough, Git branch/sync row 1, no
 - Surfaces open only from the rail, command palette, in-content links, `contributes.attach` composer + menu rows, or New Worktree dialog guest icons (`openContext*` in `useUIStore`).
 - Keep-alive surfaces (`file`, `diff`, `browser`, `terminal`) preserve state across switches; `chat` keeps tab records, mounts only the active chat column while the panel is open (restoring state from session stores), and mounts no chat when closed; zone-rendered surfaces (`git`, `pr`, `notes`, `context`) remount on switch and restore from stores/snapshots.
 - Escape never closes a zone; it belongs to focused content inside.
-- Runtime scope is desktop/web `MainLayout` only (the mobile shell does not consume this registry; trackers list on `components/sourceBoard`; persisted `linear` tabs drop on load).
+- Runtime scope is desktop/web `MainLayout` only (the mobile shell does not consume this registry; repository items list on `components/sourceBoard`).
 - Walkthrough visibility requires `screenWidth >= WALKTHROUGH_MIN_WIDTH` (768 px) and OhPiChamber's Git routes.

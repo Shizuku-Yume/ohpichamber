@@ -12,11 +12,7 @@ import type {
     RepositoryReferenceDetail,
     RepositoryReferenceFilter,
     RepositoryReferenceKind,
-    TrackerAPI,
-    TrackerItem,
-    TrackerItemSummary,
     SourceControlIdentity,
-    LinearAPI,
     SourceControlProvider,
     SourceControlReadContext,
 } from '@/lib/api/types';
@@ -30,7 +26,6 @@ import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatch
 import { getSourceControlAuthKey, useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
 import { useRepositoryBinding, useRepositoryBindings } from '@/lib/source-control/repository-binding';
 import { useIsGitRepo, useGitStore } from '@/stores/useGitStore';
-import { currentTrackerAccountId, useTrackerAuthStore } from '@/stores/useTrackerAuthStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 
 import { normalizeProjectPath, resolveProjectForSessionDirectory } from '@/lib/projectResolution';
@@ -55,15 +50,12 @@ import {
 } from './acrossRepositories';
 import { reconcileLabelWrites, useLabelWrites } from './labelWrites';
 import { fetchListBackedReferenceDetail, fetchListBackedReferencePage } from './listBackedReferences';
-import { isNewerThanRead, useLivePullStatuses, useLiveReferences, useLiveTrackerItems, type LivePullStatus } from './liveReferences';
-import { createListCache, createValueCache, useCachedList, useCachedValue, useReferenceRevalidation, type CachedValue, type ListPage, type PageRead, type ReadStamp } from './referenceCache';
-import type { TrackerReferenceFilter } from './referencePickerItems';
+import { isNewerThanRead, useLivePullStatuses, useLiveReferences, type LivePullStatus } from './liveReferences';
+import { createListCache, createValueCache, useCachedList, useCachedValue, useReferenceRevalidation, type CachedValue, type ListPage, type ReadStamp } from './referenceCache';
 import { joinProjectPath } from '@/lib/source-control/projectPath';
 
 const repositoryLists = createListCache<RepositoryReference>((reference) => reference.url);
 const repositoryAcrossLists = createListCache<AcrossReference>((reference) => `${reference.directory}\n${reference.url}`);
-const trackerLists = createListCache<TrackerItemSummary>((item) => item.id);
-const trackerDetails = createValueCache<TrackerItem>();
 const repositoryDetails = createValueCache<RepositoryReferenceDetail>();
 
 export type ReferenceSourceStatus = 'ready' | 'disconnected' | 'unsupported';
@@ -235,10 +227,6 @@ export function useRepositorySourceStatus(directory: string | null): ReferenceSo
     return hosts.length > 0 || (defaultChecked && !anyConnected) ? 'disconnected' : 'ready';
 }
 
-const useTrackerAccount = (provider: string | null): string => useTrackerAuthStore((state) => (
-    provider ? currentTrackerAccountId(state.entries[provider]) : ''
-));
-
 const readContextCacheKey = (context: SourceControlReadContext): unknown[] => [
     context.provider,
     context.instance,
@@ -348,40 +336,6 @@ export function useRepositoryAcrossReferenceList(options: {
 
 export function useRepositoryAcrossProvider(directories: readonly string[] | null): SourceControlProvider | null {
     return useRepositoryReadContexts(directories ?? NO_DIRECTORIES).provider;
-}
-
-export function useTrackerReferenceList(options: {
-    enabled: boolean;
-    provider: string | null;
-    filter: TrackerReferenceFilter;
-    query: string;
-    containerId?: string | null;
-}) {
-    const { trackers } = useRuntimeAPIs();
-    const { enabled, provider, filter, query } = options;
-    const account = useTrackerAccount(provider);
-    const containerId = options.containerId ?? null;
-    const text = query.trim();
-    const { state, people, priority } = filter;
-    const key = enabled && trackers && provider
-        ? JSON.stringify([getRuntimeKey(), provider, account, state, people, priority, text, containerId])
-        : null;
-    const fetchPage = React.useCallback(async (cursor: string | null): Promise<ListPage<TrackerItemSummary>> => {
-        if (!trackers || !provider) return { kind: 'unavailable', reason: 'disconnected' };
-        const result = await trackers.list(provider, {
-            query: text || undefined,
-            cursor: cursor ?? undefined,
-            state,
-            people: people === 'any' ? undefined : people,
-            priority: priority === 'all' ? undefined : priority,
-            containerId,
-        });
-        if (result.connected === false) return { kind: 'unavailable', reason: 'disconnected' };
-        return { kind: 'page', items: result.items, cursor: result.cursor, hasMore: result.hasMore };
-    }, [containerId, people, priority, provider, state, text, trackers]);
-    const list = useCachedList(trackerLists, key, fetchPage);
-    const live = useLiveTrackerItems(list.items, list.pageReads);
-    return { ...list, items: live.items, followed: live.followed };
 }
 
 export function useRepositoryReferenceDetail(
@@ -526,59 +480,3 @@ export function useRepositoryPullStatusesAcross(contexts: AcrossContexts, items:
         newerStatus(askedOf(reference, directory), liveOf(reference, contextOf(directory)))
     );
 }
-
-const trackerDetailKey = (provider: string, account: string, itemId: string) => JSON.stringify([getRuntimeKey(), provider, account, itemId]);
-
-const fetchTrackerItem = async (trackers: TrackerAPI, provider: string, itemId: string): Promise<TrackerItem> => {
-    const result = await trackers.get(provider, itemId);
-    if (result.connected === false) throw new Error(`${provider} is not connected`);
-    if (!result.item) throw new Error('Item not found');
-    return result.item;
-};
-
-export function readTrackerItemDetail(trackers: TrackerAPI, provider: string, itemId: string): Promise<TrackerItem> {
-    const account = currentTrackerAccountId(useTrackerAuthStore.getState().entries[provider]);
-    return trackerDetails.ensure(trackerDetailKey(provider, account, itemId), () => fetchTrackerItem(trackers, provider, itemId));
-}
-
-export function useTrackerItemDetail(item: { provider: string; id: string; identifier: string } | null, settled: boolean) {
-    const { trackers } = useRuntimeAPIs();
-    const provider = item?.provider ?? null;
-    const itemId = item?.id ?? null;
-    const account = useTrackerAccount(provider);
-    const key = provider && itemId && trackers ? trackerDetailKey(provider, account, itemId) : null;
-    const fetch = React.useCallback(async () => {
-        if (!trackers || !provider || !itemId) throw new Error('Trackers are not available here');
-        return fetchTrackerItem(trackers, provider, itemId);
-    }, [itemId, provider, trackers]);
-    const cached = useCachedValue(trackerDetails, key, fetch, settled);
-    const items = React.useMemo(() => (cached.status === 'ready' ? [cached.value] : []), [cached]);
-    const read = key ? trackerDetails.readOf(key) : null;
-    const readAt = read?.at ?? 0;
-    const readForced = read?.forced ?? false;
-    const reads = React.useMemo<PageRead[]>(
-        () => (readAt ? [{ start: 0, read: { at: readAt, forced: readForced } }] : []),
-        [readAt, readForced],
-    );
-    const live = useLiveTrackerItems(items, reads);
-    const liveItem = live.items[0];
-    const detail = React.useMemo<CachedValue<TrackerItem>>(
-        () => (cached.status === 'ready' && liveItem && liveItem !== cached.value ? { status: 'ready', value: liveItem } : cached),
-        [cached, liveItem],
-    );
-    const refresh = React.useCallback(
-        () => (key ? trackerDetails.ensure(key, fetch, { force: true }).then(() => undefined, () => undefined) : Promise.resolve()),
-        [fetch, key],
-    );
-    const identifier = cached.status === 'ready' ? cached.value.identifier : item?.identifier ?? null;
-    const refreshFromHost = React.useCallback(async () => {
-        if (trackers && provider && identifier) await trackers.refreshItemReads(provider, identifier).catch(() => undefined);
-        await refresh();
-    }, [identifier, provider, refresh, trackers]);
-    return { detail, refresh, refreshFromHost, followed: live.followed };
-}
-
-export const readLinearIssueDetail = async (linear: LinearAPI | null | undefined, issueId: string) => {
-    if (!linear) throw new Error('Linear is not available here');
-    return linear.issueGet(issueId);
-};

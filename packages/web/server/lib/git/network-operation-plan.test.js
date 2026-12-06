@@ -1,7 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fingerprintRemoteUrl } from '../source-control/url-redaction.js';
+import { githubDescriptor } from '../github/descriptor.js';
+import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
 import { parseGitCredentialReference } from './credential-resolver.js';
 import { createNetworkOperationPlanner } from './network-operation-plan.js';
+
+// The clone endpoint rules want an origin-form provider served from several
+// instances; no built-in provider is one, so the fixture is an extension.
+sourceControlProviderDescriptors.attachExtension({
+  ...githubDescriptor,
+  id: 'ext-forge',
+  label: 'Forge',
+  iconId: 'forge',
+  instance: {
+    form: 'origin',
+    defaultInstances: ['https://git.example.org'],
+    normalize: (instance) => instance,
+    origin: (instance) => new URL(instance),
+  },
+  transport: { ...githubDescriptor.transport, appendDotGitToHttpsClone: true },
+});
 
 const SHA = 'a'.repeat(40);
 const REMOTE_SHA = 'b'.repeat(40);
@@ -108,37 +126,40 @@ describe('Git network operation planner', () => {
   });
 
   it('carries a clone provider account privately and checks it against the clone endpoint', async () => {
-    const input = { operation: 'clone', remoteUrl: 'https://gitlab.com/owner/repository.git', destinationPath: '/new/repo', transportMode: 'anonymous' };
-    const account = { provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'gitlab-one' };
+    const input = { operation: 'clone', remoteUrl: 'https://github.com/owner/repository.git', destinationPath: '/new/repo', transportMode: 'anonymous' };
+    const account = { provider: 'github', instance: 'github.com', accountId: 'github-one' };
     const plans = await makePlanner().planNetworkOperation({ ...input, providerAccount: account });
     expect(plans.internalPlan.providerAccount).toEqual(account);
     // The association names an account; it must not reach the public plan.
-    expect(JSON.stringify(plans.publicPlan)).not.toContain('gitlab-one');
+    expect(JSON.stringify(plans.publicPlan)).not.toContain('github-one');
 
     // Omitted entirely is the supported way to bind no provider.
     expect(await makePlanner().planNetworkOperation(input)).not.toHaveProperty('internalPlan.providerAccount');
 
     for (const invalid of [
+      // An account of another instance never matches the clone endpoint.
       { provider: 'github', instance: 'github.com', accountId: 'a' },
-      { provider: 'bitbucket', instance: 'https://gitlab.com', accountId: 'a' },
-      { provider: 'gitlab', instance: 'https://gitlab.com', accountId: '' },
-      { provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'a', extra: true },
+      { provider: 'bitbucket', instance: 'https://git.example.org', accountId: 'a' },
+      { provider: 'github', instance: 'github.com', accountId: '' },
+      { provider: 'github', instance: 'github.com', accountId: 'a', extra: true },
     ]) {
-      await expect(makePlanner().planNetworkOperation({ ...input, providerAccount: invalid })).rejects.toThrow();
+      await expect(makePlanner().planNetworkOperation({
+        ...input, remoteUrl: 'https://git.example.org/owner/repository.git', providerAccount: invalid,
+      })).rejects.toThrow();
     }
   });
 
-  it('clones a GitLab repository from its .git address, which GitLab serves without a redirect', async () => {
+  it('clones the default instance of a redirect-free provider from its .git address', async () => {
     const plan = (remoteUrl, extra = {}) => makePlanner().planNetworkOperation({
       operation: 'clone', remoteUrl, destinationPath: '/new/repo', transportMode: 'anonymous', ...extra,
     });
-    const selfHosted = { provider: 'gitlab', instance: 'https://git.example.org', accountId: 'gitlab-one' };
+    const selfHosted = { provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'forge-one' };
     const cases = [
-      [await plan('https://gitlab.com/owner/repository'), 'https://gitlab.com/owner/repository.git'],
-      [await plan('https://gitlab.com/owner/repository.git'), 'https://gitlab.com/owner/repository.git'],
+      [await plan('https://git.example.org/owner/repository'), 'https://git.example.org/owner/repository.git'],
+      [await plan('https://git.example.org/owner/repository.git'), 'https://git.example.org/owner/repository.git'],
       [await plan('https://git.example.org/team/repository', { providerAccount: selfHosted }), 'https://git.example.org/team/repository.git'],
       // Other hosts may serve a repository only under its own name.
-      [await plan('https://git.example.org/team/repository'), 'https://git.example.org/team/repository'],
+      [await plan('https://modules.example.org/team/repository'), 'https://modules.example.org/team/repository'],
       [await plan('https://github.com/owner/repository'), 'https://github.com/owner/repository'],
     ];
     for (const [plans, endpoint] of cases) {
@@ -839,7 +860,7 @@ describe('Git network operation planner', () => {
     { transportMode: 'managed' }, { transportMode: 'managed', credentialId: 'renderer-chosen-key' },
     { transportMode: 'system', gitIdentityId: 'legacy-ssh-profile' },
     { transportMode: 'managed', credentialAccount: { provider: 'github', instance: 'github.com', accountId: 'other' } },
-    { transportMode: 'managed', credentialAccount: { provider: 'gitlab', instance: 'https://example.com', accountId: 'one', token: 'private' } },
+    { transportMode: 'managed', credentialAccount: { provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'one', token: 'private' } },
     ]) await expect(planner.planNetworkOperation({ ...input, ...selection })).rejects.toThrow();
     expect(stat).not.toHaveBeenCalled();
   });
@@ -848,7 +869,7 @@ describe('Git network operation planner', () => {
     await expect(makePlanner().planNetworkOperation({
       operation: 'clone', remoteUrl: 'git@example.com:team/repo.git',
       destinationPath: '/new/repo', transportMode: 'managed',
-      credentialAccount: { provider: 'gitlab', instance: 'https://example.com', accountId: 'one' },
+      credentialAccount: { provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'one' },
     })).rejects.toMatchObject({ status: 400, code: 'INVALID_GIT_NETWORK_OPERATION' });
   });
 
@@ -879,42 +900,42 @@ describe('Git network operation planner', () => {
 
   it('resolves and pins the exact persisted credential for a managed HTTPS clone', async () => {
     const credentialAccount = {
-      provider: 'gitlab', instance: 'https://example.com', accountId: 'credential-three',
+      provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'credential-three',
     };
     const resolveSourceControlAccount = vi.fn(async () => ({
       id: credentialAccount.accountId,
       credentialId: credentialAccount.accountId,
       credentialRevision: 7,
-      providerUserId: 'https://example.com#42',
+      providerUserId: 'https://git.example.org#42',
       status: 'valid',
       secret: 'private-token',
     }));
     const plans = await makePlanner({ resolveSourceControlAccount }).planNetworkOperation({
-      operation: 'clone', remoteUrl: 'https://example.com/team/repo.git', destinationPath: '/new/repo',
+      operation: 'clone', remoteUrl: 'https://git.example.org/team/repo.git', destinationPath: '/new/repo',
       transportMode: 'managed', credentialAccount,
     });
 
     expect(resolveSourceControlAccount).toHaveBeenCalledExactlyOnceWith(credentialAccount);
     expect(parseGitCredentialReference(plans.internalPlan.credentialId)).toEqual({
-      version: 2, transport: 'https', provider: 'gitlab', instance: 'https://example.com',
+      version: 2, transport: 'https', provider: 'ext-forge', instance: 'https://git.example.org',
       credentialId: 'credential-three', credentialRevision: 7,
-      providerUserId: 'https://example.com#42',
+      providerUserId: 'https://git.example.org#42',
     });
-    expect(JSON.stringify(plans.publicPlan)).not.toMatch(/credential-three|private-token|example\.com#42/);
+    expect(JSON.stringify(plans.publicPlan)).not.toMatch(/credential-three|private-token|git\.example\.org#42/);
   });
 
   it('rejects unavailable, CLI-only, or changed managed HTTPS selections before checking clone paths', async () => {
     const stat = vi.fn();
     const input = {
-      operation: 'clone', remoteUrl: 'https://example.com/team/repo.git', destinationPath: '/new/repo',
+      operation: 'clone', remoteUrl: 'https://git.example.org/team/repo.git', destinationPath: '/new/repo',
       transportMode: 'managed',
-      credentialAccount: { provider: 'gitlab', instance: 'https://example.com', accountId: 'credential-three' },
+      credentialAccount: { provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'credential-three' },
     };
     for (const resolved of [null, {
-      credentialId: 'replacement', credentialRevision: 1, providerUserId: 'https://example.com#42',
+      credentialId: 'replacement', credentialRevision: 1, providerUserId: 'https://git.example.org#42',
       status: 'valid', secret: 'secret',
     }, {
-        credentialId: 'credential-three', credentialRevision: 2, providerUserId: 'https://example.com#42',
+        credentialId: 'credential-three', credentialRevision: 2, providerUserId: 'https://git.example.org#42',
         status: 'invalid', secret: 'secret',
       }, {
         // A credential of another instance never stands in for this one.

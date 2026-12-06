@@ -9,7 +9,6 @@ import { problem, problemCodeForStatus, operationFailedProblem, reasonProblem } 
 import { registerGuestIntegrationAuthRoutes } from './integration-auth-routes.js';
 import type { InstalledGuest } from './catalog.js';
 import type { JsonValue } from './contracts.js';
-import type { TrackerRegistry } from '../trackers/tracker-contract.js';
 import { hasErrorCode, hasErrorMessage, hasErrorName, hasStatusCode, isRecord, isString } from '../shared/guards.js';
 import { redactGitText } from '../git/redaction.js';
 
@@ -200,7 +199,6 @@ export type GuestRoutesOptions = {
   watchFolderInstalls?: boolean;
   onQuotaProviderChanged?: (event: { providerId: string }) => void;
   surfaceViewerHeaders?: ((guestId: string, viewerId: string) => Record<string, string> | null) | undefined;
-  trackers?: TrackerRegistry | null;
   marks?: typeof guestMarks;
 };
 
@@ -217,7 +215,6 @@ export const registerGuestRoutes = (app: Application, {
   watchFolderInstalls = false,
   onQuotaProviderChanged,
   surfaceViewerHeaders = () => null,
-  trackers = null,
   marks = guestMarks,
 }: GuestRoutesOptions) => {
   if (!isWorkspaceResolver(resolveWorkspaceScope)) throw new TypeError('Guest workspace scope resolver is required');
@@ -457,7 +454,7 @@ export const registerGuestRoutes = (app: Application, {
     }
   });
 
-  registerGuestIntegrationAuthRoutes(app, { authPath, loadGuest, trackers, announce });
+  registerGuestIntegrationAuthRoutes(app, { authPath, loadGuest, announce });
 
   app.post('/api/guests/:id/request', json80, async (req, res) => {
     try {
@@ -484,7 +481,6 @@ export const registerGuestRoutes = (app: Application, {
       }
       const result = await proxyGuestRequest({
         guest,
-        trackers,
         persistPath: authPath,
         method: parsed.data.method,
         path: parsed.data.path,

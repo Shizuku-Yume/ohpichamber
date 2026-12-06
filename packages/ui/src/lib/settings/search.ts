@@ -962,12 +962,6 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     keywords: ['knowledge', 'tool', 'agent', 'notes', 'todos', 'plans'],
   },
   {
-    id: 'integrations.source-control.gitlab.connect',
-    page: 'integrations',
-    titleKey: 'settings.gitlab.actions.connect',
-    keywords: ['gitlab', 'connect', 'add account', 'oauth', 'pat', 'token', 'instance'],
-  },
-  {
     id: 'git.identities',
     page: 'git',
     titleKey: 'settings.gitIdentities.page.section.title',
@@ -1007,7 +1001,7 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     page: 'git',
     titleKey: 'settings.ohpichamber.git.commitGeneration.changeId.label',
     descriptionKey: 'settings.ohpichamber.git.commitGeneration.changeId.desc',
-    keywords: ['commit', 'change-id', 'gerrit', 'review', 'trailer'],
+    keywords: ['commit', 'change-id', 'review', 'trailer'],
   },
   {
     id: 'git.changes-view',
@@ -1523,34 +1517,13 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     page: 'integrations',
     titleKey: 'settings.integrations.firstParty.title',
     descriptionKey: 'settings.integrations.firstParty.info',
-    keywords: ['built-in', 'first-party', 'native', 'github', 'linear'],
+    keywords: ['built-in', 'first-party', 'native', 'github'],
   },
   {
     id: 'integrations.source-control.github.connect',
     page: 'integrations',
     titleKey: 'settings.github.page.actions.connect',
     keywords: ['github', 'connect', 'add account', 'oauth', 'device flow'],
-  },
-  {
-    id: 'integrations.linear',
-    page: 'integrations',
-    titleKey: 'settings.integrations.linear.title',
-    descriptionKey: 'settings.integrations.linear.description',
-    keywords: ['linear', 'issues', 'oauth', 'connect', 'workspace'],
-  },
-  {
-    id: 'integrations.linear.add-workspace',
-    page: 'integrations',
-    titleKey: 'settings.integrations.linear.actions.addWorkspace',
-    descriptionKey: 'settings.integrations.linear.description',
-    keywords: ['linear', 'workspace', 'add', 'connect', 'oauth'],
-  },
-  {
-    id: 'integrations.linear.mapping',
-    page: 'integrations',
-    titleKey: 'settings.integrations.linear.mapping.defaultProject',
-    descriptionKey: 'settings.integrations.linear.mapping.defaultProject.info',
-    keywords: ['linear', 'project', 'team', 'map', 'workspace', 'directory'],
   },
   {
     id: 'integrations.extensions',
@@ -1580,7 +1553,7 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     page: 'integrations',
     titleKey: 'settings.integrations.guests.title',
     descriptionKey: 'settings.integrations.guests.info',
-    keywords: ['guest', 'extension', 'oauth', 'clickup', 'gitlab', 'panel', 'connect'],
+    keywords: ['guest', 'extension', 'oauth', 'clickup', 'panel', 'connect'],
   },
   {
     id: 'extensions.add',
@@ -1844,12 +1817,6 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     keywords: ['links', 'browser', 'panel'],
   },
   {
-    id: 'appearance.open-tracker-links-on-board',
-    page: 'general',
-    titleKey: 'settings.ohpichamber.visual.field.openTrackerLinksOnBoard',
-    keywords: ['tracker', 'issues', 'board', 'links'],
-  },
-  {
     id: 'appearance.session-activity',
     page: 'appearance',
     titleKey: 'settings.ohpichamber.visual.section.sessionActivity',
@@ -1985,20 +1952,6 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     titleKey: 'settings.integrations.github.title',
     descriptionKey: 'settings.integrations.github.description',
     keywords: ['github', 'source control', 'git'],
-  },
-  {
-    id: 'integrations.source-control.gitlab',
-    page: 'integrations',
-    titleKey: 'settings.gitlab.title',
-    descriptionKey: 'settings.gitlab.info',
-    keywords: ['gitlab', 'source control', 'git'],
-  },
-  {
-    id: 'integrations.linear.session-comments',
-    page: 'integrations',
-    titleKey: 'settings.integrations.linear.sessionComments.label',
-    descriptionKey: 'settings.integrations.linear.sessionComments.info',
-    keywords: ['linear', 'comments', 'session'],
   },
 ];
 

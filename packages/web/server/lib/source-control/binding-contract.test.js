@@ -12,7 +12,7 @@ const bindingWith = (presentation) => ({
   }],
 });
 const httpsPresentation = (instance, username = 'alice') => ({
-  status: 'available', transport: 'https', provider: 'gerrit', instance, source: 'pat', username, providerUserId: `${instance}#7`,
+  status: 'available', transport: 'https', provider: 'github', instance, source: 'pat', username, providerUserId: `${instance}#7`,
 });
 const accepts = (presentation) => {
   try {
@@ -28,7 +28,7 @@ describe('binding credential presentation', () => {
     const instance = 'https://forge.example';
     const presentation = { ...httpsPresentation(instance), provider: 'ext-forge', providerUserId: `${instance}#member:mona` };
     expect(accepts(presentation)).toBe(true);
-    expect(accepts({ ...presentation, provider: 'gerrit' })).toBe(false);
+    expect(accepts({ ...presentation, provider: 'github' })).toBe(false);
     expect(accepts({ ...presentation, providerUserId: `${instance}#${'x'.repeat(257)}` })).toBe(false);
     expect(accepts({ ...presentation, providerUserId: 'https://other.example#member:mona' })).toBe(false);
   });

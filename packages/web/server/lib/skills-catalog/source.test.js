@@ -11,7 +11,7 @@ describe('parseSkillRepoSource', () => {
       cloneUrlHttps: 'https://github.com/acme/skills.git',
       ref: 'v1.0.0',
     });
-    expect(parseSkillRepoSource('git@gitlab.acme.dev:team/skills.git#beta')).toMatchObject({ ok: true, host: 'gitlab.acme.dev', ref: 'beta' });
+    expect(parseSkillRepoSource('git@git.acme.dev:team/skills.git#beta')).toMatchObject({ ok: true, host: 'git.acme.dev', ref: 'beta' });
   });
 
   it('has no ref without #, or with an empty one', () => {

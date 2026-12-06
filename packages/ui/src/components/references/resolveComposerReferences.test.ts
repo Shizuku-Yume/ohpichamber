@@ -4,8 +4,7 @@ import type { RepositoryDiscussionReference, RepositoryItemRef, RepositoryRefere
 
 import { resolveComposerReferences, resolveReferenceLink } from './resolveComposerReferences';
 import { createRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { githubLikeDescriptor, gitlabLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
-import { createTrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
+import { acmeDescriptor, githubLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { findReferenceLinks } from '@/components/chat/composer/referenceLinks';
 
 const context: SourceControlReadContext = {
@@ -63,8 +62,6 @@ describe('resolveComposerReferences', () => {
         const result = await resolveComposerReferences([{ source: 'repository', reference: discussion, includeDiff: false }], {
             sourceControl,
             context,
-            readTrackerDetail: unexpected,
-            trackerName: () => '',
         });
 
         expect(result.failures).toEqual([]);
@@ -87,8 +84,6 @@ describe('resolveComposerReferences', () => {
         const result = await resolveComposerReferences([{ source: 'repository', reference: discussion, includeDiff: false }], {
             sourceControl: { issueGet: unexpected, issueComments: unexpected, changeRequestContext: unexpected, referenceDetail: async () => ({ connected: true, detail: null }) },
             context,
-            readTrackerDetail: unexpected,
-            trackerName: () => '',
         });
         expect(result.references).toEqual([]);
         expect(result.failures).toEqual([{ key: 'github:acme/app~5', label: '#5', error: 'Discussion not found' }]);
@@ -108,8 +103,6 @@ describe('resolveComposerReferences', () => {
             },
             context: null,
             contextOf: (directory) => (directory === nested.directory ? nested : null),
-            readTrackerDetail: unexpected,
-            trackerName: () => '',
         });
         expect(result.failures).toEqual([]);
         expect(through).toEqual(['/multi/app work']);
@@ -136,20 +129,20 @@ describe('resolveReferenceLink', () => {
             changeRequestContext: unexpected,
             referenceDetail: unexpected,
         };
-        const reference = await resolveReferenceLink(issueLink, { sourceControl, context, readTrackerDetail: unexpected, trackerName: () => '' });
+        const reference = await resolveReferenceLink(issueLink, { sourceControl, context });
         expect(reads).toEqual([{ linked: false, project: { owner: 'other', name: 'lib' } }, { linked: true, project: { owner: 'other', name: 'lib' } }]);
         expect(reference).toMatchObject({ kind: 'repository-issue', number: 9, title: 'Crash', author: { login: 'reporter' } });
     });
 
     test('reads nothing for a link on another host than the project', async () => {
-        const deps = { sourceControl: { issueGet: unexpected, issueComments: unexpected, changeRequestContext: unexpected, referenceDetail: unexpected }, context, readTrackerDetail: unexpected, trackerName: () => '' };
-        await expect(resolveReferenceLink({ ...issueLink, provider: 'gitlab', instance: 'gitlab.com' }, deps)).rejects.toThrow('The repository is not available here');
+        const deps = { sourceControl: { issueGet: unexpected, issueComments: unexpected, changeRequestContext: unexpected, referenceDetail: unexpected }, context };
+        await expect(resolveReferenceLink({ ...issueLink, provider: 'acme', instance: 'forge.example.com' }, deps)).rejects.toThrow('The repository is not available here');
     });
 });
 
 test('a known native provider wins over an extension resolver on the same origin', () => {
-    const native = gitlabLikeDescriptor();
-    const extension = gitlabLikeDescriptor();
+    const native = acmeDescriptor();
+    const extension = acmeDescriptor();
     extension.id = 'ext-demo';
     extension.urls.resolve = '/handle-url';
     extension.extension = { guestId: 'demo', name: 'Demo', version: '1.0.0' };
@@ -158,13 +151,13 @@ test('a known native provider wins over an extension resolver on the same origin
     const urls = createRepositoryUrlMatcher([githubLikeDescriptor(), native, extension], [
         { provider: native.id, instance }, { provider: extension.id, instance, instanceAliases: [alias] },
     ]);
-    const [link] = findReferenceLinks(`${instance}/team/app/-/merge_requests/42`, urls, createTrackerUrlMatcher([]));
+    const [link] = findReferenceLinks(`${instance}/team/app/pulls/42`, urls);
     expect(link.target).toMatchObject({ source: 'repository', provider: native.id, instance, number: 42 });
     expect(urls.resolverFor?.(`${alias}/team/app/pull/42`)).toMatchObject({ provider: extension.id, instance });
 });
 
-test('a declared service path converts an alias template miss before the native MR read', async () => {
-    const descriptor = gitlabLikeDescriptor();
+test('a declared service path converts an alias template miss before the native pull read', async () => {
+    const descriptor = acmeDescriptor();
     descriptor.id = 'ext-demo';
     descriptor.urls.resolve = '/handle-url';
     descriptor.extension = { guestId: 'demo', name: 'Demo', version: '1.0.0' };
@@ -172,8 +165,7 @@ test('a declared service path converts an alias template miss before the native 
     const alias = 'https://review.example.test';
     const through = { ...context, provider: descriptor.id, instance };
     const urls = createRepositoryUrlMatcher([descriptor], [{ provider: descriptor.id, instance, instanceAliases: [alias] }]);
-    const canonical = `${instance}/team/app/-/merge_requests/42`;
-    const trackers = createTrackerUrlMatcher([]);
+    const canonical = `${instance}/team/app/pulls/42`;
     const requests: unknown[] = [];
     let answer: { url: string } | null = { url: canonical };
     const fetch = spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
@@ -183,8 +175,7 @@ test('a declared service path converts an alias template miss before the native 
     const reads: Parameters<SourceControlAPI['changeRequestContext']>[] = [];
     const unexpected = () => Promise.reject(new Error('unexpected read'));
     const deps = {
-        context: through, readTrackerDetail: unexpected, trackerName: () => '',
-        sourceControl: {
+        context: through,         sourceControl: {
             issueGet: unexpected, issueComments: unexpected, referenceDetail: unexpected,
             changeRequestContext: async (...args: Parameters<SourceControlAPI['changeRequestContext']>) => {
                 reads.push(args);
@@ -200,12 +191,12 @@ test('a declared service path converts an alias template miss before the native 
     };
     try {
         const portal = `${alias}/objects/300`;
-        const targets = findReferenceLinks(portal, urls, trackers);
+        const targets = findReferenceLinks(portal, urls);
         expect(targets).toHaveLength(1);
         expect(await resolveReferenceLink(targets[0].target, deps)).toMatchObject({ kind: 'change-request', number: 42, url: canonical });
         expect(requests).toEqual([{ method: 'POST', path: '/handle-url', body: JSON.stringify({ url: portal, instance }) }]);
         expect(reads).toEqual([[through, 42, { includeDiff: false, includeCIDetails: false, project: { owner: 'team', name: 'app' } }]]);
-        expect(urls.resolverFor?.(`${alias}/team/app/-/merge_requests/42`)).toMatchObject({ provider: descriptor.id, instance });
+        expect(urls.resolverFor?.(`${alias}/team/app/pulls/42`)).toMatchObject({ provider: descriptor.id, instance });
         expect(urls.resolverFor?.('https://unregistered.example.test/objects/300')).toBeNull();
         answer = null;
         expect(await resolveReferenceLink(targets[0].target, deps)).toBeNull();
@@ -220,9 +211,9 @@ test('a declared service path converts an alias template miss before the native 
 describe('portal conversion through an extension', () => {
     const instance = 'https://forge.example.test';
     const alias = 'https://review.example.test';
-    const canonical = `${instance}/team/app/-/merge_requests/42`;
+    const canonical = `${instance}/team/app/pulls/42`;
     const extensionDescriptor = () => {
-        const descriptor = gitlabLikeDescriptor();
+        const descriptor = acmeDescriptor();
         descriptor.id = 'ext-demo';
         descriptor.urls.resolve = '/handle-url';
         descriptor.extension = { guestId: 'demo', name: 'Demo', version: '1.0.0' };
@@ -232,8 +223,7 @@ describe('portal conversion through an extension', () => {
         const through = { ...context, provider, instance };
         const unexpected = () => Promise.reject(new Error('unexpected read'));
         return {
-            context: through, readTrackerDetail: unexpected, trackerName: () => '',
-            sourceControl: {
+            context: through,             sourceControl: {
                 issueGet: unexpected, issueComments: unexpected, referenceDetail: unexpected,
                 changeRequestContext: async () => {
                     const project = { provider, instance, id: 'team/app', owner: 'team', name: 'app', url: `${instance}/team/app` };
@@ -252,14 +242,14 @@ describe('portal conversion through an extension', () => {
     ));
 
     test('a built-in provider on the same origin does not claim the converted address', async () => {
-        const native = gitlabLikeDescriptor();
+        const native = acmeDescriptor();
         const extension = extensionDescriptor();
         const urls = createRepositoryUrlMatcher([native, extension], [
             { provider: native.id, instance }, { provider: extension.id, instance, instanceAliases: [alias] },
         ]);
         const fetch = answering(canonical);
         try {
-            const [link] = findReferenceLinks(`${alias}/objects/300`, urls, createTrackerUrlMatcher([]));
+            const [link] = findReferenceLinks(`${alias}/objects/300`, urls);
             expect(link.target).toMatchObject({ source: 'repository-url', provider: extension.id, instance });
             expect(await resolveReferenceLink(link.target, depsFor(extension.id))).toMatchObject({ kind: 'change-request', number: 42, url: canonical });
         } finally {
@@ -270,9 +260,9 @@ describe('portal conversion through an extension', () => {
     test('an issue answer draws no chip', async () => {
         const extension = extensionDescriptor();
         const urls = createRepositoryUrlMatcher([extension], [{ provider: extension.id, instance, instanceAliases: [alias] }]);
-        const fetch = answering(`${instance}/team/app/-/issues/42`);
+        const fetch = answering(`${instance}/team/app/issues/42`);
         try {
-            const [link] = findReferenceLinks(`${alias}/objects/300`, urls, createTrackerUrlMatcher([]));
+            const [link] = findReferenceLinks(`${alias}/objects/300`, urls);
             expect(await resolveReferenceLink(link.target, depsFor(extension.id))).toBeNull();
         } finally {
             fetch.mockRestore();

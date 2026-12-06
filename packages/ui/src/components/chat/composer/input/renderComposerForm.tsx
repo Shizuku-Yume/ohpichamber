@@ -86,7 +86,7 @@ type Dependencies = {
     mobileShell: Pick<ReturnType<typeof useComposerMobileShell>, 'mobileComposerExpanded' | 'mobileShell'>;
     language: Pick<ReturnType<typeof useComposerLanguage>, 'attachmentFilenames' | 'languageContext'>;
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'hasContent' | 'pendingFirstSend' | 'canAbort' | 'canSend'>;
-    referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'trackerPickers' | 'guestAttachItems' | 'openGuestAttach'>;
+    referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'guestAttachItems' | 'openGuestAttach'>;
     rows: Pick<ReturnType<typeof useComposerRows>, 'composerTopRows' | 'contextRows' | 'mobileModelAgentRow'>;
     filePicker: Pick<ReturnType<typeof useComposerFilePicker>, 'handlePickLocalFiles'>;
     referencePicker: Pick<ReturnType<typeof useComposerReferencePicker>, 'openGitHubPicker' | 'repositoryProvider'>;
@@ -158,7 +158,7 @@ export function renderComposerForm({
     const { mobileComposerExpanded, mobileShell } = mobile;
     const { attachmentFilenames, languageContext } = language;
     const { hasContent, pendingFirstSend, canAbort, canSend } = sendAvailability;
-    const { trackerPickers, guestAttachItems, openGuestAttach } = referenceActions;
+    const { guestAttachItems, openGuestAttach } = referenceActions;
     const { composerTopRows, contextRows, mobileModelAgentRow } = rows;
     const { handlePickLocalFiles } = filePicker;
     const { openGitHubPicker, repositoryProvider } = referencePicker;
@@ -293,7 +293,6 @@ export function renderComposerForm({
                             onPickLocalFiles={handlePickLocalFiles}
                             onOpenGitHubPicker={openGitHubPicker}
                             repositoryProvider={repositoryProvider ?? undefined}
-                            trackerPickers={trackerPickers}
                             onOpenAttachSheet={openMobileAttachSheet}
                             onStartDictation={toggleDictation}
                             onAbort={handleAbort}
@@ -488,8 +487,7 @@ export function renderComposerForm({
                                                 onPickLocalFiles={handlePickLocalFiles}
                                                 onOpenGitHubPicker={openGitHubPicker}
                                                 repositoryProvider={repositoryProvider ?? undefined}
-                                                trackerPickers={trackerPickers}
-                                                attachGuests={isMobile ? NO_ATTACH_GUESTS : guestAttachItems}
+                                                                    attachGuests={isMobile ? NO_ATTACH_GUESTS : guestAttachItems}
                                                 onOpenGuestAttach={openGuestAttach}
                                                 onOpenAttachSheet={openMobileAttachSheet}
                                                 onCyclePermissionMode={handlePermissionModeCycle}

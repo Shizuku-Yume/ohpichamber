@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { parseAppearanceChangedEvent } from './appearanceEvents';
 import { trackedItemRecordsSchema } from './trackedItems/model';
 import { workflowRunSchema, type WorkflowRun } from './workflows/model';
-import { SessionMetadataStateSchema, type SessionMetadataState } from '@ohpichamber/agent-contract';
+import { projectSessionMetadataForRead, SessionMetadataStateSchema, StoredSessionMetadataSchema, type SessionMetadataState } from '@ohpichamber/agent-contract';
 import { permissionPolicyWireSchema } from '@/stores/utils/permissionAutoAccept';
 import type { JsonValue } from '@ohpichamber/agent-contract';
 import { guestMarksChangedPropertiesSchema, type GuestMarksChangedProperties } from './guests/marks';
@@ -94,8 +94,6 @@ const browserProviderResetSchema = z.object({
 type BrowserProviderResetEvent = { type: 'browser-provider-reset' } & z.infer<typeof browserProviderResetSchema>;
 
 type SourceControlProvidersChangedEvent = { type: 'source-control-providers-changed' };
-
-type TrackerProvidersChangedEvent = { type: 'tracker-providers-changed' };
 
 /**
  * A usage limit stopped a session and the server moved on: the provider to
@@ -184,7 +182,6 @@ type OhPiChamberEvent =
  | PlanOpenRequestEvent
  | BrowserProviderResetEvent
  | SourceControlProvidersChangedEvent
- | TrackerProvidersChangedEvent
  | LimitFailoverEvent
  | ProjectContextChangedEvent
  | SessionFoldersChangedEvent
@@ -429,7 +426,7 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
   const parsed = SessionMetadataStateSchema.safeParse({
    sessionId,
    revision: raw.revision,
-   metadata: raw.metadata ?? null,
+   metadata: raw.metadata == null ? null : projectSessionMetadataForRead(StoredSessionMetadataSchema.parse(raw.metadata)),
   });
   if (parsed.success) {
    for (const listener of listeners) listener({ type: 'session-metadata', state: parsed.data });
@@ -576,11 +573,6 @@ const dispatchFromEnvelope = (envelope: { type: string; properties: unknown }) =
 
  if (envelope.type === 'ohpichamber:source-control-providers-changed') {
   for (const listener of listeners) listener({ type: 'source-control-providers-changed' });
-  return;
- }
-
- if (envelope.type === 'ohpichamber:tracker-providers-changed') {
-  for (const listener of listeners) listener({ type: 'tracker-providers-changed' });
   return;
  }
 

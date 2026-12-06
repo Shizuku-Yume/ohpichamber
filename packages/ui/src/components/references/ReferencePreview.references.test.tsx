@@ -82,7 +82,7 @@ const show = async (detail: RepositoryReferenceDetail, overrides: { changeReques
             item={{ source: 'repository', reference: issue }}
             directory={null}
             pullStatus={{ status: 'idle' }}
-            trackerDetail={{ status: 'idle' }}
+           
             repositoryDetail={{ status: 'ready', value: detail }}
             purpose="attach"
             pinned={false}
@@ -133,14 +133,14 @@ describe('items that mentioned the previewed one', () => {
 
   test('a mention the host gave no title or repository stays #N, with no tooltip text', async () => {
     await show(detailWith({
-      references: [mention({ number: 5, title: undefined, repo: undefined, url: 'https://gitlab.com/group/app/-/issues/5' })],
+      references: [mention({ number: 5, title: undefined, repo: undefined, url: 'https://github.com/acme/app/issues/5' })],
     }));
 
     expect(chips().map((chip) => chip.textContent)).toEqual(['#5']);
     expect(host.textContent).not.toContain('The header story');
   });
 
-  test('a merge request takes the host’s own mark, so !12 never reads as an issue', async () => {
+  test('a pull takes the host’s own change-request mark, so !12 never reads as an issue', async () => {
     await show(detailWith({
       references: [mention({ kind: 'pull', number: 12, repo: 'acme/app', url: 'https://github.com/acme/app/pull/12' })],
     }), { changeRequestPrefix: '!' });

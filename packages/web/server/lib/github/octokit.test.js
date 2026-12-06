@@ -319,7 +319,7 @@ describe('getGitHubCliCredential git transport', () => {
       await expect(getGitHubCliCredential('github.example.com#cli:42')).resolves.toBeNull();
       await expect(getGitHubCliCredential('github.com#cli:42')).resolves.toBeNull();
       // The trust gate still applies: an untrusted host never resolves.
-      await expect(getGitHubCliCredential('gitlab.com#cli:7')).resolves.toBeNull();
+      await expect(getGitHubCliCredential('codeberg.org#cli:7')).resolves.toBeNull();
     } finally {
       globalThis.fetch = previousFetch;
       if (previousConfigDir === undefined) delete process.env.GH_CONFIG_DIR;
@@ -399,7 +399,7 @@ describe('enterprise-host octokit request URLs', () => {
     try {
       await createOctokit('ghe-pat', '', 'github.example.com').rest.users.getAuthenticated();
       // A redirect would carry the token to another origin; the request is
-      // refused instead (the same rule as GitLab's client).
+      // refused instead.
       expect(requested).toHaveLength(1);
       expect(requested[0].redirect).toBe('error');
     } finally {

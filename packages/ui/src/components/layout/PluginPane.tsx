@@ -21,7 +21,6 @@ import {
  type HostMessage,
  type HostReadyContext,
  type ResolveResultPayload,
- trackerProviderIdOf,
 } from 'ohpichamber-sdk';
 import { guestMessageSchema } from 'ohpichamber-sdk/schemas';
 
@@ -61,7 +60,6 @@ import { useGuestFrameUrl } from '@/lib/guests/useGuestFrameUrl';
 import { usePanelItem } from './usePanelItem';
 import { isGuestFileMessage, type GuestFileChannel } from '@/lib/guests/file-editor-channel';
 import { isLegacyGuestSdkMessage } from '@/lib/guests/legacy-guest-sdk';
-import { fetchHostLinearIssueGet } from '@/lib/guests/host-linear-request';
 import { loadGuestServiceStatus, proxyGuestServiceRequest } from '@/lib/guests/service';
 import { getSurfaceViewerId } from '@/lib/guests/surface-viewers';
 import {
@@ -72,9 +70,6 @@ import {
  proxyGuestRequest,
  startGuestOauth,
 } from '@/lib/guests/oauth';
-import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
-import { useTrackerAuthEntry, useTrackerAuthStore } from '@/stores/useTrackerAuthStore';
-import { trackerGuestConnection } from '@/lib/guests/tracker-connection';
 import { useGuestOauthStore } from '@/lib/guests/oauth-store';
 import { linkGuestSession, promptGuestSession, startGuestSession } from '@/lib/guests/start-session';
 import { useGuestsStore } from '@/lib/guests/store';
@@ -233,14 +228,9 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
  const oauthStatus = useGuestOauthStore((state) => state.byId[guestId]);
  const setOauthStatus = useGuestOauthStore((state) => state.setStatus);
  const refreshOauth = useGuestOauthStore((state) => state.refresh);
- const runtimeTrackers = React.useContext(RuntimeAPIContext)?.trackers;
- const refreshTrackerStatus = useTrackerAuthStore((state) => state.refreshStatus);
- const trackerProvider = guest?.tracker && !guest.integration ? trackerProviderIdOf(guestId) : null;
- const trackerEntry = useTrackerAuthEntry(trackerProvider);
- const trackerStatus = trackerProvider ? trackerEntry.status : null;
  const connection = React.useMemo(
-  () => (trackerProvider ? trackerGuestConnection(trackerStatus) : oauthStatus?.connection ?? EMPTY_GUEST_CONNECTION),
-  [oauthStatus?.connection, trackerProvider, trackerStatus],
+  () => oauthStatus?.connection ?? EMPTY_GUEST_CONNECTION,
+  [oauthStatus?.connection],
  );
  const railItem = usePanelItem({ guestId, surface, headless, itemProp, panelOpen });
  const item = headless ? null : itemProp !== undefined ? itemProp : railItem;
@@ -540,10 +530,6 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
   }
   void refreshOauth(guest.id);
  }, [guest, hasIntegration, refreshOauth]);
-
- React.useEffect(() => {
-  if (trackerProvider) void refreshTrackerStatus(runtimeTrackers, trackerProvider, { force: true });
- }, [refreshTrackerStatus, runtimeTrackers, trackerProvider]);
 
  React.useEffect(() => {
   if (guest && !guestEnabled) {
@@ -854,13 +840,6 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
        code: 'DISABLED',
        message: 'This extension is disabled in Settings → Extensions.',
       };
-     }
-     const hosted = await fetchHostLinearIssueGet(guestAuthRef.current, request);
-     if (hosted !== undefined) {
-      if (!hosted) {
-       return { ok: false, code: 'HOST_REJECTED', message: 'Request failed.' };
-      }
-      return { ok: true, result: hosted };
      }
      const result = await proxyGuestRequest(guestIdRef.current, request);
      if (!result.ok) {

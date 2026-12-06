@@ -1,7 +1,5 @@
 import type { useI18n } from '@/lib/i18n';
 import type { useComposerSessionScope } from './useComposerSessionScope';
-import type { useComposerReferencePickerState } from './useComposerReferencePickerState';
-import type { useComposerReferencePicker } from './useComposerReferencePicker';
 import type { useComposerReferenceDrafts } from './useComposerReferenceDrafts';
 import type { useComposerMentionAttachments } from './useComposerMentionAttachments';
 import type { useComposerLanguage } from './useComposerLanguage';
@@ -20,9 +18,6 @@ import { guestPanelOpensHere } from '@/lib/guests/phone';
 import { composerReferenceKey, withComposerReferences, type ComposerReference } from '../../composer/composerReferences';
 import { referencesLinkedIn, referenceTextLink } from '../../composer/referenceLinks';
 import { usePendingComposerReferences, resolveComposerReferenceHandoffTarget, type ComposerReferenceHandoff } from '../../composer/pendingComposerReferences';
-import { trackerPresentation } from '@/lib/trackers/presentation';
-import { trackerReferenceSource } from '@/components/references/referencePickerItems';
-import type { ComposerTrackerPicker } from '../../composer/ui/ComposerAttachmentControls';
 import { useGuestAttachItems } from '@/hooks/useGuestSurfaces';
 import { openGuestWithItem } from '@/lib/guests/dialog-store';
 import { useGuestsStore } from '@/lib/guests/store';
@@ -43,13 +38,11 @@ type Dependencies = {
     attachmentPreview: Pick<ReturnType<typeof useComposerAttachmentPreview>, 'handleShowAttachmentPreview'>;
     mentionAttachments: Pick<ReturnType<typeof useComposerMentionAttachments>, 'sanitizeAttachmentsForSend'>;
     fileIntake: Pick<ReturnType<typeof useComposerFileIntake>, 'insertCitationAtSelection'>;
-    referencePicker: Pick<ReturnType<typeof useComposerReferencePicker>, 'trackerSources'>;
-    referencePickerState: Pick<ReturnType<typeof useComposerReferencePickerState>, 'setReferencePicker'>;
 };
 
 export function useComposerReferenceActions({
     referenceDrafts, sessionScope, i18n, editorState, draftText, column, language, attachmentPreview,
-    mentionAttachments, fileIntake, referencePicker, referencePickerState,
+    mentionAttachments, fileIntake,
 }: Dependencies) {
     const {
         setAttachDialogItem, setAttachDialogGuestId, handleGuestAttach, updateLinkedReferences,
@@ -69,8 +62,6 @@ export function useComposerReferenceActions({
     const { handleShowAttachmentPreview } = attachmentPreview;
     const { sanitizeAttachmentsForSend } = mentionAttachments;
     const { insertCitationAtSelection } = fileIntake;
-    const { trackerSources } = referencePicker;
-    const { setReferencePicker } = referencePickerState;
 
     const guestAttachItems = useGuestAttachItems();
 
@@ -208,20 +199,8 @@ export function useComposerReferenceActions({
         }
     }, [composerReferenceHandoffTarget, pendingComposerReferenceCount, updateLinkedReferences]);
 
-    const trackerPickers = React.useMemo<readonly ComposerTrackerPicker[]>(() => (
-        trackerSources.map((descriptor) => {
-            const presentation = trackerPresentation(descriptor.id);
-            return {
-                provider: descriptor.id,
-                icon: presentation.icon,
-                label: t('chat.chatInput.actions.linkTrackerItem', { provider: descriptor.name }),
-                open: () => setReferencePicker({ source: trackerReferenceSource(descriptor.id) }),
-            };
-        })
-    ), [t, trackerSources, setReferencePicker]);
-
     return {
-        openAttachmentByName, trackerPickers, guestAttachItems, openGuestAttach,
+        openAttachmentByName, guestAttachItems, openGuestAttach,
         openSharedPage,
     };
 }

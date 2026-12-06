@@ -45,7 +45,7 @@ describe('Git credential resolver', () => {
     expect(gitLfsCredentialEndpointAliases(endpoint, 'https://alice@github.com/owner/repo/')).toEqual([withGit, withoutGit]);
     expect(gitLfsCredentialEndpointAliases(endpoint, 'https://github.com/owner/repo.git')).toEqual([withGit]);
     expect(gitLfsCredentialEndpointAliases(endpoint, 'https://github.com/owner/other')).toEqual([withGit]);
-    expect(gitLfsCredentialEndpointAliases(endpoint, 'https://gitlab.com/owner/repo')).toEqual([withGit]);
+    expect(gitLfsCredentialEndpointAliases(endpoint, 'https://codeberg.org/owner/repo')).toEqual([withGit]);
     expect(gitLfsCredentialEndpointAliases(endpoint, 'git@github.com:owner/repo')).toEqual([withGit]);
     expect(gitLfsCredentialEndpointAliases({ protocol: 'https', host: 'lfs.example.com', port: 443, path: 'storage' })).toEqual([]);
     expect(gitLfsCredentialEndpointAliases({ protocol: 'https', host: 'lfs.example.com', port: 443, path: '/info/lfs' })).toEqual([]);
@@ -78,43 +78,49 @@ describe('Git credential resolver', () => {
 
   it('round trips strict opaque references without treating the provider actor as the transport username', async () => {
     const reference = createHttpsCredentialReference({
-      provider: 'gitlab',
-      instance: 'https://gitlab.example.com',
+      provider: 'github',
+      instance: 'ghe.example.com',
       credentialId: 'account:transport/opaque',
       credentialRevision: 1,
-      providerUserId: 'https://gitlab.example.com#7',
+      providerUserId: 'ghe.example.com#7',
     });
     expect(parseGitCredentialReference(reference)).toEqual({
       version: 2,
       transport: 'https',
-      provider: 'gitlab',
-      instance: 'https://gitlab.example.com',
+      provider: 'github',
+      instance: 'ghe.example.com',
       credentialId: 'account:transport/opaque',
       credentialRevision: 1,
-      providerUserId: 'https://gitlab.example.com#7',
+      providerUserId: 'ghe.example.com#7',
     });
 
     const readTransportCredential = vi.fn(async () => ({
       credentialId: 'account:transport/opaque',
-      credentialRevision: 1, providerUserId: 'https://gitlab.example.com#7', status: 'valid',
+      credentialRevision: 1, providerUserId: 'ghe.example.com#7', status: 'valid',
       secret: 'secret-token', user: { username: 'provider-actor' },
     }));
-    const resolver = createGitCredentialResolver({ readTransportCredential, describeProvider });
+    const resolver = createGitCredentialResolver({
+      readTransportCredential,
+      describeProvider: () => ({
+        ...describeProvider('github'),
+        transport: { httpsUsername: { kind: 'fixed', value: 'x-access-token' }, managedHttpsInstances: 'any', appendDotGitToHttpsClone: false },
+      }),
+    });
     const snapshot = await resolver.resolve({
       mode: 'managed',
       credentialId: reference,
-      endpoint: { protocol: 'https', host: 'GITLAB.EXAMPLE.COM:443', path: '/group/repository.git' },
+      endpoint: { protocol: 'https', host: 'GHE.EXAMPLE.COM:443', path: '/group/repository.git' },
     });
 
     expect(readTransportCredential).toHaveBeenCalledWith({
-      provider: 'gitlab', instance: 'https://gitlab.example.com', credentialId: 'account:transport/opaque', credentialRevision: 1,
+      provider: 'github', instance: 'ghe.example.com', credentialId: 'account:transport/opaque', credentialRevision: 1,
     });
     expect(snapshot).toMatchObject({
       transport: 'https',
-      username: 'oauth2',
+      username: 'x-access-token',
       password: 'secret-token',
-      actor: { login: 'provider-actor', accountId: 'https://gitlab.example.com#7' },
-      allowedEndpoint: { protocol: 'https', host: 'gitlab.example.com', port: 443, path: 'group/repository.git' },
+      actor: { login: 'provider-actor', accountId: 'ghe.example.com#7' },
+      allowedEndpoint: { protocol: 'https', host: 'ghe.example.com', port: 443, path: 'group/repository.git' },
     });
     expect(snapshot.username).not.toBe(snapshot.actor.login);
   });
@@ -218,13 +224,30 @@ describe('Git credential resolver', () => {
   });
 
   it('reaches a loopback HTTP instance of a provider that allows one, and no plain HTTP host besides', async () => {
+    // A provider may permit plain HTTP on loopback only; the fixture is an extension
+    // descriptor since no built-in provider allows loopback HTTP.
+    const loopbackDescriptor = {
+      ...describeProvider('github'),
+      id: 'ext-forge',
+      instance: {
+        form: 'origin',
+        defaultInstances: [],
+        normalize: (instance) => instance,
+        origin: (instance) => new URL(instance),
+      },
+      transport: { httpsUsername: { kind: 'login' }, managedHttpsInstances: 'any', appendDotGitToHttpsClone: false },
+      presentation: {
+        ...describeProvider('github').presentation,
+        instances: { ...describeProvider('github').presentation.instances, allowLoopbackHttp: true },
+      },
+    };
     const credentialFor = (instance) => createHttpsCredentialReference({
-      provider: 'gitea', instance, credentialId: 'credential-one', credentialRevision: 1, providerUserId: `${instance}#7`,
+      provider: 'ext-forge', instance, credentialId: 'credential-one', credentialRevision: 1, providerUserId: `${instance}#7`,
     });
     const readTransportCredential = vi.fn(async ({ instance }) => ({
       credentialId: 'credential-one', credentialRevision: 1, providerUserId: `${instance}#7`, status: 'valid', secret: 'secret', user: { login: 'alice' },
     }));
-    const resolver = createGitCredentialResolver({ readTransportCredential, describeProvider });
+    const resolver = createGitCredentialResolver({ readTransportCredential, describeProvider: () => loopbackDescriptor });
     const local = 'http://localhost:3000';
     await expect(resolver.resolve({
       mode: 'managed', credentialId: credentialFor(local), endpoint: { protocol: 'http', host: 'localhost', port: 3000, path: 'team/repo.git' },
@@ -234,7 +257,7 @@ describe('Git credential resolver', () => {
       mode: 'managed', credentialId: credentialFor(local), endpoint: { protocol: 'https', host: 'localhost', port: 3000, path: 'team/repo.git' },
     })).rejects.toThrow('outside the managed credential policy');
     await expect(resolver.resolve({
-      mode: 'managed', credentialId: credentialFor('https://gitea.example.com'), endpoint: { protocol: 'http', host: 'gitea.example.com', path: 'team/repo.git' },
+      mode: 'managed', credentialId: credentialFor('https://forge.example.com'), endpoint: { protocol: 'http', host: 'forge.example.com', path: 'team/repo.git' },
     })).rejects.toThrow('outside the managed credential policy');
   });
 
@@ -253,20 +276,26 @@ describe('Git credential resolver', () => {
 
   it('takes the transport username from the descriptor, including the account login', async () => {
     const descriptor = {
-      ...describeProvider('gitlab'),
+      ...describeProvider('github'),
+      instance: {
+        form: 'origin',
+        defaultInstances: [],
+        normalize: (instance) => instance,
+        origin: (instance) => new URL(instance),
+      },
       transport: { httpsUsername: { kind: 'login' }, managedHttpsInstances: 'any', appendDotGitToHttpsClone: false },
     };
     const credentialId = createHttpsCredentialReference({
-      provider: 'gitlab', instance: 'https://gitlab.example.com', credentialId: 'one', credentialRevision: 1,
-      providerUserId: 'https://gitlab.example.com#7',
+      provider: 'github', instance: 'https://ghe.example.com', credentialId: 'one', credentialRevision: 1,
+      providerUserId: 'https://ghe.example.com#7',
     });
     const snapshot = await createGitCredentialResolver({
       describeProvider: () => descriptor,
       readTransportCredential: async () => ({
-        credentialId: 'one', credentialRevision: 1, providerUserId: 'https://gitlab.example.com#7',
+        credentialId: 'one', credentialRevision: 1, providerUserId: 'https://ghe.example.com#7',
         status: 'valid', secret: 'token', user: { id: 7, login: 'ann' },
       }),
-    }).resolve({ mode: 'managed', credentialId, endpoint: { protocol: 'https', host: 'gitlab.example.com', path: 'a/b.git' } });
+    }).resolve({ mode: 'managed', credentialId, endpoint: { protocol: 'https', host: 'ghe.example.com', path: 'a/b.git' } });
     expect(snapshot.username).toBe('ann');
   });
 

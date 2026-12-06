@@ -1,5 +1,5 @@
 import express from 'express';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cancelWalkthroughGeneration as clientCancelWalkthroughGeneration,
   fetchWalkthrough as clientFetchWalkthrough,
@@ -7,7 +7,19 @@ import {
   generateWalkthrough as clientGenerateWalkthrough,
 } from '../../../../ui/src/lib/walkthrough/api.ts';
 import { configureRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolver } from '../../../../ui/src/lib/runtime-url.ts';
+import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
 import { registerWalkthroughRoutes } from './routes.js';
+
+// A path-style extension provider: nested namespaces, top-level projects, and
+// revisions are what the walkthrough routes read from its descriptor.
+const forge = {
+  id: 'ext-forge',
+  terminology: { changeRequest: 'mergeRequest' },
+  referencePrefix: { changeRequest: '!' },
+  repositoryPath: 'path',
+  capabilities: { changeRequestPatch: true, revisions: true },
+  authMethods: {},
+};
 
 // These run over real HTTP on purpose. The bug this file exists for was
 // invisible to unit tests: the service and the store were both correct, and the
@@ -23,6 +35,9 @@ const PR_CONTEXT = {
   bindingRevision: 4,
   primaryRemote: 'upstream',
 };
+
+beforeAll(() => sourceControlProviderDescriptors.attachExtension(forge));
+afterAll(() => sourceControlProviderDescriptors.detachExtension(forge.id));
 
 describe('walkthrough routes', () => {
   let server;
@@ -199,7 +214,7 @@ describe('walkthrough routes', () => {
     const source = { kind: 'pr', number: 42, sourceRepo: { owner: '', repo: 'demo' } };
     expect((await prDiff(source)).status).toBe(400);
     expect(lastArgs).toBeUndefined();
-    const response = await prDiff(source, { ...PR_CONTEXT, provider: 'gerrit', instance: 'https://gerrit.example.com' });
+    const response = await prDiff(source, { ...PR_CONTEXT, provider: 'ext-forge', instance: 'https://forge.example.com' });
     expect(response.status).toBe(200);
     expect(lastArgs.options.sourceRepo).toEqual({ owner: '', repo: 'demo' });
   });
@@ -264,7 +279,7 @@ describe('walkthrough routes', () => {
   it('delivers the result to a client that reconnected after a refresh', async () => {
     const controller = new AbortController();
     const seen = generateCalls;
-    generate(controller.signal).catch(() => {});
+    generate(controller.signal).catch(() => { });
     await vi.waitFor(() => expect(generationRequestCount).toBe(1));
     await untilGenerateCalled(seen);
     controller.abort();
@@ -340,7 +355,7 @@ describe('walkthrough routes', () => {
   });
 
   it.each([null, false, 17, 'failure'])('logs the original thrown value of %j', async (cause) => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'error').mockImplementation(() => { });
     try {
       getWalkthroughService.mockRejectedValueOnce(cause);
       const response = await fetch(`${base}/api/walkthrough?directory=/repo`);
@@ -385,7 +400,7 @@ describe('walkthrough routes', () => {
 
   it('cancels through its own endpoint rather than a dropped connection', async () => {
     const seen = generateCalls;
-    generate().catch(() => {});
+    generate().catch(() => { });
     await vi.waitFor(() => expect(generationRequestCount).toBe(1));
     await untilGenerateCalled(seen);
 
@@ -464,12 +479,12 @@ describe('walkthrough routes', () => {
     }
   });
 
-  it('serves a GitLab merge request through the same validated context', async () => {
-    const gitlab = { ...PR_CONTEXT, provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'occred:v1:gitlab:abc:r1' };
-    validateReadContext.mockResolvedValue({ ...gitlab, directory: '/repo' });
-    const response = await prDiff({ kind: 'pr', number: 3 }, gitlab);
+  it('serves a merge request of a merge-request-worded provider through the same validated context', async () => {
+    const forgeContext = { ...PR_CONTEXT, provider: 'ext-forge', instance: 'https://forge.example.com', accountId: 'occred:v1:ext-forge:abc:r1' };
+    validateReadContext.mockResolvedValue({ ...forgeContext, directory: '/repo' });
+    const response = await prDiff({ kind: 'pr', number: 3 }, forgeContext);
     expect(response.status).toBe(200);
-    expect(lastArgs.readContext).toMatchObject({ provider: 'gitlab', accountId: gitlab.accountId });
+    expect(lastArgs.readContext).toMatchObject({ provider: 'ext-forge', accountId: forgeContext.accountId });
   });
 
   // The read used to reach `git rev-parse` in the real service, whose plain

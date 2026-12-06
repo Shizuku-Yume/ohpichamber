@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createOAuthFlowRegistry } from './oauth-flow-registry.js';
 
 const flow = {
-  provider: 'gitlab',
-  instance: 'https://gitlab.example.com',
+  provider: 'ext-forge',
+  instance: 'https://forge.example.com',
   deviceCode: 'raw-device-code',
   clientId: 'oauth-client',
   expiresIn: 600,
@@ -37,7 +37,7 @@ describe('source-control OAuth flow registry', () => {
 
     expect(() => registry.acquire(identityFor(flowId, { provider: 'github' })))
       .toThrow(expect.objectContaining({ code: 'SOURCE_CONTROL_OAUTH_FLOW_UNAVAILABLE' }));
-    expect(() => registry.acquire(identityFor(flowId, { instance: 'https://GITLAB.example.com' })))
+    expect(() => registry.acquire(identityFor(flowId, { instance: 'https://FORGE.example.com' })))
       .toThrow(expect.objectContaining({ code: 'SOURCE_CONTROL_OAUTH_FLOW_UNAVAILABLE' }));
     expect(registry.acquire(identityFor(flowId))).toMatchObject({ deviceCode: flow.deviceCode });
   });

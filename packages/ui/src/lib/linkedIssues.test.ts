@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { JsonValue, Session } from '@ohpichamber/agent-contract';
 import type { SessionMetadataRecord } from './sessionReviewMetadata';
-import { buildLinkedDiscussion, buildLinkedGuestIssue, buildLinkedIssue, buildLinkedIssueId, buildLinkedTrackerItem, getDistinctLinkedIssues, toStoredLinkedIssue, getLinkedIssues, getLinkedSidebarChanges, getLinkedSidebarIssues, getRepositoryThreadRef, withLinkedIssue, type LinkedIssue } from './linkedIssues';
-import { acmeDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from './source-control/providers/descriptor.fixture';
+import { buildLinkedDiscussion, buildLinkedGuestIssue, buildLinkedIssue, buildLinkedIssueId, getDistinctLinkedIssues, getLinkedIssues, getLinkedSidebarChanges, getLinkedSidebarIssues, getRepositoryThreadRef, withLinkedIssue, type LinkedIssue } from './linkedIssues';
+import { acmeDescriptor, githubLikeDescriptor, mergeHostDescriptor } from './source-control/providers/descriptor.fixture';
 import { createRepositoryUrlMatcher } from './source-control/repositoryUrlMatcher';
 import { repositoryThread } from './trackedItems/fromLinks';
 import { trackedItemKey } from './trackedItems/model';
@@ -139,46 +139,6 @@ describe('buildLinkedIssue', () => {
   });
 });
 
-describe('buildLinkedTrackerItem', () => {
-  test('stores the tracker and its identifier without inventing a GitHub number', () => {
-    const built = buildLinkedTrackerItem({
-      provider: 'linear',
-      identifier: 'ENG-12',
-      title: 'Broken login',
-      url: 'https://linear.app/ohpichamber/issue/ENG-12',
-      author: { login: 'Ada', avatarUrl: 'https://avatars/1' },
-      linkedAt: 5,
-    });
-    expect(built).toEqual({
-      id: 'linear:ENG-12',
-      kind: 'tracker',
-      provider: 'linear',
-      identifier: 'ENG-12',
-      title: 'Broken login',
-      url: 'https://linear.app/ohpichamber/issue/ENG-12',
-      author: 'Ada',
-      authorAvatarUrl: 'https://avatars/1',
-      linkedAt: 5,
-    });
-  });
-});
-
-describe('toStoredLinkedIssue', () => {
-  // Clients from before trackers read only `kind: 'linear'` and rewrite the
-  // list without entries they cannot read; a Linear link stays one they keep.
-  test('stores a Linear link as `linear` with its provider, another tracker as `tracker`, and reads both back', () => {
-    const linear = buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-12', title: 'Broken login', url: 'https://linear.app/ohpichamber/issue/ENG-12', linkedAt: 5 });
-    const acme = buildLinkedTrackerItem({ provider: 'acme-tickets', identifier: 'OPS-7', title: 'Pager', url: 'https://acme.example/OPS-7', linkedAt: 6 });
-    expect(toStoredLinkedIssue(linear)).toEqual({ ...linear, kind: 'linear', provider: 'linear' });
-    expect(toStoredLinkedIssue(acme)).toEqual(acme);
-    expect(toStoredLinkedIssue(issue())).toEqual(issue());
-
-    const metadata = [linear, acme].reduce<SessionMetadataRecord>((current, entry) => withLinkedIssue(current, entry, true), {});
-    expect(storedIssues(metadata).map((entry): string => entry.kind)).toEqual(['linear', 'tracker']);
-    expect(getLinkedIssues(sessionWith([toStoredLinkedIssue(linear), toStoredLinkedIssue(acme)]))).toEqual([linear, acme]);
-  });
-});
-
 describe('getLinkedIssues', () => {
   test('returns an empty list for a session with no metadata', () => {
     expect(getLinkedIssues(undefined)).toEqual([]);
@@ -263,23 +223,11 @@ describe('getLinkedIssues', () => {
     expect(getLinkedIssues(sessionWith([stored]))).toEqual([stored]);
   });
 
-  test('keeps tracker entries next to GitHub ones', () => {
+  test('drops entries written by removed trackers and keeps the GitHub ones next to them', () => {
     const github = issue();
-    const linear = buildLinkedTrackerItem({
-      provider: 'linear',
-      identifier: 'ENG-12',
-      title: 'Broken login',
-      url: 'https://linear.app/ohpichamber/issue/ENG-12',
-      linkedAt: 2,
-    });
-    expect(getLinkedIssues(sessionWith([github, linear]))).toEqual([github, linear]);
-  });
-
-  test('reads a Linear entry stored before trackers had their own kind as a Linear tracker item', () => {
-    const stored = { id: 'linear:ENG-12', identifier: 'ENG-12', title: 'Broken login', url: 'https://linear.app/ohpichamber/issue/ENG-12', kind: 'linear', linkedAt: 2 };
-    expect(getLinkedIssues(sessionWith([stored]))).toEqual([{ ...stored, kind: 'tracker', provider: 'linear' }]);
-    // A tracker entry whose tracker id is malformed is dropped.
-    expect(getLinkedIssues(sessionWith([{ ...stored, kind: 'tracker', provider: 'Not An Id' }]))).toEqual([]);
+    const linear = { id: 'linear:ENG-12', identifier: 'ENG-12', title: 'Broken login', url: 'https://linear.app/ohpichamber/issue/ENG-12', kind: 'linear', linkedAt: 2 };
+    const tracker = { ...linear, kind: 'tracker', provider: 'linear' };
+    expect(getLinkedIssues(sessionWith([github, linear, tracker]))).toEqual([github]);
   });
 
   test('survives a non-array payload', () => {
@@ -326,7 +274,7 @@ describe('withLinkedIssue', () => {
   });
 });
 
-const matcher = createRepositoryUrlMatcher([githubLikeDescriptor(), gitlabLikeDescriptor(), acmeDescriptor()], []);
+const matcher = createRepositoryUrlMatcher([githubLikeDescriptor(), mergeHostDescriptor(), acmeDescriptor()], []);
 
 describe('getRepositoryThreadRef', () => {
   test('reads a GitHub pull request entry with its instance', () => {
@@ -336,10 +284,10 @@ describe('getRepositoryThreadRef', () => {
     });
   });
 
-  test('reads the instance, subgroup path and number of a GitLab thread', () => {
-    const mergeRequest = issue({ id: 'https://gitlab.example.com/g/sub/app/-/merge_requests/3#3', number: 3, kind: 'pull', url: 'https://gitlab.example.com/g/sub/app/-/merge_requests/3' });
+  test('reads the instance, subgroup path and number of a nested-namespace thread', () => {
+    const mergeRequest = issue({ id: 'https://merge.example.com/g/sub/app/-/merge_requests/3#3', number: 3, kind: 'pull', url: 'https://merge.example.com/g/sub/app/-/merge_requests/3' });
     expect(getRepositoryThreadRef(mergeRequest, matcher)).toMatchObject({
-      provider: 'gitlab', instance: 'https://gitlab.example.com', owner: 'g/sub', repo: 'app', number: 3, thread: 'pull',
+      provider: 'mergehost', instance: 'https://merge.example.com', owner: 'g/sub', repo: 'app', number: 3, thread: 'pull',
     });
   });
 
@@ -348,8 +296,7 @@ describe('getRepositoryThreadRef', () => {
     expect(getRepositoryThreadRef(link, matcher)).toMatchObject({ provider: 'acme', instance: 'https://forge.example.com', number: 4, thread: 'pull' });
   });
 
-  test('looks nothing up for Linear, an unreadable address, or an entry whose number disagrees', () => {
-    expect(getRepositoryThreadRef(buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-1', title: 'x', url: 'https://linear.app/x', linkedAt: 1 }), matcher)).toBeNull();
+  test('looks nothing up for an unreadable address or an entry whose number disagrees', () => {
     expect(getRepositoryThreadRef(issue({ id: 'x', number: 1, url: 'https://example.com/not/a/thread' }), matcher)).toBeNull();
     expect(getRepositoryThreadRef(issue({ number: 13 }), matcher)).toBeNull();
   });
@@ -360,9 +307,8 @@ describe('getLinkedSidebarChanges', () => {
     const session = sessionWith([
       issue({ id: 'acme/app#7', number: 7, kind: 'pull', title: 'Fix', url: 'https://github.com/acme/app/pull/7' }),
       { id: 'guest:gitea:5', providerId: 'gitea', identifier: '5', title: 'Guest PR', url: 'https://gitea/x', kind: 'guest', thread: 'pull', linkedAt: 1 },
-      { id: 'link:https://gitlab.com/a/b/-/merge_requests/42', kind: 'external', thread: 'change', identifier: '!42', title: 'MR', url: 'https://gitlab.com/a/b/-/merge_requests/42', linkedAt: 1 },
+      { id: 'link:https://merge.example.com/a/b/-/merge_requests/42', kind: 'external', thread: 'change', identifier: '!42', title: 'MR', url: 'https://merge.example.com/a/b/-/merge_requests/42', linkedAt: 1 },
       { id: 'link:https://jira.example/OPS-7', kind: 'external', thread: 'issue', identifier: 'OPS-7', title: 'Outage', url: 'https://jira.example/OPS-7', linkedAt: 1 },
-      { id: 'linear:ENG-1', identifier: 'ENG-1', title: 'Linear', url: 'https://linear.app/x', kind: 'linear', linkedAt: 1 },
     ]);
     expect(getLinkedSidebarChanges(session, matcher)).toEqual([
       {
@@ -371,26 +317,26 @@ describe('getLinkedSidebarChanges', () => {
       },
       { key: 'guest:gitea:5', identifier: '5', url: 'https://gitea/x', title: 'Guest PR' },
       {
-        key: 'gitlab|https://gitlab.com|a/b|pull#42', identifier: '!42', url: 'https://gitlab.com/a/b/-/merge_requests/42', title: 'MR',
-        repository: { key: 'gitlab|https://gitlab.com|a/b|pull#42', provider: 'gitlab', instance: 'https://gitlab.com', owner: 'a', repo: 'b', number: 42, thread: 'pull' },
+        key: 'mergehost|https://merge.example.com|a/b|pull#42', identifier: '!42', url: 'https://merge.example.com/a/b/-/merge_requests/42', title: 'MR',
+        repository: { key: 'mergehost|https://merge.example.com|a/b|pull#42', provider: 'mergehost', instance: 'https://merge.example.com', owner: 'a', repo: 'b', number: 42, thread: 'pull' },
       },
     ]);
   });
 
   test('reads the same record again once a provider is known or the record changes', () => {
-    const mergeRequest = { id: 'link:https://gitlab.com/a/b/-/merge_requests/42', kind: 'external', thread: 'change', identifier: '!42', title: 'MR', url: 'https://gitlab.com/a/b/-/merge_requests/42', linkedAt: 1 };
+    const mergeRequest = { id: 'link:https://merge.example.com/a/b/-/merge_requests/42', kind: 'external', thread: 'change', identifier: '!42', title: 'MR', url: 'https://merge.example.com/a/b/-/merge_requests/42', linkedAt: 1 };
     const session = sessionWith([mergeRequest]);
     const githubOnly = createRepositoryUrlMatcher([githubLikeDescriptor()], []);
     expect(getLinkedSidebarChanges(session, githubOnly).map((change) => change.repository?.provider ?? null)).toEqual([null]);
-    expect(getLinkedSidebarChanges(session, matcher).map((change) => change.repository?.provider ?? null)).toEqual(['gitlab']);
+    expect(getLinkedSidebarChanges(session, matcher).map((change) => change.repository?.provider ?? null)).toEqual(['mergehost']);
 
     const relinked = sessionWith([{ ...mergeRequest, title: 'MR, renamed' }]);
     expect(getLinkedSidebarChanges(relinked, matcher).map((change) => change.title)).toEqual(['MR, renamed']);
 
-    const gitlabIssue = sessionWith([issue({ id: 'a/b#3', number: 3, url: 'https://gitlab.com/a/b/-/issues/3' })]);
-    expect(getLinkedSidebarIssues(gitlabIssue, githubOnly).map((entry) => entry.source)).toEqual(['external']);
-    expect(getLinkedSidebarIssues(gitlabIssue, matcher).map((entry) => entry.source)).toEqual(['repository']);
-    expect(getLinkedSidebarIssues(gitlabIssue, githubOnly).map((entry) => entry.source)).toEqual(['external']);
+    const mergeHostIssue = sessionWith([issue({ id: 'a/b#3', number: 3, url: 'https://merge.example.com/a/b/-/issues/3' })]);
+    expect(getLinkedSidebarIssues(mergeHostIssue, githubOnly).map((entry) => entry.source)).toEqual(['external']);
+    expect(getLinkedSidebarIssues(mergeHostIssue, matcher).map((entry) => entry.source)).toEqual(['repository']);
+    expect(getLinkedSidebarIssues(mergeHostIssue, githubOnly).map((entry) => entry.source)).toEqual(['external']);
   });
 });
 
@@ -413,11 +359,10 @@ describe('buildLinkedDiscussion', () => {
 });
 
 describe('getLinkedSidebarIssues', () => {
-  test('lists repository issues with their thread and trackers by identifier, never pull requests', () => {
+  test('lists repository issues with their thread and guests by identifier, never pull requests', () => {
     const session = sessionWith([
       issue(),
       issue({ id: 'acme/app#7', number: 7, kind: 'pull', url: 'https://github.com/acme/app/pull/7' }),
-      { id: 'linear:ENG-1', identifier: 'ENG-1', title: 'Linear task', url: 'https://linear.app/x', kind: 'linear', linkedAt: 1 },
       { id: 'guest:jira:OPS-2', providerId: 'jira', identifier: 'OPS-2', title: 'Ops', url: 'https://jira/x', kind: 'guest', thread: 'issue', linkedAt: 1 },
       { id: 'guest:gitea:5', providerId: 'gitea', identifier: '5', title: 'Guest PR', url: 'https://gitea/x', kind: 'guest', thread: 'pull', linkedAt: 1 },
     ]);
@@ -426,7 +371,6 @@ describe('getLinkedSidebarIssues', () => {
         source: 'repository', key: 'github|github.com|owner/repo|issue#12', identifier: '#12', url: 'https://github.com/owner/repo/issues/12', title: 'Rail badge count',
         ref: { key: 'github|github.com|owner/repo|issue#12', provider: 'github', instance: 'github.com', owner: 'owner', repo: 'repo', number: 12, thread: 'issue' },
       },
-      { source: 'tracker', provider: 'linear', key: 'linear:ENG-1', identifier: 'ENG-1', url: 'https://linear.app/x', title: 'Linear task' },
       { source: 'guest', key: 'guest:jira:OPS-2', identifier: 'OPS-2', url: 'https://jira/x', title: 'Ops' },
     ]);
   });
@@ -446,15 +390,15 @@ describe('getLinkedSidebarIssues', () => {
     ]);
   });
 
-  test('gives a GitLab issue its thread once, however it was linked', () => {
-    const url = 'https://gitlab.com/team/app/-/issues/8';
+  test('gives a nested-namespace issue its thread once, however it was linked', () => {
+    const url = 'https://merge.example.com/team/app/-/issues/8';
     const session = sessionWith([
-      issue({ id: 'gitlab.com:team/app#8', number: 8, kind: 'issue', url }),
+      issue({ id: 'merge.example.com:team/app#8', number: 8, kind: 'issue', url }),
       { id: `link:${url}`, kind: 'external', thread: 'issue', identifier: '#8', title: 'Same issue', url, linkedAt: 2 },
-      issue({ id: 'mr', number: 3, kind: 'pull', url: 'https://gitlab.com/team/app/-/merge_requests/3' }),
+      issue({ id: 'mr', number: 3, kind: 'pull', url: 'https://merge.example.com/team/app/-/merge_requests/3' }),
     ]);
     expect(getLinkedSidebarIssues(session, matcher)).toMatchObject([
-      { source: 'repository', identifier: '#8', ref: { provider: 'gitlab', number: 8, thread: 'issue' } },
+      { source: 'repository', identifier: '#8', ref: { provider: 'mergehost', number: 8, thread: 'issue' } },
     ]);
   });
 });

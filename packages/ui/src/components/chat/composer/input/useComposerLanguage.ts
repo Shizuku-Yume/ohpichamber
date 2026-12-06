@@ -13,7 +13,6 @@ import { toast } from '@/components/ui';
 import { useReadReferenceLink, useReferenceScope } from '@/components/references/useAttachReferences';
 import { trackerItemLabel } from '@/components/sourceBoard/openTrackerItem';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { useTrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
 import { type ComposerReference } from '../../composer/composerReferences';
 import { findReferenceLinks, findWebLinks, referenceLinkChip, referenceLinksInText, referenceTextLinks, withoutReferenceSourceLinks } from '../../composer/referenceLinks';
 import { loadSessionLinkReference, sessionReferenceKey, sessionReferencesInText, type SessionReference } from '../../composer/sessionReferences';
@@ -220,8 +219,6 @@ export function useComposerLanguage({
 
     const repositoryUrls = useRepositoryUrlMatcher();
 
-    const trackerUrls = useTrackerUrlMatcher();
-
     const readReferenceLink = useReadReferenceLink(referenceScope.folders);
 
     const [referenceLinks, setReferenceLinks] = React.useState<ReadonlyMap<string, ComposerReference>>(() => new Map());
@@ -244,7 +241,7 @@ export function useComposerLanguage({
     }, []);
 
     const readPastedReferenceLinks = useStableHandler(async (text: string) => {
-        const pending = findReferenceLinks(text, repositoryUrls, trackerUrls);
+        const pending = findReferenceLinks(text, repositoryUrls);
         if (pending.length === 0) return;
         const draft = chatDraftIdentity;
         const draftKey = chatDraftIdentityKeyRef.current;
@@ -266,7 +263,7 @@ export function useComposerLanguage({
         const failed = results.flatMap((result, index) => (result.status === 'rejected' ? [{ index, reason: result.reason }] : []));
         if (failed.length > 0) {
             toast.error(t('references.picker.error.attachFailed', {
-                items: failed.map(({ index }) => trackerItemLabel(pending[index].link, repositoryUrls, trackerUrls) ?? pending[index].link).join(', '),
+                items: failed.map(({ index }) => trackerItemLabel(pending[index].link, repositoryUrls) ?? pending[index].link).join(', '),
                 error: failed[0].reason instanceof Error ? failed[0].reason.message : String(failed[0].reason),
             }));
         }

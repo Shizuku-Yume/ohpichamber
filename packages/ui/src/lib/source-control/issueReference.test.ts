@@ -15,16 +15,9 @@ describe('parseIssueReference', () => {
     });
   });
 
-  test('parses GitLab issue URLs with nested groups', () => {
-    expect(parseIssueReference('https://gitlab.example.com/platform/tools/ohpichamber/-/issues/42')).toEqual({
-      number: 42,
-      identity: { provider: 'gitlab', instance: 'https://gitlab.example.com' },
-      project: { owner: 'platform/tools', name: 'ohpichamber' },
-    });
-  });
-
   test('rejects unrelated and invalid references', () => {
     expect(parseIssueReference('https://github.com/ohpichamber/ohpichamber/pull/42')).toBeNull();
+    expect(parseIssueReference('https://merge.example.com/platform/tools/ohpichamber/-/issues/42')).toBeNull();
     expect(parseIssueReference('#0')).toBeNull();
     expect(parseIssueReference('issue 42')).toBeNull();
   });

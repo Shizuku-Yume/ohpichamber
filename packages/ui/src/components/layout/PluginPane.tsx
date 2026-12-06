@@ -1,5 +1,5 @@
 import { guestNavigationEffects } from '@/lib/guests/navigation';
-import { formatModelRef } from '@ohpichamber/agent-contract';
+import { formatModelRef, type JsonValue } from '@ohpichamber/agent-contract';
 import { openGuestSurface } from '@/lib/guests/open-surface';
 import React from 'react';
 import {
@@ -21,7 +21,6 @@ import {
  type HostMessage,
  type HostReadyContext,
  type ResolveResultPayload,
- type JsonValue,
  trackerProviderIdOf,
 } from 'ohpichamber-sdk';
 import { guestMessageSchema } from 'ohpichamber-sdk/schemas';
@@ -53,7 +52,7 @@ import { guestGenerate } from '@/lib/guests/generate';
 import { guestGenerateResults, lateGenerateResult, type GenerateOwner } from '@/lib/guests/generate-results';
 import { selectProvidersForDirectory, useConfigStore } from '@/stores/useConfigStore';
 import { frameSessionFields, sameFrameSessionFields, selectFrameContextReading, sameFrameContextReading, frameContextLimit, frameContext } from '@/lib/guests/session-usage';
-import { openGuestCommit, readCurrentBranch } from '@/lib/guests/open-commit';
+import { openCommit, readCurrentBranch } from '@/lib/openCommit';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { isMobileSurfaceRuntime } from '@/lib/runtimeSurface';
 import { registerGuestResolver, type GuestResolveOutcome } from '@/lib/guests/resolve';
@@ -926,7 +925,7 @@ export const PluginPane: React.FC<PluginPaneProps> = ({
     },
     openCommit: (sha) => {
      const git = getRegisteredRuntimeAPIs()?.git ?? null;
-     return openGuestCommit({
+     return openCommit({
       sha,
       directory: directoryRef.current || null,
       git,

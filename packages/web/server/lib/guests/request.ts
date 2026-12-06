@@ -8,7 +8,7 @@ import {
 import { dropGuestTokens } from './auth-store.js';
 import { resolveHostAccessToken } from './host-session.js';
 import { GuestOAuthError, guestAuthorizationHeader, refreshGuestAccessToken, takeUsableGuestAuth } from './oauth.js';
-import { readBoundedResponseText } from './response-body.js';
+import { readBoundedResponseText } from '../shared/bounded-response.js';
 import type { GuestRecord, JsonObject } from './contracts.js';
 import type { TrackerRegistry } from '../trackers/tracker-contract.js';
 import { isString } from '../shared/guards.js';

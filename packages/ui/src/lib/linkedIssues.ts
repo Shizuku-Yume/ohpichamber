@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import type { Session } from '@ohpichamber/agent-contract';
-import { isJsonValue, type JsonValue } from 'ohpichamber-sdk';
+import { JsonValueSchema, type JsonValue, type Session } from '@ohpichamber/agent-contract';
 import { getSessionMetadata, type SessionMetadataRecord } from './sessionReviewMetadata';
 import type { RepositoryUrlMatcher } from './source-control/repositoryUrlMatcher';
 import { formatChangeRequestReference } from './source-control/providers/terminology';
@@ -106,7 +105,7 @@ const isLinkedGuestIssue = (value: unknown): value is LinkedGuestIssue => (
   && (value.author === undefined || typeof value.author === 'string')
   && (value.head === undefined || typeof value.head === 'string')
   && (value.base === undefined || typeof value.base === 'string')
-  && (value.data === undefined || isJsonValue(value.data as JsonValue))
+  && (value.data === undefined || JsonValueSchema.safeParse(value.data).success)
   && typeof value.linkedAt === 'number'
   && Number.isFinite(value.linkedAt)
 );

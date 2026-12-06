@@ -1,13 +1,13 @@
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { isMiniChatWindow } from '@/lib/miniChatWindow';
 
-import { openGuestCommit, readCurrentBranch } from './open-commit';
+import { openCommit, readCurrentBranch } from '@/lib/openCommit';
 import { openGuestWalkthrough, readWalkthroughRepository } from './open-walkthrough';
 
 export const guestNavigationEffects = (frameDirectory: () => string | null) => ({
   openCommit: (sha: string) => {
     const git = getRegisteredRuntimeAPIs()?.git ?? null;
-    return openGuestCommit({
+    return openCommit({
       sha,
       directory: frameDirectory(),
       git,

@@ -1,7 +1,7 @@
 import React from 'react';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeApiBaseUrl } from '@/lib/runtime-switch';
-import { toDataUrl } from '@/lib/guests/relay-document';
+import { toDataUrl } from '@/lib/dataUrl';
 
 const CACHE_LIMIT = 200;
 

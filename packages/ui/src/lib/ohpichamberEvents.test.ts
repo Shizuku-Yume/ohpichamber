@@ -1,4 +1,4 @@
-import type { JsonValue } from 'ohpichamber-sdk';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import type { QueueState } from '@ohpichamber/agent-contract';
 import { adoptRelayTunnel, deactivateRelayTunnel } from './relay/runtime-tunnel';

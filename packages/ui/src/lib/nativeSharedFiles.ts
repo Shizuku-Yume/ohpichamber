@@ -1,4 +1,4 @@
-import type { JsonValue } from 'ohpichamber-sdk';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { toast } from 'sonner';
 import { z } from 'zod';

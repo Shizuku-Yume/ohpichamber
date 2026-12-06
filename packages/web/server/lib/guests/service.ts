@@ -16,7 +16,7 @@ import { isGuestPackageUnloaded } from './catalog.js';
 import { hostCallbackUrl } from './host-callback.js';
 import { readExtensionStore, updateExtensionStore } from './persist.js';
 import { SERVICE_TOKEN_ENV } from './service-registry.js';
-import { readBoundedResponseText } from './response-body.js';
+import { readBoundedResponseText } from '../shared/bounded-response.js';
 import { resolveServiceSocketEnv } from './sockets.js';
 import { guestDataDir } from './storage.js';
 import type { ChildProcess } from 'node:child_process';

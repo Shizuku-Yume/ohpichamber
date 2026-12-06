@@ -1,4 +1,4 @@
-import type { SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from 'ohpichamber-sdk';
+import type { SourceControlJson, SourceControlJsonObject, SourceControlMutationTarget } from '../source-control/wire-types.js';
 import type { MutationCompletion } from '../source-control/mutation-storage.js';
 import type { Octokit, RestEndpointMethodTypes } from './contracts.js';
 import type { GitHubMutationInput } from './mutations.js';

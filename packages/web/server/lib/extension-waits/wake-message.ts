@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { waitArgsSchema } from 'ohpichamber-sdk/schemas';
+import type { waitArgsSchema } from './wait-args.js';
 
 import { escapeAttribute } from '../dispatch-results/runtime.js';
 

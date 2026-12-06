@@ -8,7 +8,6 @@ const titles = {
 
 const messages = (locale) => updateIdleI18n[normalizeMenuLocale(locale)];
 
-
 export const countdownText = (locale, seconds) => {
   const key = seconds === 1 ? 'updateDialog.idle.countingOne' : 'updateDialog.idle.counting';
   return messages(locale)[key].replace('{seconds}', () => String(seconds));

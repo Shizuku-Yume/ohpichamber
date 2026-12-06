@@ -30,7 +30,8 @@ describe('i18n store', () => {
     try {
       useI18nStore.getState().setLocale('zh-CN');
       await waitForLocaleLoadToSettle('zh-CN');
-      expect(useI18nStore.getState().dictionary['chat.fileAttachment.actions.attach']).not.toBe(defaultDictionary['chat.fileAttachment.actions.attach']);
+      expect(useI18nStore.getState().dictionary['chat.fileAttachment.actions.attach']).toBe('附加文件');
+      expect(useI18nStore.getState().dictionary['chat.fileAttachment.toast.attachFailed']).toBe('无法附加文件。请重试。');
     } finally {
       resetStore();
     }

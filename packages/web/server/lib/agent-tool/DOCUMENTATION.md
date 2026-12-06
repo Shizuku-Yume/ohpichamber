@@ -6,7 +6,7 @@ This directory holds `callback-address.ts`, the same-machine rule shared with th
 
 The Agent Service worker (`packages/agent-service/src/worker/host-tool.ts`) registers these tools via `createHostToolController`:
 
-- `ohpichamber` (`agentControlToolEnabled !== false`) — projects, models, sessions, pull request watches (`pr.watch`/`pr.unwatch`), timer/script/extension waits (`wait.*`), scheduled tasks, `file.open`, and the terminal panel (`terminal.list`/`terminal.read`, additionally gated by the profile-scoped `agentTerminalToolEnabled` preference inside the action itself).
+- `ohpichamber` (`agentControlToolEnabled !== false`) — projects, models, sessions, pull request watches (`pr.watch`/`pr.unwatch`), timer/script waits (`wait.*`), scheduled tasks, `file.open`, and the terminal panel (`terminal.list`/`terminal.read`, additionally gated by the profile-scoped `agentTerminalToolEnabled` preference inside the action itself).
 - `web` (`agentWebToolEnabled !== false`) — in-app browser panel navigation, snapshots, interaction, capture, and resize.
 - `ohpichamber_knowledge` (`agentKnowledgeToolEnabled !== false`) — project Notes, Todos, and Plans (`knowledge.list`, `knowledge.save`, `knowledge.delete`, `knowledge.show`).
 - `notify` (`agentNotifyToolEnabled === true`, default off) — `notify.send` via `../notifications/emit-route.ts`.

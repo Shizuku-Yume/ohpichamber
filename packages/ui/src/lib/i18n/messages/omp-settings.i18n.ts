@@ -4,8 +4,8 @@
  * The page is curated, so this file carries one vocabulary for the settings it
  * does draw (retry, compaction, LSP, subagents, modes, skills, integrations),
  * the shared model-role editor, and the "open config.yml" footer row. A key
- * that appears here appears in all fifteen locales; the all-locale
- * test enforces that, so no row falls back to its raw id or English copy.
+ * that appears here appears in both locales; the all-locale test enforces
+ * that, so no row falls back to its raw id or English copy.
  */
 export const ompSettingsI18n = {
   'en': {

@@ -6,7 +6,7 @@ everything between typing and sending.
 `ChatInput.tsx` composes the `input/` hooks and render helpers. Selection, draft
 lifetime, reference preparation, queue capture, and submission each have one
 state owner there. Agent commands, skill/resource expansion, and sends use the
-Canonical Client; file access and tracker notifications use Host services.
+Canonical Client; file access and tracker-item reads use Host services.
 Queued configuration is captured before delivery and retains its runtime-switch
 revision across async preparation. Document mentions prepare before consuming a
 draft so failed reads leave the draft intact; pasted-image path citations

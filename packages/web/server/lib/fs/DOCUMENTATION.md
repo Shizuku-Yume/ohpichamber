@@ -28,7 +28,7 @@ writes, outside-file grants, and `mustExist` conflict responses are Host-owned.
 - `content-search.ts`: ripgrep-backed text/regex search (`GET /api/fs/find-in-files`).
 - `ripgrep.ts`: resolves the `rg` binary.
 - `folder-change-watch.ts`: signal-driven fingerprint/settle scheduling for
-  extension packages and custom themes. Each root has one watcher, one 30-second
+  settings files and custom themes. Each root has one watcher, one 30-second
   safety interval, and at most one pending fast check. The initial fingerprint
   runs at creation; `stop` closes the watcher, cancels timers, and suppresses
   in-flight results.

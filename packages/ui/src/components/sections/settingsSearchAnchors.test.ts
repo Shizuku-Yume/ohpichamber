@@ -487,7 +487,6 @@ function isDynamicAnchor(id: string): boolean {
   return (
     id.startsWith('shortcuts.action.') ||
     id.startsWith('integrations.source-control.') ||
-    /^integrations\.[^.]+\.(mapping|session-comments|add-workspace)$/.test(id) ||
     id.startsWith('layout.mobile-workspace-tabs.')
   );
 }

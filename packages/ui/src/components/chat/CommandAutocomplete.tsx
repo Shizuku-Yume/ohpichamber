@@ -15,7 +15,7 @@ import { AutocompleteRowDetail } from './composer/ui/AutocompleteRowParts';
 import { useAutocompleteSelectionScroll } from './composer/ui/useAutocompleteSelectionScroll';
 
 // Skills are not here: they have their own `$` picker.
-type CommandSource = 'ohpichamber' | 'native' | 'extension';
+type CommandSource = 'ohpichamber' | 'native';
 
 export interface CommandInfo {
   id: string;
@@ -27,8 +27,6 @@ export interface CommandInfo {
   isBuiltIn?: boolean;
   isOhPiChamber?: boolean;
   scope?: string;
-  /** Name of the extension that contributed the command; shown as its badge. */
-  extensionName?: string;
 }
 
 // Descriptions resolve through the dictionary so a locale switch re-renders
@@ -353,7 +351,6 @@ export const CommandAutocomplete = React.forwardRef<CommandAutocompleteHandle, C
                 <span className="max-w-[60%] shrink-0 truncate font-medium">/{command.name}</span>
                 <AutocompleteRowDetail
                   scope={command.isOhPiChamber ? 'ohpichamber' : command.isBuiltIn ? 'omp' : (command.scope === 'project' || command.scope === 'workspace') ? 'project' : command.scope ? 'user' : null}
-                  extension={command.extensionName}
                   description={command.description}
                 />
               </div>

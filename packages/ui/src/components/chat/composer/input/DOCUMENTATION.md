@@ -39,7 +39,7 @@ without extra runtime dependencies or subscriptions.
 - Shell-mode entry (`!`) consumes its trigger in the same transaction across
   keyboard and paste paths so subsequent caret writes do not read stale text.
 - Empty-composer ArrowUp recalls the last non-scheduled queued message via the
-  Host atomic take. Local and extension action commands run before attached
+  Host atomic take. Local slash commands run before attached
   context is consumed; session action and builtin control commands keep draft
   text, mentions, and persisted drafts intact until accepted, clearing them only
   if the user has not switched drafts or typed mid-flight.

@@ -7,30 +7,25 @@ import {
   generateWalkthrough as clientGenerateWalkthrough,
 } from '../../../../ui/src/lib/walkthrough/api.ts';
 import { configureRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolver } from '../../../../ui/src/lib/runtime-url.ts';
+import { createProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { githubDescriptor } from '../github/descriptor.js';
+import { registerWalkthroughRoutes } from './routes.js';
+
 // A path-style fixture provider: nested namespaces, top-level projects, and
 // revisions are what the walkthrough routes read from its descriptor. The
-// production registry is GitHub-only now, so this module graph swaps in one
-// that carries the fixture beside github, built through the same validation
-// production descriptors pass.
-vi.mock('../source-control/provider-descriptors.js', async (importOriginal) => {
-  const { createProviderDescriptors } = await importOriginal();
-  const { githubDescriptor } = await import('../github/descriptor.js');
-  const forge = {
-    ...githubDescriptor,
-    id: 'forge',
-    label: 'Forge',
-    terminology: { ...githubDescriptor.terminology, changeRequest: 'mergeRequest' },
-    referencePrefix: { ...githubDescriptor.referencePrefix, changeRequest: '!' },
-    repositoryPath: 'path',
-    capabilities: { ...githubDescriptor.capabilities, changeRequestPatch: true, revisions: true },
-  };
-  return {
-    createProviderDescriptors,
-    sourceControlProviderDescriptors: createProviderDescriptors([githubDescriptor, forge]),
-  };
-});
-
-const { registerWalkthroughRoutes } = await import('./routes.js');
+// production registry is GitHub-only now, so the tests register the routes
+// with one that carries the fixture beside github, built through the same
+// validation production descriptors pass.
+const forge = {
+  ...githubDescriptor,
+  id: 'forge',
+  label: 'Forge',
+  terminology: { ...githubDescriptor.terminology, changeRequest: 'mergeRequest' },
+  referencePrefix: { ...githubDescriptor.referencePrefix, changeRequest: '!' },
+  repositoryPath: 'path',
+  capabilities: { ...githubDescriptor.capabilities, changeRequestPatch: true, revisions: true },
+};
+const descriptors = createProviderDescriptors([githubDescriptor, forge]);
 
 // These run over real HTTP on purpose. The bug this file exists for was
 // invisible to unit tests: the service and the store were both correct, and the
@@ -140,7 +135,7 @@ describe('walkthrough routes', () => {
     getWalkthroughService = vi.fn(async () => service);
     validateReadContext = vi.fn(async (context) => ({ ...context, instance: 'github.com' }));
     resolveWorkspaceDirectory = vi.fn(async () => ({ workspaceId: 'workspace-1' }));
-    registerWalkthroughRoutes(app, { getWalkthroughService, validateReadContext, resolveWorkspaceDirectory, resolveRepositoryWorkspace: resolveWorkspaceDirectory });
+    registerWalkthroughRoutes(app, { getWalkthroughService, validateReadContext, resolveWorkspaceDirectory, resolveRepositoryWorkspace: resolveWorkspaceDirectory, descriptors });
     server = app.listen(0);
     await new Promise((resolve) => server.once('listening', resolve));
     base = `http://127.0.0.1:${server.address().port}`;

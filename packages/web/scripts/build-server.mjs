@@ -28,11 +28,7 @@ export async function buildServer(outputDirectory = path.join(webRoot, 'build'))
       if (isTestFile(entry.name) || entry.name === 'test-support') continue;
       const child = path.join(relative, entry.name);
       if (entry.isDirectory()) {
-        if (child === path.join('server', 'built-in-extensions')) {
-          await fs.cp(path.join(webRoot, child), path.join(outputDirectory, child), { recursive: true });
-        } else {
-          await copyAssets(child);
-        }
+        await copyAssets(child);
       } else {
         if (/\.(?:js|mjs|cjs)$/.test(entry.name)) runtimeModules.add(child);
         if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) runtimeModules.add(child.replace(/\.ts$/, '.js'));

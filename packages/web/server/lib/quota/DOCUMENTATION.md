@@ -63,7 +63,7 @@ Live quota fetches resolve provider credentials dynamically from the workspace c
 
 ## Change events
 
-Extension usage providers come from the extension catalog; committed lifecycle writes to an extension declaring `contributes.quota` emit `ohpichamber:quota-providers-changed` (`{ providerId: 'ext-<guestId>' }`) validated against `quotaProvidersChangedPropertiesSchema` in `extension-registry.ts`. Built-in logical provider ids (`{ providerId: 'claude' }`, etc.) emit the same event when a committed canonical provider write (`quotaMutation` in `packages/web/server/lib/host/canonical-routes.ts`) changes account selection, OAuth authentication, provider configuration, deletion, or credentials. Failed writes and incomplete OAuth flows emit nothing. `packages/ui/src/lib/quota/extensionProviders.ts` mirrors the schema; `extension-registry-events.test.js` covers parity and emission.
+Logical provider ids (`{ providerId: 'claude' }`, etc.) emit `ohpichamber:quota-providers-changed` when a committed canonical provider write (`quotaMutation` in `packages/web/server/lib/host/canonical-routes.ts`) changes account selection, OAuth authentication, provider configuration, deletion, or credentials; the event is built and validated against `quotaProvidersChangedPropertiesSchema` in `provider-events.ts`. Failed writes and incomplete OAuth flows emit nothing.
 
 ## Supported provider IDs (dispatcher)
 
@@ -102,9 +102,8 @@ Registered in `packages/web/server/lib/quota/providers/index.ts` and dispatchabl
 ## HTTP routes
 `packages/web/server/lib/quota/routes.ts` registers endpoints under `/api/quota/*`:
 
-- `GET /api/quota/extensions`: returns `{ extensions }` from `listExtensionQuotaProviders`.
 - `GET /api/quota/providers`: accepts workspace context via query (`workspaceId`, `agentDirectoryId`, optional `providerId`, optional `credentialRef`) and returns `{ providers, nativeToLogical }`.
-- `GET /api/quota/:providerId`: dispatches `ext-*` IDs through `readExtensionQuotaProvider` (404 if unknown, 503 if unavailable); for built-in providers, resolves workspace credential selection and calls `fetchQuotaForProvider`. A known provider with no selected credential returns HTTP 200 with `ok: false`, `configured: false`, `usage: null`, and no `error`. A configured provider whose credential resolution or provider request fails returns `configured: true` with a sanitized `error`. Unsupported providers, scope failures, and catalog/service failures return HTTP 503.
+- `GET /api/quota/:providerId`: resolves workspace credential selection and calls `fetchQuotaForProvider`. A known provider with no selected credential returns HTTP 200 with `ok: false`, `configured: false`, `usage: null`, and no `error`. A configured provider whose credential resolution or provider request fails returns `configured: true` with a sanitized `error`. Unsupported providers, scope failures, and catalog/service failures return HTTP 503.
 - `POST /api/quota/:providerId/gift-reset/use`: supported only for `zai-coding-plan` (other IDs return 404). Accepts `{ recordId, resetType }` (`FIVE_HOUR` | `WEEK`) with workspace context in body and activates the reset via `useZaiGiftReset`.
 
 Every error response from these routes is `application/problem+json` in the shared Host problem shape (`../shared/http-problem.ts`): `{ type, title, status, detail, code, retryable, details? }` — never a bare `{ error }` body. The `detail` is a fixed sentence written for the user (for example `Quota provider catalog unavailable` or `Invalid gift reset request`); unexpected exception text stays in the server log. An unsupported gift-reset provider answers `404 NOT_FOUND` with the machine code in `details.reason: 'UNSUPPORTED_PROVIDER'`, and a failed activation answers `502 OPERATION_FAILED` with the fixed sentence `Failed to activate gift reset`.

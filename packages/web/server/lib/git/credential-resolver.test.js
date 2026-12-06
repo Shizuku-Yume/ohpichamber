@@ -24,15 +24,13 @@ afterEach(async () => {
 });
 
 describe('Git credential resolver', () => {
-  it('round trips opaque extension user identity without relaxing the other reference fields', () => {
-    const account = { provider: 'ext-forge', instance: 'https://forge.example', credentialId: 'credential-one', credentialRevision: 1 };
-    for (const id of ['alice ', 'alice\nteam', '90071992547409931234567']) {
-      const value = { ...account, providerUserId: `${account.instance}#${id}` };
-      expect(parseGitCredentialReference(createHttpsCredentialReference(value))).toEqual({ version: 2, transport: 'https', ...value });
-    }
-    for (const patch of [{ instance: 'https://forge.example\n' }, { credentialId: 'credential\n' },
-    { providerUserId: `${account.instance}#${'x'.repeat(257)}` }]) {
-      expect(() => createHttpsCredentialReference({ ...account, providerUserId: `${account.instance}#alice`, ...patch })).toThrow();
+  it('round trips a provider user identity without relaxing the reference fields', () => {
+    const account = { provider: 'github', instance: 'github.com', credentialId: 'credential-one', credentialRevision: 1 };
+    const value = { ...account, providerUserId: 'github.com#90071992547409931234567' };
+    expect(parseGitCredentialReference(createHttpsCredentialReference(value))).toEqual({ version: 2, transport: 'https', ...value });
+    for (const patch of [{ instance: 'github.com\n' }, { credentialId: 'credential\n' },
+    { providerUserId: 'github.com#alice ' }, { providerUserId: 'github.com#alice\nteam' }, { providerUserId: '' }]) {
+      expect(() => createHttpsCredentialReference({ ...account, providerUserId: 'github.com#42', ...patch })).toThrow();
     }
   });
   it('derives the git-lfs repository-path alias only from /info/lfs endpoints', () => {
@@ -224,11 +222,11 @@ describe('Git credential resolver', () => {
   });
 
   it('reaches a loopback HTTP instance of a provider that allows one, and no plain HTTP host besides', async () => {
-    // A provider may permit plain HTTP on loopback only; the fixture is an extension
+    // A provider may permit plain HTTP on loopback only; the fixture is an inline
     // descriptor since no built-in provider allows loopback HTTP.
     const loopbackDescriptor = {
       ...describeProvider('github'),
-      id: 'ext-forge',
+      id: 'loopback-forge',
       instance: {
         form: 'origin',
         defaultInstances: [],
@@ -242,7 +240,7 @@ describe('Git credential resolver', () => {
       },
     };
     const credentialFor = (instance) => createHttpsCredentialReference({
-      provider: 'ext-forge', instance, credentialId: 'credential-one', credentialRevision: 1, providerUserId: `${instance}#7`,
+      provider: 'loopback-forge', instance, credentialId: 'credential-one', credentialRevision: 1, providerUserId: `${instance}#7`,
     });
     const readTransportCredential = vi.fn(async ({ instance }) => ({
       credentialId: 'credential-one', credentialRevision: 1, providerUserId: `${instance}#7`, status: 'valid', secret: 'secret', user: { login: 'alice' },

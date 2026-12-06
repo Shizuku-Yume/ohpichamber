@@ -7,17 +7,10 @@ const fixture = ({ retainSession } = {}) => {
     subscribeSession: vi.fn(async () => { }),
     unsubscribeSession: vi.fn(async () => { }),
   };
-  const extensionSessionEvents = {
-    runAccepted: vi.fn(),
-    sessionCreated: vi.fn(),
-    sessionArchived: vi.fn(),
-    sessionUnarchived: vi.fn(),
-    sessionDeleted: vi.fn(),
-  };
   const controlService = { stopProjectActionRuns: vi.fn(async () => 0) };
   const agentScopeStore = { removeSessionFamily: vi.fn(async () => 0) };
-  const observation = createSessionObservation({ hub, extensionSessionEvents, controlService, agentScopeStore });
-  return { observation, hub, extensionSessionEvents, controlService, agentScopeStore };
+  const observation = createSessionObservation({ hub, controlService, agentScopeStore });
+  return { observation, hub, controlService, agentScopeStore };
 };
 
 describe('session observation', () => {
@@ -63,23 +56,11 @@ describe('session observation', () => {
     expect(retainSession).toHaveBeenCalledWith('session', 'session-created');
   });
 
-  it('announces created sessions to extensions with directory and parent context', async () => {
-    const retainSession = vi.fn(async () => ({ release: async () => { } }));
-    const { observation, extensionSessionEvents } = fixture({ retainSession });
-    observation.publishSessionEvent({
-      type: 'ohpichamber:session-created',
-      properties: { sessionId: 'session', directory: '/work', parentSessionId: 'parent' },
-    });
-    await vi.waitFor(() => expect(extensionSessionEvents.sessionCreated).toHaveBeenCalled());
-    expect(extensionSessionEvents.sessionCreated).toHaveBeenCalledWith({ sessionId: 'session', directory: '/work', parentId: 'parent' });
-  });
-
   it('ignores lifecycle events without a string session id', async () => {
-    const { observation, hub, extensionSessionEvents } = fixture();
+    const { observation, hub } = fixture();
     observation.publishSessionEvent({ type: 'ohpichamber:session-created', properties: {} });
     observation.publishSessionEvent({ type: 'ohpichamber:session-metadata', properties: { sessionId: 42 } });
     expect(hub.subscribeSession).not.toHaveBeenCalled();
-    expect(extensionSessionEvents.sessionCreated).not.toHaveBeenCalled();
   });
 
   it('removes the archived family scope before unsubscribing the deleted archive stream', async () => {
@@ -98,29 +79,5 @@ describe('session observation', () => {
     await vi.waitFor(() => expect(controlService.stopProjectActionRuns).toHaveBeenCalledTimes(2));
     expect(controlService.stopProjectActionRuns).toHaveBeenCalledWith('a');
     expect(controlService.stopProjectActionRuns).toHaveBeenCalledWith('b');
-  });
-
-  it('routes archive state changes to the matching extension event per entry', async () => {
-    const { observation, extensionSessionEvents } = fixture();
-    observation.onSessionArchiveChanged({
-      archived: [
-        { id: 'archived-session', archivedAt: 123, directory: '/work' },
-        { id: 'restored-session', archivedAt: null, directory: null },
-      ],
-    });
-    expect(extensionSessionEvents.sessionArchived).toHaveBeenCalledWith({ sessionId: 'archived-session', archivedAt: 123, directory: '/work' });
-    expect(extensionSessionEvents.sessionUnarchived).toHaveBeenCalledWith({ sessionId: 'restored-session' });
-  });
-
-  it('forwards session deletions to extensions with their directory', async () => {
-    const { observation, extensionSessionEvents } = fixture();
-    observation.onSessionDeleted({ sessionIds: ['a', 'b'], directory: '/work' });
-    expect(extensionSessionEvents.sessionDeleted).toHaveBeenCalledWith({ sessionIds: ['a', 'b'], directory: '/work' });
-  });
-
-  it('forwards accepted run notifications to extensions', async () => {
-    const { observation, extensionSessionEvents } = fixture();
-    observation.notifyRunAccepted({ sessionId: 'session', runId: 'run', directory: '/work' });
-    expect(extensionSessionEvents.runAccepted).toHaveBeenCalledWith({ sessionId: 'session', runId: 'run', directory: '/work' });
   });
 });

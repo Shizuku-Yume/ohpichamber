@@ -31,12 +31,12 @@
   "scripts": {
     "dev": "bun run build:watch",
     "dev:server:prepare": "bun run --cwd ../agent-contract build && bun run --cwd ../agent-service build",
-    "dev:server": "bun run dev:server:prepare && bun ../../scripts/build-builtin-extensions.mjs && OHPICHAMBER_RELAY_HOST=${OHPICHAMBER_RELAY_HOST:-off} OHPICHAMBER_ALLOW_DEV_ORIGINS=1 bun server/index.js --port ${OHPICHAMBER_PORT:-3001}",
-    "dev:server:watch": "bun run dev:server:prepare && bun ../../scripts/build-builtin-extensions.mjs && node ./scripts/dev-server-watch.mjs",
+    "dev:server": "bun run dev:server:prepare && OHPICHAMBER_RELAY_HOST=${OHPICHAMBER_RELAY_HOST:-off} OHPICHAMBER_ALLOW_DEV_ORIGINS=1 bun server/index.js --port ${OHPICHAMBER_PORT:-3001}",
+    "dev:server:watch": "bun run dev:server:prepare && node ./scripts/dev-server-watch.mjs",
     "build": "bun run build:server && NODE_OPTIONS=--max-old-space-size=6144 vite build && node ./scripts/stage-changelog.mjs",
     "stage:changelog": "node ./scripts/stage-changelog.mjs",
-    "build:diag": "bun ../../scripts/build-builtin-extensions.mjs && NODE_OPTIONS=--max-old-space-size=6144 vite build --config vite.diag.config.ts",
-    "build:watch": "bun ../../scripts/build-builtin-extensions.mjs && vite build --watch",
+    "build:diag": "NODE_OPTIONS=--max-old-space-size=6144 vite build --config vite.diag.config.ts",
+    "build:watch": "vite build --watch",
     "prepack": "bun run build:server && node ./scripts/prepack.mjs",
     "type-check": "bun check -b && bun run type-check:server",
     "lint": "oxlint -c ../../oxlint.config.ts --report-unused-disable-directives src server bin scripts && bun run lint:server",
@@ -45,7 +45,7 @@
     "postpack": "node ./scripts/postpack.mjs",
     "pack:standalone": "node ./scripts/pack-standalone.mjs",
     "stage:runtime": "node ./scripts/prepare-agent-runtime.mjs",
-    "build:server": "bun ../../scripts/build-builtin-extensions.mjs && node scripts/build-server.mjs",
+    "build:server": "node scripts/build-server.mjs",
     "type-check:server": "bun run --cwd ../agent-service build && node scripts/check-server-types.mjs",
     "lint:server": "node scripts/check-server-types.mjs --lint",
     "smoke:server-build": "node scripts/smoke-server-build.mjs",
@@ -76,7 +76,6 @@
     "ws": "^8.18.3",
     "yaml": "^2.8.1",
     "zod": "^4.3.6",
-    "ohpichamber-sdk": "workspace:*",
     "@ohpichamber/agent-contract": "workspace:*",
     "@ohpichamber/agent-service": "workspace:*"
   },
@@ -143,8 +142,7 @@
     "resources/changelog",
     "scripts/standalone-loader.mjs",
     "scripts/agent-runtime-install.mjs",
-    "scripts/windows-agent-links.mjs",
-    "resources/standalone-sdk"
+    "scripts/windows-agent-links.mjs"
   ],
   "repository": {
     "type": "git",

@@ -66,11 +66,11 @@ Caught values may be errors, plain objects, functions, or primitives. Guards in 
 
 ### Why wakes deliver immediately rather than waiting for idle
 
-Holding wakes until turn/subagent completion delayed time-sensitive PR updates behind long-running background work. Steered into a running turn the agent reads the message at its next step; in an idle session it starts a turn (`../extension-waits` follows the same rule).
+Holding wakes until turn/subagent completion delayed time-sensitive PR updates behind long-running background work. Steered into a running turn the agent reads the message at its next step; in an idle session it starts a turn (`../waits` follows the same rule).
 
-### Why PR watches stay separate from `extension-waits`
+### Why PR watches stay separate from `waits`
 
-PR watches share `tracked-items` batching/backoff, have replace-per-session semantics, and feed PR check status to the composer row. Keeping the store here avoids duplicating tracked-items integration across `extension-waits`.
+PR watches share `tracked-items` batching/backoff, have replace-per-session semantics, and feed PR check status to the composer row. Keeping the store here avoids duplicating tracked-items integration across `waits`.
 
 ### Why one wake ends the watch
 

@@ -4,10 +4,6 @@ import { registerEnvironmentRoutes } from '../environment/routes.js';
 import { registerQuotaRoutes } from '../quota/routes.js';
 import { registerWalkthroughRoutes } from '../walkthrough/routes.js';
 import { registerSourceControlRoutes } from '../source-control/routes.js';
-import { registerGuestRoutes, settleGuestDeactivationListeners } from '../guests/routes.js';
-import { listInstalledGuests, registerBuiltInGuests } from '../guests/catalog.js';
-import { proxyGuestServiceRequest } from '../guests/service.js';
-import { extensionsPersistPath } from '../guests/persist.js';
 import { registerGitRoutes } from '../git/routes.js';
 import { registerDevServerRoutes } from '../dev-servers/routes.js';
 import { registerMagicPromptRoutes } from '../magic-prompts/routes.js';
@@ -45,11 +41,7 @@ import type * as nodePath from 'node:path';
 import type { Application } from '../shared/http-contracts.js';
 import { isString } from '../shared/object-guards.js';
 import type * as quotaIndex from '../quota/index.js';
-import type * as smallModelIndex from '../small-model/index.js';
 import type { createCanonicalSessionService } from '../ohpichamber-sessions/canonical-session-service.js';
-import type { createExtensionNotificationChannels } from '../notifications/extension-channels.js';
-import type { QuotaRoutesDependencies } from '../quota/routes.js';
-import type { InstalledGuest } from '../guests/catalog.js';
 import type { AccountIdentity } from '../source-control/provider-contract.js';
 import type { createGlobalMessageStreamHub } from '../event-stream/global-hub.js';
 import type { createFsSearchRuntime } from '../fs/search.js';
@@ -65,7 +57,7 @@ import type { createReceivedPagesRuntime } from '../share-pages/received-runtime
 import type { createWorkflowsModule } from '../workflows/routes.js';
 import type { createAutoReviewRuntime } from '../auto-review/runtime.js';
 import type { createPrWatchRuntime } from '../pr-watch/runtime.js';
-import type { createExtensionWaitsRuntime } from '../extension-waits/runtime.js';
+import type { createWaitsRuntime } from '../waits/runtime.js';
 import type { SettingsUtilityRouteDependencies } from './settings-utility-routes.js';
 import type { SettingsDocument } from '../settings/settings-helpers.js';
 import type { RequestOriginChecker } from '../security/request-security.js';
@@ -79,17 +71,12 @@ import type { createSettingsRuntime } from '../settings/settings-runtime.js';
 import type { createSettingsNormalizationRuntime } from '../settings/settings-normalization-runtime.js';
 import type { GitRouteDependencies } from '../git/routes.js';
 import type { SourceControlRouteOptions } from '../source-control/routes.js';
-import { createOutboundHandles } from '../source-control/outbound-handles.js';
-import { createExtensionProviders } from '../source-control/extension-providers.js';
-import { SOURCE_CONTROL_OUTBOUND_PATH } from 'ohpichamber-sdk';
-import { registerNotificationChannelRoutes } from '../notifications/channel-routes.js';
 import { registerAutoReviewRoutes } from '../auto-review/runtime.js';
 import { registerPrWatchRoutes } from '../pr-watch/runtime.js';
-import { registerExtensionWaitsRoutes } from '../extension-waits/runtime.js';
+import { registerWaitsRoutes } from '../waits/runtime.js';
 import { registerReceivedPageRoutes, registerSharePageRoutes } from '../share-pages/routes.js';
 import { registerProviderLogoRoutes } from '../appearance/provider-logo-routes.js';
 import { createManagedSshRuntime } from '../git/ssh-inventory-runtime.js';
-import { setHostCallbackRoute } from '../guests/host-callback.js';
 import { createGitCredentialResolver, createHttpsCredentialReference, parseGitCredentialReference } from '../git/credential-resolver.js';
 import { createGitRepositoryCredentialRuntime } from '../git/repository-credential-runtime.js';
 import { managedSshCommand, createNetworkOperations } from '../git/network-operations.js';
@@ -135,13 +122,10 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   resolveGitBinaryForSpawn: () => string;
   createFsSearchRuntime: typeof createFsSearchRuntime;
   ohpichamberDataDir: string;
-  onGuestDeactivated: (event: { guestId: string; removed?: boolean }) => Promise<void> | void;
-  surfaceViewerHeaders: Parameters<typeof registerGuestRoutes>[1]['surfaceViewerHeaders'];
   ohpichamberUserConfigRoot: string;
   managedChatsRoot: string;
   normalizeDirectoryPath: Parameters<typeof registerFsRoutes>[1]['normalizeDirectoryPath'];
   resolveProjectDirectory: Parameters<typeof registerFsRoutes>[1]['resolveProjectDirectory'];
-  resolveOptionalProjectDirectory: Parameters<typeof registerGuestRoutes>[1]['resolveOptionalProjectDirectory'];
   validateDirectoryPath: Parameters<typeof registerProjectDirectoryRoutes>[1]['validateDirectoryPath'];
   readSettingsFromDisk: () => Promise<SettingsDocument>;
   readSettingsFromDiskMigrated: () => Promise<SettingsDocument>;
@@ -168,8 +152,7 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   messageQueueRuntime: Parameters<typeof registerMessageQueueRoutes>[1];
   permissionAutoAcceptRuntime: Parameters<typeof registerPermissionAutoAcceptRoutes>[1];
   globalEventHub: ReturnType<typeof createGlobalMessageStreamHub>;
-  resolveWorkspaceScope: NonNullable<Parameters<typeof registerGuestRoutes>[1]['resolveWorkspaceScope']>
-  & Parameters<typeof registerBehaviorRoutes>[1]['resolveWorkspaceScope'];
+  resolveWorkspaceScope: Parameters<typeof registerBehaviorRoutes>[1]['resolveWorkspaceScope'];
   resolveWorkspaceDirectory: (directory: string) => Promise<{ workspaceId?: string; projectId: string; projectDirectory?: string } | null | undefined>;
   resolveRepositoryWorkspace: Parameters<typeof registerWalkthroughRoutes>[1]['resolveRepositoryWorkspace'];
   resolveSessionScope: Parameters<typeof registerMarkdownImageGrantRoutes>[1]['resolveSessionScope'];
@@ -184,7 +167,6 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   sessionWorktreeMoveBridge: Parameters<typeof fillSessionWorktreeMoveBridge>[0];
   scheduledWorktreeBridge?: Parameters<typeof fillScheduledWorktreeBridge>[0];
   readWorktreeSetup?: ((projectId: string) => Promise<WorktreeSetupInput>) | undefined;
-  ohpichamberVersion: string;
   themesDir?: string | null;
   isRequestOriginAllowed: RequestOriginChecker;
   laterPagesRuntime?: ReturnType<typeof createLaterPages> | null;
@@ -193,12 +175,9 @@ export interface FeatureRoutesDependencies extends SettingsUtilityRouteDependenc
   workflows?: ReturnType<typeof createWorkflowsModule> | null;
   autoReviewRuntime?: ReturnType<typeof createAutoReviewRuntime> | null;
   prWatchRuntime?: ReturnType<typeof createPrWatchRuntime> | null;
-  extensionWaitsRuntime?: ReturnType<typeof createExtensionWaitsRuntime> | null;
-  extensionSessionEvents?: { reconcile: () => Promise<void> | void } | null;
+  waitsRuntime?: ReturnType<typeof createWaitsRuntime> | null;
   getActivePort?: () => number | null;
   getActiveHost?: () => string | null;
-  builtInExtensionsDir?: string | undefined;
-  extensionNotificationChannels?: ReturnType<typeof createExtensionNotificationChannels> | null;
   worktreeLeaseControl?: GitRouteDependencies['worktreeLeaseControl'];
   worktreeArchiveSessionService?: GitRouteDependencies['worktreeArchiveSessionService'];
   sessionFoldersStore?: Parameters<typeof registerSessionFoldersRoutes>[1]['sessionFoldersStore'];
@@ -219,14 +198,6 @@ export const createFeatureRoutesRuntime = () => {
       quotaProviders = await import('../quota/index.js');
     }
     return quotaProviders;
-  };
-
-  let smallModelService: typeof smallModelIndex | null = null;
-  const getSmallModelService = async () => {
-    if (!smallModelService) {
-      smallModelService = await import('../small-model/index.js');
-    }
-    return smallModelService;
   };
 
   let walkthroughService: WalkthroughModule | null = null;
@@ -288,13 +259,10 @@ export const createFeatureRoutesRuntime = () => {
       resolveGitBinaryForSpawn,
       createFsSearchRuntime,
       ohpichamberDataDir,
-      onGuestDeactivated,
-      surfaceViewerHeaders,
       ohpichamberUserConfigRoot,
       managedChatsRoot,
       normalizeDirectoryPath,
       resolveProjectDirectory,
-      resolveOptionalProjectDirectory,
       validateDirectoryPath,
       readCustomThemesFromDisk,
       saveImportedTheme,
@@ -335,7 +303,6 @@ export const createFeatureRoutesRuntime = () => {
       readNativeReports,
       resolvePrimaryWorktreeRoot,
       resolveWorktreeTopLevel,
-      ohpichamberVersion,
     } = routeDependencies;
 
     registerSettingsUtilityRoutes(app, {
@@ -409,7 +376,7 @@ export const createFeatureRoutesRuntime = () => {
 
     if (routeDependencies.autoReviewRuntime) registerAutoReviewRoutes(app, routeDependencies.autoReviewRuntime);
     if (routeDependencies.prWatchRuntime) registerPrWatchRoutes(app, routeDependencies.prWatchRuntime);
-    if (routeDependencies.extensionWaitsRuntime) registerExtensionWaitsRoutes(app, routeDependencies.extensionWaitsRuntime);
+    if (routeDependencies.waitsRuntime) registerWaitsRoutes(app, routeDependencies.waitsRuntime);
     registerProviderLogoRoutes(app, {
       fsPromises,
       path,
@@ -427,35 +394,11 @@ export const createFeatureRoutesRuntime = () => {
       approvedTempRoot: os.tmpdir(),
     });
 
-    const extensionQuotaGuests = () => listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) });
-    const readExtensionCredential: NonNullable<QuotaRoutesDependencies<InstalledGuest>['readExtensionCredential']> = async (req, _guest, nativeProviderId) => {
-      const selections = await listQuotaSelections(req).catch(() => []);
-      const selection = selections.find((entry) => entry.providerId === nativeProviderId) ?? null;
-      if (!selection) return null;
-      const { workspaceId, agentDirectoryId, providerId, credentialRef } = selection;
-      return resolveCredential({ workspaceId, agentDirectoryId, providerId, credentialRef, purpose: 'quota' }).catch(() => null);
-    };
-    const requestExtensionService: NonNullable<QuotaRoutesDependencies<InstalledGuest>['requestExtensionService']> = (guest, params) => {
-      if (!guest.service) throw new Error('Guest extension has no service contribution');
-      return proxyGuestServiceRequest({
-        guestId: guest.id,
-        guestName: guest.name,
-        packageRoot: guest.packageRoot,
-        service: guest.service,
-        granted: guest.capabilityGrants,
-        persistPath: extensionsPersistPath(ohpichamberDataDir),
-        idleStopMs: guest.service.keepRunning ? undefined : 10 * 60_000,
-        ...params,
-      });
-    };
     registerQuotaRoutes(app, {
       getQuotaProviders,
       resolveQuotaSelection,
       listQuotaSelections,
       resolveCredential,
-      listExtensionQuotaGuests: extensionQuotaGuests,
-      readExtensionCredential,
-      requestExtensionService,
       readNativeReports,
     });
     const gitBinary = resolveGitBinaryForSpawn();
@@ -467,20 +410,8 @@ export const createFeatureRoutesRuntime = () => {
         return impl.auth.refreshOAuthToken({ instance: origin, refreshToken });
       },
     });
-    const sourceControlOutboundHandles = createOutboundHandles();
-    setHostCallbackRoute(SOURCE_CONTROL_OUTBOUND_PATH, {
-      refusal: sourceControlOutboundHandles.refusal,
-      serve: sourceControlOutboundHandles.serve,
-    });
     const sourceControlProviders = createSourceControlProviders({
       authStore: sourceControlAuthStore,
-      extensionServices: {
-        handles: sourceControlOutboundHandles,
-        persistPath: extensionsPersistPath(ohpichamberDataDir),
-        currentGuest: async (guestId) => (await listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) }))
-          .find((guest) => guest.id === guestId) ?? null,
-        reconcile: () => extensionSourceControlProviders.reconcile(),
-      },
       readSettings: readSettingsFromDisk,
       configRoot: ohpichamberDataDir,
       hostServices: {
@@ -674,76 +605,6 @@ export const createFeatureRoutesRuntime = () => {
       resolveGitIdentity,
       trustedDirectoriesConfig: createTrustedDirectoriesConfig({ gitBinary }),
     });
-    await registerBuiltInGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir), root: routeDependencies.builtInExtensionsDir });
-    const extensionSourceControlProviders = createExtensionProviders({
-      listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) }),
-      register: walkthroughBindingService.registerExtensionProvider,
-      unregister: walkthroughBindingService.unregisterExtensionProvider,
-      dropSection: (id) => sourceControlAuthStore.dropSection(id),
-      emitChanged: () => {
-        const clients = getOhPiChamberEventClients();
-        for (const client of clients) {
-          try {
-            writeSseEvent(client, { type: 'ohpichamber:source-control-providers-changed', properties: {} });
-          } catch {
-            clients.delete(client);
-          }
-        }
-      },
-    });
-    registerGuestRoutes(app, {
-      ohpichamberDataDir,
-      ohpichamberVersion,
-      resolveGitBinaryForSpawn,
-      getSmallModelService,
-      onGuestDeactivated: settleGuestDeactivationListeners([
-        { name: 'hand back an extension role', listener: onGuestDeactivated },
-        { name: 'withdraw an extension Git host', listener: (event) => extensionSourceControlProviders.deactivated(event) },
-        { name: 'withdraw an extension notification channel', listener: (event) => routeDependencies.extensionNotificationChannels?.deactivated(event) },
-        { name: 'end an extension’s waits', listener: () => routeDependencies.extensionWaitsRuntime?.reconcile() },
-        { name: 'drop an extension’s session events', listener: () => routeDependencies.extensionSessionEvents?.reconcile() },
-      ]),
-      onGuestActivated: async () => {
-        await Promise.allSettled([
-          extensionSourceControlProviders.reconcile(),
-          routeDependencies.extensionNotificationChannels?.reconcile(),
-          routeDependencies.extensionWaitsRuntime?.reconcile(),
-          routeDependencies.extensionSessionEvents?.reconcile(),
-        ]);
-      },
-      onGuestsChanged: () => {
-        const clients = getOhPiChamberEventClients();
-        for (const client of clients) {
-          try {
-            writeSseEvent(client, { type: 'ohpichamber:guests-changed', properties: {} });
-          } catch {
-            clients.delete(client);
-          }
-        }
-      },
-      onQuotaProviderChanged: ({ providerId }: { providerId: string }) => {
-        const clients = getOhPiChamberEventClients();
-        for (const client of clients) {
-          try {
-            writeSseEvent(client, { type: 'ohpichamber:quota-providers-changed', properties: { providerId } });
-          } catch {
-            clients.delete(client);
-          }
-        }
-      },
-      resolveWorkspaceScope,
-      surfaceViewerHeaders,
-      resolveOptionalProjectDirectory,
-    });
-    await extensionSourceControlProviders.reconcile().catch((error) => {
-      console.warn('Failed to load extension Git hosts:', error?.message ?? error);
-    });
-    if (routeDependencies.extensionNotificationChannels) {
-      registerNotificationChannelRoutes(app, { channels: routeDependencies.extensionNotificationChannels });
-      await routeDependencies.extensionNotificationChannels.reconcile().catch((error) => {
-        console.warn('Failed to load extension notification channels:', error?.message ?? error);
-      });
-    }
     gitWorktreeCreation = registerGitRoutes(app, {
       backfillIdentities: walkthroughBindingService.backfillConnectedIdentities,
       managedSshInventory,

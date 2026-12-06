@@ -95,12 +95,12 @@ const credentialMatches = (entry: BindingDraft['remotes'][number] | BindingDraft
 const credentialPresentation = (value: CredentialPresentation) => isPlainObject(value) && Object.hasOwn(value, 'status') && (value.status === 'unavailable'
   && keys(value, ['status']) || value.status === 'available' && (
     keys(value, ['status', 'transport', 'fingerprint']) && value.transport === 'ssh'
-      && /^SHA256:[A-Za-z0-9+/]{43}=?$/.test(value.fingerprint)
+    && /^SHA256:[A-Za-z0-9+/]{43}=?$/.test(value.fingerprint)
     || keys(value, ['status', 'transport', 'provider', 'instance', 'source', 'username', 'providerUserId'])
-      && value.transport === 'https' && isProviderId(value.provider)
-      && ['oauth', 'pat', 'cli'].includes(value.source) && safePresentationText(value.instance, 2048)
-      && isProviderUsername(value.username) && safePresentationText(value.providerUserId)
-      && normalizedPresentationInstance(value) && isProviderUserId(value.provider, value.instance, value.providerUserId)
+    && value.transport === 'https' && isProviderId(value.provider)
+    && ['oauth', 'pat', 'cli'].includes(value.source) && safePresentationText(value.instance, 2048)
+    && isProviderUsername(value.username) && safePresentationText(value.providerUserId)
+    && normalizedPresentationInstance(value) && isProviderUserId(value.instance, value.providerUserId)
   ));
 const unique = <Entry>(entries: Entry[], key: (entry: Entry) => string) => new Set(entries.map(key)).size === entries.length;
 const invalid = () => Object.assign(new Error('Source control binding storage is invalid'), { code: 'INVALID_SOURCE_CONTROL_BINDINGS' });

@@ -694,15 +694,13 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
     problem(res, statusCode, statusCode === 429 ? 'OPERATION_FAILED' : 'INVALID_REQUEST', 'Invalid or expired pairing session');
   };
   const selfAuthenticatedApiPaths = new Set(['/api/git/repository-credential']);
-  const isGuestOauthCallback = (req: Request) => req.method === 'GET' && /^\/guests\/[a-z][a-z0-9-]*\/oauth\/callback$/.test(req.path || '');
   const isMcpOauthCallback = (req: Request) => req.method === 'GET' && /^\/mcp\/oauth\/[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?\/callback$/.test(req.path || '');
   const isFilePreviewRead = (req: Request) => req.method === 'GET' && /^\/fs\/preview\/[^/]+\/./.test(req.path || '');
-  const isGuestFrameFileRead = (req: Request) => req.method === 'GET' && /^\/guest-files\/[^/]+\/./.test(req.path || '');
   const requireApiAuth: RequestHandler = async (req, res, next) => {
     const pathname = (req.originalUrl || '').split('?', 1).join('');
     if (selfAuthenticatedApiPaths.has(pathname))
       return next();
-    if (isGuestOauthCallback(req) || isMcpOauthCallback(req) || isFilePreviewRead(req) || isGuestFrameFileRead(req)) {
+    if (isMcpOauthCallback(req) || isFilePreviewRead(req)) {
       return next();
     }
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);

@@ -5,7 +5,7 @@ import os from 'node:os';
 import { constants as fsConstants } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { isExtensionProviderId, isProviderId, isProviderUserId } from '../source-control/provider-id.js';
+import { isProviderId } from '../source-control/provider-id.js';
 import { descriptorAllowsLoopbackHttp, isLoopbackHost } from './loopback-http.js';
 import type { BigIntStats, Stats } from 'node:fs';
 import type { ProviderDescriptor } from '../source-control/provider-contract.js';
@@ -49,12 +49,6 @@ const requiredString = <Value>(value: Value, name: string) => {
   return value;
 };
 
-const requiredProviderUserId = <Value>(value: Value, provider: string, instance: string) => {
-  if (!isExtensionProviderId(provider)) return requiredString(value, 'reference value');
-  if (!isProviderUserId(provider, instance, value)) throw new Error('Invalid Git credential provider user');
-  return value;
-};
-
 const encodePart = <Value>(value: Value, validate: (value: Value, name: string) => string = requiredString) => Buffer.from(validate(value, 'reference value'), 'utf8').toString('base64url');
 const decodePart = (value: string | undefined, validate: (value: string, name: string) => string = requiredString) => {
   if (!isString(value) || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Invalid Git credential reference');
@@ -78,7 +72,7 @@ export function createHttpsCredentialReference({
 }) {
   if (!isProviderId(provider)) throw new Error('Invalid Git credential provider');
   if (!Number.isSafeInteger(credentialRevision) || credentialRevision < 1) throw new Error('Invalid Git credential revision');
-  return `${VERSIONED_REFERENCE_PREFIX}:https:${provider}:${encodePart(instance)}:${encodePart(credentialId)}:${credentialRevision}:${encodePart(providerUserId, (value) => requiredProviderUserId(value, provider, instance))}`;
+  return `${VERSIONED_REFERENCE_PREFIX}:https:${provider}:${encodePart(instance)}:${encodePart(credentialId)}:${credentialRevision}:${encodePart(providerUserId)}`;
 }
 
 export function createSshCredentialReference(keyId: string) {
@@ -101,7 +95,7 @@ export function parseGitCredentialReference<Reference>(reference: Reference) {
       instance,
       credentialId: decodePart(parts[5]),
       credentialRevision,
-      providerUserId: decodePart(parts[7], (value) => requiredProviderUserId(value, occupied(parts[3]), instance)),
+      providerUserId: decodePart(parts[7]),
     });
   }
   if (parts.length === 4 && parts[1] === 'v1' && parts[2] === 'ssh') {

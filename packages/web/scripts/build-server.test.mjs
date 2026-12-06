@@ -16,8 +16,6 @@ test('emits server and CLI with declarations, inline source maps and runtime sib
     for (const file of [
       'server/index.js', 'server/index.d.ts', 'server/index.js.map', 'bin/cli.js',
       'server/lib/settings/settings-registry.json',
-      'server/lib/guests/authoring/skill.txt',
-      'server/built-in-extensions/registry.json',
       'server/lib/source-control/provider-contract.d.ts',
       'server/lib/host/agent-service-supervisor.js',
       'server/lib/host/agent-service-supervisor.d.ts',

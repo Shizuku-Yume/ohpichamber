@@ -15,9 +15,6 @@ export default defineConfig({
       // real module behind it, which is what forced mocks to hand-copy export
       // lists that then fell behind the source.
       { find: '@ohpichamber/agent-contract', replacement: path.resolve(here, '../agent-contract/src/index.ts') },
-      { find: 'ohpichamber-sdk/schemas', replacement: path.resolve(here, '../sdk/src/schemas.ts') },
-      { find: 'ohpichamber-sdk/ui', replacement: path.resolve(here, '../sdk/src/ui/index.ts') },
-      { find: 'ohpichamber-sdk', replacement: path.resolve(here, '../sdk/src/index.ts') },
       { find: '@ohpichamber/ui', replacement: path.resolve(here, '../ui/src') },
       { find: '@web', replacement: path.resolve(here, './src') },
       { find: /^@\//, replacement: `${path.resolve(here, '../ui/src')}/` },

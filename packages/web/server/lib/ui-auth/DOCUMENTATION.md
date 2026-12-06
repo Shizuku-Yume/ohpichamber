@@ -44,10 +44,6 @@ Browsers key cookies on the host only, never the port (RFC 6265), so instances o
 
 `sessionCookieNameForRequest(req, base)` folds the request `Host` port into the cookie name: `oc_ui_session_<port>` when `Host` or `x-forwarded-host` carries an explicit port, or `oc_ui_session` otherwise. Password and browser passkey login both call `issueSession` and receive this cookie. Session validation, clearing, and notification identity extraction use the same resolver; identity extraction does not provide a CSRF token. Bearer-token validation is unchanged.
 
-## Guest URL-token scope
-
-`POST /auth/url-token?scope=guest:<id>` issues a short-lived token for assets served from that guest's package path. The token authorizes only `GET /api/guests/<id>/<file>` requests whose path ends in a supported asset extension. It does not authorize the same guest's OAuth, service, or other API routes. The package-file route still validates the guest id and resolves the file inside the installed package.
-
 ## URL auth tokens
 
 `POST /auth/url-token` returns `{ token, expiresAt, expiresIn }`. `expiresAt` uses the server clock; `expiresIn` is the remaining lifetime in milliseconds. The shared UI computes expiry on its own clock from `expiresIn` (`packages/ui/src/lib/runtime-auth.ts`) to avoid clock-skew mismatches on mobile clients, while `expiresAt` remains for older clients.
@@ -76,10 +72,6 @@ The passkey store preserves every string transport in stored descriptors, includ
 ### Why external boundary fields keep runtime checks
 
 HTTP headers (`Host`, `x-forwarded-host`), query values, request bodies, persisted passkeys, settings, and error objects are checked at read time so missing, null, array-valued, or non-string fields fall back safely without trusting raw inputs.
-
-### Why guest URL token scopes only open guest files
-
-A guest iframe can read its own URL token. Its `guest:<id>` scope therefore accepts only GET requests beneath that guest's package path, and rejects WebSocket upgrades and every other guest or system path. An absent scope remains null; an invalid scope remains undefined.
 
 ## Error shape
 

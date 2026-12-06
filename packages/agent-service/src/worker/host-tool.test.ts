@@ -496,13 +496,13 @@ test('ohpichamber description mentions script waits only when scriptWaitsEnabled
   const offDescription = collect({});
   expect(offDescription).not.toContain('"script"');
   expect(offDescription).not.toContain('script waits');
-  expect(offDescription).toContain('timer and extension waits');
+  expect(offDescription).toContain('timer waits');
   expect(offDescription).toContain('wait.start');
 
   // Explicit constructor flag wins.
   const onDescription = collect({ scriptWaitsEnabled: true });
   expect(onDescription).toContain('"script"');
-  expect(onDescription).toContain('timer, script and extension waits');
+  expect(onDescription).toContain('timer and script waits');
 
   // The enablement record key also carries the setting (the channel host
   // bootstraps actually populate).

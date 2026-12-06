@@ -72,8 +72,7 @@ const ALLOWED_WS_PATHS = new Set([
   '/api/dictation/ws',
   '/api/dev-tunnel',
 ]);
-const GUEST_SURFACE_WS_PATH = /^\/api\/guests\/[a-z][a-z0-9-]*\/surface\/ws$/;
-export const isAllowedRelayWebSocketPath = (pathname: string) => ALLOWED_WS_PATHS.has(pathname) || GUEST_SURFACE_WS_PATH.test(pathname);
+export const isAllowedRelayWebSocketPath = (pathname: string) => ALLOWED_WS_PATHS.has(pathname);
 
 const STRIPPED_REQUEST_HEADERS = new Set([
   'connection',
@@ -135,7 +134,7 @@ const isWsOpenPayload = (parsed: unknown): parsed is WsOpenPayload =>
 
 const isWsClosePayload = (parsed: unknown): parsed is WsClosePayload => Boolean(parsed && typeof parsed === 'object');
 
-export const createTunnelHost = ({ connectionId, getLocalPort, sendFrame, getBufferedAmount, bodyDeliveryTimeoutMs = BODY_DELIVERY_TIMEOUT_MS, responseChunkBytes = MAX_TUNNEL_PAYLOAD_BYTES, cancelPendingFrames = () => {} }: TunnelHostDependencies) => {
+export const createTunnelHost = ({ connectionId, getLocalPort, sendFrame, getBufferedAmount, bodyDeliveryTimeoutMs = BODY_DELIVERY_TIMEOUT_MS, responseChunkBytes = MAX_TUNNEL_PAYLOAD_BYTES, cancelPendingFrames = () => { } }: TunnelHostDependencies) => {
   const streams = new Map<number, HttpStream | WsStream>();
   const assembler = createFragmentAssembler();
   let closed = false;
@@ -245,7 +244,7 @@ export const createTunnelHost = ({ connectionId, getLocalPort, sendFrame, getBuf
     let responseBody: Readable | ReadableStream<Uint8Array<ArrayBuffer>> | null;
     if (shouldCompressResponse(request, method, response)) {
       responseHeaders[TUNNEL_CONTENT_ENCODING_HEADER] = 'gzip';
-      responseBody = pipeline(Readable.fromWeb(response.body), createGzip(), () => {});
+      responseBody = pipeline(Readable.fromWeb(response.body), createGzip(), () => { });
     } else {
       responseBody = response.body;
     }

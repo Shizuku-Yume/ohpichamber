@@ -85,7 +85,7 @@ export const executeProviderMutation = async (
   const session = await sessionFor(impl, context.instance, context.accountId);
   if (session.accountId !== context.accountId
     || !isSafeInteger(session.credentialRevision) || session.credentialRevision < 1
-    || !isProviderUserId(id, context.instance, session.providerUserId)) {
+    || !isProviderUserId(context.instance, session.providerUserId)) {
     throw Object.assign(new Error(`${label} account is unavailable`), {
       code: 'SOURCE_CONTROL_ACCOUNT_UNAVAILABLE', status: 401,
     });

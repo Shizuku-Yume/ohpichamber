@@ -1,25 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fingerprintRemoteUrl } from '../source-control/url-redaction.js';
 import { githubDescriptor } from '../github/descriptor.js';
-import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { createProviderDescriptors } from '../source-control/provider-descriptors.js';
 import { parseGitCredentialReference } from './credential-resolver.js';
 import { createNetworkOperationPlanner } from './network-operation-plan.js';
 
 // The clone endpoint rules want an origin-form provider served from several
-// instances; no built-in provider is one, so the fixture is an extension.
-sourceControlProviderDescriptors.attachExtension({
-  ...githubDescriptor,
-  id: 'ext-forge',
-  label: 'Forge',
-  iconId: 'forge',
-  instance: {
-    form: 'origin',
-    defaultInstances: ['https://git.example.org'],
-    normalize: (instance) => instance,
-    origin: (instance) => new URL(instance),
+// instances; the built-in registry is GitHub-only, so the planner is fed a
+// local registry that carries the fixture beside github.
+const sourceControlProviders = createProviderDescriptors([
+  githubDescriptor,
+  {
+    ...githubDescriptor,
+    id: 'forge',
+    label: 'Forge',
+    iconId: 'forge',
+    instance: {
+      form: 'origin',
+      defaultInstances: ['https://git.example.org'],
+      normalize: (instance) => instance,
+      origin: (instance) => new URL(instance),
+    },
+    transport: { ...githubDescriptor.transport, appendDotGitToHttpsClone: true },
   },
-  transport: { ...githubDescriptor.transport, appendDotGitToHttpsClone: true },
-});
+]);
 
 const SHA = 'a'.repeat(40);
 const REMOTE_SHA = 'b'.repeat(40);
@@ -71,6 +75,7 @@ const syncInput = (overrides = {}) => ({
 });
 const makePlanner = (overrides = {}) => createNetworkOperationPlanner({
   validateGitTransportContext: vi.fn(async () => authority),
+  sourceControlProviders,
   resolveSourceControlAccount: vi.fn(async ({ provider, instance, accountId }) => ({
     id: accountId,
     accountId,
@@ -153,7 +158,7 @@ describe('Git network operation planner', () => {
     const plan = (remoteUrl, extra = {}) => makePlanner().planNetworkOperation({
       operation: 'clone', remoteUrl, destinationPath: '/new/repo', transportMode: 'anonymous', ...extra,
     });
-    const selfHosted = { provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'forge-one' };
+    const selfHosted = { provider: 'forge', instance: 'https://git.example.org', accountId: 'forge-one' };
     const cases = [
       [await plan('https://git.example.org/owner/repository'), 'https://git.example.org/owner/repository.git'],
       [await plan('https://git.example.org/owner/repository.git'), 'https://git.example.org/owner/repository.git'],
@@ -860,7 +865,7 @@ describe('Git network operation planner', () => {
     { transportMode: 'managed' }, { transportMode: 'managed', credentialId: 'renderer-chosen-key' },
     { transportMode: 'system', gitIdentityId: 'legacy-ssh-profile' },
     { transportMode: 'managed', credentialAccount: { provider: 'github', instance: 'github.com', accountId: 'other' } },
-    { transportMode: 'managed', credentialAccount: { provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'one', token: 'private' } },
+    { transportMode: 'managed', credentialAccount: { provider: 'forge', instance: 'https://git.example.org', accountId: 'one', token: 'private' } },
     ]) await expect(planner.planNetworkOperation({ ...input, ...selection })).rejects.toThrow();
     expect(stat).not.toHaveBeenCalled();
   });
@@ -869,7 +874,7 @@ describe('Git network operation planner', () => {
     await expect(makePlanner().planNetworkOperation({
       operation: 'clone', remoteUrl: 'git@example.com:team/repo.git',
       destinationPath: '/new/repo', transportMode: 'managed',
-      credentialAccount: { provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'one' },
+      credentialAccount: { provider: 'forge', instance: 'https://git.example.org', accountId: 'one' },
     })).rejects.toMatchObject({ status: 400, code: 'INVALID_GIT_NETWORK_OPERATION' });
   });
 
@@ -900,7 +905,7 @@ describe('Git network operation planner', () => {
 
   it('resolves and pins the exact persisted credential for a managed HTTPS clone', async () => {
     const credentialAccount = {
-      provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'credential-three',
+      provider: 'forge', instance: 'https://git.example.org', accountId: 'credential-three',
     };
     const resolveSourceControlAccount = vi.fn(async () => ({
       id: credentialAccount.accountId,
@@ -917,7 +922,7 @@ describe('Git network operation planner', () => {
 
     expect(resolveSourceControlAccount).toHaveBeenCalledExactlyOnceWith(credentialAccount);
     expect(parseGitCredentialReference(plans.internalPlan.credentialId)).toEqual({
-      version: 2, transport: 'https', provider: 'ext-forge', instance: 'https://git.example.org',
+      version: 2, transport: 'https', provider: 'forge', instance: 'https://git.example.org',
       credentialId: 'credential-three', credentialRevision: 7,
       providerUserId: 'https://git.example.org#42',
     });
@@ -929,7 +934,7 @@ describe('Git network operation planner', () => {
     const input = {
       operation: 'clone', remoteUrl: 'https://git.example.org/team/repo.git', destinationPath: '/new/repo',
       transportMode: 'managed',
-      credentialAccount: { provider: 'ext-forge', instance: 'https://git.example.org', accountId: 'credential-three' },
+      credentialAccount: { provider: 'forge', instance: 'https://git.example.org', accountId: 'credential-three' },
     };
     for (const resolved of [null, {
       credentialId: 'replacement', credentialRevision: 1, providerUserId: 'https://git.example.org#42',

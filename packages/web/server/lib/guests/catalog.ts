@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   GUEST_PROVIDER_LOGO_BYTES_MAX, hasGuestPage, requestedGuestCapabilities, resolveAttachEntry, resolveAttachMode, resolvePageEntry, resolvePageMobile, resolveStatusSectionEntry, resolveStatusSectionSource, toPublicNotifications,
-  toPublicQuota, toPublicTracker, toPublicService, toPublicSessionEvents, toPublicSourceControl, toPublicIntegration, toPublicWaits, hostMeetsOhPiChamberEngine, ohPiChamberEngineMinimum
+  toPublicQuota, toPublicService, toPublicSessionEvents, toPublicSourceControl, toPublicIntegration, toPublicWaits, hostMeetsOhPiChamberEngine, ohPiChamberEngineMinimum
 } from 'ohpichamber-sdk';
 import { parseManifestJson } from 'ohpichamber-sdk/schemas';
 
@@ -64,7 +64,6 @@ export interface PublicGuest {
   sessionEvents?: ReturnType<typeof toPublicSessionEvents>;
   waits?: ReturnType<typeof toPublicWaits>;
   notifications?: ReturnType<typeof toPublicNotifications>;
-  tracker?: ReturnType<typeof toPublicTracker>;
   quota?: ReturnType<typeof toPublicQuota>;
   sessionControl?: { content: boolean };
   instructions?: true;
@@ -418,9 +417,6 @@ export const inspectGuestPackage = async (packageRoot: string, { ohpichamberVers
   if (parsed.manifest.contributes.notifications) {
     guest.notifications = parsed.manifest.contributes.notifications;
   }
-  if (parsed.manifest.contributes.tracker) {
-    guest.tracker = parsed.manifest.contributes.tracker;
-  }
   if (parsed.manifest.contributes.quota) {
     guest.quota = parsed.manifest.contributes.quota;
   }
@@ -587,9 +583,6 @@ export const toPublicGuest = (guest: GuestRecord, toolLinkSettings: Record<strin
   }
   if (guest.notifications) {
     row.notifications = toPublicNotifications(guest.notifications);
-  }
-  if (guest.tracker) {
-    row.tracker = toPublicTracker(guest.tracker);
   }
   if (guest.quota) {
     row.quota = toPublicQuota(guest.quota);

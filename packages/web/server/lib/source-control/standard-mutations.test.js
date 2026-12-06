@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { giteaDescriptor } from '../gitea/descriptor.js';
 import { digestMutationInput } from './mutation-executor.js';
 import { SOURCE_CONTROL_MUTATION_KINDS } from './mutation-storage.js';
 import { createStandardMutations } from './standard-mutations.js';
 
-const giteaOrigin = 'https://gitea.example.com';
-const accountId = 'occred:v1:gitea:one:r1';
-const actor = { provider: 'gitea', instance: giteaOrigin, accountId };
+const origin = 'https://forge.example.com';
+const accountId = 'occred:v1:forge:one:r1';
+const actor = { provider: 'forge', instance: origin, accountId };
 const credential = { accountId, credentialRevision: 1 };
 const target = {
   repositoryId: 'repo_one', bindingRevision: 3, primaryRemote: 'origin',
@@ -19,6 +18,19 @@ const descriptor = {
   capabilities: { merge: { methods: ['merge'] } },
   presentation: { features: {} },
   limits: { commentMaxLength: 10, labelsMax: 3, reviewersMax: 2, reviewerId: /^\d+$/ },
+};
+
+// The full shape an extension can declare: every branch write, every review
+// surface, so the table it drives is as wide as the shell gets.
+const richDescriptor = {
+  ...descriptor,
+  capabilities: {
+    merge: { methods: ['merge', 'squash', 'rebase'] },
+    reviewDismiss: 'others',
+    reviewUndismiss: true,
+  },
+  presentation: { features: { baseChange: true, updateBranch: true, rebase: true, issueAssignees: true } },
+  limits: { ...descriptor.limits, commentMaxLength: 65_536, labelsMax: 100, reviewersMax: 50 },
 };
 
 const prepareWith = (mutations) => (route, input, context = numbered) => mutations.prepare({
@@ -66,9 +78,10 @@ describe('standard mutations', () => {
       '/pr/state': { state: 'closed' }, '/issues/state': { state: 'open' }, '/pr/labels': { labels: ['a'] },
       '/issues/labels': { labels: ['a'] }, '/pr/reviewers': { reviewers: ['1'] }, '/issues/assignees': { assignees: ['1'] },
       '/pr/base': { base: 'develop' }, '/pr/update-branch': { expectedHeadSha: 'a'.repeat(40) },
+      '/pr/rebase': { expectedHeadSha: 'a'.repeat(40) },
       '/pr/review/dismiss': { reviewId: '1', message: 'Outdated' },
     };
-    for (const entry of [descriptor, giteaDescriptor]) {
+    for (const entry of [richDescriptor]) {
       const mutations = createStandardMutations(entry);
       const prepare = prepareWith(mutations);
       for (const route of mutations.routes) {
@@ -102,20 +115,24 @@ describe('standard mutations', () => {
       .toThrow('expectedHeadSha does not match the target head');
   });
 
-  it('digests the frozen fields Gitea records replay by', () => {
-    const prepare = prepareWith(createStandardMutations(giteaDescriptor));
+  it('digests the fields a retried create, merge and label write replay by', () => {
+    const prepare = prepareWith(createStandardMutations(richDescriptor));
     expect(prepare('/pr/create', { title: 'Feature' }, target).digest(target))
-      .toBe('23035f5a7c84b6b8b9ec44c0d049581892e4d15b5d566ae6f9f8a9041477c3b4');
+      .toBe(digestMutationInput({
+        kind: 'change-request-create', actor, credential, target,
+        title: 'Feature', body: null, draft: false, remote: 'origin', headRemote: 'origin',
+      }));
     expect(prepare('/pr/merge', { method: 'squash' }).digest(numbered))
-      .toBe('77bebc0991b4c34029b850ae251f8bbcd80f9821d734c02b447d7fb4aac63ed4');
+      .toBe(digestMutationInput({ kind: 'change-request-merge', actor, credential, target: numbered, method: 'squash' }));
+    // A whole set, sorted and without repeats, so a retry in another order is the same request.
     expect(prepare('/issues/labels', { labels: ['bug', 'a', 'bug'] }).digest(numbered))
-      .toBe('ad9ec5b59683686e705b85b5f6866b1835a6306c81a73fb920bc0724d8890455');
+      .toBe(digestMutationInput({ kind: 'issue-labels', actor, credential, target: numbered, labels: ['a', 'bug'] }));
     // The two directions are different mutations under one target.
     expect(prepare('/pr/draft', {}).digest(numbered)).not.toBe(prepare('/pr/ready', {}).digest(numbered));
   });
 
   it('digests a conversation comment edit by its id and text, and a delete by its id alone', () => {
-    const prepare = prepareWith(createStandardMutations(giteaDescriptor));
+    const prepare = prepareWith(createStandardMutations(richDescriptor));
     expect(prepare('/pr/comment/update', { commentId: '7', body: 'Fixed' }).digest(numbered))
       .toBe(digestMutationInput({
         kind: 'change-request-comment-update', actor, credential, target: numbered, commentId: '7', body: 'Fixed',
@@ -133,8 +150,8 @@ describe('standard mutations', () => {
 
   it('digests the same input the same way whatever the descriptor, so the host owns the digest', () => {
     const forge = prepareWith(createStandardMutations(descriptor))('/pr/comment', { body: 'hello' });
-    const gitea = prepareWith(createStandardMutations(giteaDescriptor))('/pr/comment', { body: 'hello' });
-    expect(forge.digest(numbered)).toBe(gitea.digest(numbered));
+    const rich = prepareWith(createStandardMutations(richDescriptor))('/pr/comment', { body: 'hello' });
+    expect(forge.digest(numbered)).toBe(rich.digest(numbered));
     expect(forge.digest(numbered)).toBe(digestMutationInput({ kind: 'change-request-comment', actor, credential, target: numbered, body: 'hello' }));
     expect(forge.digest({ ...numbered, number: 6 })).not.toBe(forge.digest(numbered));
   });
@@ -314,7 +331,7 @@ describe('standard dismissal entries', () => {
   });
 
   it('omits the entry the descriptor does not offer', () => {
-    expect(createStandardMutations(giteaDescriptor).routes).toContain('/pr/review/dismiss');
+    expect(createStandardMutations(richDescriptor).routes).toContain('/pr/review/dismiss');
     expect(createStandardMutations(descriptor).routes).not.toContain('/pr/review/dismiss');
   });
 });

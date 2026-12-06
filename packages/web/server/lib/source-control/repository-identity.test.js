@@ -45,7 +45,7 @@ describe('source-control repository identity', () => {
       .update(String(dev)).update('\0').update(String(stats.ino)).digest('base64url')}`;
     const store = createBindingStore({ filePath: path.join(makeDirectory(), 'bindings.json') });
     const credentialId = createHttpsCredentialReference({
-      provider: 'gitlab', instance: 'https://example.com', credentialId: 'fixture-account',
+      provider: 'ext-forge', instance: 'https://example.com', credentialId: 'fixture-account',
       credentialRevision: 1, providerUserId: 'https://example.com#7',
     });
     const endpoint = { displayUrl: 'https://example.com/team/repository.git', fingerprint: fingerprintRemoteUrl('https://example.com/team/repository.git') };

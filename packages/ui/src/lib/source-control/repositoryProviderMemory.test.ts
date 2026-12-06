@@ -23,16 +23,16 @@ describe('repository provider memory', () => {
 
     let notified = 0;
     const unsubscribe = first.subscribeRepositoryProviderMemory(() => { notified += 1; });
-    first.rememberRepositoryProvider('runtime-a', '/projects/app', 'gitlab');
-    first.rememberRepositoryProvider('runtime-a', '/projects/app', 'gitlab');
+    first.rememberRepositoryProvider('runtime-a', '/projects/app', 'mergehost');
+    first.rememberRepositoryProvider('runtime-a', '/projects/app', 'mergehost');
     unsubscribe();
     expect(notified).toBe(1);
-    expect(first.rememberedRepositoryProvider('runtime-a', '/projects/app')).toBe('gitlab');
+    expect(first.rememberedRepositoryProvider('runtime-a', '/projects/app')).toBe('mergehost');
     // The same path on another machine is another project.
     expect(first.rememberedRepositoryProvider('runtime-b', '/projects/app')).toBeNull();
 
     const reloaded = await import(`./repositoryProviderMemory?second=${Date.now()}`);
-    expect(reloaded.rememberedRepositoryProvider('runtime-a', '/projects/app')).toBe('gitlab');
+    expect(reloaded.rememberedRepositoryProvider('runtime-a', '/projects/app')).toBe('mergehost');
   });
 
   test('keeps any served provider id, old and new, and drops only a malformed entry', async () => {

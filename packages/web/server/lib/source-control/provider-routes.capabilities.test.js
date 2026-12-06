@@ -5,21 +5,53 @@ import { registerProviderRoutes } from './provider-routes.js';
 import { registerSourceControlRoutes } from './routes.js';
 import { createProviderDescriptors } from './provider-descriptors.js';
 import { createSourceControlProviders } from './provider-registry.js';
-import { gitlabDescriptor } from '../gitlab/descriptor.js';
+import { buildExtensionDescriptor } from './extension-descriptor.js';
 
 /**
  * A provider that turns capabilities off still answers every route the shell
  * knows, with a stable 501; an unknown provider or path under the module's
  * prefix answers the 404 catch-all. Neither ever reaches the OpenCode proxy.
  */
-const acme = Object.freeze({
-  ...gitlabDescriptor,
-  id: 'acme',
+const contribution = (capabilities = {}) => ({
+  wire: 1,
   label: 'Acme',
-  instance: { ...gitlabDescriptor.instance, defaultInstances: [] },
-  authMethods: { device: false, pat: true, cli: false },
+  terminology: { changeRequest: 'pullRequest', ci: 'checks' },
+  referencePrefix: { changeRequest: '#', issue: '#' },
+  repositoryPath: 'owner/name',
+  instances: {
+    defaultInstances: [],
+    custom: true,
+    allowLoopbackHttp: true,
+    allowPort: true,
+    placeholder: 'https://acme.example.com',
+  },
   capabilities: {
-    ...gitlabDescriptor.capabilities,
+    projects: true, issues: true, changeRequests: true, draftChangeRequests: true,
+    merge: { methods: ['merge', 'squash'] }, ci: true, comments: true, commentEdit: true, reviews: true,
+    state: true, labels: true, reviewers: true, changeRequestPatch: true, liveSummaries: true,
+    ...capabilities,
+  },
+  token: { header: 'authorization', scheme: 'token', scopes: ['repo'], createPath: '/settings/tokens' },
+  transport: { httpsUsername: { kind: 'login' }, appendDotGitToHttpsClone: false },
+  limits: { commentMaxLength: 65_536, reviewerId: 'numeric', labelsMax: 20, reviewersMax: 10 },
+  trackedItems: { batchLimit: 25 },
+  presentation: {
+    abbreviation: 'PR',
+    promptNoun: 'pull request',
+    sharedNumberSpace: true,
+    iconPath: 'M2 6h15v5.5z',
+    urls: { changeRequest: ['/{owner}/{repo}/pulls/{number}'], issue: ['/{owner}/{repo}/issues/{number}'] },
+    features: { authorCanReview: true, issueCloseReason: false },
+    changeRequestTemplates: [],
+  },
+});
+const guest = { name: 'Acme', version: '1.0.0' };
+const base = buildExtensionDescriptor({ guestId: 'acme', contribution: contribution(), guest });
+const acme = Object.freeze({
+  ...base,
+  id: 'acme',
+  capabilities: {
+    ...base.capabilities,
     merge: false,
     labels: false,
     reviewThreads: { start: false, reply: false, resolve: false },

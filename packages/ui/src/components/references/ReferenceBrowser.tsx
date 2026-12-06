@@ -18,15 +18,10 @@ import {
     REPOSITORY_PEOPLE_LABEL_KEYS,
     REPOSITORY_STATE_LABEL_KEYS,
     REPOSITORY_STATES,
-    TRACKER_PEOPLE_FILTERS,
-    TRACKER_PEOPLE_LABEL_KEYS,
-    TRACKER_PRIORITY_FILTERS,
-    TRACKER_PRIORITY_LABEL_KEYS,
     referencePickerItemKey,
     repositoryKindOfTab,
     repositoryKindTabs,
     stateQualifierIn,
-    trackerStateFilterLabel,
     type ReferencePickerItem,
 } from './referencePickerItems';
 import { readyValue, type ReferenceBrowser } from './useReferenceBrowser';
@@ -39,7 +34,6 @@ const NO_PULLS_KEYS = {
 
 export const ReferenceBrowserTabs: React.FC<{ browser: ReferenceBrowser }> = ({ browser }) => {
     const { t } = useI18n();
-    if (browser.source !== 'repository') return null;
     const tabs = repositoryKindTabs(t, browser.term, browser.discussions)
         .map((tab) => ({ ...tab, icon: <Icon name={tab.icon} className="size-3.5" /> }));
     return (
@@ -61,31 +55,24 @@ const NO_LABEL_NAMES: readonly string[] = [];
 
 const ReferenceFilterMenu: React.FC<{ browser: ReferenceBrowser }> = ({ browser }) => {
     const { t } = useI18n();
-    const { source, trackerDescriptor } = browser;
-    const { state, people, priority } = browser.trackerFilter;
-    const { filters } = trackerDescriptor.capabilities;
     const repository = browser.repositoryFilter;
     const applied = repository.labels;
-    const labelsAvailable = source === 'repository' && !browser.across && browser.repositoryKind !== 'discussion' && Boolean(browser.directory);
+    const labelsAvailable = !browser.across && browser.repositoryKind !== 'discussion' && Boolean(browser.directory);
     const shownLabels = labelsAvailable ? applied : NO_LABEL_NAMES;
     const labelSummary = shownLabels.length === 0 ? null : shownLabels.length === 1 ? shownLabels[0] : `${shownLabels[0]} +${shownLabels.length - 1}`;
     const appliedNames = shownLabels.join(', ');
-    const advancedSearch = source === 'repository' && browser.descriptor.features.advancedSearch;
+    const advancedSearch = browser.descriptor.features.advancedSearch;
     const stateQualifier = advancedSearch ? stateQualifierIn(browser.query) : null;
     const peopleQualifier = advancedSearch ? browser.query.match(QUALIFIER_PEOPLE)?.[0].trim() ?? null : null;
     const stateFromSearch = stateQualifier !== null;
     const peopleFromSearch = peopleQualifier !== null;
 
-    const statusText = stateFromSearch ? stateQualifier : source === 'repository'
-        ? t(REPOSITORY_STATE_LABEL_KEYS[repository.state])
-        : trackerStateFilterLabel(state, t);
-    const peopleText = peopleFromSearch ? peopleQualifier : source === 'repository'
-        ? (repository.people === 'any' ? null : t(REPOSITORY_PEOPLE_LABEL_KEYS[repository.people]))
-        : (people === 'any' ? null : t(TRACKER_PEOPLE_LABEL_KEYS[people]));
-    const summary = [statusText, peopleText, source === 'repository' ? labelSummary : priority === 'all' ? null : t(TRACKER_PRIORITY_LABEL_KEYS[priority])]
+    const statusText = stateFromSearch ? stateQualifier : t(REPOSITORY_STATE_LABEL_KEYS[repository.state]);
+    const peopleText = peopleFromSearch ? peopleQualifier : (repository.people === 'any' ? null : t(REPOSITORY_PEOPLE_LABEL_KEYS[repository.people]));
+    const summary = [statusText, peopleText, labelSummary]
         .filter(Boolean)
         .join(' · ');
-    const title = source === 'repository' ? [statusText, peopleText, appliedNames || null].filter(Boolean).join(' · ') : summary;
+    const title = [statusText, peopleText, appliedNames || null].filter(Boolean).join(' · ');
     const filterLabel = t('references.picker.filter.label');
 
     const group = <T extends string>(
@@ -105,16 +92,10 @@ const ReferenceFilterMenu: React.FC<{ browser: ReferenceBrowser }> = ({ browser 
         },
         taken: takenQualifier !== null,
     });
-    const groups: ReferenceFilterGroup[] = source === 'repository'
-        ? [
-            group(t('references.picker.filter.group.status'), repository.state, REPOSITORY_STATES[browser.repositoryKind], (option) => t(REPOSITORY_STATE_LABEL_KEYS[option]), (option) => browser.selectRepositoryFilter({ state: option }), stateQualifier),
-            group(t('references.picker.filter.group.people'), repository.people, REPOSITORY_PEOPLE[browser.repositoryKind], (option) => t(REPOSITORY_PEOPLE_LABEL_KEYS[option]), (option) => browser.selectRepositoryFilter({ people: option }), peopleQualifier),
-        ]
-        : [
-            group(t('references.picker.filter.group.status'), state, trackerDescriptor.stateFilters, (option) => trackerStateFilterLabel(option, t), (option) => browser.selectTrackerFilter({ state: option })),
-            ...(filters.people ? [group(t('references.picker.filter.group.people'), people, TRACKER_PEOPLE_FILTERS, (option) => t(TRACKER_PEOPLE_LABEL_KEYS[option]), (option) => browser.selectTrackerFilter({ people: option }))] : []),
-            ...(filters.priority ? [group(t('references.picker.filter.group.priority'), priority, TRACKER_PRIORITY_FILTERS, (option) => t(TRACKER_PRIORITY_LABEL_KEYS[option]), (option) => browser.selectTrackerFilter({ priority: option }))] : []),
-        ];
+    const groups: ReferenceFilterGroup[] = [
+        group(t('references.picker.filter.group.status'), repository.state, REPOSITORY_STATES[browser.repositoryKind], (option) => t(REPOSITORY_STATE_LABEL_KEYS[option]), (option) => browser.selectRepositoryFilter({ state: option }), stateQualifier),
+        group(t('references.picker.filter.group.people'), repository.people, REPOSITORY_PEOPLE[browser.repositoryKind], (option) => t(REPOSITORY_PEOPLE_LABEL_KEYS[option]), (option) => browser.selectRepositoryFilter({ people: option }), peopleQualifier),
+    ];
     const labelSection: ReferenceFilterLabelSection | null = labelsAvailable ? {
         kind: 'provider',
         directory: browser.directory,
@@ -142,14 +123,11 @@ export const ReferenceBrowserSearch: React.FC<{
     trailing?: React.ReactNode;
 }> = ({ browser, onKeyDown, trailing }) => {
     const { t } = useI18n();
-    const { source, term, isMobile, list, query, searchRef } = browser;
-    const tracked = source !== 'repository';
-    const discussions = !tracked && browser.repositoryKind === 'discussion';
-    const placeholder = t(tracked ? 'references.picker.search.tracker' : discussions ? 'references.picker.search.discussions' : `references.picker.search.${term}`);
-    const shortPlaceholder = t(tracked
-        ? 'references.picker.search.mobile.tracker'
-        : discussions ? 'references.picker.search.mobile.discussions' : `references.picker.search.mobile.${term}`);
-    const advancedHint = source === 'repository' && !discussions && browser.descriptor.features.advancedSearch
+    const { term, isMobile, list, query, searchRef } = browser;
+    const discussions = browser.repositoryKind === 'discussion';
+    const placeholder = t(discussions ? 'references.picker.search.discussions' : `references.picker.search.${term}`);
+    const shortPlaceholder = t(discussions ? 'references.picker.search.mobile.discussions' : `references.picker.search.mobile.${term}`);
+    const advancedHint = !discussions && browser.descriptor.features.advancedSearch
         ? ` · ${t('references.picker.search.advancedHint')}`
         : '';
 
@@ -212,7 +190,7 @@ export const ReferenceBrowserList: React.FC<{
     notice?: React.ReactNode;
 }> = ({ browser, label, multiselectable, onOpenSettings, rowSelection, onActivate, onShow, notice }) => {
     const { t } = useI18n();
-    const { source, sourceStatus, list, items, term, descriptor, isMobile, directory, debouncedQuery, repositoryKind, tracker } = browser;
+    const { sourceStatus, list, items, term, descriptor, isMobile, directory, debouncedQuery, repositoryKind } = browser;
 
     const sentinelRef = React.useRef<HTMLDivElement>(null);
     const { hasMore, loadMore, loadingMore, error } = list;
@@ -233,7 +211,6 @@ export const ReferenceBrowserList: React.FC<{
     );
     const emptyText = () => {
         if (debouncedQuery.trim()) return t('references.picker.empty.search');
-        if (tracker) return t('references.picker.empty.tracker');
         if (repositoryKind === 'issue') return t('references.picker.empty.issues');
         if (repositoryKind === 'discussion') return t('references.picker.empty.discussions');
         return t(NO_PULLS_KEYS[term]);
@@ -243,14 +220,12 @@ export const ReferenceBrowserList: React.FC<{
     if (sourceStatus === 'disconnected' || list.unavailable === 'disconnected') {
         return centered(
             <>
-                <span>{tracker
-                    ? t('references.picker.empty.tracker.notConnected', { provider: browser.trackerDescriptor.name })
-                    : t(`references.picker.empty.notConnected.${term}`, { provider: descriptor.label })}</span>
+                <span>{t(`references.picker.empty.notConnected.${term}`, { provider: descriptor.label })}</span>
                 <Button size="sm" variant="outline" onClick={onOpenSettings}>{t('references.picker.actions.openSettings')}</Button>
             </>,
         );
     }
-    if (source === 'repository' && !directory) return centered(t('references.picker.empty.noProject'));
+    if (!directory) return centered(t('references.picker.empty.noProject'));
     if (list.unavailable === 'no-repo') {
         return (
             <>
@@ -293,7 +268,7 @@ export const ReferenceBrowserList: React.FC<{
                         <ReferencePickerRow
                             key={key}
                             item={item}
-                            pullStatus={item.source === 'repository' ? readyValue(browser.pullStatusOf(item.reference, item.directory)) : null}
+                            pullStatus={readyValue(browser.pullStatusOf(item.reference, item.directory))}
                             showRepository={browser.across}
                             highlighted={!isMobile && key === browser.effectiveHighlightKey}
                             checked={selection?.checked ?? null}

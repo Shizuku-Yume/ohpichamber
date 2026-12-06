@@ -11,10 +11,10 @@ import {
 } from './start-session.ts';
 
 const request = {
-  providerId: 'gitlab',
+  providerId: 'ext-reviewhost',
   id: '!12',
   title: 'Fix login',
-  url: 'https://gitlab.com/acme/app/-/merge_requests/12',
+  url: 'https://review.example.com/acme/app/-/merge_requests/12',
   kind: 'pull' as const,
   author: 'ada',
   branches: { head: 'feature', base: 'main' },
@@ -57,11 +57,11 @@ describe('planStartGuestSession', () => {
     expect(plan.worktree).toBe(true);
     expect(plan.kind).toBe('pr');
     expect(plan.linked).toEqual({
-      id: 'guest:gitlab:!12',
-      providerId: 'gitlab',
+      id: 'guest:ext-reviewhost:!12',
+      providerId: 'ext-reviewhost',
       identifier: '!12',
       title: 'Fix login',
-      url: 'https://gitlab.com/acme/app/-/merge_requests/12',
+      url: 'https://review.example.com/acme/app/-/merge_requests/12',
       kind: 'guest',
       thread: 'pull',
       author: 'ada',

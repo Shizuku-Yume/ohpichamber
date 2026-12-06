@@ -9,7 +9,7 @@ Owns shared Markdown parsing, sanitization, presentation, code highlighting, med
 ### Links, policy, and structure
 
 - Scheme parsing skips URL construction for ordinary identifiers and paths; malformed `href` escapes keep their literal spelling; unsafe or unsupported links stay inert.
-- App-owned tracker, repository, and commit routes outrank extension claims via click-time registry reads (no per-link registry subscription).
+- App-owned repository and commit routes outrank extension claims via click-time registry reads (no per-link registry subscription).
 - Authored HTML cannot inject navigation metadata (`data-oc-guest-link` is stripped by `rehypeMarkdownPolicy`) or arbitrary utility classes; only approved language classes survive on code, and surviving inputs are disabled checkboxes. Validated generated links can restore their app URL after hardening alters custom schemes.
 - Direction annotation runs after sanitization removes authored `dir`: prose blocks resolve independently (excluding code and nested containers, with adjacent raw HTML blocks acting as word boundaries); uniform lists inherit item direction for markers and gutters, while mixed lists keep surrounding direction.
 - Math preserves CommonMark code and link destinations: bracket math takes its own container-relative line so escaped bracket prose stays prose; single-dollar candidates stop at link boundaries before parsing consumes link punctuation; interval brackets and comparisons remain valid math, and URL labels stay readable URLs.

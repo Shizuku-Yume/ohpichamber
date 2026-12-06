@@ -7,7 +7,7 @@ import type { TrackedItemState, TrackedThread } from '@/lib/trackedItems/model';
 const github: SourceControlReadContext = {
   provider: 'github', instance: 'github.com', directory: '/repo', repositoryId: 'repo', accountId: 'github.com#7', bindingRevision: 1, primaryRemote: 'origin',
 };
-const gitlab: SourceControlReadContext = { ...github, provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'gitlab#3' };
+const enterprise: SourceControlReadContext = { ...github, instance: 'https://ghe.example.com', accountId: 'ghe#3' };
 
 const pull = (number: number, url = `https://github.com/acme/app/pull/${number}`): RepositoryChangeRequestReference => ({
   kind: 'pull', provider: 'github', number, title: `PR ${number}`, url,
@@ -41,8 +41,8 @@ beforeAll(async () => {
   store = await import('@/stores/useTrackedItemsStore');
   runtime = await import('@/lib/runtime-switch');
   providers = await import('@/lib/source-control/providers/registry');
-  const { githubLikeDescriptor, gitlabLikeDescriptor } = await import('@/lib/source-control/providers/descriptor.fixture');
-  const ordered = [githubLikeDescriptor(), gitlabLikeDescriptor()];
+  const { githubLikeDescriptor } = await import('@/lib/source-control/providers/descriptor.fixture');
+  const ordered = [githubLikeDescriptor()];
   providers.useSourceControlProviderRegistry.setState({ ordered, byId: new Map(ordered.map((entry) => [entry.id, entry])), status: 'ready', holdsList: true });
 });
 
@@ -121,13 +121,13 @@ test('checks that finish while the list is on screen replace the status asked wi
   view.unmount();
 });
 
-test('a GitLab merge request is followed by its project path, subgroups included, and closed items not at all', async () => {
-  const items: RepositoryReference[] = [pull(4, 'https://gitlab.com/group/sub/app/-/merge_requests/4'), { ...pull(5), state: 'closed' }];
-  const contextOf = () => gitlab;
+test('an enterprise pull in an owner team is followed on its instance, and closed items not at all', async () => {
+  const items: RepositoryReference[] = [pull(4, 'https://ghe.example.com/team/app/pull/4'), { ...pull(5), state: 'closed' }];
+  const contextOf = () => enterprise;
   const reads = [{ start: 0, read: { at: Date.now(), forced: false } }];
   const view = await render(() => live.useLiveReferences(items, contextOf, reads));
   expect(view.current().followed).toEqual([
-    { provider: 'gitlab', instance: 'https://gitlab.com', kind: 'pull', owner: 'group/sub', repo: 'app', number: 4, accountId: 'gitlab#3' },
+    { provider: 'github', instance: 'https://ghe.example.com', kind: 'pull', owner: 'team', repo: 'app', number: 4, accountId: 'ghe#3' },
   ]);
   view.unmount();
 });

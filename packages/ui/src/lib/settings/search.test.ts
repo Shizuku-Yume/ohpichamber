@@ -132,19 +132,6 @@ describe('settings search', () => {
       expect(results.find((result) => result.id === 'appearance.scrollbars-vscode')?.page).toBe('appearance');
     }
   });
-  test('finds Linear connect on the integrations page', () => {
-    const results = buildSettingsSearchResults({
-      query: 'linear',
-      runtimeCtx,
-      t,
-      getPageTitle: (page) => page,
-    });
-
-    expect(results.some((result) => result.id === 'integrations.linear')).toBe(true);
-    expect(results.some((result) => result.id === 'integrations.linear.add-workspace')).toBe(true);
-    expect(results.some((result) => result.id === 'integrations.linear.mapping')).toBe(true);
-  });
-
   test('finds the chat input history scope setting', () => {
     const results = buildSettingsSearchResults({
       query: 'input history scope',
@@ -186,7 +173,6 @@ describe('settings search', () => {
       getPageTitle: (page) => page,
     });
     expect(connectResults.some((result) => result.id === 'integrations.source-control.github.connect')).toBe(true);
-    expect(connectResults.some((result) => result.id === 'integrations.source-control.gitlab.connect')).toBe(true);
   });
 
 
@@ -225,7 +211,7 @@ describe('settings search', () => {
 
   test('finds guest extension panels on the integrations page', () => {
     const results = buildSettingsSearchResults({
-      query: 'gitlab',
+      query: 'guest extension panel',
       runtimeCtx,
       t,
       getPageTitle: (page) => page,

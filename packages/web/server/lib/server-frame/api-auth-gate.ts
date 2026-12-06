@@ -8,7 +8,7 @@ const selfAuthenticatedApiPaths = new Set(['/api/git/repository-credential']);
 
 const isGuestOauthCallback = (req: Request) => (
   req.method === 'GET'
-  && /^\/(?:guests\/[a-z][a-z0-9-]*|tracker\/ext-[a-z][a-z0-9-]*)\/oauth\/callback$/.test(req.path || '')
+  && /^\/guests\/[a-z][a-z0-9-]*\/oauth\/callback$/.test(req.path || '')
 );
 
 const isMcpOauthCallback = (req: Request) => (

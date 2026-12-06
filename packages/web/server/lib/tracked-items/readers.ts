@@ -1,6 +1,6 @@
-import type { SourceControlReadInput, TrackedItemReaderOptions, TrackedItemReaders, WorkItemsReadInput } from './contracts.js';
+import type { SourceControlReadInput, TrackedItemReaderOptions, TrackedItemReaders } from './contracts.js';
 
-export function createTrackedItemReaders({ readLiveSummaries, trackers }: TrackedItemReaderOptions): TrackedItemReaders {
+export function createTrackedItemReaders({ readLiveSummaries }: TrackedItemReaderOptions): TrackedItemReaders {
   return {
     async sourceControl({ provider, instance, accountId = null, pulls, issues, discussions = [], details = false }: SourceControlReadInput) {
       if (!(readLiveSummaries instanceof Function)) return { status: 'disconnected' };
@@ -12,14 +12,6 @@ export function createTrackedItemReaders({ readLiveSummaries, trackers }: Tracke
           : { status: result.status };
       }
       return { status: 'ok', pulls: result.summaries ?? [], issues: result.issueSummaries ?? [], discussions: result.discussionSummaries ?? [] };
-    },
-
-    async workItems({ provider, identifiers }: WorkItemsReadInput) {
-      const tracker = await trackers?.implementation(provider);
-      if (!(tracker?.liveSummaries instanceof Function)) return { status: 'disconnected' };
-      const result = await tracker.liveSummaries(identifiers);
-      if (!result?.connected) return { status: 'disconnected' };
-      return { status: 'ok', items: result.items ?? [] };
     },
   };
 }

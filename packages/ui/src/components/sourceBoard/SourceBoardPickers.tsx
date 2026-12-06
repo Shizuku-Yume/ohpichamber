@@ -5,33 +5,18 @@ import { Popover } from '@base-ui/react/popover';
 import { ProjectLabel, ProjectPickerSheet } from '@/components/chat/composer/ui/DraftTargetSelectors';
 import { useProjectsInSidebarOrder } from '@/components/session/sidebar/list/useProjectsInSidebarOrder';
 import { Icon } from '@/components/icon/Icon';
-import { toast } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuLabel,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { dropdownMenuPopupClass } from '@/components/ui/dropdown-menu.styles';
 import { handleDropdownNavigationKey } from '@/components/ui/dropdown-navigation';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { MobileSheetRow, MobileSheetSearch } from '@/components/ui/MobileSheetList';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
-import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
-import type { ProjectEntry, TrackerContainer } from '@/lib/api/types';
+import type { ProjectEntry } from '@/lib/api/types';
 import { useI18n } from '@/lib/i18n';
 import { isIMECompositionEvent } from '@/lib/ime';
-import { getRuntimeKey, subscribeRuntimeEndpointWillChange } from '@/lib/runtime-switch';
 import { rankByQuery } from '@/lib/search/fuzzySearch';
 import { cn, formatDirectoryName } from '@/lib/utils';
-import { trackerPresentation } from '@/lib/trackers/presentation';
-import { useTrackerDescriptor } from '@/lib/trackers/registry';
-import { useTrackerAuthEntry, useTrackerAuthStore } from '@/stores/useTrackerAuthStore';
 
 import { repositoryLabel } from './boardRepository';
 
@@ -284,94 +269,5 @@ export const SourceBoardRepositoryPicker: React.FC<{
                 </Popover.Positioner>
             </Popover.Portal>
         </Popover.Root>
-    );
-};
-
-const ALL_CONTAINERS = '__all__';
-const NO_ACCOUNTS: readonly never[] = [];
-
-export const SourceBoardContainerPicker: React.FC<{
-    provider: string;
-    containers: readonly TrackerContainer[];
-    selectedContainerId: string | null;
-    onSelectContainer: (containerId: string | null) => void;
-    onAccountSwitched: () => void;
-}> = ({ provider, containers, selectedContainerId, onSelectContainer, onAccountSwitched }) => {
-    const { t } = useI18n();
-    const { trackers } = useRuntimeAPIs();
-    const descriptor = useTrackerDescriptor(provider);
-    const { icon, copy } = trackerPresentation(provider);
-    const status = useTrackerAuthEntry(provider).status;
-    const accounts = status?.connected ? status.accounts ?? NO_ACCOUNTS : NO_ACCOUNTS;
-    const current = accounts.find((account) => account.current) ?? null;
-    const [switching, setSwitching] = React.useState(false);
-    const runtimeGeneration = React.useRef(0);
-    React.useEffect(() => {
-        const unsubscribe = subscribeRuntimeEndpointWillChange(() => {
-            runtimeGeneration.current += 1;
-            setSwitching(false);
-        });
-        return () => { runtimeGeneration.current += 1; unsubscribe(); };
-    }, []);
-    const accountName = (account: (typeof accounts)[number]) => account.name?.trim() || account.id;
-    const canSwitch = descriptor.capabilities.multipleAccounts && accounts.length > 1 && Boolean(current) && Boolean(trackers);
-    const containerName = containers.find((container) => container.id === selectedContainerId)?.name ?? t(copy.containerAll);
-
-    if (!descriptor.capabilities.projectMapping && !canSwitch) return null;
-
-    const activate = async (accountId: string) => {
-        if (!current || accountId === current.id || switching || !trackers) return;
-        const runtimeKey = getRuntimeKey();
-        const generation = runtimeGeneration.current;
-        const isCurrentRuntime = () => generation === runtimeGeneration.current && runtimeKey === getRuntimeKey();
-        setSwitching(true);
-        try {
-            const nextStatus = await trackers.authActivate(provider, accountId);
-            if (!isCurrentRuntime()) return;
-            useTrackerAuthStore.getState().setStatus(provider, nextStatus);
-            onAccountSwitched();
-            toast.success(t(copy.accountSwitched));
-        } catch (error) {
-            if (isCurrentRuntime()) toast.error(t(copy.accountSwitchFailed), { description: error instanceof Error ? error.message : String(error) });
-        } finally {
-            if (isCurrentRuntime()) setSwitching(false);
-        }
-    };
-
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t(copy.containerLabel)}
-                    disabled={switching}
-                    className={cn('min-w-0 w-fit shrink-0 justify-start gap-1 normal-case data-[popup-open]:bg-interactive-hover', TRIGGER_CLASS.toolbar)}
-                >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                        <Icon name={icon} className="size-3.5 shrink-0" />
-                        {canSwitch && current ? <span className="truncate text-muted-foreground">{accountName(current)} /</span> : null}
-                        <span className="truncate">{containerName}</span>
-                        <Icon name="arrow-down-s" className="size-4 shrink-0 opacity-50" />
-                    </span>
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-64">
-                <DropdownMenuLabel>{t(copy.containerLabel)}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={selectedContainerId ?? ALL_CONTAINERS} onValueChange={(value) => onSelectContainer(value === ALL_CONTAINERS ? null : String(value))}>
-                    <DropdownMenuRadioItem value={ALL_CONTAINERS}>{t(copy.containerAll)}</DropdownMenuRadioItem>
-                    {containers.map((container) => <DropdownMenuRadioItem key={container.id} value={container.id}>{container.name}</DropdownMenuRadioItem>)}
-                </DropdownMenuRadioGroup>
-                {canSwitch && current ? (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel>{t(copy.accountLabel)}</DropdownMenuLabel>
-                        <DropdownMenuRadioGroup value={current.id} onValueChange={(value) => void activate(String(value))}>
-                            {accounts.map((account) => <DropdownMenuRadioItem key={account.id} value={account.id}>{accountName(account)}</DropdownMenuRadioItem>)}
-                        </DropdownMenuRadioGroup>
-                    </>
-                ) : null}
-            </DropdownMenuContent>
-        </DropdownMenu>
     );
 };

@@ -33,7 +33,6 @@ export const createPreferenceActions: UIStoreSlice<
   | 'setOpenLinksInBrowserPanel'
   | 'setLiveBrowserTabLimit'
   | 'setAgentBrowserSharesLogins'
-  | 'setOpenTrackerLinksOnBoard'
   | 'setFileTreeSide'
   | 'setAutoDeleteAfterDays'
   | 'setSessionRetentionAction'
@@ -209,10 +208,6 @@ export const createPreferenceActions: UIStoreSlice<
 
   setAgentBrowserSharesLogins: (value) => {
     set({ agentBrowserSharesLogins: value });
-  },
-
-  setOpenTrackerLinksOnBoard: (value) => {
-    set({ openTrackerLinksOnBoard: value });
   },
 
   setFileTreeSide: (side) => {

@@ -30,8 +30,6 @@ const pull: Extract<ComposerReference, { kind: 'change-request' }> = {
     contextText: 'pr 7',
 };
 
-const linear: ComposerReference = { kind: 'tracker-item', provider: 'linear', identifier: 'ENG-3', title: 'Login', url: 'https://linear.app/x/issue/ENG-3', contextText: 'linear' };
-
 const guest: ComposerReference = {
     kind: 'guest',
     providerId: 'jira',
@@ -44,11 +42,10 @@ const guest: ComposerReference = {
 };
 
 test('references from every source sit side by side in attach order', () => {
-    const list = withComposerReferences([issue(1)], [pull, linear, guest, issue(2)]);
+    const list = withComposerReferences([issue(1)], [pull, guest, issue(2)]);
     expect(list.map(composerReferenceKey)).toEqual([
         'repository:https://github.com/acme/app/issues/1',
         'repository:https://github.com/acme/app/pull/7',
-        'linear:ENG-3',
         'guest:jira:OPS-2',
         'repository:https://github.com/acme/app/issues/2',
     ]);
@@ -56,7 +53,7 @@ test('references from every source sit side by side in attach order', () => {
 
 test('attaching an item again replaces it where it stands', () => {
     const withDiff = { ...pull, includeDiff: true, contextText: 'pr 7 with diff' };
-    const list = withComposerReferences([issue(1), pull, linear], [withDiff, issue(1, 'Renamed')]);
+    const list = withComposerReferences([issue(1), pull, guest], [withDiff, issue(1, 'Renamed')]);
     expect(list).toHaveLength(3);
     expect(list[1]).toEqual(withDiff);
     expect(list[0]).toMatchObject({ title: 'Renamed' });
@@ -81,8 +78,8 @@ test('change request source links merge without the canonical URL and survive pi
 });
 
 test('removing one keeps the rest', () => {
-    const list = withoutComposerReference([issue(1), pull, linear], composerReferenceKey(pull));
-    expect(list.map(composerReferenceKey)).toEqual(['repository:https://github.com/acme/app/issues/1', 'linear:ENG-3']);
+    const list = withoutComposerReference([issue(1), pull, guest], composerReferenceKey(pull));
+    expect(list.map(composerReferenceKey)).toEqual(['repository:https://github.com/acme/app/issues/1', 'guest:jira:OPS-2']);
 });
 
 test('a reference sends its text and identity, and a guest keeps its data', () => {
@@ -93,6 +90,5 @@ test('a reference sends its text and identity, and a guest keeps its data', () =
 test('a sent reference becomes the session link the sidebar reads', () => {
     expect(toLinkedIssue(pull, 5)).toMatchObject({ id: 'acme/app#7', kind: 'pull', number: 7, linkedAt: 5 });
     expect(toLinkedIssue(issue(3), 5)).toMatchObject({ id: 'acme/app#3', kind: 'issue' });
-    expect(toLinkedIssue(linear, 5)).toMatchObject({ id: 'linear:ENG-3', kind: 'tracker', provider: 'linear', identifier: 'ENG-3' });
     expect(toLinkedIssue(guest, 5)).toMatchObject({ id: 'guest:jira:OPS-2', kind: 'guest', thread: 'issue', data: { status: 'open' } });
 });

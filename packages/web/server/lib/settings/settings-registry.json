@@ -128,17 +128,6 @@
         "max": 20
       }
     },
-    "openTrackerLinksOnBoard": {
-      "scope": "profile",
-      "surfaces": [
-        "web",
-        "desktop",
-        "mobile"
-      ],
-      "validate": {
-        "kind": "boolean"
-      }
-    },
     "worktreeArchiveOnDoneEnabled": {
       "scope": "instance",
       "validate": {
@@ -382,12 +371,6 @@
       }
     },
     "githubScopes": {
-      "scope": "instance",
-      "validate": {
-        "kind": "nonEmptyTrimmedString"
-      }
-    },
-    "gitlabClientId": {
       "scope": "instance",
       "validate": {
         "kind": "nonEmptyTrimmedString"

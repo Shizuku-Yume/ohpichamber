@@ -263,21 +263,6 @@ describe("linking items through the server", () => {
     expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ entries: [issue, guestEntry], linked: true })
   })
 
-  test("serializes Linear in its documented stored form alongside neutral tracker links", async () => {
-    seed()
-    const linear: LinkedIssue = { id: "linear:ENG-3", kind: "tracker", provider: "linear", identifier: "ENG-3", title: "Spec", url: "https://linear.app/x/issue/ENG-3", linkedAt: 3 }
-    const tracker: LinkedIssue = { id: "jira:OPS-4", kind: "tracker", provider: "jira", identifier: "OPS-4", title: "Outage", url: "https://jira.example/browse/OPS-4", linkedAt: 4 }
-    const storedLinear = { ...linear, kind: "linear" }
-    const metadata = { ohpichamber: { linked_issues: [issue, storedLinear, tracker] } }
-    const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ metadata }))
-
-    const updated = await addLinkedIssues("session-a", directory, [issue, linear, tracker])
-
-    const calls = fetch.mock.calls.filter(([input]) => String(input).includes("/sessions/session-a/links"))
-    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ entries: [issue, storedLinear, tracker], linked: true })
-    expect(updated.metadata).toEqual(metadata)
-  })
-
   test("rejects when the server cannot serve the route, like the callers' catch expects", async () => {
     seed()
     spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }))

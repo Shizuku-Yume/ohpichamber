@@ -8,7 +8,6 @@ const BRANDS = {
   atlassian: 'atlassian',
   notion: 'notion',
   asana: 'asana',
-  gitlab: 'gitlab',
   figma: 'figma',
   canva: 'canva',
   miro: 'miro',

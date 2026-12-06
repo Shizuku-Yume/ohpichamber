@@ -86,13 +86,6 @@ describe('settings helpers', () => {
     expect(helpers.sanitizeSettingsUpdate({})).toEqual({});
   });
 
-  it('sanitizes the optional GitLab OAuth client ID', () => {
-    const helpers = createTestHelpers();
-    expect(helpers.sanitizeSettingsUpdate({ gitlabClientId: ' client-id ' })).toEqual({ gitlabClientId: 'client-id' });
-    expect(helpers.sanitizeSettingsUpdate({ gitlabClientId: '' })).toEqual({});
-    expect(helpers.sanitizeSettingsUpdate({ gitlabClientId: 42 })).toEqual({});
-  });
-
   it('persists only a valid tunnel HTTPS port', () => {
     const helpers = createTestHelpers();
     expect(helpers.sanitizeSettingsUpdate({ tunnelHttpsPort: 8443 })).toEqual({ tunnelHttpsPort: 8443 });
@@ -888,7 +881,7 @@ describe('settings registry gate', () => {
     projects: [{ id: 'p', path: '/home/testuser/project' }], activeProjectId: 'p',
     pinnedDirectories: ['/home/testuser/project'],
     desktopLanAccessEnabled: true, desktopKeepAwakeEnabled: true, desktopMinimizeToTrayEnabled: true, desktopMacMenuBarEnabled: true, desktopLinuxNativeFrame: true, sidebarShowChatsSection: false,
-    desktopUiPassword: 'secret', githubClientId: 'client', githubScopes: 'repo', gitlabClientId: 'gitlab-client', skillCatalogs: [{ id: 'c', label: 'C', source: 'https://x' }],
+    desktopUiPassword: 'secret', githubClientId: 'client', githubScopes: 'repo', skillCatalogs: [{ id: 'c', label: 'C', source: 'https://x' }],
     defaultGitIdentityId: 'global', permissionDefaultMode: 'safety', messageSearchEnabled: true, messageSearchReasoningEnabled: true,
     // The Host-owned per-session policy: modes for current clients, booleans
     // from before the modes, and the revision the runtime increments.
@@ -898,7 +891,7 @@ describe('settings registry gate', () => {
     agentControlToolEnabled: true, agentTerminalToolEnabled: true, agentWebToolEnabled: true, browserProvider: 'builtin', agentNotifyToolEnabled: true, agentScheduleToolEnabled: true, agentUsageToolEnabled: true, agentSecretToolEnabled: true, agentActionsToolEnabled: true, agentScriptWaitsEnabled: true,
     // Registry keys the settings-registry regeneration added; the gate fails
     // without a fixture line for each, and these are their real shapes.
-    openLinksInBrowserPanel: true, liveBrowserTabLimit: 4, openTrackerLinksOnBoard: true, layoutAnimations: true,
+    openLinksInBrowserPanel: true, liveBrowserTabLimit: 4, layoutAnimations: true,
     worktreeArchiveOnDoneEnabled: true,
     agentKnowledgeToolEnabled: true, agentRenderToolEnabled: true,
     agentScheduleToolEnabled: true, agentUsageToolEnabled: true, agentSecretToolEnabled: true,
@@ -938,7 +931,7 @@ describe('settings registry gate', () => {
     inputBarOffset: 10,
     customProviderIcons: { 'campus-llm': 'cloud' },
     layoutAnimations: true, openLinksInBrowserPanel: false, liveBrowserTabLimit: 8,
-    openTrackerLinksOnBoard: true, worktreeArchiveOnDoneEnabled: false,
+    worktreeArchiveOnDoneEnabled: false,
     agentKnowledgeToolEnabled: false, agentRenderToolEnabled: false, agentWorkflowToolEnabled: false,
     agentScheduleToolEnabled: false, agentUsageToolEnabled: false, agentSecretToolEnabled: false,
     mobileReturnKeySends: true, questionsInChat: true,

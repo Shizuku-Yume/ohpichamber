@@ -14,16 +14,12 @@ import { itemDirectory, leftOutFolders, type AcrossReference } from './acrossRep
 import { recordLabelWrite } from './labelWrites';
 import type { CachedValue } from './referenceCache';
 import {
-    newerTrackerRead,
     referencePickerItemKey,
-    trackerOfSource,
     DEFAULT_REPOSITORY_FILTER,
-    DEFAULT_TRACKER_FILTER,
     REPOSITORY_PEOPLE,
     REPOSITORY_STATES,
     type ReferencePickerItem,
     type ReferencePickerSource,
-    type TrackerReferenceFilter,
 } from './referencePickerItems';
 import {
     useRepositoryAcrossProvider,
@@ -34,16 +30,11 @@ import {
     useRepositoryReferenceList,
     useRepositoryReferenceProvider,
     useRepositorySourceStatus,
-    useTrackerItemDetail,
-    useTrackerReferenceList,
 } from './referenceSources';
 import { useRepositoryFilterMemory } from './useRepositoryFilterMemory';
-import { useTrackerDescriptor } from '@/lib/trackers/registry';
-import { useTrackerSourceStatus } from '@/lib/trackers/sources';
 
 let lastRepositoryKind: RepositoryReferenceKind = 'issue';
 const lastRepositoryFilter = new Map<RepositoryReferenceKind, RepositoryReferenceFilter>();
-const lastTrackerFilter = new Map<string, TrackerReferenceFilter>();
 
 const NO_REFERENCES: RepositoryReference[] = [];
 const NO_DIRECTORIES: readonly string[] = [];
@@ -68,7 +59,6 @@ export type ReferenceBrowserOptions = {
     directories?: readonly string[] | null;
     isMobile: boolean;
     initialGitHubKind?: RepositoryReferenceKind;
-    trackerContainerId?: string | null;
     retainedItems?: ReadonlyMap<string, ReferencePickerItem>;
     pinnedItem?: ReferencePickerItem | null;
     onScreen?: boolean;
@@ -81,7 +71,6 @@ export function useReferenceBrowser({
     directories = null,
     isMobile,
     initialGitHubKind,
-    trackerContainerId,
     retainedItems = NO_ITEMS,
     pinnedItem = null,
     onScreen = true,
@@ -89,17 +78,6 @@ export function useReferenceBrowser({
 }: ReferenceBrowserOptions) {
     const [chosenRepositoryKind, setRepositoryKind] = React.useState<RepositoryReferenceKind>(initialGitHubKind ?? lastRepositoryKind);
     const [chosenRepositoryFilter, setRepositoryFilter] = React.useState<RepositoryReferenceFilter>(lastRepositoryFilter.get(initialGitHubKind ?? lastRepositoryKind) ?? DEFAULT_REPOSITORY_FILTER);
-    const tracker = trackerOfSource(source);
-    const trackerDescriptor = useTrackerDescriptor(tracker);
-    const [chosenFilter, setTrackerFilter] = React.useState<{ tracker: string; filter: TrackerReferenceFilter } | null>(null);
-    const rememberedFilter = (chosenFilter && chosenFilter.tracker === tracker ? chosenFilter.filter : undefined)
-        ?? (tracker ? lastTrackerFilter.get(tracker) : undefined)
-        ?? DEFAULT_TRACKER_FILTER;
-    const trackerFilter = React.useMemo<TrackerReferenceFilter>(() => ({
-        state: trackerDescriptor.stateFilters.includes(rememberedFilter.state) ? rememberedFilter.state : DEFAULT_TRACKER_FILTER.state,
-        people: trackerDescriptor.capabilities.filters.people ? rememberedFilter.people : DEFAULT_TRACKER_FILTER.people,
-        priority: trackerDescriptor.capabilities.filters.priority ? rememberedFilter.priority : DEFAULT_TRACKER_FILTER.priority,
-    }), [rememberedFilter, trackerDescriptor]);
     const [query, setQueryState] = React.useState('');
     const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
     const [highlightedKey, setHighlightedKey] = React.useState<string | null>(null);
@@ -149,47 +127,38 @@ export function useReferenceBrowser({
     }, [filterMemory.key, filterMemory.saved, repositoryKind]);
     const filterPending = filterMemory.key !== null && alignedFilterKey !== filterMemory.key;
 
-    const repositoryStatus = useRepositorySourceStatus(across ? null : directory);
-    const trackerStatus = useTrackerSourceStatus(tracker);
-    const sourceStatus = source === 'repository' ? repositoryStatus : trackerStatus;
+    const sourceStatus = useRepositorySourceStatus(across ? null : directory);
 
     const repositoryList = useRepositoryReferenceList({
-        enabled: source === 'repository' && repositoryStatus === 'ready' && !across && !awaitingHost && !filterPending,
+        enabled: source === 'repository' && sourceStatus === 'ready' && !across && !awaitingHost && !filterPending,
         directory,
         kind: repositoryKind,
         filter: repositoryFilter,
         query: debouncedQuery,
     });
     const acrossList = useRepositoryAcrossReferenceList({
-        enabled: source === 'repository' && repositoryStatus === 'ready' && across && !awaitingHost,
+        enabled: source === 'repository' && sourceStatus === 'ready' && across && !awaitingHost,
         directories: directories ?? NO_DIRECTORIES,
         kind: repositoryKind,
         filter: repositoryFilter,
         query: debouncedQuery,
     });
-    const trackerList = useTrackerReferenceList({
-        enabled: tracker !== null && trackerStatus === 'ready',
-        provider: tracker,
-        filter: trackerFilter,
-        query: debouncedQuery,
-        containerId: trackerContainerId,
-    });
     const otherRepositoryKind: RepositoryReferenceKind = repositoryKind === 'issue' ? 'pull' : 'issue';
     useRepositoryReferenceList({
-        enabled: source === 'repository' && repositoryStatus === 'ready' && !across,
+        enabled: source === 'repository' && sourceStatus === 'ready' && !across,
         directory,
         kind: otherRepositoryKind,
         filter: lastRepositoryFilter.get(otherRepositoryKind) ?? DEFAULT_REPOSITORY_FILTER,
         query: '',
     });
     useRepositoryAcrossReferenceList({
-        enabled: source === 'repository' && repositoryStatus === 'ready' && across,
+        enabled: source === 'repository' && sourceStatus === 'ready' && across,
         directories: directories ?? NO_DIRECTORIES,
         kind: otherRepositoryKind,
         filter: lastRepositoryFilter.get(otherRepositoryKind) ?? DEFAULT_REPOSITORY_FILTER,
         query: '',
     });
-    const list = source === 'repository' ? (across ? acrossList : repositoryList) : trackerList;
+    const list = across ? acrossList : repositoryList;
     useTrackedItems(onScreen ? list.followed : NO_FOLLOWED);
     const singlePullStatusOf = useRepositoryPullStatuses(across ? null : directory, source === 'repository' && !across ? repositoryList.items : NO_REFERENCES);
     const acrossPullStatusOf = useRepositoryPullStatusesAcross(acrossList.contexts, source === 'repository' && across ? acrossList.items : NO_ACROSS_ITEMS);
@@ -202,23 +171,18 @@ export function useReferenceBrowser({
     );
 
     const items = React.useMemo<ReferencePickerItem[]>(() => {
-        if (tracker) return trackerList.items.map((item) => ({ source: 'tracker', provider: tracker, item }));
         if (across) return acrossList.items.map((reference) => ({ source: 'repository', reference, directory: reference.directory }));
         return repositoryList.items.map((reference) => ({ source: 'repository', reference }));
-    }, [across, acrossList.items, repositoryList.items, trackerList.items, tracker]);
-
-    const [openedItem, setOpenedItem] = React.useState<ReferencePickerItem | null>(null);
+    }, [across, acrossList.items, repositoryList.items]);
 
     const pinnedKey = pinnedItem ? referencePickerItemKey(pinnedItem) : null;
-    const openedKey = openedItem ? referencePickerItemKey(openedItem) : null;
-    const effectiveHighlightKey = highlightedKey && (highlightedKey === pinnedKey || highlightedKey === openedKey || items.some((item) => referencePickerItemKey(item) === highlightedKey))
+    const effectiveHighlightKey = highlightedKey && (highlightedKey === pinnedKey || items.some((item) => referencePickerItemKey(item) === highlightedKey))
         ? highlightedKey
         : (items[0] ? referencePickerItemKey(items[0]) : null);
     const findItem = (key: string | null) => (key
         ? items.find((item) => referencePickerItemKey(item) === key)
         ?? retainedItems.get(key)
         ?? (key === pinnedKey ? pinnedItem : null)
-        ?? (key === openedKey ? openedItem : null)
         : null);
     const highlightedItem = findItem(effectiveHighlightKey);
     const previewKey = isMobile ? mobilePreviewKey : effectiveHighlightKey;
@@ -227,13 +191,6 @@ export function useReferenceBrowser({
     const settledPreviewItem = useDebouncedValue(previewItem, DETAIL_DEBOUNCE_MS);
     const previewSettled = Boolean(settledPreviewItem && previewItem
         && referencePickerItemKey(settledPreviewItem) === referencePickerItemKey(previewItem));
-    const { detail: trackerDetail, refreshFromHost: refreshTrackerDetail } = useTrackerItemDetail(
-        previewItem?.source === 'tracker' ? { provider: previewItem.provider, id: previewItem.item.id, identifier: previewItem.item.identifier } : null,
-        previewSettled,
-    );
-    const shownTrackerItem = previewItem?.source === 'tracker'
-        ? newerTrackerRead(previewItem.item, trackerDetail.status === 'ready' ? trackerDetail.value : null)
-        : null;
     const [revisionChoice, setRevisionChoice] = React.useState<{ key: string; sha: string } | null>(null);
     const previewRevision = revisionChoice && previewKey !== null && revisionChoice.key === previewKey ? revisionChoice.sha : null;
     const selectPreviewRevision = React.useCallback((sha: string | null) => {
@@ -241,7 +198,7 @@ export function useReferenceBrowser({
     }, [previewKey]);
     const { detail: repositoryDetail, latest: repositoryLatestDetail, refresh: refreshRepositoryDetail } = useRepositoryReferenceDetail(
         itemDirectory(previewItem, directory),
-        previewItem?.source === 'repository' ? previewItem.reference : null,
+        previewItem?.reference ?? null,
         previewSettled,
         previewRevision,
         crossReferences,
@@ -264,13 +221,6 @@ export function useReferenceBrowser({
             filterChangedBeforeKey.current = { kind: repositoryKind, filter };
         }
         setRepositoryFilter(filter);
-        setHighlightedKey(null);
-    };
-    const selectTrackerFilter = (patch: Partial<TrackerReferenceFilter>) => {
-        if (!tracker) return;
-        const filter = { ...trackerFilter, ...patch };
-        lastTrackerFilter.set(tracker, filter);
-        setTrackerFilter({ tracker, filter });
         setHighlightedKey(null);
     };
     const setQuery = React.useCallback((value: string) => {
@@ -310,11 +260,6 @@ export function useReferenceBrowser({
         recordLabelWrite(reference, labels, listing);
     };
 
-    const openItem = (item: ReferencePickerItem) => {
-        setOpenedItem(item);
-        showItem(referencePickerItemKey(item));
-    };
-
     return {
         source,
         directory,
@@ -328,15 +273,11 @@ export function useReferenceBrowser({
         sourceStatus,
         repositoryKind,
         repositoryFilter,
-        tracker,
-        trackerDescriptor,
-        trackerFilter,
         query,
         debouncedQuery,
         setQuery,
         selectRepositoryKind,
         selectRepositoryFilter,
-        selectTrackerFilter,
         list,
         items,
         pullStatusOf,
@@ -346,9 +287,6 @@ export function useReferenceBrowser({
         previewItem,
         mobilePreviewKey,
         closeMobilePreview: () => setMobilePreviewKey(null),
-        trackerDetail,
-        refreshTrackerDetail,
-        shownTrackerItem,
         repositoryDetail,
         repositoryLatestDetail,
         refreshRepositoryDetail,
@@ -358,7 +296,6 @@ export function useReferenceBrowser({
         searchRef,
         handleNavigationKey,
         showItem,
-        openItem,
         labelsWritten,
     };
 }

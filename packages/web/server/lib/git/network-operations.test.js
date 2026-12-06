@@ -22,17 +22,17 @@ import { createBindingService } from '../source-control/binding-service.js';
 import { createBindingStore } from '../source-control/binding-storage.js';
 import { createSourceControlAuditStore } from '../source-control/audit-storage.js';
 import { createProviderDescriptors } from '../source-control/provider-descriptors.js';
-import { giteaDescriptor } from '../gitea/descriptor.js';
+import { githubDescriptor } from '../github/descriptor.js';
 import { resolveRepositoryIdentity } from '../source-control/repository-identity.js';
 
 const SHA = 'a'.repeat(40);
 const ENDPOINT = 'https://example.com/owner/repository.git';
-const CLONE_ACCOUNT = { provider: 'gitlab', instance: 'https://example.com', accountId: 'account-one' };
+const CLONE_ACCOUNT = { provider: 'github', instance: 'example.com', accountId: 'account-one' };
 const CLONE_CREDENTIAL = {
   id: CLONE_ACCOUNT.accountId,
   credentialId: CLONE_ACCOUNT.accountId,
   credentialRevision: 3,
-  providerUserId: 'https://example.com#42',
+  providerUserId: 'example.com#42',
   status: 'valid',
   secret: 'clone-secret',
 };
@@ -171,7 +171,7 @@ const setup = ({ mode = 'managed', transport = 'https', credentialId = 'opaque-c
     ? { mode: 'managed', transport: 'ssh', key: { privateKeyPath: keyPath, sourcePath: '/keys/source', fingerprint: `SHA256:${'a'.repeat(43)}`, cleanup: vi.fn() } }
     : {
       mode: 'managed', transport: 'https', username: 'oauth2', password: 'top-secret',
-      actor: { provider: 'gitlab', instance: 'https://example.com', accountId: 'https://example.com#42', login: null },
+      actor: { provider: 'github', instance: 'example.com', accountId: 'example.com#42', login: null },
       allowedEndpoint: { protocol: 'https', host: 'example.com', port: 443, path: 'owner/repository.git' },
     };
   const credentialResolver = { resolve: vi.fn(async ({ mode: requestedMode }) => requestedMode === 'system' ? { mode: 'system' } : credential) };
@@ -554,7 +554,7 @@ describe('Git network operations', () => {
         if (req.url === '/storage/objects/batch') {
           const request = JSON.parse(Buffer.concat(chunks).toString());
           res.writeHead(200, { 'content-type': 'application/vnd.git-lfs+json' }).end(JSON.stringify({
-            // No `authenticated` flag: like GitLab, the upload href needs the same Basic credential as the batch call.
+            // No `authenticated` flag: the upload href needs the same Basic credential as the batch call.
             transfer: 'basic', objects: request.objects.map((object) => ({
               ...object,
               actions: { upload: { href: `${endpoint}/upload/${object.oid}` } }
@@ -876,8 +876,8 @@ describe('Git network operations', () => {
       finish: vi.fn(async () => ({})),
     };
     const credentialId = createHttpsCredentialReference({
-      provider: 'gitlab', instance: 'https://example.com', credentialId: 'credential-one',
-      credentialRevision: 4, providerUserId: 'https://example.com#42',
+      provider: 'github', instance: 'example.com', credentialId: 'credential-one',
+      credentialRevision: 4, providerUserId: 'example.com#42',
     });
     const operation = setup({ auditStore, credentialId });
     const planned = await operation.service.plan(request());
@@ -892,7 +892,7 @@ describe('Git network operations', () => {
     expect(auditStore.plan).toHaveBeenCalledOnce();
     expect(auditStore.plan).toHaveBeenCalledWith(expect.objectContaining({
       id: 'git:git_operation_one', initiator: 'user', executorKind: 'ohpichamber-server-git',
-      repositoryId: 'repo_one', providerAccountId: 'https://example.com#42',
+      repositoryId: 'repo_one', providerAccountId: 'example.com#42',
       transportReference: { kind: 'managed', credentialId },
     }));
     expect(auditStore.finish).toHaveBeenCalledOnce();
@@ -1404,7 +1404,7 @@ describe('Git network operations', () => {
       credentialResolver: {
         resolve: async () => ({
           mode: 'managed', transport: 'https', username: 'oauth2', password: 'managed-secret',
-          actor: { provider: 'gitlab', instance: `https://127.0.0.1:${server.address().port}`, accountId: 'account-one', login: null },
+          actor: { provider: 'github', instance: `127.0.0.1:${server.address().port}`, accountId: 'account-one', login: null },
           allowedEndpoint: { protocol: 'https', host: '127.0.0.1', port: server.address().port, path: 'owner/repository.git' },
         }),
       },
@@ -1558,16 +1558,17 @@ process.exit(safe ? 0 : 1);
     });
     expect(JSON.stringify(result)).not.toContain('top-secret');
     expect(result.transport.actor).toEqual({
-      kind: 'provider', provider: 'gitlab', instance: 'https://example.com', accountId: 'https://example.com#42',
+      kind: 'provider', provider: 'github', instance: 'example.com', accountId: 'example.com#42',
     });
     expect(setupValue.credentialBroker.revoke).toHaveBeenCalledWith(plan.operationId);
   });
 
   it('pushes for review with the composed refspec, writes no tracking ref, and stops when the gate closed', async () => {
-    const changeHost = { ...giteaDescriptor, id: 'review', capabilities: { ...giteaDescriptor.capabilities, createVia: 'push' } };
+    const apiHost = { ...githubDescriptor, id: 'apiforge' };
+    const changeHost = { ...apiHost, id: 'review', capabilities: { ...apiHost.capabilities, createVia: 'push' } };
     let primaryOf = ['review'];
     const reviewSetup = () => setup({
-      sourceControlProviders: createProviderDescriptors([giteaDescriptor, changeHost]),
+      sourceControlProviders: createProviderDescriptors([apiHost, changeHost]),
       authorityFor: (_input, authority) => ({ ...authority, primaryOf }),
       spawnResponder: ({ args }) => (args.includes('check-ref-format') ? { code: 0, stdout: 'main\n' } : undefined),
     });
@@ -2363,7 +2364,7 @@ process.exit(safe ? 0 : 1);
     });
     setupValue.credentialResolver.resolve.mockImplementation(async ({ mode: requestedMode }) => requestedMode === 'system' ? { mode: 'system' } : {
       mode: 'managed', transport: 'https', username: 'oauth2', password: 'lfs-secret',
-      actor: { provider: 'gitlab', instance: 'https://example.com', accountId: 'lfs-account', login: null },
+      actor: { provider: 'github', instance: 'example.com', accountId: 'lfs-account', login: null },
       allowedEndpoint: { protocol: 'https', host: 'example.com', port: 443, path: 'owner/repository.git/info/lfs' },
     });
 
@@ -3672,7 +3673,7 @@ process.exit(safe ? 0 : 1);
       if (credentialId !== 'lfs-https-credential') throw new Error('parent credential must not be reused');
       return {
         mode: 'managed', transport: 'https', username: 'oauth2', password: 'lfs-secret',
-        actor: { provider: 'gitlab', instance: 'https://media.example.net', accountId: 'lfs-account', login: null },
+        actor: { provider: 'github', instance: 'media.example.net', accountId: 'lfs-account', login: null },
         allowedEndpoint: { protocol: 'https', host: 'media.example.net', port: 443, path: 'owner/repository.git/info/lfs' },
       };
     });

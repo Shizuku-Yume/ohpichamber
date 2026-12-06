@@ -82,8 +82,8 @@ describe('git route problem contract', () => {
   it('keeps a planted private path and token out of the 500 body while the log redacts them', async () => {
     const directory = createRepository();
     const privatePath = path.join(directory, '.git');
-    const token = 'glpat-secret-test-token-1234';
-    const remoteUrl = `https://oauth2:${token}@gitlab.example.com/group/repo.git`;
+    const token = 'ghp_secret-test-token-1234abcde';
+    const remoteUrl = `https://x-access-token:${token}@git.example.com/group/repo.git`;
     runGit(directory, ['remote', 'add', 'origin', remoteUrl]);
     fs.writeFileSync(path.join(directory, 'conflicted.txt'), 'base\n');
     runGit(directory, ['add', 'conflicted.txt']);

@@ -240,19 +240,19 @@ describe('source-control binding storage', () => {
 
   it('marks only exact matching account bindings as needs-attention', async () => {
     const { store } = await makeStore();
-    await store.compareAndSwap('repo_match', 0, bindingFor('gitlab', 'https://gitlab.example.com', 'account_one'));
-    await store.compareAndSwap('repo_other_account', 0, bindingFor('gitlab', 'https://gitlab.example.com', 'account_two'));
-    await store.compareAndSwap('repo_other_instance', 0, bindingFor('gitlab', 'https://gitlab.other.com', 'account_one'));
-    await store.compareAndSwap('repo_tombstone', 0, bindingFor('gitlab', 'https://gitlab.example.com', 'account_one'));
+    await store.compareAndSwap('repo_match', 0, bindingFor('github', 'ghe.example.com', 'account_one'));
+    await store.compareAndSwap('repo_other_account', 0, bindingFor('github', 'ghe.example.com', 'account_two'));
+    await store.compareAndSwap('repo_other_instance', 0, bindingFor('github', 'ghe.other.com', 'account_one'));
+    await store.compareAndSwap('repo_tombstone', 0, bindingFor('github', 'ghe.example.com', 'account_one'));
     await store.compareAndSwap('repo_tombstone', 1, null);
 
-    const changed = await store.reconcileAccount({ provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: 'account_one' });
+    const changed = await store.reconcileAccount({ provider: 'github', instance: 'ghe.example.com', accountId: 'account_one' });
 
     expect(changed).toEqual([expect.objectContaining({ revision: 2, binding: expect.objectContaining({ repositoryId: 'repo_match', revision: 2, state: 'needs-attention' }) })]);
     await expect(store.read('repo_other_account')).resolves.toMatchObject({ revision: 1, binding: { state: 'bound' } });
     await expect(store.read('repo_other_instance')).resolves.toMatchObject({ revision: 1, binding: { state: 'bound' } });
     await expect(store.read('repo_tombstone')).resolves.toEqual({ revision: 2, binding: null });
-    await expect(store.reconcileAccount({ provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: 'account_one' })).resolves.toEqual([]);
+    await expect(store.reconcileAccount({ provider: 'github', instance: 'ghe.example.com', accountId: 'account_one' })).resolves.toEqual([]);
     await expect(store.read('repo_match')).resolves.toMatchObject({ revision: 2, binding: { state: 'needs-attention' } });
   });
 
@@ -293,7 +293,7 @@ describe('source-control binding storage', () => {
 
   it('moves what a gone account held to the same user\'s new account, and nothing else', async () => {
     const { store } = await makeStore();
-    const gone = { provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: 'credential-old' };
+    const gone = { provider: 'github', instance: 'ghe.example.com', accountId: 'credential-old' };
     const other = { ...gone, accountId: 'credential-other' };
     const reference = (identity, providerUserId) => createHttpsCredentialReference({
       provider: identity.provider, instance: identity.instance, credentialId: identity.accountId,
@@ -301,28 +301,28 @@ describe('source-control binding storage', () => {
     });
     const binding = bindingFor(gone.provider, gone.instance, gone.accountId);
     binding.remotes = [
-      { ...binding.remotes[0], mode: 'managed', credentialId: reference(gone, 'https://gitlab.example.com#7') },
-      { ...binding.remotes[0], name: 'colleague', mode: 'managed', credentialId: reference(other, 'https://gitlab.example.com#9') },
+      { ...binding.remotes[0], mode: 'managed', credentialId: reference(gone, 'ghe.example.com#7') },
+      { ...binding.remotes[0], name: 'colleague', mode: 'managed', credentialId: reference(other, 'ghe.example.com#9') },
     ];
     await store.compareAndSwap('repo_one', 0, binding);
     await store.reconcileAccount(gone);
     await store.reconcileAccount(other);
 
     const changed = await store.adoptAccount({
-      provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: 'credential-new', credentialRevision: 1,
-      providerUserId: 'https://gitlab.example.com#7',
+      provider: 'github', instance: 'ghe.example.com', accountId: 'credential-new', credentialRevision: 1,
+      providerUserId: 'ghe.example.com#7',
     });
 
     expect(changed).toHaveLength(1);
     const adopted = await store.read('repo_one');
     expect(adopted.binding.providers[0]).toMatchObject({ accountId: 'credential-new', readiness: 'ready' });
-    expect(adopted.binding.remotes[0]).toMatchObject({ readiness: 'ready', credentialId: reference({ ...gone, accountId: 'credential-new' }, 'https://gitlab.example.com#7') });
+    expect(adopted.binding.remotes[0]).toMatchObject({ readiness: 'ready', credentialId: reference({ ...gone, accountId: 'credential-new' }, 'ghe.example.com#7') });
     // Another user's grant stays as it was.
-    expect(adopted.binding.remotes[1]).toMatchObject({ readiness: 'confirmation-required', credentialId: reference(other, 'https://gitlab.example.com#9') });
+    expect(adopted.binding.remotes[1]).toMatchObject({ readiness: 'confirmation-required', credentialId: reference(other, 'ghe.example.com#9') });
     // Running it again finds nothing more to move.
     await expect(store.adoptAccount({
-      provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: 'credential-new', credentialRevision: 1,
-      providerUserId: 'https://gitlab.example.com#7',
+      provider: 'github', instance: 'ghe.example.com', accountId: 'credential-new', credentialRevision: 1,
+      providerUserId: 'ghe.example.com#7',
     })).resolves.toEqual([]);
   });
 
@@ -353,7 +353,6 @@ describe('source-control binding storage', () => {
 
   it.each([
     ['github', 'https://GitHub.com/', 'github.com'],
-    ['gitlab', 'gitlab.example.com/', 'https://gitlab.example.com'],
   ])('reconciles normalization-equivalent persisted %s instances', async (provider, persistedInstance, requestedInstance) => {
     const { store } = await makeStore();
     await store.compareAndSwap('repo_match', 0, bindingFor(provider, persistedInstance, 'account_one'));

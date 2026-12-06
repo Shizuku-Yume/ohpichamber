@@ -244,7 +244,7 @@ describe('canonical GitHub mutations', () => {
   it('refuses a created pull request whose base repository lives on another host', async () => {
     const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
     const foreign = pullRequest();
-    foreign.base = { ...foreign.base, repo: { ...foreign.base.repo, html_url: 'https://gitlab.com/acme/app' } };
+    foreign.base = { ...foreign.base, repo: { ...foreign.base.repo, html_url: 'https://elsewhere.example.com/acme/app' } };
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(foreign)));
     const { app, store } = makeApp();
 

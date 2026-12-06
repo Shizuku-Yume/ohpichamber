@@ -44,9 +44,6 @@ const CREDENTIAL_ALLOWLIST: Record<string, true> = {
   'settings.sourceControl.token.label': true,
   'settings.sourceControl.token.info': true,
   'settings.sourceControl.accountSource.pat': true,
-  'settings.gitlab.status.tokenRejected': true,
-  'settings.gitlab.token.label': true,
-  'settings.gitlab.token.info': true,
   'settings.integrations.guests.info': true,
   'settings.integrations.guests.field.token': true,
   'settings.integrations.guests.field.token.info': true,
@@ -85,7 +82,6 @@ function isCredentialKey(key: string): boolean {
     key.startsWith('settings.ohpichamber.tunnel.') ||
     key.startsWith('settings.remoteInstances.') ||
     key.startsWith('settings.sourceControl.') ||
-    key.startsWith('settings.gitlab.') ||
     key.startsWith('mobile.connect.') ||
     key.startsWith('settings.providers.page.quotaCredentials.')
   );

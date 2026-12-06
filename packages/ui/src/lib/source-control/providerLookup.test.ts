@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 
 import { getRuntimeKey } from '@/lib/runtime-switch';
 
-import { gitlabLikeDescriptor } from './providers/descriptor.fixture';
+import { mergeHostDescriptor } from './providers/descriptor.fixture';
 import { readSourceControlProvider, writeSourceControlProviderLookup } from './providerLookup';
 import { describeDiffCommentOrigin } from '../diffCommentOriginDescription';
 
@@ -33,9 +33,9 @@ afterEach(() => {
 describe('source-control provider lookup', () => {
     test('a mirrored list answers descriptor reads without the registry module', () => {
         installWindow();
-        writeSourceControlProviderLookup(connectTo('runtime-a'), [gitlabLikeDescriptor()]);
-        const descriptor = readSourceControlProvider('gitlab');
-        expect(descriptor.label).toBe('GitLab');
+        writeSourceControlProviderLookup(connectTo('runtime-a'), [mergeHostDescriptor()]);
+        const descriptor = readSourceControlProvider('mergehost');
+        expect(descriptor.label).toBe('Merge Host');
         expect(descriptor.terminology.promptNoun).toBe('merge request');
     });
 
@@ -50,18 +50,18 @@ describe('source-control provider lookup', () => {
 
     test('a list mirrored for another runtime does not leak into this one', () => {
         installWindow();
-        writeSourceControlProviderLookup('another-runtime', [gitlabLikeDescriptor()]);
+        writeSourceControlProviderLookup('another-runtime', [mergeHostDescriptor()]);
         connectTo('runtime-b');
-        expect(readSourceControlProvider('gitlab').label).toBe('gitlab');
+        expect(readSourceControlProvider('mergehost').label).toBe('mergehost');
     });
 
     test('origin prose names the provider the lookup holds, and falls back without one', () => {
         installWindow();
-        writeSourceControlProviderLookup(connectTo('runtime-a'), [gitlabLikeDescriptor()]);
-        expect(describeDiffCommentOrigin({ kind: 'change-request', provider: 'gitlab', number: 7 }))
-            .toBe('in GitLab merge request !7');
+        writeSourceControlProviderLookup(connectTo('runtime-a'), [mergeHostDescriptor()]);
+        expect(describeDiffCommentOrigin({ kind: 'change-request', provider: 'mergehost', number: 7 }))
+            .toBe('in Merge Host merge request !7');
         writeSourceControlProviderLookup(getRuntimeKey(), []);
-        expect(describeDiffCommentOrigin({ kind: 'change-request', provider: 'gitlab', number: 7 }))
-            .toBe('in gitlab pull request !7');
+        expect(describeDiffCommentOrigin({ kind: 'change-request', provider: 'mergehost', number: 7 }))
+            .toBe('in mergehost pull request #7');
     });
 });

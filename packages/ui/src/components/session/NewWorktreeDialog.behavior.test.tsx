@@ -133,7 +133,7 @@ mock.module('@/sync/session-lifecycle', () => ({
   createSession: async () => null,
 }));
 mock.module('@/hooks/useRuntimeAPIs', () => ({
-  useRuntimeAPIs: () => ({ sourceControl: {}, git: null, linear: null }),
+  useRuntimeAPIs: () => ({ sourceControl: {}, git: null }),
 }));
 mock.module('@/stores/useGitStore', () => ({
   ...actualGitStore,

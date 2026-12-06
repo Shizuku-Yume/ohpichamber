@@ -8,17 +8,12 @@ const DIRECTORY_MIME = 'application/x-directory';
 const REPOSITORY_ISSUE_LINK_MIME = 'application/vnd.ohpichamber.repository-issue-link';
 const LEGACY_REPOSITORY_ISSUE_LINK_MIMES: ReadonlyMap<string, string> = new Map([
     ['application/vnd.github.issue-link', 'github'],
-    ['application/vnd.ohpichamber.gitlab-issue-link', 'gitlab'],
 ]);
 const CHANGE_REQUEST_LINK_MIME = 'application/vnd.github.pull-request-link';
-const TRACKER_ITEM_LINK_MIME = 'application/vnd.ohpichamber.tracker-item-link';
-const LEGACY_LINEAR_ISSUE_LINK_MIME = 'application/vnd.ohpichamber.linear-issue-link';
 const GUEST_ISSUE_LINK_MIME = 'application/vnd.ohpichamber.guest-issue-link';
 const GUEST_PR_LINK_MIME = 'application/vnd.ohpichamber.guest-pr-link';
 
-type IssueLinkKind = 'repository-issue' | 'change-request' | 'tracker-item' | 'guest-issue' | 'guest-pr';
-
-export const trackerItemLinkMime = (provider: string): string => `${TRACKER_ITEM_LINK_MIME}; provider=${provider}`;
+type IssueLinkKind = 'repository-issue' | 'change-request' | 'guest-issue' | 'guest-pr';
 
 const providerParameterOf = (mime: string, base: string): string | null => {
     const [type, ...parameters] = mime.split(';').map((segment) => segment.trim());
@@ -41,16 +36,9 @@ const getRepositoryIssueLinkProvider = (file: { mime?: string }): string | null 
     return providerParameterOf(file.mime, REPOSITORY_ISSUE_LINK_MIME);
 };
 
-export const getTrackerItemLinkProvider = (file: { mime?: string }): string | null => {
-    if (!file.mime) return null;
-    if (file.mime === LEGACY_LINEAR_ISSUE_LINK_MIME) return 'linear';
-    return providerParameterOf(file.mime, TRACKER_ITEM_LINK_MIME);
-};
-
 export const getIssueLinkKind = (file: { mime?: string }): IssueLinkKind | null => {
     if (getRepositoryIssueLinkProvider(file) !== null) return 'repository-issue';
     if (file.mime === CHANGE_REQUEST_LINK_MIME) return 'change-request';
-    if (getTrackerItemLinkProvider(file) !== null) return 'tracker-item';
     if (file.mime === GUEST_ISSUE_LINK_MIME) return 'guest-issue';
     if (file.mime === GUEST_PR_LINK_MIME) return 'guest-pr';
     return null;

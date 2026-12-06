@@ -107,7 +107,7 @@ mapping layer.
   - `GET/POST /auth/session`, `POST /auth/url-token`, `GET /auth/passkey/status`, `POST /auth/passkey/{authenticate,register}/{options,verify}`, `GET/PATCH/DELETE /api/passkeys/:id`, `POST /api/auth/reset`, `GET /connect`
   - `GET/POST/DELETE /api/client-auth/clients`, `POST/GET/DELETE /api/client-auth/pairing/sessions`, `POST /api/client-auth/pairing/redeem`, `GET /api/client-auth/connection/candidates`, `GET /api/client-auth/pairing/transports`
   - `POST /api/system/probe-url` (loopback HTTP(S) only), `GET /api/host/legacy-data`
-  - `app.use('/api', ...)` auth/tunnel guard (`api-auth-gate.ts` exempts `/api/git/repository-credential`, guest/tracker/MCP OAuth callbacks, `/fs/preview/...`, `/guest-files/...`, and self-authenticated `POST /api/notifications/emit` and `GET|HEAD /api/system/free-port`).
+  - `app.use('/api', ...)` auth/tunnel guard (`api-auth-gate.ts` exempts `/api/git/repository-credential`, guest/MCP OAuth callbacks, `/fs/preview/...`, `/guest-files/...`, and self-authenticated `POST /api/notifications/emit` and `GET|HEAD /api/system/free-port`).
 - **Settings utility (`registerSettingsUtilityRoutes`):**
   - `GET /api/config/themes`, `POST /api/config/themes`, `DELETE /api/config/themes/:id`, and `registerThemeCatalogRoutes(app)`.
 - **Free port (`free-port-route.ts`):**

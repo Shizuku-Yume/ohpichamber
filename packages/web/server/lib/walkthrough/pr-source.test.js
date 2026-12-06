@@ -29,14 +29,14 @@ describe('repository-qualified PR sources', () => {
   });
 });
 
-describe('GitLab namespace owners', () => {
-  it('accepts a subgroup namespace owner so MR walkthrough selection works below the root group', () => {
+describe('namespaced owners', () => {
+  it('accepts a subgroup namespace owner so walkthrough selection works below the root group', () => {
     const source = parseSource({ kind: 'pr', number: 12, sourceRepo: { owner: 'group/subgroup', repo: 'repo' } });
     expect(source.sourceRepo).toEqual({ owner: 'group/subgroup', repo: 'repo' });
     expect(sourceKey(source)).toBe('pr:group/subgroup/repo:12');
   });
 
-  it('accepts deeper nesting and dot/underscore segments as GitLab namespaces spell them', () => {
+  it('accepts deeper nesting and dot/underscore segments as namespaces spell them', () => {
     for (const owner of ['group/sub/sub', 'group.name/sub_group']) {
       const source = parseSource({ kind: 'pr', number: 3, sourceRepo: { owner, repo: 'repo' } });
       expect(source.sourceRepo.owner).toBe(owner);
@@ -110,7 +110,7 @@ describe('source input compatibility', () => {
       toString: () => HASH,
       get toLowerCase() {
         methodReads += 1;
-        return function () {
+        return function() {
           expect(this).toBe(accessorHash);
           return normalized;
         };

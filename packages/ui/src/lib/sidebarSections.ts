@@ -11,7 +11,7 @@ export const SIDEBAR_SECTION_WORK_STATES = ['in-work', 'done'] as const;
 export type SidebarSectionWorkState = typeof SIDEBAR_SECTION_WORK_STATES[number];
 export const SIDEBAR_SECTION_KINDS = ['session', 'worktree', 'run', 'scheduled'] as const;
 export type SidebarSectionKind = typeof SIDEBAR_SECTION_KINDS[number];
-export const SIDEBAR_SECTION_LINKS = ['pr', 'issue', 'tracker', 'plan', 'goal'] as const;
+export const SIDEBAR_SECTION_LINKS = ['pr', 'issue', 'plan', 'goal'] as const;
 export type SidebarSectionLink = typeof SIDEBAR_SECTION_LINKS[number];
 export const SIDEBAR_SECTION_ACTIVITY = ['any', 'today', 'two-days', 'week', 'stalled'] as const;
 export type SidebarSectionActivity = typeof SIDEBAR_SECTION_ACTIVITY[number];
@@ -213,7 +213,6 @@ export type SidebarWorkFacts = {
   looksDone: boolean;
   hasPr: boolean;
   hasIssue: boolean;
-  hasTrackerItem: boolean;
   hasPlan: boolean;
   hasGoal: boolean;
   lastActivityAt: number;
@@ -253,7 +252,6 @@ const matchesLink = (link: SidebarSectionLink, facts: SidebarWorkFacts): boolean
   switch (link) {
     case 'pr': return facts.hasPr;
     case 'issue': return facts.hasIssue;
-    case 'tracker': return facts.hasTrackerItem;
     case 'plan': return facts.hasPlan;
     case 'goal': return facts.hasGoal;
   }

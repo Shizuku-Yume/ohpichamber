@@ -46,7 +46,7 @@ type Dependencies = {
     parallelRun: Pick<ReturnType<typeof useComposerParallelRun>, 'parallel'>;
     sessionLifecycle: Pick<ReturnType<typeof useComposerSessionLifecycle>, 'sessionPhase' | 'autoReviewRunning'>;
     expansion: Pick<ReturnType<typeof useComposerExpansion>, 'setExpandedInput'>;
-    runtime: Pick<ReturnType<typeof useComposerRuntime>, 'runtimeTrackers' | 'runtimeFiles'>;
+    runtime: Pick<ReturnType<typeof useComposerRuntime>, 'runtimeFiles'>;
     mobileShell: Pick<ReturnType<typeof useComposerMobileShell>, 'mobileShell'>;
     draftHistory: Pick<ReturnType<typeof useComposerDraftHistory>, 'handoffDraft' | 'restoreDraft' | 'persistDraftImmediately' | 'messageHistory' | 'migrateDraft'>;
 };

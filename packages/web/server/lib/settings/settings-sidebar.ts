@@ -31,7 +31,7 @@ const sidebarSectionSchema = z.union([
       work: sidebarChips(['in-work', 'done']).catch([]),
       pins: sidebarIds.catch([]),
       kinds: sidebarChips(['session', 'worktree', 'space', 'run', 'scheduled']).catch([]),
-      links: sidebarChips(['pr', 'issue', 'tracker', 'plan', 'goal']).catch([]),
+      links: sidebarChips(['pr', 'issue', 'plan', 'goal']).catch([]),
       projectIds: sidebarProjectIds.catch([]),
       folders: sidebarIds.catch([]),
       activity: z.enum(['any', 'today', 'two-days', 'week', 'stalled']).catch('any'),

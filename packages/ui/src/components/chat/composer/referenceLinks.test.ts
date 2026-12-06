@@ -1,47 +1,39 @@
 import { describe, expect, test } from 'bun:test';
 
-import { githubLikeDescriptor, gitlabLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
+import { githubLikeDescriptor, mergeHostDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { createRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { linearLikeTrackerDescriptor } from '@/lib/trackers/descriptor.fixture';
-import { createTrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
 
 import type { ComposerReference } from './composerReferences';
 import { findReferenceLinks, referenceLinkChip, referenceLinksInText, referencesLinkedIn, referenceTextLink, withMissingReferenceLinks, withReferencesFromText, withoutReferenceSourceLinks, withoutSharedPageLinks } from './referenceLinks';
 
-const urls = createRepositoryUrlMatcher([githubLikeDescriptor(), gitlabLikeDescriptor()], []);
-const trackers = createTrackerUrlMatcher([linearLikeTrackerDescriptor()]);
+const urls = createRepositoryUrlMatcher([githubLikeDescriptor(), mergeHostDescriptor()], []);
 
 const issue: ComposerReference = {
     kind: 'repository-issue', provider: 'github', number: 6649, title: 'Pasted links stay text', url: 'https://github.com/ohpichamber/ohpichamber/issues/6649', contextText: 'issue',
 };
 
 describe('findReferenceLinks', () => {
-    test('finds issue, change request and tracker links, once each, without the punctuation after them', () => {
+    test('finds issue and change request links, once each, without the punctuation after them', () => {
         const text = [
             'see https://github.com/ohpichamber/ohpichamber/issues/6649, and',
-            'https://gitlab.com/group/sub/app/-/merge_requests/7.',
-            'https://linear.app/ohpichamber/issue/ope-282/some-title',
+            'https://merge.example.com/group/sub/app/-/merge_requests/7.',
             'https://github.com/ohpichamber/ohpichamber/issues/6649',
         ].join(' ');
-        expect(findReferenceLinks(text, urls, trackers)).toEqual([
+        expect(findReferenceLinks(text, urls)).toEqual([
             {
                 link: 'https://github.com/ohpichamber/ohpichamber/issues/6649',
                 target: { source: 'repository', provider: 'github', instance: 'github.com', owner: 'ohpichamber', repo: 'ohpichamber', kind: 'issue', number: 6649 },
             },
             {
-                link: 'https://gitlab.com/group/sub/app/-/merge_requests/7',
-                target: { source: 'repository', provider: 'gitlab', instance: 'https://gitlab.com', owner: 'group/sub', repo: 'app', kind: 'pull', number: 7 },
-            },
-            {
-                link: 'https://linear.app/ohpichamber/issue/ope-282/some-title',
-                target: { source: 'tracker', provider: 'linear', identifier: 'OPE-282' },
+                link: 'https://merge.example.com/group/sub/app/-/merge_requests/7',
+                target: { source: 'repository', provider: 'mergehost', instance: 'https://merge.example.com', owner: 'group/sub', repo: 'app', kind: 'pull', number: 7 },
             },
         ]);
     });
 
     test('leaves other links and discussions as text', () => {
         const text = 'https://example.com/tickets/12 https://github.com/ohpichamber/ohpichamber https://github.com/ohpichamber/ohpichamber/discussions/5';
-        expect(findReferenceLinks(text, urls, trackers)).toEqual([]);
+        expect(findReferenceLinks(text, urls)).toEqual([]);
     });
 });
 
@@ -56,8 +48,8 @@ describe('referenceLinksInText', () => {
 test('resolved links merge by change request and preserve the picker content', () => {
     const links = ['https://portal.example/review/42', 'https://portal.example/changes/42', 'https://portal.example/review/77'];
     const mr = (number: number): Extract<ComposerReference, { kind: 'change-request' }> => ({
-        kind: 'change-request', provider: 'gitlab', number, title: `MR ${number}`,
-        url: `https://gitlab.com/group/app/-/merge_requests/${number}`,
+        kind: 'change-request', provider: 'github', number, title: `PR ${number}`,
+        url: `https://github.com/group/app/pull/${number}`,
         head: 'branch', base: 'main', includeDiff: false, contextText: `body ${number}`,
     });
     const first = mr(42);
@@ -83,17 +75,17 @@ describe('referenceLinkChip', () => {
             iconHref: '#oc-record-circle',
         });
         const mergeRequest: ComposerReference = {
-            kind: 'change-request', provider: 'gitlab', number: 7, title: 'Fix', url: 'https://gitlab.com/group/sub/app/-/merge_requests/7', head: 'a', base: 'b', includeDiff: false, contextText: '',
+            kind: 'change-request', provider: 'mergehost', number: 7, title: 'Fix', url: 'https://merge.example.com/group/sub/app/-/merge_requests/7', head: 'a', base: 'b', includeDiff: false, contextText: '',
         };
         expect(referenceLinkChip(mergeRequest, urls)).toMatchObject({ label: '!7 Fix', iconHref: '#oc-git-pull-request' });
     });
 
     test('a change request chip opens the change request, not the portal link it was pasted as', () => {
         const resolved: ComposerReference = {
-            kind: 'change-request', provider: 'gitlab', number: 42, title: 'Fix', url: 'https://gitlab.com/group/app/-/merge_requests/42',
+            kind: 'change-request', provider: 'github', number: 42, title: 'Fix', url: 'https://github.com/group/app/pull/42',
             sourceLinks: ['https://portal.example/review/42'], head: '', base: '', includeDiff: false, contextText: '',
         };
-        expect(referenceLinkChip(resolved, urls).openUrl).toBe('https://gitlab.com/group/app/-/merge_requests/42');
+        expect(referenceLinkChip(resolved, urls).openUrl).toBe('https://github.com/group/app/pull/42');
     });
 });
 
@@ -101,7 +93,7 @@ describe('withoutReferenceSourceLinks', () => {
     const portal = 'https://portal.example/review/42';
     const other = 'https://portal.example/changes/42';
     const restored: ComposerReference = {
-        kind: 'change-request', provider: 'gitlab', number: 42, title: 'MR 42', url: 'https://gitlab.com/group/app/-/merge_requests/42',
+        kind: 'change-request', provider: 'github', number: 42, title: 'PR 42', url: 'https://github.com/group/app/pull/42',
         sourceLinks: [portal, other], head: '', base: '', includeDiff: false, contextText: 'restored',
     };
 
@@ -112,7 +104,7 @@ describe('withoutReferenceSourceLinks', () => {
     test('a restored change request that another link in the text still names stays, without the pasted link', () => {
         expect(withoutReferenceSourceLinks([restored], new Set([portal]), `${portal} ${other}`)).toEqual([{ ...restored, sourceLinks: [other] }]);
         expect(withoutReferenceSourceLinks([restored], new Set([portal, other]), `${portal} ${restored.url}`)).toEqual([
-            { kind: 'change-request', provider: 'gitlab', number: 42, title: 'MR 42', url: restored.url, head: '', base: '', includeDiff: false, contextText: 'restored' },
+            { kind: 'change-request', provider: 'github', number: 42, title: 'PR 42', url: restored.url, head: '', base: '', includeDiff: false, contextText: 'restored' },
         ]);
     });
 

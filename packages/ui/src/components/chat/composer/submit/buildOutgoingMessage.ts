@@ -47,7 +47,6 @@ export type ComposerContextReference =
     | { kind: 'change-request'; provider: SourceControlProvider; number: number; title: string; url: string; sourceLinks?: string[]; context: string }
     | { kind: 'shared-page'; receivedId: string | null; host: string; title: string; opened: boolean; contextText: string }
     | { kind: 'repository-discussion'; provider: SourceControlProvider; number: number; title: string; url: string; contextText: string }
-    | { kind: 'tracker-item'; provider: string; identifier: string; title: string; url: string; contextText: string }
     | { kind: 'session'; sessionId: string; title: string; contextText: string; messageId?: string }
     | { kind: 'session-message'; sessionId: string; messageId: string; sessionTitle: string; excerpt: string; contextText: string }
     | {
@@ -182,11 +181,6 @@ export function buildComposerContext(
             case 'shared-page': {
                 const { receivedId, host, title, opened, contextText } = reference;
                 attach(createContextPart({ kind: 'shared-page', receivedId, host, title, opened }, contextText));
-                break;
-            }
-            case 'tracker-item': {
-                const { provider, identifier, title, url, contextText } = reference;
-                attach(createContextPart({ kind: 'tracker-item', provider, identifier, title, url }, contextText));
                 break;
             }
             case 'repository-discussion': {

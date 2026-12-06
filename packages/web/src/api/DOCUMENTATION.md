@@ -4,17 +4,17 @@
 
 `packages/web/src/api` is the browser runtime's wire layer between `@ohpichamber/ui` and an OhPiChamber server. It owns the HTTP routes, the zod parsers that turn server answers into the UI's neutral API types, and the compatibility adapters for older servers. It does not own UI state or domain presentation.
 
-Every provider read and mutation goes through `/api/source-control/<provider>/...` (`source-control-providers.ts`), and every tracker call through `/api/tracker/<provider>/...`, except the legacy fallbacks described below. `packages/ui` never names a provider or a wire shape. `source-control.ts` keeps the shared request, mutation and receipt parsing; `source-control-branch-writes.ts` holds the base, update-branch and rebase writes.
+Every provider read and mutation goes through `/api/source-control/<provider>/...` (`source-control-providers.ts`). `packages/ui` never names a provider or a wire shape. `source-control.ts` keeps the shared request, mutation and receipt parsing; `source-control-branch-writes.ts` holds the base, update-branch and rebase writes.
 
 Reference-picker reads cover searched lists, an item's detail, and listed change-request statuses. Discussions are read where `features.discussions` says the provider keeps them, and each read exists only where the provider's descriptor offers it (`features.referenceSearch`, `referenceDetail`, `listStatuses`, `referencesAcross`).
 
 ## Invariants
 
-- A failed or unreadable answer is an error, never an empty success. A list may drop one malformed entry, but a response that lists providers or trackers and yields none readable is an error.
+- A failed or unreadable answer is an error, never an empty success. A list may drop one malformed entry, but a response that lists providers and yields none readable is an error.
 - A value a newer server may send reads as its closest known meaning (an unknown state category or priority as none) rather than failing the read.
 - Partial multi-project results survive: projects a list could not read are named in `incompleteProjectIds`, and items already read stay where the caller keeps them.
 - A malformed optional field is dropped without failing the containing read: absent stays absent rather than empty. This covers comment edit permissions, suggestion excerpts, and stacks.
-- Compatibility fields stay absent when an older server or host does not send them: an auth account's `usable` leaves the picker on the current-only rule, an extension tracker's `connect` card is absent for built-ins and older servers, and a missing suggestion excerpt costs only the suggestion's base.
+- Compatibility fields stay absent when an older server or host does not send them: an auth account's `usable` leaves the picker on the current-only rule, and a missing suggestion excerpt costs only the suggestion's base.
 - Stack layers are bottom first. A stack that does not hold together is treated as unknown, never as a failed read of the surrounding change request.
 - A binding revision of 0 means the unbound repository, read with the account the client is signed in to.
 - A review carries exactly one of a verdict or votes, never both and never a guess between them.
@@ -30,17 +30,11 @@ The server resolves per-surface profile fields from the surface kind. A query pa
 
 ### Why the provider registry keeps built-in descriptors in the web adapter
 
-A server older than `GET /api/source-control/providers` answers 404 but serves exactly GitHub and GitLab. The adapter answers with their descriptors so `packages/ui` never names a provider. Keep them identical to the server's built-in descriptors, including the change-review features that are published only where declared: the UI schema reads their absence.
+A server older than `GET /api/source-control/providers` answers 404 but serves exactly GitHub. The adapter answers with its descriptor so `packages/ui` never names a provider. Keep it identical to the server's built-in descriptor, including the change-review features that are published only where declared: the UI schema reads their absence.
 
 ### Why an unknown provider instance is normalized as an origin
 
 The instance registry is seeded with the built-in providers and replaced by whatever `providers()` last reads. A provider no descriptor has named yet is normalized as an origin, the form every self-hosted forge uses. In the same way, an empty project owner passes for a provider whose descriptor has not been read because it may be path-style; the server, which knows the provider, validates it.
-
-### Why the tracker adapter probes the wire before every read
-
-A server older than `GET /api/tracker/providers` answers 404, or passes the unknown path to a fallback that answers 2xx with non-JSON. A current server answers this route with JSON, so a non-JSON answer means the route is absent; a malformed JSON answer still fails. Legacy servers serve only Linear through `/api/linear/*` in Linear's own shapes, so the adapter falls back to Linear's built-in descriptor and maps those shapes to neutral tracker shapes (`trackers-legacy-linear.ts`).
-
-The wire answer is cached per runtime key and switch revision because the adapter outlives a runtime switch; another runtime asks its own server. A failed read is not remembered, so the next call asks again.
 
 ### Why a notification suppresses the foreground copy when background push is active
 
@@ -49,10 +43,6 @@ Background push is the delivery channel when the web/PWA client is not focused. 
 ### Why tagged notifications request renotify
 
 A session keeps the same notification tag across turns so its latest notification replaces the old one. Tagged notifications set `renotify` so a later turn alerts again when the old notification is still present. Untagged notifications omit it because browsers reject `renotify: true` without a nonempty tag. The short delivery-deduplication window still suppresses duplicate copies of the same event.
-
-### Why the legacy Linear adapter mirrors the server's descriptor
-
-A legacy server serves exactly Linear, in Linear's own shapes. The adapter maps them the same way the server's tracker adapter does (`server/lib/linear/tracker.js`), and `BUILT_IN_LINEAR_TRACKER` must stay identical to that module's descriptor. Servers from before multiple workspaces name only the organization, so that single organization becomes the one account. Such a server serves no extension tracker, so the extension-only connect and OAuth-client routes report `UNSUPPORTED`.
 
 ### Why the wire defaults hosts to github.com
 

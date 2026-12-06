@@ -783,8 +783,8 @@ describe('contributor worktree authority', () => {
         revision: 7,
         repository: { repositoryId: 'repo_one', configRevision: 'config_one' },
         binding: {
-          providers: [{ primaryRemote: 'github' }, { primaryRemote: 'gitlab' }],
-          remotes: [{ name: 'github' }, { name: 'gitlab' }, { name: 'backup' }],
+          providers: [{ primaryRemote: 'upstream' }, { primaryRemote: 'mine' }],
+          remotes: [{ name: 'upstream' }, { name: 'mine' }, { name: 'backup' }],
         },
       })),
       networkOperations: { hydrateBoundCheckout },
@@ -1241,7 +1241,7 @@ describe('git routes status discovery', () => {
   });
 
   it('hides Git output behind the fixed unreadable-repository problem', async () => {
-    const message = "fatal: detected dubious ownership in repository at 'E:/Gitea/app'";
+    const message = "fatal: detected dubious ownership in repository at 'E:/Forge/app'";
     gitLibraries.isGitRepository.mockRejectedValue(Object.assign(new Error(message), { code: 'GIT_REPOSITORY_UNREADABLE' }));
     const log = vi.spyOn(console, 'error').mockImplementation(() => { });
     const { app, getRoute } = createRouteRegistry();
@@ -1269,7 +1269,7 @@ describe('git routes status discovery', () => {
       // Git's own message, including the path it names, never leaves the host.
       for (const response of [status, check]) {
         expect(JSON.stringify(response.body)).not.toContain('fatal');
-        expect(JSON.stringify(response.body)).not.toContain('E:/Gitea/app');
+        expect(JSON.stringify(response.body)).not.toContain('E:/Forge/app');
       }
       expect(gitLibraries.getStatus).not.toHaveBeenCalled();
     } finally {
@@ -1364,7 +1364,7 @@ describe('git network operation routes', () => {
           readiness: 'ready', endpoint: remotes[2].fetch
         },
         {
-          provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'removed', primaryRemote: 'other',
+          provider: 'github', instance: 'ghe.example.com', accountId: 'removed', primaryRemote: 'other',
           readiness: 'account-unavailable', endpoint: remotes[3].fetch
         },
       ],
@@ -2284,7 +2284,7 @@ describe('git network operation routes', () => {
           readiness: 'ready', endpoint: remotes[2].fetch
         },
         {
-          provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'removed', primaryRemote: 'other',
+          provider: 'github', instance: 'ghe.example.com', accountId: 'removed', primaryRemote: 'other',
           readiness: 'account-unavailable', endpoint: remotes[3].fetch
         },
       ],

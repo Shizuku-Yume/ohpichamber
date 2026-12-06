@@ -50,7 +50,6 @@ import { canonicalClient } from '@/api/canonicalClient';
 import { fileNameOf, sessionLineage } from './mobileFileRequest';
 import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
 import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
-import { refreshTrackers } from '@/stores/useTrackerAuthStore';
 import { useGitStore } from '@/stores/useGitStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import {
@@ -822,7 +821,6 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
       void initializeApp();
       void refreshSourceControlProviders(apis.sourceControl);
       void refreshSourceControlAuth(apis.sourceControl, { force: true });
-      void refreshTrackers(apis.trackers);
       if (!providersLoaded) void loadProviders({ source: 'mobileApp:nativeResume' });
       void loadAgents(useDirectoryStore.getState().currentDirectory);
     };
@@ -868,7 +866,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
       lastNativeResumeSyncEventAtRef.current = now;
       window.dispatchEvent(new Event('ohpichamber:system-resume'));
     }
-  }, [apis.sourceControl, apis.trackers, initializeApp, loadAgents, loadProviders, providersLoaded, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
+  }, [apis.sourceControl, initializeApp, loadAgents, loadProviders, providersLoaded, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
 
   useNativeMobileChrome();
   useNativeMobileLifecycle(handleNativeResume);
@@ -1089,8 +1087,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
     if (!isConnected) return;
     void refreshSourceControlProviders(apis.sourceControl);
     void refreshSourceControlAuth(apis.sourceControl, { force: true });
-    void refreshTrackers(apis.trackers);
-  }, [apis.sourceControl, apis.trackers, isConnected, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
+  }, [apis.sourceControl, isConnected, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
 
   // Discover all worktrees for every known project so the draft session's
   // worktree/branch dropdown can list every available branch — not only the
@@ -1193,7 +1190,7 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
   React.useEffect(() => installServerStateBootEvents(), []);
   useRouter();
   useSourceControlProviderSync(apis.sourceControl);
-  useHostInvalidationSync({ trackers: apis.trackers });
+  useHostInvalidationSync();
   useNativeShellIntegration({ native: isNativeMobileApp, connected: isConnected, initialized: isInitialized, onPairing });
   const fontsReady = useFontsReady();
 

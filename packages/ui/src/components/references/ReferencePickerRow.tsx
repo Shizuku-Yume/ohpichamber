@@ -3,11 +3,9 @@ import * as React from 'react';
 import { Icon } from '@/components/icon/Icon';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAvatarImage } from '@/hooks/useAvatarImage';
-import type { CISummary, Label, ChangeRequestListStatus, RepositoryDiscussionReference, TrackerLabel, TrackerProgress } from '@/lib/api/types';
+import type { CISummary, Label, ChangeRequestListStatus, RepositoryDiscussionReference } from '@/lib/api/types';
 import { useI18n } from '@/lib/i18n';
 import { useSourceControlProvider } from '@/lib/source-control/providers/registry';
-import { useTrackerDescriptor } from '@/lib/trackers/registry';
-import { trackerStateGlyph } from '@/lib/trackers/stateLook';
 import { cn } from '@/lib/utils';
 
 import {
@@ -17,13 +15,12 @@ import {
     relativeTimeOf,
     type ReferencePickerItem,
     referenceNumberLabel,
-    TRACKER_PRIORITY_KEYS,
 } from './referencePickerItems';
 import { joinProjectPath } from '@/lib/source-control/projectPath';
 
 type ChipLabel = { name: string; color: string | null };
 
-const toLabels = (labels: ReadonlyArray<Label | TrackerLabel> | undefined): ChipLabel[] => (
+const toLabels = (labels: ReadonlyArray<Label> | undefined): ChipLabel[] => (
     (labels ?? []).map((label) => ({ name: label.name, color: labelColor(label.color) }))
 );
 
@@ -78,19 +75,6 @@ export const ReferenceLabelChips: React.FC<{ labels: ChipLabel[]; max?: number }
     );
 };
 
-const SubIssueCount: React.FC<{ progress: TrackerProgress }> = ({ progress }) => {
-    const { t } = useI18n();
-    const label = progress.more
-        ? t('references.picker.tracker.childrenMany', { count: progress.total })
-        : t('references.picker.tracker.childrenDone', { done: progress.done, total: progress.total });
-    return (
-        <span className="inline-flex items-center gap-0.5 tabular-nums" title={label} aria-label={label}>
-            <Icon name="node-tree" className="size-3.5" />
-            {progress.more ? `${progress.total}+` : `${progress.done}/${progress.total}`}
-        </span>
-    );
-};
-
 export const DiscussionCategory: React.FC<{ category: RepositoryDiscussionReference['category'] }> = ({ category }) => (
     <span className="inline-flex min-w-0 max-w-[12rem] items-center gap-1">
         {category.emoji ? <span aria-hidden className="shrink-0">{category.emoji}</span> : null}
@@ -132,14 +116,12 @@ export const ReferencePickerRow = React.memo(function ReferencePickerRow({
     onActivate,
 }: RowProps) {
     const { t } = useI18n();
-    const descriptor = useSourceControlProvider(item.source === 'repository' ? item.reference.provider : null);
-    const tracker = item.source === 'tracker' ? item.item : null;
-    const { capabilities } = useTrackerDescriptor(item.source === 'tracker' ? item.provider : null);
-    const look = item.source === 'repository' ? repositoryStateLook(item.reference, pullStatus) : trackerStateGlyph(item.item.state?.category);
-    const title = item.source === 'repository' ? item.reference.title : item.item.title;
-    const id = item.source === 'repository' ? referenceNumberLabel(item.reference, descriptor) : item.item.identifier;
-    const updated = relativeTimeOf(item.source === 'repository' ? item.reference.updatedAt : item.item.updatedAt, now);
-    const labels = toLabels(item.source === 'repository' ? item.reference.labels : (capabilities.labels ? item.item.labels : undefined));
+    const descriptor = useSourceControlProvider(item.reference.provider);
+    const look = repositoryStateLook(item.reference, pullStatus);
+    const title = item.reference.title;
+    const id = referenceNumberLabel(item.reference, descriptor);
+    const updated = relativeTimeOf(item.reference.updatedAt, now);
+    const labels = toLabels(item.reference.labels);
     const rowRef = React.useRef<HTMLDivElement>(null);
 
     React.useEffect(() => {
@@ -165,32 +147,22 @@ export const ReferencePickerRow = React.memo(function ReferencePickerRow({
             ) : null}
             <Icon name={look.icon} className="mt-0.5 size-4 shrink-0" style={{ color: look.color }} />
             <div className="min-w-0 flex-1">
-                {tracker?.parent && capabilities.children ? (
-                    <div className={cn('mb-0.5 flex min-w-0 items-center gap-1 typography-micro', REFERENCE_META_TEXT)}>
-                        <Icon name="corner-down-right" className="size-3.5 shrink-0" />
-                        <span className="shrink-0 font-mono">{tracker.parent.identifier}</span>
-                        <span dir="auto" className="truncate">{tracker.parent.title}</span>
-                    </div>
-                ) : null}
                 <div dir="auto" className={cn('typography-ui-header font-semibold line-clamp-2 break-words', !highlighted && 'text-foreground')}>{title}</div>
                 <div className={cn('mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 typography-micro', REFERENCE_META_TEXT)}>
                     <span className="font-mono">{id}</span>
-                    {item.source === 'repository' && item.reference.author ? (
+                    {item.reference.author ? (
                         <RowPerson name={item.reference.author.login} avatarUrl={item.reference.author.avatarUrl} />
-                    ) : null}
-                    {tracker?.assignee ? (
-                        <RowPerson name={tracker.assignee.name || '—'} avatarUrl={tracker.assignee.avatarUrl} />
                     ) : null}
                     {updated ? (
                         <span>{updated.key === 'common.relative.justNow' ? t(updated.key) : t(updated.key, { count: updated.count })}</span>
                     ) : null}
-                    {item.source === 'repository' && item.reference.commentCount > 0 ? (
+                    {item.reference.commentCount > 0 ? (
                         <span className="inline-flex items-center gap-0.5">
                             <Icon name="chat-1" className="size-3.5" />
                             {item.reference.commentCount}
                         </span>
                     ) : null}
-                    {item.source === 'repository' && item.reference.kind === 'discussion' ? (
+                    {item.reference.kind === 'discussion' ? (
                         <>
                             {item.reference.upvotes > 0 ? (
                                 <span className="inline-flex items-center gap-0.5" title={t('references.picker.discussion.upvotesTitle', { count: item.reference.upvotes })}>
@@ -201,18 +173,12 @@ export const ReferencePickerRow = React.memo(function ReferencePickerRow({
                             <DiscussionCategory category={item.reference.category} />
                         </>
                     ) : null}
-                    {item.source === 'repository' && item.reference.kind === 'pull' && diffIncluded ? (
+                    {item.reference.kind === 'pull' && diffIncluded ? (
                         <span className="inline-flex items-center gap-0.5" title={t('references.picker.preview.includeDiff')}>
                             <Icon name="file-code" className="size-3.5" />
                         </span>
                     ) : null}
-                    {tracker?.progress && capabilities.children ? (
-                        <SubIssueCount progress={tracker.progress} />
-                    ) : null}
-                    {tracker?.priority && tracker.priority !== 'none' && capabilities.priority ? (
-                        <span>{t(TRACKER_PRIORITY_KEYS[tracker.priority])}</span>
-                    ) : null}
-                    {item.source === 'repository' && (showRepository || item.reference.sourceRepo.source === 'upstream') ? (
+                    {(showRepository || item.reference.sourceRepo.source === 'upstream') ? (
                         <span className="rounded bg-[var(--status-info-background)] px-1 typography-micro text-[var(--status-info-text)]">
                             {joinProjectPath(item.reference.sourceRepo.owner, item.reference.sourceRepo.repo)}
                         </span>

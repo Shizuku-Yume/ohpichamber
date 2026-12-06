@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createChangeRequestWorktreeSource } from './change-request-worktree.js';
-import { sourceControlProviderDescriptors } from './provider-descriptors.js';
 import { ownedOriginInstance } from './origin-instance.js';
-import { createProvider as createGiteaProvider } from '../gitea/provider.js';
+import { sshHostMatches } from './ssh-url.js';
 
 const remote = (name, url) => ({
   name,
@@ -22,26 +21,49 @@ const head = {
 };
 
 /**
- * Registry descriptors in priority order. GitHub and GitLab use host-rule
- * fakes; Gitea uses its real provider with an in-memory instance inventory.
+ * The registry order the dialog resolves in. GitHub uses a host-rule fake;
+ * the extension-shaped provider owns its origins and, where the instance
+ * configures one, a separate SSH address — the two ownership rules the
+ * resolution walks, exercised without a built-in behind them.
  */
-const registryWith = ({ gitlabInstances = [], giteaInstances = [], giteaSshHosts = [], order = ['github', 'gitlab'], failing = [] } = {}) => {
+const githubOwner = () => ({
+  auth: {
+    listInstances: async () => [],
+    ownsHost: ({ host, knownInstances }) => (knownInstances.includes(host) ? host : null),
+  },
+});
+const originOwner = ({ instances, sshUrls }) => ({
+  auth: {
+    listInstances: async () => instances,
+    ownsHost: (endpoint) => {
+      const owned = ownedOriginInstance(endpoint);
+      if (owned) return owned;
+      // An SSH remote reaches the instance through the SSH address it configured,
+      // on the address's own port; an HTTPS remote on that host is not the instance.
+      if (endpoint.sshPort !== undefined) {
+        for (const [instance, sshUrl] of Object.entries(sshUrls)) {
+          if (!instances.includes(instance)) continue;
+          if (sshHostMatches(sshUrl, endpoint.host, endpoint.sshPort)) return instance;
+        }
+      }
+      return null;
+    },
+    listSshHosts: async () => Object.entries(sshUrls).map(([instance, sshUrl]) => ({ instance, sshUrl })),
+  },
+});
+
+const registryWith = ({ extInstances = [], extSshHosts = [], order = ['github', 'ext-forge'], failing = [] } = {}) => {
+  const sshUrls = Object.fromEntries(extSshHosts.map(({ instance, sshUrl }) => [instance, sshUrl]));
   const implementations = {
-    github: { auth: {
-      listInstances: async () => [],
-      ownsHost: ({ host, knownInstances }) => (knownInstances.includes(host) ? host : null),
-    } },
-    gitlab: { auth: {
-      listInstances: async () => gitlabInstances,
-      ownsHost: ownedOriginInstance,
-    } },
-    gitea: createGiteaProvider({ store: {
-      listInstances: async () => giteaInstances,
-      listSshUrls: async () => Object.fromEntries(giteaSshHosts.map(({ instance, sshUrl }) => [instance, sshUrl])),
-    } }),
+    github: githubOwner(),
+    'ext-forge': originOwner({ instances: extInstances, sshUrls }),
+  };
+  const descriptors = {
+    github: { id: 'github', label: 'GitHub', instance: { defaultInstances: ['github.com'] } },
+    'ext-forge': { id: 'ext-forge', label: 'Forge', instance: { defaultInstances: [] } },
   };
   return {
-    list: () => order.map((id) => sourceControlProviderDescriptors.get(id)),
+    list: () => order.map((id) => descriptors[id]),
     implementation: async (id) => {
       if (failing.includes(id)) throw new Error(`${id} failed to load`);
       return implementations[id] ?? null;
@@ -49,12 +71,12 @@ const registryWith = ({ gitlabInstances = [], giteaInstances = [], giteaSshHosts
   };
 };
 
-const setup = ({ binding, accounts = {}, gitlabInstances = [], giteaInstances = [], giteaSshHosts = [], order, failing }) => {
+const setup = ({ binding, accounts = {}, extInstances = [], extSshHosts = [], order, failing }) => {
   const readChangeRequestHead = vi.fn(async () => head);
   const readCurrentAccountId = vi.fn(async ({ provider, instance }) => accounts[`${provider}:${instance}`] ?? null);
   const resolve = createChangeRequestWorktreeSource({
     readBinding: vi.fn(async () => binding),
-    providers: registryWith({ gitlabInstances, giteaInstances, giteaSshHosts, order, failing }),
+    providers: registryWith({ extInstances, extSshHosts, order, failing }),
     readCurrentAccountId,
     readChangeRequestHead,
   });
@@ -103,64 +125,64 @@ describe('change request source for a worktree made by number', () => {
   });
 
   it.each([
-    'git@giteassh.example.com:team/app.git',
-    'ssh://git@giteassh.example.com/team/app.git',
-    'ssh://git@giteassh.example.com:22/team/app.git',
-  ])('reads a Gitea pull request through the instance\'s separate SSH address: %s', async (url) => {
+    'git@forgessh.example.com:team/app.git',
+    'ssh://git@forgessh.example.com/team/app.git',
+    'ssh://git@forgessh.example.com:22/team/app.git',
+  ])('reads a pull request through the instance\'s separate SSH address: %s', async (url) => {
     const { resolve, readChangeRequestHead } = setup({
       binding: read({ remotes: [remote('origin', url)] }),
-      accounts: { 'gitea:https://gitea.example.com': 'https://gitea.example.com#3' },
-      giteaInstances: ['https://gitea.example.com'],
-      giteaSshHosts: [{ instance: 'https://gitea.example.com', sshUrl: 'ssh://giteassh.example.com' }],
-      order: ['gitea', 'github', 'gitlab'],
+      accounts: { 'ext-forge:https://forge.example.com': 'https://forge.example.com#3' },
+      extInstances: ['https://forge.example.com'],
+      extSshHosts: [{ instance: 'https://forge.example.com', sshUrl: 'ssh://forgessh.example.com' }],
+      order: ['ext-forge', 'github'],
     });
 
     await resolve({ directory: '/repo', number: 7 });
 
     expect(readChangeRequestHead.mock.calls[0][0].context).toMatchObject({
-      provider: 'gitea', instance: 'https://gitea.example.com', accountId: 'https://gitea.example.com#3',
+      provider: 'ext-forge', instance: 'https://forge.example.com', accountId: 'https://forge.example.com#3',
     });
   });
 
-  it('reads a Gitea pull request through a non-default SSH port', async () => {
+  it('reads a pull request through a non-default SSH port', async () => {
     const { resolve, readChangeRequestHead } = setup({
-      binding: read({ remotes: [remote('origin', 'ssh://git@giteassh.example.com:2222/team/app.git')] }),
-      accounts: { 'gitea:https://gitea.example.com': 'https://gitea.example.com#3' },
-      giteaInstances: ['https://gitea.example.com'],
-      giteaSshHosts: [{ instance: 'https://gitea.example.com', sshUrl: 'ssh://giteassh.example.com:2222' }],
-      order: ['gitea', 'github', 'gitlab'],
+      binding: read({ remotes: [remote('origin', 'ssh://git@forgessh.example.com:2222/team/app.git')] }),
+      accounts: { 'ext-forge:https://forge.example.com': 'https://forge.example.com#3' },
+      extInstances: ['https://forge.example.com'],
+      extSshHosts: [{ instance: 'https://forge.example.com', sshUrl: 'ssh://forgessh.example.com:2222' }],
+      order: ['ext-forge', 'github'],
     });
 
     await resolve({ directory: '/repo', number: 7 });
 
     expect(readChangeRequestHead.mock.calls[0][0].context).toMatchObject({
-      provider: 'gitea', instance: 'https://gitea.example.com', accountId: 'https://gitea.example.com#3',
+      provider: 'ext-forge', instance: 'https://forge.example.com', accountId: 'https://forge.example.com#3',
     });
   });
 
-  it('does not claim a Gitea instance on another SSH port', async () => {
+  it('does not claim an instance on another SSH port', async () => {
     const { resolve } = setup({
-      binding: read({ remotes: [remote('origin', 'ssh://git@giteassh.example.com:2200/team/app.git')] }),
-      accounts: { 'gitea:https://gitea.example.com': 'https://gitea.example.com#3' },
-      giteaInstances: ['https://gitea.example.com'],
-      giteaSshHosts: [{ instance: 'https://gitea.example.com', sshUrl: 'ssh://giteassh.example.com:2222' }],
-      order: ['gitea', 'github', 'gitlab'],
+      binding: read({ remotes: [remote('origin', 'ssh://git@forgessh.example.com:2200/team/app.git')] }),
+      accounts: { 'ext-forge:https://forge.example.com': 'https://forge.example.com#3' },
+      extInstances: ['https://forge.example.com'],
+      extSshHosts: [{ instance: 'https://forge.example.com', sshUrl: 'ssh://forgessh.example.com:2222' }],
+      order: ['ext-forge', 'github'],
     });
 
     await expect(resolve({ directory: '/repo', number: 7 })).rejects.toMatchObject({ code: 'AUTHENTICATION_REQUIRED' });
   });
 
   it.each([
-    ['https://giteassh.example.com/team/app.git', 'ssh://giteassh.example.com'],
-    ['https://giteassh.example.com/team/app.git', 'ssh://giteassh.example.com:443'],
-    ['https://giteassh.example.com:2222/team/app.git', 'ssh://giteassh.example.com:2222'],
+    ['https://forgessh.example.com/team/app.git', 'ssh://forgessh.example.com'],
+    ['https://forgessh.example.com/team/app.git', 'ssh://forgessh.example.com:443'],
+    ['https://forgessh.example.com:2222/team/app.git', 'ssh://forgessh.example.com:2222'],
   ])('refuses an HTTPS remote on the SSH-only host: %s and %s', async (url, sshUrl) => {
     const { resolve, readChangeRequestHead, readCurrentAccountId } = setup({
       binding: read({ remotes: [remote('origin', url)] }),
-      accounts: { 'gitea:https://gitea.example.com': 'https://gitea.example.com#3' },
-      giteaInstances: ['https://gitea.example.com'],
-      giteaSshHosts: [{ instance: 'https://gitea.example.com', sshUrl }],
-      order: ['gitea'],
+      accounts: { 'ext-forge:https://forge.example.com': 'https://forge.example.com#3' },
+      extInstances: ['https://forge.example.com'],
+      extSshHosts: [{ instance: 'https://forge.example.com', sshUrl }],
+      order: ['ext-forge'],
     });
 
     await expect(resolve({ directory: '/repo', number: 7 })).rejects.toMatchObject({ code: 'AUTHENTICATION_REQUIRED' });
@@ -168,58 +190,59 @@ describe('change request source for a worktree made by number', () => {
     expect(readChangeRequestHead).not.toHaveBeenCalled();
   });
 
-  it('prefers the earlier provider in registry order (GitHub over GitLab), as the dialog does', async () => {
-    const binding = read({ remotes: [remote('origin', 'https://gitlab.com/acme/app.git'), remote('mirror', 'https://github.com/acme/app.git')] });
-    const accounts = { 'gitlab:https://gitlab.com': 'gitlab#1', 'github:github.com': 'github.com#7' };
-    const { resolve, readChangeRequestHead } = setup({ binding, accounts });
+  it('prefers the earlier provider in registry order, as the dialog does', async () => {
+    const binding = read({ remotes: [remote('origin', 'https://forge.example.com/acme/app.git'), remote('mirror', 'https://github.com/acme/app.git')] });
+    const accounts = { 'ext-forge:https://forge.example.com': 'forge#1', 'github:github.com': 'github.com#7' };
+    const extInstances = ['https://forge.example.com'];
+    const { resolve, readChangeRequestHead } = setup({ binding, accounts, extInstances });
 
     await resolve({ directory: '/repo', number: 42 });
 
     expect(readChangeRequestHead.mock.calls[0][0].context).toMatchObject({ provider: 'github', primaryRemote: 'mirror' });
 
     // The order is the registry's, not a provider name's.
-    const reversed = setup({ binding, accounts, order: ['gitlab', 'github'] });
+    const reversed = setup({ binding, accounts, extInstances, order: ['ext-forge', 'github'] });
     await reversed.resolve({ directory: '/repo', number: 42 });
-    expect(reversed.readChangeRequestHead.mock.calls[0][0].context).toMatchObject({ provider: 'gitlab', primaryRemote: 'origin' });
+    expect(reversed.readChangeRequestHead.mock.calls[0][0].context).toMatchObject({ provider: 'ext-forge', primaryRemote: 'origin' });
   });
 
-  it('reads a merge request on a connected self-hosted GitLab', async () => {
+  it('reads a change request on a connected self-hosted instance', async () => {
     const { resolve, readChangeRequestHead } = setup({
-      binding: read({ remotes: [remote('origin', 'git@gitlab.example.com:team/app.git')] }),
-      accounts: { 'gitlab:https://gitlab.example.com': 'https://gitlab.example.com#3' },
-      gitlabInstances: ['https://gitlab.example.com'],
+      binding: read({ remotes: [remote('origin', 'git@forge.example.com:team/app.git')] }),
+      accounts: { 'ext-forge:https://forge.example.com': 'https://forge.example.com#3' },
+      extInstances: ['https://forge.example.com'],
     });
 
     await resolve({ directory: '/repo', number: 7 });
 
     expect(readChangeRequestHead.mock.calls[0][0]).toMatchObject({
       number: 7,
-      context: { provider: 'gitlab', instance: 'https://gitlab.example.com', accountId: 'https://gitlab.example.com#3' },
+      context: { provider: 'ext-forge', instance: 'https://forge.example.com', accountId: 'https://forge.example.com#3' },
     });
   });
 
-  it('tells two GitLab instances on one host apart by the remote\'s port', async () => {
+  it('tells two instances on one host apart by the remote\'s port', async () => {
     const { resolve, readChangeRequestHead } = setup({
-      binding: read({ remotes: [remote('origin', 'https://gitlab.example.com:8443/team/app.git')] }),
+      binding: read({ remotes: [remote('origin', 'https://forge.example.com:8443/team/app.git')] }),
       accounts: {
-        'gitlab:https://gitlab.example.com': 'https://gitlab.example.com#3',
-        'gitlab:https://gitlab.example.com:8443': 'https://gitlab.example.com:8443#4',
+        'ext-forge:https://forge.example.com': 'https://forge.example.com#3',
+        'ext-forge:https://forge.example.com:8443': 'https://forge.example.com:8443#4',
       },
-      gitlabInstances: ['https://gitlab.example.com', 'https://gitlab.example.com:8443'],
+      extInstances: ['https://forge.example.com', 'https://forge.example.com:8443'],
     });
 
     await resolve({ directory: '/repo', number: 7 });
 
     expect(readChangeRequestHead.mock.calls[0][0].context)
-      .toMatchObject({ instance: 'https://gitlab.example.com:8443', accountId: 'https://gitlab.example.com:8443#4' });
+      .toMatchObject({ instance: 'https://forge.example.com:8443', accountId: 'https://forge.example.com:8443#4' });
   });
 
   it('still reads with GitHub when another provider fails to load', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => { });
     const { resolve, readChangeRequestHead } = setup({
       binding: read({ remotes: [remote('origin', 'https://github.com/acme/app.git')] }),
       accounts: { 'github:github.com': 'github.com#7' },
-      failing: ['gitlab'],
+      failing: ['ext-forge'],
     });
 
     await resolve({ directory: '/repo', number: 42 });
@@ -235,7 +258,7 @@ describe('change request source for a worktree made by number', () => {
     });
 
     await expect(resolve({ directory: '/repo', number: 42 })).rejects.toMatchObject({
-      status: 409, code: 'AUTHENTICATION_REQUIRED', message: 'No connected GitHub or GitLab account can read this project',
+      status: 409, code: 'AUTHENTICATION_REQUIRED', message: 'No connected GitHub or Forge account can read this project',
     });
     expect(readChangeRequestHead).not.toHaveBeenCalled();
   });

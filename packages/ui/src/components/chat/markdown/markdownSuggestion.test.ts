@@ -13,7 +13,7 @@ describe('review suggestions', () => {
     expect(suggestionPatch('a\nb', null)).toBe('@@ -0,0 +1,2 @@\n+a\n+b');
   });
 
-  test('reads GitHub and GitLab fences only', () => {
+  test('reads suggestion fences only', () => {
     expect(isSuggestionLanguage('suggestion')).toBe(true);
     expect(isSuggestionLanguage('suggestion:-0+2')).toBe(true);
     expect(isSuggestionLanguage('suggestions')).toBe(false);

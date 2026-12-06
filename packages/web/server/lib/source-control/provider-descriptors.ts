@@ -1,14 +1,10 @@
 import { githubDescriptor } from '../github/descriptor.js';
-import { gitlabDescriptor } from '../gitlab/descriptor.js';
-import { giteaDescriptor } from '../gitea/descriptor.js';
-import { gerritDescriptor } from '../gerrit/descriptor.js';
-import { forgejoDescriptor } from '../forgejo/descriptor.js';
 import {
   EXTENSION_PROVIDER_PREFIX, isExtensionProviderId, isProviderId, isReservedProviderId,
 } from './provider-id.js';
 import type { ProviderDescriptor, ProviderId, PublicProviderDescriptor } from './provider-contract.js';
 
-const BUILT_IN_DESCRIPTORS = Object.freeze([githubDescriptor, gitlabDescriptor, giteaDescriptor, gerritDescriptor, forgejoDescriptor]);
+const BUILT_IN_DESCRIPTORS = Object.freeze([githubDescriptor]);
 
 export const builtInDefaultHosts = Object.freeze(new Set(BUILT_IN_DESCRIPTORS.flatMap((descriptor) => (
   descriptor.instance.defaultInstances.map((instance) => new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(instance) ? instance : `https://${instance}`).hostname)

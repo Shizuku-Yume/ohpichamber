@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
-import type { DiscussionLiveSummary, IssueLiveSummary, TrackerLiveSummary } from '@/lib/api/types';
+import type { DiscussionLiveSummary, IssueLiveSummary } from '@/lib/api/types';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { z } from 'zod';
-import { trackedItemKey, trackedItemRecordSchema, type TrackedItem, type TrackedItemState, type TrackedThread, type TrackedWorkItem } from '@/lib/trackedItems/model';
+import { trackedItemKey, trackedItemRecordSchema, type TrackedItem, type TrackedItemState, type TrackedThread } from '@/lib/trackedItems/model';
 import { createDeferredSafeJSONStorage } from './utils/safeStorage';
 import { getLinkedChangeRequestVisualSummary, type PrVisualSummary } from './useGitHubPrStatusStore';
 
@@ -98,12 +98,6 @@ export const readTrackedIssueState = (records: TrackedRecords, item: TrackedThre
   return record?.type === 'issue' ? record.state : null;
 };
 
-/** Live state of a tracker work item; null until known. */
-const readTrackedWorkItemState = (records: TrackedRecords, item: TrackedWorkItem): TrackerLiveSummary | null => {
-  const record = records[storeKey(getRuntimeKey(), trackedItemKey(item))];
-  return record?.type === 'work-item' ? record.state : null;
-};
-
 /**
  * The badge of a linked pull or merge request: the same colour and status
  * rule as a branch's PR. Null while its state is not known.
@@ -125,10 +119,6 @@ const readTrackedPullVisualSummary = (
 
 export const useTrackedIssueStates = (items: ReadonlyArray<TrackedThread<'issue' | 'discussion'>>): Array<IssueLiveSummary | null> => (
   useTrackedItemsStore(useShallow((state) => items.map((item) => readTrackedIssueState(state.records, item))))
-);
-
-export const useTrackedWorkItemStates = (items: ReadonlyArray<TrackedWorkItem>): Array<TrackerLiveSummary | null> => (
-  useTrackedItemsStore(useShallow((state) => items.map((item) => readTrackedWorkItemState(state.records, item))))
 );
 
 export const useTrackedPullVisualSummaries = (

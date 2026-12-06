@@ -12,8 +12,8 @@ describe('resolveGuestIconName', () => {
   test('keeps a Remixicon name from the host sprite', () => {
     expect(resolveGuestIconName('git-merge')).toBe('git-merge');
     expect(resolveGuestIconName('task')).toBe('task');
-    const gitlab = { icon: 'gitlab' };
-    expect(resolveGuestIconName(gitlab.icon)).toBe('gitlab');
+    const gitPullRequest = { icon: 'git-pull-request' };
+    expect(resolveGuestIconName(gitPullRequest.icon)).toBe('git-pull-request');
   });
 
   test('falls back for a host product mark', () => {
@@ -57,6 +57,6 @@ describe('guestPackageIconSrc', () => {
   });
 
   test('skips Remixicon names', () => {
-    expect(guestPackageIconSrc('gitlab', 'gitlab', (path) => path)).toBe(undefined);
+    expect(guestPackageIconSrc('ext-reviewhost', 'git-pull-request', (path) => path)).toBe(undefined);
   });
 });

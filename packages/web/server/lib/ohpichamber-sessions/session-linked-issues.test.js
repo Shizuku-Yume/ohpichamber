@@ -35,8 +35,8 @@ describe('parseLinkOperation', () => {
 
 describe('buildLinkedIssuesPatch', () => {
   test('appending keeps the entries already on the record and the sibling metadata', () => {
-    const patch = buildLinkedIssuesPatch(stored, [issue({ id: 'linear:ENG-1', number: undefined, url: 'https://linear.app/x', kind: 'linear' })], true);
-    expect(patch.ohpichamber.linked_issues.map((entry) => entry.id)).toEqual(['owner/repo#12', 'linear:ENG-1']);
+    const patch = buildLinkedIssuesPatch(stored, [issue({ id: 'link:https://docs.example.com/guide', number: undefined, url: 'https://docs.example.com/guide', kind: 'external' })], true);
+    expect(patch.ohpichamber.linked_issues.map((entry) => entry.id)).toEqual(['owner/repo#12', 'link:https://docs.example.com/guide']);
     expect(patch.ohpichamber.goal).toBeUndefined();
     // The patch carries only the list: the merge keeps the rest of the record.
     expect(Object.keys(patch.ohpichamber)).toEqual(['linked_issues']);
@@ -63,12 +63,12 @@ describe('buildLinkedIssuesPatch', () => {
       number: 12,
       title: 'Old',
       // Whitespace, a trailing slash and casing the writer did not normalize.
-      url: ' https://GitLab.com/team/repo/-/issues/12/ ',
+      url: ' https://Git.Example.com/team/repo/-/issues/12/ ',
       kind: 'issue',
       linkedAt: 1,
     };
     const metadata = { ohpichamber: { linked_issues: [legacy] } };
-    const unlink = buildLinkedIssuesPatch(metadata, [issue({ url: 'https://gitlab.com/team/repo/-/issues/12' })], false);
+    const unlink = buildLinkedIssuesPatch(metadata, [issue({ url: 'https://git.example.com/team/repo/-/issues/12' })], false);
     expect(unlink.ohpichamber.linked_issues).toEqual([]);
 
     // The fallback never crosses kinds: a pull request with the same number
@@ -76,7 +76,7 @@ describe('buildLinkedIssuesPatch', () => {
     // nothing.
     const pull = buildLinkedIssuesPatch(
       metadata,
-      [issue({ url: 'https://gitlab.com/team/repo/-/issues/12', kind: 'pull' })],
+      [issue({ url: 'https://git.example.com/team/repo/-/issues/12', kind: 'pull' })],
       false,
     );
     expect(pull).toBeNull();

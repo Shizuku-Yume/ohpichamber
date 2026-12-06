@@ -312,7 +312,6 @@ describe('a preview without an assignees control', () => {
             item={{ source: 'repository', reference: issue }}
             directory={null}
             pullStatus={{ status: 'idle' }}
-            trackerDetail={{ status: 'idle' }}
             repositoryDetail={{ status: 'ready', value: detail }}
             assigneesControl={assigneesControl}
             purpose="attach"

@@ -437,11 +437,11 @@ describe('source-control audit storage', () => {
     })).rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_AUDIT' });
   });
 
-  it('retains an authoritative GitLab account ID without treating its instance prefix as a transport URL', async () => {
+  it('retains an authoritative account ID without treating its instance prefix as a transport URL', async () => {
     const { store } = await setup({ now: () => 100 });
-    await store.plan(plan('gitlab_one', { providerAccountId: 'https://gitlab.example#9' }));
-    await expect(store.read('gitlab_one')).resolves.toMatchObject({
-      providerAccountId: 'https://gitlab.example#9',
+    await store.plan(plan('prefixed_one', { providerAccountId: 'https://forge.example#9' }));
+    await expect(store.read('prefixed_one')).resolves.toMatchObject({
+      providerAccountId: 'https://forge.example#9',
     });
   });
 

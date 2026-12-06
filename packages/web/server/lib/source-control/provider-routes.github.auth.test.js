@@ -1369,7 +1369,7 @@ describe('gh CLI account consent', () => {
     try {
       const before = await request(makeApp()).get('/api/source-control/github/auth/status?instance=github.example.com').expect(200);
       // The instance's gh login is listed even before activation, the same
-      // offer the GitLab card makes for glab: the answer stays disconnected
+      // offer other cards make for their CLI: the answer stays disconnected
       // so the account row can offer the switch, and — while the switch is off —
       // the login is built from hosts.yml alone: no gh process ran and no request
       // went to the host, and its token is used only after the user activates

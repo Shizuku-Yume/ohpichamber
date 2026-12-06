@@ -52,7 +52,7 @@ interface MagicPromptDefinition {
   id: MagicPromptId;
   title: string;
   description: string;
-  group: 'Git' | 'GitHub' | 'Linear' | 'Planning' | 'Session' | 'Memory';
+  group: 'Git' | 'GitHub' | 'Planning' | 'Session' | 'Memory';
   template: string;
   placeholders?: Array<{ key: string; description: string }>;
 }
@@ -107,7 +107,7 @@ Selected files:
     group: 'Git',
     description: 'Visible user message for PR title/body generation.',
     placeholders: [
-      { key: 'change_request', description: 'What the change request is called where it lives: "GitHub pull request" or "GitLab merge request".' },
+      { key: 'change_request', description: 'What the change request is called where it lives, such as "GitHub pull request".' },
     ],
     template: 'You are drafting a {{change_request}} title and body using session context, commit list, and changed files.',
   },

@@ -1874,7 +1874,7 @@ describe('gitApiHttp network operations', () => {
       remoteUrl: 'https://example.com/team/repo.git',
       destinationPath: '/new/repo',
       transportMode: 'managed',
-      credentialAccount: { provider: 'gitlab', instance: 'https://example.com', accountId: 'account-two' },
+      credentialAccount: { provider: 'github', instance: 'https://example.com', accountId: 'account-two' },
       gitIdentityId: 'identity-one',
     };
 

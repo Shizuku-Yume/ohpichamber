@@ -104,7 +104,6 @@ const show = async (): Promise<void> => {
     import('@/lib/source-control/providers/registry'),
     import('@/lib/source-control/providers/descriptor.fixture'),
   ]);
-  // A host without a reference search lists through the provider-neutral reads, as GitLab does.
   const descriptor = githubLikeDescriptor();
   const state = { ordered: [descriptor], byId: new Map([[descriptor.id, descriptor]]), status: 'ready' as const, holdsList: true };
   useSourceControlProviderRegistry.setState(state);

@@ -233,10 +233,10 @@ describe('answerGuestMessage', () => {
       type: 'attach',
       id: 'oc-7b',
       payload: {
-        providerId: 'gitlab',
+        providerId: 'ext-reviewhost',
         id: '!12',
         title: 'Fix login',
-        url: 'https://gitlab.com/acme/app/-/merge_requests/12',
+        url: 'https://review.example.com/acme/app/-/merge_requests/12',
         kind: 'pull',
         author: 'ada',
         branches: { head: 'feature', base: 'main' },
@@ -272,10 +272,10 @@ describe('answerGuestMessage', () => {
       type: 'start-session',
       id: 'oc-12',
       payload: {
-        providerId: 'gitlab',
+        providerId: 'ext-reviewhost',
         id: '!12',
         title: 'Fix login',
-        url: 'https://gitlab.com/acme/app/-/merge_requests/12',
+        url: 'https://review.example.com/acme/app/-/merge_requests/12',
         kind: 'pull',
         worktree: true,
       },
@@ -301,7 +301,7 @@ describe('answerGuestMessage', () => {
       type: 'start-session',
       id: 'oc-13',
       payload: {
-        providerId: 'gitlab',
+        providerId: 'ext-reviewhost',
         id: '!12',
         title: 'Fix login',
         url: 'file:///tmp/secret',
@@ -362,10 +362,10 @@ describe('answerGuestMessage', () => {
       type: 'session-link',
       id: 'oc-16',
       payload: {
-        providerId: 'gitlab',
+        providerId: 'ext-reviewhost',
         id: '!12',
         title: 'Fix login',
-        url: 'https://gitlab.com/acme/app/-/merge_requests/12',
+        url: 'https://review.example.com/acme/app/-/merge_requests/12',
       },
     }, effects({
       sessionLink: async (issue) => {
@@ -382,10 +382,10 @@ describe('answerGuestMessage', () => {
       type: 'session-link',
       id: 'oc-17',
       payload: {
-        providerId: 'gitlab',
+        providerId: 'ext-reviewhost',
         id: '!12',
         title: 'Fix login',
-        url: 'https://gitlab.com/acme/app/-/merge_requests/12',
+        url: 'https://review.example.com/acme/app/-/merge_requests/12',
       },
     }, effects({
       sessionLink: async () => ({ ok: false, code: 'NO_SESSION', message: 'No open session.' }),
@@ -406,7 +406,7 @@ describe('answerGuestMessage', () => {
       type: 'session-link',
       id: 'oc-18',
       payload: {
-        providerId: 'gitlab',
+        providerId: 'ext-reviewhost',
         id: '!12',
         title: 'Fix login',
         url: 'file:///tmp/secret',

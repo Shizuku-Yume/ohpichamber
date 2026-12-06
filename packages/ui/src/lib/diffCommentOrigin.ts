@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sourceControlProviderIdSchema } from '@/lib/source-control/providerId';
 import type { SourceControlProvider } from '@/lib/source-control/types';
 import type { WalkthroughSource, WalkthroughTarget } from '@/lib/walkthrough/types';
+import { readSourceControlProvider } from '@/lib/source-control/providerLookup';
 
 export const diffCommentOriginSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('working-tree'), staged: z.boolean().optional() }),
@@ -109,9 +110,11 @@ export const changeRequestMoved = (current: DiffCommentOrigin | undefined, recor
     && sameCommentOrigin(current, { ...recorded, revision: undefined })
 );
 
-const changeRequestReference = (origin: Extract<DiffCommentOrigin, { kind: 'change-request' }>) => (
-    origin.provider === 'gitlab' ? `!${origin.number}` : `#${origin.number}`
-);
+/** The host's own reference for a change request number: `!7` where merge requests live, `#7` elsewhere. */
+export const changeRequestReference = (origin: Extract<DiffCommentOrigin, { kind: 'change-request' }>): string => {
+    const prefix = origin.provider ? readSourceControlProvider(origin.provider).terminology.changeRequestPrefix : '#';
+    return `${prefix}${origin.number}`;
+};
 
 function diffCommentOriginLabel(origin: DiffCommentOrigin): string | null {
     switch (origin.kind) {

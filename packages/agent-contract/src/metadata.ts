@@ -61,8 +61,6 @@ const linkedAuthorFields = { author: z.string().optional(), authorAvatarUrl: z.s
 const linkedIssueSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('issue'), number: z.number().int().positive() }),
   z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('pull'), number: z.number().int().positive() }),
-  z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('linear'), provider: z.literal('linear').optional(), identifier: EntityIdSchema }),
-  z.strictObject({ ...linkedItemFields, ...linkedAuthorFields, kind: z.literal('tracker'), provider: EntityIdSchema, identifier: EntityIdSchema }),
   z.strictObject({
     ...linkedItemFields, kind: z.literal('guest'), providerId: EntityIdSchema, identifier: EntityIdSchema,
     thread: z.enum(['issue', 'pull']).optional(), author: z.string().optional(), head: z.string().optional(),
@@ -105,6 +103,44 @@ export const SessionMetadataSchema = z.strictObject({
   color: z.string().optional(), icon: z.string().optional(), notes: z.string().optional(), ohpichamber: operationalSchema.optional(),
 });
 export type SessionMetadata = z.infer<typeof SessionMetadataSchema>;
+const linkedIssueReadEntries = (entries: unknown[]): z.infer<typeof linkedIssueSchema>[] => entries.flatMap((entry) => {
+  const parsed = linkedIssueSchema.safeParse(entry);
+  return parsed.success ? [parsed.data] : [];
+});
+
+// Persisted metadata outlives the build that wrote it: reads project stored
+// JSON into the strict wire shape, dropping linked entries of kinds no build
+// can serve anymore and namespace keys the contract does not know, instead of
+// failing the whole session read. The stored document is never rewritten by
+// this projection; writes re-validate against the strict schema.
+export const projectSessionMetadataForRead = (value: unknown): SessionMetadata => {
+  const input = z.record(z.string(), z.unknown()).safeParse(value);
+  if (!input.success) return {};
+  const source = input.data;
+  const result: Record<string, unknown> = {};
+  const presentationKeys = { folder: z.string(), isPinned: z.boolean(), color: z.string(), icon: z.string(), notes: z.string() } as const;
+  for (const [key, schema] of Object.entries(presentationKeys)) {
+    if (source[key] !== undefined && schema.safeParse(source[key]).success) result[key] = source[key];
+  }
+  const namespace = z.record(z.string(), z.unknown()).safeParse(source.ohpichamber);
+  if (namespace.success) {
+    const operational: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(namespace.data)) {
+      if (!Object.hasOwn(operationalSchema.shape, key)) continue;
+      if (key === 'linked_issues') {
+        operational[key] = linkedIssueReadEntries(Array.isArray(entry) ? entry : []);
+        continue;
+      }
+      const fieldSchema = operationalSchema.shape[key as keyof typeof operationalSchema.shape];
+      if (!(fieldSchema instanceof z.ZodType)) continue;
+      if (fieldSchema.safeParse(entry).success) operational[key] = entry;
+    }
+    result.ohpichamber = operational;
+  }
+  return SessionMetadataSchema.parse(result);
+};
+
+
 export const SessionMetadataStateSchema = z.strictObject({
   sessionId: EntityIdSchema, revision: CounterSchema, metadata: SessionMetadataSchema.nullable(),
 }).refine((state) => (state.metadata === null) === (state.revision === '0'), {

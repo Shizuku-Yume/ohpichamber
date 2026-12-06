@@ -37,7 +37,7 @@ type Dependencies = {
     reviewFlow: Pick<ReturnType<typeof useComposerReviewFlow>, 'reviewFlowSubmitting' | 'handleStartReviewFlow'>;
     attachmentPreview: Pick<ReturnType<typeof useComposerAttachmentPreview>, 'attachmentPreviewMounted' | 'attachmentPreview' | 'handleAttachmentPreviewOpenChange'>;
     preferences: Pick<ReturnType<typeof useComposerPreferences>, 'isMobile' | 'currentTheme'>;
-    referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'openSharedPage' | 'trackerPickers' | 'guestAttachItems' | 'openGuestAttach'>;
+    referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'openSharedPage' | 'guestAttachItems' | 'openGuestAttach'>;
     filePicker: Pick<ReturnType<typeof useComposerFilePicker>, 'fileInputRef' | 'handleLocalFileSelect' | 'handlePickLocalFiles'>;
     mobilePanels: Pick<ReturnType<typeof useComposerMobilePanels>, 'mobileAttachMenuOpen' | 'setMobileAttachMenuOpen' | 'mobileDraftPicker'>;
     i18n: Pick<ReturnType<typeof useI18n>, 't'>;
@@ -64,7 +64,7 @@ export function renderComposerDialogs({
     const { reviewFlowSubmitting, handleStartReviewFlow } = reviewFlow;
     const { attachmentPreviewMounted, attachmentPreview, handleAttachmentPreviewOpenChange } = preview;
     const { isMobile, currentTheme } = preferences;
-    const { openSharedPage, trackerPickers, guestAttachItems, openGuestAttach } = referenceActions;
+    const { openSharedPage, guestAttachItems, openGuestAttach } = referenceActions;
     const { fileInputRef, handleLocalFileSelect, handlePickLocalFiles } = filePicker;
     const { mobileAttachMenuOpen, setMobileAttachMenuOpen, mobileDraftPicker } = mobilePanels;
     const { t } = i18n;
@@ -172,19 +172,6 @@ export function renderComposerDialogs({
                     >
                         {t(`chat.chatInput.actions.linkRepositoryItem.${repositoryDescriptor.terminology.changeRequest}`, { provider: repositoryDescriptor.label })}
                     </MobileSheetRow>
-                    {trackerPickers.map((picker) => (
-                        <MobileSheetRow
-                            key={picker.provider}
-                            icon={picker.icon}
-                            onClick={() => {
-                                mobileShell.skipNextOverlayCloseRestore();
-                                setMobileAttachMenuOpen(false);
-                                requestAnimationFrame(picker.open);
-                            }}
-                        >
-                            {picker.label}
-                        </MobileSheetRow>
-                    ))}
                     {guestAttachItems.map((guest) => (
                         <MobileSheetRow
                             key={guest.id}

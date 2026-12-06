@@ -378,8 +378,6 @@ export function useComposerQueueActions({
                 };
                 if (payload.sourceLinks) reference.sourceLinks = payload.sourceLinks;
                 restored.push(reference);
-            } else if (payload.kind === 'tracker-item') {
-                restored.push({ kind: 'tracker-item', provider: payload.provider, identifier: payload.identifier, title: payload.title, url: payload.url, contextText: part.text });
             } else if (payload.kind === 'session') {
                 mentions.push({ kind: 'session', sessionId: payload.sessionId, title: payload.title, contextText: part.text });
             } else if (payload.kind === 'session-message') {

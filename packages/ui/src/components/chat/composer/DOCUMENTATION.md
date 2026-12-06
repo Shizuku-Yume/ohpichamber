@@ -88,7 +88,7 @@ while open so only one glass surface renders.
 | `comment/` | Mobile comment mode: quoted-selection state, scope ownership, and transient shell |
 | `submit/` | Outgoing message assembly, slash command planning, fork, and guest slash command routing |
 | `attachments/` | File path, inline mention, and drop payload helpers |
-| `ui/` | Presentation (`ComposerAttachmentControls` lists files, GitHub, Linear, and `contributes.attach` guests; panel guests use `lib/guests/item-store.ts`, dialog guests use `GuestAttachDialog` / `GuestHosts.tsx` and preserve opaque `data` without adding it to context text) |
+| `ui/` | Presentation (`ComposerAttachmentControls` lists files, GitHub, and `contributes.attach` guests; panel guests use `lib/guests/item-store.ts`, dialog guests use `GuestAttachDialog` / `GuestHosts.tsx` and preserve opaque `data` without adding it to context text) |
 | `text.ts` | Text splicing, markdown auto-pair, and ordered list continuation |
 | `largeTextPaste.ts` | Large plain-text paste detection and double-paste gesture state machine |
 | `largeTextPasteOffer.ts` | Ask-toast offer ID begin/resolve guards |

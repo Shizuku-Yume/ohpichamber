@@ -122,7 +122,6 @@ export const BranchPullRequestPreview: React.FC<{
                 item={item}
                 directory={directory}
                 pullStatus={IDLE_PULL_STATUS}
-                trackerDetail={{ status: 'idle' }}
                 repositoryDetail={shownDetail}
                 purpose="attach"
                 pinned

@@ -1,5 +1,3 @@
-import type { TrackerLiveSummaryWire, TrackerRegistry } from '../trackers/tracker-contract.js';
-
 export type ThreadRef = {
   owner: string;
   repo: string;
@@ -15,13 +13,7 @@ export interface TrackedThread extends ThreadRef {
   accountId?: string;
 }
 
-export interface TrackedWorkItem {
-  provider: string;
-  kind: 'work-item';
-  identifier: string;
-}
-
-export type TrackedItem = TrackedThread | TrackedWorkItem;
+export type TrackedItem = TrackedThread;
 
 export interface TrackedItemInput {
   provider?: unknown;
@@ -68,11 +60,6 @@ export interface SourceControlReadInput {
   details?: boolean;
 }
 
-export interface WorkItemsReadInput {
-  provider: string;
-  identifiers: string[];
-}
-
 export type ThreadSummary = ThreadRef & {
   title: string;
   state: string;
@@ -90,22 +77,15 @@ export interface SourceControlReadSuccess {
   discussions: ThreadSummary[];
 }
 
-export interface WorkItemsReadSuccess {
-  status: 'ok';
-  items: TrackerLiveSummaryWire[];
-}
-
 export type TrackedItemsReadResult = ReadFailure | {
   status: 'ok';
   pulls?: ThreadSummary[];
   issues?: ThreadSummary[];
   discussions?: ThreadSummary[];
-  items?: TrackerLiveSummaryWire[];
 };
 
 export interface TrackedItemReaders {
   sourceControl(input: SourceControlReadInput): Promise<ReadFailure | SourceControlReadSuccess>;
-  workItems(input: WorkItemsReadInput): Promise<ReadFailure | WorkItemsReadSuccess>;
 }
 
 export interface LiveSummariesResult {
@@ -127,7 +107,6 @@ export interface TrackedItemReaderOptions {
     discussionRefs: ThreadRef[];
     details: boolean;
   }) => Promise<LiveSummariesResult>;
-  trackers?: Pick<TrackerRegistry, 'implementation'>;
 }
 
 export interface TrackedItemsServiceOptions {
@@ -148,5 +127,4 @@ export interface TrackedItemRefresh {
   owner?: string;
   repo?: string;
   number?: number;
-  identifier?: string;
 }

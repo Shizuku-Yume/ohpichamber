@@ -28,9 +28,6 @@ export interface HostEventPipelineDependencies {
   contextObligatoryRuntime: {
     processCanonicalEvent: (event: CanonicalEvent, scope?: (HubSessionScope & { sessionId: string }) | null) => Promise<void> | undefined;
   };
-  linearSessionStatusRuntime: {
-    processCanonicalEvent: (event: CanonicalEvent) => void;
-  };
   dispatchResultsRuntime: {
     processCanonicalEvent: (event: CanonicalEvent, scope?: (HubSessionScope & { sessionId: string }) | null) => void;
   };
@@ -53,7 +50,6 @@ export const createHostEventPipeline = ({
   sessionAssistRuntime,
   sessionWorkRuntime,
   contextObligatoryRuntime,
-  linearSessionStatusRuntime,
   dispatchResultsRuntime,
   notificationTriggerRuntime,
 }: HostEventPipelineDependencies): HostEventPipeline => ({
@@ -73,7 +69,6 @@ export const createHostEventPipeline = ({
     sessionAssistRuntime.processCanonicalEvent(event, eventScope);
     sessionWorkRuntime.processCanonicalEvent(event, eventScope);
     contextObligatoryRuntime.processCanonicalEvent(event, eventScope);
-    linearSessionStatusRuntime.processCanonicalEvent(event);
     await dispatchResultsRuntime.processCanonicalEvent(event, eventScope);
     await notificationTriggerRuntime.processCanonicalEvent(event, scope);
   },

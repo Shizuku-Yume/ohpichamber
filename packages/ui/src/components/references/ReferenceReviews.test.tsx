@@ -227,8 +227,6 @@ describe('who sees the review actions in a preview', () => {
     expect(menuItems()).toEqual(['Restore review']);
   });
 
-  // GitHub refuses a read-only or Triage account, Gitea and Forgejo a non-admin or a closed pull
-  // request: the host answers false for each, and the row keeps the roster without a menu.
   test('a refused account sees the roster without any action', async () => {
     const { apis, sent } = await setUp();
     await showPreviewRows(apis(), { pull: approved(false) });
@@ -482,7 +480,7 @@ const listBackedPull = async (reviews?: RepositoryReferenceReview[]) => {
     issueGet: async () => null,
     changeRequestContext: async () => {
       const body = {
-        identity: { provider: 'gitlab' as const, instance: 'https://gitlab.com' },
+        identity: { provider: 'github' as const, instance: 'github.com' },
         project: null,
         changeRequest: null,
         issueComments: [],
@@ -494,8 +492,8 @@ const listBackedPull = async (reviews?: RepositoryReferenceReview[]) => {
   };
   const detail = await fetchListBackedReferenceDetail(
     reads,
-    { provider: 'gitlab', instance: 'https://gitlab.com', directory: '/repo', repositoryId: 'repo-1', accountId: 'gitlab.com#1', bindingRevision: 1, primaryRemote: 'origin' },
-    { ...reference, provider: 'gitlab', url: 'https://gitlab.com/acme/app/-/merge_requests/12' },
+    { provider: 'github', instance: 'github.com', directory: '/repo', repositoryId: 'repo-1', accountId: 'github.com#1', bindingRevision: 1, primaryRemote: 'origin' },
+    { ...reference, provider: 'github', url: 'https://github.com/acme/app/pull/12' },
   );
   return detail.pull?.reviews;
 };

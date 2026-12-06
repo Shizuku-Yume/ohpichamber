@@ -4,7 +4,6 @@ import { registerEnvironmentRoutes } from '../environment/routes.js';
 import { registerQuotaRoutes } from '../quota/routes.js';
 import { registerWalkthroughRoutes } from '../walkthrough/routes.js';
 import { registerSourceControlRoutes } from '../source-control/routes.js';
-import { registerLinearRoutes } from '../linear/routes.js';
 import { registerGuestRoutes, settleGuestDeactivationListeners } from '../guests/routes.js';
 import { listInstalledGuests, registerBuiltInGuests } from '../guests/catalog.js';
 import { proxyGuestServiceRequest } from '../guests/service.js';
@@ -82,13 +81,7 @@ import type { GitRouteDependencies } from '../git/routes.js';
 import type { SourceControlRouteOptions } from '../source-control/routes.js';
 import { createOutboundHandles } from '../source-control/outbound-handles.js';
 import { createExtensionProviders } from '../source-control/extension-providers.js';
-import { createTrackerRegistry } from '../trackers/registry.js';
-import { createTrackerSessionStatus } from '../trackers/session-status.js';
-import { registerTrackerRoutes } from '../trackers/routes.js';
-import { SOURCE_CONTROL_OUTBOUND_PATH, TRACKER_OUTBOUND_PATH } from 'ohpichamber-sdk';
-import { createExtensionTrackers } from '../trackers/extension-trackers.js';
-import { createTrackerAccounts, trackerAccountsPersistPath } from '../trackers/extension-accounts.js';
-import { createTrackerOAuth } from '../trackers/extension-oauth.js';
+import { SOURCE_CONTROL_OUTBOUND_PATH } from 'ohpichamber-sdk';
 import { registerNotificationChannelRoutes } from '../notifications/channel-routes.js';
 import { registerAutoReviewRoutes } from '../auto-review/runtime.js';
 import { registerPrWatchRoutes } from '../pr-watch/runtime.js';
@@ -215,7 +208,6 @@ type WalkthroughModule = Awaited<ReturnType<Parameters<typeof registerWalkthroug
 export const createFeatureRoutesRuntime = () => {
   let skillRepositoryDependencies: SkillRepositoryDependencies | null = null;
   let themeFolderWatch: ReturnType<typeof createThemeFolderWatch> | null = null;
-  let stopTrackerSessionStatus = () => { };
   const gitRuntimeIdentity = Object.freeze({
     id: `server_${crypto.randomUUID()}`,
     platform: process.env.OHPICHAMBER_RUNTIME === 'desktop' ? 'desktop' : 'web',
@@ -497,13 +489,6 @@ export const createFeatureRoutesRuntime = () => {
         },
       },
     });
-    const trackers = createTrackerRegistry(undefined, {
-      foreignIds: sourceControlProviders.list().map((descriptor) => descriptor.id),
-    });
-    stopTrackerSessionStatus();
-    const trackerSessionStatus = createTrackerSessionStatus({ registry: trackers });
-    const unsubscribeTrackerStatus = globalEventHub.subscribeEvent(trackerSessionStatus.processPayload);
-    stopTrackerSessionStatus = () => { unsubscribeTrackerStatus(); trackerSessionStatus.stop(); };
     const resolveSourceControlAccount = ({ provider, instance, accountId, credentialRevision }: AccountIdentity & { credentialRevision?: number }) => sourceControlProviders
       .readTransportCredential({ provider, instance, credentialId: accountId, credentialRevision });
     const resolveTransportRepository = createPrivateRepositoryIdentityResolver({
@@ -544,7 +529,6 @@ export const createFeatureRoutesRuntime = () => {
     let trackedItemsService: ReturnType<typeof createTrackedItemsService> | null = null;
     const providerReadCache = createProviderReadCache({
       sourceControlProviderIds: sourceControlProviders.list().map((descriptor) => descriptor.id),
-      trackerIds: trackers.list(),
       onChange: (provider) => trackedItemsService?.refreshProvider(provider),
       onItemRefresh: (provider, item) => trackedItemsService?.refreshItem(provider, item),
     });
@@ -584,7 +568,7 @@ export const createFeatureRoutesRuntime = () => {
       }
       return null;
     };
-    const trackedItemReaders = createTrackedItemReaders({ readLiveSummaries: walkthroughBindingService.readLiveSummaries, trackers });
+    const trackedItemReaders = createTrackedItemReaders({ readLiveSummaries: walkthroughBindingService.readLiveSummaries });
     trackedItemsService = createTrackedItemsService({
       readers: trackedItemReaders,
       persistence: createTrackedItemsPersistence({ dataDir: ohpichamberDataDir }),
@@ -707,33 +691,6 @@ export const createFeatureRoutesRuntime = () => {
         }
       },
     });
-    const trackerOutboundHandles = createOutboundHandles();
-    setHostCallbackRoute(TRACKER_OUTBOUND_PATH, {
-      refusal: trackerOutboundHandles.refusal,
-      serve: trackerOutboundHandles.serve,
-    });
-    const extensionTrackers = createExtensionTrackers({
-      listGuests: () => listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) }),
-      currentGuest: async (guestId: string) => (await listInstalledGuests({ persistPath: extensionsPersistPath(ohpichamberDataDir) }))
-        .find((guest) => guest.id === guestId) ?? null,
-      registry: trackers,
-      accounts: createTrackerAccounts({ persistPath: trackerAccountsPersistPath(ohpichamberDataDir) }),
-      handles: trackerOutboundHandles,
-      oauth: createTrackerOAuth(),
-      sessionStatus: trackerSessionStatus,
-      persistPath: extensionsPersistPath(ohpichamberDataDir),
-      emitChanged: () => {
-        const clients = getOhPiChamberEventClients();
-        for (const client of clients) {
-          try {
-            writeSseEvent(client, { type: 'ohpichamber:tracker-providers-changed', properties: {} });
-          } catch {
-            clients.delete(client);
-          }
-        }
-      },
-    });
-
     registerGuestRoutes(app, {
       ohpichamberDataDir,
       ohpichamberVersion,
@@ -743,7 +700,6 @@ export const createFeatureRoutesRuntime = () => {
         { name: 'hand back an extension role', listener: onGuestDeactivated },
         { name: 'withdraw an extension Git host', listener: (event) => extensionSourceControlProviders.deactivated(event) },
         { name: 'withdraw an extension notification channel', listener: (event) => routeDependencies.extensionNotificationChannels?.deactivated(event) },
-        { name: 'withdraw an extension tracker', listener: (event) => extensionTrackers.deactivated(event) },
         { name: 'end an extension’s waits', listener: () => routeDependencies.extensionWaitsRuntime?.reconcile() },
         { name: 'drop an extension’s session events', listener: () => routeDependencies.extensionSessionEvents?.reconcile() },
       ]),
@@ -751,7 +707,6 @@ export const createFeatureRoutesRuntime = () => {
         await Promise.allSettled([
           extensionSourceControlProviders.reconcile(),
           routeDependencies.extensionNotificationChannels?.reconcile(),
-          extensionTrackers.reconcile(),
           routeDependencies.extensionWaitsRuntime?.reconcile(),
           routeDependencies.extensionSessionEvents?.reconcile(),
         ]);
@@ -776,16 +731,12 @@ export const createFeatureRoutesRuntime = () => {
           }
         }
       },
-      trackers,
       resolveWorkspaceScope,
       surfaceViewerHeaders,
       resolveOptionalProjectDirectory,
     });
     await extensionSourceControlProviders.reconcile().catch((error) => {
       console.warn('Failed to load extension Git hosts:', error?.message ?? error);
-    });
-    await extensionTrackers.reconcile().catch((error) => {
-      console.warn('Failed to load extension trackers:', error?.message ?? error);
     });
     if (routeDependencies.extensionNotificationChannels) {
       registerNotificationChannelRoutes(app, { channels: routeDependencies.extensionNotificationChannels });
@@ -821,8 +772,6 @@ export const createFeatureRoutesRuntime = () => {
         }
       },
     });
-    registerLinearRoutes(app);
-    registerTrackerRoutes(app, { registry: trackers });
     routeDependencies.prWatchRuntime?.attach?.({ trackedItems: trackedItemsService, readers: trackedItemReaders });
     if (routeDependencies.sessionWorktreeMoveBridge) {
       fillSessionWorktreeMoveBridge(routeDependencies.sessionWorktreeMoveBridge, {
@@ -943,7 +892,6 @@ export const createFeatureRoutesRuntime = () => {
     },
     publishRepositoryCredentialEndpoint: async () => { await gitRepositoryCredentialRuntime?.publish(); },
     dispose() {
-      stopTrackerSessionStatus();
       themeFolderWatch?.stop();
       themeFolderWatch = null;
     },

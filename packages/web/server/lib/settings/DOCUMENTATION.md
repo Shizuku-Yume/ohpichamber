@@ -16,7 +16,7 @@ Owns OhPiChamber settings persistence: instance (`settings.json`) and profile (`
 - Saves hold `settings-exclusive-save.ts`'s cross-process lock, fold in pending external edits (user keys win, outside keys survive), and publish revision-checked against the read snapshot (retrying on concurrent changes). Profile-writability uses the save's own `profileUnreadable` flag, not a shared flag.
 - Legacy migrations (`settings-migrated-reader.ts`) write inside a queue turn; reads during a busy queue serve migrated values without writing.
 - External edits reconcile via `settings-reconciliation.ts`: valid `preferences.json` owns the profile, legacy-mirror profile edits in `settings.json` are adopted and the mirror rewritten, and changed key lists broadcast on the control stream (excluding device-local, native-shell-owned, computed, and secret keys).
-- Write-path and identity-regeneration readers outside the runtime (`settings-update-read.ts` / `readJsonObjectForUpdate`, used by gh CLI switches, Linear comments, Electron shell, SSH manager) fail closed: non-`ENOENT` errors throw before writing so transient failures never replace pairing keys, orphan devices, or wipe projects. Display-only reads stay lenient.
+- Write-path and identity-regeneration readers outside the runtime (`settings-update-read.ts` / `readJsonObjectForUpdate`, used by gh CLI switches, Electron shell, SSH manager) fail closed: non-`ENOENT` errors throw before writing so transient failures never replace pairing keys, orphan devices, or wipe projects. Display-only reads stay lenient.
 
 ## Modules
 

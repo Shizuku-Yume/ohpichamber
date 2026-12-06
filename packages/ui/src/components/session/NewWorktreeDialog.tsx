@@ -37,19 +37,16 @@ import { remoteDefaultBranches, splitBranchList } from '@/lib/worktrees/branchSe
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useGitBranches, useGitBranchesFetchedAt, useGitStore, useGitLoadingBranches } from '@/stores/useGitStore';
 import { ReferencePickerDialog, type ReferencePickerConfirmFailure } from '@/components/references/ReferencePickerDialog';
-import { referencePickerItemKey, trackerReferenceSource, type ReferencePickerSelection, type ReferencePickerSource } from '@/components/references/referencePickerItems';
-import { readLinearIssueDetail, readTrackerItemDetail, useRepositoryReadContext, useRepositoryReferenceProvider, useRepositorySourceStatus } from '@/components/references/referenceSources';
-import { useTrackerSources } from '@/lib/trackers/sources';
+import { referencePickerItemKey, type ReferencePickerSelection, type ReferencePickerSource } from '@/components/references/referencePickerItems';
+import { useRepositoryReadContext, useRepositoryReferenceProvider, useRepositorySourceStatus } from '@/components/references/referenceSources';
 import { resolveComposerReferences } from '@/components/references/resolveComposerReferences';
 import { usePendingComposerReferences } from '@/components/chat/composer/pendingComposerReferences';
 import { useInputStore } from '@/sync/input-store';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { Icon } from "@/components/icon/Icon";
-import { trackerPresentation } from '@/lib/trackers/presentation';
 import { useChangeRequestTerm, useSourceControlProvider, useSourceControlDescriptorOf } from '@/lib/source-control/providers/registry';
 import { formatChangeRequestLabel } from '@/lib/source-control/providers/terminology';
 import { ProviderIcon } from '@/components/sourceControl/ProviderIcon';
-import { readTrackerDescriptor } from '@/lib/trackers/registry';
 import type { SourceControlReadContext } from '@/lib/api/types';
 import { resolvePrWorktreeConfig, type PrWorktreeSource } from './prWorktreeConfig';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -80,7 +77,6 @@ type LinkedItem =
     selection: ReferencePickerSelection;
   }
   | { kind: 'issue'; number: number; title: string; url: string; discussion: boolean; selection: ReferencePickerSelection }
-  | { kind: 'tracker'; provider: string; identifier: string; title: string; url: string; selection: ReferencePickerSelection }
   | { kind: 'guest'; guest: AttachIssueRequest };
 
 interface ExistingBranchState {
@@ -131,10 +127,9 @@ export function NewWorktreeDialog({
   initialSourceBranch,
 }: NewWorktreeDialogProps) {
   const { t } = useI18n();
-  const { sourceControl, git, linear, trackers } = useRuntimeAPIs();
+  const { sourceControl, git } = useRuntimeAPIs();
   const trustConfirmation = useConfirmDialog();
   const isMobile = useUIStore((state) => state.isMobile);
-  const trackerSources = useTrackerSources();
   const [guestDialogId, setGuestDialogId] = React.useState<string | null>(null);
   const [referencePickerSource, setReferencePickerSource] = React.useState<ReferencePickerSource | null>(null);
   const activeProject = useProjectsStore((state) => state.getActiveProject());
@@ -227,7 +222,6 @@ export function NewWorktreeDialog({
   const linkedPrContext = mode === 'from-item' && linked?.kind === 'pr' ? linked.context : null;
   const githubContext = useRepositoryReadContext(open ? projectDirectory : null);
   const repositorySourceStatus = useRepositorySourceStatus(open ? projectDirectory : null);
-  // A GitLab project's items are merge requests: the PR-or-issue copy says so.
   const itemProvider = useRepositoryReferenceProvider(open ? projectDirectory : null);
   const changeRequestTerm = useChangeRequestTerm(itemProvider);
   const itemDescriptor = useSourceControlProvider(useRepositoryReferenceProvider(open ? projectDirectory : null));
@@ -380,13 +374,6 @@ export function NewWorktreeDialog({
     void resolveComposerReferences([item.selection], {
       sourceControl,
       context: item.kind === 'pr' ? item.context : (githubContext && githubContext !== 'missing' ? githubContext : null),
-      readTrackerDetail: (provider, itemId) => (trackers
-        ? readTrackerItemDetail(trackers, provider, itemId)
-        : Promise.reject(new Error('Trackers are not available here'))),
-      trackerName: (provider) => readTrackerDescriptor(provider).name,
-      readLinearDetail: (issueId) => (linear
-        ? readLinearIssueDetail(linear, issueId)
-        : Promise.reject(new Error('Linear is not available here'))),
     }).then(({ references, failures }) => {
       if (references.length > 0) {
         usePendingComposerReferences.getState().push(references, target);
@@ -453,7 +440,7 @@ export function NewWorktreeDialog({
           existingBranch: mode === 'existing-branch' ? normalizedBranch : undefined,
           setupCommands: resolvedSetupCommands,
           returnAfterDirectoryCreated: true,
-          taskTitle: item?.kind === 'issue' || item?.kind === 'tracker' ? item.title : item?.kind === 'guest' ? item.guest.title : undefined,
+          taskTitle: item?.kind === 'issue' ? item.title : item?.kind === 'guest' ? item.guest.title : undefined,
         };
         if (sourceBranch && startsNewBranch) baseArgs.startRef = sourceBranch;
         return baseArgs;
@@ -508,15 +495,6 @@ export function NewWorktreeDialog({
   const handleReferenceConfirm = async (selections: ReferencePickerSelection[]): Promise<ReferencePickerConfirmFailure | null> => {
     const [choice] = selections;
     if (!choice) return null;
-
-    if (choice.source === 'tracker') {
-      const item = choice.item;
-      linkItem(
-        { kind: 'tracker', provider: choice.provider, identifier: item.identifier, title: item.title, url: item.url, selection: choice },
-        `${trackerPresentation(choice.provider).branchName(item)}-${generateBranchSlug()}`,
-      );
-      return null;
-    }
 
     const { reference } = choice;
     if (reference.kind === 'issue' || reference.kind === 'discussion') {
@@ -584,7 +562,7 @@ export function NewWorktreeDialog({
   };
 
   const isRepositoryConnected = repositorySourceStatus === 'ready';
-  const canLinkItems = isRepositoryConnected || trackerSources.length > 0 || dialogGuests.length > 0;
+  const canLinkItems = isRepositoryConnected || dialogGuests.length > 0;
 
   const isFormValid = Boolean(normalizeBranchName(branchName))
     && Boolean(slugifyWorktreeName(worktreeName))
@@ -615,16 +593,6 @@ export function NewWorktreeDialog({
       icon: <ProviderIcon descriptor={itemDescriptor} className="size-4 shrink-0" />,
       open: () => setReferencePickerSource('repository'),
     }] : []),
-    ...trackerSources.map((descriptor) => {
-      const presentation = trackerPresentation(descriptor.id);
-      return {
-        id: `tracker:${descriptor.id}`,
-        name: descriptor.name,
-        label: t('session.newWorktree.actions.startFromTrackerItem', { provider: descriptor.name }),
-        icon: <Icon name={presentation.icon} className="size-4 shrink-0" />,
-        open: () => setReferencePickerSource(trackerReferenceSource(descriptor.id)),
-      };
-    }),
     ...dialogGuests.map((guest) => ({
       id: guest.id,
       name: guest.name,
@@ -643,9 +611,7 @@ export function NewWorktreeDialog({
       ? { id: formatChangeRequestLabel(descriptorOf(linked.context.provider), linked.pr.number), title: linked.pr.title, url: linked.pr.url, icon: <Icon name="git-pull-request" className="size-4 shrink-0 text-muted-foreground" /> }
       : linked.kind === 'issue'
         ? { id: t(linked.discussion ? 'session.newWorktree.discussionNumber' : 'session.newWorktree.issueNumber', { number: linked.number }), title: linked.title, url: linked.url, icon: <ProviderIcon descriptor={itemDescriptor} className="size-4 shrink-0 text-muted-foreground" /> }
-        : linked.kind === 'tracker'
-          ? { id: linked.identifier, title: linked.title, url: linked.url, icon: <Icon name={trackerPresentation(linked.provider).icon} className="size-4 shrink-0 text-muted-foreground" /> }
-          : { id: linked.guest.id, title: linked.guest.title, url: linked.guest.url, icon: <GuestIcon icon={linkedGuestEntry?.icon ?? 'window'} iconSrc={linkedGuestEntry?.iconSrc} className="size-4 shrink-0" /> }
+        : { id: linked.guest.id, title: linked.guest.title, url: linked.guest.url, icon: <GuestIcon icon={linkedGuestEntry?.icon ?? 'window'} iconSrc={linkedGuestEntry?.iconSrc} className="size-4 shrink-0" /> }
     : null;
 
   const itemPicker = linkedView ? (

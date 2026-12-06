@@ -80,7 +80,7 @@ mock.module('@/components/ui', () => ({ toast: { error: mock(() => undefined), s
 mock.module('@/components/icon/Icon', () => ({ Icon: () => null }));
 mock.module('@/components/icons/DiffIcon', () => ({ DiffViewIcon: () => null }));
 mock.module('@/components/ui/confirm-dialog', () => ({ useConfirmDialog: () => ({ confirm: async () => false, dialog: null }) }));
-mock.module('@/hooks/useRuntimeAPIs', () => ({ useRuntimeAPIs: () => ({ sourceControl: {}, linear: null }) }));
+mock.module('@/hooks/useRuntimeAPIs', () => ({ useRuntimeAPIs: () => ({ sourceControl: {} }) }));
 mock.module('@/lib/i18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
   formatMessage: (_dictionary: unknown, key: string) => key,
@@ -95,8 +95,6 @@ mock.module('@/sync/sync-context', () => ({
 }));
 mock.module('@/components/chat/composer/pendingComposerReferences', () => ({ usePendingComposerReferences: { getState: () => ({ push: (references: unknown[]) => pushedReferences.push(...references) }) } }));
 mock.module('@/components/references/resolveComposerReferences', () => ({ resolveComposerReferences: async (selection: unknown[]) => { resolveCalls.push(selection); return { references: selection, failures: [] }; } }));
-const actualReferenceSources = await import('@/components/references/referenceSources');
-mock.module('@/components/references/referenceSources', () => ({ ...actualReferenceSources, readLinearIssueDetail: async () => null }));
 mock.module('@/stores/useProjectsStore', () => ({ useProjectsStore: () => [] }));
 
 const { SourceBoardActions } = await import('./SourceBoardActions');

@@ -465,7 +465,7 @@ describe('an extension provider', () => {
 
   it('refuses a status for another provider', async () => {
     const session = await connect();
-    service = async () => ok({ identity: { provider: 'gitea', instance: INSTANCE }, project: null, branch: 'main', changeRequest: null });
+    service = async () => ok({ identity: { provider: 'github', instance: INSTANCE }, project: null, branch: 'main', changeRequest: null });
     await expect(provider.resources.changeRequestStatus({ session, ...readInput({ branch: 'main', force: false }) }))
       .rejects.toMatchObject({ code: 'MALFORMED_PROVIDER_RESPONSE' });
   });
@@ -533,7 +533,7 @@ describe('an extension provider', () => {
       expect(target).toMatchObject({ code: 'MALFORMED_PROVIDER_RESPONSE', sourceControlOutbound: [{ method: 'GET', status: 200 }] });
       service = async (_request, forge) => {
         await forge('GET');
-        return ok({ identity: { provider: 'gitea', instance: INSTANCE }, project: null, branch: 'main', changeRequest: null });
+        return ok({ identity: { provider: 'github', instance: INSTANCE }, project: null, branch: 'main', changeRequest: null });
       };
       const status = await provider.resources.changeRequestStatus({ session, ...readInput({ branch: 'main', force: false }) }).catch((error) => error);
       expect(status).toMatchObject({ code: 'MALFORMED_PROVIDER_RESPONSE', sourceControlOutbound: [{ method: 'GET', status: 200 }] });

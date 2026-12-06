@@ -340,11 +340,6 @@ const TOAST_EXEMPTIONS: ReadonlyArray<{ file: RegExp; keys: RegExp; reason: stri
     reason: 'notification channel connect/disconnect lifecycle confirmation',
   },
   {
-    file: /(^|\/)integrations\/TrackerSettings\.tsx$/,
-    keys: /toast(?:Connected|AccountSwitched|Disconnected)\b/,
-    reason: 'tracker account connect/switch/disconnect lifecycle confirmation',
-  },
-  {
     file: /(^|\/)mcp\/McpPage\.tsx$/,
     keys: /\.configImported'/,
     reason: 'config import lifecycle confirmation',
@@ -386,10 +381,6 @@ const LABEL_EXEMPTIONS: ReadonlyArray<{ file: RegExp; reason: string }> = [
   {
     file: /(^|\/)shared\/OmpReadSummaryPresetRow\.tsx$/,
     reason: 'label resolves a t() call assigned to a named variable just above the row',
-  },
-  {
-    file: /(^|\/)integrations\/TrackerProjectMapping\.tsx$/,
-    reason: 'label renders the remote tracker team name (entity data, not translatable copy)',
   },
   {
     file: /(^|\/)providers\/CustomProviderModelRow\.tsx$/,

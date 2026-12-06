@@ -23,10 +23,10 @@ import {
   gitRemoteOf,
   withRepositorySshHostNames,
 } from './identity';
-import { acmeDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from './providers/descriptor.fixture';
+import { acmeDescriptor, githubLikeDescriptor, mergeHostDescriptor } from './providers/descriptor.fixture';
 
 const remote = (url: string): GitRemote => ({ name: 'origin', fetchUrl: url, pushUrl: url });
-const defaults = defaultSourceControlIdentities([githubLikeDescriptor(), gitlabLikeDescriptor(), acmeDescriptor()]);
+const defaults = defaultSourceControlIdentities([githubLikeDescriptor(), mergeHostDescriptor(), acmeDescriptor()]);
 
 const repository = {
   repositoryId: 'repo-one',
@@ -61,20 +61,20 @@ const bindingRead = (status: 'bound' | 'needs-attention' | 'missing'): SourceCon
 
 describe('source-control identity resolution', () => {
   test('recognizes each provider\'s default instance and skips providers without one', () => {
-    expect(defaults).toEqual([{ provider: 'github', instance: 'github.com' }, { provider: 'gitlab', instance: 'https://gitlab.com' }]);
+    expect(defaults).toEqual([{ provider: 'github', instance: 'github.com' }, { provider: 'mergehost', instance: 'https://merge.example.com' }]);
   });
 
-  test('recognizes GitLab.com HTTPS and SSH remotes', () => {
-    const expected = { provider: 'gitlab', instance: 'https://gitlab.com' };
-    expect(resolveSourceControlIdentity(remote('https://gitlab.com/team/repo.git'), defaults)).toEqual(expected);
-    expect(resolveSourceControlIdentity(remote('git@gitlab.com:team/repo.git'), defaults)).toEqual(expected);
-    // Without the provider's default instance nothing names gitlab.com.
-    expect(resolveSourceControlIdentity(remote('git@gitlab.com:team/repo.git'), [])).toBeNull();
+  test('recognizes the merge host default HTTPS and SSH remotes', () => {
+    const expected = { provider: 'mergehost', instance: 'https://merge.example.com' };
+    expect(resolveSourceControlIdentity(remote('https://merge.example.com/team/repo.git'), defaults)).toEqual(expected);
+    expect(resolveSourceControlIdentity(remote('git@merge.example.com:team/repo.git'), defaults)).toEqual(expected);
+    // Without the provider's default instance nothing names merge.example.com.
+    expect(resolveSourceControlIdentity(remote('git@merge.example.com:team/repo.git'), [])).toBeNull();
   });
 
   test('matches a known self-managed instance by remote host', () => {
-    const identity = { provider: 'gitlab', instance: 'https://gitlab.example.com' } satisfies SourceControlIdentity;
-    expect(resolveSourceControlIdentity(remote('ssh://git@gitlab.example.com/team/repo.git'), [identity])).toBe(identity);
+    const identity = { provider: 'mergehost', instance: 'https://mergehost.example.com' } satisfies SourceControlIdentity;
+    expect(resolveSourceControlIdentity(remote('ssh://git@mergehost.example.com/team/repo.git'), [identity])).toBe(identity);
   });
 
   test('recognizes GitHub and rejects unknown hosts', () => {
@@ -87,21 +87,21 @@ describe('source-control identity resolution', () => {
     expect(resolveSourceControlTarget([remote('git@example.com:team/repo.git')], [])).toBeNull();
 
     const upstream = { ...remote('https://github.com/team/repo.git'), name: 'upstream' };
-    const origin = { ...remote('https://gitlab.com/team/repo.git'), name: 'origin' };
+    const origin = { ...remote('https://merge.example.com/team/repo.git'), name: 'origin' };
     expect(resolveSourceControlTarget([upstream, origin], defaults)).toBeNull();
   });
 
   test('matches a remote on an instance\'s separate SSH address', () => {
-    const identity = { provider: 'gitea', instance: 'https://gitea.example.com', instanceSshUrl: 'ssh://giteassh.example.com:2222' } satisfies SourceControlIdentity;
-    expect(resolveSourceControlIdentity(remote('ssh://git@giteassh.example.com:2222/team/repo.git'), [identity])).toBe(identity);
-    expect(resolveSourceControlIdentity(remote('https://gitea.example.com/team/repo.git'), [identity])).toBe(identity);
-    expect(resolveSourceControlIdentity(remote('git@giteassh.example.com:team/repo.git'), [identity])).toBeNull();
-    expect(resolveSourceControlIdentity(remote('ssh://git@giteassh.example.com:2200/team/repo.git'), [identity])).toBeNull();
+    const identity = { provider: 'selfhost', instance: 'https://selfhost.example.com', instanceSshUrl: 'ssh://selfssh.example.net:2222' } satisfies SourceControlIdentity;
+    expect(resolveSourceControlIdentity(remote('ssh://git@selfssh.example.net:2222/team/repo.git'), [identity])).toBe(identity);
+    expect(resolveSourceControlIdentity(remote('https://selfhost.example.com/team/repo.git'), [identity])).toBe(identity);
+    expect(resolveSourceControlIdentity(remote('git@selfssh.example.net:team/repo.git'), [identity])).toBeNull();
+    expect(resolveSourceControlIdentity(remote('ssh://git@selfssh.example.net:2200/team/repo.git'), [identity])).toBeNull();
   });
 
   test('normalizes the default SSH port on a separate SSH address', () => {
-    const identity = { provider: 'gitea', instance: 'https://gitea.example.com', instanceSshUrl: 'ssh://giteassh.example.com' } satisfies SourceControlIdentity;
-    for (const url of ['git@giteassh.example.com:team/repo.git', 'ssh://git@giteassh.example.com/team/repo.git', 'ssh://git@GITEASSH.example.com:22/team/repo.git']) {
+    const identity = { provider: 'selfhost', instance: 'https://selfhost.example.com', instanceSshUrl: 'ssh://selfssh.example.net' } satisfies SourceControlIdentity;
+    for (const url of ['git@selfssh.example.net:team/repo.git', 'ssh://git@selfssh.example.net/team/repo.git', 'ssh://git@SELFSSH.example.net:22/team/repo.git']) {
       expect(resolveSourceControlIdentity(remote(url), [identity])).toBe(identity);
     }
   });
@@ -131,23 +131,23 @@ describe('source-control identity resolution', () => {
 
   test('does not recognize HTTPS on an instance\'s SSH-only host', () => {
     for (const port of ['', ':443', ':2222']) {
-      const identity = { provider: 'gitea', instance: 'https://gitea.example.com', instanceSshUrl: `ssh://giteassh.example.com${port}` } satisfies SourceControlIdentity;
-      expect(resolveSourceControlIdentity(remote(`https://giteassh.example.com${port}/team/repo.git`), [identity])).toBeNull();
+      const identity = { provider: 'selfhost', instance: 'https://selfhost.example.com', instanceSshUrl: `ssh://selfssh.example.net${port}` } satisfies SourceControlIdentity;
+      expect(resolveSourceControlIdentity(remote(`https://selfssh.example.net${port}/team/repo.git`), [identity])).toBeNull();
     }
   });
 
   test('matches self-managed instances by host and port', () => {
-    const first = { provider: 'gitlab', instance: 'https://gitlab.example.com:8443' } satisfies SourceControlIdentity;
-    const second = { provider: 'gitlab', instance: 'https://gitlab.example.com:9443' } satisfies SourceControlIdentity;
+    const first = { provider: 'mergehost', instance: 'https://mergehost.example.com:8443' } satisfies SourceControlIdentity;
+    const second = { provider: 'mergehost', instance: 'https://mergehost.example.com:9443' } satisfies SourceControlIdentity;
     expect(resolveSourceControlTarget(
-      [remote('ssh://git@gitlab.example.com:9443/team/repo.git')],
+      [remote('ssh://git@mergehost.example.com:9443/team/repo.git')],
       [first, second],
     )?.identity).toBe(second);
   });
 
   test('normalizes provider instances for browser links', () => {
     expect(getSourceControlBaseUrl({ instance: 'github.com' })).toBe('https://github.com');
-    expect(getSourceControlBaseUrl({ instance: 'https://gitlab.example.com' })).toBe('https://gitlab.example.com');
+    expect(getSourceControlBaseUrl({ instance: 'https://mergehost.example.com' })).toBe('https://mergehost.example.com');
   });
 });
 
@@ -187,10 +187,10 @@ describe('source-control binding read contexts', () => {
       revision: 0,
       binding: null,
     };
-    const gitea: SourceControlIdentity = { provider: 'gitea', instance: 'http://127.0.0.1:3390' };
-    const active = (identity: SourceControlIdentity) => identity.provider === 'gitea' ? 'gitea#1' : null;
-    expect(getBoundSourceControlReadContexts(read, '/repo', active, [...defaults, gitea])).toEqual([{
-      directory: '/repo', repositoryId: 'repo-one', provider: 'gitea', instance: 'http://127.0.0.1:3390', accountId: 'gitea#1', bindingRevision: 0, primaryRemote: 'origin',
+    const selfhost: SourceControlIdentity = { provider: 'selfhost', instance: 'http://127.0.0.1:3390' };
+    const active = (identity: SourceControlIdentity) => identity.provider === 'selfhost' ? 'selfhost#1' : null;
+    expect(getBoundSourceControlReadContexts(read, '/repo', active, [...defaults, selfhost])).toEqual([{
+      directory: '/repo', repositoryId: 'repo-one', provider: 'selfhost', instance: 'http://127.0.0.1:3390', accountId: 'selfhost#1', bindingRevision: 0, primaryRemote: 'origin',
     }]);
   });
 });
@@ -246,9 +246,9 @@ describe('partial source-control pages', () => {
 describe('gitRemoteHost', () => {
   test('reads the host from https and scp-like remotes alike', () => {
     expect(gitRemoteHost('https://github.com/team/repo.git')).toBe('github.com');
-    expect(gitRemoteHost('https://GitLab.example.com:8443/team/repo.git')).toBe('gitlab.example.com');
+    expect(gitRemoteHost('https://MergeHost.example.com:8443/team/repo.git')).toBe('mergehost.example.com');
     expect(gitRemoteHost('git@github.com:team/repo.git')).toBe('github.com');
-    expect(gitRemoteHost('ssh://git@gitlab.example.com/team/repo.git')).toBe('gitlab.example.com');
+    expect(gitRemoteHost('ssh://git@mergehost.example.com/team/repo.git')).toBe('mergehost.example.com');
     expect(gitRemoteHost('  git@GitHub.com:team/repo.git  ')).toBe('github.com');
   });
 
@@ -264,13 +264,13 @@ describe('isSshRemoteUrl', () => {
   test('recognises explicit and scp-like SSH remotes', () => {
     expect(isSshRemoteUrl('ssh://git@github.com/team/repo.git')).toBe(true);
     expect(isSshRemoteUrl('git@github.com:team/repo.git')).toBe(true);
-    expect(isSshRemoteUrl('  gitlab.example.com:team/repo.git  ')).toBe(true);
+    expect(isSshRemoteUrl('  mergehost.example.com:team/repo.git  ')).toBe(true);
   });
 
   test('does not mistake an HTTPS remote for the scp-like form', () => {
     // `https:` also reads as `<word>:<rest>`, which is why the scheme is checked.
     expect(isSshRemoteUrl('https://github.com/team/repo.git')).toBe(false);
-    expect(isSshRemoteUrl('http://gitlab.example.com:8080/team/repo.git')).toBe(false);
+    expect(isSshRemoteUrl('http://mergehost.example.com:8080/team/repo.git')).toBe(false);
     expect(isSshRemoteUrl('')).toBe(false);
   });
 });
@@ -303,46 +303,46 @@ describe('gitIdentityProfileSchema', () => {
 
 describe('proposeIdentityForHost', () => {
   const github = { id: 'gh', account: { instance: 'github.com' } };
-  const gitlab = { id: 'gl', account: { instance: 'https://gitlab.com' } };
+  const mergehostAccount = { id: 'mh', account: { instance: 'https://merge.example.com' } };
   const plain = { id: 'plain', account: null };
 
   test('offers the identity that already names an account on the host', () => {
-    expect(proposeIdentityForHost([plain, gitlab, github], 'github.com')?.id).toBe('gh');
-    expect(proposeIdentityForHost([plain, github, gitlab], 'gitlab.com')?.id).toBe('gl');
+    expect(proposeIdentityForHost([plain, mergehostAccount, github], 'github.com')?.id).toBe('gh');
+    expect(proposeIdentityForHost([plain, github, mergehostAccount], 'merge.example.com')?.id).toBe('mh');
   });
 
   test('falls back to the default identity, then to System, and never to a guess', () => {
     const system = { id: 'global', account: null };
-    expect(proposeIdentityForHost([plain, github], 'gitlab.com', 'plain')?.id).toBe('plain');
-    expect(proposeIdentityForHost([plain, github], 'gitlab.com')).toBeNull();
+    expect(proposeIdentityForHost([plain, github], 'merge.example.com', 'plain')?.id).toBe('plain');
+    expect(proposeIdentityForHost([plain, github], 'merge.example.com')).toBeNull();
     expect(proposeIdentityForHost([plain, github], null, 'missing')).toBeNull();
-    expect(proposeIdentityForHost([system, plain, github], 'gitlab.com')?.id).toBe('global');
-    expect(proposeIdentityForHost([system, plain, github], 'gitlab.com', 'plain')?.id).toBe('plain');
+    expect(proposeIdentityForHost([system, plain, github], 'merge.example.com')?.id).toBe('global');
+    expect(proposeIdentityForHost([system, plain, github], 'merge.example.com', 'plain')?.id).toBe('plain');
     // A host match wins over the default: it answers a question the default cannot.
     expect(proposeIdentityForHost([plain, github], 'github.com', 'plain')?.id).toBe('gh');
   });
 
   test('offers an identity whose instance has a separate SSH address', () => {
-    const gitea = { id: 'gitea', account: { instance: 'https://gitea.example.com' } };
-    expect(proposeIdentityForHost([plain, gitea], 'giteassh.example.com', undefined, {
-      'https://gitea.example.com': 'ssh://giteassh.example.com',
-    })?.id).toBe('gitea');
+    const selfhost = { id: 'selfhost', account: { instance: 'https://selfhost.example.com' } };
+    expect(proposeIdentityForHost([plain, selfhost], 'selfssh.example.net', undefined, {
+      'https://selfhost.example.com': 'ssh://selfssh.example.net',
+    })?.id).toBe('selfhost');
   });
 });
 
 describe('remoteTraits and instanceHost', () => {
   test('reads what a remote allows', () => {
-    expect(remoteTraits('https://gitlab.com/team/repo.git')).toEqual({ host: 'gitlab.com', https: true, ssh: false });
+    expect(remoteTraits('https://merge.example.com/team/repo.git')).toEqual({ host: 'merge.example.com', https: true, ssh: false });
     expect(remoteTraits('git@github.com:team/repo.git')).toEqual({ host: 'github.com', https: false, ssh: true, sshPort: 22 });
-    expect(remoteTraits('ssh://git@private.gitlab.example/team/repo.git')).toEqual({ host: 'private.gitlab.example', https: false, ssh: true, sshPort: 22 });
-    expect(remoteTraits('ssh://git@private.gitlab.example:2222/team/repo.git')).toEqual({ host: 'private.gitlab.example', https: false, ssh: true, sshPort: 2222 });
+    expect(remoteTraits('ssh://git@private.mergehost.example/team/repo.git')).toEqual({ host: 'private.mergehost.example', https: false, ssh: true, sshPort: 22 });
+    expect(remoteTraits('ssh://git@private.mergehost.example:2222/team/repo.git')).toEqual({ host: 'private.mergehost.example', https: false, ssh: true, sshPort: 2222 });
     expect(remoteTraits('  ')).toEqual({ host: null, https: false, ssh: false });
   });
 
   test('reads a provider instance whether stored bare or as a URL', () => {
     expect(instanceHost('github.com')).toBe('github.com');
-    expect(instanceHost('https://gitlab.com')).toBe('gitlab.com');
-    expect(instanceHost('https://private.gitlab.example:8443')).toBe('private.gitlab.example');
+    expect(instanceHost('https://merge.example.com')).toBe('merge.example.com');
+    expect(instanceHost('https://private.mergehost.example:8443')).toBe('private.mergehost.example');
   });
 });
 
@@ -389,38 +389,38 @@ describe('identityAccountConnected', () => {
 });
 
 const github = githubLikeDescriptor();
-const gitlab = gitlabLikeDescriptor();
+const mergehost = mergeHostDescriptor();
 github.auth = { ...github.auth, cliTransport: true };
-gitlab.auth = { ...gitlab.auth, cliTransport: false };
+mergehost.auth = { ...mergehost.auth, cliTransport: false };
 
 describe('buildManagedAccountOptions', () => {
-  const identity = { provider: 'gitlab', instance: 'https://gitlab.com' } as const;
+  const identity = { provider: 'mergehost', instance: 'https://merge.example.com' } as const;
   const account = (id: string, providerUserId: string, current: boolean) => ({
     id, providerUserId, current, status: 'valid', source: 'pat', credentialId: id, credentialRevision: 1,
     providerUserStatus: 'available',
-    user: { id: 'gitlab-7', username: 'ada', provider: 'gitlab', instance: 'https://gitlab.com' },
+    user: { id: 'mergehost-7', username: 'ada', provider: 'mergehost', instance: 'https://merge.example.com' },
   } as const);
 
   test('offers one option per person, preferring the current credential', () => {
-    const options = buildManagedAccountOptions(identity, gitlab, [
-      account('occred:v1:gitlab:old:r1', 'gitlab#7', false),
-      account('occred:v1:gitlab:new:r1', 'gitlab#7', true),
-      account('occred:v1:gitlab:other:r1', 'gitlab#9', false),
+    const options = buildManagedAccountOptions(identity, mergehost, [
+      account('occred:v1:mergehost:old:r1', 'mergehost#7', false),
+      account('occred:v1:mergehost:new:r1', 'mergehost#7', true),
+      account('occred:v1:mergehost:other:r1', 'mergehost#9', false),
     ], () => 'Personal access token');
 
     expect(options.map((option) => option.reference.accountId))
-      .toEqual(['occred:v1:gitlab:new:r1', 'occred:v1:gitlab:other:r1']);
+      .toEqual(['occred:v1:mergehost:new:r1', 'occred:v1:mergehost:other:r1']);
   });
 
   test('names the person and never the credential reference', () => {
-    const [option] = buildManagedAccountOptions(identity, gitlab, [account('occred:v1:gitlab:new:r1', 'gitlab#7', true)], () => 'Personal access token');
-    expect(option.label).toBe('GitLab @ada · https://gitlab.com · Personal access token');
+    const [option] = buildManagedAccountOptions(identity, mergehost, [account('occred:v1:mergehost:new:r1', 'mergehost#7', true)], () => 'Personal access token');
+    expect(option.label).toBe('Merge Host @ada · https://merge.example.com · Personal access token');
     expect(option.label).not.toContain('occred');
   });
 
-  test('never offers the glab login, which Git transport cannot use', () => {
-    const glab = { ...account('https://gitlab.com#cli:7', 'gitlab#7', true), source: 'cli' } as const;
-    expect(buildManagedAccountOptions(identity, gitlab, [glab], () => 'CLI')).toEqual([]);
+  test('never offers the CLI login, which Git transport cannot use', () => {
+    const cliLogin = { ...account('https://merge.example.com#cli:7', 'mergehost#7', true), source: 'cli' } as const;
+    expect(buildManagedAccountOptions(identity, mergehost, [cliLogin], () => 'CLI')).toEqual([]);
   });
 });
 
@@ -500,7 +500,7 @@ describe('unavailableAccountReason', () => {
   test('any other account is gone', () => {
     expect(unavailableAccountReason({ ...ghBound, accountId: 'occred:v1:github:oauth:r1' }, [], true)).toBe('gone');
     // A CLI login of a provider that does not use it for transport cannot be switched to.
-    expect(unavailableAccountReason({ ...ghBound, provider: 'gitlab' }, [], false)).toBe('gone');
+    expect(unavailableAccountReason({ ...ghBound, provider: 'mergehost' }, [], false)).toBe('gone');
   });
 });
 

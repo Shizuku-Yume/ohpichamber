@@ -369,7 +369,6 @@ export const uiStorePersistOptions = {
     openLinksInBrowserPanel: state.openLinksInBrowserPanel,
     liveBrowserTabLimit: state.liveBrowserTabLimit,
     agentBrowserSharesLogins: state.agentBrowserSharesLogins,
-    openTrackerLinksOnBoard: state.openTrackerLinksOnBoard,
     autoDeleteAfterDays: state.autoDeleteAfterDays,
     sessionRetentionAction: state.sessionRetentionAction,
     sessionRetentionOnlyArchived: state.sessionRetentionOnlyArchived,

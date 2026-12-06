@@ -1,5 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { getPullRequestDiff, getPullRequestFileContents, supportsChangeRequestPatch } from './pull-request.js';
+import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+
+// A merge-request-worded extension provider: its descriptor carries the
+// terminology and the patch capability the assertions read.
+const forge = {
+  id: 'ext-forge',
+  terminology: { changeRequest: 'mergeRequest' },
+  referencePrefix: { changeRequest: '!' },
+  capabilities: { changeRequestPatch: true },
+  authMethods: {},
+};
 
 const PATCH = `diff --git a/src/a.ts b/src/a.ts
 --- a/src/a.ts
@@ -9,13 +20,16 @@ const PATCH = `diff --git a/src/a.ts b/src/a.ts
 `;
 
 const contextOf = (provider) => ({
-  provider, instance: provider === 'github' ? 'github.com' : 'https://gitlab.com', accountId: 'account-1',
+  provider, instance: provider === 'github' ? 'github.com' : 'https://forge.example.com', accountId: 'account-1',
   repositoryId: 'repo-1', bindingRevision: 2, directory: '/repo', primaryRemote: 'origin',
 });
 
+beforeAll(() => sourceControlProviderDescriptors.attachExtension(forge));
+afterAll(() => sourceControlProviderDescriptors.detachExtension(forge.id));
+
 describe('change request reads', () => {
   it('hands the validated context to the provider-neutral reader and keeps the empty-diff rule in the provider\'s words', async () => {
-    const context = contextOf('gitlab');
+    const context = contextOf('ext-forge');
     const readChangeRequestPatch = vi.fn(async () => ({ patch: PATCH, meta: { owner: 'o', repo: 'r', number: 3 } }));
     const sourceRepo = { owner: 'o', repo: 'r' };
     await expect(getPullRequestDiff('/repo', 3, context, { sourceRepo, readChangeRequestPatch }))
@@ -43,7 +57,7 @@ describe('change request reads', () => {
 
   it('offers walkthroughs for the providers whose descriptor serves change request patches only', () => {
     expect(supportsChangeRequestPatch('github')).toBe(true);
-    expect(supportsChangeRequestPatch('gitlab')).toBe(true);
+    expect(supportsChangeRequestPatch('ext-forge')).toBe(true);
     expect(supportsChangeRequestPatch('sourcehut')).toBe(false);
     expect(supportsChangeRequestPatch(undefined)).toBe(false);
   });

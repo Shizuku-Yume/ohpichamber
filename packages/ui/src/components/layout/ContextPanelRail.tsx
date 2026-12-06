@@ -116,71 +116,71 @@ const ContextPanelRailItem: React.FC<RailItemProps> = ({
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn('relative', isDragging && 'z-10 opacity-70')}
     >
-    <ContextMenu>
-    <ContextMenuTrigger render={<div />}>
-      <Tooltip delayDuration={RAIL_TOOLTIP_DELAY_MS}>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            {...attributes}
-            {...listeners}
-            onClick={() => onSelect(surface)}
-            aria-label={badgeAriaLabel ?? label}
-            aria-pressed={isActive}
-            data-context-surface={surface.id}
-            className={cn(
-              'flex h-7 w-7 touch-none select-none items-center justify-center rounded-md transition-colors',
-              isActive
-                ? 'oc-selected text-interactive-selection-foreground'
-                : 'text-muted-foreground hover:bg-interactive-hover hover:text-foreground',
-            )}
-          >
-            <GuestIcon
-              icon={surface.icon}
-              iconSrc={surface.iconSrc}
-              className="h-[17px] w-[17px]"
-            />
-            {showOrderNumber && orderNumber != null ? (
-              <span
-                aria-hidden="true"
-                className="absolute inset-e-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-surface-muted px-1 text-[0.625rem] font-medium leading-none text-muted-foreground"
+      <ContextMenu>
+        <ContextMenuTrigger render={<div />}>
+          <Tooltip delayDuration={RAIL_TOOLTIP_DELAY_MS}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                {...attributes}
+                {...listeners}
+                onClick={() => onSelect(surface)}
+                aria-label={badgeAriaLabel ?? label}
+                aria-pressed={isActive}
+                data-context-surface={surface.id}
+                className={cn(
+                  'flex h-7 w-7 touch-none select-none items-center justify-center rounded-md transition-colors',
+                  isActive
+                    ? 'oc-selected text-interactive-selection-foreground'
+                    : 'text-muted-foreground hover:bg-interactive-hover hover:text-foreground',
+                )}
               >
-                {orderNumber === 10 ? '0' : orderNumber}
-              </span>
-            ) : listening ? (
-              <span
-                aria-hidden="true"
-                className="absolute inset-e-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--status-error)]"
-              />
-            ) : hasBadge ? (
-              <span
-                aria-hidden="true"
-                className="absolute inset-e-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--status-info)]"
-              />
-            ) : showActivityDot ? (
-              <span
-                aria-hidden="true"
-                className="absolute inset-e-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--status-info)]"
-              />
-            ) : null}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="left" sideOffset={8} className="max-w-72 break-words">
-          <div className="flex flex-col gap-0.5">
-            <TooltipLabelWithShortcut label={label} shortcut={surface.id === 'terminal' ? formatShortcutForDisplay(getEffectiveShortcutCombo('toggle_terminal', shortcutOverrides), '') : surfaceShortcut} />
-            <span className="typography-micro text-muted-foreground">{description}</span>
-            {badgeDescription ? (
-              <span className="typography-micro text-muted-foreground">{badgeDescription}</span>
-            ) : null}
-            {surface.id === 'context' ? <ContextRailTooltipDetails /> : null}
-          </div>
-        </TooltipContent>
-      </Tooltip>
-    </ContextMenuTrigger>
-    <ContextMenuContent>
-      <ZoneMoveMenuItems mode={surface.mode} />
-    </ContextMenuContent>
-    </ContextMenu>
+                <GuestIcon
+                  icon={surface.icon}
+                  iconSrc={surface.iconSrc}
+                  className="h-[17px] w-[17px]"
+                />
+                {showOrderNumber && orderNumber != null ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-e-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-surface-muted px-1 text-[0.625rem] font-medium leading-none text-muted-foreground"
+                  >
+                    {orderNumber === 10 ? '0' : orderNumber}
+                  </span>
+                ) : listening ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-e-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--status-error)]"
+                  />
+                ) : hasBadge ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-e-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--status-info)]"
+                  />
+                ) : showActivityDot ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-e-1 top-1 h-1.5 w-1.5 rounded-full bg-[var(--status-info)]"
+                  />
+                ) : null}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left" sideOffset={8} className="max-w-72 break-words">
+              <div className="flex flex-col gap-0.5">
+                <TooltipLabelWithShortcut label={label} shortcut={surface.id === 'terminal' ? formatShortcutForDisplay(getEffectiveShortcutCombo('toggle_terminal', shortcutOverrides), '') : surfaceShortcut} />
+                <span className="typography-micro text-muted-foreground">{description}</span>
+                {badgeDescription ? (
+                  <span className="typography-micro text-muted-foreground">{badgeDescription}</span>
+                ) : null}
+                {surface.id === 'context' ? <ContextRailTooltipDetails /> : null}
+              </div>
+            </TooltipContent>
+          </Tooltip>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          <ZoneMoveMenuItems mode={surface.mode} />
+        </ContextMenuContent>
+      </ContextMenu>
     </div>
   );
 };
@@ -202,8 +202,6 @@ export const ContextPanelRail: React.FC = () => {
   const contextSurfaceZones = useUIStore((state) => state.contextSurfaceZones);
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
   const githubAuthChecked = (useSourceControlAuthEntry(GITHUB_SOURCE_CONTROL_IDENTITY)?.hasChecked ?? false);
-  // Change requests come from GitHub or GitLab, whichever the project lives on,
-  // so the surface is there when either kind of account is connected.
   const sourceControlConnected = useSourceControlAuthStore((state) => Object.values(state.entries)
     .some((entry) => entry.status?.status === 'connected'));
   const repositoryProvider = useRepositoryReferenceProvider(directoryKey || null);
@@ -312,8 +310,8 @@ export const ContextPanelRail: React.FC = () => {
       subagentsShown,
       receivedPagesShown,
       extras: guestSurfaces,
-    }).map((surface) => (surface.id === 'pr' && repositoryProvider === 'gitlab' ? { ...surface, icon: 'gitlab' as const } : surface));
-  }, [contextRailHiddenSurfaces, contextRailOrder, guestSurfaces, receivedPagesShown, repositoryProvider, screenWidth, sourceControlConnected, subagentsShown, tabs, workflowsShown]);
+    });
+  }, [contextRailHiddenSurfaces, contextRailOrder, guestSurfaces, receivedPagesShown, screenWidth, sourceControlConnected, subagentsShown, tabs, workflowsShown]);
   // A surface whose integration disconnected closes rather than lingering as
   // an active panel with no rail icon.
   React.useEffect(() => {
@@ -409,71 +407,71 @@ export const ContextPanelRail: React.FC = () => {
       className="flex h-full w-11 flex-shrink-0 flex-col items-center gap-1 bg-background py-2"
     >
       <div className="relative flex min-h-0 w-full flex-1 flex-col">
-      <ScrollShadow
-        surface="var(--background)"
-        size={RAIL_SCROLL_FADE_PX}
-        className="scrollbar-none flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden pt-2"
-      >
-      <DndContext sensors={sensors} collisionDetection={collisionDetection} onDragStart={handleDragStart} onDragCancel={handleDragCancel} onDragEnd={handleDragEnd}>
-        {groups.map((group, groupIndex) => (
-          <React.Fragment key={contextSurfaceGroup(group[0])}>
-          {groupIndex > 0 ? <div aria-hidden="true" className="h-1.5 shrink-0" /> : null}
-          <SortableContext items={group.map((surface) => surface.id)} strategy={verticalListSortingStrategy}>
-          {group.map((surface) => {
-            orderNumber += 1;
-            const label = surface.label ?? t(changeRequestCopy(surface.labelKey, changeRequestTerm));
-            const gitChangedCount = surface.id === 'git' && !workStatusPanelVisible ? changedFilesCount : 0;
-            const guestBadgeCount = isPluginContextPanelMode(surface.mode) && !shownModes.has(surface.mode)
-              ? guestBadges[pluginIdFromMode(surface.mode)] ?? 0
-              : 0;
-            const badgeCount = gitChangedCount > 0 ? gitChangedCount : guestBadgeCount > 0 ? guestBadgeCount : null;
-            const isGuestBadge = badgeCount !== null && gitChangedCount === 0;
-            const listening = isPluginContextPanelMode(surface.mode) && (guestListening[pluginIdFromMode(surface.mode)] ?? 0) > 0;
-            return (
-              <ContextPanelRailItem
-                key={surface.id}
-                surface={surface}
-                isActive={shownModes.has(surface.mode)}
-                showActivityDot={false}
-                label={label}
-                description={t(changeRequestCopy(surface.descriptionKey, changeRequestTerm))}
-                badgeCount={badgeCount}
-                listening={listening}
-                badgeAriaLabel={listening
-                  ? t('contextRail.surface.plugin.listeningAria', { label })
-                  : badgeCount !== null
-                  ? t(
-                    isGuestBadge
-                      ? (badgeCount === 1 ? 'contextRail.surface.plugin.badgeAriaSingle' : 'contextRail.surface.plugin.badgeAriaPlural')
-                      : (badgeCount === 1 ? 'contextRail.surface.git.changesCountAriaSingle' : 'contextRail.surface.git.changesCountAriaPlural'),
-                    { label, count: badgeCount },
-                  )
-                  : null}
-                badgeDescription={listening
-                  ? t('contextRail.surface.plugin.listeningTooltip')
-                  : badgeCount !== null
-                  ? t(
-                    isGuestBadge
-                      ? (badgeCount === 1 ? 'contextRail.surface.plugin.badgeTooltipSingle' : 'contextRail.surface.plugin.badgeTooltipPlural')
-                      : (badgeCount === 1 ? 'contextRail.surface.git.changesCountTooltipSingle' : 'contextRail.surface.git.changesCountTooltipPlural'),
-                    { count: badgeCount },
-                  )
-                  : null}
-                orderNumber={orderNumber}
-                showOrderNumber={revealNumbers}
-                onSelect={(selected) => {
-                  if (isPluginContextPanelMode(selected.mode)) clearGuestBadge(pluginIdFromMode(selected.mode));
-                  openContextSurface(directoryKey, selected.mode);
-                }}
-              />
-            );
-          })}
-          </SortableContext>
-          </React.Fragment>
-        ))}
-      </DndContext>
-      </ScrollShadow>
-      <ScrollShadowBands surface="var(--background)" size={RAIL_SCROLL_FADE_PX} />
+        <ScrollShadow
+          surface="var(--background)"
+          size={RAIL_SCROLL_FADE_PX}
+          className="scrollbar-none flex min-h-0 w-full flex-1 flex-col items-center gap-2 overflow-y-auto overflow-x-hidden pt-2"
+        >
+          <DndContext sensors={sensors} collisionDetection={collisionDetection} onDragStart={handleDragStart} onDragCancel={handleDragCancel} onDragEnd={handleDragEnd}>
+            {groups.map((group, groupIndex) => (
+              <React.Fragment key={contextSurfaceGroup(group[0])}>
+                {groupIndex > 0 ? <div aria-hidden="true" className="h-1.5 shrink-0" /> : null}
+                <SortableContext items={group.map((surface) => surface.id)} strategy={verticalListSortingStrategy}>
+                  {group.map((surface) => {
+                    orderNumber += 1;
+                    const label = surface.label ?? t(changeRequestCopy(surface.labelKey, changeRequestTerm));
+                    const gitChangedCount = surface.id === 'git' && !workStatusPanelVisible ? changedFilesCount : 0;
+                    const guestBadgeCount = isPluginContextPanelMode(surface.mode) && !shownModes.has(surface.mode)
+                      ? guestBadges[pluginIdFromMode(surface.mode)] ?? 0
+                      : 0;
+                    const badgeCount = gitChangedCount > 0 ? gitChangedCount : guestBadgeCount > 0 ? guestBadgeCount : null;
+                    const isGuestBadge = badgeCount !== null && gitChangedCount === 0;
+                    const listening = isPluginContextPanelMode(surface.mode) && (guestListening[pluginIdFromMode(surface.mode)] ?? 0) > 0;
+                    return (
+                      <ContextPanelRailItem
+                        key={surface.id}
+                        surface={surface}
+                        isActive={shownModes.has(surface.mode)}
+                        showActivityDot={false}
+                        label={label}
+                        description={t(changeRequestCopy(surface.descriptionKey, changeRequestTerm))}
+                        badgeCount={badgeCount}
+                        listening={listening}
+                        badgeAriaLabel={listening
+                          ? t('contextRail.surface.plugin.listeningAria', { label })
+                          : badgeCount !== null
+                            ? t(
+                              isGuestBadge
+                                ? (badgeCount === 1 ? 'contextRail.surface.plugin.badgeAriaSingle' : 'contextRail.surface.plugin.badgeAriaPlural')
+                                : (badgeCount === 1 ? 'contextRail.surface.git.changesCountAriaSingle' : 'contextRail.surface.git.changesCountAriaPlural'),
+                              { label, count: badgeCount },
+                            )
+                            : null}
+                        badgeDescription={listening
+                          ? t('contextRail.surface.plugin.listeningTooltip')
+                          : badgeCount !== null
+                            ? t(
+                              isGuestBadge
+                                ? (badgeCount === 1 ? 'contextRail.surface.plugin.badgeTooltipSingle' : 'contextRail.surface.plugin.badgeTooltipPlural')
+                                : (badgeCount === 1 ? 'contextRail.surface.git.changesCountTooltipSingle' : 'contextRail.surface.git.changesCountTooltipPlural'),
+                              { count: badgeCount },
+                            )
+                            : null}
+                        orderNumber={orderNumber}
+                        showOrderNumber={revealNumbers}
+                        onSelect={(selected) => {
+                          if (isPluginContextPanelMode(selected.mode)) clearGuestBadge(pluginIdFromMode(selected.mode));
+                          openContextSurface(directoryKey, selected.mode);
+                        }}
+                      />
+                    );
+                  })}
+                </SortableContext>
+              </React.Fragment>
+            ))}
+          </DndContext>
+        </ScrollShadow>
+        <ScrollShadowBands surface="var(--background)" size={RAIL_SCROLL_FADE_PX} />
       </div>
       {detachPanel.available || inContextWindow ? (
         <Tooltip delayDuration={RAIL_TOOLTIP_DELAY_MS}>

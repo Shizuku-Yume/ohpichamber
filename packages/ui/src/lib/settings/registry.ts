@@ -312,7 +312,6 @@ export const SETTINGS_REGISTRY = {
  layoutAnimations: field({ scope: 'profile', effect: ['ui'], surfaces: ['web', 'desktop'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('layoutAnimations', (v) => useUIStore.getState().setLayoutAnimations(v)) }),
  openLinksInBrowserPanel: field({ scope: 'profile', effect: ['ui'], surfaces: ['desktop'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('openLinksInBrowserPanel', (v) => useUIStore.getState().setOpenLinksInBrowserPanel(v)) }),
  liveBrowserTabLimit: field({ scope: 'profile', effect: ['ui'], surfaces: ['desktop'], parse: parseIntegerInRange(LIVE_BROWSER_TABS_MIN, LIVE_BROWSER_TABS_MAX), validate: validateIntegerInRange(LIVE_BROWSER_TABS_MIN, LIVE_BROWSER_TABS_MAX), ui: uiStore('liveBrowserTabLimit', (v) => useUIStore.getState().setLiveBrowserTabLimit(v)) }),
- openTrackerLinksOnBoard: field({ scope: 'profile', effect: ['ui'], surfaces: ['web', 'desktop', 'mobile'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('openTrackerLinksOnBoard', (v) => useUIStore.getState().setOpenTrackerLinksOnBoard(v)) }),
  worktreeArchiveOnDoneEnabled: field({ scope: 'instance', effect: ['ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('worktreeArchiveOnDoneEnabled', (v) => useUIStore.getState().setWorktreeArchiveOnDoneEnabled(v)) }),
  agentKnowledgeToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('agentKnowledgeToolEnabled', (v) => useUIStore.getState().setAgentKnowledgeToolEnabled(v)) }),
  agentRenderToolEnabled: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseBoolean, validate: validateBoolean(), ui: uiStore('agentRenderToolEnabled', (v) => useUIStore.getState().setAgentRenderToolEnabled(v)) }),
@@ -370,7 +369,6 @@ export const SETTINGS_REGISTRY = {
  desktopLanAccessBlockedReason: field({ scope: 'instance', effect: ['ui'], computed: true, surfaces: ['desktop'], parse: parseTrimmedString }),
  githubClientId: field({ scope: 'instance', effect: ['server'], parse: parseNonEmptyTrimmedString, validate: validateNonEmptyTrimmedString() }),
  githubScopes: field({ scope: 'instance', effect: ['server'], parse: parseNonEmptyTrimmedString, validate: validateNonEmptyTrimmedString() }),
- gitlabClientId: field({ scope: 'instance', effect: ['server'], parse: parseNonEmptyTrimmedString, validate: validateNonEmptyTrimmedString() }),
  skillCatalogs: field<SkillCatalogConfig[]>({ scope: 'instance', effect: ['server', 'ui'], parse: parseSkillCatalogs, validate: validateCustom('skillCatalogs') }),
  defaultGitIdentityId: field({ scope: 'instance', effect: ['store', 'ui'], parse: parseTrimmedString, validate: validateCustom('clearableString') }),
  // The server keeps the message search index only while this is on.

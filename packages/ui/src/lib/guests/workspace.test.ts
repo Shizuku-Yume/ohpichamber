@@ -15,7 +15,7 @@ import { getRuntimeKey } from '@/lib/runtime-switch';
 import { applyGlobalSessionStatusEvent, replaceGlobalSessionStatusById } from '@/sync/global-session-status';
 import { readGuestWorkspace, observeGuestWorkspace } from './workspace';
 import { guestMay } from './capabilities';
-import { buildLinkedGuestIssue, buildLinkedIssue, buildLinkedTrackerItem } from '@/lib/linkedIssues';
+import { buildLinkedGuestIssue, buildLinkedIssue } from '@/lib/linkedIssues';
 
 const session = (sessionId: string, displayPath: string, projectId: string, workspaceId: string): Session => ({
   sessionId, projectId, workspaceId, displayPath, rootSessionId: sessionId,
@@ -144,7 +144,6 @@ describe('extension workspace projection', () => {
       buildLinkedGuestIssue({ providerId: 'board', identifier: 'ITEM-1', title: 'Mine', url: 'https://guest.example/1', data: { column: 'todo', labels: ['a'] }, linkedAt: 2 }),
       buildLinkedGuestIssue({ providerId: 'other', identifier: 'ITEM-2', title: 'Theirs', url: 'https://guest.example/2', data: { secret: true }, linkedAt: 3 }),
       buildLinkedIssue({ number: 7, title: 'Issue', url: 'https://github.com/acme/widgets/issues/7', kind: 'issue', linkedAt: 4 }),
-      buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-1', title: 'Linear', url: 'https://linear.app/acme/ENG-1', linkedAt: 5 }),
       buildLinkedGuestIssue({ providerId: 'board', identifier: 'ITEM-3', title: 'No data', url: 'https://guest.example/3', linkedAt: 6 }),
     ];
     const linkedSession = { ...bSession, title: 'b-session', metadata: { ohpichamber: { linked_issues: linkedIssues } } };
@@ -181,7 +180,6 @@ describe('extension workspace projection', () => {
             buildLinkedGuestIssue({ providerId: 'other', identifier: 'X-1', title: 'Other card', url: 'https://other.example/X-1', data: { secret: true }, linkedAt: 4 }),
             buildLinkedGuestIssue({ providerId: 'board', identifier: 'B-2', title: 'Own card', url: 'https://board.example/B-2', data: { column: 'todo' }, linkedAt: 5 }),
             buildLinkedIssue({ number: 7, title: 'User issue', url: 'https://github.com/openchamber/openchamber/issues/7', kind: 'issue', linkedAt: 3 }),
-            buildLinkedTrackerItem({ provider: 'linear', identifier: 'ENG-1', title: 'Linear', url: 'https://linear.app/acme/ENG-1', linkedAt: 6 }),
           ]
         }
       },
@@ -194,7 +192,6 @@ describe('extension workspace projection', () => {
       { title: 'Other card', url: 'https://other.example/X-1', kind: 'issue', linkedAt: 4 },
       { title: 'Own card', url: 'https://board.example/B-2', kind: 'issue', linkedAt: 5 },
       { title: 'User issue', url: 'https://github.com/openchamber/openchamber/issues/7', kind: 'issue', linkedAt: 3 },
-      { title: 'Linear', url: 'https://linear.app/acme/ENG-1', kind: 'issue', linkedAt: 6 },
     ]);
   });
   test('live outcomes work with canonical status events and distinguish turn outcomes', () => {

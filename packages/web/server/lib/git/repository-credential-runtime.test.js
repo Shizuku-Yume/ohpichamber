@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createGitRepositoryCredentialRuntime } from './repository-credential-runtime.js';
 import { createGitCredentialResolver, createHttpsCredentialReference } from './credential-resolver.js';
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
+import { githubDescriptor } from '../github/descriptor.js';
 
 const GITHUB = 'https://github.com/owner/repo.git';
 const endpoint = (displayUrl) => ({ displayUrl, fingerprint: `fp:${displayUrl}` });
@@ -100,7 +101,7 @@ describe('createGitRepositoryCredentialRuntime', () => {
     for (const [binding, mode] of [
       [read([grant({ mode: 'system', credentialId: undefined })]), 'system'],
       [read(null), 'system'],
-      [read([grant({ fetch: endpoint('https://gitlab.com/o/r.git'), push: endpoint('https://gitlab.com/o/r.git') })]), 'system'],
+      [read([grant({ fetch: endpoint('https://codeberg.org/o/r.git'), push: endpoint('https://codeberg.org/o/r.git') })]), 'system'],
     ]) {
       const { runtime, dataDir } = await setup({ binding });
       await runtime.publish();
@@ -122,6 +123,26 @@ describe('createGitRepositoryCredentialRuntime', () => {
   });
 
   it('answers a provider\'s loopback HTTP instance under the managed transfer rule, and no other plain HTTP host', async () => {
+    // No built-in provider permits plain HTTP, so the loopback half of the
+    // matrix registers an extension that does.
+    const loopbackProvider = 'ext-loopforge';
+    sourceControlProviderDescriptors.attachExtension({
+      ...githubDescriptor,
+      id: loopbackProvider,
+      label: 'Loop Forge',
+      iconId: 'forge',
+      instance: {
+        form: 'origin',
+        defaultInstances: [],
+        normalize: (instance) => instance,
+        origin: (instance) => new URL(instance),
+      },
+      transport: { httpsUsername: { kind: 'login' }, managedHttpsInstances: 'any', appendDotGitToHttpsClone: false },
+      presentation: {
+        ...githubDescriptor.presentation,
+        instances: { ...githubDescriptor.presentation.instances, allowLoopbackHttp: true },
+      },
+    });
     const localRead = (url, provider, instance) => {
       const credentialId = createHttpsCredentialReference({ provider, instance, credentialId: 'cred', credentialRevision: 1, providerUserId: `${instance}#7` });
       return {
@@ -143,15 +164,15 @@ describe('createGitRepositoryCredentialRuntime', () => {
       return (await ask(runtime, { secret: (await readEndpoint(dataDir)).secret, body: { cwd: '/repo', query } })).answer;
     };
 
-    const gitea = localRead('http://localhost:3000/team/repo.git', 'gitea', 'http://localhost:3000');
-    await expect(askFor(gitea, 'protocol=http\nhost=localhost:3000\npath=team/repo.git\n'))
+    const loopback = localRead('http://localhost:3000/team/repo.git', loopbackProvider, 'http://localhost:3000');
+    await expect(askFor(loopback, 'protocol=http\nhost=localhost:3000\npath=team/repo.git\n'))
       .resolves.toEqual({ mode: 'managed', username: 'alice', password: 'local-secret' });
     // GitHub never allows loopback HTTP instances, so its credential is not handed out there.
     const github = localRead('http://localhost:3000/team/repo.git', 'github', 'github.com');
     await expect(askFor(github, 'protocol=http\nhost=localhost:3000\npath=team/repo.git\n')).resolves.toEqual({ mode: 'none' });
     // Plain HTTP to any other host is never answered.
-    const remote = localRead('http://gitea.example.com/team/repo.git', 'gitea', 'https://gitea.example.com');
-    await expect(askFor(remote, 'protocol=http\nhost=gitea.example.com\npath=team/repo.git\n')).resolves.toEqual({ mode: 'none' });
+    const remote = localRead('http://forge.example.com/team/repo.git', loopbackProvider, 'https://forge.example.com');
+    await expect(askFor(remote, 'protocol=http\nhost=forge.example.com\npath=team/repo.git\n')).resolves.toEqual({ mode: 'none' });
   });
 
   it('selects the grant by repository path, so an origin and a fork on one host keep their own accounts', async () => {

@@ -6,11 +6,9 @@ import {
 } from 'ohpichamber-sdk';
 
 import { dropGuestTokens } from './auth-store.js';
-import { resolveHostAccessToken } from './host-session.js';
 import { GuestOAuthError, guestAuthorizationHeader, refreshGuestAccessToken, takeUsableGuestAuth } from './oauth.js';
 import { readBoundedResponseText } from '../shared/bounded-response.js';
 import type { GuestRecord, JsonObject } from './contracts.js';
-import type { TrackerRegistry } from '../trackers/tracker-contract.js';
 import { isString } from '../shared/guards.js';
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -69,9 +67,8 @@ const sendAuthorized = async (url: URL, method: string, body: string | undefined
   return fetch(url, request);
 };
 
-export const proxyGuestRequest = async ({ guest, trackers = null, persistPath, method, path, query, body }: {
+export const proxyGuestRequest = async ({ guest, persistPath, method, path, query, body }: {
   guest: GuestRecord;
-  trackers?: TrackerRegistry | null;
   persistPath: string;
   method: string;
   path: string;
@@ -89,32 +86,24 @@ export const proxyGuestRequest = async ({ guest, trackers = null, persistPath, m
   if (!url) {
     throw new GuestOAuthError('Request path must stay on the declared apiOrigin.', 'BAD_PATH');
   }
-  const hostToken = await resolveHostAccessToken(guest.integration, trackers);
-  const stored = hostToken ? null : await takeUsableGuestAuth(guest, persistPath);
-  let accessToken = hostToken ?? stored?.accessToken;
+  const stored = await takeUsableGuestAuth(guest, persistPath);
+  let accessToken = stored?.accessToken;
   if (!accessToken) {
     throw new GuestOAuthError('Not connected.', 'DISCONNECTED');
   }
 
   let response = await sendAuthorized(url, method, body, accessToken, api.authorization);
   if (response.status === 401) {
-    const refreshed = hostToken
-      ? await resolveHostAccessToken(guest.integration, trackers)
-      : await refreshGuestAccessToken({ guest, persistPath }).catch(() => null);
+    const refreshed = await refreshGuestAccessToken({ guest, persistPath }).catch(() => null);
     const refusedWith = accessToken;
-    const dropRefused = () => dropGuestTokens(guest.id, persistPath, (current) => current?.accessToken === refusedWith);
     if (!refreshed || refreshed === accessToken) {
-      if (!hostToken) {
-        await dropRefused();
-      }
+      await dropGuestTokens(guest.id, persistPath, (current) => current?.accessToken === refusedWith);
       throw new GuestOAuthError('Not connected.', 'DISCONNECTED');
     }
     accessToken = refreshed;
     response = await sendAuthorized(url, method, body, accessToken, api.authorization);
     if (response.status === 401) {
-      if (!hostToken) {
-        await dropGuestTokens(guest.id, persistPath, (current) => current?.accessToken === refreshed);
-      }
+      await dropGuestTokens(guest.id, persistPath, (current) => current?.accessToken === refreshed);
       throw new GuestOAuthError('Not connected.', 'DISCONNECTED');
     }
   }

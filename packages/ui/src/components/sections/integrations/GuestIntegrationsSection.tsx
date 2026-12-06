@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { IntegrationCatalogCard } from './IntegrationCatalogCard';
 import { NotificationChannelCard } from './NotificationChannelCard';
-import { TrackerSettings } from './TrackerSettings';
 import { focusDesktopWindow, isDesktopShell } from '@/lib/desktop';
 import { loadNotificationChannels, type NotificationChannel } from '@/lib/notifications/channels';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -28,8 +27,6 @@ import {
 import { useGuestOauthStore } from '@/lib/guests/oauth-store';
 import { useGuestsStore } from '@/lib/guests/store';
 import type { InstalledGuest } from '@/lib/guests/types';
-import { extensionTrackerGuest } from '@/lib/trackers/extension';
-import { useTrackerDescriptors } from '@/lib/trackers/registry';
 import { reportSettingsSaveState } from '@/lib/persistence';
 import { guestPackageIconSrc, resolveGuestIconName } from '@/lib/guests/icon';
 import { getRuntimeUrlResolver } from '@/lib/runtime-url';
@@ -441,11 +438,6 @@ export const GuestIntegrationsSection: React.FC = () => {
   const { t } = useI18n();
   const guests = useGuestsStore((state) => state.guests);
   const runtimeKey = useGuestsStore((state) => state.runtimeKey);
-  const trackerDescriptors = useTrackerDescriptors();
-  const extensionTrackers = React.useMemo(() => trackerDescriptors.flatMap((descriptor) => {
-    const guest = extensionTrackerGuest(descriptor, guests);
-    return guest?.tracker ? [{ descriptor, extension: { guest, tracker: guest.tracker } }] : [];
-  }), [guests, trackerDescriptors]);
   const [channels, setChannels] = React.useState<NotificationChannel[]>([]);
   const [ownerRuntimeKey] = React.useState(getRuntimeKey);
   const channelsLoadFailedRef = React.useRef(false);
@@ -473,7 +465,7 @@ export const GuestIntegrationsSection: React.FC = () => {
   }, [refreshChannels, guests]);
 
   const cards = guests.filter((guest) => guest.source !== 'bundled' && guest.integration && isGuestActive(guest));
-  if (cards.length === 0 && channels.length === 0 && extensionTrackers.length === 0) {
+  if (cards.length === 0 && channels.length === 0) {
     return null;
   }
 
@@ -494,9 +486,6 @@ export const GuestIntegrationsSection: React.FC = () => {
           guest={guests.find((guest) => guest.id === channel.guestId) ?? null}
           onChanged={refreshChannels}
         />
-      ))}
-      {extensionTrackers.map(({ descriptor, extension }) => (
-        <TrackerSettings key={`${runtimeKey}:${descriptor.id}`} descriptor={descriptor} extension={extension} />
       ))}
     </SettingsSection>
   );

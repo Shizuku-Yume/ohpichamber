@@ -14,8 +14,6 @@ import { PullRequestView } from '@/components/views/PullRequestView';
 import { TrackerItemView } from '@/components/views/TrackerItemView';
 import { trackerTargetOfUrl } from '@/components/sourceBoard/openTrackerItem';
 import { type RepositoryUrlMatcher, useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
-import { type TrackerUrlMatcher, useTrackerUrlMatcher } from '@/lib/trackers/matchTrackerUrl';
-import { trackerPresentation } from '@/lib/trackers/presentation';
 import { isBrowserClientRuntime, isDesktopShell } from '@/lib/desktop';
 import { getDisambiguatingFolders } from '@/lib/path-utils';
 import { getRelativePathLabel } from './contextPanelPaths';
@@ -35,10 +33,9 @@ import { useI18n } from '@/lib/i18n';
 import { useBrowserFaviconStore } from '@/stores/useBrowserFaviconStore';
 import { useTrackedRecords } from '@/stores/useTrackedItemsStore';
 import { repositoryStateLook } from '@/components/references/referencePickerItems';
-import { repositoryThread, workItem } from '@/lib/trackedItems/fromLinks';
+import { repositoryThread } from '@/lib/trackedItems/fromLinks';
 import { useTrackedItems } from '@/lib/trackedItems/interest';
 import type { TrackedItem, TrackedItemState } from '@/lib/trackedItems/model';
-import { trackerStateGlyph } from '@/lib/trackers/stateLook';
 import { clampContextEditorTreeWidth, isTrackerBranchTab, useUIStore, type ContextPanelMode } from '@/stores/useUIStore';
 import { useContextZoneCloseAction } from './useContextZoneCloseAction';
 import { useGitStatus } from '@/stores/useGitStore';
@@ -197,9 +194,7 @@ const ChatTabIcon: React.FC<{ sessionId: string }> = ({ sessionId }) => {
 
 const NO_TRACKED: TrackedItem[] = [];
 
-const trackedItemOfLink = (url: string, urls: RepositoryUrlMatcher, trackerUrls: TrackerUrlMatcher): TrackedItem | null => {
-  const tracker = trackerUrls(url);
-  if (tracker) return workItem(tracker.provider, tracker.identifier);
+const trackedItemOfLink = (url: string, urls: RepositoryUrlMatcher): TrackedItem | null => {
   const thread = urls.match(url);
   return thread ? repositoryThread(thread.kind, thread) : null;
 };
@@ -212,8 +207,6 @@ const trackedStateLook = (record: TrackedItemState | null): { icon: IconName; co
       return record.state ? repositoryStateLook({ kind: 'issue', state: record.state.state }, null) : null;
     case 'discussion':
       return record.state ? repositoryStateLook({ kind: 'discussion', state: record.state.state, answered: record.state.answered }, null) : null;
-    case 'work-item':
-      return record.state ? trackerStateGlyph(record.state.state.category) : null;
     default:
       return null;
   }
@@ -221,18 +214,15 @@ const trackedStateLook = (record: TrackedItemState | null): { icon: IconName; co
 
 const TrackerTabIcon: React.FC<{ url: string | null; active: boolean; visible: boolean }> = ({ url, active, visible }) => {
   const urls = useRepositoryUrlMatcher();
-  const trackerUrls = useTrackerUrlMatcher();
-  const tracked = React.useMemo(() => (url ? trackedItemOfLink(url, urls, trackerUrls) : null), [trackerUrls, url, urls]);
+  const tracked = React.useMemo(() => (url ? trackedItemOfLink(url, urls) : null), [url, urls]);
   const followed = React.useMemo(() => (tracked ? [tracked] : []), [tracked]);
   useTrackedItems(visible ? followed : NO_TRACKED);
   const look = trackedStateLook(useTrackedRecords(followed)[0] ?? null);
-  const target = url ? trackerTargetOfUrl(url, urls, trackerUrls) : null;
+  const target = url ? trackerTargetOfUrl(url, urls) : null;
   if (target && look) {
     return <Icon name={look.icon} className="h-3.5 w-3.5" style={active ? undefined : { color: look.color }} />;
   }
-  const name: IconName = !target ? 'git-branch'
-    : target.source === 'tracker' ? trackerPresentation(target.provider).icon
-      : REPOSITORY_KIND_ICONS[target.kind];
+  const name: IconName = !target ? 'git-branch' : REPOSITORY_KIND_ICONS[target.kind];
   return <Icon name={name} className="h-3.5 w-3.5" />;
 };
 

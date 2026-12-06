@@ -9,13 +9,11 @@ import { getDistinctLinkedIssues, getLinkedSidebarChanges, getLinkedSidebarIssue
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { formatChangeRequestReference } from '@/lib/source-control/providers/terminology';
 import type { ChangeRequestTerm } from '@/lib/source-control/providers/descriptor';
-import { useTrackedIssueStates, useTrackedPullVisualSummaries, useTrackedWorkItemStates } from '@/stores/useTrackedItemsStore';
+import { useTrackedIssueStates, useTrackedPullVisualSummaries } from '@/stores/useTrackedItemsStore';
 import { useTrackedItems } from '@/lib/trackedItems/interest';
-import { repositoryThread, workItem } from '@/lib/trackedItems/fromLinks';
-import { trackerPresentation } from '@/lib/trackers/presentation';
-import { useTrackerDescriptors } from '@/lib/trackers/registry';
+import { repositoryThread } from '@/lib/trackedItems/fromLinks';
 import { getPrStatusLabel } from '@/components/session/sidebar/prStatusLabel';
-import { getIssueStateLook, getTrackerItemStateLook } from '@/components/session/sidebar/sessions/sessionPrSummaries';
+import { getIssueStateLook } from '@/components/session/sidebar/sessions/sessionPrSummaries';
 import { fetchSessionKnowledgeSummary, setSessionProjectContextPin, type SessionKnowledgeSummary } from '@/lib/sessionKnowledgeApi';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -174,21 +172,14 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
     [linkedSidebarIssues],
   );
   const repositoryIssueItems = React.useMemo(() => repositoryIssueRefs.map((ref) => repositoryThread(ref.thread, ref)), [repositoryIssueRefs]);
-  const linkedTrackerEntries = React.useMemo(
-    () => linkedSidebarIssues.flatMap((issue) => (issue.source === 'tracker' ? [{ key: issue.key, identifier: issue.identifier, item: workItem(issue.provider, issue.identifier) }] : [])),
-    [linkedSidebarIssues],
-  );
-  const linkedWorkItems = React.useMemo(() => linkedTrackerEntries.map((entry) => entry.item), [linkedTrackerEntries]);
   const trackedItems = React.useMemo(() => [
     ...repositoryChanges.map((link) => link.item),
     ...repositoryIssueItems,
-    ...linkedWorkItems,
-  ], [linkedWorkItems, repositoryChanges, repositoryIssueItems]);
+  ], [repositoryChanges, repositoryIssueItems]);
   useTrackedItems(trackedItems);
   const changeSummaries = useTrackedPullVisualSummaries(repositoryChanges);
   const repositoryIssueStates = useTrackedIssueStates(repositoryIssueItems);
-  const linkedWorkItemStates = useTrackedWorkItemStates(linkedWorkItems);
-  // Repository thread key, or a tracker entry's id (`linear:ENG-12`) lowercased -> the coloured status line.
+  // Repository thread key -> the coloured status line.
   const liveLookById = React.useMemo(() => {
     const looks = new Map<string, { color: string; text: string }>();
     // A summary belongs to the link at its own index: the same owner/repo#number
@@ -209,19 +200,9 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
       const identifier = `${urlMatcher.descriptorOf(ref.provider).terminology.issuePrefix}${ref.number}`;
       looks.set(ref.key, { color: look.color, text: `${identifier} · ${t(look.statusKey)}` });
     });
-    // A tracker shows its own state name; the colour comes from its category.
-    linkedTrackerEntries.forEach(({ key, identifier }, index) => {
-      const state = linkedWorkItemStates[index];
-      if (!state) return;
-      looks.set(key.toLowerCase(), {
-        color: getTrackerItemStateLook(state.state.category).color,
-        text: `${identifier} · ${state.state.name}`,
-      });
-    });
     return looks;
-  }, [changeSummaries, linkedTrackerEntries, linkedWorkItemStates, repositoryChanges, repositoryIssueRefs, repositoryIssueStates, t, urlMatcher]);
+  }, [changeSummaries, repositoryChanges, repositoryIssueRefs, repositoryIssueStates, t, urlMatcher]);
   const openTrackerItem = useOpenTrackerItem();
-  const trackerDescriptors = useTrackerDescriptors();
   // Connected servers only. A disabled server contributes nothing to the
   // context, so counting it here contradicts the MCP section right above,
   // which shows the same servers switched off.
@@ -290,7 +271,6 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
   // Keyed by the repository thread, so an extension's link to a change request
   // shows the same live state as a direct one.
   const liveLookOf = (entry: LinkedIssue) => {
-    if (entry.kind === 'tracker') return liveLookById.get(entry.id.toLowerCase());
     const ref = getRepositoryThreadRef(entry, urlMatcher);
     return ref ? liveLookById.get(ref.key) : undefined;
   };
@@ -300,7 +280,7 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
       const descriptor = urlMatcher.descriptorOf(ref.provider);
       return ref.thread === 'pull' ? formatChangeRequestReference(descriptor, ref.number) : `${descriptor.terminology.issuePrefix}${ref.number}`;
     }
-    return entry.kind === 'tracker' || entry.kind === 'guest' || entry.kind === 'external' ? entry.identifier : `#${entry.number}`;
+    return entry.kind === 'guest' || entry.kind === 'external' ? entry.identifier : `#${entry.number}`;
   };
   const openLinkedAriaLabel = (entry: Extract<LinkedIssue, { kind: 'issue' | 'pull' }>) => {
     const ref = getRepositoryThreadRef(entry, urlMatcher);
@@ -309,7 +289,6 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
       ? t('chat.workStatus.linkedIssues.openOnProvider', { reference: renderedIdentifier(entry), provider: urlMatcher.descriptorOf(ref.provider).label })
       : t('chat.workStatus.linkedIssues.openGuest', { id: renderedIdentifier(entry) });
   };
-  const trackerNameOf = (provider: string) => trackerDescriptors.find((descriptor) => descriptor.id === provider)?.name ?? provider;
   // The kind, never the author: an agent's link has no avatar, and a mix of
   // faces and icons hid which row was a PR. An issue reads as an issue
   // wherever it lives (a repository, a tracker, an agent's or an extension's
@@ -318,7 +297,7 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
     const color = liveLookOf(entry)?.color;
     return (
       <Icon
-        name={isLinkedChange(entry) ? 'git-pull-request' : entry.kind === 'tracker' ? trackerPresentation(entry.provider).icon : 'record-circle'}
+        name={isLinkedChange(entry) ? 'git-pull-request' : 'record-circle'}
         className={cn('size-4 shrink-0', color ? 'oc-ref-tint' : 'text-muted-foreground')}
         style={color ? refTintStyle(color) : undefined}
       />
@@ -353,11 +332,9 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
           // On the board, selected, in this session's project; Cmd or Ctrl,
           // and anything the board does not list, opens the link.
           onClick={(event) => openTrackerItem(entry.url, directory, event)}
-          ariaLabel={entry.kind === 'tracker'
-            ? t('chat.workStatus.linkedIssues.openTrackerItem', { identifier: entry.identifier, provider: trackerNameOf(entry.provider) })
-            : entry.kind === 'guest' || entry.kind === 'external'
-              ? t('chat.workStatus.linkedIssues.openGuest', { id: entry.identifier })
-              : openLinkedAriaLabel(entry)}
+          ariaLabel={entry.kind === 'guest' || entry.kind === 'external'
+            ? t('chat.workStatus.linkedIssues.openGuest', { id: entry.identifier })
+            : openLinkedAriaLabel(entry)}
         />
       ))}
 

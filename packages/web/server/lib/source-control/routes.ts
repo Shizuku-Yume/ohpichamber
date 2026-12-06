@@ -123,10 +123,6 @@ export function registerSourceControlRoutes(app: Router, dependencies: SourceCon
     configRoot,
     hostServices: {
       github: dependencies.github ?? {},
-      gitlab: dependencies.gitlab ?? {},
-      gitea: dependencies.gitea ?? {},
-      gerrit: dependencies.gerrit ?? {},
-      forgejo: dependencies.forgejo ?? {},
     },
   });
   const readTransportAccount: TransportAccountLookup = dependencies.readTransportAccount ?? (({

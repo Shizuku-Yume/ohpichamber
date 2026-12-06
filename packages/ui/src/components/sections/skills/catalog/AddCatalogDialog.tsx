@@ -352,7 +352,7 @@ export const AddCatalogDialog: React.FC<AddCatalogDialogProps> = ({ open, onOpen
                   )}
                   {availableIdentities.map((identity) => (
                     <SelectItem key={identity.id} value={identity.id}>
-                      <Icon name={identity.transport === 'ssh' ? 'key' : identity.account?.provider === 'gitlab' ? 'gitlab' : 'github'} className="size-4" />
+                      <Icon name={identity.transport === 'ssh' ? 'key' : 'github'} className="size-4" />
                       <span className="flex min-w-0 flex-col">
                         <span className="typography-ui-label text-foreground">{identity.name}</span>
                         <span className="typography-meta text-muted-foreground">

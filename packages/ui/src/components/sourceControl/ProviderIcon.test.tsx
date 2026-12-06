@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { acmeDescriptor, githubLikeDescriptor, gitlabLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
+import { acmeDescriptor, githubLikeDescriptor } from '@/lib/source-control/providers/descriptor.fixture';
 import { unknownProviderDescriptor } from '@/lib/source-control/providers/descriptor';
 import { ProviderIcon } from './ProviderIcon';
 import { providerIconSrc } from './providerIconSprite';
@@ -11,7 +11,7 @@ describe('ProviderIcon', () => {
     expect(renderToStaticMarkup(<ProviderIcon descriptor={githubLikeDescriptor()} />)).toContain('href="#oc-github"');
     expect(renderToStaticMarkup(<ProviderIcon descriptor={githubLikeDescriptor()} variant="fill" />)).toContain('href="#oc-github-fill"');
     // A provider without a filled mark keeps its line mark.
-    expect(renderToStaticMarkup(<ProviderIcon descriptor={gitlabLikeDescriptor()} variant="fill" />)).toContain('href="#oc-gitlab"');
+    expect(renderToStaticMarkup(<ProviderIcon descriptor={acmeDescriptor({ icon: { sprite: 'git-merge' } })} variant="fill" />)).toContain('href="#oc-git-merge"');
   });
 
   test('draws a served path when the sprite does not carry the mark, else the branch icon', () => {
@@ -28,7 +28,7 @@ describe('ProviderIcon', () => {
     expect(decode(providerIconSrc(acmeDescriptor()))).toBe(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2L2 22h20L12 2z" fill="currentColor"/></svg>',
     );
-    expect(providerIconSrc(gitlabLikeDescriptor()).startsWith('data:image/svg+xml,')).toBe(true);
+    expect(providerIconSrc(githubLikeDescriptor()).startsWith('data:image/svg+xml,')).toBe(true);
     expect(decode(providerIconSrc(unknownProviderDescriptor('sourcehut')))).toContain('<path');
   });
 });

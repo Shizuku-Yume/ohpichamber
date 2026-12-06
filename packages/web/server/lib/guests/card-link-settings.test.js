@@ -16,21 +16,21 @@ afterEach(async () => {
 });
 
 const integration = {
-  name: 'Tracker',
+  name: 'Acme Issues',
   description: 'Issues',
-  token: { apiOrigin: 'https://api.tracker.example' },
+  token: { apiOrigin: 'https://api.acme.example' },
   settings: [{ id: 'site', label: 'Site' }, { id: 'space', label: 'Space' }, { id: 'key', label: 'Key', secret: true }],
 };
-const linkTool = { match: 'tracker_issue', output: 'card', card: { title: '{output.title}', link: { label: 'Open', url: 'https://{settings.site}/browse/{output.key}' } } };
+const linkTool = { match: 'acme_issue', output: 'card', card: { title: '{output.title}', link: { label: 'Open', url: 'https://{settings.site}/browse/{output.key}' } } };
 
 const installed = async (tools = [linkTool]) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'oc-card-link-settings-'));
   roots.push(root);
   const packageRoot = path.join(root, 'package');
   await fs.mkdir(packageRoot);
-  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'tracker-test', version: '1.0.0', ohpichamber: {
+  await fs.writeFile(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'acme-test', version: '1.0.0', ohpichamber: {
     apiVersion: 1,
-    contributes: { panel: { id: 'tracker-test', name: 'Tracker Test', icon: 'apps', entry: 'index.html' }, integration, tools },
+    contributes: { panel: { id: 'acme-test', name: 'Acme Test', icon: 'apps', entry: 'index.html' }, integration, tools },
   } }));
   await fs.writeFile(path.join(packageRoot, 'index.html'), '<script src="main.js"></script>');
   await fs.writeFile(path.join(packageRoot, 'main.js'), 'void 0;');
@@ -39,8 +39,8 @@ const installed = async (tools = [linkTool]) => {
   registerGuestRoutes(app, { ohpichamberDataDir: root, resolveGitBinaryForSpawn: () => 'git', onGuestsChanged });
   await request(app).post('/api/guests').send({ path: packageRoot }).expect(201);
   onGuestsChanged.mockClear();
-  const save = (settings) => request(app).put('/api/guests/tracker-test/settings').send(settings).expect(200);
-  const row = async () => (await request(app).get('/api/guests').expect(200)).body.guests.find((guest) => guest.id === 'tracker-test');
+  const save = (settings) => request(app).put('/api/guests/acme-test/settings').send(settings).expect(200);
+  const row = async () => (await request(app).get('/api/guests').expect(200)).body.guests.find((guest) => guest.id === 'acme-test');
   return { app, root, onGuestsChanged, save, row };
 };
 
@@ -48,7 +48,7 @@ describe('the settings a card link reads', () => {
   it('are the named, declared, non-secret fields that hold a value', () => {
     const guest = { integration, tools: [
       linkTool,
-      { match: 'tracker_secret', output: 'card', card: { title: '{output.t}', link: { label: 'Open', url: 'https://{settings.key}/{settings.gone}/{settings.constructor}/{output.key}' } } },
+      { match: 'acme_secret', output: 'card', card: { title: '{output.t}', link: { label: 'Open', url: 'https://{settings.key}/{settings.gone}/{settings.constructor}/{output.key}' } } },
     ] };
     expect(toolLinkSettingsOf({ settings: { site: 'acme.example', space: 'DEV', key: 'hidden', gone: 'old' } }, guest)).toEqual({ site: 'acme.example' });
     expect(toolLinkSettingsOf({ settings: { site: '' } }, guest)).toEqual({});

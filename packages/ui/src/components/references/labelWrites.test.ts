@@ -9,10 +9,10 @@ import { forgetLabelWrite, recordLabelWrite, reconcileLabelWrites, useLabelWrite
 
 const reference = (number: number, labels: string[]): RepositoryIssueReference => ({
     kind: 'issue',
-    provider: 'gitea',
+    provider: 'github',
     number,
     title: `Issue ${number}`,
-    url: `https://git.example.com/acme/app/issues/${number}`,
+    url: `https://github.com/acme/app/issues/${number}`,
     body: '',
     bodyTruncated: false,
     createdAt: null,
@@ -41,7 +41,7 @@ const readWrites = (): LabelWrites => {
 describe('label writes over a list', () => {
     test('a later change made elsewhere shows once the hold ends', () => {
         const store = new Map([[
-            'issue:https://git.example.com/acme/app/issues/7',
+            'issue:https://github.com/acme/app/issues/7',
             { labels: [{ name: 'docs' }], at: 0, reference: reference(7, ['docs']), listing: { listKey: 'list', index: 0 } },
         ]]);
         const listed = [reference(7, ['bug'])];
@@ -54,14 +54,14 @@ describe('label writes over a list', () => {
 
     test('a drop from a list without a label filter stands, as after a close', () => {
         const store = new Map([[
-            'issue:https://git.example.com/acme/app/issues/7',
+            'issue:https://github.com/acme/app/issues/7',
             { labels: [{ name: 'docs' }], at: 0, reference: reference(7, ['docs']), listing: { listKey: 'list', index: 0 } },
         ]]);
         expect(reconcileLabelWrites([], store, { listKey: 'list', filterLabels: [], restore: keep, now: 1_000 })).toEqual([]);
     });
 
     test('a close or merge through the app ends the hold, so a filtered list drops the item', () => {
-        const item = { ...reference(8, ['bug']), url: 'https://git.example.com/acme/app/issues/8-forget' };
+        const item = { ...reference(8, ['bug']), url: 'https://github.com/acme/app/issues/8-forget' };
         recordLabelWrite(item, [{ name: 'bug' }, { name: 'docs' }], { listKey: 'list', index: 0 }, Date.now());
         const options = { listKey: 'list', filterLabels: ['bug'], restore: keep, now: Date.now() + 1_000 };
         const before = readWrites();

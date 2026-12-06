@@ -6,25 +6,20 @@ import { createSourceControlProviders } from './provider-registry.js';
 import frozen from './provider-publication-freeze.json' with { type: 'json' };
 
 /**
- * What the three built-ins publish, frozen. Change-based review hosts extend
- * the descriptor contract with optional fields; a host that declares none of
+ * What the built-in publishes, frozen. Change-based review hosts extend the
+ * descriptor contract with optional fields; a host that declares none of
  * them must publish byte for byte what it did before, so an older client
- * reads GitHub, GitLab and Gitea exactly as it always has. GitHub declares
- * discussions, which add `urls.discussion` and `features.discussions` beside
- * the fields it always had; older clients leave both unread. Gitea's optional
- * SSH address is a second `instance-url` field with an id older clients do not
- * look for, so it is additive for them too. So are `features.reviewDrafts` and
- * `features.reviewDraftFileComments`.
+ * reads GitHub exactly as it always has. GitHub declares discussions, which
+ * add `urls.discussion` and `features.discussions` beside the fields it
+ * always had; older clients leave both unread. So are `features.reviewDrafts`
+ * and `features.reviewDraftFileComments`.
  */
-const BUILT_INS = ['github', 'gitlab', 'gitea'];
-// Gerrit came with change-based review; its own literal is held apart, so the
-// three above stay exactly what they were before it.
-const ALL = [...BUILT_INS, 'gerrit'];
-const INSTANCES = { github: 'github.com', gitlab: 'https://gitlab.com', gitea: 'https://gitea.example.com', gerrit: 'https://gerrit.example.com' };
+const BUILT_INS = ['github'];
+const INSTANCES = { github: 'github.com' };
 
 const appWith = () => {
   // The instance probe is the implementation's; the static half is the descriptor's.
-  const loaders = Object.fromEntries(ALL.map((id) => [id, async () => ({
+  const loaders = Object.fromEntries(BUILT_INS.map((id) => [id, async () => ({
     createProvider: () => ({
       classifyFailure: () => 'provider-error',
       auth: {
@@ -48,7 +43,7 @@ const appWith = () => {
 };
 
 describe('published built-in providers', () => {
-  it('answers /providers for GitHub, GitLab and Gitea exactly as frozen', async () => {
+  it('answers /providers for GitHub exactly as frozen', async () => {
     const response = await request(appWith()).get('/api/source-control/providers').expect(200);
     const builtIns = response.body.providers.filter((provider) => BUILT_INS.includes(provider.id));
     expect(builtIns).toEqual(frozen.providers);
@@ -57,14 +52,5 @@ describe('published built-in providers', () => {
   it.each(BUILT_INS)('answers /capabilities for %s exactly as frozen', async (id) => {
     const response = await request(appWith()).get(`/api/source-control/${id}/capabilities`).query({ instance: INSTANCES[id] }).expect(200);
     expect(response.body).toEqual(frozen.capabilities[id]);
-  });
-
-  it('answers /providers and /capabilities for Gerrit as frozen, after the three built-ins', async () => {
-    const app = appWith();
-    const { providers } = (await request(app).get('/api/source-control/providers').expect(200)).body;
-    expect(providers.map((provider) => provider.id).slice(0, ALL.length)).toEqual(ALL);
-    expect(providers.find((provider) => provider.id === 'gerrit')).toEqual(frozen.gerrit.provider);
-    const capabilities = await request(app).get('/api/source-control/gerrit/capabilities').query({ instance: INSTANCES.gerrit }).expect(200);
-    expect(capabilities.body).toEqual(frozen.gerrit.capabilities);
   });
 });

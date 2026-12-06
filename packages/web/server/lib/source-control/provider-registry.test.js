@@ -1,70 +1,68 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAccountEvents, createSourceControlProviders } from './provider-registry.js';
 import { createProviderDescriptors, sourceControlProviderDescriptors } from './provider-descriptors.js';
-import { gitlabDescriptor } from '../gitlab/descriptor.js';
 import { githubDescriptor } from '../github/descriptor.js';
 
 const fakeLoader = (impl) => vi.fn(async () => ({ createProvider: vi.fn((services) => ({ ...impl, services })) }));
 
 describe('source control provider registry', () => {
   it('lists the descriptors in priority order without loading any implementation', () => {
-    const loaders = { github: vi.fn(), gitlab: vi.fn() };
+    const loaders = { github: vi.fn() };
     const providers = createSourceControlProviders({ loaders });
-    expect(providers.list().map((descriptor) => descriptor.id)).toEqual(['github', 'gitlab', 'gitea', 'gerrit', 'forgejo']);
-    expect(providers.describe('gitlab')).toBe(gitlabDescriptor);
+    expect(providers.list().map((descriptor) => descriptor.id)).toEqual(['github']);
+    expect(providers.describe('github')).toBe(githubDescriptor);
     expect(providers.has('sourcehut')).toBe(false);
     expect(loaders.github).not.toHaveBeenCalled();
-    expect(loaders.gitlab).not.toHaveBeenCalled();
   });
 
   it('loads an implementation once, on first use, with its host services', async () => {
-    const gitlab = fakeLoader({ id: 'fake-gitlab' });
+    const github = fakeLoader({ id: 'fake-github' });
     const store = { readInstance: vi.fn() };
     const authStore = { section: vi.fn() };
     const providers = createSourceControlProviders({
-      authStore, loaders: { gitlab }, hostServices: { gitlab: { store } },
+      authStore, loaders: { github }, hostServices: { github: { store } },
     });
-    const [first, second] = await Promise.all([providers.implementation('gitlab'), providers.implementation('gitlab')]);
+    const [first, second] = await Promise.all([providers.implementation('github'), providers.implementation('github')]);
     expect(first).toBe(second);
-    expect(gitlab).toHaveBeenCalledOnce();
-    expect(first.services).toMatchObject({ descriptor: gitlabDescriptor, authStore, store, events: providers.events });
+    expect(github).toHaveBeenCalledOnce();
+    expect(first.services).toMatchObject({ descriptor: githubDescriptor, authStore, store, events: providers.events });
   });
 
   it('answers null for an unknown id or a provider without a loader', async () => {
     const providers = createSourceControlProviders({ loaders: {} });
     await expect(providers.implementation('sourcehut')).resolves.toBeNull();
-    await expect(providers.implementation('gitlab')).resolves.toBeNull();
+    await expect(providers.implementation('github')).resolves.toBeNull();
     await expect(providers.readTransportCredential({ provider: 'sourcehut', instance: 'x', credentialId: 'y' })).resolves.toBeNull();
   });
 
   it('tries a failed load again on the next request', async () => {
     let attempts = 0;
-    const gitlab = vi.fn(async () => {
+    const github = vi.fn(async () => {
       attempts += 1;
       if (attempts === 1) throw new Error('module failed');
       return { createProvider: () => ({ ok: true }) };
     });
-    const providers = createSourceControlProviders({ loaders: { gitlab } });
-    await expect(providers.implementation('gitlab')).rejects.toThrow('module failed');
-    await expect(providers.implementation('gitlab')).resolves.toEqual({ ok: true });
+    const providers = createSourceControlProviders({ loaders: { github } });
+    await expect(providers.implementation('github')).rejects.toThrow('module failed');
+    await expect(providers.implementation('github')).resolves.toEqual({ ok: true });
   });
 
   it('reads a transport credential through the provider that owns it', async () => {
     const readCredential = vi.fn(async () => ({ credentialId: 'one', secret: 'token' }));
     const providers = createSourceControlProviders({
-      loaders: { gitlab: fakeLoader({ transport: { readCredential } }) },
+      loaders: { github: fakeLoader({ transport: { readCredential } }) },
     });
     await expect(providers.readTransportCredential({
-      provider: 'gitlab', instance: 'https://gitlab.com', credentialId: 'one', credentialRevision: 2,
+      provider: 'github', instance: 'github.com', credentialId: 'one', credentialRevision: 2,
     })).resolves.toEqual({ credentialId: 'one', secret: 'token' });
-    expect(readCredential).toHaveBeenCalledWith({ instance: 'https://gitlab.com', credentialId: 'one', credentialRevision: 2 });
+    expect(readCredential).toHaveBeenCalledWith({ instance: 'github.com', credentialId: 'one', credentialRevision: 2 });
   });
 
   it('serves only the descriptors it was given, so a registry can hold one provider', () => {
     const providers = createSourceControlProviders({
-      descriptors: createProviderDescriptors([gitlabDescriptor]), loaders: {},
+      descriptors: createProviderDescriptors([githubDescriptor]), loaders: {},
     });
-    expect(providers.list()).toEqual([gitlabDescriptor]);
+    expect(providers.list()).toEqual([githubDescriptor]);
     expect(sourceControlProviderDescriptors.list()).toContain(githubDescriptor);
   });
 });
@@ -91,7 +89,7 @@ describe('account events', () => {
 
 describe('extension providers in the registry', () => {
   const descriptor = Object.freeze({
-    ...gitlabDescriptor, id: 'ext-forge', label: 'Forge',
+    ...githubDescriptor, id: 'ext-forge', label: 'Forge',
     extension: { guestId: 'forge', name: 'Forge', version: '1.0.0', token: { header: 'authorization', scheme: 'token' } },
   });
   const guest = { id: 'forge', name: 'Forge', packageRoot: '/pkg', service: { entry: 'service/main.js' }, capabilityGrants: ['service'] };

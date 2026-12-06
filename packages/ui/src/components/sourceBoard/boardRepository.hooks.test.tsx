@@ -233,7 +233,7 @@ test('a board without a pinned link can retry discovery while listing the root',
   const { useSourceBoardStore } = await import('@/stores/useSourceBoardStore');
   useProjectsStore.setState({ projects: [{ id: 'project', path: ROOT }], activeProjectId: 'project' });
   useSourceBoardStore.getState().clearRepositoryFocus();
-  useSourceBoardStore.getState().update({ projectId: 'project', tab: 'repository', repositoryByProject: { project: ROOT } });
+  useSourceBoardStore.getState().update({ projectId: 'project', repositoryByProject: { project: ROOT } });
   useGitStore.setState({ nestedReposByRoot: new Map([[ROOT, null]]) });
   const reads: string[] = [];
   const runtime: RuntimeAPIs = {

@@ -19,14 +19,12 @@ import {
     referencePickerItemKey,
     repositoryKindOfTab,
     repositoryKindTabs,
-    trackerOfSource,
-    trackerReferenceSource,
     type ReferencePickerItem,
     type ReferencePickerSelection,
 } from '@/components/references/referencePickerItems';
 import { itemDirectory } from '@/components/references/acrossRepositories';
 import { usePreviewReturnScroll } from '@/components/references/usePreviewReturnScroll';
-import { forgetRepositoryPullStatus, forgetRepositoryPullStatuses, useRepositoryAcrossReferenceList, useTrackerItemDetail, useRepositoryHostProvider, useRepositoryReadContext, useRepositoryReferenceList } from '@/components/references/referenceSources';
+import { forgetRepositoryPullStatus, forgetRepositoryPullStatuses, useRepositoryAcrossReferenceList, useRepositoryHostProvider, useRepositoryReadContext, useRepositoryReferenceList } from '@/components/references/referenceSources';
 import { openExternalUrl } from '@/lib/url';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
@@ -36,36 +34,28 @@ import type {
     RepositoryReference,
     RepositoryReferenceKind,
     SourceControlReadContext,
-    TrackerDescriptor,
-    TrackerMappingResult,
 } from '@/lib/api/types';
 import { useI18n } from '@/lib/i18n';
 import { useSourceControlProvider } from '@/lib/source-control/providers/registry';
 import { useRepositoryUrlMatcher } from '@/lib/source-control/repositoryUrlMatcher';
 import { MOBILE_HEADER_BUTTON_CLASS, MOBILE_HEADER_CLASS } from '@/components/ui/mobileHeader';
 import { cn } from '@/lib/utils';
-import { resolveTrackerMappedProjectPath } from '@/lib/trackers/projectMapping';
-import { trackerPresentation } from '@/lib/trackers/presentation';
-import { useTrackerDescriptor } from '@/lib/trackers/registry';
-import { useTrackerSources, useTrackerSourcesPending } from '@/lib/trackers/sources';
 import { useTrackedItems } from '@/lib/trackedItems/interest';
-import { isTrackedWorkItem, type TrackedItem } from '@/lib/trackedItems/model';
+import { type TrackedItem } from '@/lib/trackedItems/model';
 import { normalizeProjectPath, resolveProjectForSessionDirectory } from '@/lib/projectResolution';
-import { currentTrackerAccountId, isTrackerConnected, useTrackerAuthEntry } from '@/stores/useTrackerAuthStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useSourceBoardChoice, useSourceBoardStore, type SourceBoardTab } from '@/stores/useSourceBoardStore';
+import { useSourceBoardChoice, useSourceBoardStore } from '@/stores/useSourceBoardStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 import { SourceBoardActions, SourceBoardPullLinks, SourceBoardStateMenuItems, type SourceBoardProject } from './SourceBoardActions';
-import { SourceBoardTrackerStatus } from './SourceBoardTrackerStatus';
 import { SourceBoardReply } from './SourceBoardReply';
 import { SourceBoardAcrossNote } from './SourceBoardAcrossNote';
 import { SourceBoardChecksDialog } from './SourceBoardChecksDialog';
 import { SourceBoardAssignees, SourceBoardLabels, SourceBoardReviewerPicker } from './SourceBoardMetaEditors';
-import { SourceBoardContainerPicker, SourceBoardProjectPicker, SourceBoardRepositoryPicker } from './SourceBoardPickers';
-import { choiceForFocus, resolveBoardTab, shouldRememberAll, useBoardRepository, useLinkRepository } from './boardRepository';
+import { SourceBoardProjectPicker, SourceBoardRepositoryPicker } from './SourceBoardPickers';
+import { choiceForFocus, shouldRememberAll, useBoardRepository, useLinkRepository } from './boardRepository';
 import { isSameRepositoryItemLink } from './openTrackerItem';
 import { usePullAttachments } from './pullAttachments';
 import { useThreadActions } from './threadActions';
@@ -85,22 +75,6 @@ const openIntegrationsSettings = () => {
     ui.setSettingsDialogOpen(true);
 };
 
-function useTrackerMapping(provider: string | null, enabled: boolean): TrackerMappingResult | null {
-    const { trackers } = useRuntimeAPIs();
-    const mapsProjects = useTrackerDescriptor(provider).capabilities.projectMapping;
-    const accountId = currentTrackerAccountId(useTrackerAuthEntry(provider));
-    const scope = provider ? `${provider}:${accountId}` : '';
-    const [loaded, setLoaded] = React.useState<{ scope: string; mapping: TrackerMappingResult } | null>(null);
-    React.useEffect(() => {
-        if (!enabled || !provider || !mapsProjects || !trackers) return;
-        let cancelled = false;
-        void trackers.mappingGet(provider)
-            .then((mapping) => { if (!cancelled) setLoaded({ scope, mapping }); })
-            .catch(() => undefined);
-        return () => { cancelled = true; };
-    }, [enabled, mapsProjects, provider, scope, trackers]);
-    return loaded && loaded.scope === scope ? loaded.mapping : null;
-}
 
 export const SourceBoardView: React.FC = () => {
     const open = useUIStore((state) => state.isSourceBoardOpen);
@@ -153,17 +127,12 @@ const MobileBoardHeader: React.FC<{ onClose?: () => void; onBack?: () => void; c
 
 type SourceBoardLayout = 'desktop' | 'mobile';
 
-type SourceBoardKind = RepositoryReferenceKind | `tracker:${string}`;
-
 const SourceBoard: React.FC<{ layout: SourceBoardLayout; onLeave?: () => void; onClose?: () => void }> = ({ layout, onLeave, onClose }) => {
     const { t } = useI18n();
-    const trackerTabs = useTrackerSources();
-    const trackersPending = useTrackerSourcesPending();
     const projects = useProjectsStore((state) => state.projects);
     const activeProjectId = useProjectsStore((state) => state.activeProjectId);
     const choice = useSourceBoardChoice();
     const updateChoice = useSourceBoardStore((state) => state.update);
-    const [repositoryKind, setRepositoryKind] = React.useState<RepositoryReferenceKind | undefined>(undefined);
     const desktopBoardOpen = useUIStore((state) => state.isSourceBoardOpen);
     const onScreen = layout === 'mobile' || desktopBoardOpen;
     useBoardRevalidation(onScreen);
@@ -188,20 +157,6 @@ const SourceBoard: React.FC<{ layout: SourceBoardLayout; onLeave?: () => void; o
     const allRepositories = repository.all ? repository.repositories : null;
     const hostProvider = useRepositoryHostProvider(allRepositories ? null : directory);
     const hasRepository = allRepositories !== null || (hostProvider !== 'none' && hostProvider !== null);
-    const connectedTrackers = React.useMemo(() => trackerTabs.map((descriptor) => descriptor.id), [trackerTabs]);
-    const tab = resolveBoardTab({
-        chosen: choice.tab,
-        hasRepository,
-        repositoryStatus: repository.status,
-        trackers: { connected: connectedTrackers, pending: trackersPending },
-    });
-    const tracker = tab ? trackerOfSource(tab) : null;
-
-    const trackerConnected = isTrackerConnected(useTrackerAuthEntry(tracker));
-    const mapping = useTrackerMapping(tracker, trackerConnected);
-    const containers = mapping?.connected ? mapping.containers : [];
-    const storedContainerId = tracker ? choice.trackerContainerByProvider[tracker] ?? null : null;
-    const containerId = storedContainerId && containers.some((container) => container.id === storedContainerId) ? storedContainerId : null;
 
     const projectPicker = project ? (
         <SourceBoardProjectPicker
@@ -209,7 +164,7 @@ const SourceBoard: React.FC<{ layout: SourceBoardLayout; onLeave?: () => void; o
             selected={project}
             onSelect={(projectId) => {
                 useSourceBoardStore.getState().clearRepositoryFocus();
-                updateChoice({ projectId, tab: 'repository' });
+                updateChoice({ projectId });
             }}
             ariaLabel={t('sourceBoard.project.label')}
             size="toolbar"
@@ -225,36 +180,16 @@ const SourceBoard: React.FC<{ layout: SourceBoardLayout; onLeave?: () => void; o
             onSelect={(repositoryPath) => {
                 if (!project) return;
                 updateChoice(repositoryPath === null
-                    ? { allRepositoriesByProject: { [project.id]: true }, tab: 'repository' }
-                    : { repositoryByProject: { [project.id]: repositoryPath }, allRepositoriesByProject: { [project.id]: false }, tab: 'repository' });
+                    ? { allRepositoriesByProject: { [project.id]: true } }
+                    : { repositoryByProject: { [project.id]: repositoryPath }, allRepositoriesByProject: { [project.id]: false } });
             }}
             sheet={layout === 'mobile'}
         />
     ) : null;
     const projectScope = <>{projectPicker}{repositoryPicker}</>;
-    const scopePicker = tracker ? (
-        <>
-            {hasRepository ? null : projectScope}
-            <SourceBoardContainerPicker
-                provider={tracker}
-                containers={containers}
-                selectedContainerId={containerId}
-                onSelectContainer={(next) => updateChoice({ trackerContainerByProvider: { [tracker]: next } })}
-                onAccountSwitched={() => updateChoice({ trackerContainerByProvider: { [tracker]: null } })}
-            />
-        </>
-    ) : projectScope;
 
-    const selectKind = (kind: SourceBoardKind) => {
-        if (kind.startsWith('tracker:')) {
-            updateChoice({ tab: trackerReferenceSource(kind.slice('tracker:'.length)) });
-            return;
-        }
-        setRepositoryKind(repositoryKindOfTab(kind));
-        updateChoice({ tab: 'repository' });
-    };
 
-    if (!tab) {
+    if (!hasRepository) {
         return (
             <>
                 {layout === 'mobile' ? (
@@ -262,7 +197,7 @@ const SourceBoard: React.FC<{ layout: SourceBoardLayout; onLeave?: () => void; o
                 ) : (
                     <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border/60 px-2">{projectScope}</div>
                 )}
-                {repository.status === 'ready' && !trackersPending ? (
+                {repository.status === 'ready' ? (
                     <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center typography-meta text-muted-foreground">
                         <span>{t(projects.length === 0 ? 'sourceBoard.empty.noProjects' : 'sourceBoard.empty.noSource')}</span>
                         {projects.length > 0 ? (
@@ -272,9 +207,7 @@ const SourceBoard: React.FC<{ layout: SourceBoardLayout; onLeave?: () => void; o
                 ) : (
                     <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center typography-meta text-muted-foreground">
                         {repository.status !== 'failed' ? <Icon name="loader-4" className="size-5 animate-spin" /> : null}
-                        {repository.status !== 'ready' ? (
-                            <span>{t(repository.status === 'failed' ? 'gitView.empty.discoverFailed' : 'gitView.empty.discoveringRepositories')}</span>
-                        ) : null}
+                        <span>{t(repository.status === 'failed' ? 'gitView.empty.discoverFailed' : 'gitView.empty.discoveringRepositories')}</span>
                         {repository.status === 'failed' ? (
                             <Button size="sm" variant="outline" onClick={repository.retry}>
                                 <Icon name="refresh" className="size-3.5" />
@@ -289,27 +222,22 @@ const SourceBoard: React.FC<{ layout: SourceBoardLayout; onLeave?: () => void; o
 
     return (
         <>
-            {tab === 'repository' && repository.discoveryFailed && repository.status === 'ready' ? (
+            {repository.discoveryFailed && repository.status === 'ready' ? (
                 <div role="status" className="flex shrink-0 items-center gap-2 px-3 py-2 typography-meta text-muted-foreground">
                     <span>{t('gitView.empty.discoverFailed')}</span>
                     <Button size="sm" variant="outline" onClick={repository.retry}>{t('gitView.empty.retryDiscovery')}</Button>
                 </div>
             ) : null}
             <SourceBoardBody
-                key={`${tab}:${tab === 'repository' ? `${allRepositories ? 'all:' : ''}${directory}` : containerId ?? ''}`}
-                tab={tab}
+                key={`${allRepositories ? 'all:' : ''}${directory}`}
                 project={project}
                 directory={directory}
                 repositoryDiscoveryPending={repository.discoveryPending}
                 projectRoot={projectRoot}
                 allRepositories={allRepositories}
-                trackerContainerId={containerId}
-                mapping={mapping}
                 projects={projects}
-                scopePicker={scopePicker}
-                kinds={{ repository: hasRepository ? { provider: allRepositories || hostProvider === 'none' ? null : hostProvider } : null, trackers: trackerTabs }}
-                initialRepositoryKind={repositoryKind}
-                onSelectKind={selectKind}
+                scopePicker={projectScope}
+                kinds={{ repository: { provider: allRepositories || hostProvider === 'none' ? null : hostProvider } }}
                 layout={layout}
                 onScreen={onScreen}
                 onLeave={onLeave}
@@ -320,7 +248,6 @@ const SourceBoard: React.FC<{ layout: SourceBoardLayout; onLeave?: () => void; o
 };
 
 const SourceBoardBody: React.FC<{
-    tab: SourceBoardTab;
     project: ProjectEntry | null;
     directory: string | null;
     repositoryDiscoveryPending: boolean;
@@ -328,44 +255,38 @@ const SourceBoardBody: React.FC<{
     projectRoot: string | null;
     /** The repositories listed together, or null while one folder is read. */
     allRepositories: readonly string[] | null;
-    trackerContainerId: string | null;
-    mapping: TrackerMappingResult | null;
     projects: ProjectEntry[];
     scopePicker: React.ReactNode;
-    kinds: { repository: { provider: string | null } | null; trackers: readonly TrackerDescriptor[] };
-    initialRepositoryKind?: RepositoryReferenceKind;
-    onSelectKind: (kind: SourceBoardKind) => void;
+    kinds: { repository: { provider: string | null } };
     layout: SourceBoardLayout;
     onScreen: boolean;
     onLeave?: () => void;
     onClose?: () => void;
-}> = ({ tab, project, directory, repositoryDiscoveryPending, projectRoot, allRepositories, trackerContainerId, mapping, projects, scopePicker, kinds, initialRepositoryKind, onSelectKind, layout, onScreen, onLeave, onClose }) => {
+}> = ({ project, directory, repositoryDiscoveryPending, projectRoot, allRepositories, projects, scopePicker, kinds, layout, onScreen, onLeave, onClose }) => {
     const isMobile = layout === 'mobile';
     const { t } = useI18n();
-    const { sourceControl, trackers } = useRuntimeAPIs();
-    const tracker = trackerOfSource(tab);
-    // An item another surface asked to show: an issue or PR by its link, a
-    // tracker item by its identifier. It is read on its own, not typed into the
-    // search: the list stays as it was, and the preview opens on the item.
+    const { sourceControl } = useRuntimeAPIs();
+    // An item another surface asked to show: an issue or PR by its link. It is
+    // read on its own, not typed into the search: the list stays as it was,
+    // and the preview opens on the item.
     const [pinnedLink, setPinnedLink] = React.useState<{ kind: RepositoryReferenceKind; url: string; focus?: typeof repositoryFocus } | null>(null);
-    const [pinnedTrackerId, setPinnedTrackerId] = React.useState<string | null>(null);
     const [pinRequest, setPinRequest] = React.useState(0);
     // The item is read through the repository its link names, which under an
     // established root may be a submodule the list does not read: opened from
     // there, its labels, comments and Changes links belong to that repository.
     const pinnedLinkFolder = useLinkRepository(projectRoot ?? '', pinnedLink?.url ?? '', {
-        enabled: Boolean(projectRoot && pinnedLink && tab === 'repository'),
+        enabled: Boolean(projectRoot && pinnedLink),
     });
     const pinnedDirectory = pinnedLink && pinnedLinkFolder.status === 'ready' ? pinnedLinkFolder.directory : directory;
     const pinnedSingle = useRepositoryReferenceList({
-        enabled: tab === 'repository' && pinnedLink !== null && allRepositories === null && pinnedLinkFolder.status === 'ready',
+        enabled: pinnedLink !== null && allRepositories === null && pinnedLinkFolder.status === 'ready',
         directory: pinnedDirectory,
         kind: pinnedLink?.kind ?? 'issue',
         filter: DEFAULT_REPOSITORY_FILTER,
         query: pinnedLink?.url ?? '',
     });
     const pinnedAcross = useRepositoryAcrossReferenceList({
-        enabled: tab === 'repository' && pinnedLink !== null && allRepositories !== null,
+        enabled: pinnedLink !== null && allRepositories !== null,
         directories: allRepositories ?? NO_REPOSITORIES,
         kind: pinnedLink?.kind ?? 'issue',
         filter: DEFAULT_REPOSITORY_FILTER,
@@ -380,9 +301,9 @@ const SourceBoardBody: React.FC<{
     const pinnedFolderContext = pinnedFolderValue && pinnedFolderValue !== 'missing' ? pinnedFolderValue : null;
     const pinnedHost = pinnedLink ? urls.match(pinnedLink.url) : null;
     const namesPinnedLink = (item: RepositoryReference) => pinnedLink !== null && isSameRepositoryItemLink(item.url, pinnedLink.url, urls);
-    const pinnedAcrossItem = tab === 'repository' && allRepositories ? pinnedAcross.items.find(namesPinnedLink) ?? null : null;
-    const pinnedAskedItem = allRepositories ? pinnedAcrossItem : (tab === 'repository' ? pinnedSingle.items.find(namesPinnedLink) ?? null : null);
-    const asksOutside = tab === 'repository' && pinnedLink !== null && (allRepositories !== null || pinnedLinkFolder.status === 'ready')
+    const pinnedAcrossItem = allRepositories ? pinnedAcross.items.find(namesPinnedLink) ?? null : null;
+    const pinnedAskedItem = allRepositories ? pinnedAcrossItem : pinnedSingle.items.find(namesPinnedLink) ?? null;
+    const asksOutside = pinnedLink !== null && (allRepositories !== null || pinnedLinkFolder.status === 'ready')
         && !pinnedAskedItem
         && (pinnedLookup.status === 'ready' || pinnedLookup.status === 'unavailable' || (pinnedLookup.status === 'error' && !pinnedLinkFolder.owned))
         && pinnedFolderContext !== null && pinnedHost?.provider === pinnedFolderContext.provider && pinnedHost.instance === pinnedFolderContext.instance;
@@ -395,48 +316,28 @@ const SourceBoardBody: React.FC<{
         linked: true,
     });
     const pinnedOutsideItem = asksOutside ? pinnedOutside.items.find(namesPinnedLink) ?? null : null;
-    const { detail: pinnedTracker, followed: pinnedTrackerFollowed } = useTrackerItemDetail(
-        tracker && pinnedTrackerId ? { provider: tracker, id: pinnedTrackerId, identifier: pinnedTrackerId } : null,
-        true,
-    );
-    const pinnedReference = tab === 'repository' ? pinnedAskedItem ?? pinnedOutsideItem : null;
+    const pinnedReference = pinnedAskedItem ?? pinnedOutsideItem;
     const pinnedFolder = pinnedOutsideItem ? outsideDirectory : allRepositories ? pinnedAcrossItem?.directory : pinnedDirectory;
-    const pinnedTrackerItem = tracker && pinnedTracker.status === 'ready' ? pinnedTracker.value : null;
-    const pinnedItem = React.useMemo<ReferencePickerItem | null>(() => {
-        if (pinnedReference) return { source: 'repository', reference: pinnedReference, directory: pinnedFolder ?? undefined };
-        if (pinnedTrackerItem) return { source: 'tracker', provider: pinnedTrackerItem.provider, item: pinnedTrackerItem };
-        return null;
-    }, [pinnedFolder, pinnedTrackerItem, pinnedReference]);
+    const pinnedItem = React.useMemo<ReferencePickerItem | null>(() => (
+        pinnedReference ? { source: 'repository', reference: pinnedReference, directory: pinnedFolder ?? undefined } : null
+    ), [pinnedFolder, pinnedReference]);
     const browser = useReferenceBrowser({
-        source: tab,
-        directory: tracker ? null : directory,
-        directories: tracker ? null : allRepositories,
+        source: 'repository',
+        directory,
+        directories: allRepositories,
         isMobile,
-        trackerContainerId,
-        initialGitHubKind: initialRepositoryKind,
         pinnedItem,
         onScreen, crossReferences: true,
     });
     // The item a link asked to show is followed like a listed one; a lookup
     // that fell back to a search lists others, which are not.
-    const pinnedFollowed = React.useMemo(() => (pinnedItem?.source === 'tracker'
-        ? pinnedTrackerFollowed
-        : pinnedLookup.followed.filter((item) => !isTrackedWorkItem(item) && item.number === pinnedReference?.number)
-    ), [pinnedItem, pinnedTrackerFollowed, pinnedLookup.followed, pinnedReference]);
+    const pinnedFollowed = React.useMemo(() => (
+        pinnedLookup.followed.filter((item) => item.number === pinnedReference?.number)
+    ), [pinnedLookup.followed, pinnedReference]);
     useTrackedItems(onScreen && pinnedItem ? pinnedFollowed : NO_FOLLOWED);
     const { previewItem, setQuery, selectRepositoryKind, showItem } = browser;
     const shownPinRequestRef = React.useRef(0);
-    const trackerFocus = useSourceBoardStore((state) => (
-        tracker && state.trackerFocus?.provider === tracker ? state.trackerFocus.identifier : null
-    ));
-    React.useEffect(() => {
-        if (!trackerFocus) return;
-        setPinRequest((request) => request + 1);
-        setQuery('');
-        setPinnedTrackerId(trackerFocus);
-        useSourceBoardStore.getState().clearTrackerFocus();
-    }, [trackerFocus, setQuery]);
-    const repositoryFocus = useSourceBoardStore((state) => (tab === 'repository' ? state.repositoryFocus : null));
+    const repositoryFocus = useSourceBoardStore((state) => state.repositoryFocus);
     // Taken once per request: a remount after discovery re-pins the same item,
     // while the store keeps it until it has actually been shown.
     const takenRepositoryFocusRef = React.useRef<typeof repositoryFocus>(null);
@@ -466,12 +367,6 @@ const SourceBoardBody: React.FC<{
         if (pinnedLink.focus && focus === pinnedLink.focus) useSourceBoardStore.getState().clearRepositoryFocus();
         setPinnedLink(null);
     }, [allRepositories, pinnedLink, pinnedLinkFolder.status, pinnedLinkStatus, pinnedReference]);
-    const pinnedTrackerStatus = pinnedTracker.status;
-    React.useEffect(() => {
-        if (!pinnedTrackerId || pinnedTrackerStatus !== 'error') return;
-        setQuery(pinnedTrackerId);
-        setPinnedTrackerId(null);
-    }, [pinnedTrackerId, pinnedTrackerStatus, setQuery]);
     const currentDirectory = useEffectiveDirectory();
     const worktreesByProject = useSessionWorktreeStore((state) => state.availableWorktreesByProject);
     const [worktreeRequest, setWorktreeRequest] = React.useState<
@@ -484,24 +379,12 @@ const SourceBoardBody: React.FC<{
         setPinnedLink({ kind: 'pull', url: layer.url });
     }, []);
 
-    const [trackerProjectChoice, setTrackerProjectChoice] = React.useState<{ itemKey: string; projectId: string } | null>(null);
-    const trackerItemKey = previewItem?.source === 'tracker' ? referencePickerItemKey(previewItem) : null;
-    const trackerProjectOverride = trackerProjectChoice && trackerProjectChoice.itemKey === trackerItemKey ? trackerProjectChoice.projectId : null;
-    const mappedPath = previewItem?.source === 'tracker' ? resolveTrackerMappedProjectPath(mapping, previewItem.item.container) : null;
-    const mappedProject = mappedPath ? projects.find((entry) => normalizeProjectPath(entry.path) === normalizeProjectPath(mappedPath)) ?? null : null;
-    const actionProjectEntry = tracker
-        ? projects.find((entry) => entry.id === trackerProjectOverride) ?? mappedProject ?? project
-        : project;
-    const actionPath = actionProjectEntry ? normalizeProjectPath(actionProjectEntry.path) : null;
-    const actionProject: SourceBoardProject | null = actionProjectEntry && actionPath ? { id: actionProjectEntry.id, path: actionPath } : null;
-    // A tracker item is read nowhere; an issue or PR is acted on in the repository it was listed from.
+    const actionPath = project ? normalizeProjectPath(project.path) : null;
+    const actionProject: SourceBoardProject | null = project && actionPath ? { id: project.id, path: actionPath } : null;
     // An item of a repository under a root that is not one: the project itself is no repository to branch from.
-    const readsNestedRepository = tab === 'repository'
-        && (allRepositories !== null || (actionPath !== null && directory !== null && directory !== actionPath));
+    const readsNestedRepository = allRepositories !== null || (actionPath !== null && directory !== null && directory !== actionPath);
     // An item is read and acted on through the folder it came from: its repository's, across several.
-    const readFolder = tracker
-        ? actionProject?.path ?? null
-        : itemDirectory(previewItem, directory);
+    const readFolder = itemDirectory(previewItem, directory);
     const actionContext = useRepositoryReadContext(readFolder);
     const boundContext: SourceControlReadContext | null = actionContext && actionContext !== 'missing' ? actionContext : null;
     const previewLinked = previewItem?.source === 'repository' && previewItem.reference.linked === true;
@@ -509,31 +392,16 @@ const SourceBoardBody: React.FC<{
     const context: SourceControlReadContext | null = previewLinked ? null : boundContext;
 
     const projectOwnsDirectory = React.useCallback((candidate: string | undefined) => {
-        if (!candidate || !actionProjectEntry) return false;
-        return resolveProjectForSessionDirectory(projects, worktreesByProject, candidate)?.id === actionProjectEntry.id;
-    }, [actionProjectEntry, projects, worktreesByProject]);
+        if (!candidate || !project) return false;
+        return resolveProjectForSessionDirectory(projects, worktreesByProject, candidate)?.id === project.id;
+    }, [project, projects, worktreesByProject]);
 
-    const title = tracker
-        ? t('sourceBoard.list.tracker', { provider: browser.trackerDescriptor.name })
-        : t(`sourceBoard.list.repository.${browser.term}`, { provider: browser.descriptor.label });
+    const title = t(`sourceBoard.list.repository.${browser.term}`, { provider: browser.descriptor.label });
     const previewDescriptor = useSourceControlProvider(previewItem?.source === 'repository' ? previewItem.reference.provider : null);
-    const kindDescriptor = useSourceControlProvider(kinds.repository?.provider);
-    const repositoryTerm = kinds.repository?.provider ? kindDescriptor.terminology.changeRequest : browser.term;
-    const repositoryDiscussions = kinds.repository?.provider ? kindDescriptor.features.discussions : browser.discussions;
+    const kindDescriptor = useSourceControlProvider(kinds.repository.provider);
+    const repositoryTerm = kinds.repository.provider ? kindDescriptor.terminology.changeRequest : browser.term;
+    const repositoryDiscussions = kinds.repository.provider ? kindDescriptor.features.discussions : browser.discussions;
 
-    const startIn = tracker && actionProjectEntry ? (
-        <span className="flex min-w-0 items-center gap-1 typography-meta text-muted-foreground">
-            {t('sourceBoard.tracker.startIn')}
-            <SourceBoardProjectPicker
-                projects={projects}
-                selected={actionProjectEntry}
-                onSelect={(projectId) => { if (trackerItemKey) setTrackerProjectChoice({ itemKey: trackerItemKey, projectId }); }}
-                ariaLabel={t('sourceBoard.tracker.startIn')}
-                size="inline"
-                sheet={isMobile}
-            />
-        </span>
-    ) : null;
 
     const { refreshRepositoryDetail, list: { retry: retryList } } = browser;
     const refreshRepositoryItem = React.useCallback(
@@ -554,7 +422,6 @@ const SourceBoardBody: React.FC<{
             onStartWorktree={(target, selection) => setWorktreeRequest({ project: target, selection })}
             onChanged={refreshRepositoryItem}
             branchWriteAccess={readyValue(browser.repositoryDetail)?.branchWriteAccess}
-            startIn={startIn}
             onLeave={onLeave}
             worktreeAvailable={!readsNestedRepository && !previewLinked}
             stack={previewItem?.source === 'repository' && browser.repositoryDetail.status === 'ready' ? browser.repositoryDetail.value.pull?.stack ?? null : null}
@@ -612,19 +479,15 @@ const SourceBoardBody: React.FC<{
         await refreshRepositoryItem();
     };
 
-    const listContextValue = useRepositoryReadContext(tracker ? null : allRepositories?.[0] ?? directory);
+    const listContextValue = useRepositoryReadContext(allRepositories?.[0] ?? directory);
     const listContext = listContextValue && listContextValue !== 'missing' ? listContextValue : null;
     const [listRefreshing, setListRefreshing] = React.useState(false);
     const refreshList = async () => {
         if (listRefreshing) return;
         setListRefreshing(true);
         try {
-            if (tracker) {
-                await trackers?.refreshListReads(tracker).catch(() => undefined);
-            } else {
-                if (listContext) await sourceControl.refreshProviderReads(listContext, { lists: true }).catch(() => undefined);
-                forgetRepositoryPullStatuses();
-            }
+            if (listContext) await sourceControl.refreshProviderReads(listContext, { lists: true }).catch(() => undefined);
+            forgetRepositoryPullStatuses();
             await retryList();
         } finally {
             setListRefreshing(false);
@@ -658,7 +521,6 @@ const SourceBoardBody: React.FC<{
             item={previewItem}
             directory={itemDirectory(previewItem, browser.directory)}
             pullStatus={previewItem?.source === 'repository' ? browser.pullStatusOf(previewItem.reference, previewItem.directory) : IDLE_PULL_STATUS}
-            trackerDetail={browser.trackerDetail}
             repositoryDetail={browser.repositoryDetail}
             purpose="attach"
             pinned={!isMobile}
@@ -666,12 +528,10 @@ const SourceBoardBody: React.FC<{
             onIncludeDiffChange={() => undefined}
             now={browser.now}
             footer={actions}
-            trackerStateControl={browser.shownTrackerItem ? <SourceBoardTrackerStatus item={browser.shownTrackerItem} onChanged={() => { void browser.list.retry(); void browser.refreshTrackerDetail(); }} /> : undefined}
-            onOpenTrackerItem={(item) => browser.openItem({ source: 'tracker', provider: item.provider, item })}
             onOpenStackLayer={openStackLayer}
             revisionChoice={latestPull?.revisions ? { revisions: latestPull.revisions, selected: browser.previewRevision, onSelect: browser.selectPreviewRevision } : undefined}
             onOpenChecks={previewPull && readContext ? () => setChecksOpenFor(previewKey) : undefined}
-            onRefresh={previewItem?.source === 'tracker' ? browser.refreshTrackerDetail : previewItem?.source === 'repository' && readContext ? refreshFromHost : undefined}
+            onRefresh={previewItem?.source === 'repository' && readContext ? refreshFromHost : undefined}
             onSaveText={saveText}
             threadActions={threadActions}
             commentActions={commentActions}
@@ -716,7 +576,7 @@ const SourceBoardBody: React.FC<{
                 <SourceBoardPullLinks
                     pull={previewItem.reference}
                     project={actionProject}
-                    repository={tab === 'repository' ? readFolder : null}
+                    repository={readFolder}
                     context={context}
                     projectOwnsDirectory={projectOwnsDirectory}
                     currentDirectory={currentDirectory}
@@ -768,10 +628,10 @@ const SourceBoardBody: React.FC<{
             }}
         />
     );
-    const itemLabel = previewItem
-        ? previewItem.source === 'tracker' ? previewItem.item.identifier : referenceNumberLabel(previewItem.reference, previewDescriptor)
+    const itemLabel = previewItem?.source === 'repository'
+        ? referenceNumberLabel(previewItem.reference, previewDescriptor)
         : t('sourceBoard.list.choose');
-    const itemIcon = tracker ? trackerPresentation(tracker).icon : REPOSITORY_KIND_ICONS[browser.repositoryKind];
+    const itemIcon = REPOSITORY_KIND_ICONS[browser.repositoryKind];
     const itemTrigger = (
         <button
             type="button"
@@ -801,29 +661,14 @@ const SourceBoardBody: React.FC<{
         />
     );
 
-    const kindItems = [
-        ...(kinds.repository
-            ? repositoryKindTabs(t, repositoryTerm, repositoryDiscussions).map((tab) => ({ ...tab, icon: <Icon name={tab.icon} className="size-3.5" /> }))
-            : []),
-        ...kinds.trackers.map((descriptor) => ({
-            id: trackerReferenceSource(descriptor.id),
-            label: descriptor.name,
-            icon: <Icon name={trackerPresentation(descriptor.id).icon} className="size-3.5" />,
-        })),
-    ];
+    const kindItems = repositoryKindTabs(t, repositoryTerm, repositoryDiscussions).map((tab) => ({ ...tab, icon: <Icon name={tab.icon} className="size-3.5" /> }));
     const kindSwitch = (
         <div className={isMobile ? 'w-full' : 'shrink-0'}>
             <SortableTabsStrip
                 items={kindItems}
-                activeId={tracker ? tab : browser.repositoryKind}
+                activeId={browser.repositoryKind}
                 onSelect={(id) => {
-                    if (id.startsWith('tracker:')) {
-                        onSelectKind(trackerReferenceSource(id.slice('tracker:'.length)));
-                        return;
-                    }
-                    const kind = repositoryKindOfTab(id);
-                    if (tracker) onSelectKind(kind);
-                    else browser.selectRepositoryKind(kind);
+                    browser.selectRepositoryKind(repositoryKindOfTab(id));
                 }}
                 variant="active-pill"
                 layoutMode={isMobile ? 'fit' : 'scrollable'}

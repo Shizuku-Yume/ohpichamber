@@ -75,7 +75,7 @@ export interface PublicAuthInstance<Credential = AuthCredential> {
 type RawAuthSection = { raw: { [key: string]: AuthJson }; instances?: never };
 interface AuthState {
   version: number;
-  providers: { [provider: string]: AuthSection | RawAuthSection; gitlab: AuthSection; github: AuthSection<GitHubStoredAccount> };
+  providers: { [provider: string]: AuthSection | RawAuthSection; github: AuthSection<GitHubStoredAccount> };
 }
 interface InstanceParser<Credential> {
   parseInstanceKey: (raw: string) => string;
@@ -113,8 +113,8 @@ export interface AuthStoreOptions {
 const AUTH_VERSION = 3;
 const EXTRA_SECTIONS_VERSION = 4;
 const INSTANCE_SSH_URL_VERSION = 5;
-const BUILT_IN_SECTIONS = ['gitlab', 'github'];
-const emptyState = (): AuthState => ({ version: AUTH_VERSION, providers: { gitlab: { instances: {} }, github: { instances: {} } } });
+const BUILT_IN_SECTIONS = ['github'];
+const emptyState = (): AuthState => ({ version: AUTH_VERSION, providers: { github: { instances: {} } } });
 const emptyInstance = <Credential = never>(): AuthInstance<Credential> => ({ activeCredentialId: null, credentials: [], cliDisabled: false, cliActive: false });
 const invalidState = (cause?: ErrorOptions['cause']) => Object.assign(new Error('Source control auth storage is invalid', { cause }), {
   code: 'INVALID_SOURCE_CONTROL_AUTH',
@@ -252,7 +252,6 @@ const originInstanceParser = (provider: string) => ({
   },
   parseCredentialFor: (credential: AuthJson, origin: string) => parseCredential(credential, origin, provider),
 });
-const gitlabInstanceParser = originInstanceParser('gitlab');
 const githubInstanceParser = {
   parseInstanceKey: (raw: string) => {
     if (!validText(raw)) throw invalidState();
@@ -260,11 +259,6 @@ const githubInstanceParser = {
   },
   parseCredentialFor: parseGitHubCredential,
 };
-
-function parseGitLabSection(value: AuthJson | undefined) {
-  if (!jsonObject(value) || !exactKeys(value, ['gitlab']) || !jsonObject(value.gitlab) || !exactKeys(value.gitlab, ['instances'])) throw invalidState();
-  return { gitlab: { instances: parseProviderInstances(value.gitlab.instances, gitlabInstanceParser) } };
-}
 
 function parseSection<Credential extends AuthCredential>(value: AuthJson | undefined, parser: InstanceParser<Credential>, allowSshUrl = false): AuthSection<Credential> {
   if (!jsonObject(value) || !exactKeys(value, ['instances'])) throw invalidState();
@@ -278,11 +272,10 @@ function parseVersionThreeToFive(value: AuthJson): AuthState {
   const extraIds = Object.keys(value.providers).filter((id) => !BUILT_IN_SECTIONS.includes(id));
   const sections = value.providers;
   if (!BUILT_IN_SECTIONS.every((id) => Object.hasOwn(sections, id))
-    || (value.version === AUTH_VERSION && extraIds.length)
+    || (value.version === AUTH_VERSION && extraIds.some((id) => id !== 'gitlab'))
     || extraIds.some((id) => !isProviderId(id) || !isPlainObject(sections[id]))) throw invalidState();
   const allowSshUrl = value.version === INSTANCE_SSH_URL_VERSION;
   const providers: AuthState['providers'] = {
-    gitlab: parseSection(value.providers.gitlab, gitlabInstanceParser, allowSshUrl),
     github: parseSection(value.providers.github, githubInstanceParser, allowSshUrl),
   };
   for (const id of extraIds) {
@@ -326,7 +319,6 @@ const isEmptyRawSection = (raw: RawAuthSection['raw']) => exactKeys(raw, ['insta
   && isPlainObject(raw.instances) && Object.keys(raw.instances).length === 0;
 
 function serializeState(state: AuthState) {
-  const instances = serializeOriginSection(state.providers.gitlab);
   const githubInstances: { [host: string]: AuthInstance<SerializedGitHubCredential> } = {};
   for (const [host, instance] of Object.entries(state.providers.github.instances)) {
     githubInstances[host] = {
@@ -362,12 +354,11 @@ function serializeState(state: AuthState) {
     }
     if (Object.keys(section.instances).length) extras[id] = { instances: serializeOriginSection(section) };
   }
-  const providers = { gitlab: { instances }, github: { instances: githubInstances }, ...extras };
+  const providers = { github: { instances: githubInstances }, ...extras };
   const hasSshUrl = Object.values(providers).some((section) => isPlainObject(section.instances)
     && Object.values(section.instances).some((instance) => isPlainObject(instance) && 'sshUrl' in instance && instance.sshUrl !== undefined));
   if (hasSshUrl) return { version: INSTANCE_SSH_URL_VERSION, providers };
   if (Object.keys(extras).length) return { version: EXTRA_SECTIONS_VERSION, providers };
-  if (Object.keys(githubInstances).length === 0) return { version: 2, providers: { gitlab: { instances } } };
   return { version: AUTH_VERSION, providers };
 }
 
@@ -396,7 +387,7 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
       await fsImpl.chmod(temporary, 0o600);
       await fsImpl.rename(temporary, filePath);
     } catch (error) {
-      await fsImpl.rm(temporary, { force: true }).catch(() => {});
+      await fsImpl.rm(temporary, { force: true }).catch(() => { });
       throw error;
     }
   };
@@ -411,7 +402,8 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
     try { value = JSON.parse(encoded); }
     catch (error) { throw invalidState(error); }
     if (value.version === 2) {
-      return { version: AUTH_VERSION, providers: { ...parseGitLabSection(value.providers), github: { instances: {} } } };
+      if (!jsonObject(value?.providers) || !exactKeys(value.providers, ['gitlab'])) throw invalidState();
+      return { version: AUTH_VERSION, providers: { github: { instances: {} } } };
     }
     return parseVersionThreeToFive(value);
   };
@@ -527,11 +519,11 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
     readAccount: async (origin: string, credentialId: string, revision?: number | null) => {
       await renewExpiring(provider, origin, credentialId);
       return read((state) => {
-      const credential = sectionInstances(state, provider)[origin]?.credentials
-        .find((candidate) => candidate.credentialId === credentialId);
-      if (!credential || credential.status !== 'valid'
-        || (revision !== undefined && credential.revision !== revision)) return null;
-      return credential;
+        const credential = sectionInstances(state, provider)[origin]?.credentials
+          .find((candidate) => candidate.credentialId === credentialId);
+        if (!credential || credential.status !== 'valid'
+          || (revision !== undefined && credential.revision !== revision)) return null;
+        return credential;
       });
     },
     setAccount: (origin: string, { token, user, source, scope = '', refreshToken, expiresIn }: OriginAccountInput) => mutate((state) => {
@@ -640,7 +632,6 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
   };
 
   return Object.freeze({
-    ...section('gitlab'),
     section,
     dropSection,
     github: Object.freeze({

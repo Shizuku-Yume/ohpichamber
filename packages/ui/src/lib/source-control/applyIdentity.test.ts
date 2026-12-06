@@ -69,31 +69,31 @@ const harness = (initial = read()) => {
 afterEach(() => { repositoryBindingOwner.reset(); });
 
 describe('identityApplicability', () => {
-  const https = { host: 'gitlab.com', https: true, ssh: false };
-  const ssh = { host: 'gitlab.com', https: false, ssh: true };
-  const gitlabCom = { provider: 'gitlab', instance: 'https://gitlab.com', accountId: 'a' } as const;
-  const privateGitlab = { provider: 'gitlab', instance: 'https://private.gitlab.example', accountId: 'b' } as const;
+  const https = { host: 'merge.example.com', https: true, ssh: false };
+  const ssh = { host: 'merge.example.com', https: false, ssh: true };
+  const mergehostCom = { provider: 'mergehost', instance: 'https://merge.example.com', accountId: 'a' } as const;
+  const privateMergehost = { provider: 'mergehost', instance: 'https://private.mergehost.example', accountId: 'b' } as const;
 
   test('an identity is specific to its instance', () => {
-    expect(identityApplicability(identity({ account: gitlabCom, transport: 'account' }), https)).toEqual({ applicable: true });
-    expect(identityApplicability(identity({ account: privateGitlab, transport: 'account' }), https))
-      .toEqual({ applicable: false, reason: 'host', host: 'private.gitlab.example' });
+    expect(identityApplicability(identity({ account: mergehostCom, transport: 'account' }), https)).toEqual({ applicable: true });
+    expect(identityApplicability(identity({ account: privateMergehost, transport: 'account' }), https))
+      .toEqual({ applicable: false, reason: 'host', host: 'private.mergehost.example' });
     // The instance rule holds whatever the transport: an SSH identity that
     // answers to another instance's account is still the wrong identity here.
-    expect(identityApplicability(identity({ account: privateGitlab, transport: 'ssh', sshCredentialId: 'k' }), ssh))
-      .toEqual({ applicable: false, reason: 'host', host: 'private.gitlab.example' });
+    expect(identityApplicability(identity({ account: privateMergehost, transport: 'ssh', sshCredentialId: 'k' }), ssh))
+      .toEqual({ applicable: false, reason: 'host', host: 'private.mergehost.example' });
   });
 
   test('an instance with a separate SSH address serves remotes there', () => {
-    const gitea = { provider: 'gitea', instance: 'https://gitea.example.com', accountId: 'a' } as const;
-    const separateSsh = { host: 'giteassh.example.com', https: false, ssh: true, sshPort: 22 };
-    const hosts = { 'https://gitea.example.com': 'ssh://giteassh.example.com' };
-    expect(identityApplicability(identity({ account: gitea, transport: 'ssh', sshCredentialId: 'k' }), separateSsh, hosts))
+    const selfhost = { provider: 'selfhost', instance: 'https://selfhost.example.com', accountId: 'a' } as const;
+    const separateSsh = { host: 'selfssh.example.net', https: false, ssh: true, sshPort: 22 };
+    const hosts = { 'https://selfhost.example.com': 'ssh://selfssh.example.net' };
+    expect(identityApplicability(identity({ account: selfhost, transport: 'ssh', sshCredentialId: 'k' }), separateSsh, hosts))
       .toEqual({ applicable: true });
-    expect(identityApplicability(identity({ account: gitea, transport: 'account' }), separateSsh, hosts))
+    expect(identityApplicability(identity({ account: selfhost, transport: 'account' }), separateSsh, hosts))
       .toEqual({ applicable: false, reason: 'scheme', scheme: 'https' });
-    expect(identityApplicability(identity({ account: gitea, transport: 'ssh', sshCredentialId: 'k' }), { ...separateSsh, host: 'elsewhere.example' }, hosts))
-      .toEqual({ applicable: false, reason: 'host', host: 'gitea.example.com' });
+    expect(identityApplicability(identity({ account: selfhost, transport: 'ssh', sshCredentialId: 'k' }), { ...separateSsh, host: 'elsewhere.example' }, hosts))
+      .toEqual({ applicable: false, reason: 'host', host: 'selfhost.example.com' });
   });
 
   test('a remote on an SSH alias belongs to the instance the server resolved it to', () => {
@@ -108,19 +108,19 @@ describe('identityApplicability', () => {
   });
 
   test('the SSH port is part of the instance match', () => {
-    const gitea = { provider: 'gitea', instance: 'https://gitea.example.com', accountId: 'a' } as const;
-    const hosts = { 'https://gitea.example.com': 'ssh://giteassh.example.com:2222' };
-    const remoteOnPort = (sshPort: number) => ({ host: 'giteassh.example.com', https: false, ssh: true, sshPort });
-    expect(identityApplicability(identity({ account: gitea, transport: 'ssh', sshCredentialId: 'k' }), remoteOnPort(2222), hosts))
+    const selfhost = { provider: 'selfhost', instance: 'https://selfhost.example.com', accountId: 'a' } as const;
+    const hosts = { 'https://selfhost.example.com': 'ssh://selfssh.example.net:2222' };
+    const remoteOnPort = (sshPort: number) => ({ host: 'selfssh.example.net', https: false, ssh: true, sshPort });
+    expect(identityApplicability(identity({ account: selfhost, transport: 'ssh', sshCredentialId: 'k' }), remoteOnPort(2222), hosts))
       .toEqual({ applicable: true });
-    expect(identityApplicability(identity({ account: gitea, transport: 'ssh', sshCredentialId: 'k' }), remoteOnPort(2200), hosts))
-      .toEqual({ applicable: false, reason: 'host', host: 'gitea.example.com' });
-    expect(identityApplicability(identity({ account: gitea, transport: 'account' }), { host: 'giteassh.example.com', https: true, ssh: false }, hosts))
-      .toEqual({ applicable: false, reason: 'host', host: 'gitea.example.com' });
+    expect(identityApplicability(identity({ account: selfhost, transport: 'ssh', sshCredentialId: 'k' }), remoteOnPort(2200), hosts))
+      .toEqual({ applicable: false, reason: 'host', host: 'selfhost.example.com' });
+    expect(identityApplicability(identity({ account: selfhost, transport: 'account' }), { host: 'selfssh.example.net', https: true, ssh: false }, hosts))
+      .toEqual({ applicable: false, reason: 'host', host: 'selfhost.example.com' });
   });
 
   test('a transport has to reach the address', () => {
-    expect(identityApplicability(identity({ account: gitlabCom, transport: 'account' }), ssh))
+    expect(identityApplicability(identity({ account: mergehostCom, transport: 'account' }), ssh))
       .toEqual({ applicable: false, reason: 'scheme', scheme: 'https' });
     expect(identityApplicability(identity({ transport: 'anonymous' }), ssh))
       .toEqual({ applicable: false, reason: 'scheme', scheme: 'https' });
@@ -137,8 +137,8 @@ describe('identityApplicability', () => {
 
   test('says why, in the words the picker shows', () => {
     const t = (key: string, params?: Record<string, string>) => `${key}:${JSON.stringify(params ?? {})}`;
-    expect(describeIdentityApplicability({ applicable: false, reason: 'host', host: 'private.gitlab.example' }, t))
-      .toBe('gitView.identity.unavailableHost:{"host":"private.gitlab.example"}');
+    expect(describeIdentityApplicability({ applicable: false, reason: 'host', host: 'private.mergehost.example' }, t))
+      .toBe('gitView.identity.unavailableHost:{"host":"private.mergehost.example"}');
     expect(describeIdentityApplicability({ applicable: false, reason: 'scheme', scheme: 'ssh' }, t))
       .toBe('gitView.identity.unavailableNeedsSsh:{}');
     expect(describeIdentityApplicability({ applicable: true }, t)).toBe('');
@@ -372,7 +372,7 @@ describe('the addresses an identity was already given', () => {
   });
 
   test('an address that was never granted and cannot be served is left alone', async () => {
-    const state = withFork('https://gitlab.com/ada/repo.git');
+    const state = withFork('https://merge.example.com/ada/repo.git');
     state.binding!.remotes = [{ ...remote, mode: 'managed', credentialId: 'grant-origin', readiness: 'ready' }];
     const { apis, transportCalls, removalCalls } = harness(state);
     await applyIdentityToRepository(
@@ -384,7 +384,7 @@ describe('the addresses an identity was already given', () => {
   });
 
   test('lose their grant when the identity cannot serve them', async () => {
-    const { apis, transportCalls, removalCalls } = harness(withFork('https://gitlab.com/ada/repo.git'));
+    const { apis, transportCalls, removalCalls } = harness(withFork('https://merge.example.com/ada/repo.git'));
 
     expect(await applyIdentityToRepository(
       { directory: '/repo', remoteName: 'origin', identity: identity({ account: next, transport: 'account' }) },
@@ -404,7 +404,7 @@ describe('the addresses an identity was already given', () => {
   });
 
   test('are left alone by a runtime that cannot remove a grant', async () => {
-    const { apis, transportCalls } = harness(withFork('https://gitlab.com/ada/repo.git'));
+    const { apis, transportCalls } = harness(withFork('https://merge.example.com/ada/repo.git'));
     expect(await applyIdentityToRepository(
       { directory: '/repo', remoteName: 'origin', identity: identity({ account: next, transport: 'account' }) },
       { ...apis, git: { configureTransportBinding: apis.git.configureTransportBinding, setGitIdentity: apis.git.setGitIdentity } },
@@ -415,7 +415,7 @@ describe('the addresses an identity was already given', () => {
   test('leave a stale grant to the repository configuration', async () => {
     // Its address moved under it, so the authority a rewrite would be written
     // against is gone and the server would refuse either way.
-    const stale = withFork('https://gitlab.com/ada/repo.git');
+    const stale = withFork('https://merge.example.com/ada/repo.git');
     stale.binding!.remotes[1] = { ...stale.binding!.remotes[1], readiness: 'config-changed' };
     const { apis, transportCalls, removalCalls } = harness(stale);
 

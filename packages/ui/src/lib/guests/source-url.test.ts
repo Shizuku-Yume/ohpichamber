@@ -11,10 +11,10 @@ describe('extension source links', () => {
   test('opens HTTPS and SSH clone URLs as web repositories', () => {
     for (const [url, expected] of [
     ['https://github.com/acme/demo.git', 'https://github.com/acme/demo'],
-    ['https://gitlab.com/acme/group/demo.git/#main', 'https://gitlab.com/acme/group/demo'],
+    ['https://review.example.com/acme/group/demo.git/#main', 'https://review.example.com/acme/group/demo'],
     ['git@github.com:acme/demo.git', 'https://github.com/acme/demo'],
     ['github.com:acme/demo.git#main', 'https://github.com/acme/demo'],
-    ['ssh://git@gitlab.com:2222/acme/group/demo.git', 'https://gitlab.com/acme/group/demo'],
+    ['ssh://git@review.example.com:2222/acme/group/demo.git', 'https://review.example.com/acme/group/demo'],
     ['https://user:password@example.com:8443/demo.git?token=secret#main', 'https://example.com:8443/demo'],
     ]) {
       expect(getGuestSourceUrl({ ...guest, origin: { url, ref: 'main' } })).toBe(expected);

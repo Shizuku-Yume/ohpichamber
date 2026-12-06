@@ -1,5 +1,5 @@
 import { sourceControlProviderDescriptors } from '../source-control/provider-descriptors.js';
-import { isWorkItem, threadInstance, trackedItemKey } from './items.js';
+import { threadInstance, trackedItemKey } from './items.js';
 import { joinProjectPath } from '../source-control/project-path.js';
 import type {
   CachedTrackedState, PublicTrackedItemState, ServerTrackedItemState, ThreadRef, ThreadSummary, TrackedItem,
@@ -19,16 +19,6 @@ const firstItem = (batch: Batch) => {
   return first[1].item;
 };
 
-const workIdentifier = (item: TrackedItem) => {
-  if (!isWorkItem(item)) throw new Error('Tracked item batch contains a thread');
-  return item.identifier;
-};
-
-const hasSettledCategory = (value: unknown): value is { category: 'done' | 'canceled' } => (
-  value !== null && (typeof value === 'object' || typeof value === 'function') && 'category' in value
-  && (value.category === 'done' || value.category === 'canceled')
-);
-
 const hasPendingState = (value: unknown): value is { state: 'pending' } => (
   value !== null && (typeof value === 'object' || typeof value === 'function') && 'state' in value && value.state === 'pending'
 );
@@ -43,7 +33,6 @@ const MINUTE = 60 * SECOND;
 const OPEN_CHANGE_INTERVAL_MS = MINUTE;
 const PENDING_CHECKS_INTERVAL_MS = 30 * SECOND;
 const SETTLED_INTERVAL_MS = 5 * MINUTE;
-const WORK_ITEM_OPEN_INTERVAL_MS = 2 * MINUTE;
 const UNKNOWN_INTERVAL_MS = MINUTE;
 const RETURN_FLOOR_MS = 15 * SECOND;
 const TURN_SETTLE_MS = 3 * SECOND;
@@ -55,27 +44,19 @@ const PERSIST_DEBOUNCE_MS = 2 * SECOND;
 const RETENTION_MS = 12 * 60 * MINUTE;
 const MAX_ENTRIES = 500;
 
-const WORK_ITEM_BATCH_LIMIT = 50;
+const FALLBACK_BATCH_LIMIT = 50;
 
 const groupOf = (item: TrackedItem) => {
-  if (isWorkItem(item)) return item.provider;
   const account = item.accountId ? `@${item.accountId}` : '';
   return `${item.provider}|${threadInstance(item)}${account}`;
 };
-const batchLimitOf = (item: TrackedItem) => (isWorkItem(item)
-  ? WORK_ITEM_BATCH_LIMIT
-  : sourceControlProviderDescriptors.get(item.provider)?.trackedItems.batchLimit ?? WORK_ITEM_BATCH_LIMIT);
-const isSettledWorkItem = (state: CachedTrackedState) => hasSettledCategory(state.state);
-const threadRef = (item: TrackedItem) => {
-  if (isWorkItem(item)) throw new Error('Tracked item batch contains a work item');
-  return { owner: item.owner, repo: item.repo, number: item.number };
-};
+const batchLimitOf = (item: TrackedItem) => sourceControlProviderDescriptors.get(item.provider)?.trackedItems.batchLimit ?? FALLBACK_BATCH_LIMIT;
+const threadRef = (item: TrackedItem) => ({ owner: item.owner, repo: item.repo, number: item.number });
 const threadAnswerKey = (ref: ThreadRef) => `${joinProjectPath(ref.owner, ref.repo)}#${ref.number}`.toLowerCase();
 
 const refreshIntervalMs = (entry: Entry) => {
   const { item, state } = entry;
   if (!state) return UNKNOWN_INTERVAL_MS;
-  if (isWorkItem(item)) return isSettledWorkItem(state) ? SETTLED_INTERVAL_MS : WORK_ITEM_OPEN_INTERVAL_MS;
   if (item.kind === 'pull') {
     if (state.state === 'merged') return Number.POSITIVE_INFINITY;
     if (state.state === 'closed') return SETTLED_INTERVAL_MS;
@@ -85,9 +66,8 @@ const refreshIntervalMs = (entry: Entry) => {
 };
 
 const isLive = (entry: Entry) => {
-  const { item, state } = entry;
+  const { state } = entry;
   if (!state) return true;
-  if (isWorkItem(item)) return !isSettledWorkItem(state);
   return state.state === 'open';
 };
 
@@ -246,14 +226,6 @@ export function createTrackedItemsService({
 
   const answersFor = (batch: Batch, result: Exclude<TrackedItemsReadResult, { status: 'disconnected' | 'unavailable' }>) => {
     const answers = new Map<string, CachedTrackedState>();
-    if (isWorkItem(firstItem(batch))) {
-      const byIdentifier = new Map(batch.map(([key, entry]) => [workIdentifier(entry.item), key]));
-      for (const summary of result.items ?? []) {
-        const key = byIdentifier.get(String(summary?.identifier ?? '').toUpperCase());
-        if (key) answers.set(key, summary);
-      }
-      return answers;
-    }
     const byThread = new Map(batch.map(([key, entry]) => [`${entry.item.kind}:${threadAnswerKey(threadRef(entry.item))}`, key]));
     const summariesByKind: [string, ThreadSummary[] | undefined][] = [
       ['pull', result.pulls], ['issue', result.issues], ['discussion', result.discussions],
@@ -269,9 +241,6 @@ export function createTrackedItemsService({
 
   const readBatch = async (batch: Batch) => {
     const first = firstItem(batch);
-    if (isWorkItem(first)) {
-      return readers.workItems({ provider: first.provider, identifiers: batch.map(([, entry]) => workIdentifier(entry.item)) });
-    }
     const refsOf = (kind: 'pull' | 'issue' | 'discussion') => batch.filter(([, entry]) => entry.item.kind === kind).map(([, entry]) => threadRef(entry.item));
     const wantsQueueRemoval = (key: string) => [...queueRemovalOwners].some((owner) => serverInterests.get(owner)?.has(key));
     const pulls = batch.filter(([, entry]) => entry.item.kind === 'pull')
@@ -433,16 +402,12 @@ export function createTrackedItemsService({
       scheduleNext();
     },
 
-    refreshItem(provider: string, { owner, repo, number, identifier }: TrackedItemRefresh) {
+    refreshItem(provider: string, { owner, repo, number }: TrackedItemRefresh) {
       const same = (left: string | undefined, right: string) => !left || String(left).toLowerCase() === String(right ?? '').toLowerCase();
-      const wanted = String(identifier ?? '').toUpperCase();
       for (const [key, entry] of entries) {
         const item = entry.item;
         if (item.provider !== provider) continue;
-        const named = isWorkItem(item)
-          ? Boolean(wanted) && item.identifier === wanted
-          : item.number === number && same(owner, item.owner) && same(repo, item.repo);
-        if (named) forced.add(key);
+        if (item.number === number && same(owner, item.owner) && same(repo, item.repo)) forced.add(key);
       }
       scheduleNext();
     },

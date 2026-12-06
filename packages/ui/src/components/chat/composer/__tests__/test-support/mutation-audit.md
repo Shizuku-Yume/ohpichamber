@@ -354,13 +354,6 @@ Counts are executed cases, including parameterized cases. Each experiment ran on
 - `editor/__tests__/autocorrect.test.ts:76` composerAutoCorrect > uses CodeMirror platform detection rather than a macOS user agent: `editor/autocorrect.ts`. Kept unchanged; red after `ios \|\| /Mac/.test(nav.platform) \|\| /Android\b/.test(nav.userAgent)` to `!(ios \|\| /Mac/.test(nav.platform) \|\| /Android\b/.test(nav.userAgent))`.
 - `editor/__tests__/autocorrect.test.ts:86` composerAutoCorrect > preserves the existing mobile autocorrect policy: `editor/autocorrect.ts`. Kept unchanged; red after `if (options.isMobile) return 'on';` to `if (options.isMobile) return 'off';`.
 
-## editor/__tests__/bidi.test.ts
-
-- `editor/__tests__/bidi.test.ts:31` composer bidi lifecycle > the root remains fixed while every logical line resolves independently: `editor/bidi.ts`. Kept unchanged; red after `dir === 'rtl'` to `!(dir === 'rtl')`.
-- `editor/__tests__/bidi.test.ts:39` composer bidi lifecycle > English and Latin-first Arabic lines each take the direction of most of their words: `editor/bidi.ts`. Kept unchanged; red after `dir === 'rtl'` to `!(dir === 'rtl')`.
-- `editor/__tests__/bidi.test.ts:46` composer bidi lifecycle > splitting and joining lines keeps direction attributes without changing source: `editor/bidi.ts`. Kept unchanged; red after `dir === 'rtl'` to `!(dir === 'rtl')`.
-- `editor/__tests__/bidi.test.ts:59` composer bidi lifecycle > direction decoration is bounded to rendered lines in a long document: `editor/bidi.ts`. Kept unchanged; red after `dir === 'rtl'` to `!(dir === 'rtl')`.
-
 ## editor/__tests__/composerHeightLimit.test.ts
 
 - `editor/__tests__/composerHeightLimit.test.ts:6` getComposerHeightLimit > keeps short composer content below both limits: `editor/heightLimit.ts`. Kept unchanged; red after `limit` to `''`.

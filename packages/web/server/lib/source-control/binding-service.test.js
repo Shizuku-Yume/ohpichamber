@@ -1289,8 +1289,8 @@ describe('source-control binding service', () => {
   });
 
   it('names the provider when a ready association uses the remote as its primary remote', async () => {
-    const association = (primaryRemote, readiness = 'ready') => ({
-      provider: 'github', instance: 'github.com', accountId: 'github.com#1', primaryRemote, readiness,
+    const association = (primaryRemote, readiness = 'ready', provider = 'github') => ({
+      provider, instance: provider === 'github' ? 'github.com' : 'https://gitlab.example.com', accountId: `${provider}#1`, primaryRemote, readiness,
       endpoint: repository.remotes[0].fetch,
     });
     const serviceFor = (providers) => createBindingService({
@@ -1316,8 +1316,10 @@ describe('source-control binding service', () => {
     };
     await expect(serviceFor([association('origin')]).validateGitTransportContext(input))
       .resolves.toMatchObject({ primaryOf: ['github'] });
-    // Neither an unavailable account nor an association primary on another remote names the provider.
-    for (const providers of [[association('origin', 'account-unavailable')], [association('upstream')], []]) {
+    await expect(serviceFor([association('origin', 'ready', 'gitlab'), association('origin')]).validateGitTransportContext(input))
+      .resolves.toMatchObject({ primaryOf: ['github'] });
+    // Neither an unavailable account, an association primary on another remote, nor a retired provider names the provider.
+    for (const providers of [[association('origin', 'account-unavailable')], [association('upstream')], [association('origin', 'ready', 'gitlab')], []]) {
       await expect(serviceFor(providers).validateGitTransportContext(input)).resolves.not.toHaveProperty('primaryOf');
     }
   });

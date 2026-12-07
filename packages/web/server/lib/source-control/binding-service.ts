@@ -620,7 +620,8 @@ export function createBindingService({
     };
     if (boundRemote.credentialId) authority.credentialId = boundRemote.credentialId;
     const primaryOf = (current.binding?.providers ?? [])
-      .filter((candidate) => candidate.primaryRemote === remote && candidate.readiness === 'ready')
+      .filter((candidate) => candidate.primaryRemote === remote && candidate.readiness === 'ready'
+        && sourceControlProviderDescriptors.has(candidate.provider))
       .map((candidate) => candidate.provider);
     if (primaryOf.length) authority.primaryOf = primaryOf;
     return Object.freeze(authority);

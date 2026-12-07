@@ -92,11 +92,12 @@ describe('open provider ids in repository bindings', () => {
       .rejects.toMatchObject({ code: 'INVALID_SOURCE_CONTROL_READ_CONTEXT' });
   });
 
-  it('presents the binding with the unknown provider in it', async () => {
-    const { service } = await setup();
+  it('presents the binding without the unknown provider and keeps it on disk', async () => {
+    const { service, store } = await setup();
     const read = await service.get('/repo');
     expect(() => parseBindingResponse(read.binding)).not.toThrow();
-    expect(read.binding.providers.map((entry) => entry.provider)).toEqual(['sourcehut', 'github']);
+    expect(read.binding.providers.map((entry) => entry.provider)).toEqual(['github']);
+    await expect(store.read('repo_one')).resolves.toMatchObject({ binding: { providers: [{ provider: 'sourcehut' }, { provider: 'github' }] } });
   });
 
   it('lets the user remove an association of a provider this build does not know, leaving the sibling', async () => {

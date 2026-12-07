@@ -1757,6 +1757,12 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     keywords: ['links', 'browser', 'panel'],
   },
   {
+    id: 'appearance.open-tracker-links-on-board',
+    page: 'general',
+    titleKey: 'settings.ohpichamber.visual.field.openTrackerLinksOnBoard',
+    keywords: ['tracker', 'issues', 'board', 'links'],
+  },
+  {
     id: 'appearance.session-activity',
     page: 'appearance',
     titleKey: 'settings.ohpichamber.visual.section.sessionActivity',

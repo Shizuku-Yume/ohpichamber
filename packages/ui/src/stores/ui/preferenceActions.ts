@@ -31,6 +31,7 @@ export const createPreferenceActions: UIStoreSlice<
   | 'setConfirmFileTreeMove'
   | 'setLayoutAnimations'
   | 'setOpenLinksInBrowserPanel'
+  | 'setOpenTrackerLinksOnBoard'
   | 'setLiveBrowserTabLimit'
   | 'setAgentBrowserSharesLogins'
   | 'setFileTreeSide'
@@ -200,6 +201,10 @@ export const createPreferenceActions: UIStoreSlice<
 
   setOpenLinksInBrowserPanel: (value) => {
     set({ openLinksInBrowserPanel: value });
+  },
+
+  setOpenTrackerLinksOnBoard: (value) => {
+    set({ openTrackerLinksOnBoard: value });
   },
 
   setLiveBrowserTabLimit: (value) => {

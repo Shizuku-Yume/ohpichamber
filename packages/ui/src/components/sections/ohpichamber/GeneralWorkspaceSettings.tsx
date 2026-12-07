@@ -297,6 +297,8 @@ const PanelsAndLinksSection: React.FC = () => {
   const setLayoutAnimations = useUIStore((state) => state.setLayoutAnimations);
   const openLinksInBrowserPanel = useUIStore((state) => state.openLinksInBrowserPanel);
   const setOpenLinksInBrowserPanel = useUIStore((state) => state.setOpenLinksInBrowserPanel);
+  const openTrackerLinksOnBoard = useUIStore((state) => state.openTrackerLinksOnBoard);
+  const setOpenTrackerLinksOnBoard = useUIStore((state) => state.setOpenTrackerLinksOnBoard);
   const liveBrowserTabLimit = useUIStore((state) => state.liveBrowserTabLimit);
   const setLiveBrowserTabLimit = useUIStore((state) => state.setLiveBrowserTabLimit);
   const alwaysShowScrollbars = useUIStore((state) => state.alwaysShowScrollbars === true);
@@ -351,6 +353,14 @@ const PanelsAndLinksSection: React.FC = () => {
         label={t('settings.ohpichamber.visual.field.alwaysShowScrollbars')}
         info={t('settings.ohpichamber.visual.field.alwaysShowScrollbarsHint')}
         settingsItem="appearance.scrollbars"
+      />
+      <SettingsCheckboxRow
+        checked={openTrackerLinksOnBoard}
+        onChange={setOpenTrackerLinksOnBoard}
+        label={t('settings.ohpichamber.visual.field.openTrackerLinksOnBoard')}
+        ariaLabel={t('settings.ohpichamber.visual.field.openTrackerLinksOnBoard')}
+        info={t('settings.ohpichamber.visual.field.openTrackerLinksOnBoardInfo')}
+        settingsItem="appearance.open-tracker-links-on-board"
       />
       {isDesktopShell() && !isMobile ? (
         <SettingsFieldRow

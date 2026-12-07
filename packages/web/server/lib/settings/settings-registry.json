@@ -117,6 +117,17 @@
         "kind": "boolean"
       }
     },
+    "openTrackerLinksOnBoard": {
+      "scope": "profile",
+      "surfaces": [
+        "web",
+        "desktop",
+        "mobile"
+      ],
+      "validate": {
+        "kind": "boolean"
+      }
+    },
     "liveBrowserTabLimit": {
       "scope": "profile",
       "surfaces": [

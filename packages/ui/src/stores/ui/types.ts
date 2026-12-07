@@ -200,6 +200,7 @@ export interface UIStore {
   confirmFileTreeMove: boolean;
   layoutAnimations: boolean;
   openLinksInBrowserPanel: boolean;
+  openTrackerLinksOnBoard: boolean;
   liveBrowserTabLimit: number;
   agentBrowserSharesLogins: boolean;
   autoDeleteAfterDays: number;
@@ -456,6 +457,7 @@ export interface UIStore {
   setConfirmFileTreeMove: (value: boolean) => void;
   setLayoutAnimations: (value: boolean) => void;
   setOpenLinksInBrowserPanel: (value: boolean) => void;
+  setOpenTrackerLinksOnBoard: (value: boolean) => void;
   setLiveBrowserTabLimit: (value: number) => void;
   setAgentBrowserSharesLogins: (value: boolean) => void;
   setFileTreeSide: (side: 'left' | 'right') => void;

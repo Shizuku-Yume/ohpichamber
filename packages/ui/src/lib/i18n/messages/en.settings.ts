@@ -2378,6 +2378,8 @@ export const settingsDict = {
   'settings.ohpichamber.visual.field.layoutAnimationsInfo': 'The sidebar, the panels around the chat and the work status card slide as they open and close. Turn this off to show and hide them at once.',
   'settings.ohpichamber.visual.field.openLinksInBrowserPanel': 'Open links in the built-in browser',
   'settings.ohpichamber.visual.field.openLinksInBrowserPanelInfo': 'Links in chat open in a browser tab next to the chat. Cmd+click or Ctrl+click opens them in your default browser.',
+  'settings.ohpichamber.visual.field.openTrackerLinksOnBoard': 'Open issues and pull requests in OhPiChamber',
+  'settings.ohpichamber.visual.field.openTrackerLinksOnBoardInfo': 'Links to GitHub issues and pull requests open in the Tracker beside the chat when their project is open here, and on a phone on the Issues and PRs board. Cmd+click or Ctrl+click opens the link itself.',
   'settings.ohpichamber.visual.field.liveBrowserTabs': 'Browser tabs kept loaded',
   'settings.ohpichamber.visual.field.liveBrowserTabsInfo': 'Your browser tabs across all projects stay loaded up to this number, so a tab you return to shows the page as you left it. Older tabs load their page again when you open them. Each loaded tab uses memory.',
   'settings.ohpichamber.visual.field.liveBrowserTabsUnit': 'tabs',

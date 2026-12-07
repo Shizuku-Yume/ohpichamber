@@ -60,7 +60,7 @@ describe('i18n store', () => {
 
       expect(useI18nStore.getState().loadingLocale).toBe('zh-CN');
       await waitForLocaleLoadToSettle('zh-CN');
-      expect(useI18nStore.getState().dictionary['common.language.simplifiedChinese']).toBe('简体中文');
+      expect(useI18nStore.getState().dictionary['chat.fileAttachment.actions.attach']).toBe('附加文件');
     } finally {
       resetStore();
     }

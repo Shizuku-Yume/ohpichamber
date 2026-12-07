@@ -4,9 +4,9 @@ export const LOCALES = ['en', 'zh-CN'] as const satisfies readonly Locale[];
 
 export const DEFAULT_LOCALE: Locale = 'en';
 
-export const LOCALE_LABEL_KEYS: Record<Locale, 'common.language.english' | 'common.language.simplifiedChinese'> = {
-  en: 'common.language.english',
-  'zh-CN': 'common.language.simplifiedChinese',
+export const LOCALE_LABELS: Record<Locale, string> = {
+  en: 'English',
+  'zh-CN': '简体中文',
 };
 
 export const LOCALE_STORAGE_KEY = 'ohpichamber.i18n.v1';

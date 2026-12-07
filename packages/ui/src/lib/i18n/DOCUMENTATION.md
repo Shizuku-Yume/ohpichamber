@@ -6,7 +6,7 @@ This module owns locale selection, message formatting, and locale loading. Messa
 
 ## Invariants
 
-- The app ships exactly two locales: English (`en`) and Simplified Chinese (`zh-CN`). `Locale` is `'en' | 'zh-CN'` and `LOCALES` holds both; the language picker iterates `LOCALES`, so it offers exactly English and 简体中文.
+- The app ships exactly two locales: English (`en`) and Simplified Chinese (`zh-CN`). `Locale` is `'en' | 'zh-CN'` and `LOCALES` holds both; the language picker iterates `LOCALES` and labels each language in its own script from the fixed `LOCALE_LABELS` map (`English`, `简体中文`) rather than a translatable message key, so the picker reads the same in either language.
 - Detection maps every `zh*` language tag (`zh-TW`, `zh-HK`, `zh-MO`, `zh-Hant`, …) to `zh-CN` and every other tag to `en`. Host language applies before browser languages, and a stored user choice applies before both.
 - A persisted language that is no longer offered is ignored on read: the stored value passes through the same detection mapping, so a retired tag either maps onto a shipped locale (`zh-TW` → `zh-CN`) or drops out and detection continues with host and browser languages. No validation error, no rewrite of the stored value.
 - Numeric display uses Western digits alongside code, token counts and identifiers.

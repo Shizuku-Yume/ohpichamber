@@ -2318,6 +2318,8 @@ export const settingsDict = {
   'settings.ohpichamber.visual.field.layoutAnimationsInfo': '侧边栏、聊天周围的面板和工作状态卡片在打开和关闭时会滑动。关闭后，它们会立即显示和隐藏。',
   'settings.ohpichamber.visual.field.openLinksInBrowserPanel': '在内置浏览器中打开链接',
   'settings.ohpichamber.visual.field.openLinksInBrowserPanelInfo': '聊天中的链接会在聊天旁边的浏览器标签页中打开。Cmd+点击或 Ctrl+点击会在默认浏览器中打开。',
+  'settings.ohpichamber.visual.field.openTrackerLinksOnBoard': '在 OhPiChamber 中打开议题和拉取请求',
+  'settings.ohpichamber.visual.field.openTrackerLinksOnBoardInfo': '当 GitHub 议题和拉取请求所属的项目在此打开时,其链接会在聊天旁的“跟踪”面板中打开;在手机上则在“议题和拉取请求”看板中打开。Cmd+点击或 Ctrl+点击会打开链接本身。',
   'settings.ohpichamber.visual.field.liveBrowserTabs': '保持加载的浏览器标签页',
   'settings.ohpichamber.visual.field.liveBrowserTabsInfo': '所有项目中最多这么多个浏览器标签页会保持加载，返回某个标签页时页面仍是你离开时的样子。更早的标签页在你打开时会重新加载页面。每个已加载的标签页都会占用内存。',
   'settings.ohpichamber.visual.field.liveBrowserTabsUnit': '个标签页',

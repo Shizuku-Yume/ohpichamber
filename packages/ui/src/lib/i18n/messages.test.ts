@@ -168,13 +168,6 @@ describe('i18n dictionaries', () => {
     }
   });
 
-  test('all locales expose language label keys', () => {
-    for (const [, dictionary] of Object.entries(localeDictionaries)) {
-      expect(dictionary['common.language.english']).toBeTruthy();
-      expect(dictionary['common.language.simplifiedChinese']).toBeTruthy();
-    }
-  });
-
   test('telemetry translations retain the numeric token placeholders', () => {
     for (const dictionary of Object.values(localeDictionaries)) {
       expect(dictionary['chat.workStatus.telemetry.tokens.inOut']).toContain('{input}');

@@ -449,6 +449,12 @@ export function createBindingService({
       return unavailablePresentation();
     }
   };
+  const omitUnregisteredProviders = (stored: BindingRead): BindingRead => {
+    const binding = stored.binding;
+    if (!binding) return stored;
+    const providers = binding.providers.filter((entry) => sourceControlProviderDescriptors.has(entry.provider));
+    return providers.length === binding.providers.length ? stored : { ...stored, binding: { ...binding, providers } };
+  };
   const presentRead = async (stored: BindingRead) => {
     if (!stored.binding) return { ...stored, repository: await withSshHostNames(stored.repository, resolveHostName) };
     const binding = stored.binding;
@@ -659,8 +665,8 @@ export function createBindingService({
   return {
     resolveContext: async <Directory>(directory: Directory) => withSshHostNames(publicContext(await resolve(directory)), resolveHostName),
     listRemoteGrants: () => store.listRemoteGrants(),
-    get: async <Directory>(directory: Directory, plannedRemote?: PlannedRemote) => presentRead(await readCurrent(await resolve(directory, plannedRemote))),
-    present: presentRead,
+    get: async <Directory>(directory: Directory, plannedRemote?: PlannedRemote) => presentRead(omitUnregisteredProviders(await readCurrent(await resolve(directory, plannedRemote)))),
+    present: async (stored: BindingRead) => presentRead(omitUnregisteredProviders(stored)),
     validateReadContext: (input: ReadContextRequest) => validateAuthority(input, invalidReadInput, bindingInputError),
     validateMutationContext: async (input: MutationContextBody) => {
       const context = await validateAuthority(input, mutationContextError);

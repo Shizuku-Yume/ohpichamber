@@ -113,6 +113,7 @@ export interface AuthStoreOptions {
 const AUTH_VERSION = 3;
 const EXTRA_SECTIONS_VERSION = 4;
 const INSTANCE_SSH_URL_VERSION = 5;
+const RETIRED_SECTIONS = ['gitlab', 'gitea', 'forgejo', 'gerrit'];
 const BUILT_IN_SECTIONS = ['github'];
 const emptyState = (): AuthState => ({ version: AUTH_VERSION, providers: { github: { instances: {} } } });
 const emptyInstance = <Credential = never>(): AuthInstance<Credential> => ({ activeCredentialId: null, credentials: [], cliDisabled: false, cliActive: false });
@@ -400,8 +401,9 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
     try { value = JSON.parse(encoded); }
     catch (error) { throw invalidState(error); }
     if (value.version === 2) {
-      if (!jsonObject(value?.providers) || !exactKeys(value.providers, ['gitlab'])) throw invalidState();
-      return { version: AUTH_VERSION, providers: { github: { instances: {} } } };
+      if (!jsonObject(value?.providers) || !exactKeys(value.providers, ['gitlab'])
+        || !jsonObject(value.providers.gitlab)) throw invalidState();
+      return { version: AUTH_VERSION, providers: { github: { instances: {} }, gitlab: { raw: value.providers.gitlab } } };
     }
     return parseVersionThreeToFive(value);
   };
@@ -444,6 +446,10 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
     const section = state.providers[provider];
     if (!section) throw invalidState();
     if (section.raw !== undefined) {
+      // A retired provider's section stays opaque for the file's lifetime: no
+      // read parses it back into credentials, so its tokens never reach a
+      // request. Unknown sections still parse lazily for their owning builds.
+      if (RETIRED_SECTIONS.includes(provider)) return {};
       const parsed = parseSection(section.raw, originInstanceParser(provider), state.version === INSTANCE_SSH_URL_VERSION);
       state.providers[provider] = parsed;
       return parsed.instances;

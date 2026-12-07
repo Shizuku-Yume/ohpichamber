@@ -70,41 +70,76 @@ describe('source-control auth storage', () => {
     await expect(forge.readInstance(secondOrigin)).resolves.toMatchObject({ activeAccountId: second.id });
   });
 
-  it('reads a version 2 file as an empty store, dropping what its retired provider held, and writes version 3 with the first credential', async () => {
+  it('reads a version 2 file without exposing its retired provider accounts and keeps the section as opaque data through writes', async () => {
     const { filePath, store } = await makeStore();
     const origin = 'https://retired.example.com';
+    const legacySection = {
+      instances: {
+        [origin]: {
+          activeCredentialId: 'cred-1',
+          credentials: [
+            { credentialId: 'cred-1', revision: 1, providerUserId: `${origin}#1`, token: 'forge-pat-1', user: { id: 1, login: 'one' }, source: 'pat', scope: 'api', status: 'valid' },
+          ],
+          cliDisabled: false,
+          cliActive: true,
+        }
+      }
+    };
     const v2 = {
       version: 2,
       providers: {
         // Legacy v2 shape: the retired provider's origin section, keyed as the
         // real v2 files on disk were keyed. The parser only accepts this exact key.
-        [legacyV2Key]: {
-          instances: {
-            [origin]: {
-              activeCredentialId: 'cred-1',
-              credentials: [
-                { credentialId: 'cred-1', revision: 1, providerUserId: `${origin}#1`, token: 'forge-pat-1', user: { id: 1, login: 'one' }, source: 'pat', scope: 'api', status: 'valid' },
-              ],
-              cliDisabled: false,
-              cliActive: true,
-            }
-          }
-        }
+        [legacyV2Key]: legacySection,
       },
     };
     await fs.writeFile(filePath, JSON.stringify(v2), 'utf8');
 
-    // The retired provider's accounts are gone with it: nothing reads them back.
+    // The retired provider's accounts never surface through any section read.
     await expect(store.github.listInstances()).resolves.toEqual([]);
+    await expect(store.section(legacyV2Key).listInstances()).resolves.toEqual([]);
     await expect(store.section('ext-forge').listInstances()).resolves.toEqual([]);
     // The file stays as it was until the first write.
     expect(JSON.parse(await fs.readFile(filePath, 'utf8'))).toMatchObject({ version: 2 });
 
     await store.github.setAccount('ghe.example.com', { accessToken: 'github-pat', user: { id: 42, login: 'ghe-user' }, source: 'pat', scope: 'repo' });
     const written = JSON.parse(await fs.readFile(filePath, 'utf8'));
-    expect(written.version).toBe(3);
-    expect(Object.keys(written.providers)).toEqual(['github']);
+    // The write needs version 4 so older builds keep rejecting a file that
+    // carries sections they cannot read; the retired section survives untouched.
+    expect(written.version).toBe(4);
+    expect(Object.keys(written.providers).sort()).toEqual(['github', legacyV2Key].sort());
+    expect(written.providers[legacyV2Key]).toEqual(legacySection);
     expect(written.providers.github.instances['ghe.example.com']).toMatchObject({ activeCredentialId: expect.any(String) });
+  });
+
+  it('round trips a version 2 retired-provider section byte for byte through repeated reads and writes', async () => {
+    const { filePath, store } = await makeStore();
+    const legacySection = {
+      instances: {
+        'https://retired.example.com': {
+          activeCredentialId: 'cred-1',
+          credentials: [
+            { credentialId: 'cred-1', revision: 1, providerUserId: 'https://retired.example.com#1', token: 'forge-pat-1', user: { id: 1, login: 'one' }, source: 'pat', scope: 'api', status: 'valid' },
+          ],
+          cliDisabled: false,
+          cliActive: true,
+          extraLegacyField: { nested: ['opaque', 1] },
+        }
+      },
+      extraSectionField: true,
+    };
+    await fs.writeFile(filePath, JSON.stringify({ version: 2, providers: { [legacyV2Key]: legacySection } }), 'utf8');
+
+    await store.github.setAccount('github.com', { accessToken: 'github-pat', user: { id: 1, login: 'user' }, source: 'pat' });
+    const firstWrite = JSON.parse(await fs.readFile(filePath, 'utf8'));
+    expect(firstWrite.providers[legacyV2Key]).toEqual(legacySection);
+
+    // A second store instance reads the rewritten file and writes again: the
+    // opaque section comes back exactly, proving the round trip is stable.
+    const second = createSourceControlAuthStore({ filePath });
+    await second.github.markAccountInvalid('github.com', firstWrite.providers.github.instances['github.com'].activeCredentialId, 'unauthorized');
+    const secondWrite = JSON.parse(await fs.readFile(filePath, 'utf8'));
+    expect(secondWrite.providers[legacyV2Key]).toEqual(legacySection);
   });
 
   it('refuses a malformed version 2 file without rewriting it', async () => {

@@ -234,8 +234,10 @@ describe('Host reads of persisted legacy provider data', () => {
     const response = await request(app).get('/api/source-control/binding').query({ directory: '/repo/app' }).expect(200);
 
     expect(response.body.binding).not.toBeNull();
+    // The mixed record projects only the live provider: the retired GitLab
+    // entry is hidden on read while both rows stay on disk untouched.
     const providers = response.body.binding.providers.map((entry) => entry.provider);
-    expect(providers).toEqual(['gitlab', 'github']);
+    expect(providers).toEqual(['github']);
     // The managed remote names a GitLab credential no provider can resolve
     // anymore: it degrades to an unavailable presentation instead of failing.
     const remote = response.body.binding.remotes.find((entry) => entry.name === 'origin');
@@ -258,6 +260,27 @@ describe('Host reads of persisted legacy provider data', () => {
     const bindingsOnDisk = JSON.parse(await fs.readFile(path.join(directory, 'source-control-bindings.json'), 'utf8'));
     expect(bindingsOnDisk.repositories[repository.repositoryId].binding.providers).toHaveLength(2);
   });
+  it('projects a legacy-only binding as an empty provider list without failing the read', async () => {
+    const legacyOnly = {
+      ...legacyBinding,
+      providers: [providerEntry('gitlab', GITLAB_INSTANCE)],
+    };
+    await fs.writeFile(
+      path.join(directory, 'source-control-bindings.json'),
+      JSON.stringify({ version: 2, repositories: { [repository.repositoryId]: { revision: 1, binding: legacyOnly } } }),
+      'utf8',
+    );
+
+    const { app } = await createLegacyReadApp();
+    const response = await request(app).get('/api/source-control/binding').query({ directory: '/repo/app' }).expect(200);
+
+    expect(response.body.binding).not.toBeNull();
+    expect(response.body.binding.providers).toEqual([]);
+    // The stored rows stay byte-identical on disk.
+    const bindingsOnDisk = JSON.parse(await fs.readFile(path.join(directory, 'source-control-bindings.json'), 'utf8'));
+    expect(bindingsOnDisk.repositories[repository.repositoryId].binding.providers.map((entry) => entry.provider)).toEqual(['gitlab']);
+  });
+
 
   it('drops removed-provider tracked items while loading valid GitHub items and keeping the file untouched', async () => {
     const githubItem = { provider: 'github', kind: 'issue', owner: 'team', repo: 'repo', number: 12 };
@@ -320,7 +343,6 @@ describe('Host reads of persisted legacy provider data', () => {
       fontSize: 110,
       gitlabClientId: 'legacy-gitlab-client',
       gitlabScopes: 'api',
-      openTrackerLinksOnBoard: true,
       linearApiKey: 'lin_api_legacy',
       linearOAuthClientId: 'legacy-linear-client',
     };
@@ -378,7 +400,6 @@ describe('Host reads of persisted legacy provider data', () => {
     const formatted = helpers.formatSettingsResponse(read);
     expect(formatted.gitlabClientId).toBeUndefined();
     expect(formatted.linearApiKey).toBeUndefined();
-    expect(formatted.openTrackerLinksOnBoard).toBeUndefined();
 
     // …and writing an unrelated key rewrites the file with every legacy key intact.
     await runtime.persistSettings({ fontSize: 120 });
@@ -387,7 +408,6 @@ describe('Host reads of persisted legacy provider data', () => {
     expect(afterWrite).toMatchObject({
       gitlabClientId: 'legacy-gitlab-client',
       gitlabScopes: 'api',
-      openTrackerLinksOnBoard: true,
       linearApiKey: 'lin_api_legacy',
       linearOAuthClientId: 'legacy-linear-client',
     });

@@ -42,7 +42,10 @@ export const getBoundSourceControlReadContexts = (
  activeAccountFor: (identity: SourceControlIdentity) => string | null = () => null,
  knownIdentities: readonly SourceControlIdentity[] = [],
 ): SourceControlReadContext[] => {
+ const registeredProviders = new Set(knownIdentities.map((identity) => identity.provider));
+ const known = (provider: string) => registeredProviders.size === 0 || registeredProviders.has(provider);
  const contexts: SourceControlReadContext[] = (result.binding?.providers ?? []).filter((provider) => provider.readiness === 'ready'
+  && known(provider.provider)
   && provider.endpoint?.fingerprint === result.repository.remotes.find((remote) => remote.name === provider.primaryRemote)?.fetch.fingerprint
  ).map((provider) => ({
   directory,

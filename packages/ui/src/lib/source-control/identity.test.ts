@@ -178,6 +178,25 @@ describe('source-control binding read contexts', () => {
     // A host the binding answers for keeps its bound account.
     expect(getBoundSourceControlReadContexts(bindingRead('bound'), '/repo', active, defaults).map((context) => context.accountId)).toEqual(['github.com#7']);
   });
+  test('a binding row of a provider no longer registered never becomes a read context', () => {
+    const read = bindingRead('bound');
+    const retired = {
+      provider: 'retiredforge', instance: 'https://retired.example.com', accountId: 'retired#1', primaryRemote: 'origin',
+      readiness: 'ready' as const, endpoint: repository.remotes[0].fetch,
+    };
+    const mixed: SourceControlBindingRead = {
+      ...read,
+      binding: { ...read.binding!, providers: [retired, ...read.binding!.providers] },
+    };
+    // Without registry knowledge nothing is filtered (the server projection is
+    // authoritative); with it, only the registered provider survives.
+    expect(getBoundSourceControlReadContexts(mixed, '/repo').map((context) => context.provider)).toEqual(['retiredforge', 'github']);
+    expect(getBoundSourceControlReadContexts(mixed, '/repo', () => null, defaults).map((context) => context.provider)).toEqual(['github']);
+
+    const legacyOnly: SourceControlBindingRead = { ...read, binding: { ...read.binding!, providers: [retired] } };
+    expect(getBoundSourceControlReadContexts(legacyOnly, '/repo', () => null, defaults)).toEqual([]);
+  });
+
 
   test('reads an unbound repository on a loopback instance with a port through its connected account', () => {
     const url = 'http://127.0.0.1:3390/alice/app.git';

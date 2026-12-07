@@ -202,7 +202,7 @@ const buildLinkedSidebarChanges = (session: Session | null | undefined, matcher:
       seen.add(repository.key);
       return [{ key: repository.key, identifier: repositoryThreadIdentifier(repository, matcher), url: entry.url, title: entry.title, repository }];
     }
-    if (entry.kind === 'pull') return [{ key: entry.id, identifier: `#${entry.number}`, url: entry.url, title: entry.title }];
+    if (entry.kind === 'pull') return [];
     return entry.kind === 'external'
       ? [{ key: entry.id, identifier: entry.identifier, url: entry.url, title: entry.title }]
       : [];
@@ -224,9 +224,7 @@ const buildLinkedSidebarIssues = (session: Session | null | undefined, matcher: 
       seen.add(ref.key);
       return [{ source: 'repository', key: ref.key, ref: { ...ref, thread }, identifier: repositoryThreadIdentifier(ref, matcher), url: entry.url, title: entry.title }];
     }
-    if (entry.kind === 'issue') {
-      return [{ source: 'external', key: entry.id, identifier: `#${entry.number}`, url: entry.url, title: entry.title }];
-    }
+    if (entry.kind === 'issue') return [];
     if (entry.kind === 'external') {
       return [{ source: 'external', key: entry.id, identifier: entry.identifier, url: entry.url, title: entry.title }];
     }

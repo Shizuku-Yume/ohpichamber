@@ -891,7 +891,7 @@ describe('settings registry gate', () => {
     agentControlToolEnabled: true, agentTerminalToolEnabled: true, agentWebToolEnabled: true, agentNotifyToolEnabled: true, agentScheduleToolEnabled: true, agentUsageToolEnabled: true, agentSecretToolEnabled: true, agentActionsToolEnabled: true, agentScriptWaitsEnabled: true,
     // Registry keys the settings-registry regeneration added; the gate fails
     // without a fixture line for each, and these are their real shapes.
-    openLinksInBrowserPanel: true, liveBrowserTabLimit: 4, layoutAnimations: true,
+    openLinksInBrowserPanel: true, liveBrowserTabLimit: 4, layoutAnimations: true, openTrackerLinksOnBoard: true,
     worktreeArchiveOnDoneEnabled: true,
     agentKnowledgeToolEnabled: true, agentRenderToolEnabled: true,
     agentScheduleToolEnabled: true, agentUsageToolEnabled: true, agentSecretToolEnabled: true,
@@ -930,7 +930,7 @@ describe('settings registry gate', () => {
     pwaAppName: 'OhPiChamber', pwaOrientation: 'portrait', mobileKeyboardMode: 'native', desktopWindowControlsPosition: 'left', desktopWindowControlsStyle: 'classic',
     inputBarOffset: 10,
     customProviderIcons: { 'campus-llm': 'cloud' },
-    layoutAnimations: true, openLinksInBrowserPanel: false, liveBrowserTabLimit: 8,
+    layoutAnimations: true, openLinksInBrowserPanel: false, liveBrowserTabLimit: 8, openTrackerLinksOnBoard: false,
     worktreeArchiveOnDoneEnabled: false,
     agentKnowledgeToolEnabled: false, agentRenderToolEnabled: false, agentWorkflowToolEnabled: false,
     agentScheduleToolEnabled: false, agentUsageToolEnabled: false, agentSecretToolEnabled: false,

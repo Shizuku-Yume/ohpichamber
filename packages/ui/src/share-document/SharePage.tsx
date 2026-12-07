@@ -6,7 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { ThemeSystemContext, type ThemeContextValue } from '@/contexts/theme-system-context';
 import { formatTemplate } from '@/lib/i18n/format';
 import { I18nContext, type I18nContextValue } from '@/lib/i18n/react-context';
-import { LOCALE_LABEL_KEYS, LOCALES, type Locale } from '@/lib/i18n/runtime';
+import { LOCALE_LABELS, LOCALES, type Locale } from '@/lib/i18n/runtime';
 import { DEFAULT_DARK_THEME_ID, DEFAULT_LIGHT_THEME_ID } from '@/lib/theme/themes';
 import type { JsonValue } from '@ohpichamber/agent-contract';
 import type { Theme } from '@/types/theme';
@@ -49,7 +49,7 @@ export function SharePage({ source, takesAnswer, initialLocale, subscribeLocale,
     const dictionary = new Map(Object.entries(SHARE_DOCUMENT_MESSAGES[locale]));
     const english = new Map(Object.entries(SHARE_DOCUMENT_MESSAGES.en));
     const t: I18nContextValue['t'] = (key, params) => formatTemplate(dictionary.get(key) ?? english.get(key) ?? key, params);
-    return { locale, locales: LOCALES, setLocale: noop, label: (target) => t(LOCALE_LABEL_KEYS[target]), t };
+    return { locale, locales: LOCALES, setLocale: noop, label: (target) => LOCALE_LABELS[target], t };
   }, [locale]);
 
   const currentTheme = useSchemeTheme();

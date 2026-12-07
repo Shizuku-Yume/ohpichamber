@@ -367,6 +367,7 @@ export const uiStorePersistOptions = {
     confirmFileTreeMove: state.confirmFileTreeMove,
     layoutAnimations: state.layoutAnimations,
     openLinksInBrowserPanel: state.openLinksInBrowserPanel,
+    openTrackerLinksOnBoard: state.openTrackerLinksOnBoard,
     liveBrowserTabLimit: state.liveBrowserTabLimit,
     agentBrowserSharesLogins: state.agentBrowserSharesLogins,
     autoDeleteAfterDays: state.autoDeleteAfterDays,

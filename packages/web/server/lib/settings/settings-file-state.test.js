@@ -96,10 +96,10 @@ describe('settings file state legacy value tolerance', () => {
   it('passes keys removed from the registry straight through without rejecting the file', async () => {
     const { state, settingsFilePath, cleanup } = await createHarness();
     try {
-      await fsPromises.writeFile(settingsFilePath, JSON.stringify({ openTrackerLinksOnBoard: true, gitlabClientId: 'abc', other: 2 }), 'utf8');
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify({ linearApiKey: 'lin_x', gitlabClientId: 'abc', other: 2 }), 'utf8');
       const result = await state.read('settings');
       expect(result.status).toBe('ok');
-      expect(result.document.openTrackerLinksOnBoard).toBe(true);
+      expect(result.document.linearApiKey).toBe('lin_x');
       expect(result.document.other).toBe(2);
       expect(state.isUnreadable('settings')).toBe(false);
     } finally {

@@ -23,13 +23,13 @@ import {
 } from '@/components/sections/ohpichamber/sourceControlProviderSettings';
 import { IntegrationCatalogCard } from './IntegrationCatalogCard';
 
-export const SourceControlProviderCard: React.FC<{ descriptor: SourceControlProviderDescriptor }> = ({ descriptor }) => {
+export const SourceControlProviderCard: React.FC<{ descriptor: SourceControlProviderDescriptor; startsOpen?: boolean }> = ({ descriptor, startsOpen = false }) => {
   const { t } = useI18n();
   const sourceControl = getRegisteredRuntimeAPIs()?.sourceControl;
   const identities = useSourceControlAuthStore((state) => state.identities);
   const entries = useSourceControlAuthStore((state) => state.entries);
   const refreshInstances = useSourceControlAuthStore((state) => state.refreshInstances);
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(startsOpen);
   const [pendingIdentity, setPendingIdentity] = React.useState<SourceControlIdentity | null>(null);
   const [instanceInput, setInstanceInput] = React.useState('');
   const [isAddingInstance, setIsAddingInstance] = React.useState(false);

@@ -100,6 +100,7 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'confirmFileTreeMove'
   | 'layoutAnimations'
   | 'openLinksInBrowserPanel'
+  | 'openTrackerLinksOnBoard'
   | 'liveBrowserTabLimit'
   | 'agentBrowserSharesLogins'
   | 'autoDeleteAfterDays'
@@ -313,6 +314,7 @@ export const createInitialUIState = (): Pick<UIStore,
   confirmFileTreeMove: true,
   layoutAnimations: true,
   openLinksInBrowserPanel: false,
+  openTrackerLinksOnBoard: true,
   liveBrowserTabLimit: LIVE_BROWSER_TABS_DEFAULT,
   agentBrowserSharesLogins: false,
   autoDeleteAfterDays: 30,

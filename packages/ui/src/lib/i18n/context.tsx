@@ -2,7 +2,7 @@ import React from 'react';
 
 import { useI18nStore, formatMessage, type I18nKey, type I18nParams } from './store';
 import { I18nContext, type I18nContextValue } from './react-context';
-import { LOCALE_LABEL_KEYS, LOCALES } from './runtime';
+import { LOCALE_LABELS, LOCALES } from './runtime';
 import { invokeDesktop } from '../desktop';
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -32,7 +32,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       locale,
       locales: LOCALES,
       setLocale,
-      label: (targetLocale) => t(LOCALE_LABEL_KEYS[targetLocale]),
+      label: (targetLocale) => LOCALE_LABELS[targetLocale],
       t,
     };
   }, [dictionary, locale, setLocale]);

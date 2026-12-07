@@ -449,6 +449,12 @@ export function createBindingService({
       return unavailablePresentation();
     }
   };
+  const omitUnregisteredProviders = (stored: BindingRead): BindingRead => {
+    const binding = stored.binding;
+    if (!binding) return stored;
+    const providers = binding.providers.filter((entry) => sourceControlProviderDescriptors.has(entry.provider));
+    return providers.length === binding.providers.length ? stored : { ...stored, binding: { ...binding, providers } };
+  };
   const presentRead = async (stored: BindingRead) => {
     if (!stored.binding) return { ...stored, repository: await withSshHostNames(stored.repository, resolveHostName) };
     const binding = stored.binding;
@@ -614,7 +620,8 @@ export function createBindingService({
     };
     if (boundRemote.credentialId) authority.credentialId = boundRemote.credentialId;
     const primaryOf = (current.binding?.providers ?? [])
-      .filter((candidate) => candidate.primaryRemote === remote && candidate.readiness === 'ready')
+      .filter((candidate) => candidate.primaryRemote === remote && candidate.readiness === 'ready'
+        && sourceControlProviderDescriptors.has(candidate.provider))
       .map((candidate) => candidate.provider);
     if (primaryOf.length) authority.primaryOf = primaryOf;
     return Object.freeze(authority);
@@ -659,8 +666,8 @@ export function createBindingService({
   return {
     resolveContext: async <Directory>(directory: Directory) => withSshHostNames(publicContext(await resolve(directory)), resolveHostName),
     listRemoteGrants: () => store.listRemoteGrants(),
-    get: async <Directory>(directory: Directory, plannedRemote?: PlannedRemote) => presentRead(await readCurrent(await resolve(directory, plannedRemote))),
-    present: presentRead,
+    get: async <Directory>(directory: Directory, plannedRemote?: PlannedRemote) => presentRead(omitUnregisteredProviders(await readCurrent(await resolve(directory, plannedRemote)))),
+    present: async (stored: BindingRead) => presentRead(omitUnregisteredProviders(stored)),
     validateReadContext: (input: ReadContextRequest) => validateAuthority(input, invalidReadInput, bindingInputError),
     validateMutationContext: async (input: MutationContextBody) => {
       const context = await validateAuthority(input, mutationContextError);

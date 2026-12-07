@@ -50,7 +50,7 @@ export const IntegrationsPage: React.FC = () => {
           contentClassName={SETTINGS_SPACE_ROW_CLASS}
         >
           {sourceControlProviders.map((descriptor) => (
-            <SourceControlProviderCard key={descriptor.id} descriptor={descriptor} />
+            <SourceControlProviderCard key={descriptor.id} descriptor={descriptor} startsOpen={sourceControlProviders.length === 1} />
           ))}
         </SettingsSection>
       ) : null}

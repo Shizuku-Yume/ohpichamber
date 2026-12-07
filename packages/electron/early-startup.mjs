@@ -126,9 +126,24 @@ export const readThemeSource = () => {
   return 'system';
 };
 
-export const readPreferredLocale = () => {
-  const settings = { ...readSettingsRoot(), ...readPreferencesValues() };
-  return typeof settings.locale === 'string' ? settings.locale : 'en';
+export const detectSystemLocale = (preferredLanguages) => {
+  for (const language of preferredLanguages) {
+    const normalized = language.toLowerCase().replace(/_/g, '-');
+    if (normalized.startsWith('zh')) return 'zh-CN';
+    if (normalized.startsWith('en')) return 'en';
+  }
+  return 'en';
+};
+
+const systemLocaleTags = () => {
+  const languages = app.getPreferredSystemLanguages();
+  return languages.length ? languages : [app.getLocale()];
+};
+
+export const readPreferredLocale = (systemLanguages) => {
+  const { locale } = { ...readSettingsRoot(), ...readPreferencesValues() };
+  if (locale === 'en' || locale === 'zh-CN') return locale;
+  return detectSystemLocale(systemLanguages ?? systemLocaleTags());
 };
 
 export const getWindowIconPath = () => {

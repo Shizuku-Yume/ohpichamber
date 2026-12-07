@@ -164,6 +164,23 @@ describe('getLinkedIssues', () => {
     const tracker = { ...linear, kind: 'tracker', provider: 'linear' };
     expect(getLinkedIssues(sessionWith([github, linear, tracker]))).toEqual([github]);
   });
+  test('hides repository rows of a retired provider in a mixed set while GitHub rows still show', () => {
+    const gitlabIssue = { id: 'gitlab.example.com:platform/tools/repo#9', number: 9, title: 'Legacy', url: 'https://gitlab.example.com/platform/tools/repo/-/issues/9', kind: 'issue' as const, linkedAt: 2 };
+    const gitlabPull = { ...gitlabIssue, id: 'gitlab.example.com:platform/tools/repo#4', number: 4, kind: 'pull' as const, url: 'https://gitlab.example.com/platform/tools/repo/-/merge_requests/4' };
+    const githubPull = issue({ id: 'acme/app#7', number: 7, kind: 'pull', title: 'Fix', url: 'https://github.com/acme/app/pull/7' });
+    const githubOnly = createRepositoryUrlMatcher([githubLikeDescriptor()], []);
+    const session = sessionWith([gitlabIssue, githubPull, gitlabPull, issue()]);
+
+    // The rows still read as valid links — they are not malformed — but no
+    // repository projection resolves them: the retired provider's URL shapes
+    // no longer match, so the sidebar hides them as inert legacy data.
+    expect(getLinkedIssues(session)).toHaveLength(4);
+    expect(getLinkedSidebarIssues(session, githubOnly).map((entry) => entry.source)).toEqual(['repository']);
+    expect(getLinkedSidebarChanges(session, githubOnly).map((entry) => entry.repository?.provider ?? null)).toEqual(['github']);
+    expect(getRepositoryThreadRef(gitlabIssue, githubOnly)).toBeNull();
+    expect(getRepositoryThreadRef(githubPull, githubOnly)?.provider).toBe('github');
+  });
+
 
   test('survives a non-array payload', () => {
     expect(getLinkedIssues(sessionWith({ nope: true }))).toEqual([]);
@@ -267,9 +284,9 @@ describe('getLinkedSidebarChanges', () => {
     expect(getLinkedSidebarChanges(relinked, matcher).map((change) => change.title)).toEqual(['MR, renamed']);
 
     const mergeHostIssue = sessionWith([issue({ id: 'a/b#3', number: 3, url: 'https://merge.example.com/a/b/-/issues/3' })]);
-    expect(getLinkedSidebarIssues(mergeHostIssue, githubOnly).map((entry) => entry.source)).toEqual(['external']);
+    expect(getLinkedSidebarIssues(mergeHostIssue, githubOnly)).toEqual([]);
     expect(getLinkedSidebarIssues(mergeHostIssue, matcher).map((entry) => entry.source)).toEqual(['repository']);
-    expect(getLinkedSidebarIssues(mergeHostIssue, githubOnly).map((entry) => entry.source)).toEqual(['external']);
+    expect(getLinkedSidebarIssues(mergeHostIssue, githubOnly)).toEqual([]);
   });
 });
 

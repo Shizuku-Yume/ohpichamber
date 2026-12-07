@@ -202,9 +202,6 @@ const buildLinkedSidebarChanges = (session: Session | null | undefined, matcher:
       seen.add(repository.key);
       return [{ key: repository.key, identifier: repositoryThreadIdentifier(repository, matcher), url: entry.url, title: entry.title, repository }];
     }
-    // A stored repository row whose URL no registered provider recognizes is
-    // not a foreign link: it belonged to a provider this build no longer
-    // ships, so it stays hidden rather than rendering as a dead external item.
     if (entry.kind === 'pull') return [];
     return entry.kind === 'external'
       ? [{ key: entry.id, identifier: entry.identifier, url: entry.url, title: entry.title }]

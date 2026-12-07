@@ -446,9 +446,6 @@ export function createSourceControlAuthStore({ filePath, fsImpl = fs, lockWaitMs
     const section = state.providers[provider];
     if (!section) throw invalidState();
     if (section.raw !== undefined) {
-      // A retired provider's section stays opaque for the file's lifetime: no
-      // read parses it back into credentials, so its tokens never reach a
-      // request. Unknown sections still parse lazily for their owning builds.
       if (RETIRED_SECTIONS.includes(provider)) return {};
       const parsed = parseSection(section.raw, originInstanceParser(provider), state.version === INSTANCE_SSH_URL_VERSION);
       state.providers[provider] = parsed;

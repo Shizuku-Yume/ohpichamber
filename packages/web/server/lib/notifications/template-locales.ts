@@ -69,8 +69,7 @@ export function detectNotificationSystemLocale(preferredLanguages: readonly stri
 }
 
 const systemLocaleTags = () => {
-  const env = typeof process === 'undefined' ? {} : process.env;
-  const tagged = [env.LC_ALL, env.LC_MESSAGES, env.LANG].find((value) => typeof value === 'string' && value.trim());
+  const tagged = [process.env.LC_ALL, process.env.LC_MESSAGES, process.env.LANG].find((value) => value?.trim());
   return tagged ? [tagged] : [];
 };
 
@@ -88,8 +87,6 @@ export function normalizeNotificationLocale(value: string | null | undefined, sy
   const base = normalized.split('-')[0];
   const direct = tags.find((tag) => tag.toLowerCase().split('-')[0] === base);
   if (direct) return direct;
-  // A retired stored locale resolves through system-locale detection: any zh*
-  // tag maps to Simplified Chinese, everything else falls back to English.
   return detectNotificationSystemLocale(systemLanguages);
 }
 

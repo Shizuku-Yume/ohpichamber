@@ -128,7 +128,6 @@ export const readThemeSource = () => {
 
 export const detectSystemLocale = (preferredLanguages) => {
   for (const language of preferredLanguages) {
-    if (typeof language !== 'string') continue;
     const normalized = language.toLowerCase().replace(/_/g, '-');
     if (normalized.startsWith('zh')) return 'zh-CN';
     if (normalized.startsWith('en')) return 'en';
@@ -137,19 +136,14 @@ export const detectSystemLocale = (preferredLanguages) => {
 };
 
 const systemLocaleTags = () => {
-  if (typeof app.getPreferredSystemLanguages === 'function') {
-    const languages = app.getPreferredSystemLanguages();
-    if (Array.isArray(languages) && languages.length) return languages;
-  }
-  const locale = typeof app.getLocale === 'function' ? app.getLocale() : '';
-  return locale ? [locale] : [];
+  const languages = app.getPreferredSystemLanguages();
+  return languages.length ? languages : [app.getLocale()];
 };
 
-export const readPreferredLocale = (systemLanguages = systemLocaleTags()) => {
-  const settings = { ...readSettingsRoot(), ...readPreferencesValues() };
-  const stored = typeof settings.locale === 'string' ? settings.locale : '';
-  if (stored === 'en' || stored === 'zh-CN') return stored;
-  return detectSystemLocale(systemLanguages);
+export const readPreferredLocale = (systemLanguages) => {
+  const { locale } = { ...readSettingsRoot(), ...readPreferencesValues() };
+  if (locale === 'en' || locale === 'zh-CN') return locale;
+  return detectSystemLocale(systemLanguages ?? systemLocaleTags());
 };
 
 export const getWindowIconPath = () => {

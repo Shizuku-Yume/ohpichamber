@@ -23,6 +23,7 @@ export function installNativeElectron({ directory, app: appOverrides = {}, fetch
     whenReady: () => new Promise(() => {}),
     getPath: () => directory, getAppPath: () => directory,
     getVersion: () => '2.7.2', getName: () => 'OhPiChamber Test',
+    getPreferredSystemLanguages: () => ['en-US'], getLocale: () => 'en-US',
     isDefaultProtocolClient: () => true,
     exit: (code) => { throw new Error(`Unexpected app exit: ${code}`); },
     focus() {},

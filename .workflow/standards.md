@@ -2,7 +2,7 @@
 
 ## What this project is
 
-OhPiChamber is an OpenChamber fork that runs on OMP instead of OpenCode, across Web/PWA, Electron, mobile and the Guest SDK. v1.0.0 is released and every migration effort is closed. Open work lives in `specs/` and `tasks/` and shows in `.workflow/bin/workflow next`; [development.md](development.md) keeps the current state, known limits, lessons and effort history.
+OhPiChamber is an OpenChamber fork that runs on OMP instead of OpenCode, across Web/PWA, Electron and mobile, in English and Simplified Chinese, with GitHub as the only source-control provider (the Guest SDK, extension platform and other forges were cut in `scope-cut-1206`). v1.0.0 is released and every migration effort is closed. Open work lives in `specs/` and `tasks/` and shows in `.workflow/bin/workflow next`; [development.md](development.md) keeps the current state, known limits, lessons and effort history.
 
 ## Starting a conversation
 
@@ -19,11 +19,11 @@ bun run type-check
 bun run lint
 ```
 
-After a merge or pull, run `bun install` before any check: its postinstall rebuilds the `dist/` of `packages/agent-contract`, `packages/agent-service` and `packages/sdk`, which every other package imports.
+After a merge or pull, run `bun install` before any check: its postinstall rebuilds the `dist/` of `packages/agent-contract` and `packages/agent-service`, which every other package imports.
 
 Real-provider checks configure the provider through the app inside the isolated run, or use a read-only copy of `~/.omp/agent/models.yml` and `~/.omp/agent/agent.db` in `<isolated-HOME>/.omp/agent/`; never modify `~/.omp/agent`.
 
-Data isolation: `~/.config/ohpichamber` (web/CLI host data) and `~/.config/OhPiChamber` (Electron userData) are the maintainer's real product data directories and must NEVER be touched by dev or test runs. Every real-path, dev or test run sets `HOME`, `OPENCHAMBER_DATA_DIR`, and `OPENCHAMBER_DESKTOP_USER_DATA_DIR` to a throwaway directory under `/tmp` or the task's evidence directory; never run the Host on the default data directory.
+Data isolation: `~/.config/ohpichamber` (web/CLI host data) and `~/.config/OhPiChamber` (Electron userData) are the maintainer's real product data directories and must NEVER be touched by dev or test runs. Every real-path, dev or test run sets `HOME`, `OHPICHAMBER_DATA_DIR`, and `OHPICHAMBER_DESKTOP_USER_DATA_DIR` to a throwaway directory under `/tmp` or the task's evidence directory (the `OPENCHAMBER_*` spellings are inert; only the fresh `HOME` protected runs that used them); never run the Host on the default data directory.
 
 Evidence: `/home/shizuku/Project/ohpichamber-omp-artifacts/`, outside the repository, one directory per task and date (for example `task78-2026-10-24/`). Never a temporary directory.
 Gates: `bun run check`, `bun run type-check`, `bun run type-check:web` (server type-check, not covered by `check`), `bun run lint`.
@@ -35,7 +35,6 @@ Design: `packages/ui/src/styles/design-system.css` and `typography.css` (tokens)
 `packages/web` - web surface, Host Gateway, and CLI.
 `packages/electron` - native desktop shell and privileged boundary.
 `packages/mobile` - Capacitor shell and mobile surface.
-`packages/sdk` - Guest SDK contract and examples.
 `.workflow/design` - system design: scope, architecture, Canonical API contract semantics, and the unreleased isolated-spaces design. `design/README.md` sets precedence.
 `.workflow/development.md` - current state, known limits, lessons, effort history.
 `.workflow/decisions.md` - decisions still in force; `done/<effort>/closeout.md` keeps each closed effort's record.

@@ -44,11 +44,22 @@ describe('notification template locales', () => {
     expect(normalizeNotificationLocale('zh')).toBe('zh-CN');
   });
 
-  it('falls back to English for a tag it does not know', () => {
+  it('falls back to English for a tag it does not know when the system speaks no Chinese', () => {
     expect(normalizeNotificationLocale('')).toBe('en');
     expect(normalizeNotificationLocale(undefined)).toBe('en');
-    expect(normalizeNotificationLocale('xx-YY')).toBe('en');
-    expect(notificationTexts('xx-YY')).toBe(NOTIFICATION_TEXT_BY_LOCALE.en);
+    expect(normalizeNotificationLocale('xx-YY', [])).toBe('en');
+    expect(normalizeNotificationLocale('xx-YY', ['en-US'])).toBe('en');
+    expect(normalizeNotificationLocale('xx-YY', ['de-DE'])).toBe('en');
+  });
+
+  it('resolves a retired stored locale through system-locale detection', () => {
+    expect(normalizeNotificationLocale('de', ['zh-CN'])).toBe('zh-CN');
+    expect(normalizeNotificationLocale('de', ['zh-Hant-TW'])).toBe('zh-CN');
+    expect(normalizeNotificationLocale('fr', ['zh-HK', 'en-US'])).toBe('zh-CN');
+    expect(normalizeNotificationLocale('de', ['en-US'])).toBe('en');
+    expect(normalizeNotificationLocale('de', [])).toBe('en');
+    expect(notificationTexts('de', ['zh_TW'])).toBe(NOTIFICATION_TEXT_BY_LOCALE['zh-CN']);
+    expect(notificationTexts('de', ['en-GB'])).toBe(NOTIFICATION_TEXT_BY_LOCALE.en);
   });
 
   it('builds the four templates from the language of the caller', () => {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -41,3 +42,65 @@ for (const [platform, moduleUrl, expected] of [
     assert.equal(resolve(), path[platform].join(appPath, 'browser-panel-preload.cjs'));
   });
 }
+
+
+// The locale helpers read the real settings files through module-local helpers;
+// the tests extract them the way the preload resolver tests above do and run
+// them against isolated temporary directories.
+const localeSource = (() => {
+  const start = source.indexOf('export const detectSystemLocale');
+  const end = source.indexOf('export const getWindowIconPath');
+  return source.slice(start, end).replaceAll('export const', 'const');
+})();
+
+const loadLocaleHelpers = (dataDir) => runInNewContext(
+  `${localeSource}; ({ detectSystemLocale, readPreferredLocale })`,
+  {
+    app: {
+      getPreferredSystemLanguages: () => [],
+      getLocale: () => 'en-US',
+    },
+    readSettingsRoot: () => {
+      try {
+        return JSON.parse(readFileSync(path.join(dataDir, 'settings.json'), 'utf8'));
+      } catch {
+        return {};
+      }
+    },
+    readPreferencesValues: () => ({}),
+    path,
+  },
+);
+
+const withDataDir = (t, locale) => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'ohpichamber-locale-'));
+  t.after(() => rmSync(dataDir, { recursive: true, force: true }));
+  writeFileSync(path.join(dataDir, 'settings.json'), JSON.stringify({ locale }));
+  return dataDir;
+};
+
+test('a retired stored locale resolves through system-locale detection', (t) => {
+  const { readPreferredLocale } = loadLocaleHelpers(withDataDir(t, 'de'));
+  assert.equal(readPreferredLocale(['zh-Hant-TW']), 'zh-CN');
+  assert.equal(readPreferredLocale(['zh-CN']), 'zh-CN');
+  assert.equal(readPreferredLocale(['fr-FR', 'zh-HK']), 'zh-CN');
+  assert.equal(readPreferredLocale(['en-US']), 'en');
+  assert.equal(readPreferredLocale(['de-DE']), 'en');
+  assert.equal(readPreferredLocale([]), 'en');
+});
+
+test('a live stored locale wins over the system languages', (t) => {
+  assert.equal(loadLocaleHelpers(withDataDir(t, 'en')).readPreferredLocale(['zh-CN']), 'en');
+  assert.equal(loadLocaleHelpers(withDataDir(t, 'zh-CN')).readPreferredLocale(['en-US']), 'zh-CN');
+});
+
+test('detectSystemLocale maps any zh* tag to zh-CN and everything else to en', (t) => {
+  const { detectSystemLocale } = loadLocaleHelpers(withDataDir(t, 'en'));
+  assert.equal(detectSystemLocale(['zh-HK']), 'zh-CN');
+  assert.equal(detectSystemLocale(['zh']), 'zh-CN');
+  assert.equal(detectSystemLocale(['zh-Hans-CN']), 'zh-CN');
+  assert.equal(detectSystemLocale(['fr-FR', 'zh-TW']), 'zh-CN');
+  assert.equal(detectSystemLocale(['en-GB']), 'en');
+  assert.equal(detectSystemLocale(['de-DE']), 'en');
+  assert.equal(detectSystemLocale([]), 'en');
+});

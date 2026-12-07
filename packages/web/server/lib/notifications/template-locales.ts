@@ -53,7 +53,28 @@ const DEFAULT_NOTIFICATION_LOCALE = 'en';
 const isNotificationLocale = (value: string): value is keyof typeof NOTIFICATION_TEXT_BY_LOCALE =>
   Object.hasOwn(NOTIFICATION_TEXT_BY_LOCALE, value);
 
-export function normalizeNotificationLocale(value: string | null | undefined) {
+const languageTagLocale = (tag: string) => {
+  const normalized = tag.toLowerCase().replace(/_/g, '-');
+  if (normalized.startsWith('zh')) return 'zh-CN' as const;
+  if (normalized.startsWith('en')) return 'en' as const;
+  return undefined;
+};
+
+export function detectNotificationSystemLocale(preferredLanguages: readonly string[] = []) {
+  for (const language of preferredLanguages) {
+    const detected = languageTagLocale(language);
+    if (detected) return detected;
+  }
+  return DEFAULT_NOTIFICATION_LOCALE;
+}
+
+const systemLocaleTags = () => {
+  const env = typeof process === 'undefined' ? {} : process.env;
+  const tagged = [env.LC_ALL, env.LC_MESSAGES, env.LANG].find((value) => typeof value === 'string' && value.trim());
+  return tagged ? [tagged] : [];
+};
+
+export function normalizeNotificationLocale(value: string | null | undefined, systemLanguages: readonly string[] = systemLocaleTags()) {
   const requested = value?.trim?.();
   if (!requested) return DEFAULT_NOTIFICATION_LOCALE;
   if (isNotificationLocale(requested)) return requested;
@@ -65,15 +86,19 @@ export function normalizeNotificationLocale(value: string | null | undefined) {
   const regional = tags.find((tag) => normalized.startsWith(`${tag.toLowerCase()}-`));
   if (regional) return regional;
   const base = normalized.split('-')[0];
-  return tags.find((tag) => tag.toLowerCase().split('-')[0] === base) ?? DEFAULT_NOTIFICATION_LOCALE;
+  const direct = tags.find((tag) => tag.toLowerCase().split('-')[0] === base);
+  if (direct) return direct;
+  // A retired stored locale resolves through system-locale detection: any zh*
+  // tag maps to Simplified Chinese, everything else falls back to English.
+  return detectNotificationSystemLocale(systemLanguages);
 }
 
-export function notificationTexts(locale: string | null | undefined) {
-  return NOTIFICATION_TEXT_BY_LOCALE[normalizeNotificationLocale(locale)];
+export function notificationTexts(locale: string | null | undefined, systemLanguages?: readonly string[]) {
+  return NOTIFICATION_TEXT_BY_LOCALE[normalizeNotificationLocale(locale, systemLanguages ?? systemLocaleTags())];
 }
 
-export function defaultNotificationTemplates(locale: string | null | undefined) {
-  const texts = notificationTexts(locale);
+export function defaultNotificationTemplates(locale: string | null | undefined, systemLanguages?: readonly string[]) {
+  const texts = notificationTexts(locale, systemLanguages);
   return {
     completion: { title: texts.readyTitle, message: texts.readyMessage },
     error: { title: texts.errorTitle, message: '{last_message}' },

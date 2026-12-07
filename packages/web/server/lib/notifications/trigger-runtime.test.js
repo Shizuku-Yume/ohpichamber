@@ -157,6 +157,28 @@ describe('canonical notification triggers', () => {
     expect(f.native[0].body).toBe('Host session');
   });
 
+  it('notifies in the system language when the stored locale is retired', async () => {
+    const previous = { LC_ALL: process.env.LC_ALL, LC_MESSAGES: process.env.LC_MESSAGES, LANG: process.env.LANG };
+    process.env.LC_ALL = 'zh_CN.UTF-8';
+    delete process.env.LC_MESSAGES;
+    delete process.env.LANG;
+    try {
+      const f = fixture({ locale: 'de' });
+      await f.runtime.processCanonicalEvent(terminal(), scope);
+      expect(f.web[0].title).toBe('Agent 已完成');
+      expect(f.web[0].body).toBe('Assistant 已完成任务');
+    } finally {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+    const english = fixture({ locale: 'de' });
+    delete process.env.LC_ALL;
+    await english.runtime.processCanonicalEvent(terminal(), scope);
+    expect(english.web[0].title).toBe('Agent is ready');
+  });
+
   it('completes an empty custom template field with the language default', async () => {
     const f = fixture({ locale: 'zh-CN', notificationTemplates: { completion: { title: '', message: '' } } });
     await f.runtime.processCanonicalEvent(terminal(), scope);

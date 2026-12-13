@@ -2,6 +2,7 @@ import { spawn as nodeSpawn, type ChildProcess, type Serializable, type SpawnOpt
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import {
@@ -26,7 +27,10 @@ import {
   type HostSkillSourceOperation,
   type HostSkillSourceResult,
 } from '@ohpichamber/agent-service/private-protocol';
-import { AgentServiceReadySchema } from '@ohpichamber/agent-contract';
+import {
+  normalizeAnnouncement, probeReadiness, SECRET_HEADER, serviceStderrSummary,
+  SpawnFailureSchema, STARTUP_FAILURE_LINE, waitWithin,
+} from './agent-service-process.js';
 import { resolveHostPermissionMode } from '../permission-auto-accept/host-channel.js';
 import { isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
@@ -148,8 +152,6 @@ const defaultRegistry: AgentServiceRegistry = {
 
 const STARTUP_TIMEOUT_MS = 15_000;
 const STOP_TIMEOUT_MS = 5_000;
-const ANNOUNCEMENT_TYPE = 'agent-service.listening';
-const SECRET_HEADER = 'X-Internal-Secret';
 const DIAGNOSTIC_MAX_MESSAGE = 2_048;
 const DIAGNOSTIC_MAX_CHUNK = 8_192;
 const DIAGNOSTIC_MAX_PER_SECOND = 20;
@@ -161,10 +163,6 @@ const DiagnosticMessageSchema = z.object({
   message: z.string(),
   rootSessionId: z.string().optional(),
   workerGeneration: z.string().optional(),
-});
-const AnnouncementSchema = z.object({
-  type: z.literal(ANNOUNCEMENT_TYPE),
-  port: z.number().int().min(1).max(65535),
 });
 const IpcMessageHeaderSchema = z.object({
   type: z.string(),
@@ -237,44 +235,6 @@ const buildServiceEnvironment = (overrides: Record<string, string> = {}) => {
   }
   return environment;
 };
-const timeoutSignal = (ms: number): AbortSignal => AbortSignal.timeout(ms);
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-const waitWithin = async <Result>(
-  operation: Promise<Result>,
-  milliseconds: number,
-  message: string,
-  signal?: AbortSignal,
-): Promise<Result> => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let onAbort: (() => void) | undefined;
-  try {
-    return await Promise.race([
-      operation,
-      new Promise<Result>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error(message)), milliseconds);
-        if (signal) {
-          onAbort = () => reject(new Error('Agent service startup cancelled'));
-          if (signal.aborted) onAbort();
-          else signal.addEventListener('abort', onAbort, { once: true });
-        }
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-    if (signal && onAbort) signal.removeEventListener('abort', onAbort);
-  }
-};
-
-const normalizeAnnouncement = (line: string): number | null => {
-  try {
-    const parsed = AnnouncementSchema.safeParse(JSON.parse(line));
-    return parsed.success ? parsed.data.port : null;
-  } catch {
-    return null;
-  }
-};
-
 export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOptions): AgentServiceSupervisor => {
   const {
     bunPath = 'bun',
@@ -567,7 +527,15 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     if (suppressionFlushTimer) { clearTimeout(suppressionFlushTimer); suppressionFlushTimer = null; }
   };
 
-  const killChild = async (): Promise<void> => {
+  const unregisterManagedChild = async (pid: number, pending?: Promise<void>): Promise<void> => {
+    const unregister = async () => {
+      try { await processRegistry.unregisterManagedProcess(pid); } catch { void 0; }
+    };
+    if (pending) void pending.then(unregister);
+    else await unregister();
+  };
+
+  const killChild = async (pendingRegistration?: Promise<void>): Promise<void> => {
     if (!child) return;
     const current = child;
     const currentPid = current.pid;
@@ -601,9 +569,7 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
       await waitForProcessTreeExit(currentPid, { graceMs: 500 });
     }
     if (currentPid !== undefined && Number.isInteger(currentPid)) {
-      try {
-        await processRegistry.unregisterManagedProcess(currentPid);
-      } catch { void 0; }
+      await unregisterManagedChild(currentPid, pendingRegistration);
     }
     if (child === current) child = null;
     if (terminating === current) terminating = null;
@@ -634,7 +600,7 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     if (phase === 'ready') return state();
     if (startupPromise) return startupPromise;
     const myLifecycle = lifecycle;
-    let deadline = 0;
+    let pendingRegistration: Promise<void> | undefined;
     const controller = new AbortController();
     startupController = controller;
     startupPromise = (async () => {
@@ -644,7 +610,8 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
       accepting = false;
       await reapPreviousManagedChildren();
       if (lifecycle !== myLifecycle) throw new Error('Agent service startup cancelled');
-      deadline = Date.now() + startupTimeoutMs;
+      const deadline = Date.now() + startupTimeoutMs;
+      const remaining = () => Math.max(1, deadline - Date.now());
       if (!policyStore && dataDir) { policyStore = openApprovalPolicyStore({ dataDir }); ownsPolicyStore = true; }
       const bytes = randomBytes(32);
       secret = Buffer.from(bytes).toString('hex');
@@ -654,13 +621,16 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
         [MANAGED_PROCESS_TOKEN_ENV]: ownershipToken,
         [DIAGNOSTICS_LEVEL_ENV]: resolvedDiagnosticLevelName,
       };
-      const launched = spawn(bunPath, ['--no-env-file', entrypoint, '--port', '0'], {
-        cwd: dataDir,
-        env: childEnv,
-        detached: process.platform !== 'win32',
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-      });
+      let launched: ChildProcess;
+      try {
+        launched = spawn(bunPath, ['--no-env-file', entrypoint, '--port', '0'], {
+          cwd: dataDir,
+          env: childEnv,
+          detached: process.platform !== 'win32',
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+        });
+      } catch (error) { throw SpawnFailureSchema.parse(error); }
       child = launched;
       const onPolicyMessage = (rawMessage: Serializable) => {
         const header = IpcMessageHeaderSchema.safeParse(rawMessage);
@@ -676,11 +646,19 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
       launched.on('message', onPolicyMessage);
       launched.once('disconnect', () => hostActions.closeChild(launched));
       launched.once('close', () => { launched.removeListener('message', onPolicyMessage); hostActions.closeChild(launched); });
+      let listening = false;
       const maxStderrBuffer = 8_192;
       let stderrBuffer = '';
       const recordServiceLine = (line: string): void => {
         const text = line.trim();
         if (!text) return;
+        if (text === STARTUP_FAILURE_LINE && child === launched && phase === 'starting') {
+          const stage = listening ? 'readiness' : 'listening';
+          const message = `Agent service reported startup failure before ${stage}`;
+          recordDiagnostic({ source: 'service', level: 'error', message });
+          controller.abort(new Error(message));
+          return;
+        }
         const parsed = DiagnosticMessageSchema.safeParse((() => { try { return JSON.parse(text); } catch { return null; } })());
         if (parsed.success) {
           recordDiagnostic({
@@ -691,7 +669,9 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
             message: parsed.data.message,
           });
         } else {
-          recordDiagnostic({ source: 'service', level: 'error', message: 'Agent Service wrote unstructured stderr' });
+          const summary = serviceStderrSummary(text);
+          const message = summary ? `Agent Service (${phase}): ${summary}` : 'Agent Service wrote unstructured stderr';
+          recordDiagnostic({ source: 'service', level: 'error', message });
         }
       };
       launched.stderr?.on('data', (chunk: Buffer | string) => {
@@ -707,81 +687,91 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
         for (const line of lines) recordServiceLine(line);
       });
       launched.once('close', () => { if (stderrBuffer) { recordServiceLine(stderrBuffer); stderrBuffer = ''; } });
-      let announcement = '';
-      const announced = new Promise<number>((resolve, reject) => {
-        let done = false;
-        const finishResolve = (value: number) => { if (done) return; done = true; resolve(value); };
-        const finishReject = (reason: Error) => { if (done) return; done = true; reject(reason); };
-        const onData = (chunk: Buffer | string) => {
+      const announced = new Promise<number>((resolve) => {
+        let announcement = '';
+        launched.stdout?.on('data', (chunk: Buffer | string) => {
+          if (listening) return;
           announcement += chunk.toString();
           const lines = announcement.split(/\r?\n/);
           announcement = lines.pop() ?? '';
           for (const line of lines) {
             const discovered = normalizeAnnouncement(line);
-            if (discovered) finishResolve(discovered);
+            if (!discovered) continue;
+            listening = true;
+            resolve(discovered);
+            return;
           }
-        };
-        const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
-          finishReject(new Error(`Agent service exited before listening (${code ?? signal ?? 'unknown'})`));
-          if (child !== launched || phase === 'stopping' || terminating === launched) return;
-          if (restartStabilityTimer) { clearTimeout(restartStabilityTimer); restartStabilityTimer = null; }
-          child = null;
-          port = null;
-          ompVersion = null;
-          phase = 'failed';
-          relocationScopes.clear();
-          forkTickets.clear();
-          scopes.clear();
-          workspaceScopes.clear();
-          hostActions.closeChild(launched);
-          accepting = false;
-          if (launched.pid !== undefined && Number.isInteger(launched.pid)) {
-            void processRegistry.unregisterManagedProcess(launched.pid).catch(() => { void 0; });
-          }
-          scheduleRestart();
-        };
-        launched.stdout?.on('data', onData);
-        launched.once('error', (error) => finishReject(error));
-        launched.once('exit', onExit);
+        });
       });
-      await registerManagedChild(launched, ownershipToken);
-      const remaining = () => Math.max(1, deadline - Date.now());
-      port = await waitWithin(announced, remaining(), 'Agent service startup timed out', controller.signal);
+      launched.once('error', (error) => {
+        if (child !== launched || phase !== 'starting') return;
+        if (launched.pid === undefined) child = null;
+        controller.abort(SpawnFailureSchema.parse(error));
+      });
+      launched.once('exit', (code, signal) => {
+        if (child !== launched || phase === 'stopping' || terminating === launched) return;
+        if (phase === 'starting') {
+          const stage = listening ? 'readiness' : 'listening';
+          controller.abort(new Error(`Agent service exited before ${stage} (${code ?? signal ?? 'unknown'})`));
+        }
+        if (restartStabilityTimer) { clearTimeout(restartStabilityTimer); restartStabilityTimer = null; }
+        child = null;
+        port = null;
+        secret = null;
+        ompVersion = null;
+        phase = 'failed';
+        relocationScopes.clear();
+        forkTickets.clear();
+        scopes.clear();
+        workspaceScopes.clear();
+        hostActions.closeChild(launched);
+        accepting = false;
+        const pid = launched.pid;
+        if (pid !== undefined && Number.isInteger(pid)) {
+          void unregisterManagedChild(pid, pendingRegistration);
+        }
+        scheduleRestart();
+      });
+      pendingRegistration = Promise.resolve().then(() => registerManagedChild(launched, ownershipToken))
+        .finally(() => { pendingRegistration = undefined; });
+      const [discovered] = await waitWithin(Promise.all([announced, pendingRegistration]), remaining(), 'Agent service startup timed out', controller.signal);
+      controller.signal.throwIfAborted();
+      port = discovered;
       while (Date.now() < deadline && lifecycle === myLifecycle) {
-        try {
-          const response = await fetchImpl(`http://127.0.0.1:${port}/api/agent/v1/ready`, {
-            method: 'GET',
-            headers: { [SECRET_HEADER]: secret, Accept: 'application/json' },
-            signal: AbortSignal.any([controller.signal, timeoutSignal(Math.min(1500, remaining()))]),
-          });
-          if (response.status === 200) {
-            const body: JsonValue = z.json().parse(await response.json());
-            const parsedReady = AgentServiceReadySchema.parse(body);
-            if (parsedReady && lifecycle === myLifecycle) {
-              ompVersion = parsedReady.ompVersion ?? null;
-              phase = 'ready';
-              accepting = true;
-              if (fromRestart) {
-                if (!restartStabilityTimer) {
-                  restartStabilityTimer = setTimeout(() => { restartAttempts = 0; restartStabilityTimer = null; }, restartStabilityMs);
-                  restartStabilityTimer.unref?.();
-                }
-              } else {
-                restartAttempts = 0;
-              }
-              return state();
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(Math.min(1500, remaining()))]);
+        const result = await waitWithin(
+          probeReadiness(fetchImpl, discovered, secret, signal),
+          remaining(), 'Agent service readiness timed out', controller.signal,
+        );
+        controller.signal.throwIfAborted();
+        if (Date.now() >= deadline) break;
+        if (result instanceof Error) throw result;
+        if (result && child === launched && lifecycle === myLifecycle) {
+          ompVersion = result.ompVersion ?? null;
+          phase = 'ready';
+          accepting = true;
+          if (fromRestart) {
+            if (!restartStabilityTimer) {
+              restartStabilityTimer = setTimeout(() => { restartAttempts = 0; restartStabilityTimer = null; }, restartStabilityMs);
+              restartStabilityTimer.unref?.();
             }
+          } else {
+            restartAttempts = 0;
           }
-        } catch { void 0; }
-        await sleep(Math.min(100, remaining()));
+          return state();
+        }
+        await sleep(Math.min(100, remaining()), undefined, { signal: controller.signal })
+          .catch(() => controller.signal.throwIfAborted());
       }
       throw new Error(lifecycle === myLifecycle ? 'Agent service readiness timed out' : 'Agent service startup cancelled');
     })().catch(async (error) => {
-      phase = 'failed';
+      controller.abort();
+      if (lifecycle === myLifecycle) phase = 'failed';
       accepting = false;
-      await killChild();
+      secret = null;
       port = null;
       ompVersion = null;
+      await killChild(pendingRegistration);
       throw error;
     }).finally(() => {
       const startupFinished = startupPromise;
@@ -811,7 +801,7 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     restartAttempts = 0;
     accepting = false;
     hostActions.close();
-    startupController?.abort();
+    startupController?.abort(new Error('Agent service startup cancelled'));
     if (stopPromise) return stopPromise;
     stopPromise = (async () => {
       phase = 'stopping';

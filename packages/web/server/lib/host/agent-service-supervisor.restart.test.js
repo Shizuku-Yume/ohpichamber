@@ -66,6 +66,153 @@ const createSupervisor = (children, overrides = {}) => {
   return service;
 };
 
+describe('Agent Service startup', () => {
+  it('retries transport failures and the SDK warmup response before admitting requests', async () => {
+    const fetchImpl = vi.fn()
+      .mockRejectedValueOnce(new Error('connection refused'))
+      .mockResolvedValueOnce(Response.json({
+        type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', code: 'SERVICE_UNAVAILABLE',
+        status: 503, retryable: true, title: 'Agent Service unavailable', detail: 'SDK initialization is unavailable',
+      }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ ready: true, engine: 'omp', version: '1.0.0', ompVersion: '19.1.0' }));
+    const service = createSupervisor([], { fetchImpl });
+    await expect(service.start()).resolves.toMatchObject({ phase: 'ready', ompVersion: '19.1.0' });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    [200, { ready: true, engine: 'omp', version: 'unexpected' }, 'incompatible (HTTP 200)'],
+    [403, { code: 'private', detail: 'private' }, 'rejected (HTTP 403)'],
+    [503, {
+      type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', code: 'SERVICE_UNAVAILABLE',
+      status: 503, retryable: false, title: 'Unavailable', detail: 'private',
+    }, 'rejected (HTTP 503, SERVICE_UNAVAILABLE)'],
+  ])('stops on an incompatible or definitive HTTP %i result without exposing its body', async (status, body, reason) => {
+    const fetchImpl = vi.fn(async () => Response.json(body, { status }));
+    const service = createSupervisor([], { fetchImpl, startupTimeoutMs: 1_000 });
+    await expect(service.start()).rejects.toEqual(new Error(`Agent service readiness ${reason}`));
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(service.getState()).toEqual({ phase: 'failed', pid: null, port: null, ompVersion: null });
+  });
+
+  it('refuses a missing readiness route without waiting for its body', async () => {
+    const cancel = vi.fn();
+    const response = new Response(new ReadableStream({ cancel }), { status: 404 });
+    const service = createSupervisor([], { fetchImpl: async () => response, startupTimeoutMs: 1_000 });
+    await expect(service.start()).rejects.toThrow('readiness rejected (HTTP 404)');
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it('reports a failed spawn with only its known errno, without waiting for an exit', async () => {
+    const service = createSupervisor([], {
+      spawn: () => {
+        const child = new EventEmitter();
+        queueMicrotask(() => {
+          child.emit('error', Object.assign(new Error('private location'), { code: 'ENOENT' }));
+          child.emit('close');
+        });
+        return child;
+      },
+    });
+    await expect(service.start()).rejects.toEqual(new Error('Agent service spawn failed (ENOENT)'));
+    expect(service.getState().phase).toBe('failed');
+  });
+
+  it('observes an exit before announcement even when registration is still pending', async () => {
+    const registration = Promise.withResolvers();
+    const removed = Promise.withResolvers();
+    const unregister = vi.fn(removed.resolve);
+    const service = createSupervisor([], {
+      registry: { ...registry, registerManagedProcess: () => registration.promise, unregisterManagedProcess: unregister },
+      spawn: () => {
+        const child = Object.assign(new EventEmitter(), { pid: 50_002 });
+        queueMicrotask(() => { child.emit('exit', 2, null); child.emit('close'); });
+        return child;
+      },
+      startupTimeoutMs: 1_000,
+    });
+    try {
+      await expect(service.start()).rejects.toThrow('exited before listening (2)');
+      expect(unregister).not.toHaveBeenCalled();
+    } finally {
+      registration.resolve();
+    }
+    expect(await removed.promise).toBe(50_002);
+    expect(unregister).toHaveBeenCalledOnce();
+  });
+
+  it('orders unregister after a late registration without delaying startup timeout', async () => {
+    const children = [];
+    const registration = Promise.withResolvers();
+    const removed = Promise.withResolvers();
+    const unregister = vi.fn(removed.resolve);
+    const service = createSupervisor(children, {
+      registry: { ...registry, registerManagedProcess: () => registration.promise, unregisterManagedProcess: unregister },
+      startupTimeoutMs: 100,
+    });
+    try {
+      await expect(service.start()).rejects.toThrow('startup timed out');
+      expect(children[0].signalCode).toBe('SIGTERM');
+      expect(unregister).not.toHaveBeenCalled();
+    } finally {
+      registration.resolve();
+    }
+    expect(await removed.promise).toBe(children[0].pid);
+    expect(unregister).toHaveBeenCalledOnce();
+  }, 2_000);
+
+  it('rejects an exit during the readiness body and ignores a late success from that generation', async () => {
+    const children = [];
+    const entered = Promise.withResolvers();
+    const body = Promise.withResolvers();
+    const ready = { ready: true, engine: 'omp', version: '1.0.0' };
+    const service = createSupervisor(children, {
+      fetchImpl: async (_url, { signal }) => children.length === 1
+        ? { status: 200, json: () => { entered.resolve(signal); return body.promise; } }
+        : Response.json(ready),
+      startupTimeoutMs: 1_000,
+    });
+    const start = service.start();
+    const signal = await entered.promise;
+    children[0].emit('exit', 7, null);
+    children[0].emit('close');
+    await expect(start).rejects.toThrow('exited before readiness (7)');
+    expect(signal.aborted).toBe(true);
+    expect(service.getState()).toEqual({ phase: 'failed', pid: null, port: null, ompVersion: null });
+    await expect(service.request('/internal/workspaces')).rejects.toThrow('not accepting');
+    const next = await service.start();
+    body.resolve({ ...ready, ompVersion: 'stale' });
+    await new Promise(resolve => setImmediate(resolve));
+    expect(service.getState()).toEqual(next);
+    expect(children).toHaveLength(2);
+  });
+
+  it.each(['fetch', 'body'])('bounds a stalled readiness %s even if transport ignores abort', async (stage) => {
+    const stalled = new Promise(() => {});
+    const fetchImpl = vi.fn(async () => stage === 'fetch' ? stalled : { status: 200, json: () => stalled });
+    const service = createSupervisor([], { fetchImpl, startupTimeoutMs: 100 });
+    await expect(service.start()).rejects.toThrow('readiness timed out');
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(service.getState()).toEqual({ phase: 'failed', pid: null, port: null, ompVersion: null });
+  }, 2_000);
+
+  it('cancels in-flight readiness on stop without consuming a restart', async () => {
+    const children = [];
+    const entered = Promise.withResolvers();
+    const service = createSupervisor(children, {
+      fetchImpl: (_url, { signal }) => { entered.resolve(signal); return new Promise(() => {}); },
+    });
+    const start = service.start();
+    const signal = await entered.promise;
+    const stopped = service.stop();
+    await expect(start).rejects.toThrow('startup cancelled');
+    await stopped;
+    expect(signal.aborted).toBe(true);
+    expect(service.getState().phase).toBe('stopped');
+    expect(children).toHaveLength(1);
+  }, 2_000);
+});
+
 describe('Agent Service crash recovery', () => {
   it('restarts after an unexpected exit, backs off, and stops at the configured limit', async () => {
     const children = [];

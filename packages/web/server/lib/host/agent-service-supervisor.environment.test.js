@@ -113,6 +113,35 @@ describe('Agent Service spawn environment', () => {
     }
   }, 30_000);
 
+  it('stops a listening subprocess that reports a definitive startup failure without exiting', async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'agent-service-failed-env-'));
+    const entrypoint = path.join(root, 'failed-service-fixture.mjs');
+    await fs.writeFile(entrypoint, `
+import { createServer } from 'node:http';
+const server = createServer((_request, response) => {
+  response.writeHead(503);
+  response.end();
+});
+server.once('request', () => {
+  console.error('Agent Service startup failed: it must be launched by the Host supervisor over IPC');
+});
+server.listen(0, '127.0.0.1', () => {
+  console.log(JSON.stringify({ type: 'agent-service.listening', port: server.address().port }));
+});
+`);
+    service = createAgentServiceSupervisor({
+      bunPath: process.execPath,
+      entrypoint,
+      dataDir: root,
+      registry,
+      diagnosticsLevel: 'off',
+      spawn: (file, _args, options) => nodeSpawn(file, [entrypoint], options),
+    });
+
+    await expect(service.start()).rejects.toThrow('Agent service reported startup failure before readiness');
+    expect(service.getState()).toMatchObject({ phase: 'failed', pid: null, port: null });
+  });
+
   it.skipIf(!hasBun || process.platform !== 'linux')('the real Agent Service process carries no Host secret in /proc/<pid>/environ', async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), 'agent-service-real-env-'));
     const entrypoint = fileURLToPath(new URL('../../../../agent-service/src/index.ts', import.meta.url));

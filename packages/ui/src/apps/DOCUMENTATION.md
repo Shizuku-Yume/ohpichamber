@@ -50,7 +50,9 @@ snapshots are built here; native rendering and persistence live in
   open address-form draft underneath.
 - On mobile, `setSettingsDialogOpen` navigates the fullscreen Settings surface
   (landing on the requested page on phones or the page list) and clears the
-  dialog flag so callers need no mobile branch.
+  dialog flag so callers need no mobile branch. The shell loads `SettingsView`
+  only when the surface shows its content. Until then the shell handles Back;
+  the loading header keeps Close available without mounting the settings pages.
 - Mobile Settings exposes Projects (with project-scoped chat defaults and Add
   project opening `MobileSessionsSheet`'s picker above Settings); the main-window
   worktrees shortcut is omitted.

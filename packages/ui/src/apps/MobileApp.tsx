@@ -9,7 +9,6 @@ import { AppStartupOverlay } from '@/components/ui/AppStartupOverlay';
 import { LegacyDataNotice } from '@/components/onboarding/LegacyDataNotice';
 import { ChatView } from '@/components/views/ChatView';
 import { PlanView } from '@/components/views/PlanView';
-import { SettingsView } from '@/components/views/SettingsView';
 import { AppLinkConfirmDialog } from '@/components/chat/AppLinkConfirmDialog';
 import { SharedTrustConfirmDialog } from '@/components/projects/SharedTrustConfirmDialog';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -67,6 +66,7 @@ import { BusyDots } from '@/components/chat/message/parts/BusyDots';
 import { MobileConnectionWelcome, type MobileConnectionNotice } from './MobileConnectionWelcome';
 import { MobileHeader } from './MobileHeader';
 import { MobileInstancesSurface } from './MobileInstancesSurface';
+import { MobileSettingsSurface } from './MobileSettingsSurface';
 import { MobileSessionsSheet } from './MobileSessionsSheet';
 import { MobileFullscreenSurface } from './MobileFullscreenSurface';
 import { UsageStatsView } from '@/components/views/usage/UsageStatsView';
@@ -76,7 +76,7 @@ import { ScheduledTasksView, type ScheduledTasksLeaveReason } from '@/components
 import { MobileWorkspaceDrawer } from './MobileWorkspaceDrawer';
 import { shownMobileWorkspaceTabs, type MobileWorkspaceTab } from '@/lib/mobileWorkspaceTabs';
 import { DedicatedMobileAppProvider, useMobileSettingsSurfaceOpener, type MobileAppActions } from './mobileAppContext';
-import { connectMobileSettingsNavigation, MOBILE_SETTINGS_PAGES } from './mobileSettingsNavigation';
+import { connectMobileSettingsNavigation, MOBILE_SETTINGS_PAGES, type MobileSettingsStage } from './mobileSettingsNavigation';
 import { autoConnectLastInstance, getAutoConnectTargetLabel, logMobileConnectEvent, reprobeActiveConnection, suppressAutoConnectUntilManualConnect, type AutoConnectOutcome } from './mobileConnections';
 import { subscribeActiveRelayTunnelStatus } from '@/lib/relay/runtime-tunnel';
 import { isRelayLimitReached } from '@/lib/relay/tunnel-client';
@@ -141,7 +141,7 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
   const [openPlan, setOpenPlan] = React.useState<{ id: string; title: string; projectRef: ProjectRef } | null>(null);
   const [openReceivedPage, setOpenReceivedPage] = React.useState<{ receivedId: string; title: string } | null>(null);
 
-  const [settingsInitialMobileStage, setSettingsInitialMobileStage] = React.useState<'nav' | 'page-content'>('nav');
+  const [settingsInitialMobileStage, setSettingsInitialMobileStage] = React.useState<MobileSettingsStage>('nav');
   // When set, the Changes surface opens directly into the per-file diff for this path.
   const [changesRequest, setChangesRequest] = React.useState<
     { diff: { path: string; staged: boolean; scope?: 'turn' } } | { commit: MobileChangesCommitRequest } | null
@@ -633,25 +633,12 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
         ) : null}
 
         {activeSurface === 'settings' ? (
-          <MobileFullscreenSurface
-            open
+          <MobileSettingsSurface
             variant={surfaceVariant}
-            dialogAlign="app"
+            initialMobileStage={settingsInitialMobileStage}
+            registerBackHandler={registerSettingsBackHandler}
             onClose={closeSurface}
-            ariaLabel={t('mobile.menu.settings')}
-            headerless
-          >
-            <ErrorBoundary>
-              <SettingsView
-                forceMobile
-                isWindowed
-                initialMobileStage={settingsInitialMobileStage}
-                registerBackHandler={registerSettingsBackHandler}
-                visiblePageSlugs={[...MOBILE_SETTINGS_PAGES]}
-                onClose={closeSurface}
-              />
-            </ErrorBoundary>
-          </MobileFullscreenSurface>
+          />
         ) : null}
 
         {activeSurface === 'usage' ? (

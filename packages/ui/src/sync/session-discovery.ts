@@ -1,6 +1,7 @@
 import type { Session, SessionRuntimeStatus, Workspace } from "@ohpichamber/agent-contract"
 import type { StoreApi } from "zustand"
 import type { CanonicalClient } from "@/api/canonicalClient"
+import { isSessionDiscoveryFailed } from "@/stores/globalSessions"
 import { useGlobalSessionsStore } from "@/stores/useGlobalSessionsStore"
 import type { ChildStoreManager } from "./child-store"
 import { compareCounters, installSessionList } from "./event-reducer"
@@ -15,6 +16,7 @@ export type SessionDiscoveryDeps = {
   client: CanonicalClient
   isCurrent: () => boolean
   messageLoader: SessionMessageLoader
+  reconcileResume?: (target: SessionMessageTarget, behind: boolean) => void
 }
 
 const rowCopies = (state: State, sessionId: string): Session[] => {
@@ -139,8 +141,22 @@ export function createSessionDiscovery(deps: SessionDiscoveryDeps): (directory: 
     const isStale = () => !deps.isCurrent() || deps.childStores.getChild(directory) !== store || store.getState().workspace?.workspaceId !== workspace.workspaceId
     const request = deps.client.listSessions(workspace.workspaceId).then(async (listed) => {
       if (isStale()) return
+      const prior = store.getState()
       await settleListedSessions(deps, directory, store, workspace, revision, listed)
       if (isStale()) return
+      if (deps.reconcileResume) {
+        for (const item of listed.items) {
+          if (item.workspaceId !== workspace.workspaceId || !isRootLive(item) || item.archivedAt !== undefined) continue
+          const sessionId = item.sessionId
+          if (isSessionDiscoveryFailed(item, listed.errors) || (prior.sessionEventRevision?.[sessionId] ?? 0) > revision
+            || (prior.sessionDeletedRevision?.[sessionId] ?? 0) > revision) continue
+          const cached = store.getState().snapshot[sessionId]?.session
+          const behind = cached?.workspaceId === workspace.workspaceId && item.epoch === cached.epoch
+            && cached.runtimeStatus === item.runtimeStatus && cached.activeRunId === item.activeRunId
+            && compareCounters(item.headSequence, cached.headSequence) > 0
+          deps.reconcileResume({ directory, sessionId }, behind)
+        }
+      }
       const projection = projectStatuses(store, workspace.workspaceId)
       const committed = store.getState()
       const previousStatuses = committed.session_status

@@ -6,8 +6,11 @@ import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from '@/li
 import { resetWorkspaceDirectories } from '@/stores/globalSessions';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
-import type { SessionSnapshot, Subagent } from '@ohpichamber/agent-contract';
+import type { CanonicalEvent, SessionSnapshot, Subagent } from '@ohpichamber/agent-contract';
 import { useSubagentsStore } from '@/stores/useSubagentsStore';
+import { nativeApproval, nativeMessage, nativeQuestion, nativeSnapshot } from './session-message-loader-test-fixtures';
+import { useGlobalBlockingRequestsStore } from './global-blocking-requests';
+import { setActiveSession } from './stream-lifecycle';
 import { useSessionUIStore } from './session-ui-store';
 import { ChildStoreManager } from './child-store';
 import type { SessionMessageLoader } from './session-message-loader';
@@ -32,6 +35,13 @@ const nativeClient = (): CanonicalClient => Object.assign(new CanonicalClient(),
 });
 
 beforeEach(() => {
+  spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({}));
+  const source = Object.getOwnPropertyDescriptor(globalThis, 'EventSource');
+  Object.defineProperty(globalThis, 'EventSource', { configurable: true, value: undefined });
+  cleanups.push(() => {
+    if (source) Object.defineProperty(globalThis, 'EventSource', source);
+    else Reflect.deleteProperty(globalThis, 'EventSource');
+  });
   sequence += 1;
   switchRuntimeEndpoint({ apiBaseUrl: `https://connection-resume-${sequence}.test`, runtimeKey: `connection-resume-${sequence}` });
   useConfigStore.setState({ isConnected: originalConnected });
@@ -39,10 +49,10 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-  mock.restore();
   resetWorkspaceDirectories();
   useConfigStore.setState({ isConnected: originalConnected });
   switchRuntimeEndpoint({ apiBaseUrl: originalBase, runtimeKey: originalRuntime });
+  mock.restore();
 });
 
 type ResumeCounts = { retries: number; restarts: number };
@@ -56,8 +66,13 @@ function observe(manager: ChildStoreManager, counts: ResumeCounts) {
   spyOn(manager, 'refreshAfterStreamRestart').mockImplementation((directory) => { counts.restarts += 1; return restart(directory); });
 }
 
-async function mount(client: CanonicalClient = nativeClient()) {
+async function mount(client: CanonicalClient = nativeClient(), visibility?: EventTarget) {
   const dom = installHookTestDom();
+  if (visibility) Object.assign(document, {
+    visibilityState: 'visible',
+    addEventListener: visibility.addEventListener.bind(visibility),
+    removeEventListener: visibility.removeEventListener.bind(visibility),
+  });
   const root = createRoot(dom.container);
   let manager: ChildStoreManager | undefined;
   let loader: SessionMessageLoader | undefined;
@@ -95,6 +110,106 @@ async function setConnected(isConnected: boolean) {
 }
 
 describe('connection-triggered recovery resume', () => {
+  test('foreground repairs a silent attached stream once when only the authoritative head advanced', async () => {
+    const sessionId = 'session-silent';
+    const frame = (headSequence: string) => {
+      const snapshot = nativeSnapshot(sessionId, [nativeMessage(sessionId, 'message-' + headSequence)]);
+      Object.assign(snapshot.session, {
+        projectId: 'project-ready', workspaceId: 'workspace-ready', headSequence,
+        runtimeStatus: 'awaiting_approval', activeRunId: 'run-1',
+      });
+      snapshot.cursor = 'opaque-' + headSequence;
+      snapshot.activeRun = { sessionId, runId: 'run-1', origin: 'host', status: 'running', createdAt: 1 };
+      snapshot.approvals = [{ ...nativeApproval(sessionId), approvalId: 'approval-' + headSequence }];
+      snapshot.questions = [{ ...nativeQuestion(sessionId), questionId: 'question-' + headSequence }];
+      return snapshot;
+    };
+    let live = frame('4');
+    let errors: Awaited<ReturnType<CanonicalClient['listSessions']>>['errors'] = {};
+    let reads = 0;
+    let lists = 0;
+    let closed = 0;
+    const started = Promise.withResolvers<void>();
+    const recovered = Promise.withResolvers<SessionSnapshot>();
+    const attached = Promise.withResolvers<void>();
+    const retried = Promise.withResolvers<void>();
+    const streams: Array<{ cursor: string; emit: (event: CanonicalEvent) => void; fail: (error: Error) => void }> = [];
+    const client = nativeClient();
+    client.listSessions = async () => {
+      lists += 1;
+      return { items: [{ ...live.session, metadata: null, metadataRevision: '0', archiveRevision: '0' }], errors };
+    };
+    client.getSnapshot = async () => {
+      reads += 1;
+      if (reads !== 2) return live;
+      started.resolve();
+      return recovered.promise;
+    };
+    client.getQueue = async () => ({ sessionId, revision: '0', items: [] });
+    client.getSessionMetadata = async () => ({ sessionId, revision: '0', metadata: null });
+    client.subscribeSessionEvents = (_id, cursor, emit, _invalidate, fail) => {
+      streams.push({ cursor, emit, fail });
+      if (streams.length === 2) attached.resolve();
+      if (streams.length === 3) retried.resolve();
+      return () => { closed += 1; };
+    };
+    const approve = spyOn(client, 'respondApproval').mockRejectedValue(new Error('Unexpected approval reply'));
+    const visibility = new EventTarget();
+    const foreground = async () => act(async () => { visibility.dispatchEvent(new Event('visibilitychange')); });
+    setActiveSession('/repo', sessionId);
+    cleanups.push(() => setActiveSession('', ''));
+    const view = await mount(client, visibility);
+    const relist = async () => act(async () => {
+      view.getManager()?.requestBootstrap({ directory: '/repo', priority: 'selected', reason: 'server-connected', force: true });
+    });
+    const store = view.getManager()?.getChild('/repo');
+    if (!store) throw new Error('No session store');
+    expect(streams.map(stream => stream.cursor)).toEqual(['opaque-4']);
+    const initialLists = lists;
+    await foreground();
+    expect(lists).toBe(initialLists + 1);
+    expect(reads).toBe(1);
+    expect(closed).toBe(0);
+
+    live = frame('7');
+    await relist();
+    expect(lists).toBe(initialLists + 2);
+    expect(closed).toBe(0);
+    expect(reads).toBe(1);
+    await foreground();
+    expect(closed).toBe(1);
+    await started.promise;
+    await foreground();
+    expect(reads).toBe(2);
+    await act(async () => { recovered.resolve(live); await attached.promise; });
+    expect(streams.map(stream => stream.cursor)).toEqual(['opaque-4', 'opaque-7']);
+    expect(store.getState().permission[sessionId]).toEqual(live.approvals);
+    expect(store.getState().form[sessionId]).toEqual(live.questions);
+    expect(store.getState().message[sessionId]).toEqual(live.messages);
+    expect(useGlobalBlockingRequestsStore.getState().bySession.get(sessionId)?.permissions).toEqual(live.approvals);
+    streams[0].emit({ sessionId, epoch: 'epoch-a', sequence: '8', timestamp: 8, type: 'session.status', runtimeStatus: 'idle', activeRunId: null });
+    streams[0].fail(new Error('Stale stream'));
+
+    live = frame('6');
+    await foreground();
+    expect(store.getState().snapshot[sessionId].session.headSequence).toBe('7');
+    expect(store.getState().session_status[sessionId]).toBe('awaiting_approval');
+    expect(closed).toBe(1);
+    expect(reads).toBe(2);
+    live = frame('9');
+    errors = { [sessionId]: 'METADATA_READ_FAILED' };
+    await foreground();
+    expect(closed).toBe(1);
+    expect(reads).toBe(2);
+    errors = {};
+    await relist();
+    expect(closed).toBe(2);
+    await retried.promise;
+    expect(reads).toBe(3);
+    expect(store.getState().snapshot[sessionId].session.headSequence).toBe('9');
+    expect(approve).not.toHaveBeenCalled();
+  });
+
   test('a false-to-true connection transition resumes failed-bootstrap retry and stream restart once', async () => {
     const view = await mount();
     await setConnected(false);

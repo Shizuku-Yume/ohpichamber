@@ -289,7 +289,10 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
   useLayoutEffect(() => { for (const notify of directoryListeners.current) notify() }, [props.directory])
   const runtime = useMemo<SyncRuntime>(() => ({ childStores, messageLoader, client, runtimeKey: props.runtimeKey, currentDirectory }), [childStores, messageLoader, client, props.runtimeKey, currentDirectory])
   const system = useMemo<SyncSystem>(() => ({ ...runtime, directory: currentDirectoryValue }), [runtime, currentDirectoryValue])
-  const loadSessions = useMemo(() => createSessionDiscovery({ childStores, client, isCurrent, messageLoader }), [childStores, client, isCurrent, messageLoader])
+  const loadSessions = useMemo(() => createSessionDiscovery({
+    childStores, client, isCurrent, messageLoader,
+    reconcileResume: (target, behind) => pipelineRef.current?.reconcileResume(target, behind),
+  }), [childStores, client, isCurrent, messageLoader])
 
   useEffect(() => {
     currentRef.current = true
@@ -335,10 +338,10 @@ function RuntimeSyncProvider(props: { directory: string; children: React.ReactNo
           useBtwStore.getState().setPanelState(target.sessionId, { pendingSend: undefined, pending: true })
         }
         await messageLoader.refresh(target, undefined, { recovered: true })
-        // A failed read must reach the pipeline as a failure so it keeps its
-        // permanent-4xx backoff; a resolved refresh is the only success.
-        const failure = messageLoader.getSnapshot(target).error
-        if (failure) throw failure
+        const load = messageLoader.getSnapshot(target)
+        if (load.error) throw load.error
+        const snapshot = childStores.getChild(target.directory)?.getState().snapshot[target.sessionId]
+        return load.status === "ready" && load.resolved && snapshot?.session.runtimeStatus === "unavailable" ? "cold" : undefined
       },
       onDisconnect(target) {
         const store = childStores.getChild(target.directory)

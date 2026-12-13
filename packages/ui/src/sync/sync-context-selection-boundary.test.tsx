@@ -1,4 +1,4 @@
-import { describe, expect, spyOn, test } from "bun:test"
+import { describe, expect, jest, spyOn, test } from "bun:test"
 import React, { act } from "react"
 import { createRoot } from "react-dom/client"
 import { canonicalClient, type CanonicalClient } from "@/api/canonicalClient"
@@ -71,9 +71,13 @@ describe("SyncProvider native scope and selection boundaries", () => {
     }
   })
 
-  test.each([false, true])("a cold session opens its worker stream after send, including manual snapshot retry (manual=%s)", async manual => {
+  test.each(["initial", "manual", "visible", "hidden"])("a cold session stops recovery until an accepted send opens one fresh stream (%s)", async scenario => {
+    jest.useFakeTimers()
+    const recovering = scenario === "visible" || scenario === "hidden"
     const dom = installHookTestDom()
+    if (recovering) Object.defineProperty(document, "visibilityState", { configurable: true, value: scenario })
     const root = createRoot(dom.container)
+    const network = spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected network request"))
     const directory = "/workspace/cold-send"
     const target = { directory, sessionId: "cold-send-session" }
     const client = createNativeClient()
@@ -82,17 +86,29 @@ describe("SyncProvider native scope and selection boundaries", () => {
     useConfigStore.setState({ isConnected: true, hasEverConnected: true })
     let opened = false
     let reads = 0
-    let subscriptions = 0
+    const subscriptions: string[] = []
+    let disconnect: ((error: Error) => void) | undefined
     let event: ((value: CanonicalEvent) => void) | undefined
-    client.getSnapshot = async () => {
-      if (++reads === 1 && manual) throw new Error("Initial snapshot refused")
-      const snapshot = nativeSnapshot(target.sessionId, [])
-      return { ...snapshot, session: { ...snapshot.session, workspaceId: resolved.workspaceId, runtimeStatus: opened ? "idle" : "unavailable" } }
-    }
-    client.subscribeSessionEvents = (id, cursor, callback) => {
+    client.getSnapshot = async id => {
       expect(id).toBe(target.sessionId)
-      expect(cursor).toBe("epoch-a:4")
-      subscriptions += 1
+      if (++reads === 1 && scenario === "manual") throw new Error("Initial snapshot refused")
+      if (recovering && reads === 2) throw new Error("Snapshot read failed")
+      const snapshot = nativeSnapshot(target.sessionId, [])
+      snapshot.session.workspaceId = resolved.workspaceId
+      if (!opened) {
+        snapshot.session.epoch = "prior"
+        snapshot.cursor = "prior:4"
+        if (!recovering || reads > 1) snapshot.session.runtimeStatus = "unavailable"
+        snapshot.window.hasEarlier = recovering && reads === 3
+        if (recovering && reads === 4) snapshot.session.workspaceId = "wrong-workspace"
+      }
+      return snapshot
+    }
+    client.getHistory = async () => { throw new Error("History read failed") }
+    client.subscribeSessionEvents = (id, cursor, callback, _invalidated, onError) => {
+      expect(id).toBe(target.sessionId)
+      subscriptions.push(cursor)
+      disconnect = onError
       event = callback
       return () => { event = undefined }
     }
@@ -107,19 +123,34 @@ describe("SyncProvider native scope and selection boundaries", () => {
       if (!runtime) throw new Error("Sync runtime was not mounted")
       const store = runtime.childStores.ensureChild(directory, { bootstrap: false })
       store.setState({ workspace: resolved, project: resolved.projectId })
+      if (recovering) setActiveSession(directory, target.sessionId)
       await act(async () => { await runtime!.messageLoader.ensure(target) })
-      if (manual) {
+      if (recovering) {
+        expect(subscriptions).toEqual(["prior:4"])
+        disconnect?.(new Error("Worker disconnected"))
+        await act(async () => { jest.advanceTimersByTime(250) })
+        expect(runtime.messageLoader.getSnapshot(target).error?.message).toBe("Snapshot read failed")
+        await act(async () => { jest.advanceTimersByTime(500) })
+        expect(runtime.messageLoader.getSnapshot(target).error?.message).toBe("History read failed")
+        await act(async () => { jest.advanceTimersByTime(1000) })
+        expect(runtime.messageLoader.getSnapshot(target).resolved).toBe(false)
+        await act(async () => { jest.advanceTimersByTime(2000) })
+      }
+      if (scenario === "manual") {
         expect(runtime.messageLoader.getSnapshot(target).status).toBe("error")
         await act(async () => { await runtime!.messageLoader.refresh(target) })
       }
       expect(store.getState().snapshot[target.sessionId]?.session.runtimeStatus).toBe("unavailable")
-      expect(subscriptions).toBe(0)
+      expect(runtime.messageLoader.getSnapshot(target).status).toBe("ready")
+      const coldReads = reads
+      await act(async () => { jest.advanceTimersByTime(65_000) })
+      expect(reads).toBe(coldReads)
+      expect(subscriptions).toEqual(recovering ? ["prior:4"] : [])
       await act(async () => {
         await sendMessage({ ...target, request: { input: { text: "Hello", attachments: [], context: [] }, options: { providerId: "provider-a", modelId: "model-a", agentId: null, variant: null, reasoningEffort: null } } })
-        await new Promise(resolve => setTimeout(resolve, 0))
       })
       expect(create).toHaveBeenCalledTimes(1)
-      expect(subscriptions).toBe(1)
+      expect(subscriptions).toEqual(recovering ? ["prior:4", "epoch-a:4"] : ["epoch-a:4"])
       expect(runtime.messageLoader.getSnapshot(target).status).toBe("ready")
       await act(async () => {
         const envelope = { sessionId: target.sessionId, epoch: "epoch-a", timestamp: 5 }
@@ -128,15 +159,18 @@ describe("SyncProvider native scope and selection boundaries", () => {
         event!({ ...envelope, sequence: "7", type: "message.created", messageId: "assistant-live", turnId: "turn-live", role: "assistant" })
         event!({ ...envelope, sequence: "8", type: "part.started", messageId: "assistant-live", part: { type: "text", partId: "text-live", content: "" } })
         event!({ ...envelope, sequence: "9", type: "part.delta", partId: "text-live", delta: "Live reply" })
-        await new Promise(resolve => setTimeout(resolve, 40))
+        jest.advanceTimersByTime(40)
       })
       expect(store.getState().message[target.sessionId]?.find(message => message.messageId === "assistant-live")?.parts).toEqual([{ type: "text", partId: "text-live", content: "Live reply" }])
     } finally {
+      setActiveSession("", "")
       create.mockRestore()
       useConfigStore.setState(config, true)
       useSessionUIStore.getState().setCurrentSession(null)
       await act(async () => root.unmount())
       dom.restore()
+      network.mockRestore()
+      jest.useRealTimers()
     }
   })
 

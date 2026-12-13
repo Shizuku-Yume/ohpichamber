@@ -28,7 +28,7 @@ export type EventPipelineInput = {
   client: CanonicalClient
   isCurrent: () => boolean
   onEvents: (target: SessionMessageTarget, events: readonly CanonicalEvent[]) => boolean
-  recover: (target: SessionMessageTarget) => Promise<void>
+  recover: (target: SessionMessageTarget) => Promise<"cold" | void>
   onDisconnect?: (target: SessionMessageTarget, error?: unknown) => void
 }
 
@@ -44,6 +44,7 @@ export type EventPipeline = {
   has: (target: SessionMessageTarget) => boolean
   clearDirectory: (directory: string) => void
   reconnect: () => void
+  reconcileResume: (target: SessionMessageTarget, behind: boolean) => void
   cleanup: () => void
 }
 /**
@@ -117,11 +118,13 @@ export function createLiveChildTranscriptSync(refresh: (childSessionId: string) 
 /** One session stream and one recovery owner; no event translation or SDK transport. */
 export function createEventPipeline(input: EventPipelineInput): EventPipeline {
   const streams = new Map<string, SessionStream>()
+  const awaitingDiscovery = new WeakSet<SessionStream>()
   let disposed = false
   const key = (target: SessionMessageTarget) => `${target.directory}\n${target.sessionId}`
   const current = (stream: SessionStream) => !disposed && input.isCurrent() && streams.get(key(stream.target)) === stream
 
   const disconnect = (stream: SessionStream) => {
+    awaitingDiscovery.delete(stream)
     stream.generation += 1
     stream.cleanup?.()
     stream.cleanup = null
@@ -156,8 +159,9 @@ export function createEventPipeline(input: EventPipelineInput): EventPipeline {
       if (!current(stream)) return
       stream.recovering = true
       const generation = stream.generation
-      void input.recover(stream.target).then(() => {
+      void input.recover(stream.target).then((outcome) => {
         if (stream.generation !== generation || !current(stream)) return
+        if (outcome === "cold") return remove(stream)
         stream.recovering = false
         if (!stream.cleanup) scheduleRecovery(stream)
       }, (cause: unknown) => {
@@ -235,11 +239,18 @@ export function createEventPipeline(input: EventPipelineInput): EventPipeline {
     clearDirectory(directory) { for (const stream of streams.values()) if (stream.target.directory === directory) remove(stream) },
     reconnect() {
       for (const stream of streams.values()) {
-        if (stream.timer === undefined && !stream.disconnected) continue
+        if (stream.timer === undefined && !stream.disconnected) {
+          if (stream.cleanup) awaitingDiscovery.add(stream)
+          continue
+        }
         clearTimeout(stream.timer)
         stream.timer = undefined
         scheduleRecovery(stream, undefined, true)
       }
+    },
+    reconcileResume(target, behind) {
+      const stream = streams.get(key(target))
+      if (stream && awaitingDiscovery.delete(stream) && behind) scheduleRecovery(stream, undefined, true)
     },
     cleanup() { disposed = true; for (const stream of streams.values()) remove(stream) },
   }

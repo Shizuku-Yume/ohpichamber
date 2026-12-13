@@ -337,7 +337,73 @@ describe('canonical session route contracts', () => {
     }
   });
 
-  it('releases the command claim on a verified refusal so the same key admits again, but transport loss keeps it pending', async () => {
+  it.each([
+    ['capturePrompt', 404, 'SESSION_NOT_FOUND'],
+    ['beforeDispatch', 403, 'UNAUTHORIZED'],
+    ['attachment resolution', 400, 'INVALID_REQUEST'],
+    ['cold reopen', 503, 'SERVICE_UNAVAILABLE'],
+  ])('allows the same command key after %s fails before dispatch', async (failure, status, code) => {
+    const key = crypto.randomUUID();
+    const attachment = { attachmentId: 'attachment-1', name: 'plan.txt', mediaType: 'text/plain', size: 4, uri: 'attachment://attachment-1' };
+    const prompt = {
+      input: { text: 'Review the plan', attachments: [attachment], context: [] },
+      options: { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null },
+    };
+    const runs = [];
+    let recovered = false;
+    const { app } = createApp({
+      routes, canonical: true,
+      capturePrompt: async (_scope, body) => {
+        if (!recovered && failure === 'capturePrompt') {
+          throw Object.assign(new Error('Session scope is unavailable'), { status: 404, code: 'SESSION_NOT_FOUND' });
+        }
+        return body;
+      },
+      beforeDispatch: async () => {
+        if (!recovered && failure === 'beforeDispatch') {
+          throw Object.assign(new Error('Prompt scope changed'), { status: 403, code: 'UNAUTHORIZED' });
+        }
+      },
+      resolveAttachments: async (_scope, attachments) => {
+        if (!recovered && failure === 'attachment resolution') {
+          throw Object.assign(new Error('Attachment missing'), { code: 'INVALID_REQUEST' });
+        }
+        return attachments.map(({ attachmentId }) => ({ attachmentId, path: '/host/attachments/plan.txt' }));
+      },
+      service: {
+        getState: () => ({ phase: 'ready' }),
+        request: async (pathname, init) => {
+          if (pathname.endsWith('/reopen')) {
+            if (!recovered && failure === 'cold reopen') {
+              return Response.json({
+                type: 'urn:ohpichamber:problem:SERVICE_UNAVAILABLE', title: 'Unavailable', status: 503,
+                code: 'SERVICE_UNAVAILABLE', detail: 'Worker unavailable', retryable: true,
+              }, { status: 503 });
+            }
+            return Response.json(runtimeSession({ sessionId: 'ses_admitted', rootSessionId: 'ses_admitted', projectId: 'proj_1', workspaceId: 'ws_1' }));
+          }
+          if (!pathname.endsWith('/runs')) throw new Error(`Unexpected service request ${pathname}`);
+          const body = JSON.parse(init.body);
+          runs.push(body);
+          return Response.json({ run: { runId: body.runId, sessionId: 'ses_admitted', status: 'running', createdAt: 1 } });
+        },
+      },
+    });
+    const send = () => request(app).post('/api/agent/v1/sessions/ses_admitted/runs').set('Idempotency-Key', key).send(prompt);
+
+    const failed = await send().expect(status);
+    expect(failed.body.code).toBe(code);
+    expect(runs).toHaveLength(0);
+
+    recovered = true;
+    const accepted = await send().expect(200);
+    const replay = await send().expect(200);
+    expect(replay.body).toEqual(accepted.body);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ correlationId: key, runId: accepted.body.run.runId, request: prompt });
+  });
+
+  it('releases a verified refusal but keeps the key pending after transport loss or receipt failure', async () => {
     const pendingFor = (commandId) => {
       const db = new DatabaseSync(routeFixture.databasePath);
       try { return db.prepare("SELECT COUNT(*) AS count FROM host_direct_command WHERE command_id = ? AND state = 'pending'").get(commandId).count; } finally { db.close(); }
@@ -347,14 +413,16 @@ describe('canonical session route contracts', () => {
       createdAt: 1, updatedAt: 2, epoch: `epoch-${id}`, headSequence: '0', runtimeStatus: 'idle', activeRunId: null, mode: { kind: 'main' }
     });
     let mode = 'refuse';
+    const dispatches = [];
     const service = {
       getState: () => ({ phase: 'ready' }),
       request: async (pathname, init = {}) => {
         if (pathname.endsWith('/reopen')) return Response.json(runtime('ses_admitted'));
         if (pathname.endsWith('/runs')) {
+          const body = JSON.parse(init.body);
+          dispatches.push(body.correlationId);
           if (mode === 'refuse') return Response.json({ type: 'urn:ohpichamber:problem:RUN_ACTIVE', title: 'Run active', status: 409, code: 'RUN_ACTIVE', detail: 'A run is already active in this session', retryable: false }, { status: 409 });
           if (mode === 'loss') throw new Error('native disconnected');
-          const body = JSON.parse(init.body);
           return Response.json({ run: { runId: body.runId, sessionId: 'ses_admitted', status: 'running', origin: 'host', createdAt: 1 } });
         }
         throw new Error(`Unexpected service request ${pathname}`);
@@ -371,7 +439,9 @@ describe('canonical session route contracts', () => {
       resolveAttachments: async () => [],
       capturePrompt: async (_scope, body) => body,
       beforeDispatch: async () => { },
-      onPromptAccepted: async () => { },
+      onPromptAccepted: async () => {
+        if (mode === 'receipt') throw new Error('Could not persist prompt receipt');
+      },
       directCommandAdmissionStore: routeFixture.directCommandAdmissionStore,
       archiveStore: createMemoryArchiveStore(),
       sessionMetadataStore: createMemorySessionMetadataStore(),
@@ -388,15 +458,20 @@ describe('canonical session route contracts', () => {
     mode = 'accept';
     await request(app).post('/api/agent/v1/sessions/ses_admitted/runs').set('Idempotency-Key', verifiedKey).send(prompt).expect(200);
 
-    const lostKey = crypto.randomUUID();
-    mode = 'loss';
-    await request(app).post('/api/agent/v1/sessions/ses_admitted/runs').set('Idempotency-Key', lostKey).send(prompt).expect(409);
-    expect(pendingFor(lostKey)).toBe(1);
-    mode = 'accept';
-    const conflict = await request(app).post('/api/agent/v1/sessions/ses_admitted/runs').set('Idempotency-Key', lostKey).send(prompt);
-    expect(conflict.status).toBe(409);
-    expect(conflict.body.code).toBe('COMMAND_IN_FLIGHT');
-    expect(pendingFor(lostKey)).toBe(1);
+    for (const failure of ['loss', 'receipt']) {
+      const key = crypto.randomUUID();
+      const send = () => request(app).post('/api/agent/v1/sessions/ses_admitted/runs').set('Idempotency-Key', key).send(prompt);
+      dispatches.length = 0;
+      mode = failure;
+      const uncertain = await send().expect(409);
+      expect(uncertain.body.code).toBe('COMMAND_IN_FLIGHT');
+      expect(pendingFor(key)).toBe(1);
+      mode = 'accept';
+      const conflict = await send().expect(409);
+      expect(conflict.body.code).toBe('COMMAND_IN_FLIGHT');
+      expect(pendingFor(key)).toBe(1);
+      expect(dispatches).toEqual([key]);
+    }
   });
 
 

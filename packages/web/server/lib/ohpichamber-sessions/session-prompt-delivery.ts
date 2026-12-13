@@ -89,10 +89,9 @@ export const createSessionPromptDelivery = (dependencies: SessionPromptDeliveryD
     scope: HostSessionScope,
     requestBody: PromptRequest,
     identity: DeliveryIdentity,
-    capturedRequest: PromptRequest | null = null,
   ): Promise<PromptDeliveryCapture & { attachments: ResolvedPromptAttachment[] }> => {
     const isRoot = scope.parentSessionId === undefined;
-    const captured = capturedRequest ?? await capturePrompt(scope, requestBody);
+    const captured = await capturePrompt(scope, requestBody);
     const admitted = isRoot ? assertRootPromptAdmission(captured) : captured;
     const capture: PromptDeliveryCapture = { ...identity, request: admitted };
     await beforeDispatch(scope, capture);
@@ -152,14 +151,19 @@ export const createSessionPromptDelivery = (dependencies: SessionPromptDeliveryD
       ? null
       : await directCommandAdmissionStore.claim(scope, commandId, operation, requestBody);
     if (claim?.state === 'accepted') return claim.acknowledgment;
-    const captured = await capturePrompt(scope, requestBody);
-    const capturedRequest = isRoot ? assertRootPromptAdmission(captured) : captured;
-    const deliveryRunId = randomUUID();
-    const deliveryIdentity: DeliveryIdentity = { deliveryRunId };
-    if (operation === 'send') deliveryIdentity.runId = deliveryRunId;
-    if (commandId !== undefined) deliveryIdentity.commandId = commandId;
-    const capture = await prepareDelivery(scope, requestBody, deliveryIdentity, capturedRequest);
-    if (operation === 'send' && !liveRootSessions.has(scope.rootSessionId)) await reopen(scope);
+    let deliveryRunId: string;
+    let capture: Awaited<ReturnType<typeof prepareDelivery>>;
+    try {
+      deliveryRunId = randomUUID();
+      const deliveryIdentity: DeliveryIdentity = { deliveryRunId };
+      if (operation === 'send') deliveryIdentity.runId = deliveryRunId;
+      if (commandId !== undefined) deliveryIdentity.commandId = commandId;
+      capture = await prepareDelivery(scope, requestBody, deliveryIdentity);
+      if (operation === 'send' && !liveRootSessions.has(scope.rootSessionId)) await reopen(scope);
+    } catch (error) {
+      if (claim && commandId !== undefined) await directCommandAdmissionStore.release(scope, commandId);
+      throw error;
+    }
     let acknowledgment: DirectCommandAcknowledgment;
     let receipt: PromptAcceptanceReceipt;
     try {

@@ -5,14 +5,49 @@ import type { useComposerInlineContext } from './useComposerInlineContext';
 import type { useComposerEditorState } from './useComposerEditorState';
 import type { useComposerDraftText } from './useComposerDraftText';
 import React from 'react';
+import { create } from 'zustand';
+import { getRuntimeSwitchRevision } from '@/lib/runtime-switch';
 import { useBtwStore } from '@/stores/useBtwStore';
 import { useSessionStatus } from '@/sync/sync-context';
 import { selectComposerQueue } from '../../composer/submit/buildOutgoingMessage';
 
+type FirstSend = { revision: number; draftId: number; sessionId: string | null };
+const useFirstSends = create<readonly FirstSend[]>(() => []);
+
+const pendingFor = (entries: readonly FirstSend[], draftId: number | null, sessionId: string | null) => {
+    const revision = getRuntimeSwitchRevision();
+    return entries.find(entry => entry.revision === revision && (
+        draftId !== null ? draftId === entry.draftId
+            : sessionId && (sessionId === `draft_${entry.draftId}` || sessionId === entry.sessionId)
+    ));
+};
+
+export async function runComposerSend(
+    draftId: number | null,
+    sessionId: string | null,
+    send: (admitted?: (id: string) => void) => Promise<void>,
+) {
+    const pending = useFirstSends.getState();
+    if (pendingFor(pending, draftId, sessionId)) return;
+    if (draftId === null) return send();
+    const revision = getRuntimeSwitchRevision();
+    let owner: FirstSend = { revision, draftId, sessionId: null };
+    useFirstSends.setState([...pending, owner], true);
+    try {
+        await send(createdId => {
+            const created = { ...owner, sessionId: createdId };
+            useFirstSends.setState(entries => entries.map(entry => entry === owner ? created : entry), true);
+            owner = created;
+        });
+    } finally {
+        useFirstSends.setState(entries => entries.filter(entry => entry !== owner), true);
+    }
+}
+
 type Dependencies = {
     draftText: Pick<ReturnType<typeof useComposerDraftText>, 'hasText' | 'composerText'>;
     editorState: Pick<ReturnType<typeof useComposerEditorState>, 'composerRef'>;
-    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'attachedFiles' | 'isBtwActive' | 'currentSessionId' | 'btwPanel'>;
+    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'attachedFiles' | 'isBtwActive' | 'currentSessionId' | 'newSessionDraftOpen' | 'newSessionDraft' | 'btwPanel'>;
     inlineContext: Pick<ReturnType<typeof useComposerInlineContext>, 'hasDrafts'>;
     queueState: Pick<ReturnType<typeof useComposerQueueState>, 'queuedMessages'>;
     sessionLifecycle: Pick<ReturnType<typeof useComposerSessionLifecycle>, 'sessionPhase'>;
@@ -36,7 +71,9 @@ export function useComposerSendAvailability({
 
     const preparingBtwSend = useBtwStore((state) => Boolean(currentSessionId && state.byParent[currentSessionId]?.pendingSend));
 
-    const pendingFirstSend = null as { sessionCreated: boolean } | null;
+    const draftId = sessionScope.newSessionDraftOpen ? sessionScope.newSessionDraft.draftId : null;
+    const firstSend = useFirstSends(entries => pendingFor(entries, draftId, currentSessionId));
+    const pendingFirstSend = firstSend ? { sessionCreated: firstSend.sessionId !== null } : null;
 
     const canSend = hasContent && !(isBtwActive && preparingBtwSend) && !pendingFirstSend;
 

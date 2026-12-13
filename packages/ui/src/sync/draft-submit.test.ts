@@ -146,6 +146,94 @@ const composerAttachment = (id: string) => ({
     source: 'local' as const,
 });
 
+describe('draft submit navigation', () => {
+    test('a session selected during chat directory preparation stays open while the draft sends once', async () => {
+        const preparing = Promise.withResolvers<string>();
+        const resume = Promise.withResolvers<void>();
+        spyOn(hostFilesystem, 'createDirectory').mockImplementation(async path => {
+            preparing.resolve(path);
+            await resume.promise;
+            return { success: true, path };
+        });
+
+        const draft = openChatDraft();
+        const receipt = mock(() => undefined);
+        const sending = send({ onSessionCreated: receipt });
+        const directory = await preparing.promise;
+        expect(useSessionUIStore.getState().currentSessionId).toBe(`draft_${draft.draftId}`);
+        expect(canonicalClient.createSession).not.toHaveBeenCalled();
+        useSessionUIStore.getState().setCurrentSession('ses_user_clicked', '/repo');
+        resume.resolve();
+        await sending;
+
+        expect(canonicalClient.createSession).toHaveBeenCalledTimes(1);
+        expect(receipt).toHaveBeenCalledTimes(1);
+        expect(receipt).toHaveBeenCalledWith({ sessionId: 'ses_draft_submit', directory });
+        expect(canonicalClient.createRun).toHaveBeenCalledTimes(1);
+        expect(canonicalClient.createRun).toHaveBeenCalledWith('ses_draft_submit',
+            expect.objectContaining({ input: expect.objectContaining({ text: 'Ship it' }) }), expect.any(String));
+        expect(echoState().find(echo => echo.sessionId === `draft_${draft.draftId}`)?.removed).toBe(true);
+        const state = useSessionUIStore.getState();
+        expect(state.currentSessionId).toBe('ses_user_clicked');
+        expect(state.currentSessionDirectory).toBe('/repo');
+        expect(state.materializedDraftSessionId).toBeNull();
+    });
+
+    test('a draft captured before switching sessions sends in the background without selecting its echo', async () => {
+        const draftSnapshot = openChatDraft();
+        useSessionUIStore.getState().setCurrentSession('ses_user_clicked', '/repo');
+
+        const sending = send({ draftSnapshot, draftSelectionSessionId: null });
+        const selectionDuringSend = useSessionUIStore.getState().currentSessionId;
+        await sending;
+
+        expect(selectionDuringSend).toBe('ses_user_clicked');
+        expect(canonicalClient.createSession).toHaveBeenCalledTimes(1);
+        expect(canonicalClient.createRun).toHaveBeenCalledTimes(1);
+        expect(canonicalClient.createRun).toHaveBeenCalledWith('ses_draft_submit', expect.anything(), expect.any(String));
+        expect(useSessionUIStore.getState().currentSessionId).toBe('ses_user_clicked');
+        expect(useSessionUIStore.getState().newSessionDraft.open).toBe(false);
+    });
+
+    test('a failed background send does not reopen its draft over the selected session', async () => {
+        const draftSnapshot = openChatDraft();
+        useSessionUIStore.getState().setCurrentSession('ses_user_clicked', '/repo');
+        spyOn(canonicalClient, 'createRun').mockRejectedValue(new Error('Prompt refused'));
+
+        await expect(send({ draftSnapshot, draftSelectionSessionId: null })).rejects.toThrow('Prompt refused');
+
+        expect(useSessionUIStore.getState().currentSessionId).toBe('ses_user_clicked');
+        expect(useSessionUIStore.getState().newSessionDraft.open).toBe(false);
+    });
+
+    test('a newer draft with the same null selection is not replaced by a delayed submission', async () => {
+        const draftSnapshot = openChatDraft();
+        const next = openChatDraft();
+        await send({ draftSnapshot, draftSelectionSessionId: null });
+        expect(useSessionUIStore.getState().currentSessionId).toBeNull();
+        expect(useSessionUIStore.getState().newSessionDraft).toEqual(next);
+    });
+
+    test('the submitted draft echo gives way to its session when the user stays', async () => {
+        const draft = openChatDraft();
+        const sending = send();
+        expect(useSessionUIStore.getState().currentSessionId).toBe(`draft_${draft.draftId}`);
+        await sending;
+        const state = useSessionUIStore.getState();
+        expect(state.currentSessionId).toBe('ses_draft_submit');
+        expect(state.materializedDraftSessionId).toBe('ses_draft_submit');
+    });
+
+    test('finishing an earlier submission leaves a newer draft open', async () => {
+        openChatDraft();
+        const sending = send();
+        const next = openChatDraft();
+        await sending;
+        expect(useSessionUIStore.getState().currentSessionId).toBeNull();
+        expect(useSessionUIStore.getState().newSessionDraft).toEqual(next);
+    });
+});
+
 describe('draft submit rollback', () => {
     test('when session creation fails after the optimistic echo, the echo, the fake draft session selection and the attachments are rolled back and the draft text is kept', async () => {
         const draft = openChatDraft();

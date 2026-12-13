@@ -27,6 +27,7 @@ export type SendMessageOptions = {
     directory?: string;
     historySubmissions?: InputHistorySubmission[];
     draftSnapshot?: NewSessionDraftState;
+    draftSelectionSessionId?: string | null;
     delivery?: 'run' | 'steer' | 'follow-up';
     commandId?: string;
     reasoningEffort?: string;
@@ -40,7 +41,7 @@ type DraftSubmitCapture = {
     draft: NewSessionDraftState;
     targetSessionId: string | null;
     targetDirectory: string | null;
-    createsDraftSession: boolean;
+    draftSubmission?: { temporarySessionId: string; ownsSelection: boolean };
     content: string;
     providerID: string;
     modelID: string;
@@ -103,11 +104,14 @@ const captureSubmitInput = (
     const runtimeRevision = options?.runtimeRevision ?? getRuntimeSwitchRevision();
     assertSendRuntime(runtimeKey, runtimeRevision);
     const capturedTarget = options?.target ? { ...options.target } : undefined;
-    const draft = cloneDraftSnapshot(options?.draftSnapshot ?? useSessionUIStore.getState().newSessionDraft);
+    const current = useSessionUIStore.getState();
+    const draft = cloneDraftSnapshot(options?.draftSnapshot ?? current.newSessionDraft);
     const createsDraftSession = !capturedTarget && !options?.sessionId && draft.open;
-    const targetSessionId = capturedTarget?.sessionId ?? options?.sessionId ?? useSessionUIStore.getState().currentSessionId;
+    const targetSessionId = createsDraftSession && options?.draftSelectionSessionId !== undefined
+        ? options.draftSelectionSessionId
+        : capturedTarget?.sessionId ?? options?.sessionId ?? current.currentSessionId;
     const targetDirectory = targetSessionId
-        ? normalizePath(capturedTarget?.directory ?? options?.directory ?? useSessionUIStore.getState().getDirectoryForSession(targetSessionId))
+        ? normalizePath(capturedTarget?.directory ?? options?.directory ?? current.getDirectoryForSession(targetSessionId))
         : null;
     const trimmedAgent = agent === null ? null : agent?.trim() || undefined;
     const effectiveAgent = trimmedAgent === null
@@ -128,7 +132,11 @@ const captureSubmitInput = (
         draft,
         targetSessionId,
         targetDirectory,
-        createsDraftSession,
+        draftSubmission: createsDraftSession ? {
+            temporarySessionId: `draft_${draft.draftId}`,
+            ownsSelection: current.newSessionDraft.open && current.newSessionDraft.draftId === draft.draftId
+                && current.currentSessionId === targetSessionId,
+        } : undefined,
         content,
         providerID,
         modelID,
@@ -156,8 +164,7 @@ type PreparedEcho = {
     temporaryCorrelationId: string;
 };
 
-const prepareDraftEcho = (capture: DraftSubmitCapture): PreparedEcho => {
-    const temporaryDraftSessionId = `draft_${capture.draft.draftId}`;
+const prepareDraftEcho = (capture: DraftSubmitCapture, temporaryDraftSessionId: string): PreparedEcho => {
     const temporaryCorrelationId = `msg_${globalThis.crypto.randomUUID()}`;
     const msgParts: CanonicalMessage['parts'] = [{ type: 'text', partId: `part_${globalThis.crypto.randomUUID()}`, content: capture.content }];
     for (const attachment of capture.submittedAttachments ?? []) {
@@ -206,21 +213,21 @@ type CreatedSession = {
     syntheticParts?: NewSessionDraftState['syntheticParts'];
 };
 
-const createDraftSessionStep = async (capture: DraftSubmitCapture): Promise<CreatedSession> => {
+const createDraftSessionStep = async (capture: DraftSubmitCapture, temporarySessionId: string): Promise<CreatedSession> => {
     const created = await materializeOpenDraftSession({
         providerId: capture.providerID,
         modelId: capture.modelID,
         agent: capture.effectiveAgent,
         variant: capture.variant,
         reasoningEffort: capture.reasoningEffort,
-    }, capture.draft, capture.runtimeKey, capture.runtimeRevision);
+    }, capture.draft, capture.runtimeKey, capture.runtimeRevision, temporarySessionId);
     assertSendRuntime(capture.runtimeKey, capture.runtimeRevision);
     if (!created) throw new Error('Failed to create session');
     return { sessionId: created.sessionId, directory: created.directory, syntheticParts: created.syntheticParts };
 };
 
 const applyDraftModeOrGoal = async (capture: DraftSubmitCapture, sessionId: string): Promise<'applied' | 'mode-applied' | 'none'> => {
-    if (!capture.createsDraftSession || !capture.draft.mode) return 'none';
+    if (!capture.draftSubmission || !capture.draft.mode) return 'none';
     const mode: DraftSessionMode = capture.draft.mode;
     if (mode === 'goal') {
         const objective = capture.draft.goalObjective?.objective.trim();
@@ -405,9 +412,10 @@ export async function submitSessionMessage(
         let directory = capture.targetDirectory;
         let parts = capture.submittedParts;
 
-        if (capture.createsDraftSession) {
-            echo = prepareDraftEcho(capture);
-            const created = await createDraftSessionStep(capture);
+        if (capture.draftSubmission) {
+            const { temporarySessionId, ownsSelection } = capture.draftSubmission;
+            if (ownsSelection) echo = prepareDraftEcho(capture, temporarySessionId);
+            const created = await createDraftSessionStep(capture, temporarySessionId);
             sessionId = created.sessionId;
             directory = created.directory;
             capture.createdSessionId = created.sessionId;
@@ -416,7 +424,7 @@ export async function submitSessionMessage(
                 parts = [...(parts ?? []), ...created.syntheticParts];
                 capture.submittedParts = parts;
             }
-            removeDraftEcho(capture, echo);
+            if (echo) removeDraftEcho(capture, echo);
             echo = undefined;
         }
         if (!sessionId) throw new Error('No session selected for this message');
@@ -438,7 +446,7 @@ export async function submitSessionMessage(
         const { files, additionalContext } = await admitAttachmentsStep(capture, sessionId, directory);
         await dispatchStep(capture, sessionId, directory, files, additionalContext, composerGoal.fileResourceExpansion);
     })().catch((error) => {
-        if (capture.createsDraftSession && !(error instanceof AmbiguousSendAdoptedError)) {
+        if (capture.draftSubmission?.ownsSelection && !(error instanceof AmbiguousSendAdoptedError)) {
             rollbackSubmissionState(capture, echo);
         }
         restoreGoalArm(capture, goalApplied);

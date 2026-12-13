@@ -3,6 +3,13 @@ import { Window } from 'happy-dom';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+import { useComposerSendAvailability } from './useComposerSendAvailability';
+import { SyncRuntimeContext, type SyncRuntime } from '@/sync/sync-runtime-context';
+import { SessionMessageLoader } from '@/sync/session-message-loader';
+import { nativeClient } from '@/sync/session-message-loader-test-fixtures';
+import { installHarness } from '@/sync/session-ui-store-test-harness';
+import type { AttachedFile } from '@/stores/types/sessionTypes';
+import { attachmentsCitedIn } from '@/lib/attachmentIdentity';
 import { useComposerSubmission } from './useComposerSubmission';
 import { useComposerDraft, type ComposerDraftControls } from '../state/useComposerDraft';
 import { createComposerText } from '../state/composerText';
@@ -21,7 +28,8 @@ import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
 import { toast } from '@/components/ui';
-import { createChatDraftIdentity, type ChatDraftIdentity } from '@/lib/chatDraftPersistence';
+import * as workspaceAttachments from '@/lib/workspace-attachments';
+import { createChatDraftIdentity, writeChatDraft, type ChatDraftIdentity } from '@/lib/chatDraftPersistence';
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import type { RuntimeAPIs } from '@/lib/api/types';
@@ -102,7 +110,7 @@ const snapshotWithTurn = (completed: boolean): SessionSnapshot => ({
     requestRecovery: { pendingSet: 'replace', priorEpochs: 'expired' },
 });
 
-describe('useComposerSubmission control command draft retention', () => {
+describe('useComposerSubmission draft retention', () => {
     let windowInstance: Window;
     let root: Root;
     let host: HTMLDivElement;
@@ -117,7 +125,12 @@ describe('useComposerSubmission control command draft retention', () => {
     let restoreDraftCalls: Array<{ target: ChatDraftIdentity | null; draft: string }>;
     let chatDraftIdentityOverride: ChatDraftIdentity | null | undefined;
     let currentSessionIdOverride: string | null | undefined;
-    let sendMessageImpl: ((...args: unknown[]) => Promise<void>) | undefined;
+    let sendMessageImpl: draftSubmit.SubmitSessionMessage | undefined;
+    let sync: SyncRuntime;
+    let availability: ReturnType<typeof useComposerSendAvailability>;
+    let prepareDocuments: Parameters<typeof useComposerSubmission>[0]['mentionAttachments']['prepareDocumentMentions'];
+    let waitForIntake: () => Promise<boolean>;
+    let focusCalls: number;
     let newSessionDraftOpenOverride: boolean;
     let newSessionDraftOverride: NewSessionDraftState | null;
     let historyResets: number;
@@ -145,17 +158,18 @@ describe('useComposerSubmission control command draft retention', () => {
         getSelection: () => ({ start: draftText.length, end: draftText.length }),
         replaceRange: () => undefined,
         insertText: () => undefined,
-        focus: () => undefined,
+        focus: () => { focusCalls += 1; },
         blur: () => { blurCalls += 1; },
         setSelection: () => undefined,
     };
 
     const Harness = () => {
-        // SAFETY: the control-command path under test reads only these members;
-        // the prompt-send branches it never enters do not run.
-        const dependencies: Parameters<typeof useComposerSubmission>[0] = {
+        const files = useInputStore.getState().attachedFiles;
+        const sessionId = currentSessionIdOverride === undefined ? 'session-1' : currentSessionIdOverride;
+        // SAFETY: the harness supplies only the controls read on the submission and availability paths.
+        const dependencies: Omit<Parameters<typeof useComposerSubmission>[0], 'sendAvailability'> = {
             i18n: { t: (key: string) => key } as never,
-            attachmentWork: { waitForPendingAttachments: async () => undefined } as never,
+            attachmentWork: { waitForPendingAttachments: waitForIntake },
             largePasteState: { largeTextPasteOffer: null } as never,
             sendHandlers: { handleSubmitRef: { current: async () => undefined } } as never,
             draftText: {
@@ -170,23 +184,19 @@ describe('useComposerSubmission control command draft retention', () => {
             historySearchState: { setPromptHistorySearch: () => undefined } as never,
             editorState: { composerRef: { current: editor } } as never,
             column: { openTimelineDialog: () => undefined } as never,
-            sending: { sendMessage: (sendMessageImpl ?? (async () => undefined)) as never } as never,
+            sending: { sendMessage: sendMessageImpl ?? (async () => undefined) },
             inlineContext: {
                 isMobileCommentOpen: () => false, hasDrafts: false,
-                attachmentsToSend: () => [],
+                attachmentsToSend: (text: string) => attachmentsCitedIn(text, files),
                 inlineDraftTarget: null, consumeDrafts: () => [],
             } as never,
-            sendAvailability: {
-                pendingFirstSend: null,
-                getCurrentInputSnapshot: () => ({ message: draftText, hasContent: draftText.trim().length > 0 }),
-            } as never,
             sessionScope: {
-                isBtwActive: false, currentSessionId: currentSessionIdOverride !== undefined ? currentSessionIdOverride : 'session-1',
+                isBtwActive: false, currentSessionId: sessionId,
                 btwPanel: { pending: false },
                 newSessionDraftOpen: newSessionDraftOpenOverride, newSessionDraft: newSessionDraftOverride,
                 btwDirectory: null,
                 currentSessionDirectoryForSync: '/repo', currentDirectory: '/repo',
-                attachedFiles: [], inputMode: 'normal', btwSessionId: null,
+                attachedFiles: files, inputMode: 'normal', btwSessionId: null,
                 activeRuntimeKey: 'host',
                 chatDraftIdentity: nullIdentityMode ? null : (chatDraftIdentityOverride !== undefined ? chatDraftIdentityOverride : draftIdentity()),
                 immediateBtwSubmitRef: { current: null },
@@ -194,7 +204,7 @@ describe('useComposerSubmission control command draft retention', () => {
                 setReviewDialogOpen: () => undefined,
                 consumePendingSyntheticParts: () => [],
                 projectActionsRef: { current: null },
-                clearAttachedFiles: () => undefined,
+                clearAttachedFiles: useInputStore.getState().clearAttachedFiles,
                 btwComposerSessionId: null,
                 sessionFolder: null,
             } as never,
@@ -236,11 +246,14 @@ describe('useComposerSubmission control command draft retention', () => {
                 sanitizeAttachmentsForSend,
                 prepareReadOnSendMentions: async () => [], mentionableAgents: [],
                 extractInlineFileMentions: (text: string) => ({ sanitizedText: text, attachments: [] }),
-                prepareDocumentMentions: async () => ({ status: 'ready', prepared: new Map() }),
+                prepareDocumentMentions: prepareDocuments,
             } as never,
             referenceDrafts: { updateLinkedReferencesFor: () => undefined } as never,
         };
-        handleSubmit = useComposerSubmission(dependencies).handleSubmit;
+        availability = useComposerSendAvailability({
+            ...dependencies, draftText: { ...dependencies.draftText, hasText: Boolean(draftText) }, queueState: { queuedMessages: [] },
+        });
+        handleSubmit = useComposerSubmission({ ...dependencies, sendAvailability: availability }).handleSubmit;
         return null;
     };
 
@@ -262,7 +275,7 @@ describe('useComposerSubmission control command draft retention', () => {
         await act(async () => {
             root.render(
                 <RuntimeAPIContext.Provider value={runtime}>
-                    <Harness />
+                    <SyncRuntimeContext.Provider value={sync}><Harness /></SyncRuntimeContext.Provider>
                 </RuntimeAPIContext.Provider>,
             );
         });
@@ -271,7 +284,7 @@ describe('useComposerSubmission control command draft retention', () => {
     beforeEach(async () => {
         windowInstance = new Window();
         const globalOverrides = {
-            window: windowInstance,
+            window: windowInstance, CustomEvent: windowInstance.CustomEvent,
             document: windowInstance.document,
             localStorage: windowInstance.localStorage,
             IS_REACT_ACT_ENVIRONMENT: true,
@@ -300,6 +313,14 @@ describe('useComposerSubmission control command draft retention', () => {
         historyResets = 0;
         expandedCalls = [];
         blurCalls = 0;
+        focusCalls = 0;
+        prepareDocuments = async () => ({ status: 'ready', prepared: new Map() });
+        waitForIntake = async () => false;
+        const childStores = new ChildStoreManager();
+        const client = nativeClient();
+        const runtimeKey = getRuntimeKey();
+        sync = { childStores, client, runtimeKey, messageLoader: new SessionMessageLoader(childStores, { client, runtimeKey }),
+            currentDirectory: { get: () => '/repo', subscribe: () => () => undefined } };
         infoToasts = [];
         errorToasts = [];
         useInputStore.setState({ attachedFiles: [], attachmentDraftKey: null, attachmentDrafts: new Map(), pendingComposerRestore: null });
@@ -325,6 +346,7 @@ describe('useComposerSubmission control command draft retention', () => {
     afterEach(async () => {
         await act(async () => { root.unmount(); });
         host.remove();
+        sync.childStores.disposeAll();
         releaseActionDeps?.();
         releaseActionDeps = null;
         manager?.disposeAll();
@@ -548,6 +570,223 @@ describe('useComposerSubmission control command draft retention', () => {
         expect(blurCalls).toBe(0);
     });
 
+    const file = (id: string): AttachedFile => ({
+        id, file: new File(['a'], id), filename: id, dataUrl: 'data:text/plain;base64,YQ==',
+        mimeType: 'text/plain', size: 1, source: 'local',
+    });
+
+    test('an ordinary send preserves edits, mentions and files added while preparing a document', async () => {
+        draftText = 'read [a]';
+        const files = useInputStore.getState();
+        files.setAttachedFiles([file('a')]);
+        const sent: string[][] = [];
+        sendMessageImpl = async (text, _provider, _model, _agent, attachments) => {
+            sent.push([text, ...(attachments ?? []).map(f => f.id)]);
+        };
+        prepareDocuments = async () => {
+            draftText = 'follow-up [b]';
+            confirmedMentionsRef.current = new Set(['src/new.ts']);
+            files.setAttachedFiles([...files.getAttachedFiles(), file('b')]);
+            return { status: 'ready', prepared: new Map() };
+        };
+        await mount();
+        await submit();
+        expect(sent).toEqual([['read [a]', 'a']]);
+        expect(files.getAttachedFiles().map(f => f.id)).toEqual(['b']);
+        expect(draftText).toBe('follow-up [b]');
+        expect([...confirmedMentionsRef.current]).toEqual(['src/new.ts']);
+        expect(persistCalls).toEqual([]);
+        expect(historyResets).toBe(0);
+    });
+
+    for (const mobile of [true, false]) {
+        test('switching while preparing a send never clears or refocuses the next editor (mobile=' + mobile + ')', async () => {
+            isMobileMode = mobile;
+            draftText = 'send [a]';
+            const files = useInputStore.getState();
+            files.setAttachedFiles([file('a')]);
+            prepareDocuments = async () => {
+                currentChatDraftIdentityRef.current = createChatDraftIdentity('host', '/repo', 'session-2');
+                files.selectAttachmentDraft(currentChatDraftIdentityRef.current);
+                files.setAttachedFiles([file('b')]);
+                draftText = 'new session [b]';
+                confirmedMentionsRef.current = new Set(['new.ts']);
+                return { status: 'ready', prepared: new Map() };
+            };
+            await mount();
+            await submit();
+            expect(draftText).toBe('new session [b]');
+            expect([...confirmedMentionsRef.current]).toEqual(['new.ts']);
+            expect(files.getAttachedFiles().map(f => f.id)).toEqual(['b']);
+            expect(files.getAttachedFiles(draftIdentity())).toEqual([]);
+            expect([focusCalls, blurCalls, historyResets]).toEqual([0, 0, 0]);
+            expect(expandedCalls).toEqual([]);
+        });
+    }
+
+    test('an edit saved before switching is not erased by the older send', async () => {
+        draftText = 'send this';
+        prepareDocuments = async () => {
+            writeChatDraft(draftIdentity(), 'revised before switching', ['revised.ts']);
+            currentChatDraftIdentityRef.current = createChatDraftIdentity('host', '/repo', 'session-2');
+            draftText = 'other session draft';
+            return { status: 'ready', prepared: new Map() };
+        };
+        await mount();
+        await submit();
+        expect(persistCalls).toEqual([]);
+        expect(draftText).toBe('other session draft');
+    });
+
+    test('changing only confirmed mentions keeps the current editor intact', async () => {
+        draftText = 'read @app.ts';
+        prepareDocuments = async () => {
+            confirmedMentionsRef.current.add('app.ts');
+            return { status: 'ready', prepared: new Map() };
+        };
+        await mount();
+        await submit();
+        expect(draftText).toBe('read @app.ts');
+        expect(confirmedMentionsRef.current.has('app.ts')).toBe(true);
+        expect(persistCalls).toEqual([]);
+    });
+
+    describe('first message', () => {
+        const h = installHarness();
+        beforeEach(async () => {
+            draftText = 'read @notes.docx';
+            currentSessionIdOverride = null;
+            newSessionDraftOpenOverride = true;
+            newSessionDraftOverride = { draftId: 42, open: true, target: 'project', directoryOverride: '/repo',
+                preserveDirectoryOverride: true, parentID: null, workDraftId: 'work-42' };
+            useSessionUIStore.setState({ currentSessionId: null, currentSessionDirectory: null, newSessionDraft: newSessionDraftOverride });
+            chatDraftIdentityOverride = createChatDraftIdentity(getRuntimeKey(), '/repo', 'draft:work-42');
+            currentChatDraftIdentityRef.current = chatDraftIdentityOverride;
+            useInputStore.getState().selectAttachmentDraft(chatDraftIdentityOverride);
+            sendMessageImpl = draftSubmit.submitSessionMessage;
+        });
+
+        test('intake, held copy, and delivery all share one claim and use the original prompt', async () => {
+            const store = useInputStore.getState();
+            draftText = 'summarize [a]';
+            waitForIntake = async () => {
+                store.setAttachedFiles([{ ...file('a'), saveCopyOnSend: true }, file('later')]);
+                draftText = 'a different message [later]';
+                return true;
+            };
+            const save = h.stub(workspaceAttachments, 'saveWorkspaceAttachments', async () => [{ filename: 'a', path: '/repo/a' }]);
+            const sent: string[][] = [];
+            sendMessageImpl = async (text, _provider, _model, _agent, files) => {
+                sent.push([text, ...(files ?? []).map(entry => entry.id)]);
+            };
+            await mount();
+            const send = handleSubmit!;
+            await act(async () => { await Promise.all([send(), send()]); });
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(sent).toEqual([['summarize [a]', 'a', 'a-saved-copy']]);
+            expect(draftText).toBe('a different message [later]');
+            expect(store.getAttachedFiles().map(entry => entry.id)).toEqual(['later']);
+            expect(availability.pendingFirstSend).toBeNull();
+        });
+
+        test('failed preparation and rejection both release the claim, retaining the original files and newer edits', async () => {
+            const store = useInputStore.getState();
+            draftText = 'original [a]';
+            const original = file('a');
+            store.setAttachedFiles([original]);
+            prepareDocuments = async () => ({ status: 'failed', filename: 'notes.docx' });
+            await mount();
+            await submit();
+            expect(draftText).toBe('original [a]');
+            expect(store.getAttachedFiles()).toEqual([original]);
+            expect(availability.pendingFirstSend).toBeNull();
+            prepareDocuments = async () => ({ status: 'ready', prepared: new Map() });
+            sendMessageImpl = async () => {
+                draftText = 'later [b]';
+                store.setAttachedFiles([file('b')]);
+                throw new Error('delivery rejected');
+            };
+            await mount();
+            await submit();
+            expect(draftText).toBe('later [b]\n\noriginal [a]');
+            expect(store.getAttachedFiles().map(entry => entry.id)).toEqual(['b', 'a']);
+            expect(restoreDraftCalls).toEqual([{ target: chatDraftIdentityOverride, draft: 'original [a]' }]);
+            expect(availability.pendingFirstSend).toBeNull();
+        });
+
+        test('only the auto-selected receipt receives the follow-up and its files, merged with new session edits', async () => {
+            const store = useInputStore.getState();
+            const target = createChatDraftIdentity(getRuntimeKey(), '/repo', 'admitted');
+            prepareDocuments = async () => {
+                draftText = 'follow-up [b]';
+                confirmedMentionsRef.current = new Set(['follow.ts']);
+                store.setAttachedFiles([file('b')]);
+                return { status: 'ready', prepared: new Map() };
+            };
+            sendMessageImpl = async (...args) => {
+                useSessionUIStore.setState({ currentSessionId: 'admitted', materializedDraftSessionId: 'admitted' });
+                args[9]?.onSessionCreated?.({ sessionId: 'admitted', directory: '/repo' });
+                currentChatDraftIdentityRef.current = target;
+                store.selectAttachmentDraft(target);
+                store.setAttachedFiles([file('c')]);
+                draftText = 'new editor [c]';
+                confirmedMentionsRef.current = new Set(['new.ts']);
+            };
+            await mount();
+            await submit();
+            expect(restoreDraftCalls).toEqual([{ target, draft: 'follow-up [b]' }]);
+            expect(draftText).toBe('new editor [c]\n\nfollow-up [b]');
+            expect([...confirmedMentionsRef.current]).toEqual(['new.ts', 'follow.ts']);
+            expect(store.getAttachedFiles().map(entry => entry.id)).toEqual(['c', 'b']);
+            expect(store.getAttachedFiles(chatDraftIdentityOverride)).toEqual([]);
+        });
+
+        test('two submissions during preparation create one session and one run; the guard follows admission', async () => {
+            let creates = 0;
+            let intakes = 0;
+            const preparing = Promise.withResolvers<void>();
+            const release = Promise.withResolvers<void>();
+            const admitted = Promise.withResolvers<void>();
+            const complete = Promise.withResolvers<void>();
+            waitForIntake = async () => { intakes++; return false; };
+            prepareDocuments = async () => {
+                preparing.resolve();
+                await release.promise;
+                return { status: 'ready', prepared: new Map() };
+            };
+            h.stub(canonicalClient, 'createSession', async request => ({ session: h.hostSession('created-' + ++creates, request.workspaceId) }));
+            const runs: string[] = [];
+            h.stub(canonicalClient, 'createRun', async (id, request) => {
+                runs.push(request.input.text);
+                admitted.resolve();
+                await complete.promise;
+                return h.runAck(id);
+            });
+            await mount();
+            const first = handleSubmit!;
+            const submissions: Promise<void>[] = [];
+            await act(async () => {
+                submissions.push(first(), first());
+                await preparing.promise;
+            });
+            const preparingState = availability.pendingFirstSend?.sessionCreated;
+            await act(async () => { release.resolve(); await admitted.promise; });
+            newSessionDraftOpenOverride = false;
+            currentSessionIdOverride = 'created-1';
+            await mount();
+            const admittedState = availability.pendingFirstSend?.sessionCreated;
+            currentSessionIdOverride = 'other';
+            await mount();
+            expect(availability.pendingFirstSend).toBeNull();
+            await act(async () => { complete.resolve(); await Promise.all(submissions); });
+            expect({ creates, runs, intakes }).toEqual({ creates: 1, runs: ['read @notes.docx'], intakes: 1 });
+            expect([preparingState, admittedState]).toEqual([false, true]);
+            currentSessionIdOverride = 'created-1';
+            await mount();
+            expect(availability.pendingFirstSend).toBeNull();
+        });
+    });
+
     test('a post-creation send failure restores the typed text under the reopened draft identity, not the created session identity', async () => {
         draftText = 'a long prompt the user typed';
         const workDraftIdentity = createChatDraftIdentity('host', '/repo', 'draft:work-1');
@@ -556,9 +795,8 @@ describe('useComposerSubmission control command draft retention', () => {
         currentSessionIdOverride = null;
         newSessionDraftOpenOverride = true;
         newSessionDraftOverride = { draftId: 1, open: true, target: 'chat', directoryOverride: null, parentID: null, workDraftId: 'work-1' };
-        sendMessageImpl = async (...args: unknown[]) => {
-            // SAFETY: the composer passes its send options as the tenth positional argument; the test asserts on the wired callback shape.
-            const options = args[9] as { onSessionCreated?: (target: { sessionId: string; directory: string | null }) => void } | undefined;
+        sendMessageImpl = async (...args) => {
+            const options = args[9];
             options?.onSessionCreated?.({ sessionId: 'ses_created', directory: '/repo' });
             throw new Error('definite transport failure');
         };

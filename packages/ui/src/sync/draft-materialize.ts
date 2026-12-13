@@ -144,13 +144,19 @@ export const createSessionWithDraftLifecycle = async (
   }
 }
 
-export async function materializeOpenDraftSession(selection: {
-  providerId: string
-  modelId: string
-  agent?: string
-  variant?: string
-  reasoningEffort?: string
-}, draftOverride?: NewSessionDraftState, runtimeKey = getRuntimeKey(), runtimeRevision = getRuntimeSwitchRevision()): Promise<MaterializedDraftSession | null> {
+export async function materializeOpenDraftSession(
+  selection: {
+    providerId: string
+    modelId: string
+    agent?: string
+    variant?: string
+    reasoningEffort?: string
+  },
+  draftOverride?: NewSessionDraftState,
+  runtimeKey = getRuntimeKey(),
+  runtimeRevision = getRuntimeSwitchRevision(),
+  selectedSessionId = useSessionUIStore.getState().currentSessionId,
+): Promise<MaterializedDraftSession | null> {
   assertSendRuntime(runtimeKey, runtimeRevision)
   const store = useSessionUIStore.getState()
   const draft = draftOverride ?? cloneDraft(store.newSessionDraft)
@@ -207,7 +213,7 @@ export async function materializeOpenDraftSession(selection: {
     },
     draft,
     runtimeKey,
-    undefined,
+    selectedSessionId,
     runtimeRevision,
   )
   assertSendRuntime(runtimeKey, runtimeRevision)

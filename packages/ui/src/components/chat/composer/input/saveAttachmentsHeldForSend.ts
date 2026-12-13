@@ -11,10 +11,12 @@ export const saveAttachmentsHeldForSend = async (
     sent: readonly AttachedFile[],
     t: ReturnType<typeof useI18n>['t'],
     waitForPendingAttachments?: () => Promise<boolean>,
+    allowInactiveDraft = false,
 ): Promise<'none' | 'saved' | 'stopped'> => {
     const isCurrentRuntime = captureRuntimeInstance();
     const draftKey = target ? getChatDraftIdentityKey(target) : null;
-    const isCurrent = () => isCurrentRuntime() && useInputStore.getState().attachmentDraftKey === draftKey;
+    const isCurrent = () => isCurrentRuntime()
+        && ((allowInactiveDraft && target !== null) || useInputStore.getState().attachmentDraftKey === draftKey);
     if (await waitForPendingAttachments?.()) return isCurrent() ? 'saved' : 'stopped';
     if (!isCurrent()) return 'stopped';
     if (!sent.some((file) => file.saveOnSend || file.saveCopyOnSend)) return 'none';

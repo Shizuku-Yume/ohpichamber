@@ -1,9 +1,9 @@
 import { handleComposerSendFailure } from './handleComposerSendFailure';
-import type { InputHistorySubmission } from '@/stores/useInputHistoryStore';
+import { attachmentsCitedIn } from '@/lib/attachmentIdentity';
 import type { useI18n } from '@/lib/i18n';
 import type { useComposerSessionScope } from './useComposerSessionScope';
 import type { useComposerSessionLifecycle } from './useComposerSessionLifecycle';
-import type { useComposerSendAvailability } from './useComposerSendAvailability';
+import { runComposerSend, type useComposerSendAvailability } from './useComposerSendAvailability';
 import type { useComposerSelection } from './useComposerSelection';
 import type { useComposerRuntime } from './useComposerRuntime';
 import type { useComposerReferenceDrafts } from './useComposerReferenceDrafts';
@@ -27,7 +27,6 @@ import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import type { ChatInputProps } from './chatInputProps';
 import type { SubmitOptions } from './chatInputProps';
 import { getRuntimeSwitchRevision } from '@/lib/runtime-switch';
-import type { CanonicalSkillMentions } from '@/sync/session-send-path';
 
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { selectBuiltinCommandsForDirectory } from '@/stores/useCommandsStore';
@@ -41,11 +40,11 @@ import { waitForPendingDraftWorktreeRequest } from '@/lib/worktrees/pendingDraft
 import { canonicalClient } from '@/api/canonicalClient';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import { createChatDraftIdentity, getChatDraftIdentityKey } from '@/lib/chatDraftPersistence';
+import { createChatDraftIdentity, getChatDraftIdentityKey, readChatDraft, type ChatDraftSnapshot } from '@/lib/chatDraftPersistence';
 import { useLinkedReferenceDrafts } from '../../composer/linkedReferenceDrafts';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useInputStore } from '@/sync/input-store';
-import { submitSessionMessage, type SubmitSessionMessage } from '@/sync/draft-submit';
+import { submitSessionMessage, type SendMessageOptions, type SubmitSessionMessage } from '@/sync/draft-submit';
 import { AmbiguousSendAdoptedError, compactSession, runBuiltinCommand } from '@/sync/session-send-actions';
 import { forkFromLastCompletedTurn, handleSlashRedo, handleSlashUndo, NothingToForkError } from '@/sync/session-lifecycle';
 import { dismissOpenFormsForSession, dismissOpenPermissionsForSession } from '@/sync/session-request-replies';
@@ -98,14 +97,13 @@ type Dependencies = {
 };
 
 export function useComposerSubmission({
-    i18n, attachmentWork, largePasteState, sendHandlers, draftText, editorState, column, sending, inlineContext,
+    i18n, attachmentWork, largePasteState, draftText, editorState, column, sending, inlineContext,
     sendAvailability, sessionScope, parallelRun, sessionLifecycle, queueState, selection,
     language, preferences, expansion, runtime, draftHistory, queueActions, props,
     mentionAttachments, referenceDrafts,
 }: Dependencies) {
     const { waitForPendingAttachments } = attachmentWork;
     const { largeTextPasteOffer } = largePasteState;
-    const { handleSubmitRef } = sendHandlers;
     const { attachmentsToSend } = inlineContext;
     const { t } = i18n;
     const { confirmedMentionsRef, setMessage, currentChatDraftIdentityRef, composerText } = draftText;
@@ -116,10 +114,9 @@ export function useComposerSubmission({
     const { getCurrentInputSnapshot } = sendAvailability;
     const {
         isBtwActive, currentSessionId, btwPanel, newSessionDraftOpen, newSessionDraft,
-        currentSessionDirectoryForSync, currentDirectory, attachedFiles, inputMode,
+        currentSessionDirectoryForSync, currentDirectory, inputMode,
         activeRuntimeKey, chatDraftIdentity, immediateBtwSubmitRef,
         setReviewDialogOpen, consumePendingSyntheticParts,
-        clearAttachedFiles,
     } = sessionScope;
     const { parallel } = parallelRun;
     const { sessionPhase, autoReviewRunning } = sessionLifecycle;
@@ -149,14 +146,11 @@ export function useComposerSubmission({
         // inert while it is open.
         if (isMobileCommentOpen()) return;
         if (largeTextPasteOffer) return;
-        const held = await saveAttachmentsHeldForSend(chatDraftIdentity, currentDirectory ?? undefined, attachmentsToSend(options?.presetText ?? getCurrentInputSnapshot().message), t, waitForPendingAttachments);
-        if (held === 'stopped') return;
-        if (held === 'saved') { void handleSubmitRef.current(options); return; }
-        // "Run in parallel" launches the run instead of sending a message.
-        if (parallel.isActive) {
-            if (parallel.runCount >= 2) void parallel.launch();
-            return;
-        }
+        const draftId = newSessionDraftOpen ? newSessionDraft.draftId : null;
+        return runComposerSend(draftId, currentSessionId, admitted => submit(options, admitted));
+    };
+
+    const submit = async (options?: SubmitOptions, admitted?: (id: string) => void) => {
         const submitRuntimeKey = getRuntimeKey();
         const submitRuntimeRevision = getRuntimeSwitchRevision();
         const delivery = options?.delivery === 'steer' && sessionPhase !== 'idle' ? 'steer' : undefined;
@@ -164,18 +158,49 @@ export function useComposerSubmission({
         // Snapshot the draft and current-session identity before the first
         // async gap so a later sidebar selection cannot reroute the send.
         const capturedDraftSnapshot = newSessionDraftOpen ? { ...newSessionDraft } : null;
+        const draftSelectionSessionId = useSessionUIStore.getState().currentSessionId;
+        const confirmedMentionsSnapshot = new Set(confirmedMentionsRef.current);
         const capturedDraftProjectPath = capturedDraftSnapshot?.selectedProjectId
             ? useProjectsStore.getState().projects.find((project) => project.id === capturedDraftSnapshot.selectedProjectId)?.path ?? null
             : null;
-        const inputSnapshot = options?.presetText != null
-            ? {
-                message: options.presetText,
-                hasContent: options.presetText.trim().length > 0 || attachedFiles.length > 0 || hasDrafts || (!isBtwActive && hasLinkedReferences),
+        const editorSnapshot = getCurrentInputSnapshot();
+        const message = options?.presetText ?? editorSnapshot.message;
+        let attachedFiles = sessionScope.attachedFiles;
+        let heldFiles = attachmentsToSend(message);
+        const waitedForIntake = await waitForPendingAttachments();
+        if (submitRuntimeKey !== getRuntimeKey() || submitRuntimeRevision !== getRuntimeSwitchRevision()) return;
+        if (waitedForIntake) {
+            const input = useInputStore.getState();
+            if (input.attachmentDraftKey !== (chatDraftIdentity ? getChatDraftIdentityKey(chatDraftIdentity) : null)) return;
+            const ready = input.getAttachedFiles(chatDraftIdentity);
+            if (attachedFiles.some(file => !ready.includes(file))) return;
+            const landed = attachmentsCitedIn(message, ready).filter(file => !attachedFiles.includes(file));
+            attachedFiles = [...attachedFiles, ...landed];
+            heldFiles = [...heldFiles, ...landed];
+        }
+        const held = await saveAttachmentsHeldForSend(
+            chatDraftIdentity, currentDirectory ?? undefined, heldFiles, t, undefined, Boolean(capturedDraftSnapshot),
+        );
+        if (held === 'stopped') return;
+        if (held === 'saved') {
+            const refreshed = useInputStore.getState().getAttachedFiles(chatDraftIdentity);
+            const expected = new Set(attachedFiles.map(file => file.id));
+            for (const file of heldFiles) {
+                if (file.saveCopyOnSend) expected.add(`${file.id}-saved-copy`);
             }
-            : getCurrentInputSnapshot();
-        if (!inputSnapshot.hasContent || (!currentSessionId && !newSessionDraftOpen)) {
+            attachedFiles = refreshed.filter(file => expected.has(file.id));
+            if (attachedFiles.length !== expected.size) return;
+        }
+        // "Run in parallel" launches the run instead of sending a message.
+        if (parallel.isActive) {
+            if (parallel.runCount >= 2) void parallel.launch();
             return;
         }
+        const inputSnapshot = {
+            message,
+            hasContent: message.trim().length > 0 || attachedFiles.length > 0 || hasDrafts || (!isBtwActive && hasLinkedReferences),
+        };
+        if (!inputSnapshot.hasContent || (!currentSessionId && !newSessionDraftOpen)) return;
 
         if (inputMode === 'normal' && inputSnapshot.message.trimStart().startsWith('/')
             && !planLocalSlashCommand(inputSnapshot.message, inputMode, hasDrafts, Boolean(currentSessionId), [])) {
@@ -233,7 +258,31 @@ export function useComposerSubmission({
         // the one outcome this handler must never produce. The mentions are
         // snapshotted here because sending clears them before it can fail.
         let admittedTarget: { sessionId: string; directory: string | null } | null = null;
-        const confirmedMentionsSnapshot = new Set(confirmedMentionsRef.current);
+        const ownsComposer = () => {
+            const live = currentChatDraftIdentityRef.current;
+            return (chatDraftIdentity ? getChatDraftIdentityKey(chatDraftIdentity) : null) === (live ? getChatDraftIdentityKey(live) : null);
+        };
+        let remainingDraft: ChatDraftSnapshot | undefined;
+        const clearSubmittedText = (control = false) => {
+            const sameDraft = ownsComposer();
+            if (sameDraft || !control) {
+                const source = sameDraft
+                    ? { text: composerText.get(), confirmedMentions: new Set(confirmedMentionsRef.current) }
+                    : readChatDraft(chatDraftIdentity);
+                if (source.text !== editorSnapshot.message || source.confirmedMentions.size !== confirmedMentionsSnapshot.size
+                    || [...confirmedMentionsSnapshot].some(mention => !source.confirmedMentions.has(mention))) {
+                    if (sameDraft) remainingDraft = source;
+                    return;
+                }
+            }
+            persistDraftImmediately(chatDraftIdentity, '');
+            if (!sameDraft) return;
+            setMessage('');
+            confirmedMentionsRef.current.clear();
+            messageHistory.reset();
+            if (!isBtwActive) setExpandedInput(false);
+            if (isMobile) composerRef.current?.blur();
+        };
         const restoreComposerText = () => {
             if (!inputSnapshot.message) return;
             restoreDraft(chatDraftIdentity, inputSnapshot.message, confirmedMentionsSnapshot);
@@ -377,42 +426,42 @@ export function useComposerSubmission({
                 return;
             }
             if (!accepted) return;
-            const submittedIdentityKey = chatDraftIdentity ? getChatDraftIdentityKey(chatDraftIdentity) : null;
-            const liveIdentity = currentChatDraftIdentityRef.current;
-            const liveIdentityKey = liveIdentity ? getChatDraftIdentityKey(liveIdentity) : null;
-            const isSameComposerDraft = submittedIdentityKey === liveIdentityKey;
-            const isComposerTextUnchanged = composerText.get() === inputSnapshot.message;
-            if (!isSameComposerDraft || isComposerTextUnchanged) {
-                persistDraftImmediately(chatDraftIdentity, '');
-            }
-            if (isSameComposerDraft && isComposerTextUnchanged) {
-                setMessage('');
-                confirmedMentionsRef.current.clear();
-                messageHistory.reset();
-                if (!isBtwActive) setExpandedInput(false);
-                if (isMobile) composerRef.current?.blur();
-            }
+            clearSubmittedText(true);
             return;
         }
 
-        let sendMessageOptions: {
-            target?: NonNullable<typeof capturedTarget>;
-            sessionId?: string;
-            directory?: string;
-            draftSnapshot?: NonNullable<typeof capturedDraftSnapshot>;
-            historySubmissions?: InputHistorySubmission[];
-            delivery?: 'steer';
-            skills?: CanonicalSkillMentions;
-            fileResourcesExpanded?: boolean;
-            reasoningEffort?: string;
-        } | undefined;
-        if (capturedTarget || capturedDraftSnapshot || delivery || reasoningEffortToSend) {
-            sendMessageOptions = {};
-            if (capturedTarget) sendMessageOptions.target = capturedTarget;
-            if (capturedDraftSnapshot) sendMessageOptions.draftSnapshot = capturedDraftSnapshot;
-        }
-        if (delivery && sendMessageOptions) sendMessageOptions.delivery = delivery;
-        if (reasoningEffortToSend) sendMessageOptions = { ...(sendMessageOptions ?? {}), reasoningEffort: reasoningEffortToSend };
+        const promoteRemainingDraft = () => {
+            if (!capturedDraftSnapshot || !chatDraftIdentity || !admittedTarget) return;
+            const state = useSessionUIStore.getState();
+            if (state.currentSessionId !== admittedTarget.sessionId || state.materializedDraftSessionId !== admittedTarget.sessionId) return;
+            const target = createChatDraftIdentity(submitRuntimeKey, admittedTarget.directory ?? currentDirectory, admittedTarget.sessionId);
+            if (!target) return;
+            const sourceVisible = ownsComposer();
+            const remaining = sourceVisible
+                ? { text: composerText.get(), confirmedMentions: new Set(confirmedMentionsRef.current) }
+                : remainingDraft;
+            if (remaining?.text) {
+                restoreDraft(target, remaining.text, remaining.confirmedMentions);
+                persistDraftImmediately(chatDraftIdentity, '');
+                if (sourceVisible) {
+                    setMessage('');
+                    confirmedMentionsRef.current.clear();
+                }
+            }
+            useInputStore.getState().moveAttachedFiles(chatDraftIdentity, target);
+        };
+
+        const sendMessageOptions: SendMessageOptions = {
+            ...(capturedTarget && { target: capturedTarget }),
+            ...(capturedDraftSnapshot && { draftSnapshot: capturedDraftSnapshot, draftSelectionSessionId }),
+            runtimeRevision: submitRuntimeRevision,
+            ...(delivery && { delivery }),
+            ...(reasoningEffortToSend && { reasoningEffort: reasoningEffortToSend }),
+            onSessionCreated: target => {
+                admittedTarget = target;
+                admitted?.(target.sessionId);
+            },
+        };
 
         if (inputSnapshot.hasContent && !(await readSessionMentionsBeforeSend(inputSnapshot.message))) return;
         const reservedFilenames = new Set([
@@ -428,6 +477,7 @@ export function useComposerSubmission({
             toast.error(t('chat.chatInput.toast.attachNamedFailed', { name: documentMentions.filename }));
             return;
         }
+        if (submitRuntimeKey !== getRuntimeKey() || getRuntimeSwitchRevision() !== submitRuntimeRevision) return;
         const preparedDocumentMentions = documentMentions.prepared;
 
         const historySubmissions = buildChatInputHistorySubmissions({
@@ -439,7 +489,7 @@ export function useComposerSubmission({
             includeComposer: inputSnapshot.hasContent,
         });
         if (historySubmissions?.length) {
-            sendMessageOptions = { ...sendMessageOptions, historySubmissions };
+            sendMessageOptions.historySubmissions = historySubmissions;
         }
 
         // Inline review comments and synthetic context are consumed before
@@ -454,15 +504,13 @@ export function useComposerSubmission({
             if (consumedDraftTarget && drafts.length > 0) {
                 useInlineCommentDraftStore.getState().restoreDrafts(consumedDraftTarget, drafts);
             }
-        };
-        // Everything a prompt command consumed comes back if it fails: the
-        // attached context, the typed text, and the files.
-        const restoreConsumedInput = () => {
-            restoreConsumedDrafts();
             if (syntheticParts?.length) {
                 const inputState = useInputStore.getState();
                 inputState.setPendingSyntheticParts([...syntheticParts, ...(inputState.getPendingSyntheticParts(mailboxTarget) ?? [])], mailboxTarget);
             }
+        };
+        const restoreConsumedInput = () => {
+            restoreConsumedDrafts();
             restoreComposerText();
             if (attachedFiles.length > 0) {
                 useInputStore.getState().restoreAttachedFiles(attachedFiles, chatDraftIdentity);
@@ -479,7 +527,7 @@ export function useComposerSubmission({
         try {
             expandedDrafts = await expandCommentSnippets(drafts, text => useSnippetsStore.getState().expandText(text, currentDirectory));
         } catch (error) {
-            restoreConsumedInput();
+            restoreConsumedDrafts();
             toast.error(getSubmitErrorMessage(error, t('chat.chatInput.toast.messageSendFailed')));
             return;
         }
@@ -522,16 +570,13 @@ export function useComposerSubmission({
                 : getSubmitErrorMessage(error, t('chat.chatInput.toast.messageSendFailed')));
             return;
         }
-        if (outgoing.primaryFileResourcesExpanded) sendMessageOptions = { ...sendMessageOptions, fileResourcesExpanded: true };
+        if (outgoing.primaryFileResourcesExpanded) sendMessageOptions.fileResourcesExpanded = true;
 
         if (outgoing.isEmpty) return;
 
         // Skills named inline are attached to the canonical prompt request.
         if (skillNames.length > 0) {
-            sendMessageOptions = {
-                ...sendMessageOptions,
-                skills: { names: skillNames },
-            };
+            sendMessageOptions.skills = { names: skillNames };
         }
 
         // #3898: inline @-mentions resolve to server paths without checking
@@ -545,17 +590,13 @@ export function useComposerSubmission({
             { listLocalDirectory: async (directory) => (await runtimeFiles.listDirectory(directory)).entries },
         );
 
-        setMessage('');
-        confirmedMentionsRef.current.clear();
-        persistDraftImmediately(chatDraftIdentity, '');
-        messageHistory.reset();
+        if (!isAttachmentOwnerCurrent()) { restoreConsumedDrafts(); return; }
+        clearSubmittedText();
         if (attachedFiles.length > 0) {
-            clearAttachedFiles(chatDraftIdentity);
-        }
-        if (!isBtwActive) setExpandedInput(false);
-
-        if (isMobile) {
-            composerRef.current?.blur();
+            const input = useInputStore.getState();
+            const sent = new Set(attachedFiles);
+            const files = input.getAttachedFiles(chatDraftIdentity);
+            input.setAttachedFiles(files.filter(file => !sent.has(file)), chatDraftIdentity);
         }
 
         // Prompt commands render a visible prompt and send it with everything
@@ -601,10 +642,11 @@ export function useComposerSubmission({
                         [...additionalParts, { text: instructionsText, synthetic: true }],
                         variantToSend,
                         inputMode,
-                        { ...sendMessageOptions, runtimeRevision: submitRuntimeRevision },
+                        sendMessageOptions,
                     );
                     if (getRuntimeKey() !== submitRuntimeKey || getRuntimeSwitchRevision() !== submitRuntimeRevision) throw new Error('Runtime changed');
-                    scrollToBottom?.();
+                    promoteRemainingDraft();
+                    if (ownsComposer()) scrollToBottom?.();
                 } catch (error) {
                     if (getRuntimeKey() !== submitRuntimeKey || getRuntimeSwitchRevision() !== submitRuntimeRevision) return;
                     restoreConsumedInput();
@@ -645,16 +687,10 @@ export function useComposerSubmission({
             return;
         }
 
-        // Collect all attachments for error recovery
-        const allAttachments = [
-            ...sendableAttachments,
-            ...additionalParts.flatMap(p => p.attachments ?? []),
-        ];
-
         // Arm the timeline anchor BEFORE the optimistic user row can commit;
         // arming after (or a frame later) races the commit and the anchor
         // never claims the new message.
-        scrollToBottom?.();
+        if (ownsComposer()) scrollToBottom?.();
 
         // Only the btw question owns the composer. An ephemeral answer keeps
         // the panel open (`isBtwActive`), but the composer is then the main
@@ -694,14 +730,15 @@ export function useComposerSubmission({
             inputMode,
             {
                 ...sendMessageOptions, onSessionCreated: (target) => {
-                    admittedTarget = target;
+                    sendMessageOptions.onSessionCreated?.(target);
                     transferDraftReferences();
                 }
             },
         );
-        void sendPromise.then(() => {
+        const deliveryResult = sendPromise.then(() => {
             if (!isAttachmentOwnerCurrent()) return;
             if (isBtwActive) return;
+            promoteRemainingDraft();
             const linkTargetSessionId = currentSessionId ?? admittedTarget?.sessionId;
             const linkTargetDirectory = currentSessionId
                 ? currentSessionDirectoryForSync ?? currentDirectory
@@ -724,7 +761,7 @@ export function useComposerSubmission({
             transferDraftReferences();
             const adopted = error instanceof AmbiguousSendAdoptedError;
             handleComposerSendFailure(error, {
-                allAttachments, chatDraftIdentity, restoreConsumedDrafts, restoreComposerText, t,
+                allAttachments: attachedFiles, chatDraftIdentity, restoreConsumedDrafts, restoreComposerText, t,
                 notifyError: (message) => { if (isAttachmentOwnerCurrent()) toast.error(message); },
                 reconciliationAdopted: adopted,
             });
@@ -735,17 +772,16 @@ export function useComposerSubmission({
                     if (resolution.outcome !== 'rejected' || !isAttachmentOwnerCurrent()) return;
                     restoreConsumedDrafts();
                     restoreComposerText();
-                    if (allAttachments.length > 0) {
-                        useInputStore.getState().restoreAttachedFiles(allAttachments, chatDraftIdentity);
+                    if (attachedFiles.length > 0) {
+                        useInputStore.getState().restoreAttachedFiles(attachedFiles, chatDraftIdentity);
                     }
                     toast.error((resolution.receipt?.outcome === 'rejected' ? resolution.receipt.detail.trim() : '') || t('chat.chatInput.toast.messageSendFailed'));
                 });
             }
         });
 
-        if (!isMobile) {
-            composerRef.current?.focus();
-        }
+        if (!isMobile && ownsComposer()) composerRef.current?.focus();
+        if (admitted) await deliveryResult;
     };
 
     return { handleSubmit };

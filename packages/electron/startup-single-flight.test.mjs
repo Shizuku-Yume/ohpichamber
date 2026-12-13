@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { installNativeElectron } from './test-support/native-electron.mjs';
+import { trayLabel } from './tray-locales.mjs';
 
 const scenario = process.env.OHPICHAMBER_STARTUP_TEST;
 
@@ -14,6 +15,8 @@ if (!scenario) {
     ['windows asked for during a background start wait for it and resolve nothing themselves', 'background'],
     ['a window that a foreground startup already opened is the one returned', 'foreground'],
     ['a serverless background start still probes again when the window opens', 'serverless'],
+    ['a tray window opened after background start receives one resume event in HMR mode', 'tray-hmr'],
+    ['a tray window opened after background start receives one resume event in bundled mode', 'tray-bundled'],
   ]) {
     test(name, () => {
       const directory = mkdtempSync(path.join(os.tmpdir(), 'oc-startup-'));
@@ -38,6 +41,7 @@ if (!scenario) {
 } else {
   // Each launch has its own module singletons, environment and settings directory.
   const directory = process.env.OHPICHAMBER_DATA_DIR;
+  const opensFromTray = scenario === 'tray-hmr' || scenario === 'tray-bundled';
   process.on('unhandledRejection', (error) => {
     console.error(error);
     process.exit(1);
@@ -56,6 +60,7 @@ if (!scenario) {
     writeFileSync(path.join(directory, 'settings.json'), JSON.stringify({
       desktopMiniChatGlobalShortcut: '',
       desktopQuakeModeEnabled: false,
+      locale: 'en',
     }));
 
     const ready = Promise.withResolvers();
@@ -96,15 +101,28 @@ if (!scenario) {
       }
       return Response.json({ status: 'ok' });
     };
-    const { app, windows } = installNativeElectron({
+    const { app, electron, windows } = installNativeElectron({
       directory, app: appOverrides, fetch: fetchAtEdge,
       onNavigate(window, url) {
-        if (url.startsWith('http')) {
+        if (url.startsWith('http') || url === 'ohpichamber-ui://app/index.html') {
           navigations.push({ window, url });
           navigated.resolve();
         }
       },
     });
+
+    let trayMenu;
+    if (opensFromTray) {
+      const buildMenu = electron.Menu.buildFromTemplate;
+      electron.Menu.buildFromTemplate = (template) => Object.assign(buildMenu(template), { template });
+      electron.Tray = class extends electron.Tray {
+        setContextMenu(menu) { trayMenu = menu.template; }
+      };
+    }
+    const assertPowerListeners = () => {
+      assert.equal(electron.powerMonitor.listenerCount('suspend'), 1, 'exactly one suspend listener');
+      assert.equal(electron.powerMonitor.listenerCount('resume'), 1, 'exactly one resume listener');
+    };
 
     await import('./main.mjs');
     // Request before ready so the foreground case also enters the startup wait.
@@ -119,8 +137,23 @@ if (!scenario) {
     assert.equal(windows.length, scenario === 'foreground' ? 1 : 0);
     releaseProbe.resolve();
 
-    if (scenario === 'serverless') {
-      await startupFinished.promise;
+    await startupFinished.promise;
+    assertPowerListeners();
+    if (opensFromTray) {
+      assert.equal(windows.length, 0, 'autostart leaves no window before the tray action');
+      assert.equal(electron.powerMonitor.emit('suspend'), true);
+      assert.equal(electron.powerMonitor.emit('resume'), true);
+      assert.equal(windows.length, 0, 'waking in the background does not open a window');
+
+      process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI = scenario === 'tray-bundled' ? '1' : '0';
+      const label = trayLabel('en', process.platform === 'darwin' ? 'showApp' : 'showWindow');
+      const show = trayMenu?.find((item) => item.label === label);
+      assert.ok(show?.click, 'native tray menu exposes the show-window action');
+      show.click();
+      await navigated.promise;
+      if (scenario === 'tray-bundled') assert.equal(navigations[0].url, 'ohpichamber-ui://app/index.html');
+      else assert.equal(new URL(navigations[0].url).port, process.env.OHPICHAMBER_HMR_API_PORT);
+    } else if (scenario === 'serverless') {
       await tick();
       assert.equal(windows.length, 0);
       const initialProbes = requests.filter((url) => url.endsWith('/api/version')).length;
@@ -137,6 +170,18 @@ if (!scenario) {
     }
     assert.equal(windows.length, 1);
     assert.equal(navigations[0].window, windows[0]);
+    assertPowerListeners();
+    const resumeEvents = [];
+    windows[0].webContents.send = (channel, payload) => {
+      if (channel === 'ohpichamber:emit' && payload.event === 'ohpichamber:system-resume') {
+        resumeEvents.push(payload.detail);
+      }
+    };
+    electron.powerMonitor.emit('suspend');
+    assert.deepEqual(resumeEvents, [], 'sleep does not tell the renderer to reconnect');
+    electron.powerMonitor.emit('resume');
+    assert.equal(resumeEvents.length, 1, 'one OS wake sends one renderer reconnect event');
+    assert.ok(Number.isFinite(resumeEvents[0].timestamp));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import test from 'node:test';
 
 import { createIdleUpdateQueue } from './idle-update.mjs';
 import { idleUpdateWindowHtml } from './idle-update-locales.mjs';
+import { bindSystemPowerEvents } from './system-power.mjs';
 
 const harness = ({ install, readIdle } = {}) => {
   const timers = new Map();
@@ -79,18 +81,25 @@ test('work that starts during the countdown closes it, and the next idle period 
   assert.ok([...timers.values()].includes(1_000));
 });
 
-test('waking from sleep starts a fresh countdown instead of finishing the old one', async () => {
+test('one system wake broadcasts one reconnect and starts a fresh idle-update countdown', async () => {
   const { queue, events, timers } = harness();
+  const monitor = new EventEmitter();
+  const broadcasts = [];
+  bindSystemPowerEvents(monitor, queue, (event) => broadcasts.push(event));
+
   await queue.queue({ version: '2.0.0', channel: 'stable' });
   events.length = 0;
-  await queue.noteSuspend();
+  monitor.emit('suspend');
   assert.equal(queue.snapshot().phase, 'waiting');
-  assert.equal([...timers.values()].includes(1_000), false);
-  await queue.noteResume();
-  assert.ok(events.includes('close'));
-  assert.ok(events.includes('open'));
+  assert.equal(timers.size, 0);
+  assert.deepEqual(events, ['close']);
+  assert.deepEqual(broadcasts, []);
+  monitor.emit('resume');
+  await queue.settled();
+  assert.deepEqual(broadcasts, ['ohpichamber:system-resume']);
+  assert.deepEqual(events, ['close', 'open']);
   assert.equal(queue.snapshot().remainingMs, 1_000);
-  assert.equal(events.includes('install'), false);
+  assert.deepEqual([...timers.values()], [1_000, 5_000]);
 });
 
 test('a failed final read waits and a later successful poll starts over', async () => {

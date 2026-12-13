@@ -83,6 +83,7 @@ import { connectDefaultSshInstanceAtStartup, resolveDefaultSshInstanceId } from 
 import { findReusableHostWindowIndex, normalizeNotificationInput, readTrimmedString, resolveHostEntryForRuntimeKey, resolveWindowHostId, runtimeKeyForDeepLinkHost, stampForwardedNotification } from './notification-host-routing.mjs';
 import { openWindowProjectInSshEditor } from './ssh-editor-url.mjs';
 import { createDesktopIdleUpdate } from './idle-update-window.mjs';
+import { bindSystemPowerEvents } from './system-power.mjs';
 import { handleDesktopUpdatePreferenceCommand, readAutoUpdateEnabled } from './auto-update.mjs';
 import { isPackagedUiRuntimeRequest } from './packaged-ui-routing.mjs';
 import { RUNTIME_CONFIG_SCRIPT, RUNTIME_CONFIG_SCRIPT_PATHNAME, createRuntimeConfigGate, injectRuntimeConfig, isRuntimeConfigFrame } from './packaged-runtime-config.mjs';
@@ -5843,6 +5844,8 @@ app.whenReady().then(async () => {
     registerDeepLinkProtocol();
   }
 
+  bindSystemPowerEvents(powerMonitor, idleUpdateController, emitToAllWindows);
+
   if (isBackgroundStart) {
     const { localOrigin, bootOutcome, apiBaseUrl, clientToken, requestHeaders } = await resolveInitialUrl();
     state.localOrigin = localOrigin;
@@ -5872,16 +5875,6 @@ app.whenReady().then(async () => {
   initialStartup.resolve();
   replayDeferredAppEvents();
   scheduleCompileCacheSettle();
-
-  // Notify renderer on OS wake-from-sleep so the SSE event pipeline can
-  // reconnect immediately instead of waiting for the heartbeat watchdog.
-  powerMonitor.on('suspend', () => {
-    void idleUpdateController.noteSuspend();
-  });
-  powerMonitor.on('resume', () => {
-    emitToAllWindows('ohpichamber:system-resume', { timestamp: Date.now() });
-    void idleUpdateController.noteResume();
-  });
 }).catch((error) => {
   if (state.quitInProgress) return;
   log.error('[electron] startup failed:', error);

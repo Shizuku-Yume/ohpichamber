@@ -366,6 +366,7 @@ export const dict: Record<I18nKey, string> = {
   "mobile.connect.error.unreachable": "无法连接到该 OhPiChamber 服务器。",
   "mobile.connect.error.relayLimit": "Relay 拒绝了连接：设备或重连次数过多。请在另一台设备上关闭 OhPiChamber，或等待一分钟后重试。",
   "mobile.connect.error.authRequired": "该服务器需要密码或客户端令牌。",
+  "mobile.connect.error.secureStorage": "无法访问设备的安全存储。请重试。",
   "mobile.connect.error.passwordFailed": "无法解锁该服务器。请检查密码。",
   "mobile.instances.addTitle": "添加实例",
   "mobile.instances.addManual": "通过地址添加",

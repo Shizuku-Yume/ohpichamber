@@ -359,6 +359,7 @@ const part1 = {
   "mobile.connect.error.unreachable": "Could not reach that OhPiChamber server.",
   "mobile.connect.error.relayLimit": "The relay refused the connection: too many devices or reconnects. Close OhPiChamber on another device or wait a minute, then try again.",
   "mobile.connect.error.authRequired": "This server needs a password or client token.",
+  "mobile.connect.error.secureStorage": "Could not access secure storage. Try again.",
   "mobile.connect.error.passwordFailed": "Could not unlock that server. Check the password.",
   "mobile.instances.addTitle": "Add instance",
   "mobile.instances.addManual": "Add by address",

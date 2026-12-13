@@ -10,6 +10,8 @@ const capacitorBridge = {};
 test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] as const)('mobile reconnect preserves secure headers and confirms pairing once via %s', async (delivery) => {
   const dom = new Window({ url: 'http://localhost' });
   const secrets = new Map<string, string>();
+  let blockedTokenOperation: 'internalGetItem' | 'internalSetItem' | undefined;
+  let blockedAttempts = 0;
   let authenticated = true;
   const received: string[] = [];
   const pairingRequests: string[] = [];
@@ -41,8 +43,9 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     if (request.url === '/health') healthRequests += 1;
     received.push(String(request.headers['x-proxy'] || ''));
     response.setHeader('Content-Type', 'application/json');
+    const issued = authenticated ? { sessionToken: 'signed-passwordless-session' } : { clientToken: 'synthetic-password-token' };
     response.end(JSON.stringify(request.url === '/health' ? { status: 'ok' } : request.method === 'POST'
-      ? { sessionToken: 'signed-passwordless-session' } : { authenticated, disabled: authenticated }));
+      ? issued : { authenticated, disabled: authenticated }));
   });
   const originals = new Map<string, PropertyDescriptor | undefined>();
   for (const [name, value] of Object.entries({
@@ -72,6 +75,10 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
           const response = await fetch(options.url, { method: options.method, body: options.data === undefined ? undefined : JSON.stringify(options.data), headers: options.headers, redirect: 'manual' });
           return { status: response.status, data: await response.text(), headers: {}, url: response.url };
         }
+        if (method === blockedTokenOperation && options.prefixedKey.startsWith('ohpichamber.mobile.token.')) {
+          blockedAttempts += 1;
+          throw new Error('Secure storage unavailable');
+        }
         if (method === 'internalGetItem') return { data: secrets.get(options.prefixedKey) ?? null };
         if (method === 'internalSetItem') { secrets.set(options.prefixedKey, String(options.data || '')); return; }
         secrets.delete(options.prefixedKey);
@@ -90,7 +97,8 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
   const { useDeepLinkSource } = await import('./deepLinkNavigation');
   const { useMobilePairingConfirmation } = await import('./useMobilePairingConfirmation');
   const { upsertMobileConnection, loadMobileConnectionHeaders, loadMobileConnections } = await import('./mobileConnections');
-  const { switchRuntimeEndpoint, getRuntimeApiBaseUrl } = await import('@/lib/runtime-switch');
+  const { readSecureToken } = await import('./mobileSecureStorage');
+  const { switchRuntimeEndpoint, getRuntimeApiBaseUrl, getRuntimeSwitchRevision } = await import('@/lib/runtime-switch');
   const { toast } = await import('@/components/ui');
   const { useSessionUIStore } = await import('@/sync/session-ui-store');
   const container = document.createElement('div');
@@ -145,11 +153,28 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     expect(await loadMobileConnectionHeaders(saved.id)).toEqual(config);
     expect([...secrets.values()]).toContain('signed-passwordless-session');
     const secretSnapshot = [...secrets.entries()];
+    const expectStorageFailure = async (method: 'internalGetItem' | 'internalSetItem') => {
+      const before = await loadMobileConnections();
+      const revision = getRuntimeSwitchRevision();
+      const attempts = blockedAttempts;
+      blockedTokenOperation = method;
+      await click('form button[type="submit"]');
+      await settle(() => blockedAttempts > attempts
+        && document.querySelector('form')?.textContent?.includes('Could not access secure storage. Try again.') === true);
+      blockedTokenOperation = undefined;
+      expect(getRuntimeSwitchRevision()).toBe(revision);
+      expect(connected).toBe(1);
+      expect(await loadMobileConnections()).toEqual(before);
+      expect([...secrets.entries()]).toEqual(secretSnapshot);
+      expect(document.querySelector<HTMLButtonElement>('form button[type="submit"]')?.disabled).toBe(false);
+    };
 
     authenticated = false;
     received.length = 0;
     await act(async () => document.querySelector('input[type="url"]')!.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
     await settle(() => Boolean(document.querySelector('input[type="password"]')));
+    await input('input[type="password"]', 'synthetic-password');
+    await expectStorageFailure('internalSetItem');
     await clickText('Use another server');
     expect(await loadMobileConnectionHeaders(saved.id)).toEqual(config);
     expect([...secrets.entries()]).toEqual(secretSnapshot);
@@ -164,11 +189,22 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     await settle(() => Boolean(document.querySelector('input[value="synthetic-secret"]')));
     await click('[aria-label="Remove header"]');
     expect(document.querySelector('form')!.checkValidity()).toBe(true);
+    await input('input[placeholder="Paste access token"]', 'synthetic-replacement');
+    await expectStorageFailure('internalSetItem');
+    await input('input[placeholder="Paste access token"]', '');
+    const editedUrl = `${url}/edited`;
+    await input('input[type="url"]', editedUrl);
+    await expectStorageFailure('internalGetItem');
+    await expectStorageFailure('internalSetItem');
     await click('form button[type="submit"]');
     await settle(() => !document.querySelector('form'));
     expect(await loadMobileConnectionHeaders(saved.id)).toBeUndefined();
-    expect((await loadMobileConnections())[0].requestHeadersKey).toBeUndefined();
-    expect([...secrets.values()]).toEqual(['signed-passwordless-session']);
+    expect((await loadMobileConnections())[0]).toMatchObject({
+      id: saved.id, candidates: [{ kind: 'direct', url: editedUrl }], hasToken: true, requestHeadersKey: undefined,
+    });
+    expect(secrets.size).toBe(2);
+    expect(await readSecureToken(editedUrl)).toBe('signed-passwordless-session');
+    expect(await readSecureToken(url)).toBe('signed-passwordless-session');
 
     const relay = { relayUrl: 'wss://relay.example/tunnel', serverId: 'relay-only', hostEncPubJwk: { kty: 'EC', crv: 'P-256', x: 'eHhY', y: 'eVlZ' } };
     const relaySaved = (await upsertMobileConnection({ label: 'Relay only', candidates: [{ kind: 'relay', relay }] }))[0];

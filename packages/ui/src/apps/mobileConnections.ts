@@ -334,6 +334,12 @@ const raceWithTimeout = async <T,>(timeoutMs: number, operation: Promise<T | nul
   }
 };
 
+const requestDirectOnce = (source: MobileFetchResponse['source'], url: string, init?: RequestInit, timeoutMs = MOBILE_CONNECT_TIMEOUT_MS) => {
+  if (source === 'native-http') return raceWithTimeout(timeoutMs, nativeHttpRequest(url, init));
+  const controller = new AbortController();
+  return raceWithTimeout(timeoutMs, browserFetchRequest(url, { ...init, signal: controller.signal }), () => controller.abort());
+};
+
 export const requestWithTimeout = async (
   url: string,
   init?: RequestInit,
@@ -341,19 +347,11 @@ export const requestWithTimeout = async (
 ): Promise<MobileFetchResponse | null> => {
   const total = options?.totalTimeoutMs ?? MOBILE_CONNECT_TIMEOUT_MS;
   const startedAt = Date.now();
-  const native = await raceWithTimeout(
-    Math.min(MOBILE_NATIVE_HTTP_TIMEOUT_MS, total),
-    nativeHttpRequest(url, init),
-  );
+  const native = await requestDirectOnce('native-http', url, init, Math.min(MOBILE_NATIVE_HTTP_TIMEOUT_MS, total));
   if (native) return native;
 
-  const controller = new AbortController();
   const remainingMs = Math.max(500, total - (Date.now() - startedAt));
-  return raceWithTimeout(
-    remainingMs,
-    browserFetchRequest(url, { ...init, signal: controller.signal }),
-    () => controller.abort(),
-  );
+  return requestDirectOnce('browser-fetch', url, init, remainingMs);
 };
 
 const readSessionStatus = async (response: { json: () => Promise<unknown> } | null): Promise<MobileSessionStatus | null> => {
@@ -1082,7 +1080,7 @@ export const validateMobileConnectionSession = async (input: {
 };
 
 type LiveTransport =
-  | { kind: 'direct'; url: string; serverId?: string }
+  | { kind: 'direct'; url: string; serverId?: string; source: MobileFetchResponse['source'] }
   | { kind: 'relay'; relay: MobileRelayConfig; tunnel: ReturnType<typeof createRelayTunnelClient>; owned: boolean };
 
 const releaseLiveTransport = (transport: LiveTransport | null, adopted: boolean): void => {
@@ -1150,7 +1148,7 @@ const establishLiveTransport = async (
       logConnect('establish:server-id-mismatch', { url });
       continue;
     }
-    return { kind: 'direct', url, serverId };
+    return { kind: 'direct', url, serverId, source: health.source };
   }
   return relayLimited ? 'relay-limit' : null;
 };
@@ -1525,11 +1523,11 @@ export const useMobileConnection = (onConnected: () => void): UseMobileConnectio
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: redeemBody,
       } as const;
-      const redeem = chosen.kind === 'relay'
-        ? await fetchThroughRelayOnce(chosen.tunnel, '/api/client-auth/pairing/redeem', redeemInit, RELAY_CONNECT_TIMEOUT_MS)
-        : { response: await requestWithTimeout(`${chosen.url}/api/client-auth/pairing/redeem`, redeemInit), failure: null };
-      const response = redeem.response;
-      logConnect('pairing:redeem', { transport: chosen.kind, ok: response?.ok === true, status: response?.status ?? null, error: redeem.failure });
+      const path = '/api/client-auth/pairing/redeem';
+      const { response, failure } = chosen.kind === 'relay'
+        ? await fetchThroughRelayOnce(chosen.tunnel, path, redeemInit, RELAY_CONNECT_TIMEOUT_MS)
+        : { response: await requestDirectOnce(chosen.source, `${chosen.url}${path}`, { ...redeemInit, redirect: 'error' }), failure: null };
+      logConnect('pairing:redeem', { transport: chosen.kind, ok: response?.ok === true, status: response?.status ?? null, error: failure });
       if (!response) {
         setError(t('mobile.connect.error.authRequired'));
         return;
@@ -1636,11 +1634,10 @@ export const useMobileConnection = (onConnected: () => void): UseMobileConnectio
       }
 
       if (isCapacitorApp()) {
+        const stored = await writeSecureToken(tokenKey, issuedToken);
         if (!isCurrentOperation()) return;
-        await writeSecureToken(tokenKey, issuedToken);
-        if (!isCurrentOperation()) return;
+        if (!stored) return setError(t('mobile.connect.error.secureStorage'));
       }
-      if (!isCurrentOperation()) return;
       await persistMetadata({ id, label, candidates, clientToken: issuedToken, pushServerId: chosen.kind === 'direct' ? chosen.serverId : undefined });
       if (!isCurrentOperation()) return;
       setPendingConnection(null);
@@ -1690,20 +1687,19 @@ export const useMobileConnection = (onConnected: () => void): UseMobileConnectio
       ? existing.label
       : getConnectionLabel(connectionDisplayUrl({ candidates }));
     const label = input.label?.trim() || fallbackLabel;
-    if (isCapacitorApp()) {
-      const nextKey = secureTokenKeyOf({ candidates, serverId: existing?.serverId });
-      if (clientToken) {
-        await writeSecureToken(nextKey, clientToken);
-      } else if (existing?.hasToken) {
-        const previousKey = secureTokenKeyOf(existing);
-        if (previousKey && nextKey && previousKey !== nextKey) {
-          const storedToken = await readSecureToken(previousKey);
-          if (storedToken) await writeSecureToken(nextKey, storedToken);
-        }
-      }
-    }
     try {
       const requestHeaders = input.requestHeaders === undefined ? undefined : await resolveConnectionHeaders(input, candidates, existing ?? undefined) ?? null;
+      const native = isCapacitorApp();
+      const previousKey = native && existing?.hasToken ? secureTokenKeyOf(existing) : undefined;
+      const nextKey = secureTokenKeyOf({ candidates, serverId: existing?.serverId });
+      const copyFrom = previousKey !== nextKey ? previousKey : undefined;
+      if (native && (clientToken || copyFrom)) {
+        const token = clientToken ?? (copyFrom && await readSecureToken(copyFrom));
+        if (!token || !await writeSecureToken(nextKey, token)) {
+          setError(t('mobile.connect.error.secureStorage'));
+          return null;
+        }
+      }
       const next = await persistMetadata({ id: input.id, label, candidates, clientToken, requestHeaders });
       if (existing && isActiveRuntimeConnection(existing) && !isRelayModeActive() && input.requestHeaders !== undefined) {
         switchToTransport({ kind: 'direct', url: getRuntimeApiBaseUrl() }, getRuntimeBearerTokenSync() || null, {

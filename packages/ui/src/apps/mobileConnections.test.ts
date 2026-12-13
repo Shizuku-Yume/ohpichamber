@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
+import { I18nProvider } from '@/lib/i18n';
 import { adoptRelayTunnel, getActiveRelayTunnel } from '@/lib/relay/runtime-tunnel';
 import type { RelayTunnelClient } from '@/lib/relay/tunnel-client';
 import { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } from '@/lib/runtime-switch';
@@ -7,7 +10,7 @@ import { runtimeFetch } from '@/lib/runtime-fetch';
 import { getRuntimeExtraHeadersSync } from '@/lib/runtime-auth';
 import { serveTestHttp } from '@/lib/test-http-server';
 
-import { autoConnectLastInstance, createMobilePasswordOperationTracker, isActiveRuntimeConnection, loadMobileConnectionHeaders, loadMobileConnections, migrateLegacyInlineTokenRecords, reprobeActiveConnection, switchToSavedInstance, upsertMobileConnection, validateMobileConnectionSession, type MobileRelayConfig } from './mobileConnections';
+import { autoConnectLastInstance, createMobilePasswordOperationTracker, isActiveRuntimeConnection, loadMobileConnectionHeaders, loadMobileConnections, migrateLegacyInlineTokenRecords, reprobeActiveConnection, switchToSavedInstance, upsertMobileConnection, useMobileConnection, validateMobileConnectionSession, type MobileRelayConfig } from './mobileConnections';
 import { forgetPushTokenForConnection, nativePushHasTarget, syncPushTokenToSavedConnections } from './mobilePushTokens';
 import { buildMobileHeaderValues } from './mobileRequestHeaders';
 
@@ -163,6 +166,53 @@ describe('mobile HTTP headers', () => {
 
 describe('direct address probing', () => {
   afterEach(restoreGlobals);
+
+  test.each(['native timeout', 'native failure', 'browser timeout'] as const)('direct QR redemption sends one POST on the healthy transport: %s', async (scenario) => {
+    installTestWindow(true);
+    let expire = () => {};
+    Object.assign(window, {
+      setTimeout: (callback: () => void) => { expire = callback; return 1; },
+      clearTimeout: () => { expire = () => {}; },
+    });
+    const url = 'https://pair.example';
+    const late = Promise.withResolvers<Response>();
+    const requests: string[] = [];
+    const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      // CapacitorHttp's web implementation also calls fetch. Only the browser path passes an abort signal.
+      const source = init?.signal ? 'browser' : 'native';
+      const path = new URL(String(input)).pathname;
+      requests.push(`${source} ${init?.method} ${path}`);
+      if (path === '/health') {
+        if (scenario === 'browser timeout' && source === 'native') throw new Error('native unavailable');
+        return Response.json({ status: 'ok' });
+      }
+      if (scenario === 'native failure') throw new Error('connection reset');
+      queueMicrotask(() => expire());
+      return late.promise;
+    });
+    const connected = mock(() => undefined);
+    let controller: ReturnType<typeof useMobileConnection> | undefined;
+    const Harness = () => {
+      controller = useMobileConnection(connected);
+      return null;
+    };
+    try {
+      renderToStaticMarkup(createElement(I18nProvider, { children: createElement(Harness) }));
+      if (!controller) throw new Error('Connection controller not mounted');
+      await controller.redeemPairingConnection({
+        v: 2, pairingId: 'pair_fixture', secret: 'synthetic-only', candidates: [{ type: 'lan', url }],
+      });
+      late.resolve(Response.json({ clientToken: 'synthetic-late' }));
+      await late.promise;
+      expect(requests).toEqual(scenario === 'browser timeout'
+        ? ['native GET /health', 'browser GET /health', 'browser POST /api/client-auth/pairing/redeem']
+        : ['native GET /health', 'native POST /api/client-auth/pairing/redeem']);
+      expect(connected).not.toHaveBeenCalled();
+      expect(await loadMobileConnections()).toEqual([]);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 
   test('dead addresses cost one timeout together, and the first live one in order still wins', async () => {
     installTestWindow();

@@ -17,6 +17,7 @@ import { DiffViewToggle } from './DiffViewToggle';
 import { useDefaultDiffViewMode } from './useDefaultDiffViewMode';
 import { usePreviewDismissLayer } from '@/hooks/usePreviewDismissLayer';
 import { JsonTreeView } from '@/components/ui/JsonTreeView';
+import { Button } from '@/components/ui/button';
 import { Icon } from "@/components/icon/Icon";
 import { getToolIcon } from './parts/toolPresentation';
 import { useI18n, type I18nKey, type I18nParams } from '@/lib/i18n';
@@ -34,6 +35,8 @@ interface ToolOutputDialogProps {
 const mermaidLoadFailure = (key: I18nKey, params?: I18nParams): MermaidLoadFailure => new MermaidLoadFailure(key, params);
 
 const PREVIEW_ANIMATION_MS = 150;
+const PREVIEW_NAV_CLASS = 'absolute top-1/2 -translate-y-1/2 z-10 size-10 rounded-full bg-surface-elevated/90 text-surface-elevated-foreground hover:bg-surface-elevated hover:text-surface-elevated-foreground focus:outline-none focus:ring-2 focus:ring-ring';
+const PREVIEW_CLOSE_CLASS = 'rounded-lg text-muted-foreground/80 focus:outline-none focus:ring-2 focus:ring-ring';
 const MERMAID_DIALOG_HEADER_HEIGHT = 40;
 const MERMAID_ASPECT_RETRY_DELAY_MS = 120;
 const MERMAID_ASPECT_MAX_RETRIES = 3;
@@ -434,24 +437,22 @@ const MediaPreviewDialog: React.FC<{
 
             {hasMultipleImages && (
                 <>
-                    <button
-                        type="button"
+                    <Button type="button" variant="ghost" size="icon"
                         onMouseDown={(event) => event.stopPropagation()}
                         onClick={showPrevious}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 z-10 h-10 w-10 flex items-center justify-center rounded-full bg-surface-elevated/90 text-surface-elevated-foreground hover:bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-ring"
+                        className={cn(PREVIEW_NAV_CLASS, 'left-3')}
                         aria-label={t('chat.toolOutputDialog.image.previousAria')}
                     >
-                        <Icon name="arrow-left-s" className="h-6 w-6" />
-                    </button>
-                    <button
-                        type="button"
+                        <Icon name="arrow-left-s" className="size-6" />
+                    </Button>
+                    <Button type="button" variant="ghost" size="icon"
                         onMouseDown={(event) => event.stopPropagation()}
                         onClick={showNext}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 z-10 h-10 w-10 flex items-center justify-center rounded-full bg-surface-elevated/90 text-surface-elevated-foreground hover:bg-surface-elevated focus:outline-none focus:ring-2 focus:ring-ring"
+                        className={cn(PREVIEW_NAV_CLASS, 'right-3')}
                         aria-label={t('chat.toolOutputDialog.image.nextAria')}
                     >
-                        <Icon name="arrow-right-s" className="h-6 w-6" />
-                    </button>
+                        <Icon name="arrow-right-s" className="size-6" />
+                    </Button>
                 </>
             )}
 
@@ -476,14 +477,13 @@ const MediaPreviewDialog: React.FC<{
                         {mediaSizeLabel ? (
                             <span className="shrink-0 typography-meta text-muted-foreground">{mediaSizeLabel}</span>
                         ) : null}
-                        <button
-                            type="button"
-                            className="h-8 w-8 flex items-center justify-center rounded-lg text-muted-foreground/80 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        <Button type="button" variant="ghost" size="icon"
+                            className={PREVIEW_CLOSE_CLASS}
                             onClick={() => onOpenChange(false)}
                             aria-label={t('chat.toolOutputDialog.image.closeAria')}
                         >
-                            <Icon name="close" className="h-4 w-4" />
-                        </button>
+                            <Icon name="close" className="size-4" />
+                        </Button>
                     </div>
 
                     {mediaKind === 'pdf' ? (
@@ -839,14 +839,13 @@ const MermaidPreviewDialog: React.FC<{
                     onMouseDown={(event) => event.stopPropagation()}
                 >
                     <div className="flex items-center justify-end">
-                        <button
-                            type="button"
-                            className="h-8 w-8 flex items-center justify-center rounded-lg text-muted-foreground/80 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        <Button type="button" variant="ghost" size="icon"
+                            className={PREVIEW_CLOSE_CLASS}
                             onClick={() => onOpenChange(false)}
                             aria-label={t('chat.toolOutputDialog.mermaid.closeAria')}
                         >
-                            <Icon name="close" className="h-4 w-4" />
-                        </button>
+                            <Icon name="close" className="size-4" />
+                        </Button>
                     </div>
                     <div
                         className="relative overflow-hidden"
@@ -871,19 +870,14 @@ const MermaidPreviewDialog: React.FC<{
                                     <p className="typography-markdown" style={{ color: 'var(--status-error)' }}>
                                         {errorMessage || t('chat.toolOutputDialog.mermaid.renderFailed')}
                                     </p>
-                                    <button
-                                        type="button"
+                                    <Button type="button" variant="outline" size="sm"
                                         onClick={() => {
                                             void loadMermaidSource();
                                         }}
-                                        className="px-3 py-1.5 rounded-lg typography-meta border transition-colors hover:bg-[var(--interactive-hover)]"
-                                        style={{
-                                            borderColor: 'var(--interactive-border)',
-                                            color: 'var(--surface-foreground)',
-                                        }}
+                                        className="rounded-lg typography-meta"
                                     >
                                         {t('chat.toolOutputDialog.mermaid.retry')}
-                                    </button>
+                                    </Button>
                                 </div>
                             )}
 

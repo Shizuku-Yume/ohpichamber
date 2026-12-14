@@ -115,6 +115,29 @@ test('the dock points into the transcript without drawing duplicate fields', asy
     expect(container.querySelector('button[aria-label]')).not.toBeNull();
 });
 
+test('dock tabs keep focus and preserve the prefilled answer across questions', async () => {
+    pending = [{ ...request(), schema: { type: 'omp.ask', questions: [
+        { id: 'choice', question: 'Choose', options: [{ label: 'One' }, { label: 'Two' }], initialSelected: ['Two'] },
+        { id: 'second', question: 'Continue?', options: [{ label: 'Yes' }] },
+    ] } }];
+    await render(<FormDock sessionId="one" directory="/project" hidden={false} />);
+    const tabs = container.querySelectorAll<HTMLButtonElement>('button[role="tab"]');
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[1].getAttribute('aria-label')).toBe('Question 2: Continue?');
+    tabs[1].focus();
+    await act(async () => tabs[1].click());
+    expect(document.activeElement).toBe(tabs[1]);
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+    expect(calls).toEqual([]);
+    await click('Yes');
+    await click('Submit');
+    expect(calls).toEqual([['reply', 'one', 'same', { results: [
+        { id: 'choice', selectedOptions: ['Two'] }, { id: 'second', selectedOptions: ['Yes'] },
+    ] }]]);
+});
+
 test('reading folds the dock without discarding the reader\'s explicit dock collapse', async () => {
     const dock = (mode: 'dock' | 'reading') => <FormDockModeContext.Provider value={mode}><FormDock sessionId="one" directory="/project" hidden={false} /></FormDockModeContext.Provider>;
     await render(dock('dock'));

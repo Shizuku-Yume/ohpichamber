@@ -68,6 +68,8 @@ const FormDockView: React.FC<FormDockProps> = ({ sessionId, directory, hidden })
     );
 };
 
+const DOCK_HEADER_CLASS = 'h-auto min-w-0 flex-1 shrink justify-start gap-2 px-0 text-start font-normal text-muted-foreground hover:bg-transparent has-[>svg]:px-0';
+
 const FormDockPointer: React.FC<{ sessionId: string | null; form: QuestionRequest; waitingForms: QuestionRequest[] }> = ({ sessionId, form, waitingForms }) => {
     const { t } = useI18n();
     const revealCard = React.useCallback((target: QuestionRequest) => {
@@ -79,11 +81,11 @@ const FormDockPointer: React.FC<{ sessionId: string | null; form: QuestionReques
     }, [revealCard, waitingForms]));
     const title = t('chat.formCard.inputNeeded');
     return <ComposerFloatingPanel role="region" ariaLabel={title} compact header={<>
-        <button type="button" onClick={() => revealCard(form)} aria-label={t('chat.formDock.showInChatAria')} className="flex min-w-0 flex-1 items-center gap-2 text-start text-muted-foreground transition-colors hover:text-foreground">
+        <Button variant="ghost" size="sm" type="button" onClick={() => revealCard(form)} aria-label={t('chat.formDock.showInChatAria')} className={DOCK_HEADER_CLASS}>
             <Icon name="question" className="size-3.5 shrink-0 text-primary" />
             <Icon name="arrow-up-s" className="size-4 shrink-0" />
             <span className="typography-ui-label min-w-0 truncate text-foreground">{title}</span>
-        </button>
+        </Button>
         {waitingForms.length > 1 ? <span className="typography-micro shrink-0 text-muted-foreground">{t('chat.formDock.waiting', { count: String(waitingForms.length - 1) })}</span> : null}
     </>} />;
 };
@@ -217,7 +219,7 @@ export const QuestionFormPanel: React.FC<{ form: QuestionRequest; forms: readonl
     const title = t('chat.formCard.inputNeeded');
     const stepLabel = (question: AskQuestion, index: number) =>
         question.header?.trim() || question.question?.trim() || t('chat.questionCard.questionFallback', { index: String(index + 1) });
-    const iconButtonClass = 'rounded p-1 text-muted-foreground/70 transition-colors hover:bg-interactive-hover/30 hover:text-foreground';
+    const iconButtonClass = 'size-5 rounded text-muted-foreground/70';
 
     if (hasResponded || form.status !== 'pending') return null;
 
@@ -228,12 +230,14 @@ export const QuestionFormPanel: React.FC<{ form: QuestionRequest; forms: readonl
             ariaLabel={title}
             compact={collapsed}
             header={<>
-                <button
+                <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     onClick={() => setCollapsed((value) => !value)}
                     aria-expanded={!collapsed}
                     aria-label={collapsed ? t('chat.formDock.expandAria') : t('chat.formDock.collapseAria')}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left text-muted-foreground transition-colors hover:text-foreground"
+                    className={DOCK_HEADER_CLASS}
                 >
                     <Icon name="question" className="size-3.5 shrink-0 text-[var(--status-warning)]" />
                     <Icon name={collapsed ? 'arrow-up-s' : 'arrow-down-s'} className="size-4 shrink-0" />
@@ -251,12 +255,14 @@ export const QuestionFormPanel: React.FC<{ form: QuestionRequest; forms: readonl
                     <span className="typography-micro shrink-0 tabular-nums text-muted-foreground">
                         <AskCountdown timeoutMs={timeoutMs} requestedAt={form.timeoutResetAt ?? form.requestedAt} />
                     </span>
-                </button>
+                </Button>
                 {/* One dot per question: filled when answered, the current one solid. */}
                 {!collapsed && questions.length > 1 ? (
                     <div className="flex shrink-0 items-center gap-1" role="tablist">
                         {questions.map((question, index) => (
-                            <button
+                            <Button
+                                variant="ghost"
+                                size="icon"
                                 key={`${index}:${question.id}`}
                                 type="button"
                                 role="tab"
@@ -264,19 +270,19 @@ export const QuestionFormPanel: React.FC<{ form: QuestionRequest; forms: readonl
                                 aria-label={t('chat.formDock.stepAria', { index: String(index + 1), title: stepLabel(question, index) })}
                                 title={stepLabel(question, index)}
                                 onClick={() => setStep(index)}
-                                className="flex size-4 items-center justify-center"
+                                className="size-4 rounded-full aria-selected:bg-interactive-selection"
                             >
                                 <span
                                     className={cn(
                                         'block size-1.5 rounded-full transition-colors',
                                         index === currentStep
-                                            ? 'bg-primary'
+                                            ? 'bg-interactive-selection-foreground'
                                             : answered[index]
-                                                ? 'bg-primary/40'
+                                                ? 'bg-foreground/40'
                                                 : 'bg-foreground/15',
                                     )}
                                 />
-                            </button>
+                            </Button>
                         ))}
                     </div>
                 ) : null}
@@ -287,17 +293,17 @@ export const QuestionFormPanel: React.FC<{ form: QuestionRequest; forms: readonl
                 ) : null}
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <button type="button" onClick={() => void handleCopy('markdown')} aria-label={t('chat.questionCard.copyMarkdown')} className={iconButtonClass}>
+                        <Button variant="ghost" size="icon" type="button" onClick={() => void handleCopy('markdown')} aria-label={t('chat.questionCard.copyMarkdown')} className={iconButtonClass}>
                             <Icon name="file-text" className="size-3" />
-                        </button>
+                        </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" sideOffset={6}>{t('chat.questionCard.copyMarkdown')}</TooltipContent>
                 </Tooltip>
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <button type="button" onClick={() => void handleCopy('json')} aria-label={t('chat.questionCard.copyJson')} className={iconButtonClass}>
+                        <Button variant="ghost" size="icon" type="button" onClick={() => void handleCopy('json')} aria-label={t('chat.questionCard.copyJson')} className={iconButtonClass}>
                             <Icon name="code" className="size-3" />
-                        </button>
+                        </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" sideOffset={6}>{t('chat.questionCard.copyJson')}</TooltipContent>
                 </Tooltip>

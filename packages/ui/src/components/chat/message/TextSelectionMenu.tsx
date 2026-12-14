@@ -11,6 +11,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui';
+import { Button } from '@/components/ui/button';
 import { Icon } from "@/components/icon/Icon";
 import { PROJECT_NOTE_BODY_MAX_LENGTH } from '@/lib/projectContextApi';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
@@ -776,6 +777,7 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
     if (commentMode) {
       return commentHighlightOverlay;
     }
+    const mobileActionClass = 'h-auto min-h-10 min-w-0 justify-start rounded-xl text-start text-sm leading-tight active:opacity-80';
     return createPortal(
       <div
         ref={menuRef}
@@ -793,99 +795,79 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
       >
         <div className="flex flex-col gap-2">
           <div className={cn('gap-2', canReadAloud ? 'flex' : 'grid grid-cols-2')}>
-            <button
+            <Button
+              variant="secondary"
+              size="lg"
               onClick={handleOpenMobileComment}
-              className={cn(
-                'flex flex-auto items-center gap-2 rounded-xl px-3 py-2.5 text-start',
-                'text-sm font-medium leading-tight',
-                'bg-foreground/[0.04] text-foreground',
-                'active:opacity-80',
-                'transition-opacity duration-150'
-              )}
+              className={cn(mobileActionClass, 'flex-auto')}
               title={t('chat.textSelection.title.commentOnSelection')}
               type="button"
             >
-              <Icon name="chat-1" className="h-5 w-5 flex-shrink-0" />
+              <Icon name="chat-1" className="size-5 flex-shrink-0" />
               <span className="whitespace-normal hyphens-auto">{t('chat.textSelection.actions.comment')}</span>
-            </button>
+            </Button>
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
+                <Button
+                  variant="default"
+                  size="lg"
                   onClick={handleAddToChat}
-                  className={cn(
-                    'flex flex-[1_0_auto] items-center gap-2 rounded-xl px-3 py-2.5 text-start',
-                    'text-sm font-medium leading-tight',
-                    'bg-[var(--primary-base)] text-[var(--primary-foreground)]',
-                    'active:opacity-80',
-                    'transition-opacity duration-150'
-                  )}
+                  className={cn(mobileActionClass, 'flex-[1_0_auto]')}
                   aria-label={t('chat.textSelection.title.addToCurrentChat')}
                   type="button"
                 >
-                  <Icon name="add" className="h-5 w-5 flex-shrink-0" />
+                  <Icon name="add" className="size-5 flex-shrink-0" />
                   <span className="whitespace-normal hyphens-auto">{t('chat.textSelection.actions.addToInput')}</span>
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={6}><TooltipLabelWithShortcut label={t('chat.textSelection.title.addToCurrentChat')} shortcut={formatShortcutForDisplay(getEffectiveShortcutCombo('add_selection_to_chat', shortcutOverrides), '')} /></TooltipContent>
             </Tooltip>
 
             {canReadAloud ? (
-              <button
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={handleReadAloud}
-                className={cn(
-                  'flex flex-[1_0_auto] items-center gap-2 rounded-xl px-3 py-2.5 text-start',
-                  'text-sm font-medium leading-tight',
-                  'bg-foreground/[0.04] text-foreground',
-                  'active:opacity-80',
-                  'transition-opacity duration-150'
-                )}
+                className={cn(mobileActionClass, 'flex-[1_0_auto]')}
                 title={readAloudLabel}
                 type="button"
               >
-                <Icon name="volume-up" className={cn('h-5 w-5 flex-shrink-0', isReading && 'text-[var(--primary-text)]')} />
+                <Icon name="volume-up" className={cn('size-5 flex-shrink-0', isReading && 'text-[var(--primary-text)]')} />
                 <span className="whitespace-normal hyphens-auto">
                   {isReading ? t('chat.textSelection.actions.stopReading') : t('chat.textSelection.actions.read')}
                 </span>
-              </button>
+              </Button>
             ) : null}
           </div>
 
           <div className="flex flex-wrap gap-2 [&>button]:flex-[1_1_40%]">
             {currentSessionId ? (
-              <button
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={handleAskOhPiChamber}
-                className={cn(
-                  'flex min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-start',
-                  'text-sm font-medium leading-tight',
-                  'bg-foreground/[0.04] text-foreground',
-                  'active:opacity-80',
-                  'transition-opacity duration-150'
-                )}
+                className={mobileActionClass}
                 title={t('chat.textSelection.title.askOhPiChamber')}
                 type="button"
               >
-                <Icon name="chat-ai-3" className="h-5 w-5 flex-shrink-0" />
+                <Icon name="chat-ai-3" className="size-5 flex-shrink-0" />
                 <span className="min-w-0 whitespace-normal">{t('chat.textSelection.actions.askOhPiChamber')}</span>
-              </button>
+              </Button>
             ) : null}
 
-            <button
+            <Button
+              variant="secondary"
+              size="lg"
               onClick={handleAddToNotes}
               disabled={isAddingToNotes}
-              className={cn(
-                'flex min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-start',
-                'text-sm font-medium leading-tight',
-                'bg-foreground/[0.04] text-foreground',
-                'active:opacity-80 disabled:opacity-60 disabled:cursor-not-allowed',
-                'transition-opacity duration-150'
-              )}
+              className={cn(mobileActionClass, 'disabled:opacity-60 disabled:cursor-not-allowed')}
               title={t('chat.textSelection.title.saveInsightToNotes')}
               type="button"
             >
-              {isAddingToNotes ? <Icon name="loader-4" className="h-5 w-5 flex-shrink-0 animate-spin" /> : <Icon name="booklet" className="h-5 w-5 flex-shrink-0" />}
+              {isAddingToNotes ? <Icon name="loader-4" className="size-5 flex-shrink-0 animate-spin" /> : <Icon name="booklet" className="size-5 flex-shrink-0" />}
               <span className="min-w-0 whitespace-normal">{t('chat.textSelection.actions.addToNotes')}</span>
-            </button>
+            </Button>
 
             {approvalButton}
           </div>
@@ -919,38 +901,30 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
           )}
         >
           <HoverTooltip label={t('chat.textSelection.title.commentOnSelection')}>
-            <button
+            <Button
+              variant="ghost"
+              size="default"
               onClick={handleOpenComment}
-              className={cn(
-                'px-3.5 py-1.5 rounded-full',
-                'text-sm font-medium',
-                'text-foreground',
-                'hover:bg-[var(--interactive-hover)]',
-                'transition-colors duration-150'
-              )}
+              className="rounded-full text-sm"
               type="button"
             >
               {t('chat.textSelection.actions.comment')}
-            </button>
+            </Button>
           </HoverTooltip>
 
           {currentSessionId ? (
             <>
               <div className="mx-0.5 h-5 w-px shrink-0 bg-[var(--interactive-border)]" />
               <HoverTooltip label={t('chat.textSelection.title.askOhPiChamber')}>
-                <button
+                <Button
+                  variant="ghost"
+                  size="default"
                   onClick={handleAskOhPiChamber}
-                  className={cn(
-                    'px-3.5 py-1.5 rounded-full',
-                    'text-sm font-medium',
-                    'text-foreground',
-                    'hover:bg-[var(--interactive-hover)]',
-                    'transition-colors duration-150'
-                  )}
+                  className="rounded-full text-sm"
                   type="button"
                 >
                   {t('chat.textSelection.actions.askOhPiChamber')}
-                </button>
+                </Button>
               </HoverTooltip>
             </>
           ) : null}
@@ -960,21 +934,17 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
 
             <HoverTooltip label={t('chat.textSelection.title.saveInsightToNotes')}>
               <span className="inline-flex">
-                <button
+                <Button
+                  variant="ghost"
+                  size="default"
                   onClick={handleAddToNotes}
                   disabled={isAddingToNotes}
-                  className={cn(
-                    'flex items-center gap-1.5 px-3.5 py-1.5 rounded-full',
-                    'text-sm font-medium',
-                    'text-foreground',
-                    'hover:bg-[var(--interactive-hover)] disabled:opacity-60 disabled:cursor-not-allowed',
-                    'transition-colors duration-150'
-                  )}
+                  className="gap-1.5 rounded-full text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                   type="button"
                 >
-                  {isAddingToNotes ? <Icon name="loader-4" className="h-4 w-4 animate-spin" /> : null}
+                  {isAddingToNotes ? <Icon name="loader-4" className="size-4 animate-spin" /> : null}
                   <span className="whitespace-nowrap">{t('chat.textSelection.actions.addToNotes')}</span>
-                </button>
+                </Button>
               </span>
             </HoverTooltip>
           </>
@@ -990,19 +960,16 @@ const TextSelectionMenuImpl: React.FC<TextSelectionMenuProps> = ({ containerRef,
             <>
               <div className="mx-0.5 h-5 w-px shrink-0 bg-[var(--interactive-border)]" />
               <HoverTooltip label={readAloudLabel}>
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={handleReadAloud}
-                  className={cn(
-                    'flex h-8 w-8 items-center justify-center rounded-full',
-                    isReading ? 'text-[var(--primary-text)]' : 'text-foreground',
-                    'hover:bg-[var(--interactive-hover)]',
-                    'transition-colors duration-150'
-                  )}
+                  className={cn('rounded-full', isReading && 'text-[var(--primary-text)]')}
                   aria-label={readAloudLabel}
                   type="button"
                 >
-                  <Icon name="volume-up" className={cn('h-4 w-4', isReading && 'text-[var(--primary-text)]')} />
-                </button>
+                  <Icon name="volume-up" className={cn('size-4', isReading && 'text-[var(--primary-text)]')} />
+                </Button>
               </HoverTooltip>
             </>
           ) : null}

@@ -52,6 +52,7 @@ type WorkspaceBucket = {
 
 
 const PAGE_SIZE = 100;
+const SESSION_ACTION_CLASS = 'absolute top-1/2 size-6 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 type SearchResultRowsProps = {
   result: ConversationResult;
@@ -90,12 +91,12 @@ function ArchiveSearchResultRow({ result, query, context, mobile, onOpen, onOpen
       trailing={<Tooltip><TooltipTrigger asChild><Button type="button" variant="ghost" size={mobile ? 'lg' : 'xs'} className={mobile ? 'min-h-11 min-w-11' : undefined} onClick={onRestore} aria-label={restoreLabel}><Icon name="inbox-unarchive" className="size-3.5" /></Button></TooltipTrigger><TooltipContent>{restoreLabel}</TooltipContent></Tooltip>}
     />
     {showMatches ? <div className="ms-3 space-y-0.5" data-archive-other-matches={result.sessionId} aria-live="polite">
-      {'hits' in matches.state ? matches.state.hits.filter((hit) => hit.id !== result.excerpt?.messageId).map((hit) => <button key={hit.id} type="button" className="block w-full truncate text-start typography-micro text-muted-foreground hover:text-foreground" onClick={() => openHit(hit.id, hit.role)}><MatchHighlight segments={leadWithMatch(splitSnippet(hit.snippet))} /></button>) : null}
+      {'hits' in matches.state ? matches.state.hits.filter((hit) => hit.id !== result.excerpt?.messageId).map((hit) => <Button variant="ghost" size="xs" key={hit.id} type="button" className="block h-auto w-full truncate px-0 text-start font-normal text-muted-foreground" onClick={() => openHit(hit.id, hit.role)}><MatchHighlight segments={leadWithMatch(splitSnippet(hit.snippet))} /></Button>) : null}
       {matches.state.status === 'loading' ? <span className="typography-micro text-muted-foreground">{t('search.omni.status.searching')}</span> : null}
       {matches.state.status === 'error' || (matches.state.status === 'ready' && matches.state.pageError) ? <span className="typography-micro text-muted-foreground">{t('search.omni.status.error')}</span> : null}
       {matches.state.status === 'unavailable' ? <span className="typography-micro text-muted-foreground">{t('search.omni.status.unsupported')}</span> : null}
       {matches.state.status === 'too-short' ? <span className="typography-micro text-muted-foreground">{t('search.omni.status.tooShort')}</span> : null}
-      {matches.state.status === 'ready' && matches.state.next ? <button type="button" className="typography-micro text-muted-foreground hover:text-foreground hover:underline" onClick={matches.loadMore} disabled={matches.state.loadingMore}>{t('search.omni.result.loadMore')}</button> : null}
+      {matches.state.status === 'ready' && matches.state.next ? <Button variant="link" size="xs" type="button" className="h-auto px-0 font-normal text-muted-foreground hover:text-foreground" onClick={matches.loadMore} disabled={matches.state.loadingMore}>{t('search.omni.result.loadMore')}</Button> : null}
     </div> : null}
   </div>;
 }
@@ -394,7 +395,9 @@ export function ArchiveSessionsView({ layout, onLeave }: {
 
   const hasMoreContent = contentStatus.kind === 'ready' && contentStatus.hasMore;
   const showMoreButton = remainingCount > 0 || (hasSearchQuery && hasMoreContent) ? (
-    <button
+    <Button
+      variant="link"
+      size={layout === 'mobile' ? 'lg' : 'xs'}
       type="button"
       disabled={hasSearchQuery && conversationSearch.loadingMore}
       onClick={() => {
@@ -402,11 +405,11 @@ export function ArchiveSessionsView({ layout, onLeave }: {
         if (hasMoreContent) conversationSearch.loadMore();
       }}
       className={cn(
-        'flex items-center justify-start rounded-md text-left text-muted-foreground/70 leading-tight hover:text-foreground hover:underline',
-        layout === 'mobile' ? 'min-h-10 px-3 typography-micro' : 'mt-1 px-2 py-1 text-xs',
+        'justify-start text-start font-normal text-muted-foreground/70 leading-tight hover:text-foreground',
+        layout === 'mobile' ? 'min-h-10 px-3 typography-micro' : 'mt-1 text-xs',
       )}>
       {t(hasSearchQuery ? 'search.omni.result.loadMore' : 'sessions.sidebar.group.showMore')}
-    </button>
+    </Button>
   ) : null;
   if (layout === 'mobile') {
     // One column: no directory panel, so every row names its project. Touch
@@ -450,10 +453,12 @@ export function ArchiveSessionsView({ layout, onLeave }: {
                   <p dir="auto" className="truncate text-left px-4 pt-2 typography-micro text-muted-foreground">{parentTitle}</p>
                 ) : null}
                 <div className="flex items-center pr-1.5">
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="lg"
                     type="button"
                     className={cn(
-                      'flex min-h-10 min-w-0 flex-1 items-center py-1 pr-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                      'h-auto min-h-10 min-w-0 flex-1 shrink py-1 pr-2 text-start font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                       session.parentSessionId ? 'pl-7' : 'pl-4',
                     )}
                     style={{ touchAction: 'manipulation' }}
@@ -466,7 +471,7 @@ export function ArchiveSessionsView({ layout, onLeave }: {
                         <span className="shrink-0 tabular-nums">{formatSessionDateLabel(session.archivedAt ?? session.updatedAt ?? session.createdAt)}</span>
                       </span>
                     </span>
-                  </button>
+                  </Button>
                   <Button type="button" variant="ghost" size="lg" className="w-10 shrink-0 px-0 text-muted-foreground"
                     onClick={() => restoreSession(session)}
                     aria-label={t('sessions.archivePage.restoreSessionAria', { title })}
@@ -494,32 +499,34 @@ export function ArchiveSessionsView({ layout, onLeave }: {
     sessionsForDelete?: Session[],
   ) => (
     <div key={key} className="group/dir relative">
-      <button
+      <Button
+        variant="chip"
+        size="sm"
         type="button"
         onClick={onSelect}
+        aria-pressed={isSelected}
         title={fullPath}
         className={cn(
-          'flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left typography-ui-label transition-[padding] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'h-auto w-full min-w-0 justify-start gap-2 bg-transparent px-2 py-1.5 text-start font-normal text-muted-foreground transition-[padding] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           sessionsForDelete ? 'group-hover/dir:pr-8 group-focus-within/dir:pr-8' : '',
-          isSelected
-            ? 'bg-interactive-selection text-foreground'
-            : 'text-muted-foreground hover:bg-interactive-hover/50 hover:text-foreground',
         )}
       >
         <span className="min-w-0 flex-1 truncate">{label}</span>
         <span className="flex-shrink-0 typography-micro text-muted-foreground/70">{count}</span>
-      </button>
+      </Button>
       {sessionsForDelete ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
               onClick={() => sessionEvents.requestDelete({ sessions: sessionsForDelete, mode: 'session' })}
-              className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/dir:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-1 top-1/2 size-6 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/dir:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={t('sessions.archivePage.deleteProjectAria', { label })}
             >
-              <Icon name="delete-bin" className="h-3.5 w-3.5" />
-            </button>
+              <Icon name="delete-bin" className="size-3.5" />
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={4}>{t('sessions.archivePage.deleteProject')}</TooltipContent>
         </Tooltip>
@@ -617,28 +624,32 @@ export function ArchiveSessionsView({ layout, onLeave }: {
                       <span className="flex-shrink-0 text-[0.72rem] text-muted-foreground/75">
                         {formatSessionDateLabel(session.archivedAt ?? session.updatedAt ?? session.createdAt)}
                       </span>
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
                           restoreSession(session);
                         }}
-                        className="absolute right-7 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity pointer-events-none hover:text-foreground group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className={cn(SESSION_ACTION_CLASS, 'right-7')}
                         aria-label={t('sessions.archivePage.restoreSessionAria', { title })}
                       >
-                        <Icon name="inbox-unarchive" className="h-3.5 w-3.5" />
-                      </button>
-                      <button
+                        <Icon name="inbox-unarchive" className="size-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
                           sessionEvents.requestDelete({ sessions: [session], mode: 'session' });
                         }}
-                        className="absolute right-1 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity pointer-events-none hover:text-destructive group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className={cn(SESSION_ACTION_CLASS, 'right-1 hover:text-destructive')}
                         aria-label={t('sessions.archivePage.deleteSessionAria', { title })}
                       >
-                        <Icon name="delete-bin" className="h-3.5 w-3.5" />
-                      </button>
+                        <Icon name="delete-bin" className="size-3.5" />
+                      </Button>
                     </div>
                   </React.Fragment>
                 );

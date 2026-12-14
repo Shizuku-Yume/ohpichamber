@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 
 import { CommentTextEditor } from '@/components/comments/CommentTextEditor';
 import { useCommentImagePaste } from '@/components/comments/useCommentImagePaste';
+import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/icon/Icon';
 import type { IconName } from '@/components/icon/icons';
 import { toast } from '@/components/ui';
@@ -22,7 +23,7 @@ import type { ChangeRequestTerm } from '@/lib/source-control/providers/descripto
 import { useSourceControlDescriptorOf } from '@/lib/source-control/providers/registry';
 import { cn } from '@/lib/utils';
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon';
-import { INLINE_REFERENCE_CHIP_CLASS, REFERENCE_CHIP_LABEL_CLASS } from '@/lib/messages/inlineMessageLinks';
+import { INTERACTIVE_REFERENCE_CHIP_CLASS, REFERENCE_CHIP_LABEL_CLASS } from '@/lib/messages/inlineMessageLinks';
 import { isWholeFileComment } from '@/components/comments/wholeFileComment';
 import {
     EMPTY_INLINE_COMMENT_DRAFTS,
@@ -52,7 +53,7 @@ const QUOTE_BAR_CLASS = 'border-s-3 border-primary/45 ps-2.5';
 const LEADING_TEXT_STYLE: React.CSSProperties = { flexShrink: 0, maxWidth: '60%', whiteSpace: 'pre' };
 const TEXT_RUN_STYLE: React.CSSProperties = { whiteSpace: 'pre' };
 
-const ROW_ACTION_CLASS = 'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-interactive-hover hover:text-foreground';
+const ROW_ACTION_CLASS = 'size-5 rounded-full text-muted-foreground';
 
 type RowView = {
     icon: IconName;
@@ -180,7 +181,9 @@ const DraftRow: React.FC<{
         >
             {onRevealQuote && !open ? (
                 <HoverTooltip label={t('chat.message.context.showQuoteSource')}>
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="icon"
                         type="button"
                         className={ROW_ACTION_CLASS}
                         style={{ minHeight: 0, minWidth: 0 }}
@@ -191,12 +194,14 @@ const DraftRow: React.FC<{
                         }}
                         aria-label={t('chat.message.context.showQuoteSource')}
                     >
-                        <Icon name="arrow-up" className="h-3.5 w-3.5" />
-                    </button>
+                        <Icon name="arrow-up" className="size-3.5" />
+                    </Button>
                 </HoverTooltip>
             ) : null}
             <HoverTooltip label={t('chat.chatInput.contextPreview.remove')}>
-                <button
+                <Button
+                    variant="ghost"
+                    size="icon"
                     type="button"
                     className={ROW_ACTION_CLASS}
                     style={{ minHeight: 0, minWidth: 0 }}
@@ -211,8 +216,8 @@ const DraftRow: React.FC<{
                     }}
                     aria-label={t('chat.chatInput.contextPreview.remove')}
                 >
-                    <Icon name="close" className="h-3.5 w-3.5" />
-                </button>
+                    <Icon name="close" className="size-3.5" />
+                </Button>
             </HoverTooltip>
         </span>
     );
@@ -244,12 +249,14 @@ const DraftRow: React.FC<{
                 <span aria-hidden="true" className="h-4 w-[3px] shrink-0 rounded-full bg-primary/45" />
                 <Icon name={view.icon} className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground', view.iconClassName)} />
                 {phoneLayout && onOpenSource ? (
-                    <button
+                    <Button
+                        variant="link"
+                        size="xs"
                         type="button"
                         dir="auto"
                         className={cn(
-                            'min-w-0 truncate text-start text-muted-foreground underline-offset-2 hover:underline',
-                            view.editable ? 'max-w-[45%] shrink-0' : 'flex-1',
+                            'block h-auto min-w-0 truncate px-0 text-start text-sm font-normal text-muted-foreground',
+                            view.editable ? 'max-w-[45%] shrink-0' : 'flex-1 shrink',
                         )}
                         style={{ minHeight: 0, minWidth: 0 }}
                         onClick={(event) => {
@@ -260,7 +267,7 @@ const DraftRow: React.FC<{
                         title={view.title}
                     >
                         {view.snippet}
-                    </button>
+                    </Button>
                 ) : phoneLayout && hasComment ? null : (
                     <span
                         dir="auto"
@@ -317,10 +324,12 @@ const DraftRow: React.FC<{
             >
                 <Icon name={view.icon} className={cn('ms-1.5 h-3.5 w-3.5 shrink-0', view.iconClassName)} />
                 {onOpenSource ? (
-                    <button
+                    <Button
+                        variant="link"
+                        size="xs"
                         type="button"
                         dir="auto"
-                        className="min-w-0 flex-1 truncate text-start underline-offset-2 hover:underline"
+                        className="block h-auto min-w-0 flex-1 shrink truncate px-0 text-start text-xs font-normal text-muted-foreground"
                         style={{ minHeight: 0, minWidth: 0 }}
                         onPointerDown={keepEditorFocus}
                         onClick={(event) => {
@@ -331,7 +340,7 @@ const DraftRow: React.FC<{
                         title={view.title}
                     >
                         {view.title}
-                    </button>
+                    </Button>
                 ) : (
                     <span dir="auto" className="min-w-0 flex-1 truncate" title={view.title}>{view.title}</span>
                 )}
@@ -355,19 +364,23 @@ const DraftRow: React.FC<{
             ) : null}
             {onOpenScreenshot && draft.screenshot ? (
                 <div className="group/shot mx-1.5 mt-1.5 flex min-w-0 items-center gap-0.5">
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="xs"
                         type="button"
-                        className={cn(INLINE_REFERENCE_CHIP_CLASS, 'cursor-pointer transition-colors hover:border-foreground/40')}
+                        className={cn(INTERACTIVE_REFERENCE_CHIP_CLASS, 'shrink font-normal')}
                         style={{ minHeight: 0, minWidth: 0 }}
                         onPointerDown={keepEditorFocus}
                         onClick={onOpenScreenshot}
                         title={draft.screenshot}
                     >
-                        <FileTypeIcon filePath={draft.screenshot} className="h-[1.1em] w-[1.1em] shrink-0" />
+                        <FileTypeIcon filePath={draft.screenshot} className="size-[1.1em] shrink-0" />
                         <span className={REFERENCE_CHIP_LABEL_CLASS}>{draft.screenshot}</span>
-                    </button>
+                    </Button>
                     <HoverTooltip label={t('chat.chatInput.contextPreview.removeScreenshot')}>
-                        <button
+                        <Button
+                            variant="ghost"
+                            size="icon"
                             type="button"
                             className={cn(ROW_ACTION_CLASS, 'opacity-0 transition-opacity group-hover/shot:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100')}
                             style={{ minHeight: 0, minWidth: 0 }}
@@ -378,8 +391,8 @@ const DraftRow: React.FC<{
                             }}
                             aria-label={t('chat.chatInput.contextPreview.removeScreenshot')}
                         >
-                            <Icon name="close" className="h-3.5 w-3.5" />
-                        </button>
+                            <Icon name="close" className="size-3.5" />
+                        </Button>
                     </HoverTooltip>
                 </div>
             ) : null}
@@ -648,14 +661,16 @@ function ComposerContextRowsView({ draftTarget, isMobile, onOpenAttachment, surf
                 {rows}
             </ScrollableOverlay>
             {hiddenCount > 0 || showAll ? (
-                <button
+                <Button
+                    variant="ghost"
+                    size="xs"
                     type="button"
-                    className="ms-1.5 py-0.5 typography-micro text-muted-foreground transition-colors hover:text-foreground"
+                    className="ms-1.5 h-auto px-0 py-0.5 font-normal text-muted-foreground"
                     style={{ minHeight: 0, minWidth: 0 }}
                     onClick={() => setShowAll((value) => !value)}
                 >
                     {showAll ? t('chat.chatInput.context.showLess') : t('chat.chatInput.context.more', { count: hiddenCount })}
-                </button>
+                </Button>
             ) : null}
         </div>
     );

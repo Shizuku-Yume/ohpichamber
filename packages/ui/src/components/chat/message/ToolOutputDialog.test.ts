@@ -97,6 +97,22 @@ test('native decoded output and media previews need no tool metadata', async () 
             });
             expect(document.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,aGVsbG8=');
 
+            const gallery = [
+                { url: 'data:image/png;base64,YQ==', filename: 'first.png' },
+                { url: 'data:image/png;base64,Yg==', filename: 'second.png' },
+            ];
+            await render({ open: true, title: 'first.png', content: '', image: { ...gallery[0], gallery } });
+            const next = document.querySelector<HTMLButtonElement>('button[aria-label="Next image"]')!;
+            next.focus();
+            await act(async () => next.click());
+            expect(document.querySelector('img')?.getAttribute('src')).toBe(gallery[1].url);
+            expect(document.activeElement).toBe(next);
+            const back = new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true });
+            await act(async () => { next.dispatchEvent(back); });
+            expect(back.defaultPrevented).toBe(true);
+            expect(document.querySelector('img')?.getAttribute('src')).toBe(gallery[0].url);
+            expect(document.activeElement).toBe(next);
+
             await render({
                 open: true, title: 'doc.pdf', content: '',
                 image: { url: 'data:application/pdf;base64,JVBERi0=', mimeType: 'application/pdf', filename: 'doc.pdf', size: 2048 },

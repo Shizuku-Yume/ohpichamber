@@ -15,6 +15,7 @@ import { formatFileSize } from '@/lib/fileSize';
 import { getLanguageFromExtension } from '@/lib/toolHelpers';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon';
+import { Button } from '@/components/ui/button';
 import { Icon } from "@/components/icon/Icon";
 import { useI18n } from '@/lib/i18n';
 
@@ -26,8 +27,8 @@ const FileAttachmentButton = memo(() => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addAttachedFile = useInputStore((state) => state.addAttachedFile);
   const isMobile = useUIStore((state) => state.isMobile);
-  const buttonSizeClass = isMobile ? 'h-9 w-9' : 'h-7 w-7';
-  const iconSizeClass = isMobile ? 'h-5 w-5' : 'h-[18px] w-[18px]';
+  const buttonSizeClass = isMobile ? 'size-9' : 'size-7';
+  const iconSizeClass = isMobile ? 'size-5' : 'size-[18px]';
 
   const attachFiles = async (files: FileList | File[]) => {
     for (let i = 0; i < files.length; i++) {
@@ -62,18 +63,19 @@ const FileAttachmentButton = memo(() => {
       />
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             type="button"
             onClick={() => fileInputRef.current?.click()}
             className={cn(
-              'flex items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-              'hover:bg-muted text-muted-foreground',
+              'rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
               buttonSizeClass
             )}
             aria-label={t('chat.fileAttachment.actions.attachAria')}
           >
             <Icon name="attachment-2" className={iconSizeClass} />
-          </button>
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="top">
           <p>{t('chat.fileAttachment.actions.attach')}</p>
@@ -136,11 +138,13 @@ const ImagePreview = memo(({ file, onRemove, onShowPopup, gallery, index = 0 }: 
   if (!imageUrl) {
     // Fallback to text-only for server images without preview
     return (
-      <button
+      <Button
+        variant="ghost"
+        size="sm"
         type="button"
-        className="flex items-center gap-1.5 text-sm hover:opacity-80 transition-opacity text-left h-5"
+        className="h-5 justify-start px-0 text-start text-sm font-normal transition-opacity hover:opacity-80 has-[>svg]:px-0"
       >
-        <FileTypeIcon filePath={file.filename} extension={extension} className="h-4 w-4" />
+        <FileTypeIcon filePath={file.filename} extension={extension} className="size-4" />
         <span className="text-foreground truncate max-w-[200px]">
           {displayName}
         </span>
@@ -149,12 +153,12 @@ const ImagePreview = memo(({ file, onRemove, onShowPopup, gallery, index = 0 }: 
             e.stopPropagation();
             onRemove();
           }}
-          className="flex items-center justify-center h-5 w-5 flex-shrink-0 hover:bg-[var(--interactive-hover)] rounded-full transition-colors cursor-pointer"
+          className="flex items-center justify-center h-5 w-5 flex-shrink-0 hover:bg-interactive-hover rounded-full transition-colors cursor-pointer"
           aria-label={t('chat.fileAttachment.actions.removeNamed', { name: displayName })}
         >
-          <Icon name="close" className="h-4 w-4 text-muted-foreground" />
+          <Icon name="close" className="size-4 text-muted-foreground" />
         </span>
-      </button>
+      </Button>
     );
   }
 
@@ -179,21 +183,23 @@ const ImagePreview = memo(({ file, onRemove, onShowPopup, gallery, index = 0 }: 
         className="h-full w-full object-cover"
         loading="lazy"
       />
-      <button
+      <Button
+        variant="ghost"
+        size="icon"
         type="button"
         onClick={(event) => {
           event.stopPropagation();
           onRemove();
         }}
-        className="absolute top-1 right-1 h-5 w-5 rounded-md bg-background/80 text-foreground hover:bg-background flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        className="absolute top-1 right-1 size-5 bg-background/80 hover:bg-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         // Inline: the mobile stylesheet floors every button at 36px, which
         // would swallow a 64px thumbnail; the thumbnail itself is the target.
         style={{ width: 20, height: 20, minWidth: 0, minHeight: 0 }}
         title={t('chat.fileAttachment.actions.removeImage')}
         aria-label={t('chat.fileAttachment.actions.removeNamed', { name: displayName })}
       >
-        <Icon name="close" className="h-3.5 w-3.5" />
-      </button>
+        <Icon name="close" className="size-3.5" />
+      </Button>
     </div>
   );
 });
@@ -230,12 +236,14 @@ const FileChip = memo(({ file, onRemove }: FileChipProps) => {
   const { displayName, fileSize, extension } = useFileDetails(file);
 
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       type="button"
-      className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-edge bg-background pl-2 pr-1 text-xs text-foreground text-left hover:opacity-90 transition-opacity"
+      className="justify-start rounded-lg border border-edge bg-background pl-2 pr-1 text-start text-xs font-normal transition-opacity hover:bg-background hover:opacity-90 has-[>svg]:px-2 has-[>svg]:pr-1"
       title={displayName}
     >
-      <FileTypeIcon filePath={file.filename} extension={extension} className="h-4 w-4 flex-shrink-0" />
+      <FileTypeIcon filePath={file.filename} extension={extension} className="size-4 flex-shrink-0" />
       <span className="truncate max-w-[200px]">{displayName}</span>
       {fileSize && <span className="text-muted-foreground flex-shrink-0">{fileSize}</span>}
       <span
@@ -244,12 +252,12 @@ const FileChip = memo(({ file, onRemove }: FileChipProps) => {
           e.stopPropagation();
           onRemove();
         }}
-        className="flex items-center justify-center h-5 w-5 flex-shrink-0 hover:bg-[var(--interactive-hover)] rounded-md transition-colors cursor-pointer"
+        className="flex items-center justify-center h-5 w-5 flex-shrink-0 hover:bg-interactive-hover rounded-md transition-colors cursor-pointer"
         aria-label={t('chat.fileAttachment.actions.removeNamed', { name: displayName })}
       >
-        <Icon name="close" className="h-3.5 w-3.5 text-muted-foreground" />
+        <Icon name="close" className="size-3.5 text-muted-foreground" />
       </span>
-    </button>
+    </Button>
   );
 });
 
@@ -374,17 +382,19 @@ const NativeAttachmentThumbnail = memo(({ part, workspaceId, runtimeKey, compact
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
           type="button"
           aria-label={part.name}
           disabled={state.kind !== 'ready'}
           onClick={onOpen}
           title={failed ? t('filesView.error.readFileFailed') : undefined}
           className={cn(
-            'relative overflow-hidden border border-border/40 bg-muted/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ring',
+            'overflow-hidden rounded-lg border border-border/40 bg-muted/10 disabled:pointer-events-auto disabled:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ring',
             compact
-              ? 'flex-none snap-start h-12 w-12 sm:h-14 sm:w-14 md:h-16 md:w-16 rounded-lg'
-              : 'group aspect-video w-full rounded-lg',
+              ? 'size-12 flex-none snap-start sm:size-14 md:size-16'
+              : 'aspect-video h-auto w-full',
           )}
         >
           {state.kind === 'ready' ? (
@@ -397,7 +407,7 @@ const NativeAttachmentThumbnail = memo(({ part, workspaceId, runtimeKey, compact
             />
           ) : (
             <span className="flex h-full w-full items-center justify-center bg-muted/30 text-muted-foreground">
-              <Icon name="file-image" className="h-6 w-6" />
+              <Icon name="file-image" className="size-6" />
             </span>
           )}
           {!compact && state.kind === 'ready' && (
@@ -409,7 +419,7 @@ const NativeAttachmentThumbnail = memo(({ part, workspaceId, runtimeKey, compact
               </span>
             </>
           )}
-        </button>
+        </Button>
       </TooltipTrigger>
       <TooltipContent side="top" sideOffset={6} className="typography-meta px-2 py-1">
         {failed ? t('filesView.error.readFileFailed') : `${part.name}${sizeText ? ` (${sizeText})` : ''}`}
@@ -437,33 +447,37 @@ const NativeAttachmentChip = memo(({ part, compact, onOpen, onDownload }: {
       <div className="inline-flex max-w-full items-stretch overflow-hidden rounded-lg border border-border/30 bg-muted/30 typography-meta">
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               type="button"
               onClick={() => onOpen(part)}
-              className="inline-flex min-w-0 items-center gap-1 px-2 py-0.5 text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ring"
+              className="h-auto min-w-0 shrink justify-start gap-1 rounded-none px-2 py-0.5 typography-meta font-normal hover:text-primary has-[>svg]:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ring"
             >
               {isPdf ? (
-                <Icon name="file-pdf" className="h-3.5 w-3.5 text-muted-foreground" />
+                <Icon name="file-pdf" className="size-3.5 text-muted-foreground" />
               ) : (
-                <FileTypeIcon filePath={part.name} extension={extension} className="h-3.5 w-3.5 text-muted-foreground" />
+                <FileTypeIcon filePath={part.name} extension={extension} className="size-3.5 text-muted-foreground" />
               )}
               <span className="block max-w-[140px] truncate" title={part.name}>{part.name}</span>
               {sizeText && <span className="shrink-0 text-muted-foreground">{sizeText}</span>}
-            </button>
+            </Button>
           </TooltipTrigger>
           <TooltipContent>
             <p>{part.name}{sizeText ? ` (${sizeText})` : ''}</p>
           </TooltipContent>
         </Tooltip>
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
           type="button"
           onClick={() => onDownload(part)}
           aria-label={downloadLabel}
           title={downloadLabel}
-          className="flex w-5 shrink-0 items-center justify-center border-l border-border/30 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="h-auto w-5 rounded-none border-l border-border/30 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          <Icon name="download" className="h-3 w-3" />
-        </button>
+          <Icon name="download" className="size-3" />
+        </Button>
       </div>
     );
   }
@@ -472,37 +486,41 @@ const NativeAttachmentChip = memo(({ part, compact, onOpen, onDownload }: {
     <div className="flex items-center gap-2 rounded-lg border border-border/40 bg-muted/10 text-left text-sm transition-colors hover:bg-muted/20">
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             onClick={() => onOpen(part)}
-            className="flex min-w-0 flex-1 items-center gap-2 p-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ring"
+            className="h-auto min-w-0 flex-1 shrink justify-start gap-2 p-2 text-start text-sm font-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-ring"
           >
             <span className="flex-shrink-0">
               {isPdf ? (
-                <Icon name="file-pdf" className="h-4 w-4 text-muted-foreground" />
+                <Icon name="file-pdf" className="size-4 text-muted-foreground" />
               ) : (
-                <Icon name="file" className="h-4 w-4 text-muted-foreground" />
+                <Icon name="file" className="size-4 text-muted-foreground" />
               )}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{part.name}</span>
               {sizeText && <span className="block text-xs text-muted-foreground">{sizeText}</span>}
             </span>
-          </button>
+          </Button>
         </TooltipTrigger>
         <TooltipContent>
           <p>{part.name}{sizeText ? ` (${sizeText})` : ''}</p>
         </TooltipContent>
       </Tooltip>
-      <button
+      <Button
+        variant="ghost"
+        size="icon"
         type="button"
         onClick={() => onDownload(part)}
         aria-label={downloadLabel}
         title={downloadLabel}
-        className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="mr-2 size-7 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Icon name="download" className="h-4 w-4" />
-      </button>
+        <Icon name="download" className="size-4" />
+      </Button>
     </div>
   );
 });

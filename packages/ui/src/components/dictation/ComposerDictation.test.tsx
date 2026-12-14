@@ -33,7 +33,6 @@ mock.module('@/hooks/useDictation', () => ({
 }));
 mock.module('@/stores/useConfigStore', () => ({ useConfigStore: (select: (state: typeof settings) => unknown) => select(settings) }));
 mock.module('@/lib/i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-mock.module('@/contexts/useThemeSystem', () => ({ useThemeSystem: () => ({ currentTheme: { colors: { surface: {}, status: {} } } }) }));
 mock.module('@/lib/utils', () => ({ cn: (...values: unknown[]) => values.filter(Boolean).join(' ') }));
 installFakeRuntimeFetch(async () => Response.json({}));
 mock.module('@/lib/dictation/use-dictation-audio-source', () => ({ isDictationCaptureSupported: () => true }));
@@ -101,6 +100,29 @@ const finish = async () => {
     expect(completions).toHaveLength(1);
     await act(async () => completions[0]());
 };
+
+test('microphone and insert preserve editor focus without submitting the draft', async () => {
+    focus('pinned');
+    const editor = document.activeElement;
+    const press = async (action: string) => {
+        const control = document.querySelector<HTMLButtonElement>(`#pinned button[aria-label="chat.dictation.${action}"]`)!;
+        expect(control.type).toBe('button');
+        const touch = new window.PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true, cancelable: true });
+        const mouse = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        control.dispatchEvent(touch);
+        control.dispatchEvent(mouse);
+        expect(touch.defaultPrevented).toBe(true);
+        expect(mouse.defaultPrevented).toBe(true);
+        await act(async () => control.click());
+        expect(document.activeElement).toBe(editor);
+    };
+    await press('start');
+    expect(starts).toEqual([1]);
+    await press('insert');
+    await finish();
+    expect(insertions).toEqual([{ session: 'pinned', text: 'transcript' }]);
+    expect(messages).toEqual([]);
+});
 
 for (const session of ['main', 'pinned']) {
     test(`shortcut sends exactly once to the selected ${session} composer`, async () => {

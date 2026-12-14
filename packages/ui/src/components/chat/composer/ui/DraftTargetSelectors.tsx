@@ -79,23 +79,27 @@ export interface DraftTargetProps {
     theme: Theme;
 }
 
-function WorktreeCreateActions({ onQuick, onCustom, className }: {
+const MOBILE_PICKER_ROW = 'h-auto min-h-10 w-full cursor-pointer justify-start px-2 py-2.5 text-start font-normal has-[>svg]:px-2';
+
+function WorktreeCreateActions({ onQuick, onCustom, mobile = false }: {
     onQuick: () => void;
     onCustom?: () => void;
-    className: string;
+    mobile?: boolean;
 }) {
     const { t } = useI18n();
+    const size = mobile ? 'lg' : 'sm';
+    const className = mobile ? MOBILE_PICKER_ROW : 'h-auto w-full cursor-pointer justify-start gap-2 px-2 py-1.5 text-start font-normal';
     return (
         <>
-            <button type="button" className={className} onPointerDown={(e) => { e.stopPropagation(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onQuick(); }}>
+            <Button variant="ghost" size={size} type="button" className={className} onPointerDown={(e) => { e.stopPropagation(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onQuick(); }}>
                 <Icon name="flashlight" className="size-4 shrink-0 text-muted-foreground" />
                 {t('chat.chatInput.worktreeQuick')}
-            </button>
+            </Button>
             {onCustom ? (
-                <button type="button" className={className} onPointerDown={(e) => { e.stopPropagation(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onCustom(); }}>
+                <Button variant="ghost" size={size} type="button" className={className} onPointerDown={(e) => { e.stopPropagation(); }} onClick={(e) => { e.preventDefault(); e.stopPropagation(); onCustom(); }}>
                     <Icon name="git-branch" className="size-4 shrink-0 text-muted-foreground" />
                     {t('chat.chatInput.worktreeCustom')}
-                </button>
+                </Button>
             ) : null}
         </>
     );
@@ -108,11 +112,11 @@ export function ProjectLabel({ project, theme }: { project: DraftTargetProject; 
     const projectIconName = project.icon ? PROJECT_ICON_MAP[project.icon] : null;
     const iconColor = getProjectIconColor(project.color);
     const fallbackIcon = project.kind === 'chat' ? (
-        <Icon name="chat-4" className="h-3.5 w-3.5 shrink-0 text-muted-foreground/80" />
+        <Icon name="chat-4" className="size-3.5 shrink-0 text-muted-foreground/80" />
     ) : projectIconName ? (
-        <Icon name={projectIconName} className="h-3.5 w-3.5 shrink-0" style={iconColor ? { color: iconColor } : undefined} />
+        <Icon name={projectIconName} className="size-3.5 shrink-0" style={iconColor ? { color: iconColor } : undefined} />
     ) : (
-        <Icon name="folder" className="h-3.5 w-3.5 shrink-0 text-muted-foreground/80" style={iconColor ? { color: iconColor } : undefined} />
+        <Icon name="folder" className="size-3.5 shrink-0 text-muted-foreground/80" style={iconColor ? { color: iconColor } : undefined} />
     );
 
     return (
@@ -433,7 +437,6 @@ function DraftTargetSelectorsView(props: DraftTargetProps) {
                         ) : null}
                         {projectRootBranchOption ? <SelectSeparator /> : null}
                         <WorktreeCreateActions
-                            className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left typography-ui-label hover:bg-[var(--interactive-hover)]"
                             onQuick={() => { setOpenPicker(null); void createWorktreeDraft(); }}
                             onCustom={onCreateCustomWorktree ? () => { setOpenPicker(null); onCreateCustomWorktree(); } : undefined}
                         />
@@ -504,10 +507,12 @@ export function ProjectPickerSheet({
                 <div className="flex flex-col">
                     {rankByQuery(projects, query, (project) => [getProjectDisplayLabel(project), project.path])
                         .map((project) => (
-                            <button
+                            <Button
+                                variant="ghost"
+                                size="lg"
                                 key={project.id}
                                 type="button"
-                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2.5 text-left typography-ui-label hover:bg-[var(--interactive-hover)]"
+                                className={MOBILE_PICKER_ROW}
                                 onClick={() => {
                                     onSelectProject(project.id);
                                     onClose();
@@ -515,22 +520,24 @@ export function ProjectPickerSheet({
                             >
                                 <span className="min-w-0 flex-1"><ProjectLabel project={project} theme={theme} /></span>
                                 {project.id === selectedProjectId ? (
-                                    <Icon name="check" className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                                    <Icon name="check" className="size-4 flex-shrink-0 text-muted-foreground" />
                                 ) : null}
-                            </button>
+                            </Button>
                         ))}
                     {addProjectLabel && (
-                        <button
+                        <Button
+                            variant="ghost"
+                            size="lg"
                             type="button"
-                            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2.5 text-left typography-ui-label hover:bg-[var(--interactive-hover)]"
+                            className={MOBILE_PICKER_ROW}
                             onClick={() => {
                                 onClose();
                                 sessionEvents.requestDirectoryDialog();
                             }}
                         >
-                            <Icon name="add" className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <Icon name="add" className="size-4 shrink-0 text-muted-foreground" />
                             {addProjectLabel}
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>
@@ -601,10 +608,12 @@ export function MobileDraftTargetSheets(
                                 ?? normalizePath(selectedProject.path)
                                 ?? '';
                             const renderRow = (value: string, label: React.ReactNode, key?: string) => (
-                                <button
+                                <Button
+                                    variant="ghost"
+                                    size="lg"
                                     key={key ?? value}
                                     type="button"
-                                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2.5 text-left typography-ui-label hover:bg-[var(--interactive-hover)]"
+                                    className={MOBILE_PICKER_ROW}
                                     onClick={() => {
                                         onDirectoryChange(value);
                                         onOpenPickerChange(null);
@@ -612,9 +621,9 @@ export function MobileDraftTargetSheets(
                                 >
                                     <span className="min-w-0 flex-1 truncate">{label}</span>
                                     {value === selectedValue ? (
-                                        <Icon name="check" className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                                        <Icon name="check" className="size-4 flex-shrink-0 text-muted-foreground" />
                                     ) : null}
-                                </button>
+                                </Button>
                             );
                             return (
                                 <>
@@ -628,7 +637,7 @@ export function MobileDraftTargetSheets(
                                     ) : null}
                                     <div className="my-1 h-px bg-border" />
                                     <WorktreeCreateActions
-                                        className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2.5 text-left typography-ui-label hover:bg-[var(--interactive-hover)]"
+                                        mobile
                                         onQuick={() => { onOpenPickerChange(null); void createWorktreeDraft(); }}
                                         onCustom={onCreateCustomWorktree ? () => { onOpenPickerChange(null); onCreateCustomWorktree(); } : undefined}
                                     />

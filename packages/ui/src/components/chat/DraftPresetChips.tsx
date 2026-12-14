@@ -12,6 +12,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, useSortable, rectSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/icon/Icon';
 import {
     Dialog,
@@ -22,7 +23,6 @@ import {
 } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
-import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { useDeviceInfo } from '@/lib/device';
 import { cn } from '@/lib/utils';
 import { countFittingStarters, moveToFrontTarget } from './draftStarterFit';
@@ -41,12 +41,8 @@ type DraftPresetChipsProps = {
 
 const TRASH_DROPPABLE_ID = '__draft-starter-trash__';
 
-const CHIP_ICON_BUTTON_CLASS =
-    'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-transparent transition-colors';
-
-const CHIP_CLASS =
-    'group inline-flex h-6 touch-none select-none items-center gap-1.5 rounded-full px-2.5 typography-meta text-muted-foreground transition-colors hover:bg-[var(--interactive-hover)] hover:text-foreground';
-
+const CHIP_CLASS = 'touch-none gap-1.5 rounded-full px-2.5 font-normal text-muted-foreground has-[>svg]:px-2.5';
+const CHIP_ACTION_CLASS = 'absolute -top-1.5 hidden size-4 rounded-full border border-border bg-surface-elevated text-muted-foreground shadow-sm hover:bg-surface-elevated group-hover/chip:flex';
 
 const SortableChip: React.FC<{
     item: ResolvedStarter;
@@ -57,12 +53,7 @@ const SortableChip: React.FC<{
     overflowed?: boolean;
 }> = ({ item, onSubmit, onRemove, onToggleShared, hideRemove, overflowed }) => {
     const { t } = useI18n();
-    const { currentTheme } = useThemeSystem();
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: overflowed });
-    const chipStyle: React.CSSProperties = {
-        backgroundColor: currentTheme?.colors?.surface?.elevated,
-        borderColor: currentTheme?.colors?.interactive?.border,
-    };
 
     return (
         <div
@@ -74,7 +65,9 @@ const SortableChip: React.FC<{
         >
             <Tooltip disabled={!item.shared}>
                 <TooltipTrigger asChild>
-                    <button
+                    <Button
+                        variant="ghost"
+                        size="xs"
                         type="button"
                         {...attributes}
                         {...listeners}
@@ -82,23 +75,24 @@ const SortableChip: React.FC<{
                         className={CHIP_CLASS}
                     >
                         <Icon name={item.icon} className="size-4 shrink-0" />
-                        <span className="whitespace-nowrap">{item.label}</span>
-                    </button>
+                        <span className="typography-meta">{item.label}</span>
+                    </Button>
                 </TooltipTrigger>
                 <TooltipContent side="top" sideOffset={6}>{t('chat.draftStarters.sharedTitle')}</TooltipContent>
             </Tooltip>
             {onToggleShared && !hideRemove ? (
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <button
+                        <Button
+                            variant="ghost"
+                            size="icon"
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onToggleShared(); }}
                             aria-label={t(item.shared ? 'chat.draftStarters.makePersonal' : 'chat.draftStarters.share')}
-                            className="absolute -inset-s-1.5 -top-1.5 hidden h-4 w-4 items-center justify-center rounded-full border text-muted-foreground shadow-sm hover:text-foreground group-hover/chip:flex"
-                            style={chipStyle}
+                            className={cn(CHIP_ACTION_CLASS, '-inset-s-1.5')}
                         >
-                            <Icon name={item.shared ? 'user' : 'team'} className="h-2.5 w-2.5" />
-                        </button>
+                            <Icon name={item.shared ? 'user' : 'team'} className="size-2.5" />
+                        </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" sideOffset={6}>{t(item.shared ? 'chat.draftStarters.makePersonal' : 'chat.draftStarters.share')}</TooltipContent>
                 </Tooltip>
@@ -106,15 +100,16 @@ const SortableChip: React.FC<{
             {hideRemove || item.shared ? null : (
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <button
+                        <Button
+                            variant="ghost"
+                            size="icon"
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onRemove(); }}
                             aria-label={t('chat.draftStarters.remove')}
-                            className="absolute -inset-e-1.5 -top-1.5 hidden h-4 w-4 items-center justify-center rounded-full border text-muted-foreground shadow-sm hover:text-foreground group-hover/chip:flex"
-                            style={chipStyle}
+                            className={cn(CHIP_ACTION_CLASS, '-inset-e-1.5')}
                         >
-                            <Icon name="close" className="h-2.5 w-2.5" />
-                        </button>
+                            <Icon name="close" className="size-2.5" />
+                        </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" sideOffset={6}>{t('chat.draftStarters.remove')}</TooltipContent>
                 </Tooltip>
@@ -148,26 +143,23 @@ const StarterGroup: React.FC<{
 
 const TrashDropZone: React.FC = () => {
     const { t } = useI18n();
-    const { currentTheme } = useThemeSystem();
     const { setNodeRef, isOver } = useDroppable({ id: TRASH_DROPPABLE_ID });
 
     return (
-        <button
+        <Button
+            variant="ghost"
+            size="icon"
             type="button"
             ref={setNodeRef}
             aria-label={t('chat.draftStarters.remove')}
             title={t('chat.draftStarters.remove')}
             className={cn(
-                CHIP_ICON_BUTTON_CLASS,
-                isOver ? 'border-destructive text-destructive' : 'text-muted-foreground',
+                'size-6 rounded-full border bg-surface-elevated hover:bg-surface-elevated',
+                isOver ? 'border-destructive text-destructive hover:text-destructive' : 'border-border text-muted-foreground',
             )}
-            style={{
-                backgroundColor: currentTheme?.colors?.surface?.elevated,
-                borderColor: isOver ? undefined : currentTheme?.colors?.interactive?.border,
-            }}
         >
-            <Icon name="delete-bin" className="h-3.5 w-3.5" />
-        </button>
+            <Icon name="delete-bin" className="size-3.5" />
+        </Button>
     );
 };
 
@@ -192,13 +184,15 @@ const AddStarterPicker: React.FC<{
             <Tooltip>
                 <TooltipTrigger asChild>
                     <DialogTrigger asChild>
-                        <button
+                        <Button
+                            variant="ghost"
+                            size="icon"
                             type="button"
                             aria-label={t('chat.draftStarters.add')}
-                            className={CHIP_CLASS}
+                            className="h-6 w-9 touch-none rounded-full text-muted-foreground"
                         >
                             <Icon name="add" className="size-4 shrink-0" />
-                        </button>
+                        </Button>
                     </DialogTrigger>
                 </TooltipTrigger>
                 <TooltipContent side="top" sideOffset={6}>{t('chat.draftStarters.add')}</TooltipContent>

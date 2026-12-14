@@ -173,6 +173,22 @@ const groupHeadings = () => [...document.querySelectorAll('[cmdk-group-heading]'
 const lastRequest = () => new URL(messageSearchRequests.at(-1)!);
 const item = (value: string) => document.querySelector<HTMLElement>(`[cmdk-item][data-value="${value}"]`);
 
+test('choosing an MCP settings result closes the palette and reopening clears the search', async () => {
+  await renderPalette();
+  await editQuery('mcp');
+  const result = item('settings:mcp');
+  if (!result) throw new Error('Missing MCP settings result');
+  await act(async () => result.click());
+  expect(useUIStore.getState().settingsPage).toBe('mcp');
+  expect(useUIStore.getState().isSettingsDialogOpen).toBe(true);
+  expect(useUIStore.getState().isCommandPaletteOpen).toBe(false);
+
+  await act(async () => useUIStore.setState({ isSettingsDialogOpen: false, isCommandPaletteOpen: true }));
+  expect(paletteInput().value).toBe('');
+  expect(item('settings:mcp')).toBeNull();
+  expect(item('new-session')).not.toBeNull();
+});
+
 test('archived sessions matching by title form their own group after the active ones, with no setting', async () => {
   await renderPalette();
   await act(async () => useGlobalSessionsStore.setState({

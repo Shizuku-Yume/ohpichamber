@@ -205,3 +205,27 @@ test('search navigates with Ctrl+N/P and arrows without taking IME input or clos
   expect(input.value).toBe('');
   expect(close).not.toHaveBeenCalled();
 });
+
+test('phone navigation and the registered Back handler return to the page list before yielding to the shell', async () => {
+  useUIStore.setState({ settingsPage: 'home' });
+  let back: (() => boolean) | null = null;
+  const pressBack = () => back?.();
+  await act(async () => {
+    root.render(
+      <RuntimeAPIContext.Provider value={runtime}>
+        <I18nProvider>
+          <SettingsView forceMobile visiblePageSlugs={['memory']} registerBackHandler={(handler) => { back = handler; }} />
+        </I18nProvider>
+      </RuntimeAPIContext.Provider>,
+    );
+  });
+  const memory = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Memory');
+  if (!memory) throw new Error('Missing Memory page');
+  await act(async () => memory.click());
+  expect(useUIStore.getState().settingsPage).toBe('memory');
+  expect(container.querySelector('[data-settings-search]')).toBeNull();
+
+  await act(async () => { expect(pressBack()).toBe(true); });
+  expect(container.querySelector('[data-settings-search]')).not.toBeNull();
+  expect(pressBack()).toBe(false);
+});

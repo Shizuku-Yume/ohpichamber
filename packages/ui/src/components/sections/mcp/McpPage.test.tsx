@@ -229,6 +229,33 @@ test('status badge renders shared SettingsCardPill tones for connected and faile
   expect(failedPills.every((pill) => pill.className.includes('max-w-40') && pill.textContent === 'Failed')).toBe(true);
 });
 
+test('detecting a server URL preserves the command draft across tabs without creating or saving', async () => {
+  const writes: string[] = [];
+  const { createMcp, updateMcp } = useMcpConfigStore.getState();
+  useMcpConfigStore.setState({
+    selectedMcpName: 'draft',
+    mcpDraft: { ...server, serverId: 'draft', transport: { type: 'stdio', command: 'example', args: ['--flag'] } },
+    createMcp: async (config) => { writes.push(config.serverId); return { ok: false, error: 'Unexpected create' }; },
+    updateMcp: async (id) => { writes.push(id); return { ok: false, error: 'Unexpected update' }; },
+  });
+  await act(async () => { root.render(<I18nProvider><McpPage /></I18nProvider>); });
+  const command = container.querySelector('textarea');
+  const setter = Object.getOwnPropertyDescriptor(browser.HTMLTextAreaElement.prototype, 'value')?.set;
+  if (!command || !setter) throw new Error('Missing command editor');
+  await act(async () => {
+    setter.call(command, 'https://example.test/mcp');
+    command.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="Server URL"]')?.value).toBe('https://example.test/mcp');
+  const localTab = container.querySelector<HTMLElement>('[data-sortable-tab-id="local"] [role="tab"]');
+  if (!localTab) throw new Error('Missing command tab');
+  await act(async () => localTab.click());
+  expect(container.querySelector('textarea')?.value).toBe('example\n--flag');
+  expect(writes).toEqual([]);
+  expect(secretWrites).toEqual([]);
+  useMcpConfigStore.setState({ createMcp, updateMcp });
+});
+
 test('unmanaged servers render read-only indicator and all fields are disabled/noninteractive without mutation controls', async () => {
   const unmanagedServer: MCPServerConfig = {
     serverId: 'unmanaged-tool',

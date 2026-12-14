@@ -98,8 +98,8 @@ describe('shortcut schema', () => {
     const conflict = getShortcutBindingConflicts('new_chat', 'mod+shift+g')
       .find((candidate) => candidate.action.id === 'open_git_panel');
     expect(conflict).toBeUndefined();
-    expect(isShortcutAvailable(getShortcutAction('open_git_panel')!)).toBe(false);
-    expect(isShortcutAvailable(getShortcutAction('new_chat')!)).toBe(true);
+    expect(isShortcutAvailable(getShortcutAction('open_git_panel')!, false)).toBe(false);
+    expect(isShortcutAvailable(getShortcutAction('new_chat')!, false)).toBe(true);
   });
 
   test('accepts only combos the native menu can show', () => {
@@ -232,4 +232,12 @@ describe('shortcut defaults', () => {
         // Unknown ids stay inert rather than throwing.
         expect(getEffectiveShortcutCombo('close_session_tab', { ghost_action: 'mod+z', close_session_tab: 'alt+q' } as Record<string, string>)).toBe('alt+q');
     });
+});
+
+test('a hidden Overview prefix can only be replaced as a disclosed conflict', () => {
+  const shortcuts = { open_overview: 'mod+q x' };
+  const conflict = (available: boolean) => getShortcutBindingConflicts('new_chat', 'mod+q', shortcuts, available)
+    .find((candidate) => candidate.action.id === 'open_overview');
+  expect(conflict(false)?.kind).toBe('hidden-prefix');
+  expect(conflict(true)?.kind).toBe('prefix');
 });

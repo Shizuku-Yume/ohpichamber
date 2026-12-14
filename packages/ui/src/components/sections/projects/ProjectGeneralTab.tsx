@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { Icon } from '@/components/icon/Icon';
 import type { useProjectIdentityForm } from './useProjectIdentityForm';
 import type { ProjectSetupState } from './useProjectSetup';
+import { selectSharedUsageCheckoutCount, useUsageStatsStore } from '@/components/views/usage/usageStatsStore';
 import { ProjectSetupUnavailable } from './ProjectSettingsBits';
 
 type ProjectIdentityFormState = ReturnType<typeof useProjectIdentityForm>;
@@ -257,6 +258,19 @@ const NotesTodosSection: React.FC<{ projectRef: ProjectRef; setupState: ProjectS
   );
 };
 
+const SharedUsageSection: React.FC<{ directory: string }> = ({ directory }) => {
+  const { t } = useI18n();
+  const count = useUsageStatsStore((state) => selectSharedUsageCheckoutCount(state, directory));
+  if (count < 2) return null;
+  return (
+    <SettingsSection title={t('sourceBoard.repository.label')}>
+      <p className={SETTINGS_HELPER_CLASS}>
+        {t('settings.page.usage.title')} · {t('chat.todo.total')} ({t('settings.projects.tab.worktrees')}: {count})
+      </p>
+    </SettingsSection>
+  );
+};
+
 export const ProjectGeneralTab: React.FC<{
   form: ProjectIdentityFormState;
   projectRef: ProjectRef;
@@ -264,6 +278,7 @@ export const ProjectGeneralTab: React.FC<{
 }> = ({ form, projectRef, setupState }) => (
   <>
     <ChatDefaultsSection form={form} />
+    <SharedUsageSection directory={projectRef.path} />
     <NotesTodosSection projectRef={projectRef} setupState={setupState} />
     <TeamFileSection projectRef={projectRef} setupState={setupState} />
   </>

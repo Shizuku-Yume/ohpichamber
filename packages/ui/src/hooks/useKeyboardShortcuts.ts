@@ -25,6 +25,7 @@ import {
   resolveShortcutEventKey,
   ShortcutDispatcher,
   shortcutRegistry,
+  UNASSIGNED_SHORTCUT,
   type ShortcutActionId,
 } from '@/lib/shortcuts';
 import { ShortcutRegistry } from '@/lib/shortcuts/registry';
@@ -92,10 +93,11 @@ export const useKeyboardShortcuts = () => {
   if (!dispatcherRef.current) {
     dispatcherRef.current = new ShortcutDispatcher({
       registry: shortcutRegistry,
-      getBinding: (actionId) => getEffectiveShortcutCombo(
-        actionId,
-        useUIStore.getState().shortcutOverrides,
-      ),
+      getBinding: (actionId) => {
+        const { overviewFeatureAvailable, shortcutOverrides } = useUIStore.getState();
+        if (actionId === 'open_overview' && !overviewFeatureAvailable) return UNASSIGNED_SHORTCUT;
+        return getEffectiveShortcutCombo(actionId, shortcutOverrides);
+      },
     });
   }
   const dispatcher = dispatcherRef.current;

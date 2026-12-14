@@ -12,6 +12,7 @@ import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
 import { useInputStore } from '@/sync/input-store';
 import { SyncProvider } from '@/sync/sync-context';
 import { useUIStore } from '@/stores/useUIStore';
+import { shortcutRegistry } from '@/lib/shortcuts';
 import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 
 test('Ctrl+L adds a selection outside chat and yields to a sequence without one', async () => {
@@ -373,6 +374,81 @@ test('a chord started in a field that is gone completes unless another editable 
     useUIStore.setState({ shortcutOverrides: previousOverrides });
     host.remove();
     composer.remove();
+    for (const [name, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+    await dom.happyDOM.close();
+  }
+});
+test('a disabled Overview never consumes its shortcut or the leader of its custom sequence', async () => {
+  const dom = new Window({ url: 'http://shortcut.test' });
+  const directory = '/workspace/shortcut-chord-test';
+  const fetchResponse = async (request: Request | URL | string) => {
+    const path = new URL(request instanceof Request ? request.url : request.toString()).pathname;
+    if (path.endsWith('/event')) {
+      return new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } });
+    }
+    return Response.json(path.endsWith('/location')
+      ? { directory, project: { id: 'project', directory, canonical: directory } }
+      : { data: [] });
+  };
+  const originals = new Map<string, PropertyDescriptor | undefined>();
+  for (const [name, value] of Object.entries({
+    window: dom, document: dom.document, navigator: dom.navigator, localStorage: dom.localStorage,
+    Element: dom.Element, HTMLElement: dom.HTMLElement, HTMLInputElement: dom.HTMLInputElement,
+    HTMLTextAreaElement: dom.HTMLTextAreaElement, Node: dom.Node, Event: dom.Event,
+    PointerEvent: dom.PointerEvent ?? dom.MouseEvent,
+    KeyboardEvent: dom.KeyboardEvent, CustomEvent: dom.CustomEvent,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    fetch: fetchResponse,
+  })) {
+    originals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  }
+
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const previousOverrides = useUIStore.getState().shortcutOverrides;
+  const { overviewFeatureAvailable } = useUIStore.getState();
+  let invoked = 0;
+  const unregister = shortcutRegistry.register('open_overview', () => { invoked += 1; });
+  function ShortcutOwner() {
+    useKeyboardShortcuts();
+    return null;
+  }
+  const press = async (key: string) => {
+    const event = new KeyboardEvent('keydown', { key, code: 'Key' + key.toUpperCase(), ctrlKey: key === 'q', bubbles: true, cancelable: true });
+    await act(async () => { document.body.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  const configure = async (available: boolean, combo: string) => act(async () => {
+    useUIStore.setState({ overviewFeatureAvailable: available, shortcutOverrides: { ...previousOverrides, open_overview: combo } });
+  });
+  try {
+    await act(async () => root.render(
+      <ThemeSystemProvider>
+        <SyncProvider directory={directory}><ShortcutOwner /></SyncProvider>
+      </ThemeSystemProvider>,
+    ));
+    await configure(false, 'mod+q');
+    expect(await press('q')).toBe(false);
+    await configure(false, 'mod+q x');
+    expect(await press('q')).toBe(false);
+    await configure(true, 'mod+q x');
+    expect(await press('q')).toBe(true);
+    await configure(false, 'mod+q x');
+    expect(await press('x')).toBe(false);
+    expect(invoked).toBe(0);
+    await configure(true, 'mod+q');
+    expect(await press('q')).toBe(true);
+    expect(invoked).toBe(1);
+  } finally {
+    unregister();
+    await act(async () => root.unmount());
+    useUIStore.setState({ shortcutOverrides: previousOverrides, overviewFeatureAvailable });
+    host.remove();
     for (const [name, descriptor] of originals) {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
       else Reflect.deleteProperty(globalThis, name);

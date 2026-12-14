@@ -153,9 +153,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
     dictationEnabled: state.dictationEnabled,
     sttProvider: state.sttProvider,
   })));
+  const overviewFeatureAvailable = useUIStore((state) => state.overviewFeatureAvailable);
   const searchAvailabilityCtx = React.useMemo(
-    () => ({ ...runtimeCtx, isDesktopLocalOrigin, isMac, isWindows, isLinux, voiceSettings }),
-    [runtimeCtx, isDesktopLocalOrigin, isMac, isWindows, isLinux, voiceSettings],
+    () => ({ ...runtimeCtx, isDesktopLocalOrigin, isMac, isWindows, isLinux, voiceSettings, overviewFeatureAvailable }),
+    [runtimeCtx, isDesktopLocalOrigin, isMac, isWindows, isLinux, voiceSettings, overviewFeatureAvailable],
   );
   const newSettingPages = getNewSettingPages(searchAvailabilityCtx);
   const hasNewSettings = newSettingPages.some((page) => visiblePages.some((visible) => visible.slug === page));

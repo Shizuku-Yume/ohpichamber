@@ -2,8 +2,11 @@ import { describe, expect, spyOn, test } from 'bun:test';
 
 import type { UsageStats, UsageToolsResponse } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
+import { getRegisteredRuntimeAPIs, registerRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
+import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
+import type { SourceControlBindingRead } from '@/lib/source-control/types';
 
-import { createUsageStatsStore, useUsageStatsStore, usageStatsKey, type UsageStatsRequest } from './usageStatsStore';
+import { createUsageStatsStore, selectSharedUsageCheckoutCount, useUsageStatsStore, usageStatsKey, type UsageStatsRequest } from './usageStatsStore';
 
 const toolCalls = (calls: number): UsageToolsResponse => ({ totals: { calls, succeeded: calls, failed: 0, unfinished: 0 }, usage: [], partial: false });
 
@@ -358,5 +361,98 @@ test('the tools request uses exactly the selected provider, zone and report wind
     });
   } finally {
     stats.mockRestore(); tools.mockRestore(); useUsageStatsStore.getState().reset();
+  }
+});
+
+test('the Host aggregates only the exact bound worktree inventory and tools stay on that same scope', async () => {
+  const { createWebAPIs } = await import('../../../../../web/src/api/index');
+  const prior = getRegisteredRuntimeAPIs();
+  const previousAuth = useSourceControlAuthStore.getState();
+  const owner = { provider: 'github', instance: 'example.test' };
+  const user = { ...owner, id: 'user', username: 'user' };
+  const current = { id: 'account', user, credentialId: 'fixture', credentialRevision: 1, providerUserId: user.id,
+    providerUserStatus: 'available' as const, current: true, source: 'oauth' as const, status: 'valid' as const };
+  const scope = { projectId: 'project', workspaceId: 'root', name: 'same' };
+  const member = { ...scope, workspaceId: 'member' };
+  const endpoint = { fingerprint: 'identical-on-purpose', displayUrl: 'example.test/same' };
+  const binding = (repositoryId: string, accountId = current.id): SourceControlBindingRead => ({
+    status: 'bound', revision: 1,
+    repository: { repositoryId, configRevision: 'cfg', bare: false, remotes: [{ name: 'origin', fetch: endpoint, push: endpoint }] },
+    binding: { state: 'bound', revision: 1, repositoryId, configRevision: 'cfg', remotes: [], auxiliary: [],
+      providers: [{ ...owner, accountId, primaryRemote: 'origin', endpoint, readiness: 'ready' }] },
+  });
+  const apis = createWebAPIs();
+  let other = binding('repo');
+  const list = spyOn(apis.git, 'listGitWorktrees').mockResolvedValue(['/code/app', '/linked/app']
+    .map((path) => ({ head: 'head', branch: 'main', name: 'same', path })));
+  const read = spyOn(apis.sourceControl, 'repositoryBinding').mockImplementation(async (directory) =>
+    directory === '/code/app' ? binding('repo') : other);
+  const resolve = spyOn(canonicalClient, 'resolveWorkspace').mockImplementation(async (directory) =>
+    directory === '/code/app' ? scope : member);
+  const inventory = spyOn(canonicalClient, 'listWorkspaces').mockResolvedValue({ items: [scope, member], errors: {} });
+  const stats = spyOn(canonicalClient, 'getUsageStats').mockImplementation(async () => report(4));
+  const tools = spyOn(canonicalClient, 'getUsageTools').mockResolvedValue(toolCalls(2));
+  const store = useUsageStatsStore.getState();
+  const request = { ...B, providerId: 'model-provider' };
+  const refresh = () => store.load(request, { force: true });
+  const latest = () => stats.mock.calls.at(-1)?.[0];
+  const entry = () => Object.values(useUsageStatsStore.getState().entries)[0];
+  const local = { projectId: 'project', workspaceId: 'root' };
+  try {
+    registerRuntimeAPIs(apis);
+    useUsageStatsStore.setState({ toolsRequested: false });
+    store.reset();
+    previousAuth.setStatus(owner, { ...owner, user, status: 'connected', connected: true, accounts: [current] });
+    await refresh();
+    expect(stats).toHaveBeenCalledTimes(1);
+    expect(latest()).toMatchObject({ projectId: 'project', providerId: 'model-provider' });
+    expect(latest()?.workspaceId).toBeUndefined();
+    expect(entry().stats?.prompts).toBe(4);
+    expect(selectSharedUsageCheckoutCount(useUsageStatsStore.getState(), '/code/app')).toBe(2);
+    expect(selectSharedUsageCheckoutCount(useUsageStatsStore.getState(), '/other/app')).toBe(0);
+    await store.loadTools(request);
+    expect(tools.mock.calls[0][0]).toMatchObject({ projectId: 'project', providerId: 'model-provider', from: 0, to: 1 });
+    expect(tools.mock.calls[0][0].workspaceId).toBeUndefined();
+
+    other = binding('other-repo');
+    await store.loadTools(request, { force: true });
+    expect(tools).toHaveBeenCalledTimes(1);
+    expect(entry().stats).toBeNull();
+    expect(entry().error).toContain('scope changed');
+    useUsageStatsStore.setState({ toolsRequested: false });
+    await refresh();
+    expect(latest()).toMatchObject(local);
+    expect(selectSharedUsageCheckoutCount(useUsageStatsStore.getState(), '/code/app')).toBe(0);
+    other = binding('repo', 'another-tenant');
+    await refresh();
+    expect(latest()).toMatchObject(local);
+    other = binding('repo');
+    resolve.mockResolvedValueOnce(scope).mockResolvedValueOnce({ ...member, projectId: 'different' });
+    await refresh();
+    expect(latest()).toMatchObject(local);
+    inventory.mockResolvedValueOnce({ items: [scope, member, { ...scope, workspaceId: 'nested' }], errors: {} });
+    await refresh();
+    expect(latest()).toMatchObject(local);
+    inventory.mockResolvedValueOnce({ items: [scope, member], errors: { missing: 'MetadataError' } });
+    await refresh();
+    expect(latest()).toMatchObject(local);
+    stats.mockImplementationOnce(async () => { other = binding('changed-in-flight'); return report(90); });
+    await refresh();
+    expect(entry().stats).toBeNull();
+    expect(entry().error).toContain('scope changed');
+    other = binding('repo');
+    await refresh();
+    expect(latest()?.workspaceId).toBeUndefined();
+    previousAuth.setStatus(owner, null);
+    expect(useUsageStatsStore.getState().entries).toEqual({});
+    await refresh();
+    expect(latest()).toMatchObject(local);
+  } finally {
+    store.reset();
+    useUsageStatsStore.setState({ toolsRequested: store.toolsRequested });
+    registerRuntimeAPIs(prior);
+    useSourceControlAuthStore.setState(previousAuth);
+    list.mockRestore(); read.mockRestore(); resolve.mockRestore(); inventory.mockRestore();
+    stats.mockRestore(); tools.mockRestore();
   }
 });

@@ -4,7 +4,9 @@ import { useSubagentsStore } from '@/stores/useSubagentsStore';
 import { readSessionCostTree, type MessageSliceEntry, type SessionSliceEntry } from '@/sync/session-cost-tree';
 import { useSyncRuntime } from '@/sync/sync-context';
 import { computeSubtreeCost, readSubagentOwnCost, type SessionCostTree } from './subagentCost';
-import { useSubagentCostHydration } from '@/hooks/useSubagentCostHydration';
+import { useParentSubagents } from '@/hooks/useParentSubagents';
+import { getRuntimeKey } from '@/lib/runtime-switch';
+import type { SessionSnapshot } from '@ohpichamber/agent-contract';
 
 export type SubagentCostRollup = {
   totalCost: number | null;
@@ -53,7 +55,6 @@ export function computeRollup(tree: SessionCostTree, sessionId: string | null): 
 
   const subagentCount = countDescendants(sessionId, tree, new Set());
   const totalCost = computeSubtreeCost(sessionId, tree);
-  if (totalCost === null) return { ...EMPTY_ROLLUP, subagentCount };
 
   const perChildCost = new Map<string, number>();
   const subagents = tree.subagentsOf?.(sessionId) ?? [];
@@ -81,6 +82,7 @@ export function computeRollup(tree: SessionCostTree, sessionId: string | null): 
     if (childSubtree !== null) perChildCost.set(childId, childSubtree);
   }
 
+  if (totalCost === null) return { ...EMPTY_ROLLUP, subagentCount, perChildCost };
   const ownCost = Math.max(0, tree.readSessionCost(sessionId) ?? 0);
   const subagentCost = Math.max(0, totalCost - ownCost);
 
@@ -90,6 +92,7 @@ export function computeRollup(tree: SessionCostTree, sessionId: string | null): 
 type DirectorySlices = {
   sessions: readonly SessionSliceEntry[];
   messages: readonly MessageSliceEntry[];
+  snapshots: readonly Record<string, SessionSnapshot>[];
 };
 
 const sameSessionSlices = (left: readonly SessionSliceEntry[], right: readonly SessionSliceEntry[]): boolean => (
@@ -108,16 +111,19 @@ function useDirectoryCostSlices(): DirectorySlices {
   const getSnapshot = React.useCallback((): DirectorySlices => {
     const sessions: SessionSliceEntry[] = [];
     const messages: MessageSliceEntry[] = [];
+    const snapshots: Record<string, SessionSnapshot>[] = [];
     for (const [directory, store] of childStores.children) {
       const state = store.getState();
       sessions.push([directory, state.session]);
       messages.push([directory, state.message]);
+      snapshots.push(state.snapshot);
     }
     const cached = cacheRef.current;
-    if (cached && sameSessionSlices(cached.sessions, sessions) && sameMessageSlices(cached.messages, messages)) {
+    if (cached && sameSessionSlices(cached.sessions, sessions) && sameMessageSlices(cached.messages, messages)
+      && snapshots.every((slice, index) => cached.snapshots[index] === slice)) {
       return cached;
     }
-    const next: DirectorySlices = { sessions, messages };
+    const next: DirectorySlices = { sessions, messages, snapshots };
     cacheRef.current = next;
     return next;
   }, [childStores]);
@@ -125,7 +131,9 @@ function useDirectoryCostSlices(): DirectorySlices {
     (notify: () => void) => {
       const unsubSessions = childStores.subscribeAllSelected((state) => state.session, notify);
       const unsubMessages = childStores.subscribeAllSelected((state) => state.message, notify);
+      const unsubSnapshots = childStores.subscribeAllSelected((state) => state.snapshot, notify);
       return () => {
+        unsubSnapshots();
         unsubSessions();
         unsubMessages();
       };
@@ -139,21 +147,31 @@ export function useSubagentCostRollup(sessionId: string | null): SubagentCostRol
   const activeChildrenByParentId = useGlobalSessionsStore((state) => state.structure.activeChildrenByParentId);
   const entityById = useGlobalSessionsStore((state) => state.entityById);
   const byParent = useSubagentsStore((state) => state.byParent);
-  const { sessions, messages } = useDirectoryCostSlices();
-  useSubagentCostHydration(sessionId);
+  const { sessions, messages, snapshots } = useDirectoryCostSlices();
+  useParentSubagents(sessionId);
+  const hydrated = useSubagentsStore((state) =>
+    sessionId !== null && state.hydratedByParent[sessionId] === getRuntimeKey());
+  const failedByParent = useSubagentsStore((state) => state.failedByParent);
 
-
-  const tree = React.useMemo(
-    () => readSessionCostTree({
+  const tree = React.useMemo(() => {
+    const source = readSessionCostTree({
       activeChildrenByParentId,
       isListed: (id) => entityById.has(id),
       sessionSlices: sessions,
       messageSlices: messages,
       byParent,
-    }),
-    [activeChildrenByParentId, byParent, entityById, messages, sessions],
-  );
+    });
+    return {
+      ...source,
+      subagentReadFailed: (id: string) => failedByParent[id] === getRuntimeKey(),
+      readSessionCost: (id: string) => snapshots.some((slice) => slice[id]?.window.hasEarlier)
+        ? undefined : source.readSessionCost(id),
+    };
+  }, [activeChildrenByParentId, byParent, entityById, failedByParent, messages, sessions, snapshots]);
 
-  return React.useMemo(() => computeRollup(tree, sessionId), [tree, sessionId]);
+  return React.useMemo(() => {
+    const result = computeRollup(tree, sessionId);
+    return hydrated
+      ? result : { ...result, totalCost: null, subagentCost: 0 };
+  }, [tree, sessionId, hydrated]);
 }
-

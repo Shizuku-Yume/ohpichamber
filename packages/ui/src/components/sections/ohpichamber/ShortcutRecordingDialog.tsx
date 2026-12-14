@@ -13,6 +13,7 @@ import {
   getShortcutBindingConflicts,
   isMenuAcceleratorCombo,
   isRiskyBrowserShortcut,
+  isShortcutAvailable,
   keyToShortcutToken,
   resolveShortcutEventKey,
   normalizeCombo,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/shortcuts';
 import { useI18n } from '@/lib/i18n';
 import { isMacOS } from '@/lib/utils';
+import { useUIStore } from '@/stores/useUIStore';
 
 const MODIFIER_KEYS = new Set(['shift', 'control', 'alt', 'meta']);
 const DEFAULT_MAX_KEY_COUNT = 3;
@@ -155,7 +157,8 @@ export function updateShortcutRecordingState(
     return { ...state, livePreview: getModifierPreview(event, recordingOptions) };
   }
 
-  if (event.key === 'Backspace' && !recordingOptions.recordBackspace) {
+  if (event.key === 'Backspace' && !recordingOptions.recordBackspace
+    && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
     return { chords: state.chords.slice(0, -1), livePreview: null, settled: false };
   }
 
@@ -185,6 +188,7 @@ export const ShortcutRecordingDialog: React.FC<ShortcutRecordingDialogProps> = (
   maxKeys = DEFAULT_MAX_KEY_COUNT,
 }) => {
   const { t } = useI18n();
+  const overviewFeatureAvailable = useUIStore((state) => state.overviewFeatureAvailable);
   const actionLabel = (shortcut: CustomizableShortcutAction) => t(shortcut.settingsLabelKey);
   const conflictActionLabel = (conflict: ShortcutBindingConflict) => (
     conflict.action.customizable
@@ -213,24 +217,31 @@ export const ShortcutRecordingDialog: React.FC<ShortcutRecordingDialogProps> = (
 
   const combo = normalizeCombo(recording.chords.join(' '));
   const conflicts = React.useMemo(
-    () => action && combo ? getShortcutBindingConflicts(action.id, combo, overrides) : [],
-    [action, combo, overrides],
+    () => action && combo ? getShortcutBindingConflicts(action.id, combo, overrides, overviewFeatureAvailable) : [],
+    [action, combo, overrides, overviewFeatureAvailable],
   );
   const protectedConflict = conflicts.find((conflict) => (
     !conflict.action.customizable && conflict.kind !== 'contextual-prefix'
   ));
   const customizableConflicts = conflicts.filter(isCustomizableConflict);
-  const prefixConflict = customizableConflicts.find((conflict) => conflict.kind === 'prefix');
+  const hiddenPrefixConflict = customizableConflicts.find((conflict) => conflict.kind === 'hidden-prefix');
   const exactConflict = customizableConflicts.find((conflict) => conflict.kind === 'exact');
+  const replacedConflict = exactConflict ?? hiddenPrefixConflict;
+  const prefixConflict = customizableConflicts.find((conflict) => (
+    conflict.kind === 'prefix' || (conflict.kind === 'hidden-prefix' && conflict !== replacedConflict)
+  ));
   const contextualPrefixConflict = conflicts.find((conflict) => conflict.kind === 'contextual-prefix');
 
   const unsupportedMenuKey = Boolean(action && 'nativeMenu' in action && combo && !isMenuAcceleratorCombo(combo));
 
   const close = () => onOpenChange(false);
   const confirm = () => {
-    if (!recording.settled) setRecording(settleShortcutRecordingState);
+    if (!recording.settled) {
+      setRecording(settleShortcutRecordingState);
+      if (replacedConflict && !isShortcutAvailable(replacedConflict.action, overviewFeatureAvailable)) return;
+    }
     if (!action || !combo || protectedConflict || prefixConflict || unsupportedMenuKey) return;
-    onSave(action.id, combo, exactConflict?.action.id);
+    onSave(action.id, combo, replacedConflict?.action.id);
     close();
   };
   const handleRecordingEvent = (event: React.KeyboardEvent<HTMLDivElement>, phase: 'keydown' | 'keyup') => {
@@ -317,9 +328,9 @@ export const ShortcutRecordingDialog: React.FC<ShortcutRecordingDialogProps> = (
             {t('settings.ohpichamber.keyboardShortcuts.error.prefixConflict', { action: actionLabel(prefixConflict.action) })}
           </p>
         ) : null}
-        {recording.settled && exactConflict && !protectedConflict && !prefixConflict ? (
+        {recording.settled && replacedConflict && !protectedConflict && !prefixConflict ? (
           <p className="typography-meta text-[var(--status-warning)]">
-            {t('settings.ohpichamber.keyboardShortcuts.error.exactConflict', { action: actionLabel(exactConflict.action) })}
+            {t('settings.ohpichamber.keyboardShortcuts.error.exactConflict', { action: actionLabel(replacedConflict.action) })}
           </p>
         ) : null}
         {recording.settled && contextualPrefixConflict && !protectedConflict && !prefixConflict ? (

@@ -99,7 +99,10 @@ export const KeyboardShortcutsSettings: React.FC = () => {
     refreshGlobalQuakeCombo();
   }, [refreshGlobalQuakeCombo]);
 
-  const actions = React.useMemo(() => getCustomizableShortcutActions().filter(isShortcutAvailable), []);
+  const overviewAvailable = useUIStore((state) => state.overviewFeatureAvailable);
+  const actions = React.useMemo(() => getCustomizableShortcutActions().filter((action) =>
+    isShortcutAvailable(action, overviewAvailable)), [overviewAvailable]);
+  if (editingAction && !actions.includes(editingAction)) setEditingAction(null);
   const persist = persistShortcutOverrides;
   const save = (
     actionId: ShortcutActionId,

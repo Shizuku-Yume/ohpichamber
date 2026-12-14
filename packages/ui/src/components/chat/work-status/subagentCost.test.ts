@@ -88,6 +88,8 @@ describe('sumMessagesCost', () => {
     expect(sumMessagesCost([])).toBeUndefined();
     expect(sumMessagesCost([makeMessage('s1')])).toBeUndefined();
     expect(sumMessagesCost([makeMessage('s1', 0)])).toBe(0);
+    expect(sumMessagesCost([makeMessage('s1', 0.5), makeMessage('s1')])).toBeUndefined();
+    expect(sumMessagesCost([{ ...makeMessage('s1'), role: 'user' }, makeMessage('s1', 0.5)])).toBe(0.5);
     expect(sumMessagesCost([makeMessage('s1', 1.25), makeMessage('s1', 0.75)])).toBe(2);
   });
 });

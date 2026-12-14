@@ -18,6 +18,18 @@ const runtimeCtx = {
 };
 
 describe('settings search', () => {
+  test('finds the Overview shortcut only while its feature is enabled', () => {
+    for (const overviewFeatureAvailable of [false, true]) {
+      const results = buildSettingsSearchResults({
+        query: 'overview',
+        runtimeCtx: { ...runtimeCtx, overviewFeatureAvailable },
+        t,
+        getPageTitle: (page) => page,
+      });
+      expect(results.some((result) => result.id === 'shortcuts.action.open_overview')).toBe(overviewFeatureAvailable);
+    }
+  });
+
   test('terminal reading is searchable on every surface, while browser profile sharing is desktop-only', () => {
     for (const isDesktop of [false, true]) {
       const context = { ...runtimeCtx, isDesktop };

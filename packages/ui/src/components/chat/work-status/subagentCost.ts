@@ -14,6 +14,10 @@ export function sumMessagesCost(messages: readonly Message[] | undefined): numbe
   let hasCost = false;
   for (const message of messages) {
     const amount = message.usage?.cost?.total;
+    if (message.role === 'assistant' && amount === undefined) {
+      messageCostCache.set(messages, undefined);
+      return undefined;
+    }
     if (amount !== undefined) {
       hasCost = true;
       total += amount;
@@ -55,6 +59,7 @@ export type SessionCostTree = {
   readSessionCost: (sessionId: string) => number | undefined;
   childIdsOf: (sessionId: string) => readonly string[] | undefined;
   subagentsOf?: (sessionId: string) => readonly Subagent[] | undefined;
+  subagentReadFailed?: (sessionId: string) => boolean;
 };
 
 export function computeSubtreeCost(
@@ -62,68 +67,37 @@ export function computeSubtreeCost(
   tree: SessionCostTree,
   visited: Set<string> = new Set(),
 ): number | null {
-  if (visited.has(id)) return null;
-  visited.add(id);
+  const direct = new Map<string, number>();
+  const walk = (sessionId: string): number | null => {
+    if (visited.has(sessionId)) return 0;
+    if (tree.subagentReadFailed?.(sessionId)) return null;
+    visited.add(sessionId);
+    const own = direct.get(sessionId) ?? tree.readSessionCost(sessionId);
+    if (own === undefined || !Number.isFinite(own) || own < 0) return null;
+    let total = own;
 
-  const own = tree.readSessionCost(id);
-  let hasCost = own !== undefined;
-  let total = own ?? 0;
-
-  const subagents = tree.subagentsOf?.(id) ?? [];
-  const parentSubagentIds = new Set<string>();
-  const allSubagentChildIds = new Set<string>();
-  for (const sub of subagents) {
-    if (sub.parentSubagentId) parentSubagentIds.add(sub.parentSubagentId);
-    if (sub.childSessionId) allSubagentChildIds.add(sub.childSessionId);
-  }
-
-  for (const sub of subagents) {
-    const subCost = readSubagentOwnCost(sub, parentSubagentIds.has(sub.subagentId));
-    const childId = sub.childSessionId;
-    if (childId) {
-      if (subCost !== undefined) {
-        hasCost = true;
-        total += subCost;
-        if (!visited.has(childId)) {
-          visited.add(childId);
-          for (const grandchildId of tree.childIdsOf(childId) ?? []) {
-            if (allSubagentChildIds.has(grandchildId)) continue;
-            const grandCost = computeSubtreeCost(grandchildId, tree, visited);
-            if (grandCost !== null) {
-              hasCost = true;
-              total += grandCost;
-            }
-          }
-          for (const nestedSub of tree.subagentsOf?.(childId) ?? []) {
-            if (nestedSub.childSessionId && allSubagentChildIds.has(nestedSub.childSessionId)) continue;
-            const nestedCost = readSubagentOwnCost(nestedSub);
-            if (nestedCost !== undefined) {
-              hasCost = true;
-              total += nestedCost;
-            }
-          }
-        }
+    const children = new Set(tree.childIdsOf(sessionId));
+    const rows = tree.subagentsOf?.(sessionId) ?? [];
+    const parents = new Set(rows.map((row) => row.parentSubagentId));
+    for (const row of rows) {
+      const child = row.childSessionId;
+      const nested = parents.has(row.subagentId) || Boolean(child &&
+        (tree.childIdsOf(child)?.length || tree.subagentsOf?.(child)?.length));
+      const amount = readSubagentOwnCost(row, nested);
+      if (child) {
+        children.add(child);
+        if (amount !== undefined) direct.set(child, amount);
       } else {
-        const childCost = computeSubtreeCost(childId, tree, visited);
-        if (childCost !== null) {
-          hasCost = true;
-          total += childCost;
-        }
+        if (amount === undefined || !Number.isFinite(amount) || amount < 0) return null;
+        total += amount;
       }
-    } else if (subCost !== undefined) {
-      hasCost = true;
-      total += subCost;
     }
-  }
-
-  for (const childId of tree.childIdsOf(id) ?? []) {
-    if (allSubagentChildIds.has(childId)) continue;
-    const childCost = computeSubtreeCost(childId, tree, visited);
-    if (childCost !== null) {
-      hasCost = true;
-      total += childCost;
+    for (const child of children) {
+      const cost = walk(child);
+      if (cost === null) return null;
+      total += cost;
     }
-  }
-
-  return hasCost ? total : null;
+    return Number.isFinite(total) ? total : null;
+  };
+  return walk(id);
 }

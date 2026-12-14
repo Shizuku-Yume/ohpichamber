@@ -89,3 +89,27 @@ describe('computeRollup', () => {
     expect(result.subagentCount).toBe(0);
   });
 });
+
+test('unknown parent, child or grandchild suppresses the total, not a known sibling or a genuine zero', () => {
+  const amounts = { root: 1, a: 2, b: 0, a1: 3 };
+  for (const missing of ['root', 'a', 'a1'] as const) {
+    const { [missing]: _unknown, ...costs } = amounts;
+    const result = computeRollup(treeOf(sessions, costs), 'root');
+    expect(result.totalCost).toBeNull();
+    expect(result.subagentCount).toBe(3);
+    expect(result.perChildCost.get('b')).toBe(0);
+  }
+  expect(computeRollup(treeOf(sessions, { root: 0, a: 0, b: 0, a1: 0 }), 'root').totalCost).toBe(0);
+});
+
+test('flat OMP rows and nested sessions count once and a missing direct amount is not a free subagent', () => {
+  const row: Subagent = { parentSessionId: 'root', subagentId: 'task', childSessionId: 'a', role: 'task', status: 'completed' };
+  const nested: Subagent = { ...row, parentSubagentId: 'task', subagentId: 'nested', childSessionId: 'a1' };
+  const rollup = (...rows: Subagent[]) => computeRollup(treeOf(sessions, { root: 1, b: 2 }, { root: rows }), 'root');
+  expect(rollup({ ...row, directCost: 2 }, nested).totalCost).toBeNull();
+  expect(rollup({ ...row, treeCost: 3 }, { ...nested, cost: 1 }).totalCost).toBeNull();
+  expect(rollup({ ...row, directCost: 2 }, { ...nested, cost: 1 }).totalCost).toBe(6);
+  const anonymous = { ...row, subagentId: 'anonymous', childSessionId: undefined };
+  expect(rollup({ ...row, cost: 0 }, { ...nested, treeCost: 0 }, anonymous).totalCost).toBeNull();
+  expect(rollup({ ...row, cost: 0 }, { ...nested, treeCost: 0 }, { ...anonymous, directCost: 0 }).totalCost).toBe(3);
+});

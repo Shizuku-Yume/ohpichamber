@@ -188,3 +188,18 @@ test('shortcuts resume on blur, mode exit and unmount', async () => {
   expect(shortcutRegistry.isSuspended()).toBe(false);
   root = createRoot(document.createElement('div'));
 });
+
+test('Overview follows its feature flag without dropping its saved binding', async () => {
+  const { useUIStore } = await import('@/stores/useUIStore');
+  const { overviewFeatureAvailable, shortcutOverrides } = useUIStore.getState();
+  try {
+    useUIStore.setState({ overviewFeatureAvailable: false, shortcutOverrides: { ...shortcutOverrides, open_overview: 'mod+shift+o' } });
+    await renderPage();
+    expect(visibleRows()).not.toContain('open_overview');
+    await act(async () => { useUIStore.setState({ overviewFeatureAvailable: true }); });
+    expect(visibleRows()).toContain('open_overview');
+    expect(useUIStore.getState().shortcutOverrides.open_overview).toBe('mod+shift+o');
+  } finally {
+    await act(async () => { useUIStore.setState({ overviewFeatureAvailable, shortcutOverrides }); });
+  }
+});

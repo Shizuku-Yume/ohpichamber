@@ -2,6 +2,9 @@ import React from 'react';
 import { create } from 'zustand';
 
 import type { UsageStats, UsageToolsResponse } from '@ohpichamber/agent-contract';
+import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
+import type { SourceControlBindingRead, SourceControlProviderBinding } from '@/lib/source-control/types';
+import { getSourceControlAuthKey, useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
 import { canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 
@@ -73,23 +76,121 @@ type UsageStatsStore = {
   reset: () => void;
 };
 
-const fetchFromCanonical: UsageStatsFetcher = async ({ projectDirectory, providerId }, signal, window) => {
-  const workspace = projectDirectory ? await canonicalClient.resolveWorkspace(projectDirectory, { signal }) : undefined;
+type UsageScope = {
+  directory: string;
+  projectId: string;
+  workspaceId?: string;
+  shared?: {
+    count: number;
+    authority: string;
+    account: SourceControlProviderBinding;
+  };
+};
+
+const reportScopes = new WeakMap<UsageStats['range'], UsageScope>();
+const accountIsCurrent = (provider: SourceControlProviderBinding) => {
+  const entry = useSourceControlAuthStore.getState().entries[getSourceControlAuthKey(provider)];
+  return entry?.hasChecked && !entry.isLoading && entry.status?.status === 'connected'
+    && entry.status.accounts.some((account) => account.id === provider.accountId && account.current
+      && account.status === 'valid' && account.usable !== false && account.providerUserStatus === 'available');
+};
+
+function boundRepository(read: SourceControlBindingRead) {
+  const { repository, binding } = read;
+  if (read.status !== 'bound' || !binding || binding.state !== 'bound' || repository.bare
+    || !repository.repositoryId || repository.repositoryId !== binding.repositoryId
+    || binding.revision !== read.revision || binding.configRevision !== repository.configRevision
+    || binding.providers.length !== 1) return null;
+  const provider = binding.providers[0];
+  if (provider.readiness !== 'ready' || !provider.endpoint || !provider.accountId
+    || !provider.instance || !provider.provider || !accountIsCurrent(provider)) return null;
+  const { accountId, instance, primaryRemote } = provider;
+  return {
+    account: { provider: provider.provider, instance, accountId, primaryRemote },
+    repositoryId: repository.repositoryId,
+    revision: binding.revision,
+  };
+}
+
+async function resolveUsageScope(directory: string, signal: AbortSignal): Promise<UsageScope> {
+  const { workspaceId, projectId } = await canonicalClient.resolveWorkspace(directory, { signal });
   signal.throwIfAborted();
-  return canonicalClient.getUsageStats({
+  const local = { directory, projectId, workspaceId };
+  const apis = getRegisteredRuntimeAPIs();
+  if (!apis) return local;
+  try {
+    const worktrees = await apis.git.listGitWorktrees(directory);
+    signal.throwIfAborted();
+    const paths = new Set(worktrees.filter((worktree) => !worktree.prunable).map((worktree) => worktree.path));
+    if (paths.size < 2 || !paths.has(directory)) return local;
+    const selected = boundRepository(await apis.sourceControl.repositoryBinding(directory));
+    signal.throwIfAborted();
+    if (!selected) return local;
+    const inventory = await canonicalClient.listWorkspaces(projectId);
+    signal.throwIfAborted();
+    const ids = new Set(inventory.items.map((item) => item.workspaceId));
+    if (Object.keys(inventory.errors).length || inventory.items.some((item) => item.projectId !== projectId)
+      || ids.size !== inventory.items.length || ids.size !== paths.size || !ids.has(workspaceId)) return local;
+    const unmatched = new Set(ids);
+    unmatched.delete(workspaceId);
+    for (const path of paths) {
+      if (path === directory) continue;
+      const member = await canonicalClient.resolveWorkspace(path, { signal });
+      signal.throwIfAborted();
+      if (member.projectId !== projectId || !unmatched.delete(member.workspaceId)) return local;
+      const checkout = boundRepository(await apis.sourceControl.repositoryBinding(path));
+      signal.throwIfAborted();
+      if (!checkout || checkout.repositoryId !== selected.repositoryId || checkout.revision !== selected.revision
+        || checkout.account.provider !== selected.account.provider || checkout.account.instance !== selected.account.instance
+        || checkout.account.accountId !== selected.account.accountId || checkout.account.primaryRemote !== selected.account.primaryRemote) return local;
+    }
+    if (unmatched.size || !accountIsCurrent(selected.account)) return local;
+    const authority = JSON.stringify([getRuntimeKey(), projectId, workspaceId, selected, [...ids].sort()]);
+    return { directory, projectId, shared: { count: ids.size, authority, account: selected.account } };
+  } catch {
+    signal.throwIfAborted();
+    console.warn('[usage] Repository membership unavailable; using only the selected workspace.');
+    return local;
+  }
+}
+
+const sameScope = (left?: UsageScope, right?: UsageScope) =>
+  left?.directory === right?.directory && left?.projectId === right?.projectId && left?.workspaceId === right?.workspaceId
+  && left?.shared?.authority === right?.shared?.authority;
+
+class ScopeChanged extends Error {
+  constructor() { super('Usage scope changed. Refresh the report.'); }
+}
+
+async function verifySharedScope(scope: UsageScope | undefined, signal: AbortSignal) {
+  if (scope?.shared && !sameScope(scope, await resolveUsageScope(scope.directory, signal))) throw new ScopeChanged();
+}
+
+const fetchFromCanonical: UsageStatsFetcher = async ({ projectDirectory, providerId }, signal, window) => {
+  const scope = projectDirectory ? await resolveUsageScope(projectDirectory, signal) : undefined;
+  signal.throwIfAborted();
+  const stats = await canonicalClient.getUsageStats({
     ...window,
-    workspaceId: workspace?.workspaceId, projectId: workspace?.projectId,
+    workspaceId: scope?.workspaceId, projectId: scope?.projectId,
     providerId: providerId ?? undefined,
   }, { signal });
+  signal.throwIfAborted();
+  await verifySharedScope(scope, signal);
+  if (scope) reportScopes.set(stats.range, scope);
+  return stats;
 };
 
 const fetchToolsFromCanonical: UsageToolsFetcher = async ({ projectDirectory, providerId }, window, signal, timezone) => {
-  const workspace = projectDirectory ? await canonicalClient.resolveWorkspace(projectDirectory, { signal }) : undefined;
+  const scope = projectDirectory ? await resolveUsageScope(projectDirectory, signal) : undefined;
   signal.throwIfAborted();
-  return canonicalClient.getUsageTools({
+  if (!sameScope(scope, reportScopes.get(window))) throw new ScopeChanged();
+  const tools = await canonicalClient.getUsageTools({
     from: window.from, to: window.to, timezone, providerId: providerId ?? undefined,
-    workspaceId: workspace?.workspaceId, projectId: workspace?.projectId
+    workspaceId: scope?.workspaceId, projectId: scope?.projectId,
   }, { signal });
+  signal.throwIfAborted();
+  await verifySharedScope(scope, signal);
+  return tools;
 };
 
 const isExpiredToday = (request: UsageStatsRequest, entry: UsageStatsEntry | undefined, at: number): boolean =>
@@ -116,6 +217,15 @@ export function createUsageStatsStore(
         const previous = state.toolEntries[key] ?? { tools: null, loading: false, error: null };
         return { toolEntries: { ...state.toolEntries, [key]: { ...previous, ...next } } };
       });
+
+    const discardScope = (key: string, error: string | null) => {
+      currentToolReads.delete(key);
+      set((state) => {
+        const { [key]: _tools, ...toolEntries } = state.toolEntries;
+        return { toolEntries };
+      });
+      if (error) patch(key, { stats: null, fetchedAt: null, loading: false, error });
+    };
 
     return {
       entries: {},
@@ -154,6 +264,7 @@ export function createUsageStatsStore(
           if (signal.aborted || runtimeKey() !== runtime) return;
           // Written under the key the read started for: switching filters
           // while it runs never lets it land on another filter.
+          if (entry?.stats && !sameScope(reportScopes.get(entry.stats.range), reportScopes.get(stats.range))) discardScope(key, null);
           patch(key, { stats, fetchedAt: startedAt, loading: false, error: null });
           // A refreshed report moves the window: any tool read still in flight
           // answered for the old one and must not land, and the tools shown
@@ -165,6 +276,9 @@ export function createUsageStatsStore(
           }
         } catch (error) {
           if (signal.aborted || runtimeKey() !== runtime) return;
+          if (error instanceof ScopeChanged || (entry?.stats && reportScopes.get(entry.stats.range)?.shared)) {
+            return discardScope(key, error instanceof Error ? error.message : String(error));
+          }
           // A failed read keeps the last report; it never becomes zeros.
           patch(key, { loading: false, error: error instanceof Error ? error.message : String(error) });
         }
@@ -204,6 +318,9 @@ export function createUsageStatsStore(
             patchTools(key, { loading: false });
             void get().loadTools(request, { force: true, timezone });
             return;
+          }
+          if (error instanceof ScopeChanged || reportScopes.get(window)?.shared) {
+            return discardScope(key, error instanceof Error ? error.message : String(error));
           }
           patchTools(key, { loading: false, error: error instanceof Error ? error.message : String(error) });
         }
@@ -250,3 +367,25 @@ export const selectUsageStatsEntry = (
 ): UsageStatsEntry | undefined => state.entries[usageStatsKey(getRuntimeKey(), request, timezone)];
 
 subscribeRuntimeEndpointChanged(() => useUsageStatsStore.getState().reset());
+
+export const selectSharedUsageCheckoutCount = (state: Pick<UsageStatsStore, 'entries'>, directory: string): number => {
+  let latest: UsageStatsEntry | undefined;
+  for (const entry of Object.values(state.entries)) {
+    if (!entry.stats || reportScopes.get(entry.stats.range)?.directory !== directory) continue;
+    if (!latest || (entry.fetchedAt ?? 0) >= (latest.fetchedAt ?? 0)) latest = entry;
+  }
+  if (!latest?.stats || latest.error || latest.loading || latest.stats.partial) return 0;
+  return reportScopes.get(latest.stats.range)?.shared?.count ?? 0;
+};
+
+useSourceControlAuthStore.subscribe((state, previous) => {
+  if (state.entries === previous.entries) return;
+  const usage = useUsageStatsStore.getState();
+  for (const entry of Object.values(usage.entries)) {
+    const shared = entry.stats && reportScopes.get(entry.stats.range)?.shared;
+    if (shared && !accountIsCurrent(shared.account)) {
+      usage.reset();
+      return;
+    }
+  }
+});

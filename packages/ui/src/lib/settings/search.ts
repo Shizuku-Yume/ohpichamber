@@ -3,7 +3,7 @@ import { canKeepScreenAwake } from '@/lib/platform';
 import type { I18nKey } from '@/lib/i18n/store';
 import type { SettingsPageSlug, SettingsRuntimeContext } from './metadata';
 import { getSettingsPageMeta } from './metadata';
-import { getCustomizableShortcutActions } from '@/lib/shortcuts';
+import { getCustomizableShortcutActions, isShortcutAvailable } from '@/lib/shortcuts';
 import { ompLayoutSettingIds } from '@/components/sections/ohpichamber/ompSettingsLayout';
 import { CHAT_SENDING_SEARCH_ITEMS } from './search-chat-sending';
 import { MODEL_ROLES_CUSTOM_SECTION_SEARCH_ITEM, usageResetsSearchItems } from './search-usage-resets';
@@ -30,6 +30,7 @@ export interface SettingsSearchResult extends SettingsSearchItem {
 }
 
 export interface SettingsSearchAvailabilityContext extends SettingsRuntimeContext {
+  overviewFeatureAvailable?: boolean;
   isMobile: boolean;
   isDesktopLocalOrigin: boolean;
   isMac: boolean;
@@ -1433,6 +1434,7 @@ export const SETTINGS_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
       page: 'shortcuts',
       titleKey: action.settingsLabelKey,
       keywords: ['shortcut', 'hotkey', 'keyboard', 'keybinding'],
+      isAvailable: (ctx) => isShortcutAvailable(action, ctx.overviewFeatureAvailable ?? false, ctx),
     })),
   {
     id: 'voice.playback',

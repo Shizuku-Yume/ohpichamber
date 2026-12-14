@@ -85,10 +85,7 @@ export const GitIdentityEditorDialog: React.FC<GitIdentityEditorDialogProps> = (
   const updateProfile = useGitIdentitiesStore((s) => s.updateProfile);
   const deleteProfile = useGitIdentitiesStore((s) => s.deleteProfile);
 
-  const selectedProfile = React.useMemo(() =>
-    profileId && profileId !== 'new' ? getProfileById(profileId) : null,
-    [profileId, getProfileById]
-  );
+  const [selectedProfile, setSelectedProfile] = React.useState<GitIdentityProfile | null>(null);
   const isNewProfile = profileId === 'new';
   const isGlobalProfile = profileId === 'global';
 
@@ -130,7 +127,9 @@ export const GitIdentityEditorDialog: React.FC<GitIdentityEditorDialogProps> = (
 
   React.useEffect(() => {
     if (!open) return;
-    if (isNewProfile) {
+    const profile = profileId && !isNewProfile ? getProfileById(profileId) ?? null : null;
+    setSelectedProfile(profile);
+    if (!profile) {
       setName('');
       setUserName('');
       setUserEmail('');
@@ -141,30 +140,19 @@ export const GitIdentityEditorDialog: React.FC<GitIdentityEditorDialogProps> = (
       setAccountKey(NO_ACCOUNT);
       setMethod('system');
       setSshCredentialId('');
-    } else if (selectedProfile) {
-      setName(selectedProfile.name);
-      setUserName(selectedProfile.userName);
-      setUserEmail(selectedProfile.userEmail);
-      setSignCommits(selectedProfile.signCommits === true);
-      setSigningKey(selectedProfile.signingKey || '');
-      setColor(selectedProfile.color || 'keyword');
-      setIcon(selectedProfile.icon || 'branch');
-      setAccountKey(selectedProfile.account ? accountOptionKey(selectedProfile.account) : NO_ACCOUNT);
-      setMethod(selectedProfile.transport ?? 'system');
-      setSshCredentialId(selectedProfile.sshCredentialId ?? '');
-    } else if (isGlobalProfile) {
-      const global = getProfileById('global');
-      if (global) {
-        setName(global.name);
-        setUserName(global.userName);
-        setUserEmail(global.userEmail);
-        setSignCommits(false);
-        setSigningKey('');
-        setColor(global.color || 'keyword');
-        setIcon(global.icon || 'branch');
-      }
+    } else {
+      setName(profile.name);
+      setUserName(profile.userName);
+      setUserEmail(profile.userEmail);
+      setSignCommits(profile.signCommits === true);
+      setSigningKey(profile.signingKey || '');
+      setColor(profile.color || 'keyword');
+      setIcon(profile.icon || 'branch');
+      setAccountKey(profile.account ? accountOptionKey(profile.account) : NO_ACCOUNT);
+      setMethod(profile.transport ?? 'system');
+      setSshCredentialId(profile.sshCredentialId ?? '');
     }
-  }, [open, profileId, selectedProfile, isNewProfile, isGlobalProfile, getProfileById]);
+  }, [open, profileId, isNewProfile, getProfileById]);
 
   const handleSave = async () => {
     if (!userName.trim() || !userEmail.trim()) {

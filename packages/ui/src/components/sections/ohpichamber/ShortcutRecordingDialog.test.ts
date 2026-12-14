@@ -63,6 +63,22 @@ describe('ShortcutRecordingDialog recording state', () => {
     expect(updateShortcutRecordingState({ chords: ['mod+k'], livePreview: null, settled: false }, keyEvent('Backspace'), 'keydown')).toEqual(emptyState);
   });
 
+  test('modified Backspace records both alone and after a leader without changing bare Backspace', () => {
+    for (const [key, expected] of [
+      ['altKey', 'alt'], ['ctrlKey', 'mod'], ['metaKey', 'super'], ['shiftKey', 'shift'],
+    ] as const) {
+      const event = keyEvent('Backspace', { [key]: true });
+      const record = updateShortcutRecordingState(emptyState, event, 'keydown', 1, { macModifiers: false });
+      expect(record.chords).toEqual([expected + '+backspace']);
+      expect(record.settled).toBe(true);
+    }
+    const leader = updateShortcutRecordingState(emptyState, keyEvent('k', { metaKey: true }), 'keydown', 2, { macModifiers: true });
+    const second = keyEvent('Backspace', { ctrlKey: true });
+    expect(updateShortcutRecordingState(leader, second, 'keydown', 2, { macModifiers: true }).chords).toEqual(['mod+k', 'ctrl+backspace']);
+    expect(updateShortcutRecordingState(leader, keyEvent('Backspace'), 'keydown')).toEqual(emptyState);
+    expect(updateShortcutRecordingState(leader, { ...second, isComposing: true }, 'keydown')).toBe(leader);
+  });
+
   test('maxChords=1 settles on the first chord', () => {
     const first = updateShortcutRecordingState(emptyState, keyEvent('m', { altKey: true }), 'keydown', 1);
     expect(first.chords).toEqual(['alt+m']);

@@ -1,49 +1,25 @@
 import { spawn as nodeSpawn, type ChildProcess, type Serializable, type SpawnOptions } from 'node:child_process';
 import crypto from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import {
-  CapturedHostBootstrapScopeSchema,
-  HostApprovalPolicyListRequestSchema,
-  HostPermissionModeLoadRequestSchema,
-  HostPermissionModeReplySchema,
-  HostSessionBootstrapSchema,
-  HostSessionForkAckSchema,
-  HostSessionRelocationFinalizeSchema,
-  HostSessionRelocationPrepareSchema,
-  HostSkillSourceOperationSchema,
-  HostSkillSourceRequestSchema,
-  HostSkillSourceResultSchema,
-  HostWorkspaceBootstrapSchema,
-  HostWorkspaceRegisteredSchema,
-  WorkerBootstrapSchema,
-  type CapturedHostBootstrapScope,
-  type HostActionRequest,
-  type HostActionResult,
-  type HostAuthorizationScope,
-  type HostSkillSourceOperation,
-  type HostSkillSourceResult,
+import type {
+  HostActionRequest,
+  HostActionResult,
+  HostAuthorizationScope,
+  HostSkillSourceOperation,
+  HostSkillSourceResult,
 } from '@ohpichamber/agent-service/private-protocol';
-import {
-  normalizeAnnouncement, probeReadiness, SECRET_HEADER, serviceStderrSummary,
-  SpawnFailureSchema, STARTUP_FAILURE_LINE, waitWithin,
-} from './agent-service-process.js';
+import { probeReadiness, SECRET_HEADER, SpawnFailureSchema, waitWithin } from './agent-service-process.js';
+import { createManagedServiceChildren, buildServiceEnvironment } from './agent-service-supervisor-children.js';
+import { createServiceDiagnostics, DIAGNOSTICS_LEVEL_ENV } from './agent-service-supervisor-diagnostics.js';
+import { createServiceIpc, IpcMessageHeaderSchema } from './agent-service-supervisor-ipc.js';
+import { createServiceRequests } from './agent-service-supervisor-requests.js';
 import { resolveHostPermissionMode } from '../permission-auto-accept/host-channel.js';
-import { isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { createHostActionChannel, type HostActionChild } from './host-action-channel.js';
 import { openApprovalPolicyStore, type ApprovalPolicyStore } from './approval-policy-store.js';
-import {
-  MANAGED_PROCESS_TOKEN_ENV,
-  createManagedProcessRegistry,
-  reapOrphanedProcesses,
-  registerManagedProcess,
-  terminateManagedProcess,
-  unregisterManagedProcess,
-} from './managed-process-registry.js';
+import { MANAGED_PROCESS_TOKEN_ENV } from './managed-process-registry.js';
+import type { registerManagedProcess, unregisterManagedProcess, reapOrphanedProcesses } from './managed-process-registry.js';
 import { terminateProcessTree, processTreeAlive, waitForProcessTreeExit } from './pidfd-terminator.js';
 
 export type AgentServicePhase = 'stopped' | 'starting' | 'restarting' | 'ready' | 'stopping' | 'failed';
@@ -119,122 +95,11 @@ export interface AgentServiceSupervisor {
   getDiagnostics(): AgentServiceDiagnostic[];
 }
 
-interface WorkspaceScopeCaptureEntry {
-  scope: {
-    projectId: string;
-    workspaceId: string;
-    cwd: string;
-    agentDirectory: string;
-    agentDirectoryId: string;
-  };
-  rootSessionId: string;
-}
-
-interface ForkTicket {
-  id: string;
-  sourceSessionId: string;
-  captured: CapturedHostBootstrapScope;
-  childId: string | null;
-  childScope: CapturedHostBootstrapScope | null;
-}
-
-interface BootstrapScopeCapture {
-  captured: CapturedHostBootstrapScope;
-  prior: CapturedHostBootstrapScope | undefined;
-}
-
-const defaultRegistry: AgentServiceRegistry = {
-  registerManagedProcess,
-  unregisterManagedProcess,
-  reapOrphanedProcesses,
-  terminateManagedProcess,
-};
-
 const STARTUP_TIMEOUT_MS = 15_000;
 const STOP_TIMEOUT_MS = 5_000;
-const DIAGNOSTIC_MAX_MESSAGE = 2_048;
-const DIAGNOSTIC_MAX_CHUNK = 8_192;
-const DIAGNOSTIC_MAX_PER_SECOND = 20;
-const DIAGNOSTICS_LEVEL_ENV = 'OHPICHAMBER_AGENT_DIAGNOSTICS_LEVEL';
-const DiagnosticLevelSchema = z.enum(['off', 'error', 'warn', 'info']);
-const DiagnosticMessageSchema = z.object({
-  type: z.literal('agent-service.diagnostic'),
-  level: z.enum(['error', 'warn', 'info']),
-  message: z.string(),
-  rootSessionId: z.string().optional(),
-  workerGeneration: z.string().optional(),
-});
-const IpcMessageHeaderSchema = z.object({
-  type: z.string(),
-  requestId: z.string().optional(),
-});
-const ApprovalPolicyCommitRequestSchema = z.object({
-  sessionId: z.string(),
-  workspaceId: z.string(),
-  scope: z.enum(['session', 'workspace']),
-  decision: z.enum(['allow', 'deny']),
-  target: z.object({ toolName: z.string(), pattern: z.string() }),
-});
-const ApprovalPolicyCommitMessageSchema = z.object({
-  type: z.literal('approval.policy.commit'),
-  requestId: z.string(),
-  request: ApprovalPolicyCommitRequestSchema,
-});
-const ApprovalPolicyListMessageSchema = z.object({
-  type: z.literal('approval.policy.list'),
-  requestId: z.string(),
-  request: HostApprovalPolicyListRequestSchema,
-});
-const ForkInputSchema = z.looseObject({
-  sourceSessionId: z.string(),
-});
 const SECRET_REQUEST_TYPE = 'agent-service.internal-secret.request';
 const SECRET_MESSAGE_TYPE = 'agent-service.internal-secret';
 
-const SERVICE_ENV_KEYS: readonly string[] = [
-  'PATH', 'HOME', 'USER', 'LOGNAME', 'USERPROFILE', 'SHELL', 'TERM', 'TMPDIR', 'TEMP', 'TMP',
-  'LANG', 'LANGUAGE', 'LC_ALL', 'LC_CTYPE', 'LC_MESSAGES', 'TZ',
-  'SystemRoot', 'SYSTEMDRIVE', 'COMSPEC', 'PATHEXT', 'WINDIR', 'HOMEDRIVE', 'HOMEPATH',
-  'APPDATA', 'LOCALAPPDATA', 'PROGRAMDATA', 'ProgramFiles', 'ProgramFiles(x86)',
-  'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'ALL_PROXY',
-  'http_proxy', 'https_proxy', 'no_proxy', 'all_proxy',
-  'SSL_CERT_FILE', 'SSL_CERT_DIR', 'NODE_EXTRA_CA_CERTS', 'CURL_CA_BUNDLE',
-  'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR',
-  'OHPICHAMBER_BUN',
-  'OMP_PROFILE', 'PI_PROFILE', 'PI_CONFIG_DIR', 'PI_CODING_AGENT_DIR',
-  'BUN_BE_BUN',
-  'BUN_INSTALL', 'BUN_INSTALL_BIN',
-  'OHPICHAMBER_AGENT_DIAGNOSTICS_LEVEL',
-];
-const SERVICE_ENV_KEY_SET = new Set(SERVICE_ENV_KEYS);
-
-const diagnosticLevelValue = (level: AgentServiceDiagnosticLevel): number => {
-  switch (level) {
-    case 'off': return 0;
-    case 'error': return 1;
-    case 'warn': return 2;
-    case 'info': return 3;
-  }
-};
-
-const redactDiagnostic = (message: string): string => message
-  .replace(/(authorization\s*[:=]\s*)(?:bearer\s+)?[^\r\n]*/gi, '$1[REDACTED]')
-  .replace(/\bbearer\s+[^\s,;]+/gi, 'Bearer [REDACTED]')
-  .replace(/((?:api[_-]?key|token|secret|password)\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1[REDACTED]')
-  .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g, '[REDACTED]')
-  .replace(/\b[a-f0-9]{64}\b/gi, '[REDACTED]');
-
-const buildServiceEnvironment = (overrides: Record<string, string> = {}) => {
-  const environment: NodeJS.ProcessEnv = {};
-  for (const key of SERVICE_ENV_KEYS) {
-    const value = process.env[key];
-    if (value !== undefined) environment[key] = value;
-  }
-  for (const [key, value] of Object.entries(overrides)) {
-    if (SERVICE_ENV_KEY_SET.has(key) && value !== undefined) environment[key] = value;
-  }
-  return environment;
-};
 export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOptions): AgentServiceSupervisor => {
   const {
     bunPath = 'bun',
@@ -258,9 +123,8 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     invokeHostAction,
     handleSkillSource,
   } = options;
-  const processRegistry = registry ?? (dataDir
-    ? createManagedProcessRegistry({ registryDir: path.join(dataDir, 'managed-processes'), bunPath })
-    : defaultRegistry);
+  const { processRegistry, reapPreviousManagedChildren, registerManagedChild, unregisterManagedChild } =
+    createManagedServiceChildren(bunPath, entrypoint, dataDir, registry);
   let phase: AgentServicePhase = 'stopped';
   let child: ChildProcess | null = null;
   let port: number | null = null;
@@ -276,53 +140,37 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
   let restartStabilityTimer: ReturnType<typeof setTimeout> | null = null;
   let terminating: ChildProcess | null = null;
   let restartHolds = 0;
-  const diagnostics: AgentServiceDiagnostic[] = [];
-  const parsedDiagnosticLevel = DiagnosticLevelSchema.safeParse(diagnosticsLevel);
-  const resolvedDiagnosticLevelName: AgentServiceDiagnosticLevel = parsedDiagnosticLevel.success ? parsedDiagnosticLevel.data : 'error';
-  const diagnosticLevel = diagnosticLevelValue(resolvedDiagnosticLevelName);
-  let diagnosticWindowStart = 0;
-  let diagnosticWindowCount = 0;
-  let diagnosticSuppressed = 0;
-  let suppressionFlushTimer: ReturnType<typeof setTimeout> | null = null;
-  const pushDiagnostic = (entry: Omit<AgentServiceDiagnostic, 'at'>): void => {
-    const message = redactDiagnostic(String(entry.message)).slice(0, DIAGNOSTIC_MAX_MESSAGE);
-    const record: AgentServiceDiagnostic = { at: new Date().toISOString(), ...entry, message };
-    diagnostics.push(record);
-    while (diagnostics.length > maxDiagnostics) diagnostics.shift();
-    const prefix = record.source === 'worker'
-      ? `[agent-service] worker ${record.rootSessionId ?? 'unknown'}/${record.workerGeneration ?? 'unknown'}: `
-      : '[agent-service] ';
-    try { (logDiagnostic ?? console.error)(`${prefix}${record.message}`); } catch { void 0; }
+  const { resolvedDiagnosticLevelName, observeServiceOutput, clearSuppressionTimer, getDiagnostics } =
+    createServiceDiagnostics(diagnosticsLevel, maxDiagnostics, logDiagnostic);
+  let policyStore: ApprovalPolicyStore | null = approvalPolicyStore;
+  let ownsPolicyStore = false;
+  const state = (): AgentServiceSupervisorState => ({ phase, pid: child?.pid ?? null, port, ompVersion });
+  const assertAdmitted = (): void => { if (!accepting || phase !== 'ready' || !child) throw new Error('Agent service is not accepting requests'); };
+  const pushPermissionMode = async (sessionId: string): Promise<void> => {
+    if (!port || !secret || !accepting) return;
+    try {
+      const mode = await resolveHostPermissionMode(sessionId);
+      await fetchImpl(`http://127.0.0.1:${port}/internal/sessions/${encodeURIComponent(sessionId)}/permission-mode`, {
+        method: 'POST',
+        headers: { [SECRET_HEADER]: secret, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode }),
+      });
+    } catch { void 0; }
   };
-  const flushSuppressedDiagnostics = (): void => {
-    if (suppressionFlushTimer) { clearTimeout(suppressionFlushTimer); suppressionFlushTimer = null; }
-    const suppressed = diagnosticSuppressed;
-    diagnosticSuppressed = 0;
-    diagnosticWindowStart = Date.now();
-    diagnosticWindowCount = 0;
-    if (suppressed > 0 && diagnosticLevel >= diagnosticLevelValue('warn')) {
-      pushDiagnostic({ source: 'service', level: 'warn', message: `${suppressed} diagnostics suppressed by the rate limit` });
-    }
-  };
-  const recordDiagnostic = (entry: Omit<AgentServiceDiagnostic, 'at'>): void => {
-    if (diagnosticLevel === 0 || diagnosticLevelValue(entry.level) > diagnosticLevel) return;
-    const now = Date.now();
-    if (now - diagnosticWindowStart >= 1_000) flushSuppressedDiagnostics();
-    if (diagnosticWindowCount >= DIAGNOSTIC_MAX_PER_SECOND) {
-      diagnosticSuppressed += 1;
-      if (!suppressionFlushTimer) {
-        suppressionFlushTimer = setTimeout(flushSuppressedDiagnostics, 1_000);
-        suppressionFlushTimer.unref?.();
-      }
-      return;
-    }
-    diagnosticWindowCount += 1;
-    pushDiagnostic(entry);
-  };
-  const scopes = new Map<string, CapturedHostBootstrapScope>();
-  const forkTickets = new Map<string, ForkTicket[]>();
-  const relocationScopes = new Map<string, { prior: CapturedHostBootstrapScope | undefined }>();
-  const workspaceScopes = new Map<string, WorkspaceScopeCaptureEntry>();
+  const requests = createServiceRequests({
+    get child() { return child; },
+    get lifecycle() { return lifecycle; },
+    get accepting() { return accepting; },
+    get port() { return port; },
+    get secret() { return secret; },
+  }, assertAdmitted, fetchImpl, pushPermissionMode);
+  const { request, scopes, forkTickets, relocationScopes, workspaceScopes } = requests;
+  const { handlePolicyMessage, handleSkillSourceMessage } = createServiceIpc({
+    get child() { return child; },
+    get accepting() { return accepting; },
+    get phase() { return phase; },
+    get policyStore() { return policyStore; },
+  }, requests, handleSkillSource);
   const hostActions = createHostActionChannel({
     isCurrentChild: (launched: HostActionChild) => child === launched && accepting && phase === 'ready',
     capturedScope: (rootSessionId: string) => scopes.get(rootSessionId),
@@ -337,202 +185,11 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     },
     invokeHostAction,
   });
-  let policyStore: ApprovalPolicyStore | null = approvalPolicyStore;
-  let ownsPolicyStore = false;
-  const state = (): AgentServiceSupervisorState => ({ phase, pid: child?.pid ?? null, port, ompVersion });
-  const assertAdmitted = (): void => { if (!accepting || phase !== 'ready' || !child) throw new Error('Agent service is not accepting requests'); };
-  const pendingModeSessions = new Set<string>();
-  const pushPermissionMode = async (sessionId: string): Promise<void> => {
-    if (!port || !secret || !accepting) return;
-    try {
-      const mode = await resolveHostPermissionMode(sessionId);
-      await fetchImpl(`http://127.0.0.1:${port}/internal/sessions/${encodeURIComponent(sessionId)}/permission-mode`, {
-        method: 'POST',
-        headers: { [SECRET_HEADER]: secret, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode }),
-      });
-    } catch { void 0; }
-  };
-  const captureScope = (
-    body: {
-      rootSessionId: string;
-      projectId: string;
-      workspaceId: string;
-      cwd: string;
-      agentDirectory: string;
-      agentDirectoryId?: string | undefined;
-    },
-    allowRebind = false,
-  ): BootstrapScopeCapture => {
-    const captured = Object.freeze(CapturedHostBootstrapScopeSchema.parse(
-      body.agentDirectoryId !== undefined
-        ? {
-          rootSessionId: body.rootSessionId,
-          projectId: body.projectId,
-          workspaceId: body.workspaceId,
-          cwd: body.cwd,
-          agentDirectory: body.agentDirectory,
-          agentDirectoryId: body.agentDirectoryId,
-        }
-        : {
-          rootSessionId: body.rootSessionId,
-          projectId: body.projectId,
-          workspaceId: body.workspaceId,
-          cwd: body.cwd,
-          agentDirectory: body.agentDirectory,
-        },
-    ));
-    const prior = scopes.get(captured.rootSessionId);
-    if (prior && !allowRebind && !isDeepStrictEqual(prior, captured)) throw new Error('Host bootstrap scope cannot change');
-    if (prior && !allowRebind) return { captured: prior, prior };
-    scopes.set(captured.rootSessionId, captured);
-    if (pendingModeSessions.delete(captured.rootSessionId) || allowRebind) {
-      void pushPermissionMode(captured.rootSessionId);
-    }
-    return { captured, prior };
-  };
-  const handlePolicyMessage = (launched: ChildProcess, rawMessage: Serializable): void => {
-    const header = IpcMessageHeaderSchema.safeParse(rawMessage);
-    if (!header.success) return;
-    const messageType = header.data.type;
-    const send = (value: Serializable) => { if (launched.connected) launched.send(value, () => { }); };
-    if (!['approval.policy.commit', 'approval.policy.list', 'permission.mode.load'].includes(messageType)) return;
-    if (messageType === 'permission.mode.load') {
-      const parsed = HostPermissionModeLoadRequestSchema.safeParse(rawMessage);
-      const sendVerdict = (verdict: Serializable) => { if (launched.connected) launched.send(verdict, () => { }); };
-      if (!parsed.success) {
-        sendVerdict({ type: 'permission.mode', requestId: header.data.requestId, mode: 'ask' });
-        return;
-      }
-      const parsedRequest = parsed.data;
-      const sessionId = parsedRequest.sessionId;
-      const captured = scopes.get(sessionId);
-      const failClosed = () => sendVerdict({ type: 'permission.mode', requestId: parsedRequest.requestId, mode: 'ask' });
-      if (!captured || captured.rootSessionId !== sessionId || child !== launched) {
-        pendingModeSessions.add(sessionId);
-        failClosed();
-        return;
-      }
-      void (async () => {
-        const reply = { type: 'permission.mode' as const, requestId: parsedRequest.requestId, mode: await resolveHostPermissionMode(sessionId).catch(() => 'ask' as const) };
-        if (child !== launched) return;
-        if (HostPermissionModeReplySchema.safeParse(reply).success) sendVerdict(reply);
-      })();
-      return;
-    }
-    try {
-      if (child !== launched || !policyStore) throw new Error('Approval policy store unavailable');
-      if (messageType === 'approval.policy.commit') {
-        const parsedCommit = ApprovalPolicyCommitMessageSchema.parse(rawMessage);
-        const captured = scopes.get(parsedCommit.request.sessionId);
-        if (!captured || captured.workspaceId !== parsedCommit.request.workspaceId) {
-          throw new Error('Unauthorized approval policy scope');
-        }
-        const approvalScope = {
-          sessionId: captured.rootSessionId,
-          rootSessionId: captured.rootSessionId,
-          projectId: captured.projectId,
-          workspaceId: captured.workspaceId,
-        };
-        const committed = policyStore.commit({
-          scope: parsedCommit.request.scope,
-          decision: parsedCommit.request.decision,
-          target: parsedCommit.request.target,
-          ...approvalScope,
-        });
-        send({ type: 'approval.policy.committed', requestId: parsedCommit.requestId, policyId: committed.policyId, revision: committed.revision });
-        return;
-      }
-      const parsedList = ApprovalPolicyListMessageSchema.parse(rawMessage);
-      let captured = scopes.get(parsedList.request.sessionId);
-      if (!captured) {
-        const listReq = parsedList.request;
-        const ticket = listReq.forkOf !== undefined && listReq.forkTicketId !== undefined
-          ? forkTickets.get(listReq.forkOf)?.find((candidate) => (
-            candidate.id === listReq.forkTicketId
-            && candidate.childId === null
-            && candidate.captured.workspaceId === listReq.workspaceId
-          ))
-          : undefined;
-        if (ticket && listReq.sessionId !== ticket.sourceSessionId && !scopes.has(listReq.sessionId)) {
-          const childScope = Object.freeze({ ...ticket.captured, rootSessionId: listReq.sessionId });
-          scopes.set(listReq.sessionId, childScope);
-          ticket.childId = listReq.sessionId;
-          ticket.childScope = childScope;
-          captured = childScope;
-        }
-      }
-      if (!captured || captured.workspaceId !== parsedList.request.workspaceId) {
-        throw new Error('Unauthorized approval policy scope');
-      }
-      const approvalScope = {
-        sessionId: captured.rootSessionId,
-        rootSessionId: captured.rootSessionId,
-        projectId: captured.projectId,
-        workspaceId: captured.workspaceId,
-      };
-      send({ type: 'approval.policy.listed', requestId: parsedList.requestId, policies: policyStore.list(approvalScope) });
-    } catch {
-      send({ type: 'approval.policy.failed', requestId: header.data.requestId, code: 'APPROVAL_POLICY_WRITE_FAILED' });
-    }
-  };
-  const handleSkillSourceMessage = async (launched: ChildProcess, rawMessage: Serializable): Promise<void> => {
-    const header = IpcMessageHeaderSchema.safeParse(rawMessage);
-    if (!header.success || header.data.type !== 'host.skill-source.request') return;
-    const requestId = HostSkillSourceRequestSchema.pick({ requestId: true }).safeParse({ requestId: header.data.requestId });
-    if (!requestId.success) return;
-    let result: HostSkillSourceResult = { status: 'failed', code: 'SERVICE_UNAVAILABLE' };
-    try {
-      const parsedRequest = HostSkillSourceRequestSchema.parse(rawMessage);
-      const operation = HostSkillSourceOperationSchema.parse(parsedRequest.operation);
-      const captured = workspaceScopes.get(operation.workspaceId)?.scope;
-      if (child !== launched || !accepting || phase !== 'ready' || !launched.connected
-        || !handleSkillSource || !captured
-        || captured.projectId !== operation.projectId || captured.workspaceId !== operation.workspaceId
-        || captured.agentDirectoryId !== operation.agentDirectoryId) {
-        throw new Error('Skill source scope unavailable');
-      }
-      const handled = HostSkillSourceResultSchema.parse(await handleSkillSource(operation, captured));
-      if (child === launched && accepting && phase === 'ready'
-        && workspaceScopes.get(operation.workspaceId)?.scope === captured) {
-        result = handled;
-      }
-    } catch { void 0; }
-    try {
-      if (launched.connected) launched.send({ type: 'host.skill-source.result', requestId: requestId.data.requestId, result }, () => { });
-    } catch { void 0; }
-  };
-  const reapPreviousManagedChildren = async (): Promise<void> => {
-    try {
-      await processRegistry.reapOrphanedProcesses();
-    } catch { void 0; }
-  };
-  const registerManagedChild = async (launched: ChildProcess, ownershipToken: string): Promise<void> => {
-    if (!Number.isInteger(launched?.pid) || launched.pid === undefined) return;
-    try {
-      await processRegistry.registerManagedProcess({
-        pid: launched.pid,
-        ownerPid: process.pid,
-        kind: 'agent-service',
-        binary: bunPath,
-        entrypoint,
-        ownershipToken,
-      });
-    } catch { void 0; }
-  };
 
   const clearRestartTimer = (): void => {
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
     if (restartStabilityTimer) { clearTimeout(restartStabilityTimer); restartStabilityTimer = null; }
-    if (suppressionFlushTimer) { clearTimeout(suppressionFlushTimer); suppressionFlushTimer = null; }
-  };
-
-  const unregisterManagedChild = async (pid: number, pending?: Promise<void>): Promise<void> => {
-    const unregister = async () => {
-      try { await processRegistry.unregisterManagedProcess(pid); } catch { void 0; }
-    };
-    if (pending) void pending.then(unregister);
-    else await unregister();
+    clearSuppressionTimer();
   };
 
   const killChild = async (pendingRegistration?: Promise<void>): Promise<void> => {
@@ -646,63 +303,9 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
       launched.on('message', onPolicyMessage);
       launched.once('disconnect', () => hostActions.closeChild(launched));
       launched.once('close', () => { launched.removeListener('message', onPolicyMessage); hostActions.closeChild(launched); });
-      let listening = false;
-      const maxStderrBuffer = 8_192;
-      let stderrBuffer = '';
-      const recordServiceLine = (line: string): void => {
-        const text = line.trim();
-        if (!text) return;
-        if (text === STARTUP_FAILURE_LINE && child === launched && phase === 'starting') {
-          const stage = listening ? 'readiness' : 'listening';
-          const message = `Agent service reported startup failure before ${stage}`;
-          recordDiagnostic({ source: 'service', level: 'error', message });
-          controller.abort(new Error(message));
-          return;
-        }
-        const parsed = DiagnosticMessageSchema.safeParse((() => { try { return JSON.parse(text); } catch { return null; } })());
-        if (parsed.success) {
-          recordDiagnostic({
-            source: 'worker',
-            level: parsed.data.level,
-            rootSessionId: parsed.data.rootSessionId,
-            workerGeneration: parsed.data.workerGeneration,
-            message: parsed.data.message,
-          });
-        } else {
-          const summary = serviceStderrSummary(text);
-          const message = summary ? `Agent Service (${phase}): ${summary}` : 'Agent Service wrote unstructured stderr';
-          recordDiagnostic({ source: 'service', level: 'error', message });
-        }
-      };
-      launched.stderr?.on('data', (chunk: Buffer | string) => {
-        const bounded = Buffer.isBuffer(chunk) ? chunk.subarray(0, DIAGNOSTIC_MAX_CHUNK) : Buffer.from(String(chunk).slice(0, DIAGNOSTIC_MAX_CHUNK));
-        stderrBuffer += bounded.toString();
-        const lines = stderrBuffer.split(/\r?\n/);
-        stderrBuffer = lines.pop() ?? '';
-        if (stderrBuffer.length >= maxStderrBuffer) {
-          recordServiceLine(stderrBuffer.slice(0, DIAGNOSTIC_MAX_MESSAGE));
-          stderrBuffer = '';
-          return;
-        }
-        for (const line of lines) recordServiceLine(line);
-      });
-      launched.once('close', () => { if (stderrBuffer) { recordServiceLine(stderrBuffer); stderrBuffer = ''; } });
-      const announced = new Promise<number>((resolve) => {
-        let announcement = '';
-        launched.stdout?.on('data', (chunk: Buffer | string) => {
-          if (listening) return;
-          announcement += chunk.toString();
-          const lines = announcement.split(/\r?\n/);
-          announcement = lines.pop() ?? '';
-          for (const line of lines) {
-            const discovered = normalizeAnnouncement(line);
-            if (!discovered) continue;
-            listening = true;
-            resolve(discovered);
-            return;
-          }
-        });
-      });
+      const { announced, isListening } = observeServiceOutput(
+        launched, controller, () => child === launched && phase === 'starting', () => phase,
+      );
       launched.once('error', (error) => {
         if (child !== launched || phase !== 'starting') return;
         if (launched.pid === undefined) child = null;
@@ -711,7 +314,7 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
       launched.once('exit', (code, signal) => {
         if (child !== launched || phase === 'stopping' || terminating === launched) return;
         if (phase === 'starting') {
-          const stage = listening ? 'readiness' : 'listening';
+          const stage = isListening() ? 'readiness' : 'listening';
           controller.abort(new Error(`Agent service exited before ${stage} (${code ?? signal ?? 'unknown'})`));
         }
         if (restartStabilityTimer) { clearTimeout(restartStabilityTimer); restartStabilityTimer = null; }
@@ -820,197 +423,6 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     return stopPromise;
   };
   const restart = async (): Promise<AgentServiceSupervisorState> => { await stop(); return start(); };
-  const request = async (requestPath: string, init: RequestInit = {}): Promise<Response> => {
-    assertAdmitted();
-    if (!requestPath.startsWith('/')) throw new Error('Agent service request requires an absolute path');
-    const requestedChild = child;
-    const requestedLifecycle = lifecycle;
-    const method = String(init.method ?? 'GET').toUpperCase();
-    let capture: BootstrapScopeCapture | undefined;
-    let workspaceCapture: { scope: WorkspaceScopeCaptureEntry['scope']; prior: WorkspaceScopeCaptureEntry | undefined } | undefined;
-    let forkTicket: ForkTicket | null = null;
-    let relocationAction: 'commit' | 'rollback' | undefined;
-    const workspace = /^\/internal\/workspaces\/([^/]+)$/.exec(requestPath);
-    const restartWorker = /^\/internal\/workers\/([^/]+)\/restart$/.exec(requestPath);
-    const reopenSession = /^\/internal\/sessions\/([^/]+)\/reopen$/.exec(requestPath);
-    const forkSession = method === 'POST' ? /^\/internal\/sessions\/([^/]+)\/fork$/.exec(requestPath) : null;
-    const relocationPrepare = method === 'POST' ? /^\/internal\/sessions\/([^/]+)\/relocation\/prepare$/.exec(requestPath) : null;
-    const relocationFinalize = method === 'POST' ? /^\/internal\/sessions\/([^/]+)\/relocation\/finalize$/.exec(requestPath) : null;
-    const rootBootstrap = method === 'POST' && (requestPath === '/internal/sessions' || requestPath === '/internal/workers' || Boolean(restartWorker) || Boolean(reopenSession));
-    if (rootBootstrap || (workspace && method === 'POST') || relocationPrepare) {
-      if (!isString(init.body)) throw new Error('Invalid Host bootstrap');
-      let parsedJson: JsonValue;
-      try {
-        parsedJson = z.json().parse(JSON.parse(init.body));
-      } catch {
-        throw new Error('Invalid Host bootstrap');
-      }
-      if (relocationPrepare) {
-        const parsed = HostSessionRelocationPrepareSchema.safeParse(parsedJson);
-        if (!parsed.success) throw new Error('Invalid Host bootstrap');
-        const sessionId = decodeURIComponent(relocationPrepare[1] ?? '');
-        if (parsed.data.destination.rootSessionId !== sessionId) throw new Error('Invalid Host relocation scope');
-        const destination = {
-          ...parsed.data.destination,
-          cwd: await fs.realpath(parsed.data.destination.cwd),
-          agentDirectory: await fs.realpath(parsed.data.destination.agentDirectory),
-        };
-        capture = captureScope(destination, true);
-        relocationScopes.set(sessionId, { prior: capture.prior });
-        init = { ...init, body: JSON.stringify({ ...parsed.data, destination }) };
-      } else if (workspace) {
-        const parsed = HostWorkspaceBootstrapSchema.safeParse(parsedJson);
-        if (!parsed.success) throw new Error('Invalid Host bootstrap');
-        const body = {
-          ...parsed.data,
-          cwd: await fs.realpath(parsed.data.cwd),
-          agentDirectory: await fs.realpath(parsed.data.agentDirectory),
-        };
-        const workspaceId = decodeURIComponent(workspace[1] ?? '');
-        const captured = Object.freeze({
-          projectId: body.projectId,
-          workspaceId,
-          cwd: body.cwd,
-          agentDirectory: body.agentDirectory,
-          agentDirectoryId: body.agentDirectoryId,
-        });
-        const prior = workspaceScopes.get(workspaceId);
-        if (prior && !isDeepStrictEqual(prior.scope, captured)) throw new Error('Host workspace scope cannot change');
-        workspaceCapture = { scope: captured, prior };
-        init = { ...init, body: JSON.stringify(body) };
-      } else {
-        const schema = reopenSession
-          ? HostSessionBootstrapSchema.omit({ sessionFile: true })
-          : requestPath === '/internal/sessions'
-            ? HostSessionBootstrapSchema
-            : WorkerBootstrapSchema;
-        const parsed = schema.safeParse(parsedJson);
-        if (!parsed.success) throw new Error('Invalid Host bootstrap');
-        const body = {
-          ...parsed.data,
-          cwd: await fs.realpath(parsed.data.cwd),
-          agentDirectory: await fs.realpath(parsed.data.agentDirectory),
-        };
-        if (restartWorker && decodeURIComponent(restartWorker[1] ?? '') !== body.rootSessionId) throw new Error('Invalid Host restart scope');
-        if (reopenSession && decodeURIComponent(reopenSession[1] ?? '') !== body.rootSessionId) throw new Error('Invalid Host reopen scope');
-        if (body.agentDirectoryId === undefined) {
-          const registered = workspaceScopes.get(body.workspaceId)?.scope;
-          if (registered && registered.projectId === body.projectId && registered.cwd === body.cwd
-            && registered.agentDirectory === body.agentDirectory) {
-            body.agentDirectoryId = registered.agentDirectoryId;
-          }
-        }
-        capture = captureScope(body);
-        init = { ...init, body: JSON.stringify(body) };
-      }
-    } else if (relocationFinalize) {
-      if (!isString(init.body)) throw new Error('Invalid Host relocation finalization');
-      const parsed = HostSessionRelocationFinalizeSchema.safeParse(JSON.parse(init.body));
-      if (!parsed.success) throw new Error('Invalid Host relocation finalization');
-      relocationAction = parsed.data.action;
-      if (relocationAction === 'rollback') {
-        const sessionId = decodeURIComponent(relocationFinalize[1] ?? '');
-        const transition = relocationScopes.get(sessionId);
-        if (transition?.prior) scopes.set(sessionId, transition.prior);
-      }
-    } else if (forkSession) {
-      const sourceSessionId = decodeURIComponent(forkSession[1] ?? '');
-      const sourceScope = scopes.get(sourceSessionId);
-      if (!isString(init.body)) throw new Error('Invalid Host fork request');
-      let parsedFork: z.infer<typeof ForkInputSchema>;
-      try {
-        parsedFork = ForkInputSchema.parse(JSON.parse(init.body));
-      } catch {
-        throw new Error('Invalid Host fork request');
-      }
-      if (!sourceScope || parsedFork.sourceSessionId !== sourceSessionId) throw new Error('Fork requires an authorized source session scope');
-      forkTicket = { id: crypto.randomUUID(), sourceSessionId, captured: sourceScope, childId: null, childScope: null };
-      const tickets = forkTickets.get(sourceSessionId) ?? [];
-      tickets.push(forkTicket);
-      forkTickets.set(sourceSessionId, tickets);
-      init = { ...init, body: JSON.stringify({ ...parsedFork, forkTicketId: forkTicket.id }) };
-    }
-    const removeForkTicket = (ticket: ForkTicket) => {
-      const tickets = forkTickets.get(ticket.sourceSessionId);
-      if (!tickets) return;
-      const index = tickets.indexOf(ticket);
-      if (index >= 0) tickets.splice(index, 1);
-      if (!tickets.length) forkTickets.delete(ticket.sourceSessionId);
-    };
-    const releaseFork = () => {
-      const ticket = forkTicket;
-      if (!ticket) return;
-      removeForkTicket(ticket);
-      forkTicket = null;
-      if (ticket.childId && scopes.get(ticket.childId) === ticket.childScope) scopes.delete(ticket.childId);
-    };
-    const settleFork = async (response: Response) => {
-      const ticket = forkTicket;
-      if (!ticket) return;
-      if (!response.ok) { releaseFork(); return; }
-      let ack: z.infer<typeof HostSessionForkAckSchema>;
-      try {
-        ack = HostSessionForkAckSchema.parse(await response.clone().json());
-      } catch {
-        releaseFork();
-        throw new Error('Invalid Host fork admission');
-      }
-      if (child !== requestedChild || lifecycle !== requestedLifecycle || !accepting
-        || ack.sessionId !== ack.rootSessionId || ack.sourceSessionId !== ticket.sourceSessionId
-        || (ticket.childId !== null && ticket.childId !== ack.sessionId)) {
-        releaseFork();
-        throw new Error('Invalid Host fork admission');
-      }
-      if (!ticket.childId) {
-        if (scopes.has(ack.sessionId) || ack.sessionId === ticket.sourceSessionId) { releaseFork(); throw new Error('Invalid Host fork admission'); }
-        const childScope = Object.freeze({ ...ticket.captured, rootSessionId: ack.sessionId });
-        scopes.set(ack.sessionId, childScope);
-        ticket.childId = ack.sessionId;
-        ticket.childScope = childScope;
-      }
-      removeForkTicket(ticket);
-      forkTicket = null;
-    };
-    const rollback = () => {
-      if (!capture || scopes.get(capture.captured.rootSessionId) !== capture.captured) return;
-      if (capture.prior) scopes.set(capture.captured.rootSessionId, capture.prior);
-      else scopes.delete(capture.captured.rootSessionId);
-    };
-    const headers = new Headers(init.headers ?? {});
-    if (secret) headers.set(SECRET_HEADER, secret);
-    try {
-      assertAdmitted();
-      if (child !== requestedChild || lifecycle !== requestedLifecycle) throw new Error('Agent service request scope expired');
-      const response = await fetchImpl(`http://127.0.0.1:${port}${requestPath}`, { ...init, headers });
-      if (!response.ok) {
-        rollback();
-        if (relocationPrepare) relocationScopes.delete(decodeURIComponent(relocationPrepare[1] ?? ''));
-      }
-      if (forkTicket) await settleFork(response);
-      if (response.ok && workspaceCapture) {
-        const registered = HostWorkspaceRegisteredSchema.safeParse(await response.clone().json());
-        if (!registered.success || registered.data.workspaceId !== workspaceCapture.scope.workspaceId
-          || registered.data.projectId !== workspaceCapture.scope.projectId || registered.data.agentDirectoryId !== workspaceCapture.scope.agentDirectoryId
-          || (workspaceCapture.prior && registered.data.authorizationRootId !== workspaceCapture.prior.rootSessionId)
-          || child !== requestedChild || lifecycle !== requestedLifecycle || !accepting) {
-          throw new Error('Invalid Host workspace admission');
-        }
-        const captured = captureScope({ ...workspaceCapture.scope, rootSessionId: registered.data.authorizationRootId });
-        workspaceScopes.set(workspaceCapture.scope.workspaceId, { scope: workspaceCapture.scope, rootSessionId: captured.captured.rootSessionId });
-      }
-      if (response.ok && relocationFinalize) relocationScopes.delete(decodeURIComponent(relocationFinalize[1] ?? ''));
-      if (response.ok && method === 'DELETE') {
-        const deleted = /^\/(?:api\/agent\/v1\/sessions|internal\/workers)\/([^/]+)$/.exec(requestPath);
-        if (deleted && child === requestedChild && lifecycle === requestedLifecycle) scopes.delete(decodeURIComponent(deleted[1] ?? ''));
-      }
-      return response;
-    } catch (error) {
-      releaseFork();
-      rollback();
-      if (relocationPrepare) relocationScopes.delete(decodeURIComponent(relocationPrepare[1] ?? ''));
-      throw error;
-    }
-  };
   return {
     start,
     stop,
@@ -1019,6 +431,6 @@ export const createAgentServiceSupervisor = (options: AgentServiceSupervisorOpti
     holdRestarts,
     resumeRestarts,
     getState: state,
-    getDiagnostics: () => diagnostics.slice(),
+    getDiagnostics,
   };
 };

@@ -1,62 +1,18 @@
-import { createClientHandshake, type EstablishedChannelCrypto } from './handshake';
-import {
-  RELAY_PROTOCOL_VERSION,
-  RelayCloseCode,
-  parseRelayRetire,
-  TUNNEL_ACCEPT_ENCODING_HEADER,
-  TUNNEL_CONTENT_ENCODING_HEADER,
-  TunnelFrameType,
-  type TunnelHttpRequestPayload,
-  type TunnelWsOpenPayload,
-} from './protocol';
-import {
-  chunkPayload,
-  createFragmentAssembler,
-  createOutboundFrameBatcher,
-  createStreamIdAllocator,
-  DEFAULT_BATCH_WINDOW_MS,
-  decodeFrameBatch,
-  decodeJsonPayload,
-  decodeTunnelFrame,
-  encodeFragmentedMessage,
-  encodeJsonPayload,
-  encodeTunnelFrame,
-  encodeDeliveryAck,
-  type OutboundFrameBatcher,
-  type TunnelFrame,
-} from './tunnel-codec';
-import {
-  isHttpResponsePayload,
-  isStreamAbortPayload,
-  isWsClosePayload,
-  normalizeTunnelRequest,
-} from './tunnel-payloads';
-import { markAmbiguousTransportFailure } from './transport-error';
+import { createClientHandshake } from './handshake';
+import { RELAY_PROTOCOL_VERSION, RelayCloseCode } from './protocol';
+import { DEFAULT_BATCH_WINDOW_MS } from './tunnel-codec';
+import { bindTunnelWire, type TunnelAttemptState } from './tunnel-client-attempt';
+import { abortError, toError, type ActiveChannel } from './tunnel-client-channel';
+import { createTunnelStreams } from './tunnel-client-streams';
 import { getClientPlatform } from '../platform';
 import { version as appVersion } from '../../../package.json';
 
-const EMPTY_PAYLOAD = new Uint8Array(0);
-const canDecompressGzip = typeof DecompressionStream === 'function';
-const gunzipBody = (body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> => body
-  .pipeThrough(new TransformStream<Uint8Array, Uint8Array<ArrayBuffer>>({
-    transform(chunk, controller) {
-      controller.enqueue(chunk.buffer instanceof ArrayBuffer
-        ? new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)
-        : new Uint8Array(chunk));
-    },
-  }))
-  .pipeThrough(new DecompressionStream('gzip'));
 const toSendableFrame = (data: string | ArrayBuffer | ArrayBufferView): string | ArrayBuffer | Uint8Array<ArrayBuffer> => {
   if (!ArrayBuffer.isView(data)) return data;
   return data.buffer instanceof ArrayBuffer
     ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
     : new Uint8Array(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
 };
-const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
-
-const toError = (value: unknown): Error => (value instanceof Error ? value : new Error(String(value)));
-const abortError = (): DOMException => new DOMException('The operation was aborted.', 'AbortError');
 
 export interface TunnelWireSocket {
   readonly readyState: number;
@@ -185,36 +141,6 @@ export interface RelayTunnelClient {
   close(): void;
 }
 
-const WS_CONNECTING = 0;
-const WS_OPEN = 1;
-const WS_CLOSING = 2;
-const WS_CLOSED = 3;
-
-const TERMINAL_RELAY_CLOSE_CODES = new Set<number>([
-  RelayCloseCode.AuthFailed,
-  RelayCloseCode.DuplicateClient,
-  RelayCloseCode.LimitExceeded,
-]);
-
-const RELAY_CLOSE_MESSAGES: Record<number, string> = {
-  [RelayCloseCode.AuthFailed]: 'relay authentication failed',
-  [RelayCloseCode.DuplicateClient]: 'relay connection replaced by another client',
-  [RelayCloseCode.LimitExceeded]: 'relay connection limit reached',
-};
-
-type StreamHandler = {
-  handleFrame(frameType: number, payload: Uint8Array): void;
-  fail(error: Error): void;
-};
-
-type ActiveChannel = {
-  streams: Map<number, StreamHandler>;
-  assembler: ReturnType<typeof createFragmentAssembler>;
-  nextStreamId(): number;
-  send(frame: Uint8Array): void;
-  dead: boolean;
-};
-
 type ChannelWaiter = {
   resolve(channel: ActiveChannel): void;
   reject(error: Error): void;
@@ -239,15 +165,17 @@ export const createRelayTunnelClient = (options: RelayTunnelClientOptions): Rela
 
   const createWire = options.createWireSocket ?? ((url: string) => wrapNativeWebSocket(new WebSocket(url)));
 
-  let closed = false;
-  let terminalError: Error | null = null;
+  const state: TunnelAttemptState = {
+    closed: false,
+    terminalError: null,
+    activeChannel: null,
+    currentWire: null,
+    currentAttemptCleanup: null,
+    attemptGeneration: 0,
+    consecutiveFailures: 0,
+  };
   let status: RelayTunnelStatus = { state: 'idle' };
   const statusListeners = new Set<(next: RelayTunnelStatus) => void>();
-  let activeChannel: ActiveChannel | null = null;
-  let currentWire: TunnelWireSocket | null = null;
-  let currentAttemptCleanup: (() => void) | null = null;
-  let attemptGeneration = 0;
-  let consecutiveFailures = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let channelWaiters: ChannelWaiter[] = [];
   let wakeListenersInstalled = false;
@@ -302,7 +230,7 @@ export const createRelayTunnelClient = (options: RelayTunnelClientOptions): Rela
   };
 
   const onWake = (): void => {
-    if (closed) return;
+    if (state.closed) return;
     if (reconnectTimer !== null) {
       if (isOfflineOrHidden()) return;
       clearReconnectTimer();
@@ -313,14 +241,14 @@ export const createRelayTunnelClient = (options: RelayTunnelClientOptions): Rela
   };
 
   const retryTerminal = (): void => {
-    if (closed || terminalError === null) return;
-    terminalError = null;
+    if (state.closed || state.terminalError === null) return;
+    state.terminalError = null;
     void connect();
   };
 
   const onVisibilityWake = (): void => {
     if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
-    consecutiveFailures = 0;
+    state.consecutiveFailures = 0;
     onWake();
   };
 
@@ -339,8 +267,8 @@ export const createRelayTunnelClient = (options: RelayTunnelClientOptions): Rela
   };
 
   const scheduleReconnect = (): void => {
-    if (closed || reconnectTimer !== null) return;
-    const attemptIndex = Math.max(0, consecutiveFailures - 1);
+    if (state.closed || reconnectTimer !== null) return;
+    const attemptIndex = Math.max(0, state.consecutiveFailures - 1);
     const base = reconnectBaseDelayMs * 2 ** Math.min(attemptIndex, 10);
     const cap = isOfflineOrHidden() ? hiddenOrOfflineMaxDelayMs : reconnectMaxDelayMs;
     const delay = Math.min(cap, base);
@@ -364,21 +292,21 @@ export const createRelayTunnelClient = (options: RelayTunnelClientOptions): Rela
   };
 
   const connect = async (): Promise<void> => {
-    if (closed) return;
+    if (state.closed) return;
     clearReconnectTimer();
-    attemptGeneration += 1;
-    const generation = attemptGeneration;
-    setStatus({ state: consecutiveFailures > 0 ? 'reconnecting' : 'connecting', lastError: status.lastError });
+    state.attemptGeneration += 1;
+    const generation = state.attemptGeneration;
+    setStatus({ state: state.consecutiveFailures > 0 ? 'reconnecting' : 'connecting', lastError: status.lastError });
 
     let handshake;
     try {
       handshake = await createClientHandshake(options.hostEncPubJwk, { batch: advertiseBatch, flowControl: options.flowControl });
     } catch (error) {
-      if (generation !== attemptGeneration || closed) return;
+      if (generation !== state.attemptGeneration || state.closed) return;
       failAttempt(generation, toError(error), true);
       return;
     }
-    if (generation !== attemptGeneration || closed) return;
+    if (generation !== state.attemptGeneration || state.closed) return;
 
     let wire: TunnelWireSocket;
     try {
@@ -387,307 +315,29 @@ export const createRelayTunnelClient = (options: RelayTunnelClientOptions): Rela
       failAttempt(generation, toError(error));
       return;
     }
-    currentWire = wire;
+    state.currentWire = wire;
 
-    let settled = false;
-    let helloInterval: ReturnType<typeof setInterval> | null = null;
-    let helloDeadline: ReturnType<typeof setTimeout> | null = null;
-    let pingTimer: ReturnType<typeof setInterval> | null = null;
-    let pongDeadline: ReturnType<typeof setTimeout> | null = null;
-    let recvChain: Promise<void> = Promise.resolve();
-    let channel: ActiveChannel | null = null;
-    let cryptoChannel: EstablishedChannelCrypto | null = null;
-    let batchNegotiated = false;
-    let flowControlNegotiated = false;
-    let receivedBytes = 0;
-    let acknowledgedBytes = 0;
-    let ackTimer: ReturnType<typeof setTimeout> | null = null;
-    let batcher: OutboundFrameBatcher | null = null;
-    let lastReceivedAt = Date.now();
-
-    const cleanupTimers = (): void => {
-      if (ackTimer !== null) {
-        clearTimeout(ackTimer);
-        ackTimer = null;
-      }
-      if (helloInterval !== null) {
-        clearInterval(helloInterval);
-        helloInterval = null;
-      }
-      if (helloDeadline !== null) {
-        clearTimeout(helloDeadline);
-        helloDeadline = null;
-      }
-      if (pingTimer !== null) {
-        clearInterval(pingTimer);
-        pingTimer = null;
-      }
-      if (pongDeadline !== null) {
-        clearTimeout(pongDeadline);
-        pongDeadline = null;
-      }
-      if (batcher !== null) {
-        batcher.dispose();
-        batcher = null;
-      }
-    };
-    currentAttemptCleanup = cleanupTimers;
-
-    function failAttemptLocal(error: Error, asErrorState = false, terminalCloseCode: number | null = null): void {
-      if (settled || generation !== attemptGeneration) return;
-      settled = true;
-      if (terminalCloseCode !== null) terminalError = error;
-      cleanupTimers();
-      if (channel) {
-        activeChannel = null;
-        failChannelStreams(channel, new Error(`relay tunnel reset: ${error.message}`));
-      }
-      rejectWaiters(error);
-      try {
-        wire.close();
-      } catch {
-        // Wire may already be closed.
-      }
-      if (currentWire === wire) currentWire = null;
-      if (closed) return;
-      consecutiveFailures += 1;
-      if (terminalCloseCode !== null) {
-        addWakeListeners();
-        setStatus({ state: 'error', lastError: error.message, terminal: true, closeCode: terminalCloseCode });
-        return;
-      }
-      setStatus({ state: asErrorState ? 'error' : 'reconnecting', lastError: error.message });
-      scheduleReconnect();
-    }
-
-    const sendHello = (): void => {
-      try {
-        wire.send(handshake.helloText);
-      } catch {
-        // Socket not ready; the retry interval covers it.
-      }
-    };
-
-    const establish = (crypto: EstablishedChannelCrypto, batch: boolean, flowControl: boolean): void => {
-      cryptoChannel = crypto;
-      batchNegotiated = batch;
-      flowControlNegotiated = flowControl;
-      if (helloInterval !== null) {
-        clearInterval(helloInterval);
-        helloInterval = null;
-      }
-      if (helloDeadline !== null) {
-        clearTimeout(helloDeadline);
-        helloDeadline = null;
-      }
-      const streams = new Map<number, StreamHandler>();
-      const allocator = createStreamIdAllocator();
-      const assembler = createFragmentAssembler();
-      let sendChain: Promise<void> = Promise.resolve();
-      const sendEncryptedPlaintext = (plaintext: Uint8Array): void => {
-        sendChain = sendChain
-          .then(async () => {
-            if (channelObj.dead) return;
-            const encrypted = await crypto.encryptor.encrypt(plaintext);
-            if (channelObj.dead) return;
-            wire.send(encrypted);
-          })
-          .catch(() => {
-            failAttemptLocal(new Error('relay encrypt/send failed'));
-          });
-      };
-      const localBatcher = batch
-        ? createOutboundFrameBatcher({ windowMs: batchWindowMs, sendBatch: sendEncryptedPlaintext })
-        : null;
-      batcher = localBatcher;
-      const channelObj: ActiveChannel = {
-        streams,
-        assembler,
-        nextStreamId: () => allocator.next(),
-        dead: false,
-        send(frame: Uint8Array): void {
-          if (channelObj.dead) return;
-          if (localBatcher) localBatcher.enqueue(frame);
-          else sendEncryptedPlaintext(frame);
-        },
-      };
-      channel = channelObj;
-      activeChannel = channelObj;
-      consecutiveFailures = 0;
-      removeWakeListeners();
-      lastReceivedAt = Date.now();
-      setStatus({ state: 'connected' });
-      resolveWaiters(channelObj);
-      pingTimer = setInterval(() => {
-        const now = Date.now();
-        if (now - lastReceivedAt < pingIntervalMs) return;
-        channelObj.send(encodeTunnelFrame(TunnelFrameType.Ping, 0, EMPTY_PAYLOAD));
-        if (pongDeadline === null) {
-          pongDeadline = setTimeout(() => {
-            pongDeadline = null;
-            failAttemptLocal(new Error('relay keepalive timeout'));
-          }, pingTimeoutMs);
-        }
-      }, pingIntervalMs);
-    };
-
-    const acknowledgeDelivery = (): void => {
-      if (ackTimer !== null) clearTimeout(ackTimer);
-      ackTimer = null;
-      if (!channel || channel.dead || receivedBytes === acknowledgedBytes) return;
-      acknowledgedBytes = receivedBytes;
-      channel.send(encodeTunnelFrame(TunnelFrameType.DeliveryAck, 0, encodeDeliveryAck(receivedBytes)));
-    };
-
-    const handleTunnelFrame = (channelObj: ActiveChannel, plaintext: Uint8Array): void => {
-      let frame: TunnelFrame;
-      try {
-        frame = decodeTunnelFrame(plaintext);
-      } catch (error) {
-        failAttemptLocal(toError(error));
-        return;
-      }
-      if (frame.frameType === TunnelFrameType.DeliveryAck) {
-        failAttemptLocal(new Error('unexpected downstream delivery acknowledgement'));
-        return;
-      }
-      if (flowControlNegotiated && frame.streamId !== 0) {
-        receivedBytes += plaintext.length;
-        if (ackTimer === null) ackTimer = setTimeout(acknowledgeDelivery, 10);
-      }
-      lastReceivedAt = Date.now();
-      if (pongDeadline !== null) {
-        clearTimeout(pongDeadline);
-        pongDeadline = null;
-      }
-      if (frame.frameType === TunnelFrameType.Ping) {
-        channelObj.send(encodeTunnelFrame(TunnelFrameType.Pong, frame.streamId, EMPTY_PAYLOAD));
-        return;
-      }
-      if (frame.frameType === TunnelFrameType.Pong) return;
-
-      let payload = frame.payload;
-      if (frame.frameType === TunnelFrameType.WsText || frame.frameType === TunnelFrameType.WsBinary) {
-        let complete: Uint8Array | null;
-        try {
-          complete = channelObj.assembler.push(frame);
-        } catch (error) {
-          failAttemptLocal(toError(error));
-          return;
-        }
-        if (complete === null) return;
-        payload = complete;
-      } else if (frame.hasMoreFragments) {
-        failAttemptLocal(new Error('unexpected fragmented tunnel frame'));
-        return;
-      }
-
-      const handler = channelObj.streams.get(frame.streamId);
-      if (!handler) return;
-      handler.handleFrame(frame.frameType, payload);
-    };
-
-    wire.onopen = () => {
-      if (settled || generation !== attemptGeneration) return;
-      sendHello();
-      helloInterval = setInterval(sendHello, helloRetryMs);
-    };
-
-    const handleRelayClose = (code: number): void => {
-      const terminal = TERMINAL_RELAY_CLOSE_CODES.has(code);
-      failAttemptLocal(
-        new Error(RELAY_CLOSE_MESSAGES[code] ?? `relay socket closed (code ${code})`),
-        terminal,
-        terminal ? code : null,
-      );
-    };
-
-    wire.onmessage = (event) => {
-      if (settled || generation !== attemptGeneration) return;
-      const data = event.data;
-      if (typeof data === 'string') {
-        const retire = parseRelayRetire(data);
-        if (retire) {
-          handleRelayClose(retire.code);
-          return;
-        }
-        recvChain = recvChain
-          .then(async () => {
-            if (settled || generation !== attemptGeneration) return;
-            const action = await handshake.handleText(data);
-            if (action.type === 'established') {
-              if (cryptoChannel || settled || generation !== attemptGeneration) return;
-              establish(action.channel, action.batch, action.flowControl);
-            } else if (action.type === 'fail') {
-              failAttemptLocal(new Error(`relay handshake failed: ${action.reason}`));
-            }
-          })
-          .catch((error: unknown) => {
-            failAttemptLocal(toError(error));
-          });
-        return;
-      }
-      const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data instanceof Uint8Array ? data : null;
-      if (!bytes) return;
-      recvChain = recvChain
-        .then(async () => {
-          if (settled || generation !== attemptGeneration) return;
-          const currentChannel = channel;
-          const currentCrypto = cryptoChannel;
-          if (!currentChannel || !currentCrypto) {
-            failAttemptLocal(new Error('encrypted frame before handshake completed'));
-            return;
-          }
-          let plaintext: Uint8Array;
-          try {
-            plaintext = await currentCrypto.decryptor.decrypt(bytes);
-          } catch (error) {
-            failAttemptLocal(toError(error));
-            return;
-          }
-          let frames: Uint8Array[];
-          try {
-            frames = batchNegotiated ? decodeFrameBatch(plaintext) : [plaintext];
-          } catch (error) {
-            failAttemptLocal(toError(error));
-            return;
-          }
-          for (const frame of frames) {
-            if (settled || generation !== attemptGeneration || currentChannel.dead) return;
-            handleTunnelFrame(currentChannel, frame);
-          }
-          if (flowControlNegotiated && receivedBytes - acknowledgedBytes >= 16 * 1024) acknowledgeDelivery();
-        })
-        .catch((error: unknown) => {
-          failAttemptLocal(toError(error));
-        });
-    };
-
-    wire.onclose = (event) => handleRelayClose(event.code);
-
-    wire.onerror = () => {
-      // onclose follows with the failure path.
-    };
-
-    helloDeadline = setTimeout(() => {
-      helloDeadline = null;
-      failAttemptLocal(new Error('relay handshake timeout'), true);
-    }, helloTimeoutMs);
+    bindTunnelWire({
+      state, generation, wire, handshake,
+      helloRetryMs, helloTimeoutMs, pingIntervalMs, pingTimeoutMs, batchWindowMs,
+      setStatus, rejectWaiters, resolveWaiters, failChannelStreams,
+      addWakeListeners, removeWakeListeners, scheduleReconnect,
+    });
 
     function failAttempt(gen: number, error: Error, asErrorState = false): void {
-      if (gen !== attemptGeneration || closed) return;
+      if (gen !== state.attemptGeneration || state.closed) return;
       rejectWaiters(error);
-      consecutiveFailures += 1;
+      state.consecutiveFailures += 1;
       setStatus({ state: asErrorState ? 'error' : 'reconnecting', lastError: error.message });
       scheduleReconnect();
     }
   };
 
   const waitForChannel = (signal?: AbortSignal): Promise<ActiveChannel> => {
-    if (closed) return Promise.reject(new Error('relay tunnel closed'));
+    if (state.closed) return Promise.reject(new Error('relay tunnel closed'));
     if (signal?.aborted) return Promise.reject(abortError());
-    if (terminalError) return Promise.reject(terminalError);
-    if (activeChannel && !activeChannel.dead) return Promise.resolve(activeChannel);
+    if (state.terminalError) return Promise.reject(state.terminalError);
+    if (state.activeChannel && !state.activeChannel.dead) return Promise.resolve(state.activeChannel);
     return new Promise<ActiveChannel>((resolve, reject) => {
       let onAbort: (() => void) | null = null;
       const waiter: ChannelWaiter = {
@@ -711,336 +361,27 @@ export const createRelayTunnelClient = (options: RelayTunnelClientOptions): Rela
     });
   };
 
-  const tunnelFetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-    const request = await normalizeTunnelRequest(input, init);
-    const signal = request.signal;
-    if (signal?.aborted) throw abortError();
-    const channel = await waitForChannel(signal);
-    const streamId = channel.nextStreamId();
-
-    return await new Promise<Response>((resolve, reject) => {
-      let responseDelivered = false;
-      let finished = false;
-      let bodyController: ReadableStreamDefaultController<Uint8Array> | null = null;
-      let onAbort: (() => void) | null = null;
-
-      const cleanupStream = (): void => {
-        channel.streams.delete(streamId);
-        channel.assembler.dropStream(streamId);
-        if (onAbort && signal) signal.removeEventListener('abort', onAbort);
-      };
-
-      const finishError = (error: Error): void => {
-        if (finished) return;
-        finished = true;
-        cleanupStream();
-        if (!responseDelivered) {
-          reject(error);
-          return;
-        }
-        try {
-          bodyController?.error(error);
-        } catch {
-          // Controller may already be closed.
-        }
-      };
-
-      const sendAbort = (reason: string): void => {
-        if (!channel.dead) {
-          channel.send(encodeTunnelFrame(TunnelFrameType.StreamAbort, streamId, encodeJsonPayload({ reason })));
-        }
-      };
-
-      const dispatchedFailure = (message: string): Error =>
-        markAmbiguousTransportFailure(new Error(message));
-
-      onAbort = () => {
-        sendAbort('aborted');
-        finishError(abortError());
-      };
-
-      channel.streams.set(streamId, {
-        handleFrame(frameType, payload) {
-          if (frameType === TunnelFrameType.HttpResponse) {
-            if (responseDelivered || finished) return;
-            let head;
-            try {
-              head = decodeJsonPayload(payload, isHttpResponsePayload);
-            } catch (error) {
-              sendAbort('malformed response head');
-              finishError(dispatchedFailure(toError(error).message));
-              return;
-            }
-            const nullBody = head.status === 204 || head.status === 205 || head.status === 304;
-            let body: ReadableStream<Uint8Array> | null = null;
-            if (!nullBody) {
-              body = new ReadableStream<Uint8Array>({
-                start(controller) {
-                  bodyController = controller;
-                },
-                cancel() {
-                  if (finished) return;
-                  finished = true;
-                  cleanupStream();
-                  sendAbort('response body cancelled');
-                },
-              });
-            }
-            responseDelivered = true;
-            const { [TUNNEL_CONTENT_ENCODING_HEADER]: contentEncoding, ...headers } = head.headers;
-            if (body && contentEncoding === 'gzip') body = gunzipBody(body);
-            resolve(new Response(body, { status: head.status, headers }));
-            if (nullBody) {
-              finished = true;
-              cleanupStream();
-            }
-            return;
-          }
-          if (frameType === TunnelFrameType.HttpBody) {
-            if (!responseDelivered || finished) return;
-            try {
-              bodyController?.enqueue(payload);
-            } catch {
-              // Consumer already cancelled the stream.
-            }
-            return;
-          }
-          if (frameType === TunnelFrameType.StreamEnd) {
-            if (finished) return;
-            if (!responseDelivered) {
-              finishError(dispatchedFailure('tunnel stream ended before response head'));
-              return;
-            }
-            finished = true;
-            cleanupStream();
-            try {
-              bodyController?.close();
-            } catch {
-              // Consumer already cancelled the stream.
-            }
-            return;
-          }
-          if (frameType === TunnelFrameType.StreamAbort) {
-            let reason = 'stream aborted by host';
-            try {
-              reason = decodeJsonPayload(payload, isStreamAbortPayload).reason;
-            } catch {
-              // Keep the generic reason.
-            }
-            finishError(dispatchedFailure(reason));
-          }
-        },
-        fail(error) {
-          finishError(dispatchedFailure(error.message));
-        },
-      });
-
-      if (signal) signal.addEventListener('abort', onAbort, { once: true });
-
-      const head: TunnelHttpRequestPayload = {
-        method: request.method,
-        path: request.path,
-        query: request.query,
-        headers: canDecompressGzip ? { ...request.headers, [TUNNEL_ACCEPT_ENCODING_HEADER]: 'gzip' } : request.headers,
-        hasBody: request.body !== null,
-      };
-      channel.send(encodeTunnelFrame(TunnelFrameType.HttpRequest, streamId, encodeJsonPayload(head)));
-      void (async () => {
-        try {
-          let sentBodyFrame = false;
-          if (request.body) {
-            for await (const chunk of request.body) {
-              if (finished || channel.dead) return;
-              for (const piece of chunkPayload(chunk)) {
-                channel.send(encodeTunnelFrame(TunnelFrameType.HttpBody, streamId, piece));
-                sentBodyFrame = true;
-              }
-            }
-          }
-          if (!finished && !channel.dead) {
-            if (request.body && !sentBodyFrame) {
-              channel.send(encodeTunnelFrame(TunnelFrameType.HttpBody, streamId, EMPTY_PAYLOAD));
-            }
-            channel.send(encodeTunnelFrame(TunnelFrameType.StreamEnd, streamId, EMPTY_PAYLOAD));
-          }
-        } catch (error) {
-          sendAbort('request body failed');
-          finishError(dispatchedFailure(toError(error).message));
-        }
-      })();
-    });
-  };
-
-  const splitPathQuery = (pathWithQuery: string): { path: string; query: string } => {
-    const index = pathWithQuery.indexOf('?');
-    if (index === -1) return { path: pathWithQuery, query: '' };
-    return { path: pathWithQuery.slice(0, index), query: pathWithQuery.slice(index + 1) };
-  };
-
-  const openTunnelWebSocket = (pathWithQuery: string, protocols?: string[]): RelayTunnelWebSocket => {
-    let readyState = WS_CONNECTING;
-    let channelRef: ActiveChannel | null = null;
-    let streamId = 0;
-    let finished = false;
-
-    const socket: RelayTunnelWebSocket = {
-      get readyState() {
-        return readyState;
-      },
-      onopen: null,
-      onmessage: null,
-      onerror: null,
-      onclose: null,
-      send(data) {
-        if (readyState !== WS_OPEN || !channelRef || channelRef.dead) {
-          throw new Error('relay tunnel socket is not open');
-        }
-        if (typeof data === 'string') {
-          for (const frame of encodeFragmentedMessage(TunnelFrameType.WsText, streamId, textEncoder.encode(data))) {
-            channelRef.send(frame);
-          }
-          return;
-        }
-        const bytes =
-          data instanceof ArrayBuffer
-            ? new Uint8Array(data.slice(0))
-            : (() => {
-                const copy = new Uint8Array(data.byteLength);
-                copy.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
-                return copy;
-              })();
-        for (const frame of encodeFragmentedMessage(TunnelFrameType.WsBinary, streamId, bytes)) {
-          channelRef.send(frame);
-        }
-      },
-      close(code = 1000, reason = '') {
-        if (readyState === WS_CLOSED || readyState === WS_CLOSING) return;
-        if (readyState === WS_OPEN && channelRef && !channelRef.dead) {
-          readyState = WS_CLOSING;
-          channelRef.send(encodeTunnelFrame(TunnelFrameType.WsClose, streamId, encodeJsonPayload({ code, reason })));
-        }
-        settleClose(code, reason);
-      },
-    };
-
-    const settleClose = (code: number, reason: string, errored = false): void => {
-      if (finished) return;
-      finished = true;
-      if (channelRef) {
-        channelRef.streams.delete(streamId);
-        channelRef.assembler.dropStream(streamId);
-      }
-      readyState = WS_CLOSED;
-      if (errored) {
-        try {
-          socket.onerror?.();
-        } catch {
-          // Handler failures must not break teardown.
-        }
-      }
-      try {
-        socket.onclose?.({ code, reason });
-      } catch {
-        // Handler failures must not break teardown.
-      }
-    };
-
-    void (async () => {
-      let channel: ActiveChannel;
-      try {
-        channel = await waitForChannel();
-      } catch (error) {
-        settleClose(1006, toError(error).message, true);
-        return;
-      }
-      if (finished) return;
-      channelRef = channel;
-      streamId = channel.nextStreamId();
-      channel.streams.set(streamId, {
-        handleFrame(frameType, payload) {
-          if (frameType === TunnelFrameType.WsOpened) {
-            if (readyState === WS_CONNECTING) {
-              readyState = WS_OPEN;
-              try {
-                socket.onopen?.();
-              } catch {
-                // Handler failures must not break the stream.
-              }
-            }
-            return;
-          }
-          if (frameType === TunnelFrameType.WsText) {
-            try {
-              socket.onmessage?.({ data: textDecoder.decode(payload) });
-            } catch {
-              // Handler failures must not break the stream.
-            }
-            return;
-          }
-          if (frameType === TunnelFrameType.WsBinary) {
-            const buffer = new ArrayBuffer(payload.byteLength);
-            new Uint8Array(buffer).set(payload);
-            try {
-              socket.onmessage?.({ data: buffer });
-            } catch {
-              // Handler failures must not break the stream.
-            }
-            return;
-          }
-          if (frameType === TunnelFrameType.WsClose) {
-            let code = 1000;
-            let reason = '';
-            try {
-              const parsed = decodeJsonPayload(payload, isWsClosePayload);
-              code = parsed.code;
-              reason = parsed.reason;
-            } catch {
-              // Keep defaults.
-            }
-            settleClose(code, reason);
-            return;
-          }
-          if (frameType === TunnelFrameType.StreamAbort) {
-            let reason = 'stream aborted';
-            try {
-              reason = decodeJsonPayload(payload, isStreamAbortPayload).reason;
-            } catch {
-              // Keep the generic reason.
-            }
-            settleClose(1006, reason, true);
-          }
-        },
-        fail(error) {
-          settleClose(1012, error.message, true);
-        },
-      });
-      const { path, query } = splitPathQuery(pathWithQuery);
-      const openPayload: TunnelWsOpenPayload = protocols && protocols.length > 0 ? { path, query, protocols } : { path, query };
-      channel.send(encodeTunnelFrame(TunnelFrameType.WsOpen, streamId, encodeJsonPayload(openPayload)));
-    })();
-
-    return socket;
-  };
+  const { tunnelFetch, openTunnelWebSocket } = createTunnelStreams(waitForChannel);
 
   const close = (): void => {
-    if (closed) return;
-    closed = true;
-    attemptGeneration += 1;
+    if (state.closed) return;
+    state.closed = true;
+    state.attemptGeneration += 1;
     clearReconnectTimer();
     removeWakeListeners();
-    currentAttemptCleanup?.();
-    currentAttemptCleanup = null;
-    const channel = activeChannel;
-    activeChannel = null;
+    state.currentAttemptCleanup?.();
+    state.currentAttemptCleanup = null;
+    const channel = state.activeChannel;
+    state.activeChannel = null;
     const error = new Error('relay tunnel closed');
     if (channel) failChannelStreams(channel, error);
     rejectWaiters(error);
     try {
-      currentWire?.close();
+      state.currentWire?.close();
     } catch {
       // Wire may already be closed.
     }
-    currentWire = null;
+    state.currentWire = null;
     setStatus({ state: 'idle' });
   };
 

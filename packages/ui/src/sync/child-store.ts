@@ -1,230 +1,23 @@
-import { create, type StoreApi } from "zustand"
+import type { StoreApi } from "zustand"
 import type { DirState, State } from "./types"
-import { INITIAL_STATE, MAX_DIR_STORES, DIR_IDLE_TTL_MS, EVICTION_GRACE_MS } from "./types"
+import { MAX_DIR_STORES, DIR_IDLE_TTL_MS, EVICTION_GRACE_MS } from "./types"
 import { pickDirectoriesToEvict, canDisposeDirectory, hasPendingBlockingRequests } from "./eviction"
-import { readDirCache, persistVcs, persistProjectMeta, persistIcon, persistSessions } from "./persist-cache"
 import { normalizePath } from "@/lib/pathNormalization"
-import { startSessionLoadPerformanceEvent } from "./session-load-performance"
-import { countSyncPerformance } from "./performance-diagnostics"
-import { isFilesystemError } from "@/lib/api/files-errors"
-import { updateChangedStreamingSessions } from "./streaming"
-import { isRetryableBootstrapError } from "./retry"
+import { DirectoryBootstrapQueue } from "./child-store-bootstrap"
+import { createDirectoryStore } from "./child-store-directory"
+
+export {
+  markDirectorySessionPartChanged,
+  subscribeDirectoryForm,
+  subscribeDirectoryForms,
+  subscribeDirectoryPermission,
+  subscribeDirectoryPermissions,
+  subscribeDirectorySessionMessages,
+} from "./child-store-directory"
 
 export type DirectoryStore = State & {
   patch: (partial: Partial<State>) => void
   replace: (next: State) => void
-}
-
-type BlockingRequestSubscriber = () => void
-type BlockingRequestSubscribers = WeakMap<StoreApi<DirectoryStore>, Map<string, Set<BlockingRequestSubscriber>>>
-const permissionSubscribersByStore: BlockingRequestSubscribers = new WeakMap()
-const formSubscribersByStore: BlockingRequestSubscribers = new WeakMap()
-
-type SessionMessageChange = {
-  messagesChanged: boolean
-  reset: boolean
-  partMessageIds: readonly string[]
-}
-
-type SessionMessageSubscriber = (change: SessionMessageChange) => void
-const messageSubscribersByStore = new WeakMap<StoreApi<DirectoryStore>, Map<string, Set<SessionMessageSubscriber>>>()
-const pendingPartChangesByStore = new WeakMap<StoreApi<DirectoryStore>, Map<string, Set<string>>>()
-
-export function subscribeDirectorySessionMessages(
-  store: StoreApi<DirectoryStore>,
-  sessionID: string,
-  listener: SessionMessageSubscriber,
-): () => void {
-  let bySession = messageSubscribersByStore.get(store)
-  if (!bySession) {
-    bySession = new Map()
-    messageSubscribersByStore.set(store, bySession)
-  }
-  let listeners = bySession.get(sessionID)
-  if (!listeners) {
-    listeners = new Set()
-    bySession.set(sessionID, listeners)
-  }
-  listeners.add(listener)
-  return () => {
-    listeners?.delete(listener)
-    if (listeners?.size === 0) bySession?.delete(sessionID)
-    if (bySession?.size === 0) messageSubscribersByStore.delete(store)
-  }
-}
-
-export function markDirectorySessionPartChanged(
-  store: StoreApi<DirectoryStore>,
-  sessionID: string,
-  messageID: string,
-): void {
-  if (!sessionID || !messageID) return
-  let bySession = pendingPartChangesByStore.get(store)
-  if (!bySession) {
-    bySession = new Map()
-    pendingPartChangesByStore.set(store, bySession)
-  }
-  let messageIDs = bySession.get(sessionID)
-  if (!messageIDs) {
-    messageIDs = new Set()
-    bySession.set(sessionID, messageIDs)
-  }
-  messageIDs.add(messageID)
-}
-
-export function subscribeDirectoryPermission(
-  store: StoreApi<DirectoryStore>,
-  sessionID: string,
-  listener: BlockingRequestSubscriber,
-): () => void {
-  return subscribeBlockingRequest(permissionSubscribersByStore, store, sessionID, listener)
-}
-
-export function subscribeDirectoryPermissions(
-  store: StoreApi<DirectoryStore>,
-  sessionIDs: readonly string[],
-  listener: BlockingRequestSubscriber,
-): () => void {
-  return subscribeBlockingRequests(permissionSubscribersByStore, store, sessionIDs, listener)
-}
-
-export function subscribeDirectoryForm(
-  store: StoreApi<DirectoryStore>,
-  sessionID: string,
-  listener: BlockingRequestSubscriber,
-): () => void {
-  return subscribeBlockingRequest(formSubscribersByStore, store, sessionID, listener)
-}
-
-export function subscribeDirectoryForms(
-  store: StoreApi<DirectoryStore>,
-  sessionIDs: readonly string[],
-  listener: BlockingRequestSubscriber,
-): () => void {
-  return subscribeBlockingRequests(formSubscribersByStore, store, sessionIDs, listener)
-}
-
-function subscribeBlockingRequests(
-  subscribersByStore: BlockingRequestSubscribers,
-  store: StoreApi<DirectoryStore>,
-  sessionIDs: readonly string[],
-  listener: BlockingRequestSubscriber,
-): () => void {
-  const unsubscribers = [...new Set(sessionIDs.filter(Boolean))].map((sessionID) => (
-    subscribeBlockingRequest(subscribersByStore, store, sessionID, listener)
-  ))
-  return () => {
-    for (const unsubscribe of unsubscribers) unsubscribe()
-  }
-}
-
-function subscribeBlockingRequest(
-  subscribersByStore: BlockingRequestSubscribers,
-  store: StoreApi<DirectoryStore>,
-  sessionID: string,
-  listener: BlockingRequestSubscriber,
-): () => void {
-  let bySession = subscribersByStore.get(store)
-  if (!bySession) {
-    bySession = new Map()
-    subscribersByStore.set(store, bySession)
-  }
-  let listeners = bySession.get(sessionID)
-  if (!listeners) {
-    listeners = new Set()
-    bySession.set(sessionID, listeners)
-  }
-  listeners.add(listener)
-  return () => {
-    listeners?.delete(listener)
-    if (listeners?.size === 0) bySession?.delete(sessionID)
-    if (bySession?.size === 0) subscribersByStore.delete(store)
-  }
-}
-
-const notifyChangedBlockingRequests = <T,>(
-  subscribersByStore: BlockingRequestSubscribers,
-  counter: "permissionChangeCallbacks" | "formChangeCallbacks",
-  store: StoreApi<DirectoryStore>,
-  current: Record<string, T>,
-  previous: Record<string, T>,
-): void => {
-  if (current === previous) return
-  const subscribers = subscribersByStore.get(store)
-  if (!subscribers || subscribers.size === 0) return
-  const changedListeners = new Set<BlockingRequestSubscriber>()
-  for (const [sessionId, listeners] of subscribers) {
-    if (current[sessionId] === previous[sessionId]) continue
-    for (const listener of listeners) changedListeners.add(listener)
-  }
-  for (const listener of changedListeners) {
-    countSyncPerformance(counter)
-    listener()
-  }
-}
-
-const notifyChangedSessionMessages = (
-  store: StoreApi<DirectoryStore>,
-  current: State,
-  previous: State,
-): void => {
-  const subscribers = messageSubscribersByStore.get(store)
-  const pendingParts = pendingPartChangesByStore.get(store)
-  pendingPartChangesByStore.delete(store)
-  if (!subscribers || subscribers.size === 0) return
-
-  const notifications = new Map<string, SessionMessageChange>()
-  if (current.message !== previous.message) {
-    for (const [sessionId, listeners] of subscribers) {
-      const messages = current.message[sessionId]
-      const previousMessages = previous.message[sessionId]
-      if (messages === previousMessages) continue
-      const pendingMessageIds = pendingParts?.get(sessionId)
-      const isPartOnlyChange = Boolean(
-        pendingMessageIds
-        && messages
-        && previousMessages
-        && messages.length === previousMessages.length
-        && messages.every((message, index) => (
-          message.messageId === previousMessages[index]?.messageId
-          && (pendingMessageIds.has(message.messageId) || message === previousMessages[index])
-        )),
-      )
-      notifications.set(sessionId, {
-        messagesChanged: !isPartOnlyChange,
-        reset: false,
-        partMessageIds: isPartOnlyChange ? [...pendingMessageIds!] : [],
-      })
-      if (listeners.size === 0) notifications.delete(sessionId)
-    }
-  }
-
-  if (pendingParts && pendingParts.size > 0) {
-    for (const [sessionId, messageIds] of pendingParts) {
-      if (!subscribers.has(sessionId)) continue
-      const existing = notifications.get(sessionId)
-      if (existing?.partMessageIds.length) continue
-      notifications.set(sessionId, {
-        messagesChanged: existing?.messagesChanged ?? false,
-        reset: existing?.reset ?? false,
-        partMessageIds: [...messageIds],
-      })
-    }
-  } else if (current.message !== previous.message && notifications.size === 0) {
-    for (const sessionId of subscribers.keys()) {
-      if (current.message[sessionId] === previous.message[sessionId]) continue
-      notifications.set(sessionId, { messagesChanged: true, reset: false, partMessageIds: [] })
-    }
-  }
-
-  for (const [sessionId, change] of notifications) {
-    const listeners = subscribers.get(sessionId)
-    if (!listeners) continue
-    for (const listener of listeners) {
-      countSyncPerformance("sessionMessageChangeCallbacks")
-      listener(change)
-    }
-  }
 }
 
 export type DirectoryBootstrapPriority = "selected" | "active-project" | "expanded" | "visible" | "background"
@@ -256,35 +49,6 @@ export type DirectoryBootstrapContext = DirectoryBootstrapDemand & {
   trackInitialization: (initialization: Promise<void>) => void
 }
 
-type DirectoryInitialization =
-  | { state: "running" | "complete"; token: symbol }
-  | { state: "failed"; token: symbol; reason: DirectoryBootstrapFailureReason; retryable: boolean }
-
-const BOOTSTRAP_PRIORITY: Record<DirectoryBootstrapPriority, number> = {
-  selected: 0,
-  "active-project": 1,
-  expanded: 2,
-  visible: 3,
-  background: 4,
-}
-
-type QueuedBootstrap = DirectoryBootstrapDemand & {
-  sequence: number
-  enqueuedAt: number
-}
-
-type RunningBootstrap = QueuedBootstrap & {
-  generation: number
-  token: object
-  manualDemandRevision?: number
-  rerunRequested?: boolean
-}
-
-type ManualBootstrapDemand = {
-  demand: DirectoryBootstrapDemand
-  revision: number
-}
-
 function holdsLiveState(state: State | undefined): boolean {
   if (!state) return false
   if (hasPendingBlockingRequests(state)) return true
@@ -300,90 +64,21 @@ function ownsAnySession(state: State, sessionIds: ReadonlySet<string>): boolean 
   return Object.keys(state.session_status ?? {}).some((sessionId) => sessionIds.has(sessionId))
 }
 
-function createDirectoryStore(directory: string): StoreApi<DirectoryStore> {
-  // Restore cached metadata from localStorage
-  const cached = readDirCache(directory)
-
-  // Stale-while-revalidate: seed the session list from cache so the sidebar
-  // paints chats instantly. Bootstrap replaces it with the authoritative list
-  // while preserving session mutations that happened after the request began.
-  const cachedSessions = cached.sessions ?? INITIAL_STATE.session
-
-  const store = create<DirectoryStore>()((set) => ({
-    ...INITIAL_STATE,
-    path: { ...INITIAL_STATE.path, directory },
-    vcs: cached.vcs ?? INITIAL_STATE.vcs,
-    projectMeta: cached.projectMeta ?? INITIAL_STATE.projectMeta,
-    icon: cached.icon ?? INITIAL_STATE.icon,
-    session: cachedSessions,
-    sessionTotal: cachedSessions.length,
-    sessionListSource: cachedSessions.length > 0 ? "persisted" : "empty",
-    limit: Math.max(cachedSessions.length, INITIAL_STATE.limit),
-    patch: (partial) => set(partial),
-    replace: (next) => set(next),
-  }))
-
-  store.subscribe((state, prev) => {
-    if (state.vcs !== prev.vcs) persistVcs(directory, state.vcs)
-    if (state.projectMeta !== prev.projectMeta) persistProjectMeta(directory, state.projectMeta)
-    if (state.icon !== prev.icon) persistIcon(directory, state.icon)
-    if (state.session !== prev.session) persistSessions(directory, state.session)
-    notifyChangedBlockingRequests(permissionSubscribersByStore, "permissionChangeCallbacks", store, state.permission, prev.permission)
-    notifyChangedBlockingRequests(formSubscribersByStore, "formChangeCallbacks", store, state.form, prev.form)
-    notifyChangedSessionMessages(store, state, prev)
-    updateChangedStreamingSessions(state, prev)
-  })
-
-  return store
-}
-
-export class ChildStoreManager {
-  readonly children = new Map<string, StoreApi<DirectoryStore>>()
+export class ChildStoreManager extends DirectoryBootstrapQueue {
   private readonly lifecycle = new Map<string, DirState>()
   private readonly pins = new Map<string, number>()
   private evictionScheduled = false
-  private bootstrapNotificationScheduled = false
   private readonly disposers = new Map<string, () => void>()
   private readonly registrySubscribers = new Set<() => void>()
-  private readonly bootstrapSubscribers = new Set<() => void>()
-  private readonly bootstrapDemandsByOwner = new Map<string, Map<string, DirectoryBootstrapDemand>>()
-  private readonly manualBootstrapDemands = new Map<string, ManualBootstrapDemand>()
-  private readonly bootstrapQueue = new Map<string, QueuedBootstrap>()
-  private readonly runningBootstraps = new Map<string, RunningBootstrap>()
-  private readonly bootstrapStates = new Map<string, DirectoryBootstrapState>()
-  private readonly bootstrapFailures = new Map<string, DirectoryBootstrapFailureReason>()
-  private readonly initializations = new Map<string, DirectoryInitialization>()
-  /** Recovery signals received while an environment initialization is in flight. */
-  private readonly initializationRetryRequested = new Set<string>()
-  /** Stores that may have missed events and re-read on their next demand. */
-  private readonly staleDirectories = new Set<string>()
 
-  private onBootstrap?: (context: DirectoryBootstrapContext) => Promise<void> | void
   private onDispose?: (directory: string) => void
   private isBooting?: (directory: string) => boolean
   private isLoadingSessions?: (directory: string) => boolean
-  private isCurrentScope?: () => boolean
-  private bootstrapConcurrency = 2
-  private bootstrapGeneration = 0
-  private bootstrapSequence = 0
-  private bootstrapRunSequence = 0
-  private readonly directoryBootstrapRuns = new Map<string, number>()
-  private manualBootstrapDemandRevision = 0
-  private disposed = false
 
   private notifyRegistrySubscribers() {
     for (const subscriber of this.registrySubscribers) {
       subscriber()
     }
-  }
-
-  private notifyBootstrapSubscribers() {
-    if (this.bootstrapNotificationScheduled) return
-    this.bootstrapNotificationScheduled = true
-    queueMicrotask(() => {
-      this.bootstrapNotificationScheduled = false
-      for (const subscriber of this.bootstrapSubscribers) subscriber()
-    })
   }
 
   configure(callbacks: {
@@ -500,29 +195,6 @@ export class ChildStoreManager {
     return normalizedDirectory ? this.children.get(normalizedDirectory) : undefined
   }
 
-  requestBootstrap(demand: DirectoryBootstrapDemand): void {
-    const normalizedDirectory = normalizePath(demand.directory)
-    if (!normalizedDirectory || this.disposed) return
-    const normalizedDemand = { ...demand, directory: normalizedDirectory }
-    const existingDemand = this.manualBootstrapDemands.get(normalizedDirectory)?.demand
-    const nextDemand = existingDemand
-      ? {
-          ...existingDemand,
-          ...normalizedDemand,
-          priority: BOOTSTRAP_PRIORITY[normalizedDemand.priority] < BOOTSTRAP_PRIORITY[existingDemand.priority]
-            ? normalizedDemand.priority
-            : existingDemand.priority,
-          force: Boolean(existingDemand.force || normalizedDemand.force),
-        }
-      : normalizedDemand
-    this.manualBootstrapDemands.set(normalizedDirectory, {
-      demand: nextDemand,
-      revision: ++this.manualBootstrapDemandRevision,
-    })
-    this.ensureChild(normalizedDirectory, { bootstrap: false })
-    this.queueBootstrap(nextDemand)
-  }
-
   refreshAfterStreamRestart(currentDirectory?: string | null): ReadonlySet<string> {
     const queued = new Set<string>()
     if (this.disposed) return queued
@@ -563,309 +235,6 @@ export class ChildStoreManager {
     return queued
   }
 
-  retryFailedBootstraps(): ReadonlySet<string> {
-    const queued = new Set<string>()
-    if (this.disposed) return queued
-    for (const [directory, state] of [...this.bootstrapStates]) {
-      if (state === "running") {
-        const running = this.runningBootstraps.get(directory)
-        const store = this.children.get(directory)
-        if (running && !store?.getState().workspace) running.rerunRequested = true
-        continue
-      }
-      if (state !== "failed") continue
-      const demand = this.aggregateBootstrapDemand(directory)
-      const store = this.children.get(directory)
-      if (demand && demand.priority !== "background") {
-        this.queueBootstrap({ ...demand, force: true })
-        queued.add(directory)
-        continue
-      }
-      if (!demand && !store?.getState().workspace) {
-        this.queueBootstrap({ directory, priority: "selected", reason: "server-connected", force: true })
-        queued.add(directory)
-        continue
-      }
-      this.staleDirectories.add(directory)
-    }
-    for (const [directory, initialization] of [...this.initializations]) {
-      if (initialization.state === "running") {
-        this.initializationRetryRequested.add(directory)
-        continue
-      }
-      if (initialization.state !== "failed" || !initialization.retryable || queued.has(directory)) continue
-      if (this.bootstrapStates.get(directory) === "failed") continue
-      if (this.bootstrapStates.get(directory) === "queued" || this.bootstrapStates.get(directory) === "running") continue
-      if (this.bootstrapQueue.has(directory) || this.runningBootstraps.has(directory)) continue
-      const demand = this.aggregateBootstrapDemand(directory)
-        ?? { directory, priority: "selected" as const, reason: "server-connected" as const }
-      this.queueBootstrap({ ...demand, force: true })
-      queued.add(directory)
-    }
-    return queued
-  }
-
-  setBootstrapDemand(owner: string, demands: DirectoryBootstrapDemand[]): void {
-    if (!owner || this.disposed) return
-    const next = new Map<string, DirectoryBootstrapDemand>()
-    for (const demand of demands) {
-      const directory = normalizePath(demand.directory)
-      if (!directory) continue
-      const normalized = { ...demand, directory }
-      const existing = next.get(directory)
-      if (!existing || BOOTSTRAP_PRIORITY[normalized.priority] < BOOTSTRAP_PRIORITY[existing.priority]) {
-        next.set(directory, normalized)
-      }
-    }
-    this.bootstrapDemandsByOwner.set(owner, next)
-    this.reconcileBootstrapQueue()
-  }
-
-  clearBootstrapDemand(owner: string): void {
-    if (!this.bootstrapDemandsByOwner.delete(owner)) return
-    this.reconcileBootstrapQueue()
-  }
-
-  getBootstrapState(directory: string): DirectoryBootstrapState | undefined {
-    const normalizedDirectory = normalizePath(directory)
-    return normalizedDirectory ? this.bootstrapStates.get(normalizedDirectory) : undefined
-  }
-
-  getBootstrapFailure(directory: string): DirectoryBootstrapFailureReason | undefined {
-    const normalizedDirectory = normalizePath(directory)
-    return normalizedDirectory ? this.bootstrapFailures.get(normalizedDirectory) : undefined
-  }
-
-  getInitializationState(directory: string): DirectoryInitialization["state"] | undefined {
-    const normalizedDirectory = normalizePath(directory)
-    return normalizedDirectory ? this.initializations.get(normalizedDirectory)?.state : undefined
-  }
-
-  getInitializationFailure(directory: string): DirectoryBootstrapFailureReason | undefined {
-    const normalizedDirectory = normalizePath(directory)
-    const initialization = normalizedDirectory ? this.initializations.get(normalizedDirectory) : undefined
-    return initialization?.state === "failed" ? initialization.reason : undefined
-  }
-
-  subscribeBootstrap(listener: () => void): () => void {
-    this.bootstrapSubscribers.add(listener)
-    return () => this.bootstrapSubscribers.delete(listener)
-  }
-
-  private aggregateBootstrapDemand(directory: string): DirectoryBootstrapDemand | undefined {
-    let result = this.manualBootstrapDemands.get(directory)?.demand
-    for (const demands of this.bootstrapDemandsByOwner.values()) {
-      const demand = demands.get(directory)
-      if (!demand) continue
-      if (!result || BOOTSTRAP_PRIORITY[demand.priority] < BOOTSTRAP_PRIORITY[result.priority]) result = demand
-    }
-    return result
-  }
-
-  private hasForegroundBootstrapDemand(directory: string): boolean {
-    const demand = this.aggregateBootstrapDemand(directory)
-    return Boolean(demand && demand.priority !== "background")
-  }
-
-  private reconcileBootstrapQueue(): void {
-    const directories = new Set<string>()
-    for (const demands of this.bootstrapDemandsByOwner.values()) {
-      for (const directory of demands.keys()) directories.add(directory)
-    }
-    for (const directory of this.manualBootstrapDemands.keys()) directories.add(directory)
-
-    let changed = false
-    for (const [directory] of this.bootstrapQueue) {
-      if (directories.has(directory)) continue
-      this.bootstrapQueue.delete(directory)
-      if (this.bootstrapStates.get(directory) === "queued") this.bootstrapStates.delete(directory)
-      changed = true
-    }
-    for (const directory of directories) {
-      const demand = this.aggregateBootstrapDemand(directory)
-      if (!demand) continue
-      this.ensureChild(directory, { bootstrap: false })
-      changed = this.queueBootstrap(demand, false) || changed
-    }
-    if (changed) this.notifyBootstrapSubscribers()
-    this.pumpBootstrapQueue()
-  }
-
-  private queueBootstrap(input: DirectoryBootstrapDemand, notify = true): boolean {
-    const directory = input.directory
-    const reuse = !input.force && input.priority !== "background" && this.staleDirectories.has(directory)
-    const demand = reuse ? { ...input, force: true } : input
-    const store = this.children.get(directory)
-    const state = this.bootstrapStates.get(directory)
-    if (!demand.force && (state === "complete" || state === "failed" || store?.getState().status === "complete")) {
-      return false
-    }
-    const running = this.runningBootstraps.get(directory)
-    if (running) {
-      if (demand.force) running.rerunRequested = true
-      return false
-    }
-    this.bootstrapFailures.delete(directory)
-    const existing = this.bootstrapQueue.get(directory)
-    const next: QueuedBootstrap = existing
-      ? {
-          ...existing,
-          ...demand,
-          priority: BOOTSTRAP_PRIORITY[demand.priority] < BOOTSTRAP_PRIORITY[existing.priority]
-            ? demand.priority
-            : existing.priority,
-          force: Boolean(existing.force || demand.force),
-        }
-      : { ...demand, sequence: ++this.bootstrapSequence, enqueuedAt: Date.now() }
-    const changed = !existing
-      || next.priority !== existing.priority
-      || next.reason !== existing.reason
-      || next.force !== existing.force
-    this.bootstrapQueue.set(directory, next)
-    this.bootstrapStates.set(directory, "queued")
-    if (changed && notify) this.notifyBootstrapSubscribers()
-    this.pumpBootstrapQueue()
-    return changed
-  }
-
-  private nextBootstrap(): QueuedBootstrap | undefined {
-    const candidates = [...this.bootstrapQueue.values()].sort((left, right) => {
-      const priority = BOOTSTRAP_PRIORITY[left.priority] - BOOTSTRAP_PRIORITY[right.priority]
-      return priority !== 0 ? priority : left.sequence - right.sequence
-    })
-    const lowPriorityRunning = [...this.runningBootstraps.values()].filter(
-      (entry) => BOOTSTRAP_PRIORITY[entry.priority] >= BOOTSTRAP_PRIORITY.visible,
-    ).length
-    return candidates.find((entry) => (
-      BOOTSTRAP_PRIORITY[entry.priority] < BOOTSTRAP_PRIORITY.visible || lowPriorityRunning === 0
-    ))
-  }
-
-  private pumpBootstrapQueue(): void {
-    if (!this.onBootstrap || this.disposed || this.isCurrentScope?.() === false) return
-    while (this.runningBootstraps.size < this.bootstrapConcurrency) {
-      const next = this.nextBootstrap()
-      if (!next) return
-      this.bootstrapQueue.delete(next.directory)
-      this.staleDirectories.delete(next.directory)
-      const token = {}
-      const running: RunningBootstrap = {
-        ...next,
-        generation: this.bootstrapGeneration,
-        token,
-        manualDemandRevision: this.manualBootstrapDemands.get(next.directory)?.revision,
-      }
-      this.runningBootstraps.set(next.directory, running)
-      this.bootstrapStates.set(next.directory, "running")
-      this.notifyBootstrapSubscribers()
-      const finishPerformanceEvent = startSessionLoadPerformanceEvent({
-        operation: "bootstrap.directory",
-        caller: next.reason,
-        queuedMs: Math.max(0, Date.now() - next.enqueuedAt),
-      })
-
-      const runSequence = ++this.bootstrapRunSequence
-      this.directoryBootstrapRuns.set(next.directory, runSequence)
-      const store = this.children.get(next.directory)
-      const isCurrentScope = this.isCurrentScope
-      const isCurrent = () => (
-        !this.disposed
-        && isCurrentScope?.() !== false
-        && this.bootstrapGeneration === running.generation
-        && this.directoryBootstrapRuns.get(next.directory) === runSequence
-        && this.children.get(next.directory) === store
-      )
-      let bootstrapPromise: Promise<void>
-      try {
-        bootstrapPromise = Promise.resolve(this.onBootstrap({
-          ...next,
-          generation: running.generation,
-          isCurrent,
-          trackInitialization: (initialization) => this.trackInitialization(next, initialization, isCurrent),
-        }))
-      } catch (error) {
-        bootstrapPromise = Promise.reject(error)
-      }
-      void bootstrapPromise
-        .then(() => {
-          if (isCurrent()) {
-            this.bootstrapStates.set(next.directory, "complete")
-            this.bootstrapFailures.delete(next.directory)
-            finishPerformanceEvent("complete")
-          } else {
-            finishPerformanceEvent("stale")
-          }
-        })
-        .catch((error) => {
-          if (isCurrent()) {
-            this.bootstrapStates.set(next.directory, "failed")
-            this.bootstrapFailures.set(
-              next.directory,
-              isFilesystemError(error) && error.reason === "os-permission" ? "os-permission" : "generic",
-            )
-            finishPerformanceEvent("error")
-          } else {
-            finishPerformanceEvent("stale")
-          }
-        })
-        .finally(() => {
-          const executionBecameStale = this.bootstrapGeneration !== running.generation || this.disposed || isCurrentScope?.() === false
-          if (this.runningBootstraps.get(next.directory)?.token === token) {
-            this.runningBootstraps.delete(next.directory)
-          }
-          const currentManualDemand = this.manualBootstrapDemands.get(next.directory)
-          const hasNewForcedManualDemand = currentManualDemand !== undefined
-            && currentManualDemand.revision !== running.manualDemandRevision
-            && currentManualDemand.demand.force === true
-          if (!executionBecameStale && !hasNewForcedManualDemand) {
-            this.manualBootstrapDemands.delete(next.directory)
-          }
-          if ((executionBecameStale || hasNewForcedManualDemand || running.rerunRequested) && !this.disposed) {
-            const demand = this.aggregateBootstrapDemand(next.directory)
-            if (demand) this.queueBootstrap({ ...demand, force: true }, false)
-          }
-          this.notifyBootstrapSubscribers()
-          this.pumpBootstrapQueue()
-        })
-    }
-  }
-
-  private trackInitialization(
-    demand: DirectoryBootstrapDemand,
-    initialization: Promise<void>,
-    isCurrent: () => boolean,
-  ): void {
-    const token = Symbol()
-    const { directory } = demand
-    const canCommit = () => isCurrent() && this.initializations.get(directory)?.token === token
-    const finish = startSessionLoadPerformanceEvent({ operation: "bootstrap.environment", caller: demand.reason })
-    this.initializations.set(directory, { state: "running", token })
-    this.notifyBootstrapSubscribers()
-    void initialization.then(() => {
-      if (!canCommit()) return finish("stale")
-      this.initializationRetryRequested.delete(directory)
-      this.initializations.set(directory, { state: "complete", token })
-      finish("complete")
-      this.notifyBootstrapSubscribers()
-    }, (error) => {
-      if (!canCommit()) return finish("stale")
-      const retryable = isRetryableBootstrapError(error)
-      const retryRequested = this.initializationRetryRequested.delete(directory)
-      this.initializations.set(directory, {
-        state: "failed", token,
-        reason: isFilesystemError(error) && error.reason === "os-permission" ? "os-permission" : "generic",
-        retryable,
-      })
-      if (retryable && retryRequested && !this.disposed && isCurrent()) {
-        const demand = this.aggregateBootstrapDemand(directory)
-          ?? { directory, priority: "selected" as const, reason: "server-connected" as const }
-        this.queueBootstrap({ ...demand, force: true })
-      }
-      finish("error")
-      this.notifyBootstrapSubscribers()
-    })
-  }
-
   disposeDirectory(directory: string): boolean {
     if (
       !canDisposeDirectory({
@@ -883,15 +252,7 @@ export class ChildStoreManager {
     }
 
     this.lifecycle.delete(directory)
-    this.bootstrapQueue.delete(directory)
-    this.manualBootstrapDemands.delete(directory)
-    this.bootstrapStates.delete(directory)
-    this.bootstrapFailures.delete(directory)
-    this.directoryBootstrapRuns.delete(directory)
-    this.initializations.delete(directory)
-    this.initializationRetryRequested.delete(directory)
-    this.staleDirectories.delete(directory)
-    for (const demands of this.bootstrapDemandsByOwner.values()) demands.delete(directory)
+    this.forgetDirectoryBootstrap(directory)
     this.children.delete(directory)
     this.notifyRegistrySubscribers()
     const dispose = this.disposers.get(directory)
@@ -950,17 +311,7 @@ export class ChildStoreManager {
     this.lifecycle.clear()
     this.pins.clear()
     this.disposers.clear()
-    this.bootstrapQueue.clear()
-    this.runningBootstraps.clear()
-    this.bootstrapStates.clear()
-    this.bootstrapFailures.clear()
-    this.initializations.clear()
-    this.initializationRetryRequested.clear()
-    this.staleDirectories.clear()
-    this.directoryBootstrapRuns.clear()
-    this.bootstrapDemandsByOwner.clear()
-    this.manualBootstrapDemands.clear()
-    this.notifyBootstrapSubscribers()
+    this.clearBootstraps()
   }
 
   subscribeRegistry(listener: () => void): () => void {

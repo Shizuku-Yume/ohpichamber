@@ -143,6 +143,20 @@ describe('AddCatalogDialog Git identity', () => {
     });
   };
 
+  test('the visible catalog labels name the inputs and the Git identity picker', async () => {
+    await render();
+    for (const [name, placeholder] of [
+      ['Catalog name', 'e.g. Team Skills'],
+      ['Repository', 'owner/repo or git@github.com:owner/repo.git'],
+      ['Optional subpath', 'e.g. skills'],
+    ]) {
+      const label = [...document.querySelectorAll('label')].find(node => node.textContent === name);
+      expect(document.getElementById(label?.htmlFor ?? '')).toBe(input(placeholder));
+    }
+    const identityLabel = button('Default Git setup').getAttribute('aria-labelledby');
+    expect(document.getElementById(identityLabel ?? '')?.textContent).toBe('Git identity');
+  });
+
   test('shows configured identities without binding the default to a new catalog', async () => {
     await render();
 

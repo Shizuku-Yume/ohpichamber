@@ -40,6 +40,39 @@ describe('notification test feedback', () => {
     globals.clear();
   });
 
+  test('template fields expose both the event and the field, and edit only their own template', async () => {
+    const { createRoot } = await import('react-dom/client');
+    const { NotificationSettings } = await import('./NotificationSettings');
+    const { I18nProvider } = await import('@/lib/i18n');
+    const { TooltipProvider } = await import('@/components/ui/tooltip');
+    const { useUIStore } = await import('@/stores/useUIStore');
+    const { nativeNotificationsEnabled, notificationTemplates } = useUIStore.getState();
+    Object.assign(window, { __OHPICHAMBER_ELECTRON__: { runtime: 'electron' } });
+    useUIStore.setState({ nativeNotificationsEnabled: true });
+    try {
+      root = createRoot(container);
+      await act(async () => root?.render(<I18nProvider><TooltipProvider><NotificationSettings /></TooltipProvider></I18nProvider>));
+      const section = [...container.querySelectorAll('h2')].find(h => h.textContent === 'Notification templates')?.closest('section');
+      if (!section) throw new Error('Missing template section');
+      expect(section.textContent).toContain('{last_message}');
+      const inputs = [...section.querySelectorAll('input')];
+      const names = inputs.map(input => input.getAttribute('aria-labelledby')?.split(' ')
+        .map(id => document.getElementById(id)?.textContent).join(' '));
+      expect(names).toEqual(['completion', 'Subagent completion', 'error', 'question']
+        .flatMap(event => [`${event} Title`, `${event} Message`]));
+      const message = inputs[names.indexOf('error Message')];
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(message, 'Error: {last_message}');
+        message.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      expect(useUIStore.getState().notificationTemplates).toEqual({
+        ...notificationTemplates, error: { ...notificationTemplates.error, message: 'Error: {last_message}' },
+      });
+    } finally {
+      await act(async () => { useUIStore.setState({ nativeNotificationsEnabled, notificationTemplates }); });
+    }
+  });
+
   const cases = ['darwin', 'win32', 'linux'].flatMap(platform => [false, true].map(shown => ({ platform, shown })));
   for (const { platform, shown } of cases) {
     test(`${platform} test reports ${shown ? 'native handoff' : 'failure'}`, async () => {

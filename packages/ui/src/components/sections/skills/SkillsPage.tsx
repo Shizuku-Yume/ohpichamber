@@ -22,11 +22,11 @@ import {
 import {
   SettingsSection,
   SettingsFieldRow,
-  SETTINGS_FIELD_LABEL_CLASS,
+  SettingsStackedField,
+  SETTINGS_SPACE_ROW_CLASS,
   SETTINGS_WIDTH_SELECT_CLASS,
   SETTINGS_WIDTH_SHORT_TEXT_CLASS,
 } from '@/components/sections/shared/SettingsSection';
-import { SettingsInfoHint } from '@/components/sections/shared/SettingsInfoHint';
 import {
   Select,
   SelectContent,
@@ -192,6 +192,8 @@ const SkillsInstalledPage: React.FC = () => {
     return [createFlexokiCodeMirrorTheme(currentTheme, { fontSize }), ...(markdown ? [markdown] : []), EditorView.lineWrapping];
   }, [currentTheme, fontSize]);
 
+  const filePathId = React.useId();
+  const fileContentLabelId = React.useId();
   const fileExtensions = React.useMemo<Extension[]>(() => {
     const path = fileName.trim() || 'supporting-file.md';
     // Shiki token colors for code supporting files; markdown stays on lezer.
@@ -206,8 +208,9 @@ const SkillsInstalledPage: React.FC = () => {
         theme: getCodeTokenTheme(currentTheme).zed,
       })] : []),
       EditorView.lineWrapping,
+      EditorView.contentAttributes.of({ 'aria-labelledby': fileContentLabelId }),
     ];
-  }, [currentTheme, fileName, fontSize]);
+  }, [currentTheme, fileContentLabelId, fileName, fontSize]);
 
   const title = isNew ? t('settings.skills.page.title.newSkill') : selected?.name;
 
@@ -629,28 +632,26 @@ const SkillsInstalledPage: React.FC = () => {
               <span className="typography-meta text-muted-foreground">{t('settings.skills.page.loading.fileContent')}</span>
             </div>
           ) : (
-            <div className="space-y-4 flex-1 min-h-0 flex flex-col pt-2">
-              <div className="space-y-2 flex-shrink-0">
-                <div className="flex items-center gap-1">
-                  <label className={SETTINGS_FIELD_LABEL_CLASS}>
-                    {t('settings.skills.page.fileDialog.field.filePath')}
-                  </label>
-                  {!filePath ? (
-                    <SettingsInfoHint>{t('settings.skills.page.fileDialog.field.filePathHint')}</SettingsInfoHint>
-                  ) : null}
-                </div>
+            <div className={cn(SETTINGS_SPACE_ROW_CLASS, 'flex-1 min-h-0 flex flex-col pt-2')}>
+              <SettingsStackedField
+                label={<label htmlFor={filePathId}>{t('settings.skills.page.fileDialog.field.filePath')}</label>}
+                info={!filePath ? t('settings.skills.page.fileDialog.field.filePathHint') : undefined}
+                className="shrink-0"
+                controlClassName="w-full max-w-none"
+              >
                 <Input
+                  id={filePathId}
                   value={fileName}
                   onChange={event => setFileName(event.target.value)}
                   placeholder={t('settings.skills.page.fileDialog.field.filePathPlaceholder')}
-                  className="text-foreground placeholder:text-muted-foreground focus-visible:ring-ring"
                   disabled={!!filePath || readOnly}
                 />
-              </div>
-              <div className="space-y-2 flex-1 min-h-0 flex flex-col">
-                <label className={`${SETTINGS_FIELD_LABEL_CLASS} flex-shrink-0`}>
-                  {t('settings.skills.page.fileDialog.field.content')}
-                </label>
+              </SettingsStackedField>
+              <SettingsStackedField
+                label={<span id={fileContentLabelId}>{t('settings.skills.page.fileDialog.field.content')}</span>}
+                className="flex-1 min-h-0 flex flex-col"
+                controlClassName="w-full max-w-none flex-col items-stretch"
+              >
                 {fileError ? (
                   <p role="alert" className="typography-meta text-[var(--status-error)] py-8 text-center">
                     {t('settings.skills.page.toast.loadFileContentFailed')}
@@ -667,7 +668,7 @@ const SkillsInstalledPage: React.FC = () => {
                     />
                   </div>
                 )}
-              </div>
+              </SettingsStackedField>
             </div>
           )}
           <DialogFooter className="mt-4">

@@ -1,4 +1,3 @@
-
 import * as React from 'react';
 import { Popover } from '@base-ui/react/popover';
 
@@ -9,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { dropdownMenuPopupClass } from '@/components/ui/dropdown-menu.styles';
 import { handleDropdownNavigationKey } from '@/components/ui/dropdown-navigation';
+import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { MobileSheetRow, MobileSheetSearch } from '@/components/ui/MobileSheetList';
 import { useThemeSystem } from '@/contexts/useThemeSystem';
@@ -22,131 +22,91 @@ import { repositoryLabel } from './boardRepository';
 
 const projectName = (project: ProjectEntry): string => project.label?.trim() || formatDirectoryName(project.path) || project.path;
 
-type PickerSize = 'toolbar' | 'inline';
-
-const TRIGGER_CLASS = {
-    toolbar: 'h-7 max-w-[16rem] px-2 typography-ui-label font-medium',
-    inline: 'h-7 max-w-[14rem] px-1.5 typography-meta',
-} as const satisfies Record<PickerSize, string>;
-
-export const SourceBoardProjectPicker: React.FC<{
-    projects: readonly ProjectEntry[];
-    selected: ProjectEntry;
-    onSelect: (projectId: string) => void;
-    ariaLabel: string;
-    size: PickerSize;
-    sheet?: boolean;
-}> = ({ projects, selected, onSelect, ariaLabel, size, sheet = false }) => {
-    const { t } = useI18n();
-    const { currentTheme } = useThemeSystem();
+function useScopePicker() {
     const [open, setOpen] = React.useState(false);
     const [query, setQuery] = React.useState('');
-    const [activeId, setActiveId] = React.useState<string | null>(null);
-    const searchRef = React.useRef<HTMLInputElement>(null);
-    const orderedProjects = useProjectsInSidebarOrder(projects, open);
-    const ranked = React.useMemo(
-        () => (query ? rankByQuery([...orderedProjects], query, (project) => [projectName(project), project.path]) : [...orderedProjects]),
-        [orderedProjects, query],
-    );
-    const effectiveActive = activeId && ranked.some((project) => project.id === activeId) ? activeId : ranked[0]?.id ?? null;
-
-    const choose = (projectId: string) => {
-        onSelect(projectId);
-        setOpen(false);
+    const changeOpen = (next: boolean) => {
+        setOpen(next);
+        setQuery('');
     };
+    return { open, changeOpen, query, setQuery };
+}
 
-    if (sheet) {
-        return (
-            <>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={ariaLabel}
-                    aria-haspopup="dialog"
-                    onClick={() => setOpen(true)}
-                    className={cn('min-w-0 w-fit shrink-0 justify-start gap-1 normal-case', TRIGGER_CLASS[size])}
-                >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                        <ProjectLabel project={selected} theme={currentTheme} />
-                        <Icon name="arrow-down-s" className="size-4 shrink-0 opacity-50" />
-                    </span>
-                </Button>
-                <ProjectPickerSheet
-                    open={open}
-                    onClose={() => setOpen(false)}
-                    projects={orderedProjects}
-                    selectedProjectId={selected.id}
-                    onSelectProject={choose}
-                    theme={currentTheme}
-                    title={ariaLabel}
-                    searchPlaceholder={t('chat.chatInput.draftPicker.searchProjects')}
-                />
-            </>
-        );
-    }
+function ScopePickerPopup<T extends { id: string }>({
+    picker, trigger, ariaLabel, searchLabel, emptyText, items, selectedId, renderLabel, onSelect,
+}: {
+    picker: ReturnType<typeof useScopePicker>;
+    trigger: React.ReactElement;
+    ariaLabel: string;
+    searchLabel: string;
+    emptyText: string;
+    items: readonly T[];
+    selectedId: string;
+    renderLabel: (item: T) => React.ReactNode;
+    onSelect: (item: T) => void;
+}) {
+    const searchRef = React.useRef<HTMLInputElement>(null);
+    const [activeId, setActiveId] = React.useState<string | null>(null);
+    const active = activeId && items.some((item) => item.id === activeId) ? activeId : items[0]?.id ?? '';
 
     return (
         <Popover.Root
-            open={open}
+            open={picker.open}
             onOpenChange={(next) => {
-                setOpen(next);
-                setQuery('');
-                setActiveId(next ? selected.id : null);
+                setActiveId(next ? selectedId : null);
+                picker.changeOpen(next);
             }}
-            onOpenChangeComplete={(next) => { if (next) searchRef.current?.focus(); }}
         >
-            <Popover.Trigger
-                render={
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={ariaLabel}
-                        aria-haspopup="dialog"
-                        className={cn('min-w-0 w-fit shrink-0 justify-start gap-1 normal-case data-[popup-open]:bg-interactive-hover', TRIGGER_CLASS[size])}
-                    />
-                }
-            >
-                <span className="flex min-w-0 items-center gap-1.5">
-                    <ProjectLabel project={selected} theme={currentTheme} />
-                    <Icon name="arrow-down-s" className="size-4 shrink-0 opacity-50" />
-                </span>
-            </Popover.Trigger>
+            <Popover.Trigger render={trigger} />
             <Popover.Portal>
                 <Popover.Positioner side="bottom" align="start" sideOffset={4} className="z-50">
                     <Popover.Popup
                         role="dialog"
                         aria-label={ariaLabel}
                         className={cn(dropdownMenuPopupClass, 'flex w-72 max-w-[calc(100vw-2rem)] flex-col p-0')}
-                        initialFocus={false}
+                        initialFocus={searchRef}
                     >
-                        <Command className="min-h-0 flex-1" shouldFilter={false} value={effectiveActive ?? undefined} onValueChange={setActiveId}>
+                        <Command
+                            className="min-h-0 flex-1"
+                            shouldFilter={false}
+                            vimBindings={false}
+                            value={active}
+                            onValueChange={setActiveId}
+                        >
                             <CommandInput
                                 ref={searchRef}
-                                aria-label={t('chat.chatInput.draftPicker.searchProjects')}
-                                placeholder={t('chat.chatInput.draftPicker.searchProjects')}
-                                value={query}
-                                onValueChange={setQuery}
+                                aria-label={searchLabel}
+                                placeholder={searchLabel}
+                                value={picker.query}
+                                onValueChange={picker.setQuery}
                                 onKeyDown={(event) => {
-                                    if (isIMECompositionEvent(event)) {
-                                        event.stopPropagation();
-                                        return;
-                                    }
-                                    handleDropdownNavigationKey(event, (navigationKey) => {
-                                        event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: navigationKey, bubbles: true, cancelable: true }));
-                                    });
+                                    if (handleDropdownNavigationKey(event, (key) => {
+                                        event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+                                    })) return;
+                                    if (isIMECompositionEvent(event)) event.stopPropagation();
                                 }}
                             />
                             <CommandList label={ariaLabel}>
-                                {ranked.length === 0 ? (
-                                    <div role="status" className="px-3 py-6 text-center typography-ui-label text-muted-foreground">
-                                        {t('chat.chatInput.draftPicker.noProjectsFound')}
-                                    </div>
-                                ) : ranked.map((project) => (
-                                    <CommandItem key={project.id} value={project.id} onSelect={choose} aria-current={project.id === selected.id ? true : undefined} className="max-w-full">
-                                        <span className="min-w-0 flex-1 truncate"><ProjectLabel project={project} theme={currentTheme} /></span>
-                                        {project.id === selected.id ? <Icon name="check" className="size-4 shrink-0 text-muted-foreground" /> : null}
-                                    </CommandItem>
-                                ))}
+                                {items.length === 0 ? (
+                                    <div role="status" className="px-3 py-6 text-center typography-ui-label text-muted-foreground">{emptyText}</div>
+                                ) : items.map((item) => {
+                                    const selected = item.id === selectedId;
+                                    return (
+                                        <CommandItem
+                                            key={item.id}
+                                            value={item.id}
+                                            aria-current={selected || undefined}
+                                            className="max-w-full"
+                                            onSelect={() => {
+                                                onSelect(item);
+                                                picker.changeOpen(false);
+                                            }}
+                                        >
+                                            <span className="min-w-0 flex-1 truncate">{renderLabel(item)}</span>
+                                            {selected ? <Icon name="check" className="size-4 shrink-0 text-muted-foreground" /> : null}
+                                        </CommandItem>
+                                    );
+                                })}
                             </CommandList>
                         </Command>
                     </Popover.Popup>
@@ -154,9 +114,74 @@ export const SourceBoardProjectPicker: React.FC<{
             </Popover.Portal>
         </Popover.Root>
     );
+}
+
+export const SourceBoardProjectPicker: React.FC<{
+    projects: readonly ProjectEntry[];
+    selected: ProjectEntry;
+    onSelect: (projectId: string) => void;
+    ariaLabel: string;
+    size: 'toolbar' | 'inline';
+    sheet?: boolean;
+}> = ({ projects, selected, onSelect, ariaLabel, size, sheet = false }) => {
+    const { t } = useI18n();
+    const { currentTheme } = useThemeSystem();
+    const picker = useScopePicker();
+    const { open, query, changeOpen } = picker;
+    const orderedProjects = useProjectsInSidebarOrder(projects, open);
+    const ranked = React.useMemo(
+        () => query ? rankByQuery(orderedProjects, query, (project) => [projectName(project), project.path]) : orderedProjects,
+        [orderedProjects, query],
+    );
+    const searchLabel = t('chat.chatInput.draftPicker.searchProjects');
+    const trigger = (
+        <Button
+            variant="outline"
+            aria-label={ariaLabel}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={sheet ? () => changeOpen(true) : undefined}
+            className={cn(dropdownTriggerVariants(), 'min-w-0 w-fit', size === 'toolbar' ? 'max-w-[16rem]' : 'max-w-[14rem]')}
+        >
+            <ProjectLabel project={selected} theme={currentTheme} />
+            <Icon name="arrow-down-s" className="size-4 opacity-50" />
+        </Button>
+    );
+
+    if (sheet) {
+        return (
+            <>
+                {trigger}
+                <ProjectPickerSheet
+                    open={open}
+                    onClose={() => changeOpen(false)}
+                    projects={orderedProjects}
+                    selectedProjectId={selected.id}
+                    onSelectProject={onSelect}
+                    theme={currentTheme}
+                    title={ariaLabel}
+                    searchPlaceholder={searchLabel}
+                />
+            </>
+        );
+    }
+
+    return (
+        <ScopePickerPopup
+            picker={picker}
+            trigger={trigger}
+            ariaLabel={ariaLabel}
+            searchLabel={searchLabel}
+            emptyText={t('chat.chatInput.draftPicker.noProjectsFound')}
+            items={ranked}
+            selectedId={selected.id}
+            renderLabel={(project) => <ProjectLabel project={project} theme={currentTheme} />}
+            onSelect={(project) => onSelect(project.id)}
+        />
+    );
 };
 
-type RepositoryEntry = { value: string; repository: string | null; label: string };
+type RepositoryEntry = { id: string; repository: string | null; label: string };
 
 export const SourceBoardRepositoryPicker: React.FC<{
     repositories: readonly string[];
@@ -167,52 +192,52 @@ export const SourceBoardRepositoryPicker: React.FC<{
     sheet?: boolean;
 }> = ({ repositories, selected, root, allAvailable, onSelect, sheet = false }) => {
     const { t } = useI18n();
-    const [open, setOpen] = React.useState(false);
-    const [query, setQuery] = React.useState('');
-    const [activeValue, setActiveValue] = React.useState<string | null>(null);
-    const searchRef = React.useRef<HTMLInputElement>(null);
+    const picker = useScopePicker();
+    const { open, query, changeOpen, setQuery } = picker;
     const ariaLabel = t('sourceBoard.repository.label');
     const searchLabel = t('sourceBoard.repository.search');
     const allLabel = t('sourceBoard.repository.all');
+    const emptyText = t('sourceBoard.repository.noneFound');
     const entries = React.useMemo<RepositoryEntry[]>(() => {
         const found = query
-            ? rankByQuery([...repositories], query, (repository) => [repositoryLabel(repository, root)])
-            : [...repositories];
-        const repositoryEntries = found.map((repository) => ({ value: `repository:${repository}`, repository, label: repositoryLabel(repository, root) }));
-        return allAvailable && !query ? [{ value: 'all', repository: null, label: allLabel }, ...repositoryEntries] : repositoryEntries;
+            ? rankByQuery(repositories, query, (repository) => [repositoryLabel(repository, root)])
+            : repositories;
+        const repositoryEntries = found.map((repository) => ({ id: `repository:${repository}`, repository, label: repositoryLabel(repository, root) }));
+        return allAvailable && !query ? [{ id: 'all', repository: null, label: allLabel }, ...repositoryEntries] : repositoryEntries;
     }, [allAvailable, allLabel, query, repositories, root]);
-    const selectedValue = selected === null ? 'all' : `repository:${selected}`;
-    const effectiveActive = activeValue && entries.some((entry) => entry.value === activeValue) ? activeValue : entries[0]?.value ?? null;
-    const choose = (entry: RepositoryEntry) => {
-        onSelect(entry.repository);
-        setOpen(false);
-        setQuery('');
-    };
-    const triggerClass = cn('min-w-0 w-fit justify-start gap-1 normal-case data-[popup-open]:bg-interactive-hover', TRIGGER_CLASS.toolbar);
-    const triggerContent = (
-        <span className="flex min-w-0 items-center gap-1.5">
-            <Icon name="folder-3" className="size-3.5 shrink-0 text-muted-foreground" />
+    const selectedId = selected === null ? 'all' : `repository:${selected}`;
+    const trigger = (
+        <Button
+            variant="outline"
+            aria-label={ariaLabel}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            onClick={sheet ? () => changeOpen(true) : undefined}
+            className={cn(dropdownTriggerVariants(), 'min-w-0 w-fit max-w-[16rem] shrink')}
+        >
+            <Icon name="folder-3" className="size-3.5" />
             <span className="truncate">{selected === null ? allLabel : repositoryLabel(selected, root)}</span>
-            <Icon name="arrow-down-s" className="size-4 shrink-0 opacity-50" />
-        </span>
+            <Icon name="arrow-down-s" className="size-4 opacity-50" />
+        </Button>
     );
 
     if (sheet) {
         return (
             <>
-                <Button variant="ghost" size="sm" aria-label={ariaLabel} aria-haspopup="dialog" onClick={() => setOpen(true)} className={triggerClass}>
-                    {triggerContent}
-                </Button>
+                {trigger}
                 <MobileOverlayPanel
                     open={open}
                     title={ariaLabel}
-                    onClose={() => { setOpen(false); setQuery(''); }}
+                    onClose={() => changeOpen(false)}
                     subheader={<MobileSheetSearch value={query} onChange={setQuery} placeholder={searchLabel} />}
                 >
                     {entries.length === 0 ? (
-                        <div role="status" className="px-3 py-6 text-center typography-meta text-muted-foreground">{t('sourceBoard.repository.noneFound')}</div>
+                        <div role="status" className="px-3 py-6 text-center typography-meta text-muted-foreground">{emptyText}</div>
                     ) : entries.map((entry) => (
-                        <MobileSheetRow key={entry.value} selected={entry.value === selectedValue} onClick={() => choose(entry)}>
+                        <MobileSheetRow key={entry.id} selected={entry.id === selectedId} onClick={() => {
+                            onSelect(entry.repository);
+                            changeOpen(false);
+                        }}>
                             {entry.label}
                         </MobileSheetRow>
                     ))}
@@ -222,52 +247,16 @@ export const SourceBoardRepositoryPicker: React.FC<{
     }
 
     return (
-        <Popover.Root
-            open={open}
-            onOpenChange={(next) => {
-                setOpen(next);
-                setQuery('');
-                setActiveValue(next ? selectedValue : null);
-            }}
-            onOpenChangeComplete={(next) => { if (next) searchRef.current?.focus(); }}
-        >
-            <Popover.Trigger render={<Button variant="ghost" size="sm" aria-label={ariaLabel} aria-haspopup="dialog" className={triggerClass} />}>
-                {triggerContent}
-            </Popover.Trigger>
-            <Popover.Portal>
-                <Popover.Positioner side="bottom" align="start" sideOffset={4} className="z-50">
-                    <Popover.Popup role="dialog" aria-label={ariaLabel} className={cn(dropdownMenuPopupClass, 'flex w-72 max-w-[calc(100vw-2rem)] flex-col p-0')} initialFocus={false}>
-                        <Command className="min-h-0 flex-1" shouldFilter={false} value={effectiveActive ?? undefined} onValueChange={setActiveValue}>
-                            <CommandInput
-                                ref={searchRef}
-                                aria-label={searchLabel}
-                                placeholder={searchLabel}
-                                value={query}
-                                onValueChange={setQuery}
-                                onKeyDown={(event) => {
-                                    if (isIMECompositionEvent(event)) {
-                                        event.stopPropagation();
-                                        return;
-                                    }
-                                    handleDropdownNavigationKey(event, (navigationKey) => {
-                                        event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key: navigationKey, bubbles: true, cancelable: true }));
-                                    });
-                                }}
-                            />
-                            <CommandList label={ariaLabel}>
-                                {entries.length === 0 ? (
-                                    <div role="status" className="px-3 py-6 text-center typography-ui-label text-muted-foreground">{t('sourceBoard.repository.noneFound')}</div>
-                                ) : entries.map((entry) => (
-                                    <CommandItem key={entry.value} value={entry.value} onSelect={() => choose(entry)} aria-current={entry.value === selectedValue ? true : undefined} className="max-w-full">
-                                        <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                                        {entry.value === selectedValue ? <Icon name="check" className="size-4 shrink-0 text-muted-foreground" /> : null}
-                                    </CommandItem>
-                                ))}
-                            </CommandList>
-                        </Command>
-                    </Popover.Popup>
-                </Popover.Positioner>
-            </Popover.Portal>
-        </Popover.Root>
+        <ScopePickerPopup
+            picker={picker}
+            trigger={trigger}
+            ariaLabel={ariaLabel}
+            searchLabel={searchLabel}
+            emptyText={emptyText}
+            items={entries}
+            selectedId={selectedId}
+            renderLabel={(entry) => entry.label}
+            onSelect={(entry) => onSelect(entry.repository)}
+        />
     );
 };

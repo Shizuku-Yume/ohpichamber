@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -7,10 +8,12 @@ import {
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';
 import { HoverTooltip } from '@/components/ui/row-tooltip';
 import { useI18n } from '@/lib/i18n';
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import type { ChangeRequestTerm } from '@/lib/source-control/providers/descriptor';
+import { cn } from '@/lib/utils';
 import type { PendingDiffScope } from '@/stores/useUIStore';
 
 interface ChangeScopeSelectorProps {
@@ -58,16 +61,16 @@ export const ChangeScopeSelector = React.memo<ChangeScopeSelectorProps>(({
         <DropdownMenu open={open} onOpenChange={setOpen}>
             <HoverTooltip label={t('contextTooltips.diff.scope')} side="bottom">
                 <DropdownMenuTrigger asChild>
-                    <button
-                        type="button"
-                        className="flex h-7 min-w-0 items-center gap-1.5 rounded-md px-2 typography-ui-label font-semibold text-foreground outline-none hover:bg-interactive-hover focus-visible:ring-2 focus-visible:ring-ring"
+                    <Button
+                        variant="outline"
+                        className={cn(dropdownTriggerVariants(), 'min-w-0 shrink')}
                         aria-label={t('diffView.scope.selectorAria')}
                     >
                         <span className="change-scope__label min-w-0 truncate whitespace-nowrap">
                             {currentLabel}{currentCount !== null && <span className="diff-toolbar__scope-count">: {currentCount}</span>}
                         </span>
                         <Icon name="arrow-down-s" className="size-4 flex-shrink-0 opacity-60" />
-                    </button>
+                    </Button>
                 </DropdownMenuTrigger>
             </HoverTooltip>
             <DropdownMenuContent align="start" className="w-40">

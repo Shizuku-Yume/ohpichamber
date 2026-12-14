@@ -18,8 +18,11 @@ import {
   SelectTrigger,
 } from '@/components/ui/select';
 import { Icon } from "@/components/icon/Icon";
-import { SettingsInfoHint } from '@/components/sections/shared/SettingsInfoHint';
-import { SETTINGS_SELECT_TRIGGER_CLASS } from '@/components/sections/shared/SettingsSection';
+import {
+  SettingsStackedField,
+  SETTINGS_SELECT_TRIGGER_CLASS,
+  SETTINGS_SPACE_ROW_CLASS,
+} from '@/components/sections/shared/SettingsSection';
 
 import { loadDesktopSettings, updateDesktopSettings } from '@/lib/persistence';
 import type { SkillCatalogConfig } from '@/lib/desktop';
@@ -66,6 +69,7 @@ interface AddCatalogDialogProps {
 
 export const AddCatalogDialog: React.FC<AddCatalogDialogProps> = ({ open, onOpenChange, catalogId = null }) => {
   const { t } = useI18n();
+  const catalogIdPrefix = React.useId();
   const scanRepo = useSkillsCatalogStore((s) => s.scanRepo);
   const loadCatalog = useSkillsCatalogStore((s) => s.loadCatalog);
   const loadSource = useSkillsCatalogStore((s) => s.loadSource);
@@ -286,18 +290,26 @@ export const AddCatalogDialog: React.FC<AddCatalogDialogProps> = ({ open, onOpen
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <label className="typography-ui-label text-foreground">{t('settings.skills.catalog.add.field.catalogName')}</label>
-            <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t('settings.skills.catalog.add.field.catalogNamePlaceholder')} />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center gap-1">
-              <label className="typography-ui-label text-foreground">{t('settings.skills.catalog.add.field.repository')}</label>
-              <SettingsInfoHint>{t('settings.skills.catalog.add.field.repositoryHint')}</SettingsInfoHint>
-            </div>
+        <div className={SETTINGS_SPACE_ROW_CLASS}>
+          <SettingsStackedField
+            label={<label htmlFor={`${catalogIdPrefix}-name`}>{t('settings.skills.catalog.add.field.catalogName')}</label>}
+            controlClassName="w-full max-w-none"
+          >
             <Input
+              id={`${catalogIdPrefix}-name`}
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder={t('settings.skills.catalog.add.field.catalogNamePlaceholder')}
+            />
+          </SettingsStackedField>
+
+          <SettingsStackedField
+            label={<label htmlFor={`${catalogIdPrefix}-repository`}>{t('settings.skills.catalog.add.field.repository')}</label>}
+            info={t('settings.skills.catalog.add.field.repositoryHint')}
+            controlClassName="w-full max-w-none"
+          >
+            <Input
+              id={`${catalogIdPrefix}-repository`}
               value={source}
               onChange={(e) => {
                 setSource(e.target.value);
@@ -305,11 +317,14 @@ export const AddCatalogDialog: React.FC<AddCatalogDialogProps> = ({ open, onOpen
               }}
               placeholder={t('settings.skills.catalog.shared.field.repositoryPlaceholder')}
             />
-          </div>
+          </SettingsStackedField>
 
-          <div className="space-y-2">
-            <label className="typography-ui-label text-foreground">{t('settings.skills.catalog.add.field.optionalSubpath')}</label>
+          <SettingsStackedField
+            label={<label htmlFor={`${catalogIdPrefix}-subpath`}>{t('settings.skills.catalog.add.field.optionalSubpath')}</label>}
+            controlClassName="w-full max-w-none"
+          >
             <Input
+              id={`${catalogIdPrefix}-subpath`}
               value={subpath}
               onChange={(e) => {
                 setSubpath(e.target.value);
@@ -317,14 +332,13 @@ export const AddCatalogDialog: React.FC<AddCatalogDialogProps> = ({ open, onOpen
               }}
               placeholder={t('settings.skills.catalog.shared.field.subpathPlaceholder')}
             />
-          </div>
+          </SettingsStackedField>
 
-          {(availableIdentities.length > 0 || selectedIdentityValue !== 'none') ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-1">
-                <span className="typography-ui-label text-foreground">{t('settings.skills.catalog.shared.auth.description')}</span>
-                <SettingsInfoHint>{t('settings.skills.catalog.shared.auth.identitiesHint')}</SettingsInfoHint>
-              </div>
+          {showIdentityPicker ? (
+            <SettingsStackedField
+              label={<span id={`${catalogIdPrefix}-identity`}>{t('settings.skills.catalog.shared.auth.description')}</span>}
+              info={t('settings.skills.catalog.shared.auth.identitiesHint')}
+            >
               <Select
                 value={selectedIdentityValue}
                 onValueChange={(v) => {
@@ -332,7 +346,7 @@ export const AddCatalogDialog: React.FC<AddCatalogDialogProps> = ({ open, onOpen
                   invalidateScan();
                 }}
               >
-                <SelectTrigger className={SETTINGS_SELECT_TRIGGER_CLASS} aria-label={t('settings.skills.catalog.shared.auth.description')}>
+                <SelectTrigger className={SETTINGS_SELECT_TRIGGER_CLASS} aria-labelledby={`${catalogIdPrefix}-identity`}>
                   <span>
                     {selectedIdentityValue === 'none'
                       ? t('settings.skills.catalog.shared.auth.default')
@@ -365,7 +379,7 @@ export const AddCatalogDialog: React.FC<AddCatalogDialogProps> = ({ open, onOpen
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </SettingsStackedField>
           ) : null}
 
           {scanCount !== null ? (

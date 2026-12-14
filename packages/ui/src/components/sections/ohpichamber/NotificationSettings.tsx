@@ -12,7 +12,16 @@ import { getClientPlatform } from '@/lib/platform';
 import { useI18n } from '@/lib/i18n';
 import { problemMessage } from '@/lib/problemMessage';
 import type { NativePushStatus } from '@/lib/api/types';
-import { SettingsSection, SettingsTwoColumn, SettingsCheckboxRow, SettingsNewBadge, SettingsGroupTitle, SETTINGS_SPACE_CHECKBOX_CLASS } from '@/components/sections/shared/SettingsSection';
+import {
+  SettingsSection,
+  SettingsTwoColumn,
+  SettingsCheckboxRow,
+  SettingsNewBadge,
+  SettingsControlGroup,
+  SettingsStackedField,
+  SETTINGS_SPACE_CHECKBOX_CLASS,
+  SETTINGS_SPACE_ROW_CLASS,
+} from '@/components/sections/shared/SettingsSection';
 
 const DEFAULT_NOTIFICATION_TEMPLATES = {
   completion: {
@@ -65,6 +74,7 @@ export const NotificationSettings: React.FC = () => {
   const setNotifyOnQuestion = useUIStore(state => state.setNotifyOnQuestion);
   const notificationTemplates = useUIStore(state => state.notificationTemplates);
   const setNotificationTemplates = useUIStore(state => state.setNotificationTemplates);
+  const templateId = React.useId();
 
   const [notificationPermission, setNotificationPermission] = React.useState<NotificationPermission>('default');
   const [pushSupported, setPushSupported] = React.useState(false);
@@ -651,33 +661,35 @@ export const NotificationSettings: React.FC = () => {
           )}
         >
           <SettingsTwoColumn>
-            {(['completion', 'subtask', 'error', 'question'] as const).map((event: NotificationTemplateEvent) => (
-              <section key={event} className="p-2">
-                <SettingsGroupTitle className="capitalize">
-                  {t(TEMPLATE_EVENT_LABEL_KEYS[event])}
-                </SettingsGroupTitle>
-                <div className="mt-1.5 space-y-2">
-                  <div>
-                    <label className="typography-micro text-muted-foreground block mb-1">{t('settings.notifications.page.template.field.title')}</label>
-                    <Input
-                      value={notificationTemplates[event].title}
-                      onChange={(e) => updateTemplate(event, 'title', e.target.value)}
-                      className="h-7"
-                      placeholder={t(DEFAULT_NOTIFICATION_TEMPLATES[event].titleKey)}
-                    />
+            {(['completion', 'subtask', 'error', 'question'] as const).map(event => {
+              const eventId = `${templateId}-${event}`;
+              return (
+                <SettingsControlGroup
+                  key={event}
+                  title={<span id={eventId} className="capitalize">{t(TEMPLATE_EVENT_LABEL_KEYS[event])}</span>}
+                >
+                  <div className={SETTINGS_SPACE_ROW_CLASS}>
+                    {(['title', 'message'] as const).map(field => {
+                      const id = `${eventId}-${field}`;
+                      return (
+                        <SettingsStackedField
+                          key={field}
+                          label={<label id={`${id}-label`} htmlFor={id}>{t(`settings.notifications.page.template.field.${field}`)}</label>}
+                        >
+                          <Input
+                            id={id}
+                            aria-labelledby={`${eventId} ${id}-label`}
+                            value={notificationTemplates[event][field]}
+                            onChange={e => updateTemplate(event, field, e.target.value)}
+                            placeholder={t(DEFAULT_NOTIFICATION_TEMPLATES[event][`${field}Key`])}
+                          />
+                        </SettingsStackedField>
+                      );
+                    })}
                   </div>
-                  <div>
-                    <label className="typography-micro text-muted-foreground block mb-1">{t('settings.notifications.page.template.field.message')}</label>
-                    <Input
-                      value={notificationTemplates[event].message}
-                      onChange={(e) => updateTemplate(event, 'message', e.target.value)}
-                      className="h-7"
-                      placeholder={t(DEFAULT_NOTIFICATION_TEMPLATES[event].messageKey)}
-                    />
-                  </div>
-                </div>
-              </section>
-            ))}
+                </SettingsControlGroup>
+              );
+            })}
           </SettingsTwoColumn>
         </SettingsSection>
       )}

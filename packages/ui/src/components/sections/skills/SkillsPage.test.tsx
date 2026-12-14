@@ -213,6 +213,27 @@ test('a skill list refresh keeps the name typed into a new skill', async () => {
   expect(EditorView.findFromDOM(editorNode)?.state.doc.toString()).not.toContain('built-in');
 });
 
+test('the supporting file dialog labels the path and the editable CodeMirror content', async () => {
+  useSkillsStore.setState({
+    selectedSkillName: 'draft', selectedAuthoredSkill: null,
+    skillDraft: { name: 'draft', scope: 'agent', content: '' },
+  });
+  await act(async () => root.render(<I18nProvider><ThemeSystemContext.Provider value={themeContext}><SkillsPage /></ThemeSystemContext.Provider></I18nProvider>));
+  const add = container.querySelector<HTMLButtonElement>('[data-settings-item="skills.supporting-files"] button');
+  if (!add) throw new Error('Missing Add file button');
+  await act(async () => add.click());
+  const dialog = document.querySelector('[role="dialog"]');
+  const path = dialog?.querySelector('input');
+  const label = dialog?.querySelector('label');
+  expect(label?.textContent).toBe('File path');
+  expect(document.getElementById(label?.htmlFor ?? '')).toBe(path);
+  const editorNode = dialog?.querySelector<HTMLElement>('.cm-editor');
+  const editor = editorNode && EditorView.findFromDOM(editorNode);
+  if (!editor) throw new Error('Missing supporting file editor');
+  const contentLabel = editor.contentDOM.getAttribute('aria-labelledby');
+  expect(document.getElementById(contentLabel ?? '')?.textContent).toBe('Content');
+});
+
 test('a skill selected before the list is read shows its editor only while it exists', async () => {
   const builtIn = { skillId: 'built-in', name: 'Built-in', content: 'built-in body', description: '', scope: 'agent', source: 'built-in', readOnly: true } satisfies DiscoveredSkill;
   // Settings in a VS Code tab receives the selection before it has read any skills.

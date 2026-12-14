@@ -502,6 +502,37 @@ describe('ui auth port-scoped session cookies (issue #2377)', () => {
     return String(res.getHeader('set-cookie') || '').split(';', 1)[0];
   };
 
+  it('invalidates the session and its URL grants together when signing credentials rotate', async () => {
+    const createUiAuth = await loadCreateUiAuth();
+    const host = 'localhost:3000';
+    const previousSecret = process.env.OPENCODE_JWT_SECRET;
+    delete process.env.OPENCODE_JWT_SECRET;
+    const auth = createUiAuth({ password: 'secret' });
+    try {
+      const cookie = await loginHost(auth, host);
+      const session = { method: 'GET', headers: { host, cookie } };
+      const minted = createResponse();
+      await auth.handleUrlAuthToken({ method: 'POST', headers: { host, cookie } }, minted);
+      expect(minted.statusCode).toBe(200);
+      const grant = { method: 'GET', headers: { host }, path: '/api/event', query: { oc_url_token: minted.body.token } };
+      expect(await auth.resolveAuthContext(session, null)).toMatchObject({ type: 'session' });
+      expect(await auth.resolveAuthContext(grant, null)).toMatchObject({ type: 'client' });
+
+      const reset = createResponse();
+      auth.handleResetAuth({ method: 'POST', headers: { host, cookie } }, reset);
+      expect(reset.body).toMatchObject({ cleared: true, signedOutEverywhere: true });
+      expect(reset.getHeader('set-cookie')).toContain('Max-Age=0');
+      expect(await auth.resolveAuthContext(session, null)).toBeNull();
+      expect(await auth.resolveAuthContext(grant, null)).toBeNull();
+
+      const fresh = await loginHost(auth, host);
+      expect(await auth.resolveAuthContext({ headers: { host, cookie: fresh } }, null)).toMatchObject({ type: 'session' });
+    } finally {
+      auth.dispose();
+      if (previousSecret !== undefined) process.env.OPENCODE_JWT_SECRET = previousSecret;
+    }
+  });
+
   it('names the issued cookie with the request port', async () => {
     const createUiAuth = await loadCreateUiAuth();
     const auth = createUiAuth({ password: 'secret' });

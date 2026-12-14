@@ -1099,6 +1099,26 @@ describe('createWebSourceControlAPI', () => {
     )).rejects.toThrow('invalid CI runs');
   });
 
+  it('keeps the injected transport and idempotency key across branch and item writes', async () => {
+    const replay = { ...mutationReceipt(), replayed: true };
+    const branchFetch = vi.fn(async (_input: string, _init?: RuntimeFetchOptions) => Response.json(replay));
+    const branchAPI = createWebSourceControlAPI({ fetch: branchFetch });
+    const itemAPI = createWebSourceControlAPI({ fetch: runtimeFetchMock });
+    runtimeFetchMock.mockResolvedValueOnce(Response.json(mutationReceipt({ state: 'open' })));
+
+    await expect(branchAPI.changeRequestRebase({ ...mutationContext, expectedHeadSha: 'abc123' })).resolves.toEqual(replay);
+    await expect(itemAPI.issueSetState({ ...mutationContext, state: 'open' })).resolves.toEqual(mutationReceipt({ state: 'open' }));
+
+    expect(branchFetch).toHaveBeenCalledTimes(1);
+    expect(runtimeFetchMock).toHaveBeenCalledTimes(1);
+    expect(branchFetch).toHaveBeenCalledWith('/api/source-control/github/pr/rebase', expect.objectContaining({
+      method: 'POST', body: expect.stringContaining('"idempotencyKey":"mutation-1"'),
+    }));
+    expect(runtimeFetchMock).toHaveBeenCalledWith('/api/source-control/github/issues/state', expect.objectContaining({
+      method: 'POST', body: expect.stringContaining('"idempotencyKey":"mutation-1"'),
+    }));
+  });
+
   it('serializes mutation authority and parses compact receipts for every operation', async () => {
     runtimeFetchMock
       .mockResolvedValueOnce(Response.json(mutationReceipt()))

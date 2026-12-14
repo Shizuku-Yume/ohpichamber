@@ -31,7 +31,7 @@ export const ProjectListSchema = z.strictObject({
   errors: DiscoveryErrorsSchema,
 });
 export type ProjectList = z.infer<typeof ProjectListSchema>;
-export const AgentThinkingLevelSchema = z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'auto', 'off']);
+export const AgentThinkingLevelSchema = z.enum(['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'persistent', 'auto', 'off']);
 export type AgentThinkingLevel = z.infer<typeof AgentThinkingLevelSchema>;
 
 export const AgentSchema = z.strictObject({

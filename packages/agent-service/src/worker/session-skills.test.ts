@@ -123,7 +123,7 @@ test('native skill submission and catalog descriptions hide roots, and failed di
       for (const privateRoot of privateRoots) expect(projection).not.toContain(privateRoot);
     }
     // EISDIR remains a real read failure when the suite runs with elevated permissions.
-    await mkdir(join(cwd, '.github', 'skills', 'unreadable', 'SKILL.md'), { recursive: true });
+    await mkdir(join(cwd, '.agents', 'skills', 'unreadable', 'SKILL.md'), { recursive: true });
     const newer = { workspace: '2', agent: '0' };
     const failed = await worker.operation({ type: 'catalog', revision: '2', operation: { type: 'skills.apply', sources: newer, catalogRevision: '3', request: { scope: 'workspace', sourceRevision: '2' } } });
     expect(failed.type === 'catalog' && failed.result.type === 'skills.applied' && failed.result.result.outcome).toBe('failed');

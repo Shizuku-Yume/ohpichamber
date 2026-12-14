@@ -6,7 +6,7 @@ import { YAML } from 'bun';
 import { z } from 'zod';
 import { loadBundledAgents, parseAgent } from '@oh-my-pi/pi-coding-agent/task/agents';
 import { findAllNearestProjectConfigDirs } from '@oh-my-pi/pi-coding-agent/config';
-import { isProviderEnabled, isUserSourceEnabled } from '@oh-my-pi/pi-coding-agent/capability';
+import { isProviderEnabled } from '@oh-my-pi/pi-coding-agent/capability';
 import { listOmpExtensionRoots } from '@oh-my-pi/pi-coding-agent/discovery/omp-extension-roots';
 import { listClaudePluginRoots } from '@oh-my-pi/pi-coding-agent/discovery/helpers';
 import { pluginUsesClaudeModelDialect } from '@oh-my-pi/pi-coding-agent/discovery/agent-plugin-format';
@@ -79,7 +79,7 @@ export class NativeAgents {
     await this.context.models.ensurePoliciesCurrent();
     // Use the native discovery roots and precedence, but select this worker's authorized user directory.
     // Native discoverAgents uses the process-global default user directory and masks filesystem failures.
-    const project = findAllNearestProjectConfigDirs('agents', this.context.cwd).find(entry => entry.source === '.omp');
+    const project = findAllNearestProjectConfigDirs('agents', this.context.cwd)[0];
     const definitions = project ? await this.loadDirectory(project.path, 'project') : [];
     definitions.push(...await this.loadDirectory(join(this.context.agentDirectory, 'agents'), 'user'));
     if (isProviderEnabled('omp-plugins')) {
@@ -88,11 +88,10 @@ export class NativeAgents {
     }
     if (isProviderEnabled('claude-plugins')) {
       const { roots } = await listClaudePluginRoots(homedir(), this.context.cwd);
-      const allowUser = isUserSourceEnabled('claude-plugins') || isUserSourceEnabled('claude');
-      const selected = roots.filter(root => root.scope === 'project' || allowUser || root.origin !== 'claude')
+      const selected = [...roots]
         .sort((a, b) => a.scope === b.scope ? 0 : a.scope === 'project' ? -1 : 1);
       for (const root of selected) definitions.push(...await this.loadDirectory(join(root.path, 'agents'), root.scope,
-        root.origin === 'claude' || await pluginUsesClaudeModelDialect(root.path)));
+        await pluginUsesClaudeModelDialect(root.path)));
     }
     definitions.push(...loadBundledAgents());
     const seen = new Set<string>();

@@ -19,7 +19,7 @@ import type {
 import { ensureTheme } from '@oh-my-pi/pi-coding-agent/ui/theme/service';
 import type { Theme } from '@oh-my-pi/pi-tui/theme/contract';
 import { currentTheme } from '@oh-my-pi/pi-tui/theme/runtime';
-import { bold, inverse, italic, strikethrough, underline } from '@oh-my-pi/pi-tui/theme/theme';
+import { bold, inverse, strikethrough, underline } from '@oh-my-pi/pi-tui/theme/theme';
 import { JsonObjectSchema, PlanReviewSchema, PlanReviewResponseSchema, type PlanReview, type PlanReviewResponse } from '@ohpichamber/agent-contract';
 import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
 import type { WorkerInteraction as WorkerInteractionMessage } from '../protocol.ts';
@@ -64,7 +64,7 @@ function toExtensionTheme(base: Theme): ExtensionTheme {
     fgSgr: color => base.fgSgr(color),
     hex: color => base.hex(color),
     bold,
-    italic,
+    italic: text => base.style('em', text),
     underline,
     strikethrough,
     inverse,

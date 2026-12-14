@@ -80,7 +80,6 @@ import { cfgTitleRefreshOnReplan } from '@oh-my-pi/pi-coding-agent/utils/title-s
 import type { NativePermissionBridge } from './native-permission-bridge.ts';
 import { createSessionApproval } from './session-approval-lifecycle.ts';
 import { pinForkApprovalModeDefault } from '@oh-my-pi/pi-coding-agent/ohpichamber/session-settings';
-import { cfgBashReapBackground } from '@oh-my-pi/pi-coding-agent/exec/settings';
 import { cfgTaskCrossInstance } from '@oh-my-pi/pi-coding-agent/task/settings';
 import { nativePluginExtensionPaths } from './native-plugin-loader.ts';
 import { NativeCacheWarming } from './catalog-warming.ts';
@@ -238,6 +237,7 @@ export class WorkerSession {
     /** The shared catalog identity; a `/btw` branch rekeys its root in place. */
     private readonly workerIdentity: { rootSessionId: string },
     private readonly sanitizeProviderError: (text: string) => string,
+    private readonly agentDirectory: string,
     private readonly hostToolsController?: HostToolController,
   ) {
     this.modeController = new WorkerModeController(
@@ -301,7 +301,7 @@ export class WorkerSession {
       isBlocked: () => this.idleRecapBlocked(),
       scheduledTurn: () => this.scheduledTurn(),
       onRecap: recap => {
-        try { recordSessionRecap(this._sessionId, this.cwd, recap); } catch { /* best-effort recap journal */ }
+        try { recordSessionRecap(this._sessionId, this.cwd, recap, join(this.agentDirectory, 'history.db')); } catch { /* best-effort recap journal */ }
         // Transient: the recap is a hint about the settled turn, not a durable
         // transcript entry, so it must not become part of the history stream.
         this.emit([{ timestamp: Date.now(), transient: true, event: { type: 'session.recap', recap, createdAt: Date.now() } }]);
@@ -552,7 +552,6 @@ export class WorkerSession {
       // credentials are released; OMP's autoTitle and replan title paths have
       // no such seam.
       cfgTitleRefreshOnReplan.override(settings, false);
-      cfgBashReapBackground.override(settings, false);
       cfgTaskCrossInstance.override(settings, false);
       if (!cfgToolsIntentTracing.isConfigured(settings)) cfgToolsIntentTracing.override(settings, true);
       const initialHostTools = normalizeHostToolEnablement(input.hostTools);
@@ -665,7 +664,7 @@ export class WorkerSession {
       const sessionFile = manager.getSessionFile();
       if (!sessionFile) throw new ProjectionError(503, 'SESSION_RESTORE_FAILED', 'Session storage is unavailable');
       await rememberPrivateRoots(manager, input);
-      owned = new WorkerSession(nativeSession, authStorage, sessionFile, publish, input.rootSessionId, input.cwd, onFatal, interaction, catalogs, mcp, shell, completion, admission, onSubagent, subagentEventBus, permissionBridge, worker, runtime.sanitizeProviderError, hostToolsController);
+      owned = new WorkerSession(nativeSession, authStorage, sessionFile, publish, input.rootSessionId, input.cwd, onFatal, interaction, catalogs, mcp, shell, completion, admission, onSubagent, subagentEventBus, permissionBridge, worker, runtime.sanitizeProviderError, input.agentDirectory, hostToolsController);
       // Persisted subagents must be revivable after a worker restart: the factory
       // rebuilds one from its transcript, and the TTL mirrors the native task-agent
       // idle setting so a parked agent is collected exactly when OMP would.
@@ -1021,7 +1020,6 @@ export class WorkerSession {
       }
       const magicContext: MagicKeywordContext = {
         tools: this.session.getEnabledToolNames(),
-        taskBatch: true,
         scoutAvailable: true,
         evalTools: true,
         py: true,

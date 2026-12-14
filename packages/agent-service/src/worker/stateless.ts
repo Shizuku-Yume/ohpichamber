@@ -144,7 +144,7 @@ export class StatelessWorker {
               case 'recall': tool = new MemoryRecallTool(sessionContext); break;
               case 'reflect': tool = new MemoryReflectTool(sessionContext); break;
               case 'learn': tool = new LearnTool(sessionContext); break;
-              case 'manage_skill': tool = new ManageSkillTool(() => Promise.resolve()); break;
+              case 'manage_skill': tool = new ManageSkillTool(sessionContext); break;
               case 'context_notes': tool = new ContextNotesTool(sessionContext); break;
               case 'new_context': tool = new NewContextTool(sessionContext); break;
               case 'ask': tool = new AskTool(sessionContext); break;

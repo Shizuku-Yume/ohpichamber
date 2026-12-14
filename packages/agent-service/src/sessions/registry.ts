@@ -1440,7 +1440,9 @@ export class SessionRegistry {
       const match = /_([a-zA-Z0-9_-]+)\.jsonl$/.exec(sessionFile);
       if (match && match[1] && !sessionIds.includes(match[1])) sessionIds.push(match[1]);
     }
-    const rows = listSessionRecaps({ sessionIds, ...(cwd ? { cwd } : {}), limit: 100 });
+    const agentDirectory = reference?.agentDirectory ?? native?.workspace.agentDirectory;
+    const journalPath = agentDirectory ? join(agentDirectory, 'history.db') : undefined;
+    const rows = listSessionRecaps({ sessionIds, ...(cwd ? { cwd } : {}), limit: 100 }, journalPath);
     return rows.map(row => ({ sessionId, cwd: row.cwd, recap: row.recap, createdAt: row.createdAt * 1000 }));
   }
   async stopLoop(sessionId: string) {

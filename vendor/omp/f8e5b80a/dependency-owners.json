@@ -1,0 +1,30 @@
+{
+  "sourceRevision": "f8e5b80af1229795be26731e0904864a0090f3de",
+  "overrides": {
+    "@oh-my-pi/omp-stats@19.6.0>lucide-react": "1.79.0",
+    "@oh-my-pi/omp-stats@19.6.0>react": "19.3.1",
+    "@oh-my-pi/omp-stats@19.6.0>react-dom": "19.3.1",
+    "@oh-my-pi/pi-agent-core@19.6.0>@opentelemetry/api": "1.10.0",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@babel/parser": "8.1.3",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@opentelemetry/api": "1.10.0",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@opentelemetry/context-async-hooks": "3.1.1",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@opentelemetry/exporter-logs-otlp-proto": "0.301.2",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@opentelemetry/exporter-metrics-otlp-proto": "0.301.2",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@opentelemetry/exporter-trace-otlp-proto": "0.301.2",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@opentelemetry/resources": "3.1.1",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@opentelemetry/sdk-logs": "3.1.1",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@opentelemetry/sdk-metrics": "3.1.1",
+    "@oh-my-pi/pi-coding-agent@19.6.0>@opentelemetry/sdk-trace": "3.1.1",
+    "@oh-my-pi/pi-coding-agent@19.6.0>axe-core": "4.14.1",
+    "@oh-my-pi/pi-coding-agent@19.6.0>puppeteer-core": "25.18.1",
+    "@oh-my-pi/pi-coding-agent@19.6.0>yaml": "2.9.1"
+  },
+  "registryOverrides": {
+    "@oh-my-pi/pi-natives-darwin-arm64": "19.6.0",
+    "@oh-my-pi/pi-natives-darwin-x64": "19.6.0",
+    "@oh-my-pi/pi-natives-linux-arm64": "19.6.0",
+    "@oh-my-pi/pi-natives-linux-x64": "19.6.0",
+    "@oh-my-pi/pi-natives-win32-arm64": "19.6.0",
+    "@oh-my-pi/pi-natives-win32-x64": "19.6.0"
+  }
+}

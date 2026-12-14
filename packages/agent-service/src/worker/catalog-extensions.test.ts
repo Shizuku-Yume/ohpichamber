@@ -3,8 +3,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Settings, resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
-import { cfgDisabledExtensions } from '@oh-my-pi/pi-coding-agent/extensibility/settings';
-import { cfgDisabledProviders, cfgEnabledProviders } from '@oh-my-pi/pi-coding-agent/config/model-settings';
+import { cfgDisabledExtensions, cfgDisabledExtensionList } from '@oh-my-pi/pi-coding-agent/extensibility/settings';
+import { cfgDisabledProviders } from '@oh-my-pi/pi-coding-agent/config/model-settings';
 import { getAllProvidersInfo } from '@oh-my-pi/pi-coding-agent/discovery';
 import { reset } from '@oh-my-pi/pi-coding-agent/capability';
 import { NativeExtensions } from './catalog-extensions.ts';
@@ -88,16 +88,14 @@ test('provider switches persist to native disabledProviders and refresh reflects
   } finally { await f.close(); }
 });
 
-test('user-source opt-out writes enabledProviders only and leaves disabledProviders untouched', async () => {
+test('user-source toggle is explicitly unsupported in OMP 19.6.0 and leaves disabledProviders untouched', async () => {
   const f = await fixture();
   try {
-    const before = await f.extensions.readInventory();
-    const provider = before.providers.find(candidate => candidate.id === 'opencode');
-    expect(provider?.foreignUserSource).toBe(true);
     const disabledBefore = [...cfgDisabledProviders.get(f.settings)];
-    await f.extensions.toggle({ expectedRevision: '0', providerId: 'opencode', enabled: false, userSource: true }, '1');
+    await expect(
+      f.extensions.toggle({ expectedRevision: '0', providerId: 'opencode', enabled: false, userSource: true }, '1'),
+    ).rejects.toMatchObject({ status: 422, code: 'UNSUPPORTED_CAPABILITY' });
     expect(cfgDisabledProviders.get(f.settings)).toEqual(disabledBefore);
-    expect(cfgEnabledProviders.get(f.settings)).not.toContain('opencode');
   } finally { await f.close(); }
 });
 
@@ -109,11 +107,13 @@ test('item switches persist disabledExtensions and refresh reflects them', async
     if (skill === undefined) throw new Error('Missing skill row');
     expect(skill.enabled).toBe(true);
     await f.extensions.toggle({ expectedRevision: '0', providerId: skill.providerId, extensionId: skill.id, enabled: false }, '1');
+    expect(cfgDisabledExtensionList.get(f.settings)).toContain('skill:lint-fix');
     expect(cfgDisabledExtensions.get(f.settings)).toContain('skill:lint-fix');
     const disabled = (await f.extensions.readInventory()).items.find(item => item.id === skill.id);
     expect(disabled?.enabled).toBe(false);
     expect(disabled?.disabledReason).toBe('item-disabled');
     await f.extensions.toggle({ expectedRevision: '1', providerId: skill.providerId, extensionId: skill.id, enabled: true }, '2');
+    expect(cfgDisabledExtensionList.get(f.settings)).not.toContain('skill:lint-fix');
     expect(cfgDisabledExtensions.get(f.settings)).not.toContain('skill:lint-fix');
     expect((await f.extensions.readInventory()).items.find(item => item.id === skill.id)?.enabled).toBe(true);
   } finally { await f.close(); }

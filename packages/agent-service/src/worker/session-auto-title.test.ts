@@ -227,9 +227,9 @@ test('a real CJK greeting still issues the conversation-context request, and a d
   // deferred attempt swaps in the conversation-subject prompt instead.
   const openingRequest = result.requests.find(entry => entry.kind === 'title-opening');
   const contextRequest = result.requests.find(entry => entry.kind === 'title-context');
-  expect(openingRequest?.system).toContain('Answer `<title/>` for greetings');
+  expect(openingRequest?.system).toContain('<title>none</title>');
   expect(contextRequest?.system).toContain('may not have a task yet');
-  expect(contextRequest?.system).not.toContain('Answer `<title/>` for greetings');
+  expect(contextRequest?.system).not.toContain('Answer `<title>none</title>` for greetings');
   expect(contextRequest?.system.toLowerCase()).toContain('never invent a task');
   // The context carries the operator's greeting and the assistant's answer.
   expect(contextRequest?.text).toContain('<chat>');
@@ -246,9 +246,9 @@ test('the deferred prompt makes a greeting-exchange model return a title instead
  // This is the exact live failure — one 你好 turn, no second prompt.
  const result = await session({
   titlePrompt: system => (
-   system.includes('Answer `<title/>` for greetings')
-    ? streamText('none')
-    : streamText('<title>空工作区问候</title>')
+   system.includes('may not have a task yet')
+    ? streamText('<title>空工作区问候</title>')
+    : streamText('none')
   ),
  }, '你好');
  try {
@@ -265,9 +265,9 @@ test('auto-title re-arm test', async () => {
  const result = await session(
   {
    titlePrompt: system => (
-    system.includes('Answer `<title/>` for greetings')
-     ? streamText('none')
-     : streamText('<title>统计路由修复</title>')
+    system.includes('may not have a task yet')
+     ? streamText('<title>统计路由修复</title>')
+     : streamText('none')
    ),
   },
   '看看统计路由',

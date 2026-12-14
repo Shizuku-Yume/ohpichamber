@@ -5,11 +5,12 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import { homedir } from 'node:os';
 import { findRepoRoot } from '@oh-my-pi/pi-coding-agent/capability/fs';
-import { isProviderEnabled, isUserSourceEnabled } from '@oh-my-pi/pi-coding-agent/capability';
+import { isProviderEnabled } from '@oh-my-pi/pi-coding-agent/capability';
 import { getAncestorDirs } from '@oh-my-pi/pi-coding-agent/discovery/builtin';
 import { getUserPathCandidates, getProjectPathCandidates } from '@oh-my-pi/pi-coding-agent/discovery/agents';
-import { resolveUserPath, getUserPath, getProjectPath, listClaudePluginRoots, clearClaudePluginRootsCache, type ClaudePluginRoot } from '@oh-my-pi/pi-coding-agent/discovery/helpers';
+import { getProjectPath, listClaudePluginRoots, clearClaudePluginRootsCache, type ClaudePluginRoot } from '@oh-my-pi/pi-coding-agent/discovery/helpers';
 import { listOmpExtensionRoots } from '@oh-my-pi/pi-coding-agent/discovery/omp-extension-roots';
+import { getAgentDir } from '@oh-my-pi/pi-utils';
 import { getManagedSkillsDir } from '@oh-my-pi/pi-coding-agent/autolearn/managed-skills';
 import { expandTilde } from '@oh-my-pi/pi-coding-agent/tools/path-utils';
 import { legacyProviderAllowed } from '@oh-my-pi/pi-coding-agent/discovery/agent-plugin-format';
@@ -173,7 +174,7 @@ export class WorkerSkills {
     if (options.enabled === false) return;
     const ctx = { cwd: this.context.cwd, home: homedir(), repoRoot: await findRepoRoot(this.context.cwd) };
     const selectedNativeRoot = join(this.context.agentDirectory, 'skills');
-    if (resolve(resolveUserPath(ctx, 'native', 'skills')!) !== resolve(selectedNativeRoot)) {
+    if (resolve(join(getAgentDir(), 'skills')) !== resolve(selectedNativeRoot)) {
       throw new ProjectionError(503, 'SKILL_APPLY_FAILED', 'Native skill discovery is not scoped to this worker agent directory');
     }
     const roots = new Set<string>();
@@ -192,9 +193,6 @@ export class WorkerSkills {
     }
     for (const source of ['claude', 'codex'] as const) {
       if (!isProviderEnabled(source)) continue;
-      const userEnabled = source === 'claude' ? options.enableClaudeUser || isUserSourceEnabled(source)
-        : options.enableCodexUser || isUserSourceEnabled(source);
-      if (userEnabled) { const root = resolveUserPath(ctx, source, 'skills'); if (root) roots.add(root); }
       if (source === 'claude') {
         if (options.enableClaudeProject !== false) for (const ancestor of getAncestorDirs(ctx.cwd, ctx.repoRoot ?? ctx.home)) {
           if (resolve(ancestor.dir) !== resolve(ctx.home)) roots.add(join(ancestor.dir, '.claude', 'skills'));
@@ -203,12 +201,9 @@ export class WorkerSkills {
         const root = getProjectPath(ctx, source, 'skills'); if (root) roots.add(root);
       }
     }
-    for (const source of ['github', 'opencode'] as const) {
-      if (!isProviderEnabled(source)) continue;
-      const projectRoot = getProjectPath(ctx, source, 'skills');
+    if (isProviderEnabled('opencode')) {
+      const projectRoot = getProjectPath(ctx, 'opencode', 'skills');
       if (projectRoot) roots.add(projectRoot);
-      const userRoot = getUserPath(ctx, source, 'skills');
-      if (userRoot) roots.add(userRoot);
     }
     if (isProviderEnabled('omp-plugins') || isProviderEnabled('agent-plugins')) {
       const extensions = await listOmpExtensionRoots({ ...ctx, extensionRoots: options.extensionRoots });
@@ -218,7 +213,6 @@ export class WorkerSkills {
       const plugins = await listClaudePluginRoots(ctx.home, ctx.cwd);
       if (plugins.warnings.length > 0) throw new ProjectionError(503, 'SKILL_APPLY_FAILED', 'Native skill plugin roots could not be loaded');
       for (const root of plugins.roots) {
-        if (root.scope !== 'project' && root.origin === 'claude' && !options.enableClaudeUser && !isUserSourceEnabled('claude') && !isUserSourceEnabled('claude-plugins')) continue;
         if (isProviderEnabled('claude-plugins') && await legacyProviderAllowed(root.path, 'skills')) {
           for (const directory of await this.legacyPluginDirectories(root)) roots.add(directory);
         } else if (isProviderEnabled('agent-plugins')) roots.add(join(root.path, 'skills'));

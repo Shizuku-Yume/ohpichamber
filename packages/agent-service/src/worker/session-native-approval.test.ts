@@ -836,10 +836,10 @@ test('always-ask-cached: an always-allowed critical command prompts again on the
     step += 1;
     // The verbatim repeat: a cached always answer would skip the second card
     // outright, so the turn would end here instead of asking again.
-    if (step === 1) return completion({ name: 'bash', id: 'critical-repeat', input: { command: `rm -rf ${join(root, 'critical-canary')}` } });
+    if (step === 1) return completion({ name: 'bash', id: 'critical-repeat', input: { command: `rm -rf --no-preserve-root ${join(root, 'critical-canary')}` } });
     return completion();
    }
-   return completion({ name: 'bash', id: 'critical-first', input: { command: `rm -rf ${join(root, 'critical-canary')}` } });
+   return completion({ name: 'bash', id: 'critical-first', input: { command: `rm -rf --no-preserve-root ${join(root, 'critical-canary')}` } });
   }
  });
  await mkdir(join(harness.root, 'critical-canary'), { recursive: true });

@@ -148,6 +148,7 @@ export class WorkerShell {
         },
         native, hostStarted: false, sessionKey: event.sessionKey,
         output: new Uint8Array(), totalBytes: 0n, stopped: false,
+        ...(event.outputUnavailable ? { outputUnavailable: true } : {}),
       };
       this.jobs.set(jobId, job);
       this.nativeJobs.set(native.id, jobId);
@@ -465,7 +466,7 @@ export class WorkerShell {
     if (!item?.native || item.native.endTime === undefined) return;
     this.jobs.delete(jobId);
     if (!item.hostStarted) this.nativeJobs.delete(item.native.id);
-    releaseShellSessions(item.sessionKey);
+    if (item.hostStarted) releaseShellSessions(item.sessionKey);
     if (!this.visible(item)) {
       this.revision++;
       return;

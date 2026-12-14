@@ -231,7 +231,7 @@ function nativeProviderApi(api: string): NonNullable<NativeProviderConfig['api']
  switch (api) {
   case 'openai-completions': case 'openai-responses': case 'openai-codex-responses':
   case 'azure-openai-responses': case 'anthropic-messages': case 'bedrock-converse-stream':
-  case 'google-generative-ai': case 'google-gemini-cli': case 'google-vertex':
+  case 'google-generative-ai': case 'google-vertex':
   case 'openrouter-decisions': case 'openai-decisions': case 'google-decisions':
   case 'workers-ai-systemone': case 'liquid-systemone': case 'nace-systemone':
   case 'typesafe':

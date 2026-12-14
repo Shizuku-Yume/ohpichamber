@@ -790,9 +790,9 @@ describe('MCP OAuth failure pass-through through WorkerMcp', () => {
       // error=access_denied; that redirect target is the flow's own redirect_uri.
       const callbackUrl = new URL(authorizationUrl.searchParams.get('redirect_uri') ?? '');
       callbackUrl.search = `?error=access_denied&error_description=${encodeURIComponent('The user denied the request')}&state=${authorizationUrl.searchParams.get('state')}`;
-      // The callback server answers a denial with 500; the browser status is not
-      // the outcome — the flow's error is.
-      expect((await fetch(callbackUrl)).status).toBe(500);
+      // The callback server answers a consent denial cleanly with 200 HTML;
+      // the browser status is not the outcome — the flow's error is.
+      expect((await fetch(callbackUrl)).status).toBe(200);
 
       const failing = await outcome(settledRead(mcp, configuration));
       if ('error' in failing) throw failing.error;

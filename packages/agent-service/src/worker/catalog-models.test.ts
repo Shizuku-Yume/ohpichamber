@@ -959,7 +959,7 @@ test('resolveProviderDisplayName returns official names for well-known providers
   expect(resolveProviderDisplayName('aihubmix')).toBe('AiHubMix');
   expect(resolveProviderDisplayName('anthropic')).toBe('Anthropic');
   expect(resolveProviderDisplayName('openai')).toBe('OpenAI');
-  expect(resolveProviderDisplayName('google')).toContain('Google');
+  expect(resolveProviderDisplayName('google')).toBe('Gemini API key');
   expect(resolveProviderDisplayName('custom-provider', 'My Custom Provider')).toBe('My Custom Provider');
 });
 
@@ -1079,7 +1079,7 @@ test('bundled catalog metadata fills a known model id from the provider rows', a
       modelId: 'gpt-5.6',
       catalog: {
         source: 'omp-catalog', input: ['text', 'image'], contextWindow: 1050000, maxTokens: 128000,
-        cost: { input: 4, output: 20, cacheRead: 0.4, cacheWrite: 5 },
+        cost: { input: 5, output: 30, cacheRead: 0.5, cacheWrite: 6.25 },
         reasoning: true,
         thinking: { mode: 'effort', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
         family: 'gpt',

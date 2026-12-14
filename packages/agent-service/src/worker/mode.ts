@@ -213,20 +213,34 @@ class GoalVerifyingController extends RpcGoalController {
 /** Project durable mode on the selected branch, including the terminal goal record. */
 export function readSessionMode(manager: SessionManager): SessionMode {
   const context = manager.buildSessionContext();
-  if (context.mode === 'goal' || context.mode === 'goal_paused') {
-    const data = goalFromModeData(context.modeData);
+  const branch = manager.getBranch();
+  let lastModeEntry: Extract<(typeof branch)[number], { type: 'mode_change' }> | undefined;
+  for (let index = branch.length - 1; index >= 0; index--) {
+    const entry = branch[index];
+    if (entry.type === 'mode_change') {
+      lastModeEntry = entry;
+      break;
+    }
+  }
+  const effectiveMode = context.mode === 'none' && lastModeEntry?.mode === 'plan_paused'
+    ? 'plan_paused'
+    : context.mode;
+  const effectiveModeData = effectiveMode === 'plan_paused' && context.mode === 'none'
+    ? lastModeEntry?.data
+    : context.modeData;
+  if (effectiveMode === 'goal' || effectiveMode === 'goal_paused') {
+    const data = goalFromModeData(effectiveModeData);
     const parsed = SessionModeSchema.safeParse({
-      kind: 'goal', status: context.mode === 'goal_paused' ? 'paused' : data?.status,
+      kind: 'goal', status: effectiveMode === 'goal_paused' ? 'paused' : data?.status,
       objective: data?.objective, tokenBudget: data?.tokenBudget ?? null, tokensUsed: data?.tokensUsed
     });
     if (parsed.success) return parsed.data;
   }
-  if (context.mode === 'plan' || context.mode === 'plan_paused') {
-    const data = PlanModeDataSchema.safeParse(context.modeData);
-    return { kind: 'plan', status: context.mode === 'plan' ? 'active' : 'paused', planReference: planReference(data.success ? data.data.planFilePath : undefined) };
+  if (effectiveMode === 'plan' || effectiveMode === 'plan_paused') {
+    const data = PlanModeDataSchema.safeParse(effectiveModeData);
+    return { kind: 'plan', status: effectiveMode === 'plan' ? 'active' : 'paused', planReference: planReference(data.success ? data.data.planFilePath : undefined) };
   }
-  if (context.mode === 'vibe') return { kind: 'vibe' };
-  const branch = manager.getBranch();
+  if (effectiveMode === 'vibe') return { kind: 'vibe' };
   for (let index = branch.length - 1; index >= 0; index--) {
     const entry = branch[index];
     if (entry.type === 'mode_change') break;
@@ -343,6 +357,7 @@ export class WorkerModeController {
       promptCustomMessage: input => startGoalRun ? startGoalRun(() => nativePrompt(input)) : nativePrompt(input),
       waitForIdle: () => session.waitForIdle(),
       get isStreaming() { return session.isStreaming; },
+      get isRunActive() { return session.isRunActive; },
       get isDisposed() { return session.isDisposed; },
       get isSessionTransitioning() { return session.isSessionTransitioning; },
       get hasAdmittedSubmission() { return session.hasAdmittedSubmission; },
@@ -359,14 +374,15 @@ export class WorkerModeController {
       costGate: session.costGate,
       onUsage: journalJudgmentUsage(session.sessionManager),
     }, session, this.goalChecker, this.goalMaxAutoTurns, objective => this.goalContext(objective));
+    const sessionMode = readSessionMode(session.sessionManager);
     const context = session.sessionManager.buildSessionContext();
     const parsed = PlanModeDataSchema.safeParse(context.modeData);
-    if (!parsed.success && context.modeData !== undefined && (context.mode === 'plan' || context.mode === 'plan_paused')) {
+    if (!parsed.success && context.modeData !== undefined && (context.mode === 'plan' || sessionMode.kind === 'plan')) {
       throw new ProjectionError(503, 'SESSION_RESTORE_FAILED', 'Stored plan mode is invalid');
     }
     const data = parsed.success ? parsed.data : undefined;
-    this.current = context.mode === 'plan' || context.mode === 'plan_paused'
-      ? { kind: 'plan', status: context.mode === 'plan' ? 'active' : 'paused', planReference: planReference(data?.planFilePath) }
+    this.current = sessionMode.kind === 'plan'
+      ? { kind: 'plan', status: sessionMode.status, planReference: sessionMode.planReference }
       : context.mode === 'vibe' ? { kind: 'vibe' } : { kind: 'main' };
     if (this.current.kind === 'plan' && data?.previousTools) {
       this.previous = { tools: data.previousTools, mounted: data.previousMounted ?? [], registered: data.previousRegistered ?? data.previousTools, model: data.previousModel };

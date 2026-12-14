@@ -73,7 +73,7 @@ test('snapshot and history read a persisted session without starting a worker', 
 
     const recaps = await request(`/api/agent/v1/sessions/${rootSessionId}/recaps`);
     expect(recaps).toEqual({ status: 200, body: { recaps: [] } });
-    recordSessionRecap(manager.getSessionId(), cwd, 'Referenced native recap');
+    recordSessionRecap(manager.getSessionId(), cwd, 'Referenced native recap', join(agentDirectory, 'history.db'));
     expect((await request(`/api/agent/v1/sessions/${rootSessionId}/recaps`)).body.recaps).toEqual([
       expect.objectContaining({ sessionId: rootSessionId, cwd, recap: 'Referenced native recap' }),
     ]);
@@ -167,9 +167,10 @@ test('a listed unreferenced OMP session reads cold and promotes on its first reo
     expect(HistoryPageSchema.parse(history.body).messages.map(message => message.role)).toEqual(['user', 'assistant']);
 
     const recapsPath = `/api/agent/v1/sessions/${encodeURIComponent(sessionId)}/recaps`;
+    const journalPath = join(agentDirectory, 'history.db');
     expect(await request(recapsPath)).toEqual({ status: 200, body: { recaps: [] } });
-    recordSessionRecap(sessionId, cwd, 'Native cold recap');
-    recordSessionRecap(sessionId, join(root, 'other-workspace'), 'Do not cross workspace scope');
+    recordSessionRecap(sessionId, cwd, 'Native cold recap', journalPath);
+    recordSessionRecap(sessionId, join(root, 'other-workspace'), 'Do not cross workspace scope', journalPath);
     expect((await request(recapsPath)).body.recaps).toEqual([
       expect.objectContaining({ sessionId, cwd, recap: 'Native cold recap' }),
     ]);
@@ -187,7 +188,7 @@ test('a listed unreferenced OMP session reads cold and promotes on its first reo
     expect((await sessionWorkers()).map((worker: { rootSessionId: string }) => worker.rootSessionId)).toEqual([sessionId]);
 
     // A discovered branch has its own native identity even when its parent is registered.
-    recordSessionRecap(branchSessionId, cwd, 'Native branch recap');
+    recordSessionRecap(branchSessionId, cwd, 'Native branch recap', journalPath);
     expect((await request(`/api/agent/v1/sessions/${branchSessionId}/recaps`)).body.recaps).toEqual([
       expect.objectContaining({ sessionId: branchSessionId, cwd, recap: 'Native branch recap' }),
     ]);
@@ -213,7 +214,7 @@ test('a listed unreferenced OMP session reads cold and promotes on its first reo
     }) })).status).toBe(200);
     expect((await request(`/internal/sessions/${sessionId}/relocation/finalize`, { method: 'POST',
       body: JSON.stringify({ transactionId: 'native-recap-move', action: 'commit' }) })).status).toBe(200);
-    recordSessionRecap(sessionId, destinationCwd, 'Moved native recap');
+    recordSessionRecap(sessionId, destinationCwd, 'Moved native recap', journalPath);
     expect((await request(recapsPath)).body.recaps).toEqual([
       expect.objectContaining({ sessionId, cwd: destinationCwd, recap: 'Moved native recap' }),
     ]);

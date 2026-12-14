@@ -19,6 +19,7 @@ import {
   OMP_MODEL_APIS,
   OMP_MODEL_KINDS,
   OMP_MODEL_TOKENIZERS,
+  OMP_STANDARD_THINKING_EFFORTS,
   OMP_THINKING_EFFORTS,
   OMP_THINKING_MODES,
 } from '@ohpichamber/agent-contract';
@@ -232,7 +233,7 @@ export const ModelThinkingFields: React.FC<ModelDisclosureFieldsProps> = ({
                   onUpdate((row) => ({ ...row, thinkingDefaultLevel: '' }));
                   return;
                 }
-                const matched = OMP_THINKING_EFFORTS.find((entry) => entry === next);
+                const matched = OMP_STANDARD_THINKING_EFFORTS.find((entry) => entry === next);
                 if (matched) onUpdate((row) => ({ ...row, thinkingDefaultLevel: matched }));
               }}
               disabled={disabled}
@@ -242,7 +243,7 @@ export const ModelThinkingFields: React.FC<ModelDisclosureFieldsProps> = ({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={UNSET_VALUE}>{t('settings.providers.page.custom.omp.option.default')}</SelectItem>
-                {OMP_THINKING_EFFORTS.map((effort) => (
+                {OMP_STANDARD_THINKING_EFFORTS.map((effort) => (
                   <SelectItem key={effort} value={effort}>{effort}</SelectItem>
                 ))}
               </SelectContent>

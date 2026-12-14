@@ -1,7 +1,7 @@
 import type { AgentMessage } from '@oh-my-pi/pi-agent-core';
 import { completeSimple, type AssistantMessage, type Context, type Model } from '@oh-my-pi/pi-ai';
 import { register } from '@oh-my-pi/pi-coding-agent/config/registry';
-import { parseComposerPrediction, parseComposerPredictions } from '@oh-my-pi/pi-coding-agent/modes/controllers/composer-prediction-controller';
+import { parseComposerPrediction, parseComposerPredictions } from '@oh-my-pi/pi-coding-agent/session/composer-prediction';
 import composerPredictionPrompt from '@oh-my-pi/pi-coding-agent/prompts/system/composer-prediction-user' with { type: 'text' };
 import type { AgentSession, EphemeralTurnOptions, EphemeralTurnResult } from '@oh-my-pi/pi-coding-agent/session/agent-session';
 import { isAdvisorCard } from '@oh-my-pi/pi-coding-agent/session/queued-messages';

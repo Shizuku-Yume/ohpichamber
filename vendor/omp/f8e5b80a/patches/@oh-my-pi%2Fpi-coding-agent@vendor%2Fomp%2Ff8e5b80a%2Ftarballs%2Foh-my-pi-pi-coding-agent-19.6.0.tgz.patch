@@ -1,5 +1,5 @@
 diff --git a/src/async/job-manager.ts b/src/async/job-manager.ts
-index 79663312b07b12b932a5f436b9762ff37ac6846c..60783bd7b245f94cc254a36b06164778c9bf2517 100644
+index a7021b4ebf0fd4d014a1f7ed6020e17796f2743d..c217a842de7753a88efd9d56da9aca4b7a2f2404 100644
 --- a/src/async/job-manager.ts
 +++ b/src/async/job-manager.ts
 @@ -1,4 +1,5 @@
@@ -8,26 +8,26 @@ index 79663312b07b12b932a5f436b9762ff37ac6846c..60783bd7b245f94cc254a36b06164778
  import type { PipeStreams } from "@oh-my-pi/pi-natives";
  import { isRecord, logger, truncate } from "@oh-my-pi/pi-utils";
  import { collapseCommand } from "../cli/ps-model";
-@@ -386,6 +387,9 @@ export interface AsyncJobManagerApi {
- 	readonly atCapacity: boolean;
+@@ -459,6 +460,9 @@ export interface AsyncJobManagerApi {
+ 	notifyJob(batch: JobNotify): void;
  	/** Calls `listener` whenever a job settles; returns the unsubscribe. */
  	onJobSettled(listener: () => void): () => void;
 +	observeBashJobs?(listener: (event: BashJobEvent) => void): () => void;
 +	readonly hasBashJobObservers?: boolean;
 +	emitBashJobEvent?(event: BashJobEvent): void;
  	/**
- 	 * Calls `listener` whenever what a job view shows may have moved: a job was
- 	 * registered, started, reported progress, settled, was promoted to the
-@@ -503,6 +507,7 @@ export class AsyncJobManager implements AsyncJobManagerApi {
+ 	 * Calls `listener` whenever a completion may have stopped being pending for its
+ 	 * owner with no job settling at that moment: a delivery attempt ended (delivered,
+@@ -630,6 +634,7 @@ export class AsyncJobManager implements AsyncJobManagerApi {
  	/** Live widgets of this root's jobs; set by the root session when widgets are available. */
  	widgets: JobWidgetRegistry | undefined;
  	readonly #settleListeners = new Set<() => void>();
 +	readonly #bashJobObservers = createBashJobObserverRegistry();
+ 	readonly #deliverySettleListeners = new Set<() => void>();
  	readonly #changeListeners = new Set<(id: string) => void>();
  
- 	/**
-@@ -542,6 +547,19 @@ export class AsyncJobManager implements AsyncJobManagerApi {
- 		}
+@@ -645,6 +650,19 @@ export class AsyncJobManager implements AsyncJobManagerApi {
+ 		};
  	}
  
 +	observeBashJobs(listener: (event: BashJobEvent) => void): () => void {
@@ -43,22 +43,22 @@ index 79663312b07b12b932a5f436b9762ff37ac6846c..60783bd7b245f94cc254a36b06164778
 +		this.#bashJobObservers.emitBashJobEvent(event);
 +	}
 +
- 	#filterJobs(jobs: Iterable<AsyncJob>, filter?: AsyncJobFilter): AsyncJob[] {
- 		if (!filter) return Array.from(jobs);
- 		const out: AsyncJob[] = [];
-@@ -1167,6 +1185,7 @@ export class AsyncJobManager implements AsyncJobManagerApi {
- 		this.#consumedJobResults.clear();
- 		this.#releasedForegroundJobs.clear();
+ 	onDeliverySettled(listener: () => void): () => void {
+ 		this.#deliverySettleListeners.add(listener);
+ 		return () => {
+@@ -1441,6 +1459,7 @@ export class AsyncJobManager implements AsyncJobManagerApi {
+ 		this.#usedAutoIds.clear();
  		this.#deliverySinks.clear();
+ 		this.#notifySinks.clear();
 +		this.#bashJobObservers.dispose();
  		this.widgets?.dispose();
  		this.widgets = undefined;
  		return jobsSettled && drained;
 diff --git a/src/config/registry.ts b/src/config/registry.ts
-index d0c30551884ea25a216d09e7cc425f2c808021c5..b323dfaf0e310789b0073cfe46fd465197aa602c 100644
+index 91ec91aae0288d6f4292d2a11d9d0b3b60a24397..344954e705f60d559155b6dfe46d5c0800dbaf5c 100644
 --- a/src/config/registry.ts
 +++ b/src/config/registry.ts
-@@ -118,6 +118,11 @@ interface DefinitionBase {
+@@ -130,6 +130,11 @@ interface DefinitionBase {
  	 * `set`/`override` — e.g. flooring request limits. May throw like `validate`.
  	 */
  	normalize?: (value: unknown) => unknown;
@@ -71,12 +71,12 @@ index d0c30551884ea25a216d09e7cc425f2c808021c5..b323dfaf0e310789b0073cfe46fd4651
  
  export interface BooleanDefinition extends DefinitionBase {
 diff --git a/src/config/settings.ts b/src/config/settings.ts
-index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f58574232 100644
+index 7bce297aef8e69ba9d4a56840af2d471375a1b7e..d121ecf5ea741fa27fb14f671d6c29f3cf87ab4c 100644
 --- a/src/config/settings.ts
 +++ b/src/config/settings.ts
-@@ -35,6 +35,13 @@ import { pollFile } from "@oh-my-pi/pi-natives/file-poll";
- import { withFileLock } from "@oh-my-pi/pi-utils/file-lock";
+@@ -36,6 +36,13 @@ import { withFileLock } from "@oh-my-pi/pi-utils/file-lock";
  import { JSONC, YAML } from "bun";
+ import { configOverlayPaths, readConfigOverlay } from "./config-overlays";
  import { invalidate as invalidateCapabilityFsCache } from "../capability/fs";
 +import {
 +	createPersistedLayersSessionPin,
@@ -88,7 +88,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  import { type Settings as SettingsCapabilityItem, settingsCapability } from "../capability/settings";
  import type { ModelRole } from "../config/model-roles";
  import { loadCapability } from "../discovery";
-@@ -770,6 +777,8 @@ export class Settings {
+@@ -844,6 +851,8 @@ export class Settings {
  	#overrides: RawSettings = {};
  	/** Settings whose runtime override is a soft-pinned default ({@link pinDefaultValue}). */
  	#softPins = new Set<AnySetting>();
@@ -97,7 +97,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  	/** Merged view (global + project + overrides) */
  	#merged: RawSettings = {};
  	/** Monotonic revision of merged layers and cwd-scoped resolution. */
-@@ -1246,6 +1255,12 @@ export class Settings {
+@@ -1368,6 +1377,12 @@ export class Settings {
  			setByPath(this.#overrides, setting.segments, value);
  		}
  		this.#rebuildMerged();
@@ -110,7 +110,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  		if (persistGlobal) this.#queueSave();
  		this.#fireIfChanged(setting, prev);
  	}
-@@ -1263,6 +1278,7 @@ export class Settings {
+@@ -1385,6 +1400,7 @@ export class Settings {
  		this.#releaseSoftPin(setting);
  		if (current !== undefined) this.#stageGlobal(setting.segments, undefined);
  		this.#rebuildMerged();
@@ -118,7 +118,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  		if (current !== undefined) this.#queueSave();
  		this.#fireIfChanged(setting, prev);
  	}
-@@ -1294,6 +1310,7 @@ export class Settings {
+@@ -1416,6 +1432,7 @@ export class Settings {
  			this.#stageGlobal([...setting.segments, key], value);
  		}
  		this.#rebuildMerged();
@@ -126,7 +126,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  		if (staged) this.#queueSave();
  		this.#fireIfChanged(setting, prev);
  	}
-@@ -1336,6 +1353,52 @@ export class Settings {
+@@ -1459,6 +1476,52 @@ export class Settings {
  		deleteByPath(this.#overrides, setting.segments);
  	}
  
@@ -179,7 +179,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  	/**
  	 * Registry plumbing behind `Setting.pinDefault`: overrides `setting` with its default unless a
  	 * layer configures it, keeping the override soft — a global write or unset of the setting, or a
-@@ -1344,7 +1407,9 @@ export class Settings {
+@@ -1467,7 +1530,9 @@ export class Settings {
  	 */
  	pinDefaultValue(setting: AnySetting): void {
  		if (this.#mirror) return this.#forward(this.#mirror, { op: "pinDefaultValue", id: setting.id });
@@ -190,7 +190,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  		if (value === undefined || this.isConfigured(setting)) return;
  		this.writeValue(setting, value, "override");
  		this.#softPins.add(setting);
-@@ -1451,7 +1516,15 @@ export class Settings {
+@@ -1586,7 +1651,15 @@ export class Settings {
  	 * call. Stopped by {@link stopWatching} / {@link cancelPendingSaves}.
  	 */
  	startWatching(): void {
@@ -207,7 +207,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  		this.#watchingFiles = true;
  		this.#syncConfigPolls();
  	}
-@@ -1465,6 +1538,34 @@ export class Settings {
+@@ -1600,6 +1673,34 @@ export class Settings {
  		this.#configPolls.clear();
  	}
  
@@ -242,7 +242,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  	/** Every current config source, resolved; missing ones are polled too, so their creation is seen. */
  	#configWatchPaths(): Set<string> {
  		const projectCwd = path.resolve(this.#cwd);
-@@ -1620,6 +1721,11 @@ export class Settings {
+@@ -1769,6 +1870,11 @@ export class Settings {
  		}
  		if (options?.includeParents && this.#parent) await this.#parent.reloadFromDisk(options);
  		if (!this.#persist) return;
@@ -254,70 +254,82 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  		await this.#exclusive("strict", () => this.#reloadPersistedLayers("strict"));
  	}
  
-@@ -1727,6 +1833,26 @@ export class Settings {
- 				}
+@@ -1821,6 +1927,11 @@ export class Settings {
  			}
- 			const settled = this.#settlePins(layers);
-+			// Fork-owned hook (`ohpichamber/session-settings`): a watching session's
-+			// reload re-reads nothing — every persisted layer stays exactly as the
-+			// session started on it. The global layer is as agent-writable as the
-+			// project layer (the default `write` approval mode writes
-+			// `<agentDir>/config.yml` without a card), and the file cannot tell a user
-+			// edit from an agent write, so a mid-session edit of ANY persisted layer —
-+			// a looser approval mode, a bash.patterns allow, an emptied
-+			// restrictedFolders, a replacement shellPath — never reaches the live
-+			// session. The user's own Settings edit still governs: the Host replays it
-+			// into the session in memory on its explicit reload signal. The pin is the
-+			// started layer object itself: validation and the merge see exactly what
-+			// the session was started on, and the file on disk is never rewritten —
-+			// its edits apply to the next session. Instances that never seat a watcher
-+			// (the OMP TUI, stateless catalog workers) keep OMP's native live layers
-+			// untouched.
-+			if (persistedLayersSessionPin.armed(this)) {
-+				layers.global = this.#global;
-+				layers.project = this.#project;
-+				layers.configOverlay = this.#configOverlay;
-+			} else if (projectLayerSessionPin.armed(this)) layers.project = this.#project;
- 			if (!keepLastGood) this.#validateAll(this.#mergeOverParent(this.#mergeOwnLayers(layers)), this.#cwd);
  
- 			const previous = this.#snapshot();
-@@ -1737,6 +1863,14 @@ export class Settings {
+ 			// A rejected global or overlay edit must not change which providers feed the project layer.
++			// Fork-owned hook (`ohpichamber/session-settings`): a watching session's reload
++			// re-reads nothing — every persisted layer (and its source metadata) stays
++			// exactly as the session started on it, selected before any adopt/commit runs.
++			const freezePersisted = persistedLayersSessionPin.armed(this);
++			const freezeProjectOnly = !freezePersisted && projectLayerSessionPin.armed(this);
+ 			let layers = this.#ownLayers();
+ 			const adopted: LayerRefresh[] = [];
+ 			const adopt = (refresh: LayerRefresh): boolean => {
+@@ -1832,7 +1943,7 @@ export class Settings {
+ 				return true;
+ 			};
+ 			let activeConfigPath = this.#configPath;
+-			if (globalResult.status === "fulfilled") {
++			if (!freezePersisted && globalResult.status === "fulfilled") {
+ 				const { configPath } = globalResult.value;
+ 				// A config this instance moved aside as malformed reads as missing until a save
+ 				// recreates it; keep the last good layer instead of rebuilding it from pending writes.
+@@ -1849,7 +1960,7 @@ export class Settings {
+ 				});
+ 				if (accepted) activeConfigPath = configPath;
+ 			}
+-			if (overlayResult.status === "fulfilled") {
++			if (!freezePersisted && overlayResult.status === "fulfilled") {
+ 				const overlay = this.#mergeConfigOverlays(overlayResult.value, layers.global, activeConfigPath);
+ 				adopt({
+ 					layer: "configOverlay",
+@@ -1861,7 +1972,7 @@ export class Settings {
+ 					},
+ 				});
+ 			}
+-			if (projectResult.status === "fulfilled") {
++			if (!freezePersisted && !freezeProjectOnly && projectResult.status === "fulfilled") {
+ 				const project = this.#resolveProjectRead(projectResult.value, layers);
+ 				this.#applyPendingProjectWrites(project.settings);
+ 				const source = project.sourcePaths.join(", ") || getProjectAgentDir(this.#cwd);
+@@ -1887,6 +1998,12 @@ export class Settings {
  			this.#overrides = layers.overrides;
  			for (const setting of settled) this.#softPins.delete(setting);
  			this.#rebuildMerged();
 +			// Fork-owned hook (`ohpichamber/session-settings`): a reload that leaves a
-+			// soft-pin-default setting unconfigured — the user removed the key in an
-+			// editor — re-pins the fork default, so a live worker returns to it without
-+			// waiting for a restart; a reload whose layers configure the setting settles
-+			// the pin instead.
++			// soft-pin-default setting unconfigured re-pins the fork default; a reload
++			// whose layers configure the setting settles the pin instead.
 +			for (const setting of allSettings()) {
 +				if (setting.definition.softPinDefault !== undefined) reapplyApprovalModePinAfterReload(this, setting);
 +			}
  			this.#fireChangesSince(previous);
  			return;
  		}
-@@ -1826,6 +1960,15 @@ export class Settings {
- 			const project = read ? this.#resolveProjectRead(read, layers) : undefined;
+@@ -1968,14 +2085,15 @@ export class Settings {
+ 		try {
+ 			if (normalized === this.#cwd) return;
+ 			await this.flush();
+-			const read = this.#persist ? await this.#readProjectSettings(true, { cwd: normalized }) : undefined;
++			const freezePersisted = persistedLayersSessionPin.armed(this);
++			const read = this.#persist && !freezePersisted ? await this.#readProjectSettings(true, { cwd: normalized }) : undefined;
+ 			const layers = {
+ 				global: this.#global,
+ 				configOverlay: this.#configOverlay,
+ 				overrides:
+ 					this.#savedRuntimeModelRoleOverrides.size === 0 ? this.#overrides : this.#buildOriginalOverrides(),
+ 			};
+-			const project = read ? this.#resolveProjectRead(read, layers) : undefined;
++			const project = read && !freezePersisted ? this.#resolveProjectRead(read, layers) : undefined;
  			const candidate: OwnLayers = { ...layers, project: project?.settings ?? this.#project };
  			const settledPins = this.#settlePins(candidate);
-+			// Fork-owned hook (`ohpichamber/session-settings`): the re-scope adopts the new
-+			// project layer exactly as OMP reads it — starting on a project is native
-+			// behavior the pin never filters — unless this instance's persisted layers are
-+			// frozen for the session: a mid-session move then keeps the layers the session
-+			// started on, exactly like the disk-reload freeze. Because the re-scope adopts
-+			// through the instance's own `#project` field below, an unfrozen watching
-+			// session's pinned layer moves with the new scope: later disk reloads pin to
-+			// what this scope started on.
-+			if (persistedLayersSessionPin.armed(this)) candidate.project = this.#project;
  			this.#validateAll(this.#mergeOverParent(this.#mergeOwnLayers(candidate)), normalized);
- 
- 			const previous = this.#snapshot();
-@@ -1833,11 +1976,14 @@ export class Settings {
+@@ -1985,11 +2103,14 @@ export class Settings {
  			this.#overrides = candidate.overrides;
  			for (const setting of settledPins) this.#softPins.delete(setting);
  			this.#savedRuntimeModelRoleOverrides.clear();
 -			if (project) {
-+			if (project && !persistedLayersSessionPin.armed(this)) {
++			if (project && !freezePersisted) {
  				this.#project = project.settings;
  				this.#commitProjectRead(project);
  			}
@@ -328,31 +340,28 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  			this.#fireChangesSince(previous);
  			this.#syncConfigPolls();
  		} catch (error) {
-@@ -3673,6 +3819,8 @@ export class Settings {
- 
- 		migrateKokoroSpeechSettings(raw);
+@@ -3901,6 +4022,8 @@ export class Settings {
+ 		migrateRetiredSpeechSettings(raw);
+ 		migrateBooleanSecretsEnabled(raw);
  
 +		migrateToolCommandSettings(raw);
 +
  		// BM25 tool discovery removal: tools.discoveryMode / tools.essentialOverride /
  		// mcp.discoveryMode / mcp.discoveryDefaultServers are gone with no
  		// replacement (`tools.commands` stays at its own default). Dead keys are
-@@ -4250,6 +4398,14 @@ export class Settings {
+@@ -4479,6 +4602,11 @@ export class Settings {
  	 * Notifies every setting whose effective value changed.
  	 */
  	#adoptSavedGlobal(saved: RawSettings, source: string): void {
 +		// Fork-owned hook (`ohpichamber/session-settings`): a watching session
 +		// never adopts file content into its live layers, and the save path is no
-+		// exception — `saved` is the file as re-read (every key an agent planted
-+		// in it included) with this save's own staged paths merged in. The user's
-+		// staged values are already in the live layer, because `#stageGlobal`
-+		// mutates it in place before any save runs; the file keeps whatever else
-+		// it held for the next session, exactly like every other disk edit.
++		// exception — `saved` is the file as re-read with this save's own staged paths
++		// merged in; the user's staged values are already in the live layer.
 +		if (persistedLayersSessionPin.armed(this)) return;
  		this.#applyPendingGlobalWrites(saved);
  		this.#keepReadableValues(saved, this.#global, source);
- 		if (!this.#acceptsLayers({ ...this.#ownLayers(), global: saved }, source)) return;
-@@ -4496,6 +4652,12 @@ export function withActiveSettings<T>(instance: Settings | undefined, fn: () =>
+ 		const overlay = this.#writableConfigOverlay(saved, source);
+@@ -4734,6 +4862,12 @@ export function withActiveSettings<T>(instance: Settings | undefined, fn: () =>
  
  let globalInstance: Settings | null = null;
  let globalInstancePromise: Promise<Settings> | null = null;
@@ -365,7 +374,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  let boundSettingsInstance: Settings | null = null;
  let boundSettingsMethods = new Map<PropertyKey, unknown>();
  /** Releases the effects hold {@link Settings.installGlobalMirror} took for the current global mirror. */
-@@ -4555,6 +4717,9 @@ export function resetSettingsForTest(): void {
+@@ -4793,6 +4927,9 @@ export function resetSettingsForTest(): void {
  	liveSettingsInstances.clear();
  	globalInstance = null;
  	globalInstancePromise = null;
@@ -377,7 +386,7 @@ index 18b92913f8b6459d3994f7765023eb730ffd330d..5b026640bebb3df8bd1bb9f6e1e8d26f
  	// Effect-owned process state (theme, redaction, request limits, …) returns to its defaults.
 diff --git a/src/ohpichamber/bash-job-events.ts b/src/ohpichamber/bash-job-events.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..daf921c5c81c5fb1e814eec0fd8a7301f99ca30d
+index 0000000000000000000000000000000000000000..ef71b5c7ac3dcf5eeab1b0caef1fa08989311a7d
 --- /dev/null
 +++ b/src/ohpichamber/bash-job-events.ts
 @@ -0,0 +1,47 @@
@@ -391,7 +400,7 @@ index 0000000000000000000000000000000000000000..daf921c5c81c5fb1e814eec0fd8a7301
 +
 +/** Executor observations; terminal publication still waits for the managed job promise. */
 +export type BashJobEvent =
-+	| { type: "started"; jobId: string; sessionKey: string }
++	| { type: "started"; jobId: string; sessionKey: string; outputUnavailable?: boolean }
 +	| { type: "chunk"; jobId: string; chunk: string }
 +	| { type: "finished"; jobId: string; exitCode: number | undefined; cancelled: boolean; timedOut: boolean };
 +
@@ -713,18 +722,18 @@ index 0000000000000000000000000000000000000000..9d00e0d1a1adf541b1f8874d5e2c6ba8
 +	}
 +}
 diff --git a/src/sdk.ts b/src/sdk.ts
-index 671e8f40eece19902a747ed621ddc887774f7c21..38aa1b2e065af418196e789b964f40dc2d9873b4 100644
+index d047239bbbb4acf585cb67731608dce3488ace26..3be6050dbcc4a00246f86a361f90f9250dd1ca8f 100644
 --- a/src/sdk.ts
 +++ b/src/sdk.ts
-@@ -38,6 +38,7 @@ import { withCredentialRedaction } from "@oh-my-pi/pi-ai/providers/transform-mes
- import { sendsImageInputOnWire } from "@oh-my-pi/pi-ai/providers/vision-guard";
+@@ -43,6 +43,7 @@ import { sendsImageInputOnWire } from "@oh-my-pi/pi-ai/providers/vision-guard";
+ import { serviceTierFamily } from "@oh-my-pi/pi-ai/types";
  import { syncOpenAIResponsesHistoryTexts } from "@oh-my-pi/pi-ai/utils";
  import { FALLBACK_DIALECT, preferredDialect } from "@oh-my-pi/pi-catalog/identity";
 +import type { ModelRefreshStrategy } from "@oh-my-pi/pi-catalog/model-manager";
  import { $env, isInteractiveHost } from "@oh-my-pi/pi-utils/env";
- import { getAgentDir, getModelDbPath, getProjectDir } from "@oh-my-pi/pi-utils/dirs";
+ import { getAgentDir, getHistoryDbPath, getModelDbPath, getProjectDir } from "@oh-my-pi/pi-utils/dirs";
  import * as logger from "@oh-my-pi/pi-utils/logger";
-@@ -644,6 +645,11 @@ export interface CreateAgentSessionOptions {
+@@ -693,6 +694,11 @@ export interface CreateAgentSessionOptions {
  	authStorage?: AuthStorage;
  	/** Model registry. Default: constructed from <agentDir>/models.yml */
  	modelRegistry?: ModelRegistry;
@@ -736,7 +745,7 @@ index 671e8f40eece19902a747ed621ddc887774f7c21..38aa1b2e065af418196e789b964f40dc
  	/**
  	 * Request credential resolver. Defaults to the model registry's normal
  	 * session-affine resolver. Security scans use this narrow seam to keep one
-@@ -3862,7 +3868,9 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
+@@ -4115,7 +4121,9 @@ async function createAgentSessionScoped(options: CreateAgentSessionOptions): Pro
  					(defaultRoleConfigured || !pick) &&
  					modelRegistry.getDiscoverableProviders().length > 0
  				) {
@@ -748,26 +757,28 @@ index 671e8f40eece19902a747ed621ddc887774f7c21..38aa1b2e065af418196e789b964f40dc
  						fallbackCandidates = await resolveAllowedModels(modelRegistry, settings, modelMatchPreferences);
  						pick = pickDefaultAvailableModel(fallbackCandidates.filter(hasModelAuth), provider =>
 diff --git a/src/tools/bash.ts b/src/tools/bash.ts
-index 55614fe2b6d3d3d5e171b994a9d1a8efccf5d212..19886baf39f4fe65b665e6c6322ce0c1758c8c13 100644
+index 97fcecd4023964c0808e1502d10aa6909503c1dd..8bb8ce9160ce6ea6dc2555433ee9069b05ba3eab 100644
 --- a/src/tools/bash.ts
 +++ b/src/tools/bash.ts
-@@ -19,6 +19,7 @@ import type {
- } from "@oh-my-pi/pi-agent-core";
- import type { ImageContent } from "@oh-my-pi/pi-ai";
- import { PipeStreams, repairHeredocContinuations, type ShellCommands, shellBuiltins } from "@oh-my-pi/pi-natives";
+@@ -47,6 +47,7 @@ import {
+ 	resolveAutoBackgroundWaitMs,
+ } from "../async";
+ import { LineJournal, runJobOutputs } from "../async/job-output";
 +import { emitBashJobEvent } from "../ohpichamber/bash-job-events";
- import { $which, isEnoent, logger, prompt, spillUrl } from "@oh-my-pi/pi-utils";
- import { $env } from "@oh-my-pi/pi-utils/env";
- import { isPosixShell } from "@oh-my-pi/pi-utils/procmgr";
-@@ -1680,6 +1681,7 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
+ import { NotifyAllowance } from "../async/notify";
+ import {
+ 	pauseShellJobDeadline,
+@@ -1878,6 +1879,9 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
  						onChunk: chunk => {
  							outputModified = Date.now();
- 							outputTap.append(chunk);
-+							if (manager.hasBashJobObservers) emitBashJobEvent(manager, { type: "chunk", jobId, chunk });
- 							notifier?.poll();
- 						},
- 						onPreview: text => {
-@@ -1706,6 +1708,15 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
+ 							journal.push(chunk);
++							if (!sanitizeOutput && manager.hasBashJobObservers) {
++								emitBashJobEvent(manager, { type: "chunk", jobId, chunk });
++							}
+ 							if (!sanitizeOutput || notifier) notifyTap.append(chunk);
+ 							if (backgrounded) notifier?.poll();
+ 							else notifier?.skip();
+@@ -1912,6 +1916,15 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
  						// The result that follows carries the job's last output, matches included.
  						notifier?.stop();
  					});
@@ -782,30 +793,36 @@ index 55614fe2b6d3d3d5e171b994a9d1a8efccf5d212..19886baf39f4fe65b665e6c6322ce0c1
 +					}
  					if (result.artifactError) latestProgressDetails = { meta: { artifactError: result.artifactError } };
  					const wallTimeMs = performance.now() - wallTimeStart;
- 					const finalResult = await this.#buildCompletedResult(result, options.timeoutSec, {
-@@ -1775,6 +1786,11 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
+ 					const rawResult = await this.#buildCompletedResult(result, options.timeoutSec, {
+@@ -1988,6 +2001,15 @@ export class BashTool implements AgentTool<BashToolSchema, BashToolDetails> {
  			},
  		);
  
 +		if (manager.hasBashJobObservers) {
-+			const sessionKey = options.foreground ? (options.sessionId ?? "") : `${options.sessionId ?? ""}:async:${jobId}`;
-+			emitBashJobEvent(manager, { type: "started", jobId, sessionKey });
++			emitBashJobEvent(manager, {
++				type: "started",
++				jobId,
++				sessionKey: options.sessionId ?? "",
++				...(sanitizeOutput ? { outputUnavailable: true } : {}),
++			});
 +		}
 +
  		return {
  			jobId,
  			completion: completion.promise,
 diff --git a/src/tools/settings.ts b/src/tools/settings.ts
-index caa3d2091ac7c95609ba0cf169a224d439c7c572..fd6d83666e3b6050800e77481496968819652a6f 100644
+index d72ac4284ead69964cd8c93b595caa1620b685aa..8b332262a09d0192ce888498c99d6761323a49a1 100644
 --- a/src/tools/settings.ts
 +++ b/src/tools/settings.ts
-@@ -1,4 +1,5 @@
+@@ -1,6 +1,7 @@
+ import { judgeQuestions } from "@oh-my-pi/pi-ai";
+ import { isRecord } from "@oh-my-pi/pi-utils";
  import { combine, register } from "../config/registry";
 +import { FORK_APPROVAL_MODE_DEFAULT } from "../ohpichamber/session-settings";
  import { cfgAutolearnEnabled } from "../autolearn/settings";
  import { cfgBashEnabled } from "../exec/settings";
  import { cfgEditMode } from "../edit/settings";
-@@ -314,7 +315,11 @@ export const cfgToolsApprovalMode = register({
+@@ -452,7 +453,11 @@ export const cfgToolsApprovalMode = register({
  	id: "tools.approvalMode",
  	type: "enum",
  	values: ["always-ask", "always-ask-cached", "write", "yolo"] as const,
@@ -818,7 +835,7 @@ index caa3d2091ac7c95609ba0cf169a224d439c7c572..fd6d83666e3b6050800e774814969688
  		tab: "interaction",
  		group: "Approvals",
 diff --git a/src/utils/redact-url.ts b/src/utils/redact-url.ts
-index 1704f1620ea36eab0c9d525f754ece71fdb222c9..34276393aa464f7eb01c88455cc2a63ae745a5b7 100644
+index f3cfd29f8c441a75b09bf474e5e9c655b2773122..5713f7d8d3ee30935be1be30423bc7d6d02b44db 100644
 --- a/src/utils/redact-url.ts
 +++ b/src/utils/redact-url.ts
 @@ -1,3 +1,5 @@
@@ -837,4 +854,4 @@ index 1704f1620ea36eab0c9d525f754ece71fdb222c9..34276393aa464f7eb01c88455cc2a63a
 +		}
  		return parsed.toString();
  	} catch {
- 		// An unparseable URL can still carry credentials.
+ 		// An unparseable URL can still carry credentials, whose password may hold `/` or `@`: drop through the last `@`.

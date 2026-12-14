@@ -11,6 +11,7 @@ import {
   type OmpModelOverrideRead,
   type OmpModelTokenizer,
   type OmpProviderApi,
+  type OmpStandardThinkingEffort,
   type OmpThinkingEffort,
   type OmpThinkingMode,
   type ProviderModelDiscoveryResult,
@@ -70,7 +71,7 @@ export interface ModelRow {
   reasoning?: boolean;
   thinkingMode: '' | OmpThinkingMode;
   thinkingEfforts: OmpThinkingEffort[];
-  thinkingDefaultLevel: '' | OmpThinkingEffort;
+  thinkingDefaultLevel: '' | OmpStandardThinkingEffort;
   thinkingSupportsDisplay: TriState;
   thinkingRequiresEffort: TriState;
   thinkingEffortMapJson: string;

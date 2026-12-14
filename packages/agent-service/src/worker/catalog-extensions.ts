@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, sep } from 'node:path';
 import type { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';
-import { cfgDisabledProviders, cfgEnabledProviders } from '@oh-my-pi/pi-coding-agent/config/model-settings';
-import { cfgDisabledExtensions } from '@oh-my-pi/pi-coding-agent/extensibility/settings';
+import { cfgDisabledProviders } from '@oh-my-pi/pi-coding-agent/config/model-settings';
+import { cfgDisabledExtensionList, cfgDisabledExtensions, cfgEnabledExtensions } from '@oh-my-pi/pi-coding-agent/extensibility/settings';
 import type { Capability, EffectiveExtensionRoots } from '@oh-my-pi/pi-coding-agent/capability/types';
 import {
- getAllProvidersInfo, initializeWithSettings, isForeignUserProvider, isProviderEnabled, isUserSourceEnabled, loadCapability,
+ getAllProvidersInfo, initializeWithSettings, isProviderEnabled, loadCapability,
 } from '@oh-my-pi/pi-coding-agent/discovery';
 import { skillCapability } from '@oh-my-pi/pi-coding-agent/capability/skill';
 import { ruleCapability } from '@oh-my-pi/pi-coding-agent/capability/rule';
@@ -106,15 +106,11 @@ function disabledReason(
  source: ProjectedSource,
  nativeDisabled: boolean,
  shadowed: boolean,
- userSources: (source: string) => boolean,
  providerEnabled: (source: string) => boolean,
 ): ExtensionDisabledReason | undefined {
  if (shadowed) return undefined;
  if (nativeDisabled) return 'item-disabled';
  if (!providerEnabled(source.provider)) return 'provider-disabled';
- // omp-native marketplace roots under ~/.omp/plugins are not the foreign tree.
- if (source.provider === 'claude-plugins' && source.origin !== undefined && source.origin !== 'claude') return undefined;
- if (source.level === 'user' && !userSources(source.provider)) return 'user-opt-in';
  return undefined;
 }
 
@@ -140,8 +136,8 @@ export class NativeExtensions {
   return getAllProvidersInfo().map(provider => ({
    id: provider.id, displayName: provider.displayName, description: provider.description,
    priority: provider.priority, capabilities: provider.capabilities, enabled: provider.enabled,
-   userSourceEnabled: isUserSourceEnabled(provider.id),
-   foreignUserSource: isForeignUserProvider(provider.id),
+   userSourceEnabled: false,
+   foreignUserSource: false,
    itemCount: counts.get(provider.id) ?? 0,
   }));
  }
@@ -184,7 +180,7 @@ export class NativeExtensions {
     occurrences.set(base, occurrence);
     const shadowed = Boolean(item._shadowed);
     const nativeDisabled = nativeId !== undefined && disabledExtensions.has(nativeId);
-    const reason = disabledReason(source, nativeDisabled, shadowed, isUserSourceEnabled, isProviderEnabled);
+    const reason = disabledReason(source, nativeDisabled, shadowed, isProviderEnabled);
     const row: ExtensionItem = {
      id: occurrence === 1 ? base : `${base}_${occurrence}`,
      kind, name, providerId: source.provider, providerName: source.providerName,
@@ -316,8 +312,7 @@ export class NativeExtensions {
    const provider = inventory.providers.find(candidate => candidate.id === request.providerId);
    if (provider === undefined) throw new ProjectionError(404, 'INVALID_REQUEST', 'The discovery provider is not registered');
    if (request.extensionId === undefined && request.userSource === true) {
-    cfgEnabledProviders.set(this.context.settings, withMember(
-     cfgEnabledProviders.get(this.context.settings), provider.id, request.enabled));
+    throw new ProjectionError(422, 'UNSUPPORTED_CAPABILITY', 'User-level provider sources are unsupported in OMP 19.6.0');
    } else if (request.extensionId === undefined) {
     cfgDisabledProviders.set(this.context.settings, withMember(
      cfgDisabledProviders.get(this.context.settings), provider.id, !request.enabled));
@@ -332,8 +327,15 @@ export class NativeExtensions {
     if (!row.toggleable) throw new ProjectionError(422, 'UNSUPPORTED_CAPABILITY', 'This extension kind has no native per-item switch');
     const nativeId = nativeIds.get(row.id);
     if (nativeId === undefined) throw new ProjectionError(503, 'SERVICE_UNAVAILABLE', 'The extension row identity is unavailable');
-    cfgDisabledExtensions.set(this.context.settings, withMember(
-     cfgDisabledExtensions.get(this.context.settings), nativeId, !request.enabled));
+    if (request.enabled) {
+     cfgDisabledExtensionList.setMember(this.context.settings, nativeId, { member: false });
+     if (cfgDisabledExtensions.get(this.context.settings).includes(nativeId)) {
+      cfgEnabledExtensions.setMember(this.context.settings, nativeId, { member: true });
+     }
+    } else {
+     cfgEnabledExtensions.setMember(this.context.settings, nativeId, { member: false });
+     cfgDisabledExtensionList.setMember(this.context.settings, nativeId, { member: true });
+    }
    }
    try { await this.context.settings.flush(); }
    catch {

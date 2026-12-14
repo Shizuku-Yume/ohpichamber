@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { ACP_BUILTIN_SLASH_COMMANDS } from '@oh-my-pi/pi-coding-agent/slash-commands/acp-builtins';
+import { ACP_BUILTIN_RESERVED_NAMES } from '@oh-my-pi/pi-coding-agent/slash-commands/acp-builtins';
 import { BUILTIN_SLASH_COMMANDS_INTERNAL } from '@oh-my-pi/pi-coding-agent/slash-commands/builtin-registry';
 import { ALLOWED_BUILTIN_COMMANDS, isReadOnlyBuiltinCommand } from './builtin-commands.ts';
 
@@ -102,6 +102,12 @@ const EXCLUDED_BUILTIN_COMMANDS = {
   pause: 'TUI-only (handleTui); interactive agent freeze toggle is not exposed in WorkerSession',
   'forget-approvals': 'Excluded from generic slash dispatch; approval state is governed by Host authorization',
   quit: 'TUI-only (handleTui); terminal process quit is inapplicable to persistent Agent Service worker',
+  precise: 'TUI-only (handleTui); precise mode uses dedicated mode controls instead of headless slash dispatch',
+  ultrafast: 'TUI-only (handleTui); service tier switching is exposed through dedicated Model/Settings controls',
+  sampling: 'TUI-only (handleTui); session sampling overrides are managed via Model/Settings controls',
+  secrets: 'TUI-only (handleTui); secret management is owned by the OhPiChamber Host secrets gateway',
+  schedule: 'TUI-only (handleTui); scheduled tasks are managed by the OhPiChamber Host scheduler',
+  perf: 'TUI-only (handleTui); terminal CPU sampling reports are inapplicable to headless WorkerSession',
 } as const satisfies Record<string, string>;
 
 const WORKER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -404,7 +410,7 @@ const EXPECTED_OMP_PLAN_MODE_CALLS = {
     'session.getMountedToolCommandNames',
     'session.configuredThinkingLevel',
     'session.setPlanModeState',
-    'session.restoreNonMCPToolPresentation',
+    // #restorePrePlanToolPresentation() encapsulates restoreNonMCPToolPresentation in 19.6.0
     'session.setPlanModeState',
     'session.configuredThinkingLevel',
     'session.getEnabledToolNames',
@@ -663,10 +669,11 @@ describe('OMP builtin slash command mirror drift', () => {
   });
 
   if (!process.env.OMP_DRIFT_COMMANDS_FIXTURE) {
-    test('ACP_BUILTIN_SLASH_COMMANDS matches handled entries in BUILTIN_SLASH_COMMANDS_INTERNAL', () => {
-      const handledInInternal = BUILTIN_SLASH_COMMANDS_INTERNAL.filter(c => c.handle !== undefined).map(c => c.name);
-      const acpNames = ACP_BUILTIN_SLASH_COMMANDS.map(c => c.name);
-      expect(acpNames).toEqual(handledInInternal);
+    test('ACP_BUILTIN_RESERVED_NAMES matches handled entries in BUILTIN_SLASH_COMMANDS_INTERNAL', () => {
+      const handledInInternal = BUILTIN_SLASH_COMMANDS_INTERNAL.filter(c => c.handle !== undefined);
+      for (const cmd of handledInInternal) {
+        expect(ACP_BUILTIN_RESERVED_NAMES.has(cmd.name)).toBe(true);
+      }
     });
 
     test('CUSTOM_HANDLED_BUILTIN_COMMANDS match explicit handlers inside WorkerSession command dispatch', () => {

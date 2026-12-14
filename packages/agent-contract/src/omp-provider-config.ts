@@ -49,7 +49,11 @@ export const OMP_THINKING_MODES = ['effort', 'budget', 'google-level', 'anthropi
 export const OmpThinkingModeSchema = z.enum(OMP_THINKING_MODES);
 export type OmpThinkingMode = z.infer<typeof OmpThinkingModeSchema>;
 
-export const OMP_THINKING_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export const OMP_STANDARD_THINKING_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export const OmpStandardThinkingEffortSchema = z.enum(OMP_STANDARD_THINKING_EFFORTS);
+export type OmpStandardThinkingEffort = z.infer<typeof OmpStandardThinkingEffortSchema>;
+
+export const OMP_THINKING_EFFORTS = [...OMP_STANDARD_THINKING_EFFORTS, 'persistent'] as const;
 export const OmpThinkingEffortSchema = z.enum(OMP_THINKING_EFFORTS);
 export type OmpThinkingEffort = z.infer<typeof OmpThinkingEffortSchema>;
 
@@ -114,7 +118,7 @@ export const OmpThinkingEffortMapSchema = z.strictObject({
 export const OmpThinkingConfigSchema = z.strictObject({
   mode: OmpThinkingModeSchema,
   efforts: z.array(OmpThinkingEffortSchema),
-  defaultLevel: OmpThinkingEffortSchema.optional(),
+  defaultLevel: OmpStandardThinkingEffortSchema.optional(),
   effortMap: OmpThinkingEffortMapSchema.optional(),
   supportsDisplay: z.boolean().optional(),
   requiresEffort: z.boolean().optional(),

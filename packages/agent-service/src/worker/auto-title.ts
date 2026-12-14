@@ -108,7 +108,7 @@ export function firstUserMessageText(messages: readonly AgentMessage[]): string 
 /**
  * Title prompt for the deferred retry only.
  *
- * OMP's default prompt answers `<title/>` for greetings and acknowledgements,
+ * OMP's default prompt answers `<title>none</title>` for greetings and acknowledgements,
  * which is right while a task may still arrive but leaves a greeting-only
  * session permanently `Untitled` — the exact live failure. This prompt keeps
  * OMP's output contract (`<title>…</title>`, 3-6 words, user's own words) and
@@ -125,6 +125,6 @@ export const DEFERRED_TITLE_SYSTEM_PROMPT = [
  "- Name the subject of the conversation in the user's own key words (the feature, component, error, or request they named).",
  '- A `<chat>` block summarizes the session: its first `<user>` turn is the opening request and later turns are the assistant replies.',
  '- The session may not have a task yet. When the exchange is only a greeting, an acknowledgement, or a short courtesy answer, title what the exchange is (for example a greeting exchange or an empty workspace) instead of declining.',
- '- Never answer an empty `<title/>` for a conversation that has already happened, and never invent a task the user did not mention.',
+ '- Never answer `<title>none</title>` or an empty `<title/>` for a conversation that has already happened, and never invent a task the user did not mention.',
  '- No quotes, trailing punctuation, or explanations.',
 ].join('\n');

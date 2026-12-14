@@ -320,7 +320,11 @@ export class NativePlugins {
       }
     }
     if (!entry) {
-      for (const candidate of getConfigDirPaths(basename(nativePath), { user: false, cwd })) {
+      const legacyFallbacks = [
+        ...getConfigDirPaths(basename(nativePath), { user: false, cwd }),
+        join(cwd, '.claude', basename(nativePath)),
+      ];
+      for (const candidate of legacyFallbacks) {
         if (candidate !== nativePath && await fileEntry(candidate)) {
           throw new ProjectionError(403, 'UNAUTHORIZED', 'Native fallback plugin overrides must be migrated before editing workspace settings');
         }

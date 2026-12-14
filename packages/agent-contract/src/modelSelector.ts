@@ -18,7 +18,7 @@
 import type { JsonObject, JsonValue } from './primitives.js';
 
 /** Thinking selectors, in OMP's display order. */
-export const THINKING_LEVELS = ['inherit', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export const THINKING_LEVELS = ['inherit', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'persistent'] as const;
 export type ThinkingLevel = (typeof THINKING_LEVELS)[number];
 
 /** OMP's session-level "pick per prompt" sentinel; never a concrete level. */

@@ -182,45 +182,46 @@ async function fixture({ respond, invoke, modelsYaml, configureCatalog = true }:
  }
 }
 
-test('bash job observation: a native async bash job reaches the shell projection with live output', async () => {
+test('bash job observation: a native foreground-promoted bash job reaches the shell projection with live output', async () => {
+ let turn = 0;
  const harness = await fixture({
   respond(payload) {
    if (payload.messages.at(-1)?.role === 'tool') return completion();
-   // A background job that prints its marker and then stays alive: the
-   // projection can only show the job row with its partial output while the
-   // job still runs when the SDK's bash tool emits started/chunk through the
-   // observer hook — without the hook the shell never learns the job exists.
-   return completion({ name: 'bash', id: 'hooks-bash', input: { command: 'printf hooks-job-output; sleep 30', async: true } });
+   turn += 1;
+   if (turn === 1) {
+    // OMP 19.6.0 starts every managed bash tool foregrounded (`async` removed)
+    // and promotes it to background on steer/timeout/detach while keeping the
+    // already-emitted chunks in the observed shell job buffer.
+    return completion({ name: 'bash', id: 'hooks-bash', input: { command: 'printf hooks-job-output; sleep 30' } });
+   }
+   return completion();
   }
  });
  try {
   // Approval is orthogonal to job observation; let the command run without a card.
   cfgToolsApprovalMode.override(harness.worker.session.settings, 'yolo');
-  // The run never ends: the sleeping background job keeps it paused, which is
-  // exactly the state that proves observation. The async bash tool registers
-  // its job before the call completes, so once the native session pauses —
-  // the run idle awaiting its background job — the shell projection must
-  // already carry the row: the SDK emitted `started` through the observer
-  // hook, and the output read must carry the printed bytes, delivered by
-  // `chunk` events long before the managed job promise settles. Subscribe
-  // before admission so the pause cannot race past the listener.
   const paused = Promise.withResolvers<void>();
+  const toolStarted = Promise.withResolvers<void>();
   const subscription = harness.worker.session.subscribe(event => {
+   if (event.type === 'tool_execution_start') toolStarted.resolve();
    if (event.type === 'agent_pause') {
     subscription();
     paused.resolve();
    }
   });
-  await harness.worker.operation({ type: 'prompt', runId: 'hooks-run', request: prompt('Run the output job in the background.') });
+  await harness.worker.operation({ type: 'prompt', runId: 'hooks-run', request: prompt('Run the output job.') });
+  await toolStarted.promise;
+  await Bun.sleep(250);
+  await harness.worker.operation({ type: 'steer', runId: 'hooks-run', request: prompt('Promote to background.') });
   await paused.promise;
   const snapshot = await harness.worker.operation({ type: 'shell', operation: { type: 'snapshot' } });
   if (snapshot.type !== 'shell' || snapshot.result.type !== 'snapshot') throw new Error('Expected shell snapshot');
-  const job = snapshot.result.snapshot.running.find(row => row.command === 'printf hooks-job-output; sleep 30');
-  expect(job).toBeDefined();
+  const jobRow = snapshot.result.snapshot.running.find(row => row.command === 'printf hooks-job-output; sleep 30');
+  expect(jobRow).toBeDefined();
   const output = await harness.worker.operation({
    type: 'shell', operation: {
     type: 'output',
-    request: { job: { jobId: job!.jobId, sessionId: job!.sessionId, epoch: job!.epoch, workerGeneration: job!.workerGeneration }, cursor: '0', tailBytes: 4096 },
+    request: { job: { jobId: jobRow!.jobId, sessionId: jobRow!.sessionId, epoch: jobRow!.epoch, workerGeneration: jobRow!.workerGeneration }, cursor: '0', tailBytes: 4096 },
    },
   });
   if (output.type !== 'shell' || output.result.type !== 'output') throw new Error('Expected shell output');

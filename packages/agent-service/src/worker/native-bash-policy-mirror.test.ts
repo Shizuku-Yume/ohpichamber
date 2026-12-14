@@ -51,12 +51,12 @@ test('a critical command pattern resolves an override-forced prompt in every mod
   const f = await fixture();
   try {
     cfgToolsApprovalMode.override(f.settings, 'write');
-    // `rm -rf /…` matches CRITICAL_BASH_PATTERNS: the SDK forces a per-call
+    // `rm -rf --no-preserve-root …` matches CRITICAL_BASH_PATTERNS: the SDK forces a per-call
     // prompt no mode or grant can cache. The mirror must surface exactly that —
     // `override: true` is what keeps the bridge from remembering an always answer.
     for (const mode of ['write', 'always-ask', 'always-ask-cached'] as const) {
       cfgToolsApprovalMode.override(f.settings, mode);
-      expect(f.resolve(f.call('rm -rf /tmp/matrix-canary')), mode).toEqual({ policy: 'prompt', override: true });
+      expect(f.resolve(f.call('rm -rf --no-preserve-root /tmp/matrix-canary')), mode).toEqual({ policy: 'prompt', override: true });
     }
   } finally { await f.close(); }
 });

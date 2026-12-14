@@ -88,7 +88,7 @@ test('provider switches persist to native disabledProviders and refresh reflects
   } finally { await f.close(); }
 });
 
-test('user-source toggle is explicitly unsupported in OMP 19.6.0 and leaves disabledProviders untouched', async () => {
+test('user-source toggle is explicitly unsupported in OMP 19.6.1 and leaves disabledProviders untouched', async () => {
   const f = await fixture();
   try {
     const disabledBefore = [...cfgDisabledProviders.get(f.settings)];

@@ -3,6 +3,7 @@ import { generateImage } from '@oh-my-pi/pi-ai/images';
 import { modelKind } from '@oh-my-pi/pi-catalog';
 import type { CreateAgentSessionOptions } from '@oh-my-pi/pi-coding-agent/sdk';
 import type { ModelRegistry } from '@oh-my-pi/pi-coding-agent/config/model-registry';
+import { defaultSessionModelPreset, getModelPreset } from '@oh-my-pi/pi-coding-agent/config/model-presets';
 import { cfgDisabledProviders, cfgEnabledModels } from '@oh-my-pi/pi-coding-agent/config/model-settings';
 import {
   filterAvailableModelsByEnabledPatterns, getModelMatchPreferences, pickDefaultAvailableModel,
@@ -79,10 +80,18 @@ export class NativeModels {
 
  async readModels(workspaceId: string, revision: string): Promise<ModelCatalog> {
   const state = await this.store.catalogState();
-  const cacheKey = `models|${workspaceId}|${revision}|${state}`;
+  // The workspace reader is not a live session. Preview the SDK's default
+  // without rebinding an existing session or changing any provider policy.
+  const source = this.context.settings;
+  const preset = defaultSessionModelPreset(source);
+  const presetKey = preset && [preset.preset, source.getOwnedModelPreset(preset.preset)?.entry, source.getModelRoles()];
+  const cacheKey = `models|${workspaceId}|${revision}|${state}|${JSON.stringify(presetKey)}`;
   const cached = this.catalogCache.get('models');
   if (cached?.key === cacheKey && cached.snapshot === this.context.modelRegistry.catalogRevision) return structuredClone(cached.catalog as ModelCatalog);
   await this.store.syncModelPolicies();
+  const settings = preset || source.sessionModelPreset ? source.previewSessionModelPreset(preset) : source;
+  const selected = preset && getModelPreset(source, preset.preset);
+  const hasPresetLevel = selected?.kind === 'found' && selected.preset.defaultThinkingLevel !== undefined;
   // A model is listed only when its provider can execute: configured
   // models.yml entries (including keyless endpoints), stored/environment/
   // oauth credentials, or native keyless local providers. The full bundled
@@ -95,7 +104,7 @@ export class NativeModels {
   const chatModels = this.context.modelRegistry.getAvailable()
    .filter(model => !Object.hasOwn(RETIRED_PROVIDER_IDS, model.provider) && hasUsableTokenLimits(model));
   const snapshot = this.context.modelRegistry.catalogRevision;
-  const allowedChat = new Set(filterAvailableModelsByEnabledPatterns(chatModels, cfgEnabledModels.get(this.context.settings), this.context.settings).map(model => modelKey({ providerId: model.provider, modelId: model.id })));
+  const allowedChat = new Set(filterAvailableModelsByEnabledPatterns(chatModels, cfgEnabledModels.get(source), source, settings).map(model => modelKey({ providerId: model.provider, modelId: model.id })));
   const disabledProviders = new Set(cfgDisabledProviders.get(this.context.settings));
   const models = chatModels
    .map(model => {
@@ -106,7 +115,7 @@ export class NativeModels {
   // limits, so they travel beside the chat models instead of through
   // `publicModel`: a `contextWindow` there would be invented.
   const rawImageModels = this.context.modelRegistry.getAvailable('all').filter(model => modelKind(model) === 'image' && !Object.hasOwn(RETIRED_PROVIDER_IDS, model.provider));
-  const allowedImage = new Set(filterAvailableModelsByEnabledPatterns(rawImageModels, cfgEnabledModels.get(this.context.settings), this.context.settings).map(model => modelKey({ providerId: model.provider, modelId: model.id })));
+  const allowedImage = new Set(filterAvailableModelsByEnabledPatterns(rawImageModels, cfgEnabledModels.get(source), source, settings).map(model => modelKey({ providerId: model.provider, modelId: model.id })));
   const imageModels = rawImageModels
    .map(model => {
     const key = modelKey({ providerId: model.provider, modelId: model.id });
@@ -119,10 +128,10 @@ export class NativeModels {
    });
   // Plan mode needs the `plan` role; resolve it exactly as the mode
   // controller does so the composer can disable Plan before a session exists.
-  const planRole = resolveRoleModelFull(this.context.settings, 'plan', this.context.modelRegistry.getAvailable(), undefined);
+  const planRole = resolveRoleModelFull(settings, 'plan', this.context.modelRegistry.getAvailable(), undefined);
   const catalog = ModelCatalogSchema.parse({
    workspaceId, revision, models, imageModels,
-   defaults: await this.readDefaults(), planRoleAvailable: planRole.model !== undefined
+   defaults: await this.readDefaults(settings, hasPresetLevel), planRoleAvailable: planRole.model !== undefined
   });
   this.catalogCache.set('models', { key: cacheKey, catalog, snapshot });
   return catalog;
@@ -133,8 +142,7 @@ export class NativeModels {
   * and `defaultThinkingLevel`, using the same allowed set and credential pick as
   * native session startup. The composer shows these only while no explicit choice exists.
   */
- private async readDefaults(): Promise<ModelCatalog['defaults']> {
-  const settings = this.context.settings;
+ private async readDefaults(settings: NativeModelsContext['settings'], hasPresetLevel: boolean): Promise<ModelCatalog['defaults']> {
   const matchPreferences = getModelMatchPreferences(settings);
   const allowed = await resolveAllowedModels(this.context.modelRegistry, settings, matchPreferences);
   const role = resolveModelRoleValue(settings.getModelRole('default'), allowed, { settings, matchPreferences });
@@ -143,8 +151,9 @@ export class NativeModels {
    provider => this.context.modelRegistry.hasConcreteAuth(provider),
   );
   if (!model) return { model: null, thinkingLevel: null };
-  const thinkingLevel = newSessionThinkingLevel(model,
-   role.explicitThinkingLevel ? role.thinkingLevel : undefined, cfgDefaultThinkingLevel.get(settings)) ?? null;
+  const configured = cfgDefaultThinkingLevel.get(settings);
+  const roleLevel = role.explicitThinkingLevel ? role.thinkingLevel : undefined;
+  const thinkingLevel = newSessionThinkingLevel(model, roleLevel ?? (hasPresetLevel ? configured : undefined), configured) ?? null;
   return { model: { providerId: model.provider, modelId: model.id }, thinkingLevel };
  }
 

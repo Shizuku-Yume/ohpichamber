@@ -10,14 +10,14 @@ import { parseRolesRecord } from '@/components/sections/shared/modelRoleSelector
 
 const PRESET_NAME_PATTERN = /^[a-zA-Z][\w-]*$/;
 
-export const PRESET_THINKING_LEVELS = ['auto', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export const PRESET_THINKING_LEVELS = ['auto', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'persistent'] as const;
 
 const PresetRolesRecordSchema = z.record(
   z.string(),
-  z.string().refine((value) => value.trim().length > 0),
+  z.string().refine((value) => value.trim().length > 0).nullable(),
 );
 
-const ModelPresetEntrySchema = z.object({
+const ModelPresetEntrySchema = z.strictObject({
   modelRoles: PresetRolesRecordSchema,
   defaultThinkingLevel: z.string().optional(),
 });
@@ -43,7 +43,7 @@ export function parseModelPresetsRecord(value: JsonValue | undefined): ModelPres
   const entries: ModelPresetsMap = {};
   for (const [name, raw] of Object.entries(parsed.data)) {
     const entry = ModelPresetEntrySchema.safeParse(raw);
-    if (!entry.success) {
+    if (!PRESET_NAME_PATTERN.test(name) || !entry.success) {
       entries[name] = { kind: 'invalid' };
       continue;
     }
@@ -107,30 +107,29 @@ export function effectiveRoleAssignments(rolesValue: JsonValue | undefined): Pre
 
 export function findActivePresetName(
   presets: Readonly<ModelPresetsMap>,
-  rolesValue: JsonValue | undefined,
-  defaultThinkingLevel: string | undefined,
+  selected: string | null,
 ): string | undefined {
-  const effective = effectiveRoleAssignments(rolesValue);
-  const effectiveNames = Object.keys(effective);
-  const names = Object.keys(presets).sort((a, b) => a.localeCompare(b));
-  return names.find((name) => {
-    const lookup = presets[name];
-    if (lookup?.kind !== 'valid') return false;
-    const { modelRoles, defaultThinkingLevel: presetLevel } = lookup.preset;
-    if (presetLevel !== undefined && presetLevel !== defaultThinkingLevel) return false;
-    const presetRoles = Object.keys(modelRoles);
-    return (
-      presetRoles.length === effectiveNames.length
-      && presetRoles.every((role) => Object.hasOwn(effective, role) && effective[role] === modelRoles[role])
-    );
-  });
+  return selected !== null && presets[selected]?.kind === 'valid' ? selected : undefined;
 }
 
-export function applyPresetChanges(preset: ModelPresetEntry): OmpSettingsChange[] {
-  const roles: JsonObject = { ...preset.modelRoles };
-  const changes: OmpSettingsChange[] = [{ id: 'modelRoles', value: roles }];
-  if (preset.defaultThinkingLevel !== undefined) {
-    changes.push({ id: 'defaultThinkingLevel', value: preset.defaultThinkingLevel });
+export function applyPresetChanges(name: string | null, selected: string | null): OmpSettingsChange[] {
+  return [{ id: 'modelPreset', value: name, expectedValue: selected }];
+}
+
+export function presetRecordChanges(
+  previous: JsonValue | undefined,
+  value: JsonObject,
+  selected: string | null,
+  originalName?: string,
+  nextName?: string,
+  latestSelection: JsonValue = selected,
+): OmpSettingsChange[] {
+  const changes: OmpSettingsChange[] = [{ id: 'modelPresets', value, expectedValue: previous ?? {} }];
+  // If another editor chose the name we're removing, a retry must conflict
+  // against our original selection rather than silently clearing their choice.
+  if (originalName !== undefined && originalName !== nextName
+    && (originalName === selected || originalName === latestSelection)) {
+    changes.push(...applyPresetChanges(nextName ?? null, selected));
   }
   return changes;
 }
@@ -149,7 +148,7 @@ export function presetDraftFromCurrentRoles(
 export function sanitizePresetRoles(modelRoles: Readonly<PresetRolesMap>): PresetRolesMap {
   const clean: PresetRolesMap = {};
   for (const [role, selector] of Object.entries(modelRoles)) {
-    if (selector.trim() !== '') clean[role] = selector;
+    if (selector === null || selector.trim() !== '') clean[role] = selector;
   }
   return clean;
 }

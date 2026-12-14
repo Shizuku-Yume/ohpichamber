@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ProblemDetails } from '@ohpichamber/agent-contract';
+import type { JsonValue, ProblemDetails } from '@ohpichamber/agent-contract';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -45,6 +45,7 @@ import {
   findActivePresetName,
   parseModelPresetsRecord,
   presetDraftFromCurrentRoles,
+  presetRecordChanges,
   savePresetInRecord,
   type ModelPresetEntry,
 } from './modelPresetLayout';
@@ -56,12 +57,28 @@ export const ModelRolesPage: React.FC = () => {
   const models = useSettingsModels(directory);
   const { state, updateSettings, loading, saving } = useOmpPageSettings('model-roles');
   const [customDialog, setCustomDialog] = React.useState<CustomRoleDialogState>(null);
-  const [presetDialog, setPresetDialog] = React.useState<ModelPresetDialogState>(null);
+  // Keep the original CAS inputs through a settings refresh or a 409 retry.
+  const [pendingDraft, setDraft] = React.useState<{
+    workspaceId: string;
+    dialog: NonNullable<ModelPresetDialogState>;
+    record: JsonValue | undefined;
+    selected: string | null;
+  } | null>(null);
+  const draft = pendingDraft?.workspaceId === state?.workspaceId ? pendingDraft : null;
+  const presetDialog = draft?.dialog ?? null;
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
 
   const rolesValue = state?.settings.find((setting) => setting.id === 'modelRoles')?.value;
   const modelTagsValue = state?.settings.find((setting) => setting.id === 'modelTags')?.value;
-  const presetsValue = state?.settings.find((setting) => setting.id === 'modelPresets')?.value;
+  const registry = state?.settings.find((setting) => setting.id === 'modelPresets');
+  const presetsValue = registry?.value;
+  const selection = state?.settings.find((setting) => setting.id === 'modelPreset');
+  const selected = typeof selection?.value === 'string' ? selection.value : null;
+  const canChoose = selection !== undefined && selection.conditionActive !== false;
+  const canEdit = registry !== undefined && registry.conditionActive !== false;
+  const openPresetDialog = (dialog: NonNullable<ModelPresetDialogState>) => {
+    if (state) setDraft({ workspaceId: state.workspaceId, dialog, record: presetsValue, selected });
+  };
 
   const roleSelectors = React.useMemo(
     () => Object.fromEntries(Object.entries(parseRolesRecord(rolesValue)).map(([role, value]) => [role, roleSelector(value)])),
@@ -82,10 +99,7 @@ export const ModelRolesPage: React.FC = () => {
     const value = state?.settings.find((setting) => setting.id === 'defaultThinkingLevel')?.value;
     return typeof value === 'string' && value.length > 0 ? value : undefined;
   }, [state]);
-  const activePresetName = React.useMemo(
-    () => findActivePresetName(presets, rolesValue, globalLevel),
-    [globalLevel, presets, rolesValue],
-  );
+  const activePresetName = findActivePresetName(presets, selected);
   const presetInitialEntry = React.useMemo((): ModelPresetEntry => {
     if (presetDialog?.mode === 'edit') {
       const lookup = presets[presetDialog.name];
@@ -154,20 +168,19 @@ export const ModelRolesPage: React.FC = () => {
     if (!saved) reportSaveProblem(observedProblem);
   }, [confirm, modelTags, reportSaveProblem, t, updateSettings]);
   const handleSavePreset = React.useCallback(async (input: ModelPresetSubmitInput): Promise<boolean> => {
+    if (!draft || !canEdit) return false;
+    const value = savePresetInRecord(draft.record, input.name, input.entry, input.originalName);
     let observedProblem: ProblemDetails | null = null;
     const saved = await updateSettings(
-      (latest) => {
-        const latestPresets = latest.settings.find((setting) => setting.id === 'modelPresets')?.value;
-        return [{
-          id: 'modelPresets',
-          value: savePresetInRecord(latestPresets, input.name, input.entry, input.originalName),
-        }];
-      },
+      latest => presetRecordChanges(
+        draft.record, value, draft.selected, input.originalName, input.name,
+        latest.settings.find(setting => setting.id === 'modelPreset')?.value,
+      ),
       { onProblem: (problem) => { observedProblem = problem; } },
     );
     if (!saved) reportSaveProblem(observedProblem);
     return saved;
-  }, [reportSaveProblem, updateSettings]);
+  }, [canEdit, draft, reportSaveProblem, updateSettings]);
 
   const handleDeletePreset = React.useCallback(async (name: string) => {
     const confirmed = await confirm({
@@ -180,26 +193,24 @@ export const ModelRolesPage: React.FC = () => {
 
     let observedProblem: ProblemDetails | null = null;
     const saved = await updateSettings(
-      (latest) => {
-        const latestPresets = latest.settings.find((setting) => setting.id === 'modelPresets')?.value;
-        return [{
-          id: 'modelPresets',
-          value: deletePresetFromRecord(latestPresets, name),
-        }];
-      },
+      latest => presetRecordChanges(
+        presetsValue, deletePresetFromRecord(presetsValue, name), selected, name, undefined,
+        latest.settings.find(setting => setting.id === 'modelPreset')?.value,
+      ),
       { onProblem: (problem) => { observedProblem = problem; } },
     );
     if (!saved) reportSaveProblem(observedProblem);
-  }, [confirm, reportSaveProblem, t, updateSettings]);
+  }, [confirm, presetsValue, reportSaveProblem, selected, t, updateSettings]);
 
-  const handleApplyPreset = React.useCallback(async (preset: ModelPresetEntry) => {
+  const handleApplyPreset = React.useCallback(async (name: string | null) => {
+    if (!canChoose) return;
     let observedProblem: ProblemDetails | null = null;
     const saved = await updateSettings(
-      () => applyPresetChanges(preset),
+      () => applyPresetChanges(name, selected),
       { onProblem: (problem) => { observedProblem = problem; } },
     );
     if (!saved) reportSaveProblem(observedProblem);
-  }, [reportSaveProblem, updateSettings]);
+  }, [canChoose, reportSaveProblem, selected, updateSettings]);
 
   const formatPresetSummary = (preset: ModelPresetEntry): string => {
     const roleCount = Object.keys(preset.modelRoles).length;
@@ -353,18 +364,34 @@ export const ModelRolesPage: React.FC = () => {
         description={t('settings.omp.modelRoles.section.presets.description')}
         settingsItem="model-roles.section.presets"
         headerAction={(
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={loading || !state || saving}
-            onClick={() => setPresetDialog({ mode: 'add' })}
-          >
-            <Icon name="add" className="size-3.5" />
-            {t('settings.omp.modelRoles.presets.addButton')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {selected !== null ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={loading || saving || !canChoose}
+                onClick={() => void handleApplyPreset(null)}
+              >
+                {t('settings.omp.modelRoles.presets.clearDefault')}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading || saving || !canEdit}
+              onClick={() => openPresetDialog({ mode: 'add' })}
+            >
+              <Icon name="add" className="size-3.5" />
+              {t('settings.omp.modelRoles.presets.addButton')}
+            </Button>
+          </div>
         )}
       >
+        {selection?.conditionActive === false ? (
+          <p className={SETTINGS_HELPER_CLASS}>{t('settings.omp.modelRoles.presets.overridden')}</p>
+        ) : null}
         {presetNames.length > 0 ? (
           <div className={SETTINGS_SPACE_ROW_CLASS}>
             {presetNames.map((name) => {
@@ -394,10 +421,10 @@ export const ModelRolesPage: React.FC = () => {
                       type="button"
                       variant="outline"
                       size="xs"
-                      disabled={loading || !state || saving || !isValid || isActive}
+                      disabled={loading || saving || !canChoose || !isValid || isActive}
                       aria-label={t('settings.omp.modelRoles.presets.applyAria', { name })}
                       onClick={() => {
-                        if (lookup?.kind === 'valid') void handleApplyPreset(lookup.preset);
+                        if (isValid) void handleApplyPreset(name);
                       }}
                     >
                       {t('settings.omp.modelRoles.presets.applyButton')}
@@ -406,11 +433,11 @@ export const ModelRolesPage: React.FC = () => {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      disabled={loading || !state || saving || !isValid}
+                      disabled={loading || saving || !canEdit || !isValid}
                       className={cn(SETTINGS_ICON_BUTTON_CLASS, 'shrink-0')}
                       aria-label={t('settings.omp.modelRoles.presets.editAria', { name })}
                       title={t('settings.omp.modelRoles.presets.editAria', { name })}
-                      onClick={() => setPresetDialog({ mode: 'edit', name })}
+                      onClick={() => openPresetDialog({ mode: 'edit', name })}
                     >
                       <Icon name="pencil" className="size-3.5" />
                     </Button>
@@ -418,7 +445,7 @@ export const ModelRolesPage: React.FC = () => {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      disabled={loading || !state || saving}
+                      disabled={loading || saving || !canEdit}
                       className={cn(SETTINGS_ICON_BUTTON_CLASS, 'shrink-0 hover:text-[var(--status-error)]')}
                       aria-label={t('settings.omp.modelRoles.presets.deleteAria', { name })}
                       title={t('settings.omp.modelRoles.presets.deleteAria', { name })}
@@ -460,7 +487,7 @@ export const ModelRolesPage: React.FC = () => {
         globalLevel={globalLevel}
         saving={saving}
         onOpenChange={(open) => {
-          if (!open) setPresetDialog(null);
+          if (!open) setDraft(null);
         }}
         onSubmit={handleSavePreset}
       />

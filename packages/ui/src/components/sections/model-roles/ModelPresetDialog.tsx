@@ -135,10 +135,14 @@ const ModelPresetDialogForm: React.FC<ModelPresetDialogFormProps> = ({
     ? t(PRESET_NAME_ERROR_KEYS[validation.reason])
     : null;
 
-  const setRole = React.useCallback((role: string, selector: string) => {
+  const selectors = React.useMemo(() => Object.fromEntries(
+    Object.entries(roles).filter((entry): entry is [string, string] => entry[1] !== null),
+  ), [roles]);
+
+  const setRole = React.useCallback((role: string, selector: string | null) => {
     setRoles((current) => {
       const next = { ...current };
-      if (selector.trim() === '') delete next[role];
+      if (selector !== null && selector.trim() === '') delete next[role];
       else next[role] = selector;
       return next;
     });
@@ -152,7 +156,7 @@ const ModelPresetDialogForm: React.FC<ModelPresetDialogFormProps> = ({
     ];
     const seen = new Set<string>(ordered);
     for (const role of Object.keys(initialEntry.modelRoles)) {
-      if (!seen.has(role) && (initialEntry.modelRoles[role] ?? '').trim() !== '') {
+      if (!seen.has(role)) {
         ordered.push(role);
         seen.add(role);
       }
@@ -163,7 +167,7 @@ const ModelPresetDialogForm: React.FC<ModelPresetDialogFormProps> = ({
   const visibleRoles = React.useMemo(
     () => (showAllRoles
       ? candidateRoles
-      : candidateRoles.filter((role) => (roles[role] ?? '').trim() !== '')),
+      : candidateRoles.filter((role) => Object.hasOwn(roles, role))),
     [candidateRoles, roles, showAllRoles],
   );
 
@@ -252,20 +256,38 @@ const ModelPresetDialogForm: React.FC<ModelPresetDialogFormProps> = ({
               return (
                 <div key={role} className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
-                    <ModelRoleEditor
-                      role={role}
-                      roles={roles}
-                      models={models}
-                      directory={directory}
-                      globalLevel={globalLevel}
-                      disabled={saving}
-                      layout="stacked"
-                      label={roleLabel}
-                      effortLabel={t('settings.omp.modelRoles.effortAria', {
-                        role: roleLabel,
-                      })}
-                      onChange={(selector) => setRole(role, selector)}
-                    />
+                    {roles[role] === null ? (
+                      <SettingsStackedField label={roleLabel}>
+                        <span className="typography-meta text-muted-foreground">
+                          {t('settings.omp.modelRoles.presets.disabled')}
+                        </span>
+                      </SettingsStackedField>
+                    ) : (
+                      <ModelRoleEditor
+                        role={role}
+                        roles={selectors}
+                        models={models}
+                        directory={directory}
+                        globalLevel={globalLevel}
+                        disabled={saving}
+                        layout="stacked"
+                        label={roleLabel}
+                        effortLabel={t('settings.omp.modelRoles.effortAria', { role: roleLabel })}
+                        onChange={(selector) => setRole(role, selector)}
+                        trailingAccessory={(
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            disabled={saving}
+                            aria-label={t('settings.omp.modelRoles.presets.disableAria', { role: roleLabel })}
+                            onClick={() => setRole(role, null)}
+                          >
+                            {t('settings.omp.modelRoles.presets.disable')}
+                          </Button>
+                        )}
+                      />
+                    )}
                   </div>
                   <Button
                     type="button"

@@ -6,8 +6,8 @@ FROM base AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY bun-patches ./bun-patches
-COPY vendor/omp/f8e5b80a/tarballs ./vendor/omp/f8e5b80a/tarballs
-COPY vendor/omp/f8e5b80a/patches ./vendor/omp/f8e5b80a/patches
+COPY vendor/omp/5ab17fa1/tarballs ./vendor/omp/5ab17fa1/tarballs
+COPY vendor/omp/5ab17fa1/patches ./vendor/omp/5ab17fa1/patches
 COPY packages/ui/package.json ./packages/ui/
 COPY packages/web/package.json ./packages/web/
 COPY packages/electron/package.json ./packages/electron/

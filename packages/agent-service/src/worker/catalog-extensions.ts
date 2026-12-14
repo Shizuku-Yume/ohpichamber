@@ -312,7 +312,7 @@ export class NativeExtensions {
    const provider = inventory.providers.find(candidate => candidate.id === request.providerId);
    if (provider === undefined) throw new ProjectionError(404, 'INVALID_REQUEST', 'The discovery provider is not registered');
    if (request.extensionId === undefined && request.userSource === true) {
-    throw new ProjectionError(422, 'UNSUPPORTED_CAPABILITY', 'User-level provider sources are unsupported in OMP 19.6.0');
+    throw new ProjectionError(422, 'UNSUPPORTED_CAPABILITY', 'User-level provider sources are unsupported in OMP 19.6.1');
    } else if (request.extensionId === undefined) {
     cfgDisabledProviders.set(this.context.settings, withMember(
      cfgDisabledProviders.get(this.context.settings), provider.id, !request.enabled));

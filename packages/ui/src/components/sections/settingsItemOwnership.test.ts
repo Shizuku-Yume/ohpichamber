@@ -147,8 +147,12 @@ describe('settings item ownership', () => {
       const writesModelRoles = id === 'modelRoles'
         && claimFileSource.includes('useOmpPageSettings(')
         && /updateSettings\(\(state\) => \[modelRoleChange\(state,/.test(claimFileSource);
+      const writesModelPreset = (id === 'modelPreset' || id === 'modelPresets')
+        && claimFileSource.includes('useOmpPageSettings(')
+        && /updateSettings\([\s\S]*?(?:applyPresetChanges|presetRecordChanges)\(/.test(claimFileSource)
+        && new RegExp(`id:\\s*'${id}'`).test(readFileSync(join(SECTIONS_ROOT, 'sections/model-roles/modelPresetLayout.ts'), 'utf8'));
       expect(
-        writesModelRoles || writesOmpKeyPattern.test(claimFileSource),
+        writesModelRoles || writesModelPreset || writesOmpKeyPattern.test(claimFileSource),
         `File ${claim!.file} claiming "${owner}" must write OMP setting "${id}" via updateOmpSettings`,
       ).toBe(true);
     }

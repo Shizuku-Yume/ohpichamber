@@ -85,7 +85,8 @@ Additional rules:
 - `power.sleepPrevention` configures sleep assertions on the Host running the turn; writes fail when masked by a native config layer or when Linux lacks a system bus.
 - `tools.approvalMode` (`sessions:permissions`) soft-pins default `'write'` (`softPinDefault` on `cfgToolsApprovalMode`). Persisted user values win on session start; `Setting.unset` returns to the soft pin; `configured` is true only for a non-default user value.
 - `usage:resets` exposes Codex/Claude `autoRedeem*` toggles and reset thresholds; `modelTags` and `modelRoles` preserve project-layer overrides.
-- `modelPresets` (`owned-by model-roles.section.presets`) preserves project-layer presets (`getOwnedModelPreset`) and validates names (`isValidModelPresetName`: `/^[a-zA-Z][\w-]*$/`), non-empty `modelRoles` selectors, and `defaultThinkingLevel` (`auto` or concrete `THINKING_EFFORTS`; `off` and `inherit` are rejected).
+- `modelPreset` and `modelPresets` (`owned-by model-roles.section.presets`) expose the named default for **new** sessions and its registry. Selecting or clearing a default never rewrites shared `modelRoles` or `defaultThinkingLevel`, nor does it rebind a running or recorded session. The SDK still resolves an existing session's saved name against the current definition. The workspace catalog previews that new-session default without changing the provider/credential policy.
+- A preset takes the whole highest-layer entry (`getOwnedModelPreset`); a workspace override cannot be promoted into shared configuration. Names follow `isValidModelPresetName`. A role omitted from `modelRoles` inherits config, `null` masks the configured selector, and a non-empty string sets it. Optional `defaultThinkingLevel` is `auto` or a concrete `THINKING_EFFORTS` value, not `off` or `inherit`. The editor submits the original record for compare-and-swap; renaming a selected preset moves the default in the same batch, and deleting it clears the default to prevent accidental reactivation.
 - Unexposed settings are omitted and refused with `400 INVALID_REQUEST` (or `422` for `isCredential`): `tui-only`, `hidden`, unrenderable `Record`/`Array` engine settings, and `boundary` keys (raw MCP `command`/`env`/`headers`, `auth.broker.*`, `task.agentAccountPools`, `compaction.remoteEndpoint`, `skills.registryUrl`, `dev.autoqa`, `spotlight.experiment.enabled`, and host path keys). `totalCount` counts all OMP settings.
 
 ## Run lifecycle, streaming, and notices
@@ -96,7 +97,7 @@ Additional rules:
 - `/commit` is excluded from generic headless slash dispatch so Git mutations stay with the Host Git capability.
 - Named services project OMP daemon `proc` units using key, PIDs, and hold policy while keeping session-owner checks.
 - `/btw` promotion permits only `model_usage` descendants of the captured leaf and passes the current leaf into `branchFromBtw` for CAS; conversational/custom changes, missing ancestors, or active runs refuse promotion.
-- Top-level worker sessions initialize with `tuiTranscript: true` (enabling Mermaid, SVG figures, table auto-charts, and `out://` mid-turn replies unless overridden by `out.enabled`).
+- Top-level worker sessions initialize with `tuiTranscript: true` (enabling Mermaid, SVG figures, and table auto-charts).
 - `WorkerProjection` projects `toolcall_start`, `toolcall_delta`, and `tool_stream_update` into live `part.started`/`part.updated` events (`status: 'running'`, paths redacted via `publicJsonObject`).
 
 ### Tool results, step timing, and notices

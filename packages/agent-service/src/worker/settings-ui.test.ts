@@ -37,7 +37,9 @@ test('every TUI-visible OMP setting has a placement and no hand-kept id list rem
   expect((contract as Record<string, unknown>).OMP_SETTING_IDS).toBeUndefined();
   const all = orderedSettings();
   const tuiVisible = all.filter(s => s.ui?.tab !== undefined);
-  expect(tuiVisible.length).toBe(526);
+  expect(tuiVisible.length).toBe(525);
+  expect(all.some(setting => setting.id === 'out.enabled')).toBe(false);
+  expect(OMP_SETTING_PLACEMENTS['out.enabled']).toBeUndefined();
 
   for (const setting of tuiVisible) {
     const placement = OMP_SETTING_PLACEMENTS[setting.id];
@@ -182,9 +184,10 @@ test('only GUI-owned settings are exposed: boundary, tui-only and unwritten page
   for (const id of ['tools.approval', 'bash.patterns', 'model.toolCallLoopGuard.exemptTools']) {
     expect(OMP_SETTING_EXPOSED_IDS.has(id), id).toBe(false);
   }
-  for (const id of ['compaction.thresholdPercent', 'recap.enabled', 'defaultThinkingLevel', 'modelRoles', 'modelTags', 'modelPresets', 'steeringMode', 'plan.enabled', 'goal.enabled', 'retry.fallbackChains']) {
+  for (const id of ['compaction.thresholdPercent', 'recap.enabled', 'defaultThinkingLevel', 'modelRoles', 'modelTags', 'modelPreset', 'modelPresets', 'steeringMode', 'plan.enabled', 'goal.enabled', 'retry.fallbackChains']) {
     expect(OMP_SETTING_EXPOSED_IDS.has(id), id).toBe(true);
   }
+  expect(OMP_SETTING_PLACEMENTS['modelPreset']).toEqual({ type: 'owned-by', owner: 'model-roles.section.presets' });
   expect(OMP_SETTING_PLACEMENTS['modelPresets']).toEqual({ type: 'owned-by', owner: 'model-roles.section.presets' });
 });
 
@@ -450,7 +453,7 @@ test('model presets round-trip through the CAS write path and persist key remova
   const f = await fixture();
   try {
     const path = join(f.agentDirectory, 'config.yml');
-    await writeFile(path, 'modelPresets:\n  fast:\n    modelRoles:\n      default: provider/fast-model\n      smol: provider/smol-model\n    defaultThinkingLevel: low\n  thorough:\n    modelRoles:\n      default: provider/big-model\n');
+    await writeFile(path, 'modelPreset: thorough\nmodelPresets:\n  fast:\n    modelRoles:\n      default: provider/fast-model\n      smol: provider/smol-model\n    defaultThinkingLevel: low\n  thorough:\n    modelRoles:\n      default: provider/big-model\n');
     const state = await f.native.read('workspace_1', '0');
     const presets = state.settings.find((setting) => setting.id === 'modelPresets');
     expect(presets).toMatchObject({
@@ -470,17 +473,18 @@ test('model presets round-trip through the CAS write path and persist key remova
       expectedRevision: state.revision,
       changes: [{
         id: 'modelPresets',
-        value: { fast: { modelRoles: { default: 'provider/other-model', smol: 'provider/smol-model' }, defaultThinkingLevel: 'high' } },
+        value: { fast: { modelRoles: { default: 'provider/other-model', smol: 'provider/smol-model', plan: null }, defaultThinkingLevel: 'high' } },
         expectedValue: presets?.value,
       }],
     })).state;
     expect(written.settings.find((setting) => setting.id === 'modelPresets')?.value).toEqual({
-      fast: { modelRoles: { default: 'provider/other-model', smol: 'provider/smol-model' }, defaultThinkingLevel: 'high' },
+      fast: { modelRoles: { default: 'provider/other-model', smol: 'provider/smol-model', plan: null }, defaultThinkingLevel: 'high' },
     });
     const after = await f.native.read('workspace_1', '2');
     expect(after.settings.find((setting) => setting.id === 'modelPresets')?.value).toEqual({
-      fast: { modelRoles: { default: 'provider/other-model', smol: 'provider/smol-model' }, defaultThinkingLevel: 'high' },
+      fast: { modelRoles: { default: 'provider/other-model', smol: 'provider/smol-model', plan: null }, defaultThinkingLevel: 'high' },
     });
+    expect(after.settings.find((setting) => setting.id === 'modelPreset')?.value).toBeNull();
     expect(readFileSync(path, 'utf8')).not.toContain('thorough');
   } finally { await f.close(); }
 });

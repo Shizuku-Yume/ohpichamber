@@ -420,6 +420,7 @@ describe('Model roles page', () => {
 
     expect(presetChanges).toEqual([{
       id: 'modelPresets',
+      expectedValue: { existing: { modelRoles: { default: 'provider/other' } } },
       value: {
         existing: { modelRoles: { default: 'provider/other' } },
         'fast-review': {
@@ -464,7 +465,7 @@ describe('Model roles page', () => {
     const populatedState: OmpSettingsState = {
       workspaceId: 'workspace_1',
       revision: '1',
-      totalCount: 3,
+      totalCount: 4,
       settings: [
         {
           ...modelRoles,
@@ -477,6 +478,10 @@ describe('Model roles page', () => {
           configured: true,
           value: 'high',
           placement: { type: 'owned-by', owner: 'sessions.default-thinking' },
+        },
+        {
+          id: 'modelPreset', type: 'string', default: null, configured: true, value: 'activeOne',
+          placement: { type: 'owned-by', owner: 'model-roles.section.presets' },
         },
         {
           id: 'modelPresets',
@@ -494,6 +499,7 @@ describe('Model roles page', () => {
       ],
     };
 
+    const record = populatedState.settings.find(setting => setting.id === 'modelPresets')?.value;
     let failConflict = false;
     const presetChanges: OmpSettingsChange[] = [];
     const populatedOmp = spyOn(omp, 'useOmpPageSettings').mockReturnValue({
@@ -519,33 +525,38 @@ describe('Model roles page', () => {
 
     await act(async () => root.render(<I18nProvider><ModelRolesPage /></I18nProvider>));
     const presetSection = host.querySelector('[data-settings-item="model-roles.section.presets"]');
-    expect(presetSection?.textContent).toContain('Active');
+    expect(presetSection?.textContent).toContain('New session default');
     expect(presetSection?.textContent).toContain('Invalid');
 
-    const activeApply = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Apply preset activeOne"]');
+    const activeApply = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Set activeOne as default for new sessions"]');
     expect(activeApply?.disabled).toBe(true);
 
-    const brokenApply = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Apply preset broken"]');
+    const brokenApply = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Set broken as default for new sessions"]');
     const brokenEdit = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Edit preset broken"]');
     const brokenDelete = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Delete preset broken"]');
     expect(brokenApply?.disabled).toBe(true);
     expect(brokenEdit?.disabled).toBe(true);
     expect(brokenDelete?.disabled).toBe(false);
 
-    const codingApply = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Apply preset coding"]');
+    const codingApply = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Set coding as default for new sessions"]');
     expect(codingApply?.disabled).toBe(false);
     await act(async () => codingApply?.click());
     expect(presetChanges).toEqual([
-      { id: 'modelRoles', value: { default: 'provider/coder' } },
-      { id: 'defaultThinkingLevel', value: 'xhigh' },
+      { id: 'modelPreset', value: 'coding', expectedValue: 'activeOne' },
     ]);
 
     presetChanges.length = 0;
-    const rolesOnlyApply = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Apply preset rolesOnly"]');
+    const rolesOnlyApply = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Set rolesOnly as default for new sessions"]');
     await act(async () => rolesOnlyApply?.click());
     expect(presetChanges).toEqual([
-      { id: 'modelRoles', value: { smol: 'provider/tiny' } },
+      { id: 'modelPreset', value: 'rolesOnly', expectedValue: 'activeOne' },
     ]);
+
+    presetChanges.length = 0;
+    const clear = Array.from(presetSection?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Clear default');
+    await act(async () => clear?.click());
+    expect(presetChanges).toEqual([{ id: 'modelPreset', value: null, expectedValue: 'activeOne' }]);
 
     presetChanges.length = 0;
     const codingEdit = presetSection?.querySelector<HTMLButtonElement>('button[aria-label="Edit preset coding"]');
@@ -561,6 +572,7 @@ describe('Model roles page', () => {
     await act(async () => saveButton?.click());
     expect(presetChanges).toEqual([{
       id: 'modelPresets',
+      expectedValue: record,
       value: {
         activeOne: { modelRoles: { default: 'provider/main', smol: 'provider/small' }, defaultThinkingLevel: 'high' },
         'coding-v2': { modelRoles: { default: 'provider/coder' }, defaultThinkingLevel: 'xhigh' },
@@ -576,6 +588,7 @@ describe('Model roles page', () => {
     await act(async () => confirmDelete?.click());
     expect(presetChanges).toEqual([{
       id: 'modelPresets',
+      expectedValue: record,
       value: {
         activeOne: { modelRoles: { default: 'provider/main', smol: 'provider/small' }, defaultThinkingLevel: 'high' },
         coding: { modelRoles: { default: 'provider/coder' }, defaultThinkingLevel: 'xhigh' },
@@ -591,6 +604,48 @@ describe('Model roles page', () => {
     expect(toastError).toHaveBeenCalledWith(
       "This project's .omp/config.yml overrides this setting or another change conflicted. Refresh or update the project config.",
     );
+  });
+
+  test('edits disabled roles, inherits removed ones and follows a renamed default without changing shared roles', async () => {
+    const record = { coding: { modelRoles: { default: 'provider/picked', plan: null, custom: null } } };
+    const selection: OmpSetting = {
+      id: 'modelPreset', type: 'string', default: null, configured: true, value: 'coding',
+      placement: { type: 'owned-by', owner: 'model-roles.section.presets' },
+    };
+    const registry: OmpSetting = { ...selection, id: 'modelPresets', type: 'record', default: {}, value: record };
+    const snapshot = { ...state, totalCount: 3, settings: [modelRoles, registry, selection] };
+    const page = spyOn(omp, 'useOmpPageSettings').mockReturnValue({
+      state: snapshot, form: {}, loading: false, saving: false, pageSettings: [], getSectionSettings: () => [],
+      updateSetting: async () => { },
+      updateSettings: async build => { changes.push(...build(snapshot)); return true; },
+    });
+    restore.push(() => page.mockRestore());
+    await act(async () => root.render(<I18nProvider><ModelRolesPage /></I18nProvider>));
+    const button = (label: string) => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+    await act(async () => button('Edit preset coding')?.click());
+    expect(button('Inherit custom from configuration')).not.toBeNull();
+    expect(document.body.textContent).toContain('Disabled in this preset');
+    await act(async () => button('Inherit Plan from configuration')?.click());
+    await act(async () => button('Disable Default in this preset')?.click());
+    const input = document.body.querySelector<HTMLInputElement>('input[aria-label="Preset name"]');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+    await act(async () => {
+      setter?.call(input, 'renamed');
+      input?.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const byText = (text: string) => Array.from(document.body.querySelectorAll('button')).find(item => item.textContent?.trim() === text);
+    await act(async () => byText('Save changes')?.click());
+    expect(changes).toEqual([
+      { id: 'modelPresets', expectedValue: record, value: { renamed: { modelRoles: { custom: null, default: null } } } },
+      { id: 'modelPreset', expectedValue: 'coding', value: 'renamed' },
+    ]);
+    changes.length = 0;
+    await act(async () => button('Delete preset coding')?.click());
+    await act(async () => byText('Delete')?.click());
+    expect(changes).toEqual([
+      { id: 'modelPresets', expectedValue: record, value: {} },
+      { id: 'modelPreset', expectedValue: 'coding', value: null },
+    ]);
   });
 
   test('preserves unsaved add-mode preset dialog edits when settings state refreshes', async () => {
@@ -621,7 +676,7 @@ describe('Model roles page', () => {
           type: 'record',
           default: {},
           configured: false,
-          value: {},
+          value: { concurrent: { modelRoles: { plan: null } } },
           placement: { type: 'owned-by', owner: 'model-roles.section.presets' },
         },
       ],
@@ -635,7 +690,7 @@ describe('Model roles page', () => {
       pageSettings: [],
       getSectionSettings: () => [],
       updateSetting: async () => { },
-      updateSettings: async () => true,
+      updateSettings: async build => { changes.push(...build(activeState)); return true; },
     }));
     restore.push(() => addOmp.mockRestore());
 
@@ -659,5 +714,11 @@ describe('Model roles page', () => {
 
     const nameInputAfterRefresh = document.body.querySelector<HTMLInputElement>('input[aria-label="Preset name"]');
     expect(nameInputAfterRefresh?.value).toBe('unsaved-draft');
+    const create = Array.from(document.body.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Create preset');
+    await act(async () => create?.click());
+    // The original expectation conflicts instead of replacing the concurrent edit on retry.
+    expect(changes).toEqual([{
+      id: 'modelPresets', expectedValue: {}, value: { 'unsaved-draft': { modelRoles: { default: 'provider/initial' } } },
+    }]);
   });
 });

@@ -1721,3 +1721,48 @@ test('persistent cannot be configured with a numeric token budget or a custom va
     await expect(stat(fixture.writer.modelsPath)).rejects.toMatchObject({ code: 'ENOENT' });
   } finally { await fixture.close(); }
 });
+
+test('named preset catalog previews fresh-session defaults, null roles, cache edits and clear without rebinding a session', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'catalog-preset-'));
+  const cwd = join(root, 'workspace');
+  const agentDirectory = join(root, 'agent');
+  await mkdir(cwd);
+  await mkdir(agentDirectory);
+  await writeFile(join(agentDirectory, 'models.yml'), YAML.stringify({
+    providers: {
+      'local-fixture': {
+        baseUrl: 'http://127.0.0.1:18080/v1', api: 'openai-completions', auth: 'none',
+        models: ['base', 'picked', 'planner'].map(id => ({ id, name: id, reasoning: true, contextWindow: 65536, maxTokens: 256 })),
+      },
+    },
+  }));
+  const file = join(agentDirectory, 'config.yml');
+  const base = { modelRoles: { default: 'local-fixture/base', plan: 'local-fixture/planner' }, defaultThinkingLevel: 'low' };
+  const picked = { modelRoles: { default: 'local-fixture/picked', plan: null }, defaultThinkingLevel: 'high' };
+  const config = { ...base, modelPreset: 'coding', modelPresets: { coding: picked } };
+  await writeFile(file, YAML.stringify(config));
+  const runtime = await openNativeRuntime({ cwd, agentDirectory });
+  try {
+    const read = () => runtime.models.readModels('workspace_1', '1');
+    expect(await read()).toMatchObject({
+      defaults: { model: { providerId: 'local-fixture', modelId: 'picked' }, thinkingLevel: 'high' }, planRoleAvailable: false,
+    });
+    expect(runtime.settings.sessionModelPreset).toBeUndefined();
+    expect(runtime.settings.getModelRoles()).toEqual(base.modelRoles);
+    await writeFile(file, YAML.stringify({ ...config, modelPresets: { coding: {
+      modelRoles: { default: 'local-fixture/picked:medium' }, defaultThinkingLevel: 'high',
+    } } }));
+    expect(await read()).toMatchObject({ defaults: { model: { modelId: 'picked' }, thinkingLevel: 'medium' }, planRoleAvailable: true });
+    await writeFile(file, YAML.stringify({ ...config, enabledModels: ['local-fixture/base'] }));
+    const restricted = await read();
+    expect(restricted.defaults.model?.modelId).toBe('base');
+    expect(restricted.models.find(model => model.modelId === 'picked')?.enabled).toBe(false);
+    await writeFile(file, YAML.stringify(base));
+    expect(await read()).toMatchObject({ defaults: { model: { modelId: 'base' } }, planRoleAvailable: true });
+    expect(runtime.settings.sessionModelPreset).toBeUndefined();
+  } finally {
+    runtime.authStorage.close();
+    resetSettingsForTest();
+    await rm(root, { recursive: true, force: true });
+  }
+});

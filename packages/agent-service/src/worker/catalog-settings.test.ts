@@ -11,7 +11,10 @@ import { OMP_SETTING_EXPOSED_IDS, OMP_SETTING_PLACEMENTS } from './settings-ui.t
 import { Settings, resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
 import { cfgCompactionThresholdPercent } from '@oh-my-pi/pi-coding-agent/session/context-settings';
 import { NativeSettings, replaySettingsChange } from './catalog-settings.ts';
-import { cfgRetryFallbackChains } from '@oh-my-pi/pi-coding-agent/session/settings';
+import { THINKING_EFFORTS } from '@oh-my-pi/pi-catalog/effort';
+import { cfgModelPreset, cfgModelPresets, cfgModelRoles } from '@oh-my-pi/pi-coding-agent/config/model-settings';
+import { defaultSessionModelPreset, startupSessionModelPreset } from '@oh-my-pi/pi-coding-agent/config/model-presets';
+import { cfgDefaultThinkingLevel, cfgRetryFallbackChains } from '@oh-my-pi/pi-coding-agent/session/settings';
 import { openNativeRuntime } from './native-runtime.ts';
 
 beforeEach(resetSettingsForTest);
@@ -211,5 +214,111 @@ test('a retry.fallbackChains write replays per-entry, so a session flush never c
     } finally {
       session.cancelPendingSaves();
     }
+  } finally { await f.close(); }
+});
+
+test('named preset selection leaves shared defaults and recorded sessions intact; null disables and omission inherits', async () => {
+  const settings = Settings.isolated();
+  const roles = { default: 'p/base', smol: 'p/small', plan: 'p/plan' };
+  const low = THINKING_EFFORTS.find(effort => effort === 'low');
+  const high = THINKING_EFFORTS.find(effort => effort === 'high');
+  if (!low || !high) throw new Error('Pinned SDK no longer supports low and high effort');
+  const presets = { A: { modelRoles: { default: 'p/a' } }, B: { modelRoles: { default: 'p/b', plan: null }, defaultThinkingLevel: high } };
+  cfgModelRoles.set(settings, roles);
+  cfgDefaultThinkingLevel.set(settings, low);
+  cfgModelPresets.set(settings, presets);
+  cfgModelPreset.set(settings, 'A');
+  const native = new NativeSettings(settings);
+  const state = await native.read('workspace_1', '0');
+  expect(state.settings.find(row => row.id === 'modelPreset')).toMatchObject({ value: 'A', configured: true });
+  const written = await native.write('workspace_1', '1', {
+    expectedRevision: state.revision, changes: [{ id: 'modelPreset', value: 'B', expectedValue: 'A' }],
+  });
+  expect(written.applied).toEqual([{ id: 'modelPreset', value: 'B' }]);
+  expect(settings.getGlobalSettings()).toMatchObject({ modelRoles: roles, defaultThinkingLevel: 'low', modelPresets: presets, modelPreset: 'B' });
+  const next = startupSessionModelPreset(settings, undefined, undefined);
+  expect(next).toEqual({ preset: 'B' });
+  const preview = settings.previewSessionModelPreset(next);
+  expect(preview.getModelRoles()).toEqual({ default: 'p/b', smol: 'p/small' });
+  expect(cfgDefaultThinkingLevel.get(preview)).toBe(high);
+  expect(settings.sessionModelPreset).toBeUndefined();
+  const recorded = { preset: 'A', roles: { smol: 'p/session' } };
+  expect(startupSessionModelPreset(settings, recorded, undefined)).toEqual(recorded);
+  expect(startupSessionModelPreset(settings, null, undefined)).toBeUndefined();
+  const running = Settings.isolated();
+  cfgModelPresets.set(running, presets);
+  running.setSessionModelPreset(recorded);
+  for (const change of written.applied) replaySettingsChange(running, change);
+  expect(running.sessionModelPreset).toEqual(recorded);
+  expect(running.getModelRoles()).toMatchObject({ default: 'p/a', smol: 'p/session' });
+  const cleared = await native.write('workspace_1', '2', {
+    expectedRevision: '1', changes: [{ id: 'modelPreset', value: null, expectedValue: 'B' }],
+  });
+  expect(cleared.state.settings.find(row => row.id === 'modelPreset')).toMatchObject({ value: null, configured: false });
+  expect(defaultSessionModelPreset(settings)).toBeUndefined();
+  expect(settings.getModelRoles()).toEqual(roles);
+  expect(cfgDefaultThinkingLevel.get(settings)).toBe(low);
+});
+
+test('named preset CAS validates the post-write record and clears deleted names without reviving them on recreate', async () => {
+  const settings = Settings.isolated();
+  const original = { A: { modelRoles: { plan: null } } };
+  const renamed = { B: { modelRoles: { smol: null }, defaultThinkingLevel: 'persistent' } };
+  cfgModelPresets.set(settings, original);
+  cfgModelPreset.set(settings, 'A');
+  const native = new NativeSettings(settings);
+  const write = (changes: contract.OmpSettingsChange[]) => native.write('workspace_1', '1', { expectedRevision: '0', changes });
+  for (const value of ['missing', '1bad', ' ', 0, false]) {
+    await expect(write([{ id: 'modelPreset', value }])).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
+  }
+  for (const selector of [' ', 0, ['p/one']]) {
+    await expect(write([
+      { id: 'modelPreset', value: 'B' }, { id: 'modelPresets', value: { B: { modelRoles: { smol: selector } } } },
+    ])).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
+  }
+  await expect(write([
+    { id: 'modelPresets', value: renamed, expectedValue: original }, { id: 'modelPreset', value: 'B', expectedValue: null },
+  ])).rejects.toMatchObject({ status: 409, code: 'CATALOG_CONFLICT' });
+  await expect(write([
+    { id: 'modelPreset', value: 'B', expectedValue: 'A' }, { id: 'modelPresets', value: renamed, expectedValue: {} },
+  ])).rejects.toMatchObject({ status: 409, code: 'CATALOG_CONFLICT' });
+  expect(settings.getGlobalSettings()).toMatchObject({ modelPresets: original, modelPreset: 'A' });
+  await write([
+    { id: 'modelPreset', value: 'B', expectedValue: 'A' }, { id: 'modelPresets', value: renamed, expectedValue: original },
+  ]);
+  expect(settings.getGlobalSettings()).toMatchObject({ modelPresets: renamed, modelPreset: 'B' });
+  const removed = await write([{ id: 'modelPresets', value: {}, expectedValue: renamed }]);
+  expect(removed.applied).toEqual([{ id: 'modelPresets', value: {} }, { id: 'modelPreset', value: null }]);
+  await write([{ id: 'modelPresets', value: renamed, expectedValue: {} }]);
+  expect(defaultSessionModelPreset(settings)).toBeUndefined();
+  expect(settings.getGlobalSettings().modelPreset).toBeUndefined();
+});
+
+test('named preset projection reads whole project entries and prevents project overrides escaping to shared config', async () => {
+  const f = await fixture();
+  try {
+    const base = { A: { modelRoles: { default: 'p/shared', plan: 'p/plan' }, defaultThinkingLevel: 'high' }, B: { modelRoles: {} } };
+    const shadow = { A: { modelRoles: { default: 'p/local', smol: null } } };
+    const shared = YAML.stringify({ modelPresets: base, modelPreset: 'B' });
+    await writeFile(f.path, shared);
+    await mkdir(join(f.cwd, '.omp'));
+    const project = join(f.cwd, '.omp', 'config.yml');
+    await writeFile(project, YAML.stringify({ modelPresets: shadow }));
+    const state = await f.native.read('workspace_1', '0');
+    expect(state.settings.find(row => row.id === 'modelPresets')?.value).toEqual({ ...base, ...shadow });
+    for (const change of [
+      { id: 'modelPreset', value: 'A' },
+      { id: 'modelPresets', value: null },
+      { id: 'modelPresets', value: base },
+    ]) {
+      await expect(f.native.write('workspace_1', '1', { expectedRevision: '0', changes: [change] }))
+        .rejects.toMatchObject({ status: 409, code: 'CATALOG_CONFLICT' });
+    }
+    await writeFile(project, YAML.stringify({ modelPresets: shadow, modelPreset: 'A' }));
+    const masked = await f.native.read('workspace_1', '1');
+    expect(masked.settings.find(row => row.id === 'modelPreset')).toMatchObject({ value: 'A', conditionActive: false });
+    await expect(f.native.write('workspace_1', '2', { expectedRevision: '1', changes: [{ id: 'modelPreset', value: null }] }))
+      .rejects.toMatchObject({ status: 409, code: 'CATALOG_CONFLICT' });
+    expect(await readFile(f.path, 'utf8')).toBe(shared);
   } finally { await f.close(); }
 });

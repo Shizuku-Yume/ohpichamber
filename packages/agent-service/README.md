@@ -88,6 +88,6 @@ Private credential handoff (`/internal/workspaces/:workspaceId/credentials/hando
 
 ## Package inputs
 
-OMP 19.6.0 uses 12 core archives and an SDK patch under [vendor/omp/f8e5b80a](../../vendor/omp/f8e5b80a/README.md), plus 6 registry-pinned native packages. The [copy manifest](../../vendor/omp/f8e5b80a/copy-manifest.json) lists the source URLs and SHA-256 digests. If the tarballs are absent, restore the 12 `files` entries to their listed destinations and verify their digests before running `bun install`.
+OMP 19.6.1 uses 12 core archives and an SDK patch under [vendor/omp/5ab17fa1](../../vendor/omp/5ab17fa1/README.md), plus 6 registry-pinned native packages. The [copy manifest](../../vendor/omp/5ab17fa1/copy-manifest.json) lists the source URLs and SHA-256 digests. If the tarballs are absent, restore the 12 `files` entries to their listed destinations and verify their digests before running `bun install`.
 
 `bun run type-check` resolves the patched SDK via `Bun.resolveSync`, emits declarations into `node_modules/.cache/omp-types`, and type-checks strictly without facades or aliases.

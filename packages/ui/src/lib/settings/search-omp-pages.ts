@@ -72,7 +72,7 @@ const OMP_PAGE_SETTINGS: ReadonlyArray<readonly [page: SettingsPageSlug, setting
     'find.enabled', 'debug.enabled', 'launch.enabled', 'speechgen.enabled',
     'computer.enabled', 'ratchet.enabled', 'archive.enabled', 'checkpoint.enabled', 'fetch.enabled',
     'vault.enabled', 'github.enabled', 'web_search.enabled', 'security.enabled', 'ask.enabled',
-    'out.enabled', 'browser.enabled',
+    'browser.enabled',
     'todo.reminders', 'todo.remindersMax', 'todo.eager', 'tasks.todoClearDelay',
     'grep.contextBefore', 'grep.contextAfter',
     'computer.display', 'computer.maxWidth', 'computer.maxHeight', 'computer.takeover',

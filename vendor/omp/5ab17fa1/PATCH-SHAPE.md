@@ -1,6 +1,6 @@
-# OMP 19.6.0 SDK patch shape
+# OMP 19.6.1 SDK patch shape
 
-Counts are `+added/−removed` patch body lines per file (`diff` body rows only, no context or headers), regenerated with zero fuzz against `@oh-my-pi/pi-coding-agent@19.6.0`. Total: +524/−9 across 11 files (7 OMP-owned files + 4 Fork-owned files under `src/ohpichamber/`).
+Counts are `+added/−removed` patch body lines per file (`diff` body rows only, no context or headers), regenerated with zero fuzz against `@oh-my-pi/pi-coding-agent@19.6.1`. Total: +524/−9 across 11 files (7 OMP-owned files + 4 Fork-owned files under `src/ohpichamber/`).
 
 ## OMP-owned files
 

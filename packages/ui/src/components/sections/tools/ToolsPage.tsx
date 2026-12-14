@@ -127,7 +127,7 @@ export const ToolsPage: React.FC = () => {
         settingsItem="tools.section.specialized"
       >
         <div className={SETTINGS_SPACE_ROW_CLASS}>
-          {['web_search.enabled', 'fetch.enabled', 'github.enabled', 'computer.enabled', 'ratchet.enabled', 'archive.enabled', 'checkpoint.enabled', 'vault.enabled', 'security.enabled', 'ask.enabled', 'out.enabled', 'speechgen.enabled'].map((id) => {
+          {['web_search.enabled', 'fetch.enabled', 'github.enabled', 'computer.enabled', 'ratchet.enabled', 'archive.enabled', 'checkpoint.enabled', 'vault.enabled', 'security.enabled', 'ask.enabled', 'speechgen.enabled'].map((id) => {
             const s = availableById.get(id);
             if (!s) return null;
             return (

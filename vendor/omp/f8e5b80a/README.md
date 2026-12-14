@@ -1,5 +1,0 @@
-# Pinned OMP 19.6.0 package inputs
-
-The twelve core archives in this directory are the official npm archives for OMP 19.6.0, revision `f8e5b80af1229795be26731e0904864a0090f3de`. Keep the archive bytes unchanged. [The copy manifest](copy-manifest.json) records source URLs, sizes and digests, including the six platform-specific native leaves. The leaves resolve from npm rather than Git; Docker and Electron consume the same pinned closure.
-
-Root `patchedDependencies` applies the SDK patch to the vendored archive. The patch spans 11 files (+524/−9 body lines) and keeps only non-authorization fork behavior: Bash job observation (updated for 19.6.0 foreground-to-background promotion and `sanitizeOutput` isolation), settings migrations, the offline initial model-discovery pin, credential-shaped URL path redaction, and the GUI-worker settings governance (`softPinDefault`, single watcher seat, persisted-layers session freeze before adopt/commit, and frozen soft-pin sync). [PATCH-SHAPE.md](PATCH-SHAPE.md) records the per-file counts. Fork-owned modules live under `src/ohpichamber/`; Agent Service imports them directly through `@oh-my-pi/pi-coding-agent/ohpichamber/*`.

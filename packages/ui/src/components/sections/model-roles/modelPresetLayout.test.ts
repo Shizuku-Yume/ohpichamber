@@ -8,6 +8,7 @@ import {
   isValidPresetThinkingLevel,
   parseModelPresetsRecord,
   presetDraftFromCurrentRoles,
+  presetRecordChanges,
   savePresetInRecord,
   validatePresetName,
 } from './modelPresetLayout';
@@ -76,52 +77,44 @@ describe('modelPresetLayout', () => {
     expect(validatePresetName(' Fast_Review-2 ', ['fast'])).toEqual({ valid: true, name: 'Fast_Review-2' });
   });
 
-  test('findActivePresetName mirrors OMP sorted matching over normalized roles and optional thinking level', () => {
-    const presets = parseModelPresetsRecord({
-      zeta: {
-        modelRoles: { default: 'openai/gpt-5', task: 'provider/a,provider/b' },
-        defaultThinkingLevel: 'high',
-      },
-      alpha: {
-        modelRoles: { default: 'openai/gpt-5', task: 'provider/a,provider/b' },
-      },
-      broken: {
-        modelRoles: { default: 'openai/gpt-5', task: 'provider/a,provider/b' },
-        defaultThinkingLevel: 'off',
-      },
-    });
-
-    const roles = { default: 'openai/gpt-5', task: ['provider/a', 'provider/b'], smol: '' };
-    expect(effectiveRoleAssignments(roles)).toEqual({ default: 'openai/gpt-5', task: 'provider/a,provider/b' });
-    expect(findActivePresetName(presets, roles, 'high')).toBe('alpha');
-    expect(findActivePresetName(presets, roles, 'low')).toBe('alpha');
-
-    const onlyZeta = parseModelPresetsRecord({
-      zeta: {
-        modelRoles: { default: 'openai/gpt-5', task: 'provider/a,provider/b' },
-        defaultThinkingLevel: 'high',
-      },
-    });
-    expect(findActivePresetName(onlyZeta, roles, 'high')).toBe('zeta');
-    expect(findActivePresetName(onlyZeta, roles, 'low')).toBeUndefined();
+  test('only the configured name identifies the default, not equal roles or alphabetical order', () => {
+    const roles = { default: 'provider/main', task: ['provider/a', 'provider/b'], smol: '' };
+    expect(effectiveRoleAssignments(roles)).toEqual({ default: 'provider/main', task: 'provider/a,provider/b' });
+    const same = { modelRoles: effectiveRoleAssignments(roles) };
+    const presets = parseModelPresetsRecord({ alpha: same, zeta: same, broken: { modelRoles: { plan: false } } });
+    expect(findActivePresetName(presets, 'zeta')).toBe('zeta');
+    for (const name of [null, 'missing', 'broken']) expect(findActivePresetName(presets, name)).toBeUndefined();
   });
 
-  test('applyPresetChanges replaces modelRoles whole and writes defaultThinkingLevel only when recorded', () => {
-    const withLevel = applyPresetChanges({
-      modelRoles: { default: 'openai/gpt-5' },
-      defaultThinkingLevel: 'auto',
-    });
-    expect(withLevel).toEqual([
-      { id: 'modelRoles', value: { default: 'openai/gpt-5' } },
-      { id: 'defaultThinkingLevel', value: 'auto' },
+  test('selection and clear change only the named default; rename and delete update both records with CAS', () => {
+    const a = { modelRoles: { plan: null } };
+    const previous = { A: a };
+    expect(applyPresetChanges('A', null)).toEqual([{ id: 'modelPreset', value: 'A', expectedValue: null }]);
+    expect(applyPresetChanges(null, 'A')).toEqual([{ id: 'modelPreset', value: null, expectedValue: 'A' }]);
+    expect(presetRecordChanges(previous, { B: a }, 'A', 'A', 'B')).toEqual([
+      { id: 'modelPresets', value: { B: a }, expectedValue: previous },
+      { id: 'modelPreset', value: 'B', expectedValue: 'A' },
     ]);
+    expect(presetRecordChanges(previous, {}, 'A', 'A')).toEqual([
+      { id: 'modelPresets', value: {}, expectedValue: previous },
+      { id: 'modelPreset', value: null, expectedValue: 'A' },
+    ]);
+    expect(presetRecordChanges(previous, {}, null, 'A')).toEqual([{ id: 'modelPresets', value: {}, expectedValue: previous }]);
+    expect(presetRecordChanges(previous, {}, null, 'A', undefined, 'A')).toEqual([
+      { id: 'modelPresets', value: {}, expectedValue: previous },
+      { id: 'modelPreset', value: null, expectedValue: null },
+    ]);
+  });
 
-    const withoutLevel = applyPresetChanges({
-      modelRoles: { smol: 'openai/gpt-5-mini' },
-    });
-    expect(withoutLevel).toEqual([
-      { id: 'modelRoles', value: { smol: 'openai/gpt-5-mini' } },
-    ]);
+  test('null unsets a role, omission inherits it, and invalid selectors cannot be silently normalized', () => {
+    const preset = { modelRoles: { default: 'provider/main', plan: null }, defaultThinkingLevel: 'persistent' };
+    const saved = savePresetInRecord({}, 'coding', { ...preset, modelRoles: { ...preset.modelRoles, smol: '  ' } });
+    expect(saved).toEqual({ coding: preset });
+    expect(parseModelPresetsRecord(saved).coding).toEqual({ kind: 'valid', preset });
+    for (const value of [false, 1, ' ', ['provider/main']]) {
+      expect(parseModelPresetsRecord({ broken: { modelRoles: { plan: value } } }).broken).toEqual({ kind: 'invalid' });
+    }
+    expect(parseModelPresetsRecord({ '1bad': preset })['1bad']).toEqual({ kind: 'invalid' });
   });
 
   test('presetDraftFromCurrentRoles snapshots effective roles and omits non-preset thinking levels', () => {

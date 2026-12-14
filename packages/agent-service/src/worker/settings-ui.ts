@@ -582,7 +582,6 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'ida.installDir': 'boundary',
   'security.enabled': 'tools:available',
   'ask.enabled': 'tools:available',
-  'out.enabled': 'tools:available',
   'tools.intentTracing': 'engine',
   'tools.abortOnFabricatedResult': 'engine',
   // The string input requests a save on each keystroke, but partial durations are invalid.
@@ -643,6 +642,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'modelRoles': 'owned-by model-roles.section.chat',
   'modelTags': 'owned-by model-roles.section.custom',
   'cycleOrder': 'tui-only',
+  'modelPreset': 'owned-by model-roles.section.presets',
   'modelPresets': 'owned-by model-roles.section.presets',
   'suggestion.generator': 'owned-by chat.suggestion-generator',
 };

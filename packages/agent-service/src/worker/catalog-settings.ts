@@ -72,6 +72,15 @@ function retryChainUpdates(current: unknown, next: unknown): Map<string, string[
 
 function inactiveWriteCondition(setting: AnySetting, settings: Settings) {
   if (hasCompactionOverride(setting, settings)) return COMPACTION_OVERRIDE;
+  if (setting.id === 'modelPreset' || setting.id === 'modelPresets') {
+    const source = settings.getProvenance(setting);
+    const project = settings.getProjectSettings();
+    if (source === 'runtime' || source === 'overlay'
+      || (setting.id === 'modelPreset' && Object.hasOwn(project, 'modelPreset'))
+      || (setting.id === 'modelPresets' && project.modelPresets === null)) {
+      return 'modelPresetUsesSharedConfig';
+    }
+  }
   if (setting.id === 'retry.fallbackChains') {
     const provenance = settings.getProvenance(setting);
     const retry = settings.getProjectSettings().retry;
@@ -108,12 +117,31 @@ function projectRecordKeys(settings: Settings, id: ShadowedRecordId): string[] {
 }
 
 const ModelPresetEntrySchema = z.strictObject({
-  modelRoles: z.record(z.string(), z.string().min(1)),
+  modelRoles: z.record(z.string(), z.string().min(1).nullable()),
   defaultThinkingLevel: z.string().optional(),
 });
 
 function invalidPreset(reason: string): ProjectionError {
   return new ProjectionError(400, 'INVALID_REQUEST', `Invalid model preset: ${reason}`);
+}
+
+function assertModelPreset(name: string, entry: unknown): void {
+  if (!isValidModelPresetName(name)) {
+    throw invalidPreset(`\`${name}\` is not a valid preset name (a letter, then letters, digits, - or _)`);
+  }
+  const parsed = ModelPresetEntrySchema.safeParse(entry);
+  if (!parsed.success) {
+    throw invalidPreset(`\`${name}\` needs a \`modelRoles\` mapping of roles to non-empty selectors or null`);
+  }
+  for (const [role, selector] of Object.entries(parsed.data.modelRoles)) {
+    if (selector !== null && selector.trim() === '') throw invalidPreset(`\`${name}\` role \`${role}\` is not a model selector`);
+  }
+  const level = parsed.data.defaultThinkingLevel;
+  if (level !== undefined) {
+    const parsedLevel = parseConfiguredThinkingLevel(level);
+    const valid = parsedLevel !== undefined && (parsedLevel === 'auto' || THINKING_EFFORTS.some(effort => effort === parsedLevel));
+    if (!valid) throw invalidPreset(`\`${name}\` \`defaultThinkingLevel\` is not a thinking level`);
+  }
 }
 
 function assertModelPresetsWritable(value: JsonValue, settings: Settings): void {
@@ -122,23 +150,49 @@ function assertModelPresetsWritable(value: JsonValue, settings: Settings): void 
   const stored = rolesRecord(settings.getGlobalSettings().modelPresets);
   for (const [name, entry] of Object.entries(parsedRecord.data)) {
     if (Object.hasOwn(stored, name) && isDeepStrictEqual(stored[name], entry)) continue;
-    if (!isValidModelPresetName(name)) {
-      throw invalidPreset(`\`${name}\` is not a valid preset name (a letter, then letters, digits, - or _)`);
-    }
-    const parsedEntry = ModelPresetEntrySchema.safeParse(entry);
-    if (!parsedEntry.success) {
-      throw invalidPreset(`\`${name}\` needs a \`modelRoles\` mapping of roles to non-empty model selectors`);
-    }
-    for (const [role, selector] of Object.entries(parsedEntry.data.modelRoles)) {
-      if (selector.trim() === '') throw invalidPreset(`\`${name}\` role \`${role}\` is not a model selector`);
-    }
-    const level = parsedEntry.data.defaultThinkingLevel;
-    if (level !== undefined) {
-      const parsedLevel = parseConfiguredThinkingLevel(level);
-      const valid = parsedLevel !== undefined && (parsedLevel === 'auto' || THINKING_EFFORTS.some(effort => effort === parsedLevel));
-      if (!valid) throw invalidPreset(`\`${name}\` \`defaultThinkingLevel\` is not a thinking level`);
-    }
+    assertModelPreset(name, entry);
   }
+}
+
+// Same-name presets belong to one layer, never a deep merge. Use that same
+// representation for the Settings response, the CAS comparison and shadow checks.
+function settingValue(setting: AnySetting, settings: Settings): unknown {
+  const layered = setting.layered(settings);
+  if (setting.id !== 'modelPresets') return layered;
+  return Object.fromEntries(Object.keys(rolesRecord(layered)).flatMap(name => {
+    const owned = settings.getOwnedModelPreset(name);
+    return owned ? [[name, owned.entry]] : [];
+  }));
+}
+
+function preparePresetSelection(settings: Settings, changes: OmpSettingsUpdateRequest['changes']): void {
+  const registry = changes.find(change => change.id === 'modelPresets');
+  const selection = changes.find(change => change.id === 'modelPreset');
+  if (!registry && !selection) return;
+  const global = settings.getGlobalSettings();
+  const stored = rolesRecord(global.modelPresets);
+  const next = registry ? rolesRecord(registry.value) : stored;
+  if (registry?.value === null && projectRecordKeys(settings, 'modelPresets').length > 0) {
+    throw new ProjectionError(409, 'CATALOG_CONFLICT', 'Project presets cannot be reset through shared configuration');
+  }
+  if (!selection) {
+    // A name left dangling would silently activate if recreated later. Clear
+    // it in the same flush, including for clients deleting just the record.
+    const current = global.modelPreset;
+    if (typeof current === 'string' && Object.hasOwn(stored, current) && !Object.hasOwn(next, current)) {
+      changes.push({ id: 'modelPreset', value: null });
+    }
+    return;
+  }
+  const name = selection.value;
+  if (name === null) return;
+  if (typeof name !== 'string' || !isValidModelPresetName(name)) throw invalidPreset('invalid default preset name');
+  const owner = settings.getOwnedModelPreset(name);
+  if (owner && owner.source !== 'global') {
+    throw new ProjectionError(409, 'CATALOG_CONFLICT', 'A workspace preset cannot become the shared default');
+  }
+  if (!Object.hasOwn(next, name)) throw invalidPreset('the selected preset does not exist');
+  assertModelPreset(name, next[name]);
 }
 
 /**
@@ -152,7 +206,7 @@ function sharedRecordValue(settings: Settings, id: ShadowedRecordId, value: Json
   const parsed = JsonObjectSchema.safeParse(value);
   if (!parsed.success) return value;
   const next = { ...parsed.data };
-  const current = rolesRecord(handle(id).layered(settings));
+  const current = rolesRecord(settingValue(handle(id), settings));
   const shared = rolesRecord(settings.getGlobalSettings()[id]);
   for (const key of projectRecordKeys(settings, id)) {
     if (!isDeepStrictEqual(current[key], next[key])) {
@@ -283,7 +337,7 @@ function descriptor(setting: AnySetting, settings: Settings): OmpSetting {
   const list = Array.isArray(options)
     ? options.map(option => ({ value: String(option.value), label: option.label, description: option.description }))
     : undefined;
-  const rawValue = setting.layered(settings);
+  const rawValue = settingValue(setting, settings);
   const rawDefault = setting.definition.default;
   const id = OmpSettingIdSchema.parse(setting.id);
   const forkDefault = forkDefaultValue(id);
@@ -361,13 +415,14 @@ export class NativeSettings {
       (change.id === 'modelRoles' || change.id === 'modelTags' || change.id === 'modelPresets') && change.value !== null
         ? { ...change, value: sharedRecordValue(this.settings, change.id, change.value) }
         : change);
+    preparePresetSelection(this.settings, changes);
     // Validate every value against the pinned definition before changing any
     // layer. `assertWritable` runs OMP's own validate/normalize checks, so the
     // route cannot invent a looser schema for numbers, enums, records or arrays.
     let retryUpdates: Map<string, string[] | undefined> | undefined;
     for (const change of changes) {
       const setting = handle(change.id);
-      const current = JsonValueSchema.parse(setting.layered(this.settings) ?? null);
+      const current = JsonValueSchema.parse(settingValue(setting, this.settings) ?? null);
       const isRetryChains = setting.id === cfgRetryFallbackChains.id;
       // OMP uses insertion order to break ties between matching model keys.
       if (change.expectedValue !== undefined && (!isDeepStrictEqual(current, change.expectedValue) ||

@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui';
 import { useUIStore } from '@/stores/useUIStore';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -59,22 +60,13 @@ export const RuntimeStatusDialog: React.FC = () => {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center justify-end gap-1">
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={downloading}
-            className="app-region-no-drag inline-flex h-9 items-center justify-center rounded-md px-3 typography-ui-label font-medium text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-          >
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={handleDownload} disabled={downloading} className="app-region-no-drag">
             {t('runtimeStatusDialog.actions.download')}
-          </button>
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="app-region-no-drag inline-flex h-9 items-center justify-center rounded-md px-3 typography-ui-label font-medium text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleCopy} className="app-region-no-drag">
             {t('runtimeStatusDialog.actions.copy')}
-          </button>
+          </Button>
         </div>
 
         {runtimeStatusText ? (

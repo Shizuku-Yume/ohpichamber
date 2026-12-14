@@ -345,23 +345,21 @@ export const ChangesPanel: React.FC<ChangesPanelProps> = ({
           )}
         >
           <ButtonTooltip sideOffset={8} label={group.actionAllLabel} className="shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="xs"
               onClick={() => group.onActionAll(group.entries.map((entry) => entry.path))}
-              className={cn(
-                'flex shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--interactive-focus-ring)]',
-                alwaysTree ? 'size-6' : 'size-5 typography-micro font-semibold',
-              )}
+              className="text-muted-foreground"
               aria-label={group.actionAllLabel}
             >
               {alwaysTree ? <Icon name={group.actionSymbol === '+' ? 'add' : 'subtract'} className="size-3.5" /> : group.actionSymbol}
-            </button>
+            </Button>
           </ButtonTooltip>
 
           <button
             type="button"
             onClick={() => toggleGroupCollapsed(group.id)}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--interactive-focus-ring)]"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-expanded={!collapsed}
           >
             <h3 className="truncate typography-ui-header font-semibold text-foreground">{group.title}</h3>
@@ -450,11 +448,12 @@ export const ChangesPanel: React.FC<ChangesPanelProps> = ({
             )}
           >
             {group.showRevertActions !== false && onRevertDirectory ? (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
                 onClick={() => setPendingDirectoryRevert({ path: directory.path, paths: directoryPaths, count: directoryPaths.length })}
                 disabled={isDirectoryReverting}
-                className={isMobile ? 'sr-only' : 'flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--interactive-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50'}
+                className={isMobile ? '!sr-only' : 'text-muted-foreground'}
                 aria-label={t('gitView.changes.revertDirectoryAria', { path: directory.path })}
                 data-row-tooltip={t('gitView.changes.revertDirectoryTooltip')}
               >
@@ -463,12 +462,13 @@ export const ChangesPanel: React.FC<ChangesPanelProps> = ({
                 ) : (
                   <Icon name="arrow-go-back" className="size-3.5" />
                 )}
-              </button>
+              </Button>
             ) : null}
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="xs"
               onClick={() => group.onActionAll(directory.files.map((file) => file.path))}
-              className="flex size-5 shrink-0 items-center justify-center rounded typography-micro font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--interactive-focus-ring)]"
+              className="text-muted-foreground"
               aria-label={t(
                 group.actionSymbol === '+' ? 'gitView.changes.stageDirectoryAria' : 'gitView.changes.unstageDirectoryAria',
                 { path: directory.path }
@@ -476,7 +476,7 @@ export const ChangesPanel: React.FC<ChangesPanelProps> = ({
               data-row-tooltip={t(group.actionSymbol === '+' ? 'contextTooltips.git.stageFolder' : 'contextTooltips.git.unstageFolder')}
             >
               {group.actionSymbol}
-            </button>
+            </Button>
           </span>
         </div>
       );
@@ -491,11 +491,10 @@ export const ChangesPanel: React.FC<ChangesPanelProps> = ({
           <div className={cn('flex justify-end py-2', ROW_PADDING_CLASSNAME, alwaysTree && 'sticky start-0 w-[100cqw]')}>
             <ButtonTooltip sideOffset={8} label={t('contextTooltips.git.discardAll')}>
               <Button
-                variant="ghost"
+                variant="destructive"
                 size="sm"
                 onClick={() => setRevertAllOpen(true)}
                 disabled={isRevertingAll}
-                className="gap-1.5 text-[var(--status-error)] hover:bg-[var(--status-error)]/10 hover:text-[var(--status-error)]"
               >
                 <Icon name="arrow-go-back" className="size-3.5" />
                 {t('gitView.changes.revertAll')}

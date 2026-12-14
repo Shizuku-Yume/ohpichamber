@@ -8,7 +8,7 @@ mock.module('@/components/chat/markdown/markdown-shiki.worker.ts?worker&url', ()
 mock.module('../chat/markdown/markdown-shiki.worker.ts?worker&url', () => ({ default: 'blob:test-shiki-worker' }));
 
 // SAFETY: These navigation tests do not call any runtime API.
-const runtime = {} as RuntimeAPIs;
+const runtime = { terminal: {} } as RuntimeAPIs;
 
 const browser = new Window({ url: 'http://localhost' });
 let root: Root;
@@ -152,4 +152,56 @@ test('a phone deep link to the keyboard-only Shortcuts page stays on the list', 
   });
   expect(container.querySelector('[data-settings-search]')).not.toBeNull();
   expect(container.textContent).not.toContain('Customize keyboard shortcuts.');
+});
+
+test('search navigates with Ctrl+N/P and arrows without taking IME input or closing settings', async () => {
+  const close = mock(() => {});
+  await act(async () => {
+    root.render(
+      <RuntimeAPIContext.Provider value={runtime}>
+        <I18nProvider>
+          <SettingsView onClose={close} forceMobile={false} />
+        </I18nProvider>
+      </RuntimeAPIContext.Provider>,
+    );
+  });
+  const input = container.querySelector('[data-settings-search]');
+  if (!(input instanceof browser.HTMLInputElement)) throw new Error('Missing settings search');
+  const press = async (key: string, options: ConstructorParameters<typeof browser.KeyboardEvent>[1] = {}) => {
+    const event = new browser.KeyboardEvent('keydown', { key, ...options, bubbles: true, cancelable: true });
+    await act(async () => { input.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  input.focus();
+  expect(await press('n', { ctrlKey: true })).toBe(false);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')?.set?.call(input, 'model');
+    input.dispatchEvent(new browser.Event('input', { bubbles: true }));
+  });
+  const active = () => container.querySelector('button.oc-selected');
+  const first = active();
+  expect(first).not.toBeNull();
+  expect(await press('n', { ctrlKey: true })).toBe(true);
+  const second = active();
+  expect(second).not.toBeNull();
+  expect(second).not.toBe(first);
+  expect(await press('ArrowUp')).toBe(true);
+  expect(active()).toBe(first);
+  expect(await press('ArrowDown')).toBe(true);
+  expect(active()).toBe(second);
+  expect(await press('p', { ctrlKey: true })).toBe(true);
+  expect(active()).toBe(first);
+  expect(await press('p', { ctrlKey: true })).toBe(true);
+  expect(active()).not.toBe(first);
+  expect(await press('n', { ctrlKey: true })).toBe(true);
+  expect(active()).toBe(first);
+  expect(await press('n', { ctrlKey: true, shiftKey: true })).toBe(false);
+  expect(await press('Enter', { isComposing: true })).toBe(false);
+  expect(active()).toBe(first);
+  expect(browser.document.activeElement).toBe(input);
+  const clear = container.querySelector('button[aria-label="Clear settings search"]');
+  if (!(clear instanceof browser.HTMLButtonElement)) throw new Error('Missing clear action');
+  await act(async () => clear.click());
+  expect(input.value).toBe('');
+  expect(close).not.toHaveBeenCalled();
 });

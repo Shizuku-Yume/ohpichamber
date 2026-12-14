@@ -19,6 +19,9 @@ import { ompSettingsTabForSearchTarget, useOmpSettingsTabStore } from '@/compone
 import { themeVariantForSearchTarget, useThemeVariantTabStore } from '@/components/sections/ohpichamber/themeVariantTab';
 import { useSkillsStore } from '@/stores/useSkillsStore';
 import { useSkillsCatalogStore } from '@/stores/useSkillsCatalogStore';
+import { Button } from '@/components/ui/button';
+import { getDropdownNavigationKey } from '@/components/ui/dropdown-navigation';
+import { isIMECompositionEvent } from '@/lib/ime';
 import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
@@ -478,7 +481,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
   }, [isMobile, openPage, prepareSettingsSearchTarget]);
 
   const handleSettingsSearchKeyDown = React.useCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!settingsSearchQuery.trim()) {
+    if (!settingsSearchQuery.trim() || isIMECompositionEvent(event)) {
       return;
     }
 
@@ -492,17 +495,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
       return;
     }
 
-    if (event.key === 'ArrowDown') {
+    const key = getDropdownNavigationKey(event) ?? event.key;
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
       event.preventDefault();
+      event.stopPropagation();
       keyboardSearchNavigationRef.current = true;
-      setActiveSearchResultIndex((current) => (current + 1) % settingsSearchResults.length);
-      return;
-    }
-
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      keyboardSearchNavigationRef.current = true;
-      setActiveSearchResultIndex((current) => (current - 1 + settingsSearchResults.length) % settingsSearchResults.length);
+      const step = key === 'ArrowDown' ? 1 : -1;
+      const count = settingsSearchResults.length;
+      setActiveSearchResultIndex((current) => (current + step + count) % count);
       return;
     }
 
@@ -826,14 +826,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
               className={cn(isMobile && 'typography-meta', 'min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground')}
             />
             {hasSearchQuery && (
-              <button
-                type="button"
-                onClick={() => setSettingsSearchQuery('')}
+              <Button variant="ghost" size="xs" onClick={() => setSettingsSearchQuery('')}
                 aria-label={t('settings.view.search.clear')}
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-interactive-hover hover:text-foreground sm:h-5 sm:w-5"
+                className="text-muted-foreground"
               >
-                <Icon name="close" className="h-3.5 w-3.5" />
-              </button>
+                <Icon name="close" className="size-3.5" />
+              </Button>
             )}
           </div>
         </div>
@@ -1026,6 +1024,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
     );
   };
 
+  const closeButton = onClose ? (
+    <Button
+      variant="ghost"
+      size={isMobile ? 'icon' : 'xs'}
+      onClick={onClose}
+      aria-label={t('settings.view.actions.closeSettings')}
+      title={closeSettingsTitle}
+      className={isMobile ? MOBILE_HEADER_BUTTON_CLASS : 'text-muted-foreground'}
+    >
+      <Icon name="close" className="size-5" />
+    </Button>
+  ) : null;
+
   return (
     <SettingsAvailabilityProvider value={searchAvailabilityCtx}>
       <div ref={containerRef} data-settings-view="true" className={cn('relative flex h-full min-h-0 flex-col overflow-hidden bg-background')}>
@@ -1038,14 +1049,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
             )}
           >
             {showBackButton ? (
-              <button
-                type="button"
-                onClick={handleBack}
+              <Button variant="ghost" size="icon" onClick={handleBack}
                 aria-label={mobileBackButtonLabel}
                 className={MOBILE_HEADER_BUTTON_CLASS}
               >
-                <Icon name="arrow-left" className="h-5 w-5" />
-              </button>
+                <Icon name="arrow-left" className="size-5" />
+              </Button>
             ) : null}
 
             <div className={cn('flex min-w-0 flex-1 items-center gap-2 truncate px-1', MOBILE_HEADER_TITLE_CLASS)}>
@@ -1059,44 +1068,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onClose, forceMobile
               )}
             </div>
 
-            {onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={t('settings.view.actions.closeSettings')}
-                title={closeSettingsTitle}
-                className={MOBILE_HEADER_BUTTON_CLASS}
-              >
-                <Icon name="close" className="h-5 w-5" />
-              </button>
-            )}
+            {closeButton}
           </div>
         ) : (
           <>
             {showBackButton && (
               <div className={cn('absolute left-3 z-50', isWindowed ? 'top-2' : 'top-3')}>
-                <button
-                  type="button"
-                  onClick={handleBack}
+                <Button variant="ghost" size="icon" onClick={handleBack}
                   aria-label={t('settings.view.actions.back')}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg p-2 text-muted-foreground hover:text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="text-muted-foreground"
                 >
-                  <Icon name="arrow-left-s" className="h-5 w-5" />
-                </button>
+                  <Icon name="arrow-left-s" className="size-5" />
+                </Button>
               </div>
             )}
 
-            {onClose && (
+            {closeButton && (
               <div className={cn('absolute right-0.5 z-50', isWindowed ? 'top-0.5' : 'top-1')}>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label={t('settings.view.actions.closeSettings')}
-                  title={closeSettingsTitle}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md p-0.5 text-muted-foreground hover:text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Icon name="close" className="h-5 w-5" />
-                </button>
+                {closeButton}
               </div>
             )}
           </>

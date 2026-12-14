@@ -53,14 +53,16 @@ import { handleSessionRenameKeyDown } from '@/components/session/sessionRenameKe
 import { useIsSessionAiRenamePending } from '@/sync/use-session-ai-rename';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';
 import { useMultiRunTitle } from '@/lib/multirun/useMultiRuns';
 import { titlebarControlsWidthReaderRef } from './titlebarControlsWidth';
 import { useLayoutAnimationMs } from '@/hooks/useLayoutAnimationMs';
 import { LAYOUT_ANIMATION_EASING } from '@/lib/layoutAnimation';
 import { findWorktreeHoldingDirectory } from '@/lib/worktrees/worktreePaths';
 
-const DESKTOP_HEADER_ICON_BUTTON_CLASS = 'app-region-no-drag inline-flex h-6 w-6 items-center justify-center gap-2 rounded-md typography-ui-label font-medium text-muted-foreground hover:bg-interactive-hover hover:text-foreground data-[popup-open]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 transition-colors';
-
+const HEADER_ACTION_CLASS = 'app-region-no-drag text-muted-foreground data-[popup-open]:text-foreground';
+const DESKTOP_HEADER_ICON_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'xs' }), HEADER_ACTION_CLASS);
 
 const normalize = (value: string): string => {
   if (!value) return '';
@@ -519,10 +521,6 @@ export const Header: React.FC = () => {
   }, [currentSessionId, handleOpenDraftMiniChat, isNewSessionDraftOpen, selectedSessionDirectory, sessionDirectory, worktreeDirectory]);
   const showMiniChatHeaderAction = hasElectronDesktopIPC && (isNewSessionDraftOpen || Boolean(currentSessionId));
 
-
-
-
-  const desktopHeaderIconButtonClass = DESKTOP_HEADER_ICON_BUTTON_CLASS;
   const titlebarLeftInset = React.useMemo(() => {
     if (isDesktopApp && isMacPlatform && !isDesktopWindowFullscreen) {
       return '88px';
@@ -742,6 +740,52 @@ export const Header: React.FC = () => {
     );
   }, [exportSession, requestSessionMove, runHeaderRetentionAction, t]);
 
+  const headerRenameForm = isRenamingHeaderSession ? (
+    <form
+      ref={headerRenameFormRef}
+      data-session-rename-form="header"
+      className="flex w-full min-w-0 items-center gap-2 leading-tight"
+      onPointerDown={(event) => event.stopPropagation()}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void saveHeaderSessionRename();
+      }}
+    >
+      <input
+        ref={focusHeaderRenameInput}
+        value={headerSessionTitleDraft}
+        onChange={(event) => setHeaderSessionTitleDraft(event.target.value)}
+        onKeyDown={(event) => handleSessionRenameKeyDown(event, () => setIsRenamingHeaderSession(false))}
+        placeholder={t('sessions.sidebar.session.menu.rename')}
+        className={cn(
+          'min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground',
+          sessionTabsEnabled ? 'text-[0.8125rem] font-medium leading-4' : 'typography-ui-label text-[0.875rem] font-normal leading-tight',
+        )}
+      />
+      <Button
+        variant="ghost"
+        size="xs"
+        type="submit"
+        aria-label={t('sessions.sidebar.session.rename.save')}
+        title={t('sessions.sidebar.session.rename.save')}
+        className={HEADER_ACTION_CLASS}
+      >
+        <Icon name="check" className="size-4" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="xs"
+        type="button"
+        onClick={() => setIsRenamingHeaderSession(false)}
+        aria-label={t('sessions.sidebar.session.rename.cancel')}
+        title={t('sessions.sidebar.session.rename.cancel')}
+        className={HEADER_ACTION_CLASS}
+      >
+        <Icon name="close" className="size-4" />
+      </Button>
+    </form>
+  ) : null;
+
   const renderDesktop = () => (
     <div
       onMouseDown={handleDragStart}
@@ -772,8 +816,8 @@ export const Header: React.FC = () => {
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
-                  size="icon"
-                  className="app-region-no-drag me-1 size-6 text-muted-foreground hover:text-foreground"
+                  size="xs"
+                  className={cn(HEADER_ACTION_CLASS, 'me-1')}
                   aria-label={t('header.mainSurface.backToChat')}
                   onClick={() => useUIStore.getState().closeMainSurfaces()}
                 >
@@ -800,61 +844,25 @@ export const Header: React.FC = () => {
               <Tooltip>
                 <SessionSwitcherDropdown align="start">
                   <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className={desktopHeaderIconButtonClass}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className={dropdownTriggerVariants()}
                       aria-label={t('sessions.switcher.openAria')}
                     >
                       <Icon name="history" className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </TooltipTrigger>
                 </SessionSwitcherDropdown>
                 <TooltipContent side="bottom"><TooltipLabelWithShortcut label={t('sessions.switcher.openAria')} shortcut={formatShortcutForDisplay(getEffectiveShortcutCombo('open_session_list', shortcutOverrides), '')} /></TooltipContent>
               </Tooltip>
             ) : null}
             <div className="flex min-w-0 flex-col justify-center px-1">
-              {isRenamingHeaderSession ? (
-                <form
-                  ref={headerRenameFormRef}
-                  data-session-rename-form="header"
-                  className="flex w-full min-w-0 items-center gap-2 leading-tight"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void saveHeaderSessionRename();
-                  }}
-                >
-                  <input
-                    ref={focusHeaderRenameInput}
-                    value={headerSessionTitleDraft}
-                    onChange={(event) => setHeaderSessionTitleDraft(event.target.value)}
-                    onKeyDown={(event) => handleSessionRenameKeyDown(event, () => setIsRenamingHeaderSession(false))}
-                    placeholder={t('sessions.sidebar.session.menu.rename')}
-                    className="min-w-0 flex-1 bg-transparent typography-ui-label text-[0.875rem] font-normal leading-tight outline-none placeholder:text-muted-foreground"
-                  />
-                  <button
-                    type="submit"
-                    aria-label={t('sessions.sidebar.session.rename.save')}
-                    title={t('sessions.sidebar.session.rename.save')}
-                    className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
-                  >
-                    <Icon name="check" className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsRenamingHeaderSession(false)}
-                    aria-label={t('sessions.sidebar.session.rename.cancel')}
-                    title={t('sessions.sidebar.session.rename.cancel')}
-                    className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
-                  >
-                    <Icon name="close" className="size-4" />
-                  </button>
-                </form>
-              ) : isNewSessionDraftOpen ? null : (
+              {headerRenameForm ?? (isNewSessionDraftOpen ? null : (
                 <span dir="auto" className="oc-ui-start-align truncate typography-ui-label text-[0.875rem] font-normal leading-tight text-foreground max-w-full">
                   {currentSessionTitle}
                 </span>
-              )}
+              ))}
               {showHeaderMetaRow ? (
                 <span className={cn(
                   'flex min-w-0 max-w-full items-center gap-1.5 truncate font-normal leading-tight',
@@ -881,10 +889,7 @@ export const Header: React.FC = () => {
                 </span>
               ) : null}
             </div>
-            <div className={cn(
-              'flex h-[1.125rem] shrink-0 items-center justify-center',
-              showHeaderMetaRow ? 'self-start' : 'self-center',
-            )}>
+            <div className="shrink-0">
               {currentSessionId && !isNewSessionDraftOpen && !isRenamingHeaderSession ? (
                 <DropdownMenu
                   open={isHeaderSessionMenuOpen}
@@ -897,7 +902,7 @@ export const Header: React.FC = () => {
                   }}
                 >
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="xs" className="h-[1.125rem] w-6 px-0 text-muted-foreground hover:text-foreground" aria-label={t('header.sessionActions.openAria')}>
+                    <Button variant="outline" size="sm" className={dropdownTriggerVariants()} aria-label={t('header.sessionActions.openAria')}>
                       <Icon name="more" className="size-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -931,44 +936,7 @@ export const Header: React.FC = () => {
               }}
             >
               <div className="flex min-w-0 flex-col justify-center">
-                {isRenamingHeaderSession ? (
-                  <form
-                    ref={headerRenameFormRef}
-                    data-session-rename-form="header"
-                    className="flex w-full min-w-0 items-center gap-2 leading-tight"
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void saveHeaderSessionRename();
-                    }}
-                  >
-                    <input
-                      ref={focusHeaderRenameInput}
-                      value={headerSessionTitleDraft}
-                      onChange={(event) => setHeaderSessionTitleDraft(event.target.value)}
-                      onKeyDown={(event) => handleSessionRenameKeyDown(event, () => setIsRenamingHeaderSession(false))}
-                      placeholder={t('sessions.sidebar.session.menu.rename')}
-                      className="min-w-0 flex-1 bg-transparent text-[0.8125rem] font-medium leading-4 outline-none placeholder:text-muted-foreground"
-                    />
-                    <button
-                      type="submit"
-                      aria-label={t('sessions.sidebar.session.rename.save')}
-                      title={t('sessions.sidebar.session.rename.save')}
-                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
-                    >
-                      <Icon name="check" className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsRenamingHeaderSession(false)}
-                      aria-label={t('sessions.sidebar.session.rename.cancel')}
-                      title={t('sessions.sidebar.session.rename.cancel')}
-                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
-                    >
-                      <Icon name="close" className="size-4" />
-                    </button>
-                  </form>
-                ) : (
+                {headerRenameForm ?? (
                   <span dir="auto" className="block overflow-hidden whitespace-nowrap oc-ui-start-align text-[0.8125rem] font-medium leading-4 text-foreground max-w-full">
                     {isNewSessionDraftOpen ? t('sessions.switcher.draftTitle') : currentSessionTitle}
                   </span>
@@ -991,14 +959,15 @@ export const Header: React.FC = () => {
           {showMiniChatHeaderAction ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="xs"
                   aria-label={isNewSessionDraftOpen ? t('header.actions.newMiniChatAria') : t('header.actions.openSessionMiniChatAria')}
                   onClick={handleOpenCurrentMiniChat}
-                  className={DESKTOP_HEADER_ICON_BUTTON_CLASS}
+                  className={HEADER_ACTION_CLASS}
                 >
                   <Icon name="picture-in-picture-2" className="h-4 w-4" />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom">
                 <TooltipLabelWithShortcut label={isNewSessionDraftOpen ? t('header.actions.newMiniChat') : t('header.actions.openSessionMiniChat')} shortcut={isNewSessionDraftOpen ? formatShortcutForDisplay(getEffectiveShortcutCombo('new_mini_chat', shortcutOverrides), '') : undefined} />
@@ -1007,19 +976,20 @@ export const Header: React.FC = () => {
           ) : null}
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
                 data-work-status-toggle="true"
                 aria-pressed={workStatusToggleActive}
                 aria-label={t('header.workStatusPanel.toggleAria')}
                 onClick={handleWorkStatusToggle}
                 className={cn(
-                  DESKTOP_HEADER_ICON_BUTTON_CLASS,
+                  HEADER_ACTION_CLASS,
                   workStatusToggleActive && 'oc-selected text-interactive-selection-foreground hover:text-interactive-selection-foreground',
                 )}
               >
                 <Icon name="panel-card" className="h-4 w-4" />
-              </button>
+              </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">
               {workStatusPanelEnabled && !workStatusPanelFits

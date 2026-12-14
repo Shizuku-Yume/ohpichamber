@@ -4,6 +4,7 @@ import {
   DialogContent,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { SimpleMarkdownRenderer } from '@/components/chat/MarkdownRenderer';
 import { Icon } from "@/components/icon/Icon";
@@ -207,7 +208,7 @@ export const UpdateDialog: React.FC<UpdateDialogProps> = ({
                     {changelog.sections.map((section) => (
                       <div key={section.version} className="p-4">
                         <div className="flex items-center gap-3 mb-3">
-                          <span className="typography-ui-label font-mono text-[var(--primary-base)] bg-[var(--primary-base)]/10 px-1.5 py-0.5 rounded">
+                          <span className="typography-ui-label font-mono text-[var(--primary-text)] bg-[var(--primary-base)]/10 px-1.5 py-0.5 rounded">
                             {`v${section.version}`}
                           </span>
                           <span className="text-sm font-medium text-muted-foreground">
@@ -255,12 +256,12 @@ export const UpdateDialog: React.FC<UpdateDialogProps> = ({
 
           {(error || idleFailure) && (
             <div className="p-3 mt-4 bg-[var(--status-error-background)] border border-[var(--status-error-border)] rounded-lg">
-              <p className="text-sm text-[var(--status-error)]">{error || idleFailure}</p>
+              <p className="text-sm text-[var(--status-error-text)]">{error || idleFailure}</p>
             </div>
           )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
           <a
             href={releaseUrl}
             target="_blank"
@@ -273,70 +274,56 @@ export const UpdateDialog: React.FC<UpdateDialogProps> = ({
 
           <div className="flex-1 flex flex-wrap items-center justify-end gap-2">
             {!downloaded && !downloading && !idleQueued && (
-              <button
-                onClick={onDownload}
-                className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium bg-[var(--primary-base)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
-              >
+              <Button variant="default" size="sm" onClick={onDownload}>
                 <Icon name="download" className="h-4 w-4" />
                 {t('updateDialog.actions.downloadUpdate')}
-              </button>
+              </Button>
             )}
 
             {downloading && (
-              <button
-                disabled
-                className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium bg-[var(--primary-base)]/50 text-[var(--primary-foreground)] cursor-not-allowed"
-              >
+              <Button variant="default" size="sm" disabled>
                 <Spinner className="h-4 w-4" />
                 {t('updateDialog.status.downloading')}
-              </button>
+              </Button>
             )}
 
             {downloaded && installing && (
-              <button
-                disabled
-                className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium bg-[var(--status-success)]/50 text-[var(--status-success-foreground)] cursor-not-allowed"
-              >
+              <Button variant="default" size="sm" disabled>
                 <Spinner className="h-4 w-4" />
                 {t('updateDialog.status.restarting')}
-              </button>
+              </Button>
             )}
 
             {idleQueued && !installing && (
-              <div className="flex items-center justify-end gap-3">
+              <div className="flex flex-wrap items-center justify-end gap-3">
                 <p className="text-sm text-muted-foreground text-end">
                   {idlePhase === 'counting'
                     ? t(idleSeconds === 1 ? 'updateDialog.idle.countingOne' : 'updateDialog.idle.counting', { seconds: idleSeconds })
                     : t('updateDialog.idle.waiting')}
                 </p>
-                <button
-                  onClick={onCancelIdleInstall}
-                  className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium border border-[var(--border)] text-foreground hover:bg-[var(--interactive-hover)] transition-colors"
-                >
+                <Button variant="outline" size="sm" onClick={onCancelIdleInstall}>
                   {t('updateDialog.actions.cancelIdleInstall')}
-                </button>
+                </Button>
               </div>
             )}
 
             {downloaded && !installing && !idleQueued && onInstallWhenIdle && (
-              <button
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => {
                   void onInstallWhenIdle().then((queued) => { if (queued) onOpenChange(false); });
                 }}
-                className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium border border-[var(--border)] text-foreground hover:bg-[var(--interactive-hover)] transition-colors"
               >
                 {t('updateDialog.actions.installWhenIdle')}
-              </button>
+              </Button>
             )}
 
             {downloaded && !installing && !idleQueued && (
-              <button
-                onClick={onRestart}
-                className="flex items-center justify-center gap-2 px-5 py-2 rounded-md text-sm font-medium bg-[var(--status-success)] text-[var(--status-success-foreground)] hover:opacity-90 transition-opacity"
-              >
+              <Button variant="default" size="sm" onClick={onRestart}>
                 <Icon name="restart" className="h-4 w-4" />
                 {t('updateDialog.actions.restartToUpdate')}
-              </button>
+              </Button>
             )}
           </div>
         </div>

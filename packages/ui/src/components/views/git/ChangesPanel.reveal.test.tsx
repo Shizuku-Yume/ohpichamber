@@ -26,10 +26,11 @@ test('a newly selected file opens its collapsed group and folders in the tree', 
     const { ChangesPanel } = await import('./ChangesPanel');
     const { I18nProvider } = await import('@/lib/i18n');
     const noop = () => { };
+    const actions: string[][] = [];
     const group = (id: string, paths: string[]) => ({
       id, title: id, entries: paths.map((path) => ({ path, index: ' ', working_dir: 'M' })), statsScope: 'working' as const,
       actionSymbol: '+' as const, actionAllLabel: 'all', getActionLabel: () => 'one',
-      onActionFile: noop, onActionAll: noop, onViewDiff: noop, onRevertFile: noop,
+      onActionFile: noop, onActionAll: (paths: string[]) => actions.push(paths), onViewDiff: noop, onRevertFile: noop,
     });
     const groups = [group('staged', ['src/lib/a.ts', 'src/lib/b.ts']), group('working', ['docs/c.md'])];
     const Panel = ({ selectedKey }: { selectedKey: string | null }) => (
@@ -44,6 +45,12 @@ test('a newly selected file opens its collapsed group and folders in the tree', 
     const visible = (name: string) => (host.textContent ?? '').includes(name);
 
     await act(async () => root.render(<Panel selectedKey="working:docs/c.md" />));
+    expect(visible('a.ts')).toBe(true);
+
+    const stageAll = host.querySelector<HTMLButtonElement>('button[aria-label="all"]');
+    if (!stageAll) throw new Error('Missing group action');
+    await act(async () => stageAll.click());
+    expect(actions).toEqual([['src/lib/a.ts', 'src/lib/b.ts']]);
     expect(visible('a.ts')).toBe(true);
 
     const folder = host.querySelector<HTMLElement>('button[aria-expanded="true"][aria-label*="src/lib"]');

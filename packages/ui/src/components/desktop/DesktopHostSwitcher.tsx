@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { ButtonTooltip } from '@/components/ui/action-toolbar';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui';
 import { isElectronShell, isDesktopShell } from '@/lib/desktop';
@@ -824,19 +824,17 @@ export function DesktopHostSwitcherDialog({
                 </>
               )}
             </div>
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
-              className={cn(
-                'inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors',
-                'hover:text-foreground hover:bg-interactive-hover',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-              )}
+              className="text-muted-foreground"
               onClick={() => void probeAll(allHosts)}
               disabled={!desktopAvailable || isLoading || isProbing}
               aria-label={t('desktopHostSwitcher.actions.refreshInstancesAria')}
             >
               <Icon name="refresh" className={cn('h-4 w-4', isProbing && 'animate-spin')} />
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -941,7 +939,7 @@ export function DesktopHostSwitcherDialog({
                             </span>
                           )}
                           {isSsh && (
-                            <span className="typography-micro flex-shrink-0 px-1 rounded leading-none pb-px text-[var(--status-info)] bg-[var(--status-info)]/10">
+                            <span className="typography-micro flex-shrink-0 px-1 rounded leading-none pb-px text-[var(--status-info-text)] bg-[var(--status-info-background)]">
                               SSH
                             </span>
                           )}
@@ -966,7 +964,6 @@ export function DesktopHostSwitcherDialog({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="h-8 px-2.5"
                             disabled={switchingHostId === host.id}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -984,54 +981,37 @@ export function DesktopHostSwitcherDialog({
                         )
                       )}
 
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            type="button"
-                            className={cn(
-                              'h-8 w-8 rounded-md inline-flex items-center justify-center hover:bg-interactive-hover transition-colors',
-                              isDefault
-                                ? 'text-primary hover:text-primary/80'
-                                : 'text-muted-foreground hover:text-primary/80',
-                            )}
-                            onClick={() => void setDefault(host.id)}
-                            aria-label={isDefault ? t('desktopHostSwitcher.actions.defaultInstanceAria') : t('desktopHostSwitcher.actions.setAsDefaultAria')}
-                            disabled={isSaving || sshWindowConnectPending || (!isDefault && isBlockedDisplayStatus(statusKind))}
-                          >
-                            {isDefault ? <Icon name="star-fill" className="h-4 w-4" /> : <Icon name="star" className="h-4 w-4" />}
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent sideOffset={6}>
-                          {isDefault ? t('desktopHostSwitcher.header.default') : t('desktopHostSwitcher.actions.setAsDefault')}
-                        </TooltipContent>
-                      </Tooltip>
+                      <ButtonTooltip label={isDefault ? t('desktopHostSwitcher.header.default') : t('desktopHostSwitcher.actions.setAsDefault')}>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className={isDefault ? 'oc-selected text-foreground' : 'text-muted-foreground'}
+                          onClick={() => void setDefault(host.id)}
+                          aria-label={isDefault ? t('desktopHostSwitcher.actions.defaultInstanceAria') : t('desktopHostSwitcher.actions.setAsDefaultAria')}
+                          disabled={isSaving || sshWindowConnectPending || (!isDefault && isBlockedDisplayStatus(statusKind))}
+                        >
+                          <Icon name={isDefault ? 'star-fill' : 'star'} className="size-4" />
+                        </Button>
+                      </ButtonTooltip>
 
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <button
-                            type="button"
-                              className={cn(
-                                'h-8 w-8 rounded-md inline-flex items-center justify-center hover:bg-interactive-hover transition-colors',
-                                isBlockedDisplayStatus(statusKind)
-                                  ? 'text-muted-foreground/30 cursor-not-allowed'
-                                  : 'text-muted-foreground hover:text-foreground',
-                              )}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void openInNewWindow(host);
-                            }}
-                            disabled={isBlockedDisplayStatus(statusKind) || switchingHostId === host.id || openingHostIds.has(host.id)}
-                            aria-label={t('desktopHostSwitcher.actions.openInNewWindowAria')}
-                          >
-                            {openingHostIds.has(host.id) ? <Spinner className="h-4 w-4" /> : <Icon name="window" className="h-4 w-4" />}
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent sideOffset={6}>
-                          {isBlockedDisplayStatus(statusKind)
-                            ? t('desktopHostSwitcher.state.instanceUnreachable')
-                            : t('desktopHostSwitcher.actions.openInNewWindow')}
-                        </TooltipContent>
-                      </Tooltip>
+                      <ButtonTooltip label={isBlockedDisplayStatus(statusKind)
+                        ? t('desktopHostSwitcher.state.instanceUnreachable')
+                        : t('desktopHostSwitcher.actions.openInNewWindow')}
+                      >
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-muted-foreground"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void openInNewWindow(host);
+                          }}
+                          disabled={isBlockedDisplayStatus(statusKind) || switchingHostId === host.id || openingHostIds.has(host.id)}
+                          aria-label={t('desktopHostSwitcher.actions.openInNewWindowAria')}
+                        >
+                          {openingHostIds.has(host.id) ? <Spinner className="size-4" /> : <Icon name="window" className="size-4" />}
+                        </Button>
+                      </ButtonTooltip>
                     </div>
                   </div>
                 );
@@ -1074,14 +1054,16 @@ export function DesktopHostSwitcherDialog({
         )}
 
         <div className="flex-shrink-0 border-t border-[var(--interactive-border)]">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className="w-full flex items-center gap-2 px-2 py-2 text-start text-muted-foreground hover:text-foreground hover:bg-interactive-hover/30 transition-colors"
+            className="w-full justify-start text-muted-foreground"
             onClick={openRemoteInstancesSettings}
           >
             <Icon name="add" className="h-4 w-4" />
-            <span className="typography-ui-label">{t('desktopHostSwitcher.actions.addInstance')}</span>
-          </button>
+            {t('desktopHostSwitcher.actions.addInstance')}
+          </Button>
         </div>
 
         {error && (
@@ -1183,7 +1165,7 @@ export function DesktopHostSwitcherInline() {
         variant="ghost"
         size="sm"
         data-oc-host-switcher
-        className="w-full justify-center"
+        className="w-full"
         onClick={() => setOpen(true)}
       >
         <Icon name="server" className="h-4 w-4" />

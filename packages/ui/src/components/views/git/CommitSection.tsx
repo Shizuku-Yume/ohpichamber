@@ -128,14 +128,16 @@ export const CommitSection: React.FC<CommitSectionProps> = ({
           </span>
         )}
         {collapsible && !isMobile ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="xs"
             onClick={() => setCollapsePreference('collapsed')}
-            className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-interactive-hover hover:text-foreground"
+            className="text-muted-foreground"
+            aria-expanded={true}
             aria-label={t('gitView.commit.collapseAria')}
           >
             <Icon name="arrow-down-s" className="size-4" />
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -207,7 +209,7 @@ export const CommitSection: React.FC<CommitSectionProps> = ({
               variant="outline"
               onClick={(event) => onCommit(event.currentTarget)}
               disabled={!canCommit || isGeneratingMessage}
-              className="commit-actions__btn whitespace-nowrap"
+              className="commit-actions__btn"
               aria-label={t('gitView.commit.commitAria')}
             >
               {commitAction === 'commit' ? (
@@ -229,10 +231,9 @@ export const CommitSection: React.FC<CommitSectionProps> = ({
               <TooltipTrigger asChild>
                 <Button
                   variant="default"
-                  size="sm"
+                  size="icon"
                   onClick={(event) => onCommitAndPush(event.currentTarget)}
                   disabled={!canCommit || isGeneratingMessage || networkOperationBlocked}
-                  className="h-7 w-7 p-0"
                   aria-label={t('gitView.commit.pushAria')}
                 >
                   {commitAction === 'commitAndPush' ? (

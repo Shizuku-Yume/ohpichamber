@@ -193,6 +193,24 @@ const desktopBridge = {
 
 if (isLocalPage) {
   if (process.isMainFrame) {
+    // Keep these single-use challenges off the generic DOM event bus. No
+    // renderer IPC object, credentials or reply command is exposed to a guest.
+    const authListeners = new Set();
+    ipcRenderer.on('ohpichamber:browser-panel-auth', (_event, message) => {
+      for (const listener of authListeners) listener(message);
+    });
+    desktopBridge.browserAuth = {
+      listen: (listener) => {
+        authListeners.add(listener);
+        return () => { authListeners.delete(listener); };
+      },
+      answer: async (webContentsId, requestId, credentials) => {
+        // Dismissals also run on unmount, without a gesture.
+        const allowed = credentials === null || (!document.hidden && document.hasFocus() && navigator.userActivation?.isActive === true);
+        const answered = await ipcRenderer.invoke('ohpichamber:browser-panel-auth-answer', webContentsId, requestId, allowed ? credentials : null);
+        return allowed && answered === true;
+      },
+    };
     desktopBridge.fileDownload = {
       open: (name) => ipcRenderer.invoke('ohpichamber:file:download', { op: 'open', name }),
       write: (id, chunk) => ipcRenderer.invoke('ohpichamber:file:download', { op: 'write', id, chunk }),

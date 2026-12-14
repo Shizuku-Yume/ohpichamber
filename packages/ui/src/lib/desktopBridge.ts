@@ -13,6 +13,10 @@ export type RelayDevTunnelEvent = {
 };
 
 export type DesktopBridge = {
+ browserAuth?: {
+  listen: (handler: (message: unknown) => void) => () => void;
+  answer: (webContentsId: number, requestId: string, credentials: { username: string; password: string } | null) => Promise<boolean>;
+ };
  fileDownload?: {
   open: (name: string) => Promise<string | null>;
   write: (id: string, chunk: Uint8Array) => Promise<number>;

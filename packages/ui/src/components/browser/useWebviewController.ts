@@ -29,6 +29,8 @@ const jsonObjectSchema = z.record(z.string(), z.json());
 type Controller = Parameters<typeof registerBrowserController>[0];
 type ActionParameters = Parameters<Controller['run']>[1];
 type ControllerOptions = {
+  agentBusy: React.RefObject<boolean>;
+  isAuthPending: () => boolean;
   tabID: string;
   tabDirectory: string;
   ownerSessionId: string | null;
@@ -45,6 +47,7 @@ type ControllerOptions = {
 };
 
 export function useWebviewController({
+  agentBusy, isAuthPending,
   tabID, tabDirectory, ownerSessionId, webviewElement, webviewRef, stageRef,
   viewport, setViewport, setShowDeviceBar, setAgentDriven, annotationHost, driveStep, loadUrl,
 }: ControllerOptions) {
@@ -263,13 +266,21 @@ export function useWebviewController({
 
   const actionQueueRef = React.useRef<ReturnType<Controller['run']>>(Promise.resolve());
   const runControlAction = React.useCallback((action: string, parameters: ActionParameters) => {
-    setAgentDriven(true);
-    const next = actionQueueRef.current.catch(() => undefined).then(() => guardAgentAction((holdPageFocus) => (
-      answeringOwnDialogs(action, parameters.dialog === 'accept', () => performControlAction(action, parameters, holdPageFocus))
-    )));
+    const next = actionQueueRef.current.catch(() => undefined).then(async () => {
+      if (isAuthPending()) throw new Error('The browser panel is busy. Try again later.');
+      setAgentDriven(true);
+      agentBusy.current = true;
+      try {
+        return await guardAgentAction((holdPageFocus) => (
+          answeringOwnDialogs(action, parameters.dialog === 'accept', () => performControlAction(action, parameters, holdPageFocus))
+        ));
+      } finally {
+        agentBusy.current = false;
+      }
+    });
     actionQueueRef.current = next;
     return next;
-  }, [answeringOwnDialogs, guardAgentAction, performControlAction, setAgentDriven]);
+  }, [agentBusy, answeringOwnDialogs, guardAgentAction, isAuthPending, performControlAction, setAgentDriven]);
 
   const describeTab = React.useCallback(() => {
     const webview = webviewRef.current;

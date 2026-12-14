@@ -66,6 +66,7 @@ Adding a command means three edits: a spec entry in the matching `ipc-commands-*
 
 - Browser-panel pages use a separate validated partition from the app; main verifies session membership before capture or debugger access.
 - Open-web panels deny device, location, and device-picker permissions at check and request stages.
+- HTTP Basic/Digest prompts use a dedicated local top-frame bridge, not the agent command registry or DOM event bus. A non-proxy challenge must match an in-flight main navigation in the approved panel session, including its host and port. Only the original window, frame, guest and request can answer. The prompt expires after 90 seconds or on navigation, hiding, crash or teardown; foreground user activation is required to submit. Credentials go only to Electron's one-shot callback, not app storage or logs. Chromium's own auth cache is unchanged.
 - Session cookies receive an expiry before quit while keeping host-only flags and isolating per-cookie rewrite errors.
 - Sign-in popups keep `window.opener` in their panel window (exempt from remaining-app-window counts, no recursive popups); POST navigations stay in place.
 - Driver scripts and annotation bindings run in isolated worlds (including cross-origin frames), with the mic binding limited to the top overlay's world; previous annotation cleanup completes around new creations.

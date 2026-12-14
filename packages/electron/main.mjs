@@ -1,5 +1,5 @@
 import {
-  app, BrowserWindow, clipboard, ClipboardItem, dialog, nativeTheme, powerMonitor,
+  app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeTheme, powerMonitor, session,
 } from 'electron';
 import log from 'electron-log/main.js';
 import fs from 'node:fs';
@@ -29,6 +29,7 @@ import { createRuntimeConfigGate } from './packaged-runtime-config.mjs';
 import { settleMainProcessCompileCache } from './compile-cache.mjs';
 import { probeDirectHostWithRetry } from './host-probe-policy.mjs';
 import { registerDesktopContextMenu } from './context-menu-registration.mjs';
+import { createBrowserPanelChallenges } from './browser-panel-challenges.mjs';
 import { createBrowserPanelPopups } from './browser-panel-popups.mjs';
 import { createDesktopDevPreviews } from './desktop-dev-previews.mjs';
 import { createBrowserDriveCommandHandlers } from './browser-drive-commands.mjs';
@@ -596,6 +597,14 @@ const browserPanelPopups = createBrowserPanelPopups({
 });
 const isBrowserPanelPopup = browserPanelPopups.isBrowserPanelPopup;
 
+const { isLocalSender, closeDownloads } = registerDesktopIpc({ state, desktopCommands, handleInvoke });
+const browserPanelChallenges = createBrowserPanelChallenges({
+  isPanelSession: (candidate) => candidate === session.fromPartition(BROWSER_PANEL_PARTITION),
+  isLocalSender,
+  windowFor: (host) => BrowserWindow.fromWebContents(host),
+});
+ipcMain.handle('ohpichamber:browser-panel-auth-answer', browserPanelChallenges.answer);
+
 app.on('web-contents-created', (_event, contents) => {
   if (contents.getType() === 'window') {
     guardAttachedWebviews(contents);
@@ -603,9 +612,8 @@ app.on('web-contents-created', (_event, contents) => {
   }
   if (contents.getType() !== 'webview') return;
   browserPanelPopups.attachPopupRouting(contents);
+  browserPanelChallenges.attach(contents);
 });
-
-const { isLocalSender, closeDownloads } = registerDesktopIpc({ state, desktopCommands, handleInvoke });
 
 const quitAfterLastWindow = () => {
   if (process.platform === 'darwin' || idleUpdateController.isClosingCountdown()) return;

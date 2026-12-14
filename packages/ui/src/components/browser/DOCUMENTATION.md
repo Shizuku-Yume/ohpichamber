@@ -61,6 +61,10 @@ Focus emulation keeps page pickers and clipboard working without stealing app fo
 
 Action-triggered navigations can autofocus after the action returns; the guard captures the initial deep active element, checks window blur on the next task, and protects app focus through the settle window.
 
+### Why HTTP authentication is separate from page dialogs
+
+Only a visible, user-owned Electron tab accepts a challenge from the private local-frame bridge. The shared app dialog displays the canonical origin, authentication scheme and any plain HTTP warning outside the guest. A fresh, uncontrolled form belongs to one request; hiding, detaching, retrying or navigating clears it. Agent actions cannot run on that tab while the user answers, and an active agent action cannot trigger the prompt. JavaScript dialog handling, page capture, iframe previews and popup routing do not receive the answer.
+
 ### Why agent dialogs are enabled before document readiness
 
 A dialog opened during load blocks `dom-ready`, so dialog handling attaches with the view, serializes tab actions, and rejects blocked non-snapshot actions before focus emulation.

@@ -11,6 +11,8 @@ import { BLANK_URL } from '@/lib/browser/url';
 import type { DriveStep } from '@/lib/browser/pageDriver';
 import type { JsonValue } from '@ohpichamber/agent-contract';
 import { Spinner } from '@/components/ui/spinner';
+import { useBrowserAuthRequests } from '@/hooks/useBrowserAuthRequests';
+import { BrowserAuthPrompt } from './BrowserAuthPrompt';
 import { BrowserToolbar } from './BrowserToolbar';
 import { BrowserDeviceBar, type BrowserColorScheme } from './BrowserDeviceBar';
 import {
@@ -97,7 +99,12 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = (props) => {
   const { annotationHost, voiceChannel, isAnnotating, handleAnnotate } = useWebviewAnnotation({
     webviewRef, driveStep, tabsDirectory, tabID, panelOpen, pageUrl: navigation.url,
   });
+  const agentBusy = React.useRef(false);
+  const { request, answer, isAuthPending } = useBrowserAuthRequests(
+    webviewElement, visible && panelOpen && ownerSessionId === null, agentBusy,
+  );
   useWebviewController({
+    agentBusy, isAuthPending,
     tabID, tabDirectory, ownerSessionId, webviewElement, webviewRef, stageRef,
     viewport, setViewport, setShowDeviceBar, setAgentDriven, annotationHost, driveStep, loadUrl,
   });
@@ -226,6 +233,7 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = (props) => {
       ) : null}
       <div
         ref={stageRef}
+        inert={request !== null}
         className={cn(
           'relative min-h-0 flex-1 overflow-hidden bg-background',
           layout && 'flex items-center justify-center bg-muted',
@@ -284,6 +292,7 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = (props) => {
           </div>
         ) : null}
       </div>
+      {request ? <BrowserAuthPrompt key={request.requestId} request={request} answer={answer} /> : null}
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import { PinToMenu } from '../sections/PinToMenu';
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
@@ -282,9 +283,8 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
       : null;
   const ref = refMark ? (
     <RowMarkTooltip label={refMark.label}>
-      <button
-        type="button"
-        className="inline-flex flex-shrink-0 items-center gap-0.5 rounded typography-micro text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+      <Button variant="link" size="xs"
+        className="gap-0.5 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
         disabled={!refMark.url}
         aria-label={refMark.label}
         onPointerDown={(event) => event.stopPropagation()}
@@ -294,9 +294,9 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
           if (refMark.url) openTrackerItem(refMark.url, project?.path ?? group.directory ?? null, event);
         }}
       >
-        <Icon name={refMark.icon} className={cn('h-3 w-3', refMark.color && 'oc-ref-tint')} style={refMark.color ? refTintStyle(refMark.color) : undefined} />
+        <Icon name={refMark.icon} className={cn('size-3', refMark.color && 'oc-ref-tint')} style={refMark.color ? refTintStyle(refMark.color) : undefined} />
         {detailed && refMark.text ? <span className="leading-none tabular-nums">{refMark.text}</span> : null}
-      </button>
+      </Button>
     </RowMarkTooltip>
   ) : null;
   const tooltipLinks = refs.prSummary ? refs.prLinks : refs.issueItems;
@@ -307,10 +307,10 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
   const hideOnHover = alwaysShowActions || hoverButtons === 0 ? undefined : 'group-hover/work:opacity-0 group-has-[:focus-visible]/work:opacity-0';
   const maskOnHover = alwaysShowActions || hoverButtons === 0 ? undefined : 'group-hover/work:oc-actions-mask group-has-[:focus-visible]/work:oc-actions-mask';
   const actionButtonClass = cn(
-    'inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-    alwaysShowActions ? 'h-6 w-6' : 'h-4 w-4',
+    'text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring',
+    alwaysShowActions ? 'size-6' : 'size-4',
   );
-  const actionIconClass = alwaysShowActions ? 'h-3.5 w-3.5' : 'h-2.5 w-2.5';
+  const actionIconClass = alwaysShowActions ? 'size-3.5' : 'size-2.5';
 
   const renderMenuItems = (Slots: WorkMenuSlots): React.ReactNode => (
     <>
@@ -400,23 +400,22 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
         placeholder={branch ?? t('sessions.sidebar.work.rename.placeholder')}
         aria-label={t('sessions.sidebar.work.rename.aria')}
       />
-      <button
+      <Button variant="ghost" size="icon"
         type="submit"
         aria-label={t('sessions.sidebar.session.rename.save')}
         title={t('sessions.sidebar.session.rename.save')}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
+        className="size-5 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon name="check" className="size-3.5" />
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button variant="ghost" size="icon"
         onClick={() => setRenaming(false)}
         aria-label={t('sessions.sidebar.session.rename.cancel')}
         title={t('sessions.sidebar.session.rename.cancel')}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
+        className="size-5 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon name="close" className="size-3.5" />
-      </button>
+      </Button>
     </form>
   ) : (
     <span
@@ -529,8 +528,7 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
               {workAction ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button
-                      type="button"
+                    <Button variant="ghost" size="icon"
                       className={cn(actionButtonClass, inWork && 'text-status-success hover:text-status-success')}
                       aria-label={inWork ? t('sessions.sidebar.session.work.markDone') : t('sessions.sidebar.session.work.track')}
                       disabled={finishing || worktreeRemoving}
@@ -538,8 +536,8 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
                       onClick={toggleWork}
                       onKeyDown={(event) => event.stopPropagation()}
                     >
-                      <Icon name={inWork ? 'check' : 'eye'} className={inWork ? (alwaysShowActions ? 'h-4 w-4' : 'h-3 w-3') : actionIconClass} />
-                    </button>
+                      <Icon name={inWork ? 'check' : 'eye'} className={inWork ? (alwaysShowActions ? 'size-4' : 'size-3') : actionIconClass} />
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={6}>
                     {inWork ? t('sessions.sidebar.session.work.markDone') : t('sessions.sidebar.session.work.track')}
@@ -549,8 +547,7 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
               {shiftArchive ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button
-                      type="button"
+                    <Button variant="ghost" size="icon"
                       className={actionButtonClass}
                       aria-label={t('sessions.sidebar.work.menu.archive')}
                       disabled={finishing}
@@ -561,24 +558,23 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
                       }}
                       onKeyDown={(event) => event.stopPropagation()}
                     >
-                      <Icon name="archive" className={alwaysShowActions ? 'h-4 w-4' : 'h-3 w-3'} />
-                    </button>
+                      <Icon name="archive" className={alwaysShowActions ? 'size-4' : 'size-3'} />
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={6}>{t('sessions.sidebar.work.menu.archive')}</TooltipContent>
                 </Tooltip>
               ) : canNewChat ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button
-                      type="button"
+                    <Button variant="ghost" size="icon"
                       className={actionButtonClass}
                       aria-label={t('sessions.sidebar.group.actions.newDraftInGroupAria', { label })}
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={newChat}
                       onKeyDown={(event) => event.stopPropagation()}
                     >
-                      <Icon name="add" className={alwaysShowActions ? 'h-4 w-4' : 'h-3 w-3'} />
-                    </button>
+                      <Icon name="add" className={alwaysShowActions ? 'size-4' : 'size-3'} />
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={6}>{t('sessions.sidebar.project.actions.newDraftSession')}</TooltipContent>
                 </Tooltip>
@@ -586,8 +582,7 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
               {(
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
+                    <Button variant="ghost" size="icon"
                       className={cn(actionButtonClass, !showMenuButton && 'pointer-fine:hidden')}
                       aria-label={t('sessions.sidebar.work.menu.label', { label })}
                       onPointerDown={(event) => event.stopPropagation()}
@@ -595,7 +590,7 @@ export function WorktreeWorkRow(props: Props): React.ReactNode {
                       onKeyDown={(event) => event.stopPropagation()}
                     >
                       <Icon name="more-2" className={actionIconClass} />
-                    </button>
+                    </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="min-w-[180px]">
                     {renderMenuItems(DROPDOWN_SLOTS)}

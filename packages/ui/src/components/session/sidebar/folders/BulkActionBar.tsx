@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import React from 'react';
 import {
   DropdownMenu,
@@ -8,7 +9,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Icon } from "@/components/icon/Icon";
-import { cn } from '@/lib/utils';
 import type { SessionFolder } from '@/stores/useSessionFoldersStore';
 import { useI18n } from '@/lib/i18n';
 
@@ -52,8 +52,7 @@ export const BulkActionBar: React.FC<Props> = ({
   const { t } = useI18n();
   const hasSelection = selectedCount > 0;
   const canMoveToFolder = hasSelection && Boolean(scopeKey) && !archivedBucket && canFileSelection;
-  const iconButtonClass = 'inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-interactive-hover/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40';
-  const destructiveIconButtonClass = 'inline-flex h-7 w-7 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50 disabled:pointer-events-none disabled:opacity-40';
+  const iconButtonClass = 'size-7 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
     <div className="flex shrink-0 items-center gap-1 border-b border-border px-2.5 py-1.5">
@@ -67,13 +66,12 @@ export const BulkActionBar: React.FC<Props> = ({
             <Tooltip>
               <TooltipTrigger asChild>
                 <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
+                  <Button variant="ghost" size="icon"
                     className={iconButtonClass}
                     aria-label={t('sessions.sidebar.bulkActions.moveToFolder')}
                   >
-                    <Icon name="folder" className="h-4 w-4" />
-                  </button>
+                    <Icon name="folder" className="size-4" />
+                  </Button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
               <TooltipContent side="bottom" sideOffset={4}><p>{t('sessions.sidebar.bulkActions.moveToFolder')}</p></TooltipContent>
@@ -111,15 +109,14 @@ export const BulkActionBar: React.FC<Props> = ({
         {archivedBucket ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
-                type="button"
+              <Button variant="ghost" size="icon"
                 onClick={onRestore}
                 disabled={!hasSelection}
                 className={iconButtonClass}
                 aria-label={t('sessions.sidebar.bulkActions.restore')}
               >
-                <Icon name="inbox-unarchive" className="h-4 w-4" />
-              </button>
+                <Icon name="inbox-unarchive" className="size-4" />
+              </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={4}><p>{t('sessions.sidebar.bulkActions.restore')}</p></TooltipContent>
           </Tooltip>
@@ -128,15 +125,14 @@ export const BulkActionBar: React.FC<Props> = ({
         {showMarkDone ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
-                type="button"
+              <Button variant="ghost" size="icon"
                 onClick={onMarkDone}
                 disabled={!canMarkDone}
                 className={iconButtonClass}
                 aria-label={t('sessions.sidebar.session.work.markDone')}
               >
-                <Icon name="check" className="h-4 w-4" />
-              </button>
+                <Icon name="check" className="size-4" />
+              </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={4}><p>{t('sessions.sidebar.session.work.markDone')}</p></TooltipContent>
           </Tooltip>
@@ -145,15 +141,14 @@ export const BulkActionBar: React.FC<Props> = ({
         {!archivedBucket ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
-                type="button"
+              <Button variant="ghost" size="icon"
                 onClick={onArchive}
                 disabled={!hasSelection}
                 className={iconButtonClass}
                 aria-label={t('sessions.sidebar.bulkActions.archive')}
               >
-                <Icon name="archive" className="h-4 w-4" />
-              </button>
+                <Icon name="archive" className="size-4" />
+              </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={4}><p>{t('sessions.sidebar.bulkActions.archive')}</p></TooltipContent>
           </Tooltip>
@@ -161,29 +156,27 @@ export const BulkActionBar: React.FC<Props> = ({
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
-              type="button"
+            <Button variant="destructive" size="icon"
               onClick={onDelete}
               disabled={!hasSelection}
-              className={cn(destructiveIconButtonClass)}
+              className="size-7 focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={t('sessions.sidebar.bulkActions.delete')}
             >
-              <Icon name="delete-bin" className="h-4 w-4" />
-            </button>
+              <Icon name="delete-bin" className="size-4" />
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={4}><p>{t('sessions.sidebar.bulkActions.delete')}</p></TooltipContent>
         </Tooltip>
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
-              type="button"
+            <Button variant="ghost" size="icon"
               onClick={onDone}
               className={iconButtonClass}
               aria-label={t('sessions.sidebar.header.actions.exitSelection')}
             >
-              <Icon name="close" className="h-4 w-4" />
-            </button>
+              <Icon name="close" className="size-4" />
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={4}><p>{t('sessions.sidebar.header.actions.exitSelection')}</p></TooltipContent>
         </Tooltip>

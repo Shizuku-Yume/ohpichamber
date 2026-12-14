@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import React from 'react';
 import { cn } from '@/lib/utils';
 import type { SessionFolder } from '@/stores/useSessionFoldersStore';
@@ -208,27 +209,28 @@ const SessionFolderItemBase = <TSessionNode,>({
                   }
                 }}
               />
-              <button
+              <Button variant="ghost" size="icon"
                 type="submit"
-                className="shrink-0 text-muted-foreground hover:text-foreground"
+                aria-label={t('sessions.sidebar.folderItem.renameAria', { folderName: folder.name })}
+                className="size-5 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={(event) => event.stopPropagation()}
                 onPointerDown={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
               >
                 <Icon name="check" className="size-4" />
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button variant="ghost" size="icon"
+                aria-label={t('sessions.sidebar.dialogs.cancel')}
                 onClick={(event) => {
                   event.stopPropagation();
                   handleCancelRename();
                 }}
                 onPointerDown={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
+                className="size-5 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Icon name="close" className="size-4" />
-              </button>
+              </Button>
             </form>
           ) : (
             <div className="min-w-0 flex items-center gap-1.5 flex-1">
@@ -265,45 +267,42 @@ const SessionFolderItemBase = <TSessionNode,>({
           >
             <div className="flex items-center gap-0.5">
               {!archivedBucket && onNewSession ? (
-                <button
-                  type="button"
+                <Button variant="ghost" size="icon"
                   onClick={(event) => {
                     event.stopPropagation();
                     onNewSession();
                   }}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="size-6 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={t('sessions.sidebar.folderItem.newSessionAria', { folderName: folder.name })}
                   title={t('sessions.sidebar.project.actions.newSession')}
                 >
-                  <Icon name="add" className="h-3.5 w-3.5" />
-                </button>
+                  <Icon name="add" className="size-3.5" />
+                </Button>
               ) : null}
               {!archivedBucket ? (
-                <button
-                  type="button"
+                <Button variant="ghost" size="icon"
                   onClick={(event) => {
                     event.stopPropagation();
                     handleStartRename();
                   }}
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="size-6 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={t('sessions.sidebar.folderItem.renameAria', { folderName: folder.name })}
                 >
-                  <Icon name="pencil-ai" className="h-3 w-3" />
-                </button>
+                  <Icon name="pencil-ai" className="size-3" />
+                </Button>
               ) : null}
-              <button
-                type="button"
+              <Button variant="ghost" size="icon"
                 onClick={(event) => {
                   event.stopPropagation();
                   onDelete();
                 }}
-                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-destructive hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="size-6 hover:text-destructive text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={archivedBucket
                   ? t('sessions.sidebar.folderItem.deleteArchivedInFolderAria', { folderName: folder.name })
                   : t('sessions.sidebar.folderItem.deleteFolderAria', { folderName: folder.name })}
               >
-                <Icon name="delete-bin" className="h-3 w-3" />
-              </button>
+                <Icon name="delete-bin" className="size-3" />
+              </Button>
             </div>
           </div>
         ) : null}

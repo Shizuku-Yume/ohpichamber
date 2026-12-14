@@ -8,7 +8,7 @@ import { leaveFinishedSessions } from '@/lib/sessionTabs';
 import { isSessionInWork } from '@/lib/sessionWorkMetadata';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { setSessionWorkState } from '@/sync/session-metadata-actions';
+import { setSidebarSessionWorkState, withSidebarEdit } from './pendingSidebarEdits';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import type { SessionNode } from '../types';
 import { normalizePath } from '../utils';
@@ -57,13 +57,13 @@ export function useRunWork(run: MultiRunSummary, laneNodes: readonly SessionNode
     try {
       if (inWork) {
         for (const session of inWorkSessions) {
-          await setSessionWorkState(session.sessionId, normalizePath(resolveGlobalSessionDirectory(session) ?? null), 'done');
+          await setSidebarSessionWorkState(session.sessionId, normalizePath(resolveGlobalSessionDirectory(session) ?? null), 'done');
         }
         // Done work leaves the working set, as it does for a session.
         leaveFinishedSessions(inWorkSessions.map((session) => session.sessionId));
       } else {
         const first = laneNodes[0]?.session;
-        if (first) await setSessionWorkState(first.sessionId, normalizePath(resolveGlobalSessionDirectory(first) ?? null), 'open');
+        if (first) await setSidebarSessionWorkState(first.sessionId, normalizePath(resolveGlobalSessionDirectory(first) ?? null), 'open');
       }
     } catch {
       toast.error(inWork ? t('sessions.sidebar.work.done.failed') : t('sessions.sidebar.work.track.failed'));
@@ -80,7 +80,7 @@ export function useRunWork(run: MultiRunSummary, laneNodes: readonly SessionNode
   const archive = async (): Promise<void> => {
     setBusy(true);
     try {
-      const result = await archiveRun(run);
+      const result = await withSidebarEdit(run.memberIds, { kind: 'remove' }, () => archiveRun(run));
       if (result.failedIds.length > 0) toast.error(t('multirun.overview.archive.failed'));
       else if (useUIStore.getState().runOverviewKey === run.key) useUIStore.getState().closeMainSurfaces();
     } finally {

@@ -30,10 +30,6 @@ const childStores = new ChildStoreManager();
 const github = githubLikeDescriptor();
 useSourceControlProviderRegistry.setState({ ordered: [github], byId: new Map([[github.id, github]]), status: 'ready', holdsList: true });
 
-mock.module('@/components/ui/button', () => ({
-  Button: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
-}));
-
 mock.module('../../SessionFolderItem', () => ({
   SessionFolderItem: () => null,
 }));

@@ -1,8 +1,10 @@
 import React from 'react';
+import { useSidebarRemovalPending, useSidebarSessions } from '../sessions/pendingSidebarEdits';
 import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import type { Session } from '@ohpichamber/agent-contract';
 import { useLiveSessionsExcluding } from '@/sync/sync-context';
 import {
+  compareSessionsByLifecycleOrder,
   EMPTY_SESSION_ORDER_RANKS,
   orderSessionsByLifecycleScopes,
   useSessionOrderingStore,
@@ -240,6 +242,15 @@ const orderSidebarSessionStructure = (
     siblings.push(session);
     childrenMap.set(parentID, siblings);
   }
+  for (const [parentSessionId, siblings] of childrenMap) {
+    if (siblings.every((entry) => entry.parentSessionId === siblings[0]?.parentSessionId)) continue;
+    const ranked = siblings.map((session) => ({
+      session,
+      sibling: session.parentSessionId === parentSessionId ? session : { ...session, parentSessionId },
+    }));
+    ranked.sort((a, b) => compareSessionsByLifecycleOrder(a.sibling, b.sibling, pinnedSessionIds, sessionOrderRanks));
+    childrenMap.set(parentSessionId, ranked.map(({ session }) => session));
+  }
   return {
     chatSessions: orderedSessions.filter((session) => structure.chatSessionIds.has(session.sessionId)),
     childrenMap,
@@ -335,26 +346,30 @@ export const useSessionProjectCollection = ({
 }: UseSessionProjectCollectionArgs): UseSessionProjectCollectionResult => {
   const readsActivityTime = useSidebarReadsActivityTime(searchActive, projectSortOrder);
   const nestedSessionOwners = useSessionWorktreeStore((state) => state.nestedSessionOwners);
-  const globalActiveSessions = useStructurallyStableSessions(useGlobalSessionsStore((state) => state.activeSessions), readsActivityTime);
+  const storedActiveSessions = useStructurallyStableSessions(useGlobalSessionsStore((state) => state.activeSessions), readsActivityTime);
   const globalStructure = useStableHierarchy(useGlobalSessionsStore((state) => state.structure));
-  const rawArchivedSessions = useGlobalSessionsStore((state) => state.archivedSessions);
+  const storedArchivedSessions = useGlobalSessionsStore((state) => state.archivedSessions);
+  const globalActiveSessions = useSidebarSessions(storedActiveSessions);
+  const rawArchivedSessions = useSidebarSessions(storedArchivedSessions);
+  const removalPending = useSidebarRemovalPending();
   const archivedSessions = React.useMemo(() => {
     const known = new Set(knownDirectories);
     return rawArchivedSessions.filter((session) => (
       isChatDirectoryPath(resolveGlobalSessionDirectory(session)) || isKnownActiveSessionDirectory(session, known)
     ));
   }, [knownDirectories, rawArchivedSessions]);
-  const hasAuthoritativeGlobalSessions = useGlobalSessionsStore((state) => state.status === 'ready');
+  const hasAuthoritativeGlobalSessions = useGlobalSessionsStore((state) => state.status === 'ready') && !removalPending;
   const pinnedSessionIds = usePinnedSessionIds();
   const sessionOrderRanks = useSessionOrderingStore(React.useCallback(
     (state) => isVisible ? state.rankById : EMPTY_SESSION_ORDER_RANKS,
     [isVisible],
   ));
   const globalSessionIds = React.useMemo(
-    () => new Set([...globalActiveSessions, ...rawArchivedSessions].map((session) => session.sessionId)),
-    [globalActiveSessions, rawArchivedSessions],
+    () => new Set([...storedActiveSessions, ...storedArchivedSessions].map((session) => session.sessionId)),
+    [storedActiveSessions, storedArchivedSessions],
   );
-  const liveGapSessions = useStructurallyStableSessions(useLiveSessionsExcluding(globalSessionIds), readsActivityTime);
+  const storedLiveGapSessions = useStructurallyStableSessions(useLiveSessionsExcluding(globalSessionIds), readsActivityTime);
+  const liveGapSessions = useSidebarSessions(storedLiveGapSessions);
   const structure = React.useMemo(() => buildSidebarSessionStructure({
     globalActiveSessions,
     globalStructure,

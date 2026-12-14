@@ -20,7 +20,7 @@ import type { SessionGroup } from '../types';
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { ProjectEntry } from '@/lib/api/types';
 import type { Session } from '@ohpichamber/agent-contract';
-import { formatProjectLabel, isPathWithinProject, normalizePath } from '../utils';
+import { formatProjectLabel, isPathWithinProject, namedBranch, normalizePath } from '../utils';
 import type { CollapsedActivityState } from '../sessions/collapsedActivityState';
 import { collectWorkSessions, finishWorktreeWork, isWorkInWork, pickWorkSessionToOpen, trackWork, type FinishWorktreeWorkOutcome } from './workActions';
 import { problemMessage } from '@/lib/problemMessage';
@@ -130,7 +130,7 @@ export function useWorktreeWork({ group, projectId, collapsed, onNavigate }: Arg
   const [finishing, setFinishing] = React.useState(false);
 
   const title = worktree?.title?.trim() || null;
-  const branch = group.branch?.trim() || worktree?.branch?.trim() || null;
+  const branch = namedBranch(group.branch) ?? namedBranch(worktree?.branch);
   const nameByBranch = useSessionDisplayStore((state) => state.worktreeNameByBranch);
   const ownName = branch;
   const label = (nameByBranch ? ownName ?? title : title ?? ownName) ?? group.label;

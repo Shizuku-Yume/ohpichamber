@@ -274,18 +274,14 @@ const SessionBatchSizeRow: React.FC = () => {
 const SectionChip: React.FC<{ on: boolean; set: (on: boolean) => void; label: string; hint: string }> = ({ on, set, label, hint }) => (
   <Tooltip>
     <TooltipTrigger asChild>
-      <button
-        type="button"
+      <Button variant="chip" size="xs"
         aria-pressed={on}
         onClick={() => set(!on)}
-        className={cn(
-          'inline-flex h-5 shrink-0 items-center gap-1 rounded px-1.5 typography-micro focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-          on ? 'oc-tile-inset text-foreground' : 'oc-tile text-muted-foreground hover:text-foreground',
-        )}
+        className="focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon name={on ? 'check' : 'add'} className="size-3" />
         {label}
-      </button>
+      </Button>
     </TooltipTrigger>
     <TooltipContent side="top">{hint}</TooltipContent>
   </Tooltip>
@@ -595,14 +591,13 @@ const SectionEditor: React.FC<{ draft: CustomSidebarSection }> = ({ draft }) => 
                     {draft.filter.text.map((phrase) => (
                       <span key={phrase} className="oc-tile-inset inline-flex h-5 min-w-0 max-w-full items-center gap-0.5 rounded ps-1.5 typography-micro text-foreground">
                         <span className="min-w-0 truncate" dir="auto">{phrase}</span>
-                        <button
-                          type="button"
-                          className="inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        <Button variant="ghost" size="icon"
+                          className="size-4 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                           aria-label={t('sessions.sidebar.sections.removeCondition', { name: phrase })}
                           onClick={() => removePhrase(phrase)}
                         >
                           <Icon name="close" className="size-3" />
-                        </button>
+                        </Button>
                       </span>
                     ))}
                     {phraseDraft !== null ? (
@@ -630,10 +625,10 @@ const SectionEditor: React.FC<{ draft: CustomSidebarSection }> = ({ draft }) => 
                         dir="auto"
                       />
                     ) : draft.filter.text.length < SIDEBAR_SECTION_PHRASES_MAX ? (
-                      <button type="button" onClick={() => setPhraseDraft('')} className="inline-flex h-5 items-center gap-0.5 rounded border border-dashed border-[color-mix(in_srgb,var(--foreground)_24%,transparent)] px-1.5 typography-micro text-muted-foreground hover:border-[color-mix(in_srgb,var(--foreground)_40%,transparent)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+                      <Button variant="ghost" size="xs" onClick={() => setPhraseDraft('')} className="border border-dashed border-border text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring">
                         <Icon name="add" className="size-3" />
                         {t('sessions.sidebar.sections.addValue')}
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                   <Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" aria-label={t('sessions.sidebar.sections.removeCondition', { name: textLabel })} onClick={() => removeCondition('text')}>
@@ -659,24 +654,23 @@ const SectionEditor: React.FC<{ draft: CustomSidebarSection }> = ({ draft }) => 
                     return (
                       <span key={value} className="oc-tile-inset inline-flex h-5 min-w-0 max-w-full items-center gap-0.5 rounded ps-1.5 typography-micro text-foreground">
                         <span className="min-w-0 truncate" dir="auto">{label}</span>
-                        <button
-                          type="button"
-                          className="inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                        <Button variant="ghost" size="icon"
+                          className="size-4 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                           aria-label={t('sessions.sidebar.sections.removeCondition', { name: label })}
                           onClick={() => toggle(category, value)}
                         >
                           <Icon name="close" className="size-3" />
-                        </button>
+                        </Button>
                       </span>
                     );
                   })}
                   {category !== 'activity' && options.some((option) => !values.includes(option.value)) ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <button type="button" className="inline-flex h-5 items-center gap-0.5 rounded border border-dashed border-[color-mix(in_srgb,var(--foreground)_24%,transparent)] px-1.5 typography-micro text-muted-foreground hover:border-[color-mix(in_srgb,var(--foreground)_40%,transparent)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+                        <Button variant="ghost" size="xs" className="border border-dashed border-border text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring">
                           <Icon name="add" className="size-3" />
                           {addLabel}
-                        </button>
+                        </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent side="bottom" align="start" className="max-h-[min(20rem,var(--available-height))] min-w-[200px] overflow-y-auto">
                         {optionItems(category)}
@@ -695,10 +689,10 @@ const SectionEditor: React.FC<{ draft: CustomSidebarSection }> = ({ draft }) => 
           {addable.length > 0 ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className="flex items-center gap-1.5 self-start rounded-md px-1 py-1 typography-ui-label text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+                <Button variant="ghost" size="sm" className="self-start text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring">
                   <Icon name="add" className="size-4" />
                   {t('sessions.sidebar.sections.addCondition')}
-                </button>
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="bottom" align="start" className="max-h-[min(20rem,var(--available-height))] min-w-[180px] overflow-y-auto">
                 {addable.map((category) => category === 'text' ? (

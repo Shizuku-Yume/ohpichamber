@@ -1,4 +1,5 @@
 import React from 'react';
+import { withSidebarEdit } from './pendingSidebarEdits';
 import type { Session } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
@@ -92,19 +93,19 @@ export const useSessionActions = (args: Args) => {
     const editingId = editingIdRef.current;
     if (!editingId) return;
     const trimmed = (titleOverride ?? editTitleRef.current).trim();
-    if (trimmed) {
-      try {
-        await updateSessionTitle(editingSessionId, trimmed);
-      } catch (error) {
-        console.error('[useSessionActions] rename failed', error);
-        toast.error(t('sessions.sidebar.session.rename.error', {
-          detail: describeSessionActionError(error instanceof Error ? error : new Error(String(error)), t),
-        }));
-      }
-    }
+    editingIdRef.current = null;
     setEditingId(null);
     setEditingRowKey(null);
     setEditTitle('');
+    if (!trimmed) return;
+    try {
+      await withSidebarEdit([editingSessionId], { kind: 'rename', title: trimmed }, () => updateSessionTitle(editingSessionId, trimmed));
+    } catch (error) {
+      console.error('[useSessionActions] rename failed', error);
+      toast.error(t('sessions.sidebar.session.rename.error', {
+        detail: describeSessionActionError(error instanceof Error ? error : new Error(String(error)), t),
+      }));
+    }
   }, [editingSessionId, setEditTitle, setEditingId, setEditingRowKey, t]);
 
   const handleCancelEdit = React.useCallback(() => {

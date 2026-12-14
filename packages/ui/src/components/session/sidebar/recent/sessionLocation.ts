@@ -2,7 +2,7 @@ import type { Session } from '@ohpichamber/agent-contract';
 import type { WorktreeMetadata } from '@/types/worktree';
 import type { DirectoryOwner } from '../sessions/sessionOwnership';
 import { formatDirectoryName } from '@/lib/utils';
-import { formatProjectLabel, normalizePath } from '../utils';
+import { formatProjectLabel, namedBranch, normalizePath } from '../utils';
 import { buildWorktreeByPathIndex, findPrefixWorktreeEntry, resolveBranchLiveFirst } from '../worktreeIndex';
 import { resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
 
@@ -68,20 +68,17 @@ export const resolveSidebarSessionLocations = ({
     const rootBranch = normalizePath(owner.normalizedPath) === directory
       ? rootBranchByProjectId?.get(owner.id)?.trim() || null
       : null;
-    const branch = resolveBranchLiveFirst(
+    const branch = namedBranch(resolveBranchLiveFirst(
       directory,
       worktree ? normalizePath(worktree.path) : null,
       worktree?.branch,
       gitBranches,
-    ) ?? rootBranch;
-    const hidden = !branch
-      || branch === 'HEAD'
-      || (hideBranchMatchingProjectLabel && branch === projectLabel);
+    ) ?? rootBranch);
     locations.set(session.sessionId, {
       projectId: owner.id,
       groupDirectory: directory,
       projectLabel,
-      branchLabel: hidden ? null : branch,
+      branchLabel: hideBranchMatchingProjectLabel && branch === projectLabel ? null : branch,
       worktree,
     });
   }

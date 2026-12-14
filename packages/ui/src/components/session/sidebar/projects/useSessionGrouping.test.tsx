@@ -204,6 +204,28 @@ describe('useSessionGrouping malformed hierarchy fallbacks', () => {
     expect(hidden.find((group) => group.isMain)?.sessions.map((node) => node.session.sessionId)).toEqual(['root']);
   });
 
+  test('detached HEAD during rebase keeps a worktree name and never becomes a branch', () => {
+    const path = '/workspace/.wt/topic';
+    const worktree: WorktreeMetadata = {
+      source: 'sdk', name: 'topic', path, projectDirectory: '/workspace', branch: '', label: 'topic',
+    };
+    const state: GroupingCapture = {};
+    const Harness = () => {
+      state.buildGroupedSessions = useSessionGrouping({
+        homeDirectory: null,
+        worktreeMetadata: new Map(),
+        pinnedSessionIds: new Set(),
+        sessionOrderRanks: new Map(),
+        gitBranches: new Map([[path, ' HEAD ']]),
+        ...groupingFixture([]).authority,
+      }).buildGroupedSessions;
+      return null;
+    };
+    renderToStaticMarkup(<I18nProvider><Harness /></I18nProvider>);
+    const groups = state.buildGroupedSessions?.([], '/workspace', [worktree], null, true);
+    expect(groups?.find((entry) => entry.worktree)).toMatchObject({ label: 'topic', branch: null });
+  });
+
   test('worktrees follow their latest activity', () => {
     const worktree = (name: string): WorktreeMetadata => ({
       source: 'sdk', name, path: `/workspace/.wt/${name}`, projectDirectory: '/workspace', branch: name, label: name,

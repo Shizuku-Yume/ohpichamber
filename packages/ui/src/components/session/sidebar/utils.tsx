@@ -129,6 +129,11 @@ export const isBranchDifferentFromLabel = (branch: string | null, label: string)
   return normalizeForBranchComparison(branch) !== normalizeForBranchComparison(label);
 };
 
+export const namedBranch = (value: string | null | undefined): string | null => {
+  const branch = value?.trim();
+  return branch && branch !== 'HEAD' ? branch : null;
+};
+
 export const resolveWorktreeGroupLabel = (
   meta: { label?: string | null; name?: string | null; branch?: string | null },
   currentBranch: string | null,

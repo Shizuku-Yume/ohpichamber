@@ -79,6 +79,26 @@ const withServerMetadata = (ohpichamber: Record<string, unknown>): Partial<Sessi
 });
 
 
+test('a review and subagents under the same session share one activity order', () => {
+  const directory = '/project';
+  const root = session('root', directory, { updatedAt: 50 });
+  const review = session('review', directory, {
+    metadata: { ohpichamber: { kind: 'review', originalSessionID: 'root' } },
+    updatedAt: 20,
+  });
+  const projection = buildSidebarSessionProjection({
+    globalActiveSessions: [
+      root, childSession('old', directory, 'root', { updatedAt: 10 }),
+      review, childSession('new', directory, 'root', { updatedAt: 30 }),
+    ],
+    liveSessions: [],
+    knownDirectories: new Set([directory]),
+    pinnedSessionIds: new Set(),
+    sessionOrderRanks: new Map(),
+  });
+  expect(projection.childrenMap.get('root')?.map((entry) => entry.sessionId)).toEqual(['new', 'review', 'old']);
+});
+
 describe('listedAsRoot', () => {
   const noneNested = new Set<string>();
 

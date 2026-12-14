@@ -15,6 +15,14 @@ Sidebar code is organized by owned domain, with shared contracts in `types.ts` a
 
 Collapsed headers and Show more controls share one indicator for their hidden sessions, ranked highest-first: pending permission (`shield`), pending question (`question`), running turn, unread. Pending requests come from the cross-directory `global-blocking-requests` index; running and unread come from the global status index and global session store.
 
+## List composition and pending actions
+
+`SessionProjectCollection` composes `useSidebarProjectGroups` (ownership, grouping, ordering and folder authority), `useSidebarProjectSearch` (search scope, results and counts), `useSidebarWorkBlocks` (section membership, drafts and timeline) and `useSidebarPullRequests` (visible repository targets and subscription cleanup).
+
+Expanded children use the list batch size and a `children:<context>:<lifecycle>:<parent>` limit. Show more advances the batch only; an open descendant outside it keeps its branch visible without counting against the limit or the hidden activity indicator. Selection ranges still span the full indexed subtree. For mixed review/subagent siblings, compare lifecycle ranks within the displayed parent, retaining the original canonical sessions in the tree.
+
+`pendingSidebarEdits` projects title, Track/Done and removal requests into the sidebar only. A newer edit owns its field until it settles. Settling never publishes a saved snapshot over the host record. Pending archive/delete hides the affected rows, leaves the unfiltered global IDs in charge of live-gap exclusion, suspends folder cleanup authority and marks the list `aria-busy` until the last request settles. Previews do not cross runtime instances.
+
 ## Search
 
 Sidebar search projects a flat list instead of the browsing tree:

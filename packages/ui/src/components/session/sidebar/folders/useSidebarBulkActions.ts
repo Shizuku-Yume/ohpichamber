@@ -1,4 +1,5 @@
 import React from 'react';
+import { withSidebarEdit } from '../sessions/pendingSidebarEdits';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { useKeybinds } from '@/hooks/useKeybind';
@@ -212,7 +213,7 @@ export const useSidebarBulkActions = (args: Args) => {
   const executeBulkDelete = React.useCallback(async (ids: string[], archivedBucket: boolean) => {
     if (ids.length === 0) return;
     if (archivedBucket) {
-      const { deletedIds, failedIds } = await deleteSessions(ids);
+      const { deletedIds, failedIds } = await withSidebarEdit(ids, { kind: 'remove' }, () => deleteSessions(ids));
       if (deletedIds.length > 0) {
         toast.success(deletedIds.length === 1
           ? t('sessions.sidebar.bulkActions.deletedSingle', { count: deletedIds.length })
@@ -225,7 +226,7 @@ export const useSidebarBulkActions = (args: Args) => {
       }
       useSessionMultiSelectStore.getState().removeMany(deletedIds);
     } else {
-      const { archivedIds, failedIds } = await archiveSessions(ids);
+      const { archivedIds, failedIds } = await withSidebarEdit(ids, { kind: 'remove' }, () => archiveSessions(ids));
       if (archivedIds.length > 0) {
         toast.success(archivedIds.length === 1
           ? t('sessions.sidebar.bulkActions.archivedSingle', { count: archivedIds.length })

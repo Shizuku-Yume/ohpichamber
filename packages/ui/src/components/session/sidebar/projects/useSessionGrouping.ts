@@ -4,6 +4,7 @@ import type { WorktreeMetadata } from '@/types/worktree';
 import type { SessionGroup, SessionNode } from '../types';
 import {
   dedupeSessionsById,
+  namedBranch,
   normalizePath,
   resolveWorktreeGroupLabel,
 } from '../utils';
@@ -228,8 +229,8 @@ export const useSessionGrouping = (args: Args) => {
       const worktreeGroups = sortedWorktrees;
       worktreeGroups.forEach((meta) => {
         const directory = normalizePath(meta.path) ?? meta.path;
-        const currentBranch = gitBranchesRef.current.get(directory)?.trim() || null;
-        const metadataBranch = meta.branch?.trim() || null;
+        const currentBranch = namedBranch(gitBranchesRef.current.get(directory));
+        const metadataBranch = namedBranch(meta.branch);
         const label = resolveWorktreeGroupLabel(meta, currentBranch, formatDirectoryName(directory, args.homeDirectory) || directory);
 
         groups.push({

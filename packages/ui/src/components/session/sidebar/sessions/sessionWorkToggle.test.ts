@@ -37,6 +37,23 @@ test('finishing work leaves sessions only after their updates succeed', async ()
   expect(leave).toHaveBeenCalledWith(['session']);
 });
 
+test('Done starts sibling writes together and leaves only successful sessions', async () => {
+  let finish: () => void = () => {};
+  const first = new Promise<Session>((resolve) => { finish = () => resolve(session); });
+  const update = spyOn(sessionActions, 'setSessionWorkState')
+    .mockReturnValueOnce(first)
+    .mockRejectedValueOnce(new Error('refused'));
+  const leave = spyOn(sessionTabs, 'leaveFinishedSessions').mockImplementation(() => {});
+  const showError = spyOn(toast, 'error').mockImplementation(() => 'toast');
+  const pending = toggleSessionWork('session', '/project', [session, { ...session, sessionId: 'review' }], t);
+  expect(update).toHaveBeenCalledTimes(2);
+  expect(leave).not.toHaveBeenCalled();
+  finish();
+  await pending;
+  expect(leave).toHaveBeenCalledWith(['session']);
+  expect(showError).toHaveBeenCalledWith('refused');
+});
+
 for (const [error, message] of [
   [new Error('Metadata write was refused'), 'Metadata write was refused'],
   [new CanonicalApiError({

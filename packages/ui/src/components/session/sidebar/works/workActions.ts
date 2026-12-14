@@ -5,7 +5,7 @@ import { markOverviewSessionsDone } from '@/components/overview/overviewActions'
 import { readWorktreeUse, sessionsInWorktree } from '@/components/overview/overviewActions';
 import { archiveWorktreeWork } from '@/lib/worktrees/worktreeArchive';
 import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { setSessionWorkState } from '@/sync/session-metadata-actions';
+import { setSidebarSessionWorkState } from '../sessions/pendingSidebarEdits';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { leaveFinishedSessions } from '@/lib/sessionTabs';
@@ -53,14 +53,14 @@ export const pickWorkSessionToOpen = (nodes: readonly SessionNode[]): Session | 
 export const isWorkInWork = (sessions: readonly Session[]): boolean => sessions.some(isSessionInWork);
 
 export const trackWork = async (session: Session): Promise<void> => {
-  await setSessionWorkState(session.sessionId, resolveGlobalSessionDirectory(session), 'open');
+  await setSidebarSessionWorkState(session.sessionId, resolveGlobalSessionDirectory(session), 'open');
 };
 
 const MARK_DONE_CONCURRENCY = 4;
 
 export const markSessionsDone = async (
   sessions: readonly Session[],
-  write: typeof setSessionWorkState = setSessionWorkState,
+  write: typeof setSidebarSessionWorkState = setSidebarSessionWorkState,
 ): Promise<{ doneIds: string[]; failedIds: string[] } | null> => {
   const isCurrentRuntime = captureRuntimeInstance();
   const outcomes = await mapWithConcurrency([...sessions], MARK_DONE_CONCURRENCY, async (session) => {

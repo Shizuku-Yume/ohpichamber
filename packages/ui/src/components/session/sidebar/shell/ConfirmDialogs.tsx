@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button';
 import React from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Icon } from "@/components/icon/Icon";
@@ -60,30 +61,27 @@ export function SessionDeleteConfirmDialog(props: {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="w-full sm:items-center sm:justify-between">
-          <button
-            type="button"
+          <Button variant="ghost" size="sm"
             onClick={() => setShowDeletionDialog(!showDeletionDialog)}
-            className="inline-flex items-center gap-1.5 typography-ui-label text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             aria-pressed={!showDeletionDialog}
           >
-            {!showDeletionDialog ? <Icon name="checkbox" className="h-4 w-4 text-primary" /> : <Icon name="checkbox-blank" className="h-4 w-4" />}
+            {!showDeletionDialog ? <Icon name="checkbox" className="size-4 text-primary" /> : <Icon name="checkbox-blank" className="size-4" />}
             {t('sessions.sidebar.dialogs.neverAsk')}
-          </button>
+          </Button>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <Button variant="outline" size="default"
               onClick={() => setValue(null)}
-              className="inline-flex h-8 items-center justify-center rounded-md border border-border px-3 typography-ui-label text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t('sessions.sidebar.dialogs.cancel')}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button variant="destructive" size="default"
               onClick={() => void onConfirm()}
-              className="inline-flex h-8 items-center justify-center rounded-md bg-destructive px-3 typography-ui-label text-destructive-foreground hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
+              className="focus-visible:ring-2 focus-visible:ring-ring"
             >
               {value?.archivedBucket ? t('sessions.sidebar.bulkActions.delete') : t('sessions.sidebar.bulkActions.archive')}
-            </button>
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>
@@ -131,30 +129,27 @@ export function BulkSessionDeleteConfirmDialog(props: {
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="w-full sm:items-center sm:justify-between">
-          <button
-            type="button"
+          <Button variant="ghost" size="sm"
             onClick={() => setShowDeletionDialog(!showDeletionDialog)}
-            className="inline-flex items-center gap-1.5 typography-ui-label text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             aria-pressed={!showDeletionDialog}
           >
-            {!showDeletionDialog ? <Icon name="checkbox" className="h-4 w-4 text-primary" /> : <Icon name="checkbox-blank" className="h-4 w-4" />}
+            {!showDeletionDialog ? <Icon name="checkbox" className="size-4 text-primary" /> : <Icon name="checkbox-blank" className="size-4" />}
             {t('sessions.sidebar.dialogs.neverAsk')}
-          </button>
+          </Button>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <Button variant="outline" size="default"
               onClick={() => setValue(null)}
-              className="inline-flex h-8 items-center justify-center rounded-md border border-border px-3 typography-ui-label text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t('sessions.sidebar.dialogs.cancel')}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button variant="destructive" size="default"
               onClick={() => void onConfirm()}
-              className="inline-flex h-8 items-center justify-center rounded-md bg-destructive px-3 typography-ui-label text-destructive-foreground hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
+              className="focus-visible:ring-2 focus-visible:ring-ring"
             >
               {archived ? t('sessions.sidebar.bulkActions.delete') : t('sessions.sidebar.bulkActions.archive')}
-            </button>
+            </Button>
           </div>
         </DialogFooter>
       </DialogContent>
@@ -204,20 +199,18 @@ export function FolderDeleteConfirmDialog(props: {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <button
-            type="button"
+          <Button variant="outline" size="default"
             onClick={() => setValue(null)}
-            className="inline-flex h-8 items-center justify-center rounded-md border border-border px-3 typography-ui-label text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t('sessions.sidebar.dialogs.cancel')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button variant="destructive" size="default"
             onClick={onConfirm}
-            className="inline-flex h-8 items-center justify-center rounded-md bg-destructive px-3 typography-ui-label text-destructive-foreground hover:bg-destructive/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/50"
+            className="focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t('sessions.sidebar.bulkActions.delete')}
-          </button>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

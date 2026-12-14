@@ -102,6 +102,39 @@ const args = (sections: ProjectSection[]): SessionSidebarRowModelArgs => ({
 });
 
 describe('buildSessionSidebarRowModel', () => {
+  test('children page independently, keeping the open branch outside the page and before the next root', () => {
+    const children = Array.from({ length: 16 }, (_, index) => node(`c${index}`));
+    const input = args([project([group([node('parent', children), node('next')])])]);
+    const key = 'children:project:active:parent';
+    input.expandedParents = new Set(['project:active:parent']);
+    input.sessionOrderIndex = new Map([['parent', 0], ['next', 1]]);
+    const page = (count?: number) => {
+      input.visibleCountByContainer = count ? new Map([[key, count]]) : new Map();
+      const model = buildSessionSidebarRowModel(input);
+      const rows = model.rows.flatMap((row) => {
+        if (row.kind === 'session') return [row.node.session.sessionId];
+        return row.kind === 'show-control' && row.containerKey === key ? [`${row.more ? '+' : ''}${row.fewer ? '-' : ''}:${row.depth}`] : [];
+      });
+      const control = model.rows.find((row) => row.kind === 'show-control' && row.containerKey === key);
+      return { rows, control: control?.kind === 'show-control' ? control : null };
+    };
+    const ids = (count: number) => children.slice(0, count).map((child) => child.session.sessionId);
+    expect(page().rows).toEqual(['parent', ...ids(7), '+:1', 'next']);
+    expect(page(14).rows).toEqual(['parent', ...ids(14), '+-:1', 'next']);
+    expect(page(21).rows).toEqual(['parent', ...ids(16), '-:1', 'next']);
+    input.openNestedSessionId = 'c11';
+    const active = page();
+    expect(active.rows).toEqual(['parent', ...ids(7), 'c11', '+:1', 'next']);
+    expect(active.control?.hiddenNodes.map((entry) => entry.session.sessionId)).toEqual(ids(16).slice(7).filter((id) => id !== 'c11'));
+    expect(active.control?.currentCount).toBe(7);
+    children[12].children = [node('nested')];
+    input.openNestedSessionId = 'nested';
+    input.sessionBatchSize = 3;
+    expect(page().rows).toEqual(['parent', ...ids(3), 'c12', '+:1', 'next']);
+    input.expandedParents = new Set();
+    expect(page().rows).toEqual(['parent', 'next']);
+  });
+
   test('a session in work is in the top block and stays in its project group', () => {
     const working = node('working');
     const other = node('other');

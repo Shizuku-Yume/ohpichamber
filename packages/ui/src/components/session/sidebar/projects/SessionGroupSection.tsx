@@ -822,23 +822,21 @@ function SessionGroupSectionBase(props: SessionGroupSectionProps): React.ReactNo
         </div>
       ) : null}
       {remainingCount > 0 ? (
-        <button
-          type="button"
+        <Button variant="link" size="xs"
           onClick={() => showMoreGroupSessions(groupKey, visibleSessions.length, sessionBatchSize ?? 7)}
-          className="mt-0.5 flex items-center justify-start gap-1.5 rounded-md ps-[26px] pe-1.5 py-0.5 text-start typography-micro text-muted-foreground leading-tight hover:text-foreground hover:underline"
+          className="mt-0.5 ms-5 justify-start text-start text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t('sessions.sidebar.group.showMore')}
           <CollapsedSessionActivityIndicator nodes={ungroupedSessions.slice(visibleSessions.length)} />
-        </button>
+        </Button>
       ) : null}
       {canShowLess ? (
-        <button
-          type="button"
+        <Button variant="link" size="xs"
           onClick={() => resetGroupSessionLimit(groupKey)}
-          className="mt-0.5 flex items-center justify-start rounded-md ps-[26px] pe-1.5 py-0.5 text-start typography-micro text-muted-foreground leading-tight hover:text-foreground hover:underline"
+          className="mt-0.5 ms-5 justify-start text-start text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t('sessions.sidebar.group.showFewer')}
-        </button>
+        </Button>
       ) : null}
     </SessionFolderDndScope>
   );
@@ -911,9 +909,8 @@ function SessionGroupSectionBase(props: SessionGroupSectionProps): React.ReactNo
                         </span>
                         {groupActivityIndicator}
                         {groupPrSummary ? (
-                          <button
-                            type="button"
-                            className={cn('ms-auto flex-shrink-0 rounded text-[0.72rem] font-medium leading-none text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:no-underline', headerCoveredFadeClass)}
+                          <Button variant="link" size="xs"
+                            className={cn('ms-auto leading-none text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring', headerCoveredFadeClass)}
                             disabled={!groupPrSummary.url}
                             aria-label={groupPrLabel}
                             onPointerDown={(event) => event.stopPropagation()}
@@ -924,13 +921,11 @@ function SessionGroupSectionBase(props: SessionGroupSectionProps): React.ReactNo
                             }}
                           >
                             {groupPrReference}
-                          </button>
+                          </Button>
                         ) : primaryGroupIssue ? (
-                          <button
-                            type="button"
+                          <Button variant="link" size="xs"
                             className={cn(
-                              'ms-auto inline-flex flex-shrink-0 items-center gap-1 rounded text-[0.72rem] font-medium leading-none hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                              'text-muted-foreground',
+                              'ms-auto leading-none text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring',
                               headerCoveredFadeClass,
                             )}
                             aria-label={groupIssueItems.map((item) => item.text).join(', ')}
@@ -942,10 +937,10 @@ function SessionGroupSectionBase(props: SessionGroupSectionProps): React.ReactNo
                               openTrackerItem(primaryGroupIssue.url, boardDirectory, event);
                             }}
                           >
-                            <Icon name={primaryGroupIssue.icon} className={cn('h-3 w-3', primaryGroupIssue.color && 'oc-ref-tint')} style={primaryGroupIssue.color ? refTintStyle(primaryGroupIssue.color) : undefined} />
+                            <Icon name={primaryGroupIssue.icon} className={cn('size-3', primaryGroupIssue.color && 'oc-ref-tint')} style={primaryGroupIssue.color ? refTintStyle(primaryGroupIssue.color) : undefined} />
                             {primaryGroupIssue.label}
                             {groupIssueItems.length > 1 ? <span data-ref-more className="text-muted-foreground">+{groupIssueItems.length - 1}</span> : null}
-                          </button>
+                          </Button>
                         ) : null}
                       </span>
                     ) : (
@@ -988,8 +983,7 @@ function SessionGroupSectionBase(props: SessionGroupSectionProps): React.ReactNo
             <div className={cn('absolute inset-e-0.5 top-1/2 -translate-y-1/2 z-10', alwaysShowActions ? 'opacity-100' : 'opacity-0 group-hover/gh:opacity-100 group-has-[:focus-visible]/gh:opacity-100')}>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
-                    type="button"
+                  <Button variant="ghost" size="icon"
                     onClick={(event) => {
                       event.stopPropagation();
                       sessionEvents.requestDelete({
@@ -997,11 +991,11 @@ function SessionGroupSectionBase(props: SessionGroupSectionProps): React.ReactNo
                         mode: 'session',
                       });
                     }}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-destructive hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="size-6 hover:text-destructive text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={t('sessions.sidebar.group.actions.deleteArchivedInGroupAria', { label: group.label })}
                   >
-                    <Icon name="delete-bin" className="h-3.5 w-3.5" />
-                  </button>
+                    <Icon name="delete-bin" className="size-3.5" />
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" sideOffset={4}><p>{t('sessions.sidebar.group.actions.deleteArchivedSessions')}</p></TooltipContent>
               </Tooltip>
@@ -1011,19 +1005,18 @@ function SessionGroupSectionBase(props: SessionGroupSectionProps): React.ReactNo
             <div className={cn('absolute inset-e-0.5 top-1/2 -translate-y-1/2 z-10', alwaysShowActions ? 'opacity-100' : 'opacity-0 group-hover/gh:opacity-100 group-has-[:focus-visible]/gh:opacity-100')}>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
-                    type="button"
+                  <Button variant="ghost" size="icon"
                     onClick={(event) => {
                       event.stopPropagation();
                       if (projectId && projectId !== activeProjectId) setActiveProjectIdOnly(projectId);
                       if (mobileVariant) setSessionSwitcherOpen(false);
                       openNewSessionDraft({ selectedProjectId: projectId, directoryOverride: group.directory });
                     }}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-interactive-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="size-6 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={t('sessions.sidebar.group.actions.newDraftInGroupAria', { label: group.label })}
                   >
-                    <Icon name="add" className="h-4 w-4" />
-                  </button>
+                    <Icon name="add" className="size-4" />
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" sideOffset={4}><p>{t('sessions.sidebar.project.actions.newDraftSession')}</p></TooltipContent>
               </Tooltip>

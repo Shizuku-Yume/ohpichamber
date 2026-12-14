@@ -55,6 +55,7 @@ import { getPinnedZoneHeaderHeight } from './pinnedZoneHeader';
 import { prepareSessionProjectAction } from './sessionProjectActionContext';
 import { applyShowControl, getProjectLabel, grantGroupAccess, retryGroupStatus, toggleActivityZone, toggleProjectsCaption } from './sessionProjectListActions';
 import { countArchiveAllOutcome, selectArchiveAllSessionIds, withArchiveAllSubtrees } from './archiveAllSessions';
+import { useSidebarRemovalPending, withSidebarEdit } from '../sessions/pendingSidebarEdits';
 import { collectSessionSubtreeIds } from '../sessions/sessionSubtreeActions';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from '@/components/ui';
@@ -153,6 +154,7 @@ const readDragData = (active: Active): SidebarDragData => (active.data.current ?
 
 
 function SessionProjectScrollerComponent({ model, view, actions }: SessionProjectListProps): React.ReactNode {
+  const removalPending = useSidebarRemovalPending();
   streamPerfCount('ui.sidebar_projects_list.render');
   const { t } = useI18n();
   const childStores = useChildStoreManager();
@@ -220,9 +222,8 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
       action: t('sessions.sidebar.bulkActions.archive'),
     });
     if (!confirmed) return;
-    const { failedIds } = await archiveSessions(
-      targets.flatMap(({ id, descendantIds }) => [id, ...descendantIds]),
-    );
+    const ids = targets.flatMap(({ id, descendantIds }) => [id, ...descendantIds]);
+    const { failedIds } = await withSidebarEdit(ids, { kind: 'remove' }, () => archiveSessions(ids));
     const outcome = countArchiveAllOutcome(targets, failedIds);
     if (outcome.archived > 0) {
       toast.success(outcome.archived === 1
@@ -526,10 +527,10 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
         : sessionTreeTextInset(row.kind === 'show-control' || row.kind === 'empty' ? row.depth ?? 0 : 0);
     if (row.kind === 'show-control') {
       const control = (kind: 'more' | 'fewer') => (
-        <button type="button" className="inline-flex items-center gap-1.5 rounded-md py-0.5 typography-micro text-muted-foreground leading-tight hover:text-foreground hover:underline" onClick={() => applyShowControl(row, kind, { model, actions })}>
+        <Button variant="link" size="xs" className="text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => applyShowControl(row, kind, { model, actions })}>
           {t(kind === 'more' ? 'sessions.sidebar.group.showMore' : 'sessions.sidebar.group.showFewer')}
           {kind === 'more' ? <CollapsedSessionActivityIndicator nodes={row.hiddenNodes} /> : null}
-        </button>
+        </Button>
       );
       return (
         <div className="mt-0.5 flex items-center gap-1.5 pe-1.5" style={{ paddingInlineStart: rowTextInset }}>
@@ -668,7 +669,7 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
     if (projectFrom >= 0 && projectTo >= 0 && view.projectSortOrder === 'manual') actions.reorderProjects(projectFrom, projectTo);
   };
 
-  return <div className="relative flex min-h-0 flex-1">
+  return <div className="relative flex min-h-0 flex-1" aria-busy={removalPending || undefined}>
     <CrossfadeZoneHeaders
       suspended={blockDrag !== null}
       layoutKey={zoneLayoutKey}

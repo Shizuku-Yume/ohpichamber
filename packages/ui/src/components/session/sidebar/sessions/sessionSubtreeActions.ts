@@ -1,3 +1,4 @@
+import { withSidebarEdit } from './pendingSidebarEdits';
 import type { ExternalToast } from 'sonner';
 import type { Session } from '@ohpichamber/agent-contract';
 import { toast } from '@/components/ui';
@@ -129,9 +130,9 @@ export const runSessionSubtreeAction = async (
  const hardDelete = action === 'delete';
  const reopenId = useSessionUIStore.getState().currentSessionId === session.sessionId ? session.sessionId : null;
  if (descendantIds.length === 0) {
-  const success = hardDelete
-   ? await store.deleteSession(session.sessionId)
-   : await store.archiveSession(session.sessionId);
+  const success = await withSidebarEdit([session.sessionId], { kind: 'remove' }, () => (
+   hardDelete ? store.deleteSession(session.sessionId) : store.archiveSession(session.sessionId)
+  ));
   if (success) {
    if (hardDelete) toast.success(t('sessions.sidebar.session.delete.success'));
    else toast.success(t('sessions.sidebar.session.archive.success'), archiveUndoToastOptions([session.sessionId], reopenId, t));
@@ -148,7 +149,7 @@ export const runSessionSubtreeAction = async (
   // Delete root + all descendants individually. If the server
   // cascade-deletes some children before we get to them, 404 is
   // treated as success by deleteSession and no rollback occurs.
-  const { deletedIds, failedIds } = await store.deleteSessions(ids);
+  const { deletedIds, failedIds } = await withSidebarEdit(ids, { kind: 'remove' }, () => store.deleteSessions(ids));
   if (failedIds.length === 0) {
    const totalDeleted = deletedIds.length;
    toast.success(totalDeleted === 1
@@ -160,7 +161,7 @@ export const runSessionSubtreeAction = async (
   return { succeededIds: deletedIds, failedIds };
  }
 
- const { archivedIds, failedIds } = await store.archiveSessions(ids);
+ const { archivedIds, failedIds } = await withSidebarEdit(ids, { kind: 'remove' }, () => store.archiveSessions(ids));
  if (archivedIds.length > 0) {
   toast.success(archivedIds.length === 1
    ? t('sessions.sidebar.bulkActions.archivedSingle', { count: archivedIds.length })

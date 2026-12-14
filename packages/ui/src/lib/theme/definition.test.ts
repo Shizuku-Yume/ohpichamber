@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { compactTheme, requireTheme, themeSchema, themeListSchema } from './definition';
-import { themes } from './themes';
+import { getDefaultTheme, getThemeById, themes } from './themes';
 import { CSSVariableGenerator } from './cssGenerator';
 import { contrastRatio, withOpacity, mixColor } from './color';
 import { getMarkdownSyntaxVars } from '../../components/chat/markdown/markdownSyntaxVars';
@@ -51,6 +51,22 @@ describe('compact theme definitions', () => {
     expect(themeSchema.safeParse(malformed).success).toBe(false);
     expect(themeListSchema.parse([malformed, minimal, null]).map((theme) => theme.metadata.id)).toEqual(['minimal']);
   });
+});
+
+describe('Linear built-in palettes', () => {
+  for (const variant of ['light', 'dark'] as const) {
+    test(`resolves Linear ${variant} without replacing the default`, () => {
+      const id = `linear-${variant}`;
+      const theme = getThemeById(id);
+      if (!theme) throw new Error(`Missing built-in palette: ${id}`);
+      expect(themes.filter((item) => item.metadata.id === id)).toHaveLength(1);
+      expect(theme.metadata).toMatchObject({ name: 'Linear', variant });
+      expect(theme.colors.primary.base).toBe('#5e6ad2');
+      expect(theme.colors.interactive.selection).toBe(variant === 'dark' ? '#c8c8cc28' : '#18181b12');
+      expect(new CSSVariableGenerator().generate(theme)).toContain('#5e6ad2');
+      expect(getDefaultTheme(variant === 'dark').metadata.id).toBe(`ohpichamber-${variant}`);
+    });
+  }
 });
 
 describe('Catppuccin built-in palettes', () => {

@@ -1,10 +1,8 @@
-import { lazy } from 'react';
+import { lazy, useEffect } from 'react';
+import { delay } from './timing/delay';
+import { detectInitialLocale, type Locale } from './i18n/runtime';
 
-declare const __APP_VERSION__: string | undefined;
-
-const RELOAD_STORAGE_KEY = 'ohpichamber:chunk-import-reload';
 const RETRY_DELAY_MS = 250;
-const RELOAD_GUARD_MS = 30_000;
 
 const DYNAMIC_IMPORT_ERROR_PATTERNS = [
   /Importing a module script failed/i,
@@ -12,6 +10,7 @@ const DYNAMIC_IMPORT_ERROR_PATTERNS = [
   /error loading dynamically imported module/i,
   /Loading chunk \S+ failed/i,
   /ChunkLoadError/i,
+  /Unable to preload CSS for/i,
 ];
 
 function readErrorText(error: unknown): string {
@@ -35,72 +34,83 @@ function isDynamicImportError(error: unknown): boolean {
   return DYNAMIC_IMPORT_ERROR_PATTERNS.some((pattern) => pattern.test(text));
 }
 
-function reloadMarkerSignature(error: unknown): string {
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'unknown';
-  return `${appVersion || 'unknown'}:${readErrorText(error).slice(0, 500)}`;
+const messages = {
+  en: { title: 'Part of OhPiChamber didn’t load. Save your work before reloading.', reload: 'Reload' },
+  'zh-CN': { title: 'OhPiChamber 部分内容未能加载。请先保存手头的工作，再重新加载。', reload: '重新加载' },
+} satisfies Record<Locale, { title: string; reload: string }>;
+
+const noticeId = 'ohpichamber-chunk-load-failed';
+const reload = () => window.location.reload();
+const listeners = new Set<() => void>();
+
+type ShowNotice = (title: string, action: { label: string; onClick: () => void }) => void;
+
+export function usePartLoadFailedNotice(locale: Locale, show: ShowNotice): void {
+  useEffect(() => subscribePartLoadFailed(locale, show), [locale, show]);
 }
 
-function scheduleReloadOnce(error: unknown): void {
-  if (typeof window === 'undefined') return;
+export function subscribePartLoadFailed(locale: Locale, show: ShowNotice) {
+  const notify = () => show(messages[locale].title, { label: messages[locale].reload, onClick: reload });
+  listeners.add(notify);
+  const fallback = globalThis.document?.getElementById(noticeId);
+  if (fallback) {
+    fallback.remove();
+    notify();
+  }
+  return () => { listeners.delete(notify); };
+}
 
-  const now = Date.now();
-  const signature = reloadMarkerSignature(error);
+function reportPartLoadFailed(): boolean {
+  if (!globalThis.window) return false;
+  if (listeners.size) {
+    for (const notify of listeners) notify();
+    return true;
+  }
 
-  let marker: { signature?: unknown; timestamp?: unknown } | null = null;
-  try {
-    const rawMarker = window.sessionStorage.getItem(RELOAD_STORAGE_KEY);
-    if (rawMarker) {
-      try {
-        marker = JSON.parse(rawMarker) as { signature?: unknown; timestamp?: unknown };
-      } catch {
-        marker = null;
-      }
+  if (!globalThis.document?.body) return false;
+  if (document.getElementById(noticeId)) return true;
+  const message = messages[detectInitialLocale()];
+  const notice = document.createElement('aside');
+  notice.id = noticeId;
+  notice.setAttribute('role', 'status');
+  notice.className = 'fixed inset-x-4 bottom-4 z-[10000] mx-auto flex max-w-md items-center gap-4 rounded-lg border border-border bg-background p-4 typography-ui-label text-foreground shadow-lg';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'shrink-0 rounded-md border border-border px-3 py-1.5 hover:bg-interactive-hover';
+  button.textContent = message.reload;
+  button.addEventListener('click', reload);
+  notice.append(message.title, button);
+  document.body.append(notice);
+  return true;
+}
+
+async function importWithRetries<T>(load: () => Promise<T>, retries = 1): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await load();
+    } catch (error) {
+      if (!isDynamicImportError(error) || attempt >= retries) throw error;
+      await delay(RETRY_DELAY_MS * (attempt + 1));
     }
-  } catch {
-    return;
   }
-
-  const markerTimestamp = typeof marker?.timestamp === 'number' ? marker.timestamp : 0;
-  if (marker?.signature === signature && now - markerTimestamp < RELOAD_GUARD_MS) {
-    return;
-  }
-
-  try {
-    window.sessionStorage.setItem(RELOAD_STORAGE_KEY, JSON.stringify({ signature, timestamp: now }));
-  } catch {
-    return;
-  }
-
-  window.setTimeout(() => {
-    window.location.reload();
-  }, 0);
 }
 
 export async function importWithChunkRecovery<T>(
   load: () => Promise<T>,
   options: { retries?: number; reloadOnFailure?: boolean } = {},
 ): Promise<T> {
-  const retries = options.retries ?? 1;
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    try {
-      return await load();
-    } catch (error) {
-      lastError = error;
-      if (!isDynamicImportError(error) || attempt >= retries) {
-        break;
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * (attempt + 1)));
-    }
+  try {
+    return await importWithRetries(load, options.retries);
+  } catch (error) {
+    if (options.reloadOnFailure !== false && isDynamicImportError(error)) reportPartLoadFailed();
+    throw error;
   }
-
-  if (options.reloadOnFailure !== false && isDynamicImportError(lastError)) {
-    scheduleReloadOnce(lastError);
-  }
-
-  throw lastError;
 }
 
-export const lazyWithChunkRecovery: typeof lazy = (load) => lazy(() => importWithChunkRecovery(load));
+const NotLoaded = () => null;
+
+export const lazyWithChunkRecovery: typeof lazy = (load) => lazy(() => importWithRetries(load).catch((error) => {
+  if (!isDynamicImportError(error) || !reportPartLoadFailed()) throw error;
+  // SAFETY: This fallback reads no props and renders nothing, preserving sibling views.
+  return { default: NotLoaded as never };
+}));

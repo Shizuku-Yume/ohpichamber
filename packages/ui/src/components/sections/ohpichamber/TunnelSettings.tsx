@@ -446,7 +446,7 @@ export const TunnelSettings: React.FC = () => {
         managedRemoteTunnelHostname = selectedPreset.hostname;
         managedRemoteTunnelToken = (sessionTokensByPresetId[selectedPreset.id] || '').trim();
 
-        if (!await saveTunnelSettings({ tunnelMode: 'managed-remote', managedRemoteTunnelPresets })) {
+        if (!await saveTunnelSettings({ tunnelMode: 'managed-remote' })) {
           setState('idle');
           return;
         }
@@ -539,7 +539,6 @@ export const TunnelSettings: React.FC = () => {
     }
   }, [
     managedLocalConfigExtensionError,
-    managedRemoteTunnelPresets,
     saveTunnelSettings,
     selectedPreset,
     sessionTokensByPresetId,
@@ -612,11 +611,8 @@ export const TunnelSettings: React.FC = () => {
       setState('idle');
     }
 
-    await saveTunnelSettings({
-      tunnelMode: value,
-      managedRemoteTunnelPresets,
-    });
-  }, [managedRemoteTunnelPresets, saveTunnelSettings, setState, state]);
+    await saveTunnelSettings({ tunnelMode: value });
+  }, [saveTunnelSettings, setState, state]);
 
   const handleSelectPreset = React.useCallback((presetId: string) => {
     const preset = managedRemoteTunnelPresets.find((entry) => entry.id === presetId);

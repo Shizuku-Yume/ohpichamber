@@ -1,3 +1,4 @@
+import { lazyWithChunkRecovery } from '@/lib/chunkLoadRecovery';
 import { connectMobileWorkspaceOpener } from '@/lib/mobileWorkspaceTabs';
 import { flushSync } from 'react-dom';
 import type { MobileChangesCommitRequest } from './mobileChangesCommitRequest';
@@ -68,7 +69,7 @@ import {
 
 import { focusChatInput } from '@/components/chat/composer/editor/dom';
 
-const ReceivedPagePanel = React.lazy(() => import('@/components/chat/sharePages/received/ReceivedPagePanel').then((module) => ({ default: module.ReceivedPagePanel })));
+const ReceivedPagePanel = lazyWithChunkRecovery(() => import('@/components/chat/sharePages/received/ReceivedPagePanel').then((module) => ({ default: module.ReceivedPagePanel })));
 
 type MobileAppProps = {
   apis: RuntimeAPIs;

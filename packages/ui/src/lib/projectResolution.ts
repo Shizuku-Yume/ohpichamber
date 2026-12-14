@@ -5,6 +5,9 @@ import { normalizePath } from "@/lib/pathNormalization";
 import { findIntegrateCheckout } from "@/lib/worktrees/integrateCheckouts";
 export const normalizeProjectPath = normalizePath;
 
+const containsDirectory = (root: string, directory: string): boolean =>
+  directory === root || (directory.startsWith(root) && (root.endsWith('/') || directory[root.length] === '/'));
+
 export const resolveProjectForDirectory = (
   projects: ProjectEntry[],
   directory: string | null,
@@ -15,7 +18,7 @@ export const resolveProjectForDirectory = (
   for (const p of projects) {
     const pp = normalizeProjectPath(p.path);
     if (!pp) continue;
-    if (nd !== pp && !nd.startsWith(pp.endsWith('/') ? pp : `${pp}/`)) continue;
+    if (!containsDirectory(pp, nd)) continue;
     if (!best || pp.length > (normalizeProjectPath(best.path)?.length ?? 0)) best = p;
   }
   return best;
@@ -35,7 +38,7 @@ const resolveProjectFromWorktreeDirectory = (
     for (const wt of worktrees) {
       const wp = normalizeProjectPath(wt.path);
       if (!wp) continue;
-      if (nd !== wp && !nd.startsWith(wp.endsWith('/') ? wp : `${wp}/`)) continue;
+      if (!containsDirectory(wp, nd)) continue;
       if (wp.length > bestLen) {
         bestLen = wp.length;
         matchedWorktree = wt;

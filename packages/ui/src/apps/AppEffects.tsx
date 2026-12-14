@@ -1,4 +1,7 @@
 import React from 'react';
+import { toast } from '@/components/ui/toast';
+import { useI18n } from '@/lib/i18n';
+import { usePartLoadFailedNotice } from '@/lib/chunkLoadRecovery';
 import { FieldDictationHost } from '@/components/dictation/FieldDictationHost';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { usePwaManifestSync } from '@/hooks/usePwaManifestSync';
@@ -44,9 +47,16 @@ const MiniChatPresenceBridge: React.FC = () => {
   return null;
 };
 
+const showPartLoadNotice = (title: string, action: { label: string; onClick: () => void }) => {
+  toast.info(title, { id: 'part-load-failed', duration: Infinity, action });
+};
+
 export function SyncRuntimeEffects({ backgroundWorkEnabled }: {
   backgroundWorkEnabled: boolean;
 }) {
+  const { locale } = useI18n();
+  usePartLoadFailedNotice(locale, showPartLoadNotice);
+
   useSessionAutoCleanup({ enabled: backgroundWorkEnabled });
   useMergedWorktreeCleanup({ enabled: backgroundWorkEnabled });
   useMessageQueueHoldSync();

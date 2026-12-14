@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
-import type { Session } from '@ohpichamber/agent-contract';
+import type { Session, QuestionRequest } from '@ohpichamber/agent-contract';
+import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
+import { useProjectsStore } from '@/stores/useProjectsStore';
+import { resetGlobalBlockingRequests, seedGlobalBlockingRequests } from '@/sync/global-blocking-requests';
+import * as projectResolution from '@/lib/projectResolution';
 import { useTraySync } from './useTraySync';
 import { ChildStoreManager } from '@/sync/child-store';
 import { createSyncActionDeps, installSyncActionDepsForTests } from '@/sync/sync-runtime-registry';
@@ -22,7 +26,15 @@ const session = (sessionId: string): Session => ({
   metadata: null, metadataRevision: '0', archiveRevision: '0',
 });
 
-type TrayUpdatePayload = { sessions: { id: string; status: string }[] };
+type TrayUpdatePayload = {
+  sessions: { id: string; status: string; subtitle: string; directory: string }[];
+  approvals: { id: string; sessionTitle: string; directory: string }[];
+};
+
+const question = (questionId: string, sessionId: string): QuestionRequest => ({
+  questionId, sessionId, version: '1', epoch: 'epoch', workerGeneration: 'worker', turnId: 'turn',
+  prompt: 'Continue?', status: 'pending', requestedAt: 1,
+});
 
 const Harness = () => {
   useTraySync();
@@ -104,6 +116,72 @@ describe('tray flush follows child store changes without a rebind interval', () 
     childStores.disposeAll();
     fetchSpy.mockRestore();
     await dom.happyDOM.close();
+  });
+
+  test('resolves a shared folder once per flush, keeps the top 20, and follows live workspace moves', async () => {
+    const previous = useProjectsStore.getState().projects;
+    useProjectsStore.setState({ projects: [{ id: 'project', path: '/project', label: 'Current' }] });
+    const roots = Array.from({ length: 30 }, (_, index) => ({
+      ...session('tray-root-' + index), updatedAt: index + 1,
+      metadata: index === 0 ? { isPinned: true } : null,
+    }));
+    useGlobalSessionsStore.setState({ activeSessions: roots, entityById: new Map(roots.map((item) => [item.sessionId, item])) });
+    registerWorkspaceDirectory('workspace', '/original');
+    seedGlobalBlockingRequests([{ directory: '/original', sessionId: roots[0].sessionId, permissions: [],
+      forms: [question('move', roots[0].sessionId)] }]);
+    const resolver = spyOn(projectResolution, 'resolveProjectForSessionDirectory');
+    try {
+      await act(async () => root.render(<Harness />));
+      expect(updates.at(-1)?.approvals).toHaveLength(0);
+      resolver.mockClear();
+      registerWorkspaceDirectory('workspace', '/project');
+      await fireTimeouts();
+      const snapshot = updates.at(-1);
+      expect(snapshot?.sessions.map((row) => row.id)).toEqual([
+        roots[0].sessionId, ...roots.slice(-19).reverse().map((item) => item.sessionId),
+      ]);
+      expect(snapshot?.sessions.every((row) => row.directory === '/project' && row.subtitle === 'Current')).toBe(true);
+      expect(snapshot?.approvals).toMatchObject([{ id: 'move', directory: '/project' }]);
+      expect(resolver).toHaveBeenCalledTimes(1);
+    } finally {
+      resolver.mockRestore();
+      resetGlobalBlockingRequests();
+      resetWorkspaceDirectories();
+      useProjectsStore.setState({ projects: previous });
+    }
+  });
+
+  test('reads titles only for admitted, deduplicated requests, including live-only requests', async () => {
+    const previous = useProjectsStore.getState().projects;
+    useProjectsStore.setState({ projects: [{ id: 'project', path: '/project' }] });
+    const reads: string[] = [];
+    const tracked = (id: string): Session => ({
+      ...session(id), get title() { reads.push(id); return 'Title ' + id; },
+    });
+    const live = childStores.ensureChild('/project', { bootstrap: false });
+    live.setState({ session: [tracked('visible'), tracked('unrelated')] });
+    childStores.ensureChild('/project-old', { bootstrap: false }).setState({
+      session: [tracked('hidden')], form: { hidden: [question('outside', 'hidden')] },
+    });
+    try {
+      await act(async () => root.render(<Harness />));
+      expect(updates.at(-1)?.approvals).toEqual([]);
+      expect(reads).toEqual([]);
+      const request = question('inside', 'visible');
+      live.setState({ form: { visible: [request] } });
+      seedGlobalBlockingRequests([{ sessionId: 'visible', directory: '/project', forms: [request], permissions: [] }]);
+      await fireTimeouts();
+      expect(reads).toEqual(['visible']);
+      expect(updates.at(-1)?.approvals).toMatchObject([{ id: 'inside', sessionTitle: 'Title visible' }]);
+      const listed = { ...session('visible'), title: 'Renamed' };
+      useGlobalSessionsStore.setState({ activeSessions: [listed], entityById: new Map([['visible', listed]]) });
+      await fireTimeouts();
+      expect(updates.at(-1)?.approvals).toMatchObject([{ id: 'inside', sessionTitle: 'Renamed' }]);
+      expect(reads).toEqual(['visible']);
+    } finally {
+      resetGlobalBlockingRequests();
+      useProjectsStore.setState({ projects: previous });
+    }
   });
 
   test('a child store session status change flushes the tray without any interval', async () => {

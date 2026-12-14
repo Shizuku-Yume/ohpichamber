@@ -18,6 +18,15 @@ const answerNativeStatus = (body: Record<string, unknown>) => {
   ));
 };
 
+it('posts window visibility as a keepalive in the existing UI session', async () => {
+  fetchMock.mockResolvedValue(Response.json({ ok: true }));
+  const payload = { visible: false, platform: 'web', windowId: 'tab-b' };
+  await expect(createWebPushAPI().setVisibility(payload)).resolves.toEqual({ ok: true });
+  expect(fetchMock).toHaveBeenCalledWith('/api/push/visibility', expect.objectContaining({
+    method: 'POST', credentials: 'include', keepalive: true, body: JSON.stringify(payload),
+  }));
+});
+
 describe('web push delivery privacy', () => {
   for (const localOnly of [true, false]) {
     it(`reports the Host's localOnly=${localOnly} policy`, async () => {

@@ -76,6 +76,109 @@ describe('push runtime visibility tracking', () => {
     runtime.updateUiVisibility('phone', true); // heartbeat without platform
     expect(runtime.isAnyInteractiveClientVisible()).toBe(false);
   });
+
+  it('keeps a shared token visible while any of its windows is focused', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const runtime = createRuntime();
+    runtime.updateUiVisibility('shared', true, 'desktop', 'window-a');
+    runtime.updateUiVisibility('shared', true, 'desktop', 'window-b');
+    runtime.updateUiVisibility('shared', false, 'desktop', 'window-a');
+
+    expect(runtime.isAnyUiVisible()).toBe(true);
+    expect(runtime.isAnyInteractiveClientVisible()).toBe(true);
+    expect(runtime.isUiVisible('shared')).toBe(true);
+
+    runtime.updateUiVisibility('shared', false, 'desktop', 'window-b');
+    expect(runtime.isAnyUiVisible()).toBe(false);
+    expect(runtime.isAnyInteractiveClientVisible()).toBe(false);
+    expect(runtime.isUiVisible('shared')).toBe(false);
+  });
+
+  it('tracks mixed platforms per window under one token', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const runtime = createRuntime();
+    runtime.updateUiVisibility('shared', true, 'ios', 'phone');
+    runtime.updateUiVisibility('shared', true, 'desktop', 'desktop');
+    expect(runtime.isAnyInteractiveClientVisible()).toBe(true);
+
+    runtime.updateUiVisibility('shared', false, 'desktop', 'desktop');
+    expect(runtime.isAnyInteractiveClientVisible()).toBe(false);
+    expect(runtime.isAnyUiVisible()).toBe(true);
+    expect(runtime.isUiVisible('shared')).toBe(true);
+
+    runtime.updateUiVisibility('shared', false, 'ios', 'phone');
+    expect(runtime.isAnyUiVisible()).toBe(false);
+    expect(runtime.isUiVisible('shared')).toBe(false);
+  });
+
+  it('expires each window independently without sharing the id across owners', () => {
+    vi.useFakeTimers();
+    const runtime = createRuntime();
+    runtime.updateUiVisibility('alice', true, 'web', 'tab');
+    runtime.updateUiVisibility('bob', false, 'web', 'tab');
+    vi.advanceTimersByTime(20_000);
+    runtime.updateUiVisibility('alice', true, 'ios', 'phone');
+    expect(runtime.isUiVisible('alice')).toBe(true);
+    expect(runtime.isUiVisible('bob')).toBe(false);
+    vi.advanceTimersByTime(10_001);
+    expect(runtime.isAnyInteractiveClientVisible()).toBe(false);
+    expect(runtime.isUiVisible('alice')).toBe(true);
+    runtime.updateUiVisibility('alice', true, undefined, 'phone');
+    expect(runtime.isAnyInteractiveClientVisible()).toBe(false);
+  });
+
+  it('prunes expired windows and their token', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const runtime = createRuntime();
+    runtime.updateUiVisibility('token', true, 'desktop', 'window-a');
+    runtime.updateUiVisibility('token', false, 'desktop', 'window-b');
+
+    vi.advanceTimersByTime(30_001);
+
+    expect(runtime.isAnyUiVisible()).toBe(false);
+    expect(runtime.isUiVisible('token')).toBe(false);
+
+    runtime.updateUiVisibility('token', true, 'desktop', 'window-c');
+    expect(runtime.isUiVisible('token')).toBe(true);
+  });
+
+  it('evicts the oldest window when a token exceeds its window cap', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const runtime = createRuntime();
+    runtime.updateUiVisibility('busy', true, 'desktop', 'oldest');
+    for (let index = 0; index < 32; index += 1) {
+      runtime.updateUiVisibility('busy', false, 'desktop', `window-${index}`);
+    }
+
+    expect(runtime.isUiVisible('busy')).toBe(false);
+
+    runtime.updateUiVisibility('busy', true, 'desktop', 'window-0');
+    expect(runtime.isUiVisible('busy')).toBe(true);
+  });
+
+  it('keeps legacy callers without a window id in their own slot', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const runtime = createRuntime();
+    runtime.updateUiVisibility('shared', true, 'desktop', 'window-a');
+    runtime.updateUiVisibility('shared', true, 'android');
+    runtime.updateUiVisibility('shared', false);
+
+    expect(runtime.isAnyUiVisible()).toBe(true);
+    expect(runtime.isAnyInteractiveClientVisible()).toBe(true);
+
+    runtime.updateUiVisibility('shared', false, 'desktop', 'window-a');
+    expect(runtime.isAnyUiVisible()).toBe(false);
+  });
 });
 
 describe('push subscription persistence', () => {

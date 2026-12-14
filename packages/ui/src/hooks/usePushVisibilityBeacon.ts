@@ -1,9 +1,12 @@
 import React from 'react';
+import { generateUuid } from '@/lib/uuid';
 import { isWebRuntime } from '@/lib/desktop';
 import { getClientPlatform, isCapacitorApp } from '@/lib/platform';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 
 const HEARTBEAT_MS = 20000;
+
+let visibilityWindowId: string | undefined;
 
 const resolveVisibilityState = (): 'visible' | 'hidden' => {
   if (typeof document === 'undefined') return 'visible';
@@ -20,7 +23,8 @@ const sendVisibility = (visible: boolean) => {
     return;
   }
 
-  void apis.push.setVisibility({ visible, platform: getClientPlatform() });
+  visibilityWindowId ??= generateUuid();
+  void apis.push.setVisibility({ visible, platform: getClientPlatform(), windowId: visibilityWindowId });
 };
 
 export const usePushVisibilityBeacon = (options?: { enabled?: boolean }) => {
@@ -40,9 +44,11 @@ export const usePushVisibilityBeacon = (options?: { enabled?: boolean }) => {
         .then(async ({ App }) => {
           if (disposed) return;
           const state = await App.getState().catch(() => null);
+          if (disposed) return;
           if (state) active = state.isActive === true;
           reportActive();
           const handle = await App.addListener('appStateChange', ({ isActive }) => {
+            if (disposed) return;
             active = isActive === true;
             reportActive();
           });
@@ -62,6 +68,7 @@ export const usePushVisibilityBeacon = (options?: { enabled?: boolean }) => {
         disposed = true;
         window.clearInterval(interval);
         removeListener?.();
+        if (active) sendVisibility(false);
       };
     }
 
@@ -69,17 +76,24 @@ export const usePushVisibilityBeacon = (options?: { enabled?: boolean }) => {
       return;
     }
 
+    let pageHidden = false;
     const report = () => {
-      sendVisibility(resolveVisibilityState() === 'visible');
+      if (!pageHidden) sendVisibility(resolveVisibilityState() === 'visible');
     };
 
     const reportVisibleOnly = () => {
-      if (resolveVisibilityState() === 'visible') {
+      if (!pageHidden && resolveVisibilityState() === 'visible') {
         sendVisibility(true);
       }
     };
 
+    const reportPageShown = () => {
+      pageHidden = false;
+      report();
+    };
+
     const reportPageHidden = () => {
+      pageHidden = true;
       sendVisibility(false);
     };
 
@@ -89,7 +103,7 @@ export const usePushVisibilityBeacon = (options?: { enabled?: boolean }) => {
 
     document.addEventListener('visibilitychange', report);
     window.addEventListener('pagehide', reportPageHidden);
-    window.addEventListener('pageshow', report);
+    window.addEventListener('pageshow', reportPageShown);
     window.addEventListener('focus', report);
     window.addEventListener('blur', report);
 
@@ -97,9 +111,10 @@ export const usePushVisibilityBeacon = (options?: { enabled?: boolean }) => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', report);
       window.removeEventListener('pagehide', reportPageHidden);
-      window.removeEventListener('pageshow', report);
+      window.removeEventListener('pageshow', reportPageShown);
       window.removeEventListener('focus', report);
       window.removeEventListener('blur', report);
+      if (!pageHidden) sendVisibility(false);
     };
   }, [enabled]);
 };

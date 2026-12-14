@@ -1,85 +1,141 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
 
-import { importWithChunkRecovery } from './chunkLoadRecovery';
+import { importWithChunkRecovery, lazyWithChunkRecovery, subscribePartLoadFailed, usePartLoadFailedNotice } from './chunkLoadRecovery';
+import { LOCALE_STORAGE_KEY } from './i18n/runtime';
 
-describe('importWithChunkRecovery', () => {
-  test('preserves the import error after retrying and scheduling browser recovery', async () => {
-    const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
-    let reloadCount = 0;
-    let markerWrites = 0;
-    Object.defineProperty(globalThis, 'window', {
-      configurable: true,
-      writable: true,
-      value: {
-        sessionStorage: {
-          getItem: () => null,
-          setItem: () => { markerWrites += 1; },
-        },
-        setTimeout: (callback: () => void) => { callback(); return 0; },
-        location: { reload: () => { reloadCount += 1; } },
-      },
-    });
+const missingChunk = () => new Error('Failed to fetch dynamically imported module: /assets/old.js');
 
-    const failure = new Error('Failed to fetch dynamically imported module');
-    let attempts = 0;
-    try {
-      const caught = await importWithChunkRecovery(async () => {
-        attempts += 1;
-        throw failure;
-      }).catch((error: Error) => error);
-      expect(caught).toBe(failure);
-      expect(attempts).toBe(2);
-      expect(reloadCount).toBe(1);
-      expect(markerWrites).toBe(1);
-    } finally {
-      if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
-      else Reflect.deleteProperty(globalThis, 'window');
-    }
+describe('chunk recovery', () => {
+  let dom: Window;
+  let reloads: number;
+  let descriptors: Map<string, PropertyDescriptor | undefined>;
+  let unsubscribe: (() => void) | undefined;
+
+  beforeEach(() => {
+    dom = new Window({ url: 'http://localhost/' });
+    reloads = 0;
+    dom.location.reload = () => { reloads += 1; };
+    const globals = {
+      window: dom, document: dom.document, navigator: dom.navigator, HTMLElement: dom.HTMLElement,
+      Element: dom.Element, Node: dom.Node, IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    descriptors = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    Object.assign(globalThis, globals);
   });
 
-  test('schedules recovery reload when stored reload marker is corrupt', async () => {
-    const globalWithWindow = globalThis as unknown as { window?: unknown };
-    const previousWindow = globalWithWindow.window;
-    let storedMarker: string | null = null;
-    let reloadCount = 0;
+  afterEach(async () => {
+    unsubscribe?.();
+    unsubscribe = undefined;
+    for (const [key, descriptor] of descriptors) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    await dom.happyDOM.close();
+  });
 
-    globalWithWindow.window = {
-      sessionStorage: {
-        getItem: () => '{not json',
-        setItem: (_key: string, value: string) => {
-          storedMarker = value;
-        },
-      },
-      setTimeout: (callback: () => void) => {
-        callback();
-        return 0;
-      },
-      location: {
-        reload: () => {
-          reloadCount += 1;
-        },
-      },
+  test('retries the import, preserves the error, and reloads only on explicit action', async () => {
+    const failure = missingChunk();
+    const actions: Array<{ label: string; onClick: () => void }> = [];
+    unsubscribe = subscribePartLoadFailed('en', (_title, action) => actions.push(action));
+    let attempts = 0;
+    const result = importWithChunkRecovery(async () => {
+      attempts++;
+      throw failure;
+    });
+    expect(await result.catch((error: Error) => error)).toBe(failure);
+    expect(attempts).toBe(2);
+    expect(actions).toHaveLength(1);
+    expect(actions[0].label).toBe('Reload');
+    expect(reloads).toBe(0);
+    actions[0].onClick();
+    expect(reloads).toBe(1);
+  });
+
+  test('no notice for unrelated failures, detached imports or a successful retry', async () => {
+    const failure = new Error('Invalid component');
+    let notices = 0;
+    unsubscribe = subscribePartLoadFailed('en', () => { notices++; });
+    await expect(importWithChunkRecovery(async () => { throw failure; })).rejects.toEqual(failure);
+    await expect(importWithChunkRecovery(async () => { throw missingChunk(); },
+      { retries: 0, reloadOnFailure: false })).rejects.toThrow('Failed to fetch');
+    let tries = 0;
+    expect(await importWithChunkRecovery(async () => {
+      if (tries++ === 0) throw missingChunk();
+      return 'loaded';
+    })).toBe('loaded');
+    expect(notices).toBe(0);
+    expect(reloads).toBe(0);
+  });
+
+  test('the startup fallback is localized, deduplicated, and leaves existing page content alone', async () => {
+    dom.localStorage.setItem(LOCALE_STORAGE_KEY, JSON.stringify({ locale: 'zh-CN' }));
+    const host = document.createElement('div');
+    host.id = 'root';
+    const draft = document.createElement('textarea');
+    draft.value = 'Unsaved';
+    host.append(draft);
+    document.body.append(host);
+    for (let i = 0; i < 2; i++) {
+      await expect(importWithChunkRecovery(async () => { throw missingChunk(); }, { retries: 0 })).rejects.toThrow();
+    }
+    expect(document.querySelectorAll('[role="status"]')).toHaveLength(1);
+    const button = document.querySelector('button');
+    expect(button?.textContent).toBe('重新加载');
+    expect(host.firstChild).toBe(draft);
+    expect(draft.value).toBe('Unsaved');
+    expect(reloads).toBe(0);
+    button?.click();
+    expect(reloads).toBe(1);
+  });
+
+  test('a late-mounted toaster adopts the startup notice and unsubscribes on unmount', async () => {
+    const fail = () => importWithChunkRecovery(async () => { throw missingChunk(); }, { retries: 0 });
+    await expect(fail()).rejects.toThrow();
+    const root = createRoot(document.createElement('div'));
+    const notices: string[] = [];
+    const Harness = () => {
+      usePartLoadFailedNotice('zh-CN', (_title, action) => notices.push(action.label));
+      return null;
     };
+    await act(async () => root.render(React.createElement(Harness)));
+    expect(document.querySelector('[role="status"]')).toBeNull();
+    expect(notices).toEqual(['重新加载']);
+    await act(async () => root.unmount());
+    await expect(fail()).rejects.toThrow();
+    expect(notices).toHaveLength(1);
+    expect(document.querySelector('[role="status"]')).not.toBeNull();
+    expect(reloads).toBe(0);
+  });
 
+  test('a missing lazy view keeps its neighbors mounted', async () => {
+    const noticed = Promise.withResolvers<void>();
+    unsubscribe = subscribePartLoadFailed('en', () => noticed.resolve());
+    const Part = lazyWithChunkRecovery(async (): Promise<{ default: React.FC }> => {
+      throw missingChunk();
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
     try {
-      let caught: unknown;
-      try {
-        await importWithChunkRecovery(async () => {
-          throw new Error('Failed to fetch dynamically imported module');
-        }, { retries: 0 });
-      } catch (error) {
-        caught = error;
-      }
-
-      expect(caught).toBeInstanceOf(Error);
-      expect(storedMarker).not.toBeNull();
-      expect(reloadCount).toBe(1);
+      await act(async () => root.render(
+        React.createElement('main', null,
+          React.createElement('textarea', { defaultValue: 'Before' }),
+          React.createElement(React.Suspense, { fallback: 'Loading' }, React.createElement(Part)),
+        ),
+      ));
+      const draft = host.querySelector('textarea');
+      if (!draft) throw new Error('Missing draft');
+      draft.value = 'Unsaved';
+      await act(async () => { await noticed.promise; });
+      expect(host.querySelector('textarea')).toBe(draft);
+      expect(draft.value).toBe('Unsaved');
+      expect(host.textContent).not.toContain('Loading');
+      expect(reloads).toBe(0);
     } finally {
-      if (previousWindow === undefined) {
-        delete globalWithWindow.window;
-      } else {
-        globalWithWindow.window = previousWindow;
-      }
+      await act(async () => root.unmount());
     }
   });
 });

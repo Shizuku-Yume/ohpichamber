@@ -1,4 +1,5 @@
 import React from 'react';
+import { isChatDirectoryPath, subscribeChatsRoot } from '@/lib/chatDirectories';
 import { useIdleDesktopUpdate } from '@/hooks/useIdleDesktopUpdate';
 import type { Session, SessionRuntimeStatus } from '@ohpichamber/agent-contract';
 import { canUseElectronDesktopIPC, getDesktopBridge, getDesktopPlatform, invokeDesktop, isDesktopLocalOriginActive, isElectronTrayEnabled } from '@/lib/desktop';
@@ -94,14 +95,26 @@ const formLabel = (request: BlockingFormRequest): string => request.prompt.trim(
 const trayStatus = (status: SessionRuntimeStatus | undefined): TraySessionStatus =>
   status === 'running' || status === 'awaiting_approval' || status === 'awaiting_input' ? 'busy' : 'idle';
 
-const compareSessionOrder = (left: Session, right: Session): number => (
-  compareSessionsByLifecycleOrder(
-    left,
-    right,
-    readPinnedSessionIds(),
-    useSessionOrderingStore.getState().rankById,
-  )
-);
+const firstTraySessions = (sessions: readonly Session[]): Session[] => {
+  const pinned = readPinnedSessionIds();
+  const { rankById } = useSessionOrderingStore.getState();
+  const first: Session[] = [];
+  for (const session of sessions) {
+    if (!session?.sessionId || session.parentSessionId) continue;
+    if (first.length === MAX_SESSIONS
+      && compareSessionsByLifecycleOrder(session, first[MAX_SESSIONS - 1], pinned, rankById) >= 0) continue;
+    let low = 0;
+    let high = first.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (compareSessionsByLifecycleOrder(session, first[middle], pinned, rankById) < 0) high = middle;
+      else low = middle + 1;
+    }
+    first.splice(low, 0, session);
+    if (first.length > MAX_SESSIONS) first.pop();
+  }
+  return first;
+};
 
 const basenameOf = (p: string): string => {
   const norm = p.replace(/\\/g, '/').replace(/\/+$/, '');
@@ -111,11 +124,10 @@ const basenameOf = (p: string): string => {
 
 const resolveSessionSubtitle = (
   directory: string,
-  projects: ProjectEntry[],
+  project: ProjectEntry | null,
   worktreesByProject: Map<string, WorktreeMetadata[]>,
 ): string => {
   if (!directory) return '';
-  const project = resolveProjectForSessionDirectory(projects, worktreesByProject, directory);
   const projectName = project?.label?.trim() || basenameOf(directory);
   const normDir = normalizeProjectPath(directory);
 
@@ -190,28 +202,25 @@ const resolveInstanceName = async (): Promise<{ kind: 'local' | 'fallback' } | {
 type LiveData = {
   statusById: Map<string, TraySessionStatus>;
   approvals: TrayApproval[];
-  titleById: Map<string, string>;
+  sessionLists: Session[][];
 };
 
 const collectLiveData = (): LiveData => {
   const statusById = new Map<string, TraySessionStatus>();
   const approvals: TrayApproval[] = [];
-  const titleById = new Map<string, string>();
+  const sessionLists: Session[][] = [];
 
   let stores;
   try {
     stores = getSyncChildStores();
   } catch {
-    return { statusById, approvals, titleById };
+    return { statusById, approvals, sessionLists };
   }
 
   for (const [directory, store] of stores.children.entries()) {
     const state = store.getState();
 
-    for (const session of state.session) {
-      if (!session?.sessionId) continue;
-      titleById.set(session.sessionId, session.title ?? '');
-    }
+    sessionLists.push(state.session);
 
     for (const [sessionId, status] of Object.entries(state.session_status ?? {})) {
       const mapped = trayStatus(status);
@@ -235,11 +244,11 @@ const collectLiveData = (): LiveData => {
     }
   }
 
-  return { statusById, approvals, titleById };
+  return { statusById, approvals, sessionLists };
 };
 
 const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot => {
-  const allSessions = useGlobalSessionsStore.getState().activeSessions;
+  const { activeSessions: allSessions, entityById } = useGlobalSessionsStore.getState();
   const childrenByParent = new Map<string, string[]>();
   for (const session of allSessions) {
     if (!session?.sessionId) continue;
@@ -274,7 +283,7 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
       let familyUnseen = isUnread ? 1 : 0;
       if (familyUnseen === 0 && ui.notifyOnSubtasks) {
         familyUnseen = collectDescendants(session.sessionId)
-          .reduce((sum, id) => sum + (isUnreadTurn(useGlobalSessionsStore.getState().entityById.get(id)) ? 1 : 0), 0);
+          .reduce((sum, id) => sum + (isUnreadTurn(entityById.get(id)) ? 1 : 0), 0);
       }
       if (familyUnseen > 0) dockBadgeCount += 1;
     }
@@ -284,9 +293,7 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
   }
 
   const live = collectLiveData();
-  const titleById = new Map<string, string>(live.titleById);
   for (const session of allSessions) {
-    if (session?.sessionId && session.title) titleById.set(session.sessionId, session.title);
     const status = trayStatus(session.runtimeStatus);
     if (!live.statusById.has(session.sessionId) || live.statusById.get(session.sessionId) === 'idle') {
       live.statusById.set(session.sessionId, status);
@@ -310,14 +317,22 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
   const projects = useProjectsStore.getState().projects;
   const worktreesByProject = useSessionWorktreeStore.getState().availableWorktreesByProject;
 
-  const sessions: TraySession[] = allSessions
-    .filter((s) => s?.sessionId && !s.parentSessionId) // root rows; sub-session work rolls up
-    .slice()
-    .sort(compareSessionOrder)
-    .slice(0, MAX_SESSIONS)
+  const byDirectory = new Map<string, { project: ProjectEntry | null; subtitle?: string }>();
+  const directoryInfo = (directory: string) => {
+    let info = byDirectory.get(directory);
+    if (!info) {
+      info = { project: resolveProjectForSessionDirectory(projects, worktreesByProject, directory) };
+      byDirectory.set(directory, info);
+    }
+    return info;
+  };
+
+  const sessions: TraySession[] = firstTraySessions(allSessions)
     .map((session) => {
       const family = [session.sessionId, ...collectDescendants(session.sessionId)];
       const directory = resolveGlobalSessionDirectory(session) ?? '';
+      const info = directoryInfo(directory);
+      info.subtitle ??= resolveSessionSubtitle(directory, info.project, worktreesByProject);
       return {
         id: session.sessionId,
         title: session.title || 'Untitled session',
@@ -327,26 +342,50 @@ const buildSnapshot = (instanceName: string, includeTray: boolean): TraySnapshot
         unseen: isSessionUnread(session) ? 1 : 0,
         hasError: isSessionUnreadWithError(session),
         directory,
-        subtitle: resolveSessionSubtitle(directory, projects, worktreesByProject),
+        subtitle: info.subtitle,
       };
     });
 
-  const approvals = live.approvals.map((a) => ({ ...a, sessionTitle: titleById.get(a.sessionId) || '' }));
-  const seen = new Set(approvals.map((a) => a.id));
-  for (const [sessionId, pending] of useGlobalBlockingRequestsStore.getState().bySession) {
-    const sessionTitle = titleById.get(sessionId) || '';
+  const approvals: TrayApproval[] = [];
+  const seen = new Set<string>();
+  const addApproval = (approval: TrayApproval) => {
+    const key = JSON.stringify([approval.sessionId, approval.kind, approval.id]);
+    if (seen.has(key)) return;
+    const session = entityById.get(approval.sessionId);
+    const directory = (session && resolveGlobalSessionDirectory(session)) ?? normalizeProjectPath(approval.directory);
+    if (!directory || (!isChatDirectoryPath(directory) && !directoryInfo(directory).project)) return;
+    seen.add(key);
+    approvals.push({ ...approval, directory });
+  };
+  for (const approval of live.approvals) addApproval(approval);
+  for (const pending of useGlobalBlockingRequestsStore.getState().bySession.values()) {
     for (const request of pending.permissions) {
-      const id = request.approvalId;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      approvals.push({ kind: 'permission', canSave: request.policyTarget !== undefined, id, sessionId: request.sessionId, sessionTitle, label: permissionLabel(request), directory: pending.directory });
+      addApproval({ kind: 'permission', canSave: request.policyTarget !== undefined, id: request.approvalId,
+        sessionId: request.sessionId, sessionTitle: '', label: permissionLabel(request), directory: pending.directory });
     }
     for (const request of pending.forms) {
-      const id = request.questionId;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      approvals.push({ kind: 'form', id, sessionId: request.sessionId, sessionTitle, label: formLabel(request), directory: pending.directory });
+      addApproval({ kind: 'form', id: request.questionId,
+        sessionId: request.sessionId, sessionTitle: '', label: formLabel(request), directory: pending.directory });
     }
+  }
+
+  if (approvals.length) {
+    const titles = new Map<string, string>();
+    const missing = new Set<string>();
+    for (const { sessionId } of approvals) {
+      if (titles.has(sessionId) || missing.has(sessionId)) continue;
+      const title = entityById.get(sessionId)?.title;
+      if (title) titles.set(sessionId, title);
+      else missing.add(sessionId);
+    }
+    if (missing.size) {
+      for (const list of live.sessionLists) {
+        for (const session of list) {
+          if (missing.has(session.sessionId)) titles.set(session.sessionId, session.title ?? '');
+        }
+      }
+    }
+    for (const approval of approvals) approval.sessionTitle = titles.get(approval.sessionId) ?? '';
   }
 
   return { sessions, approvals, instanceName, usage: buildUsage(), dockBadgeCount };
@@ -466,6 +505,7 @@ export const useTraySync = (): void => {
     const unsubscribeGlobalRequests = useGlobalBlockingRequestsStore.subscribe(() => scheduleFlush());
     const unsubscribeSessionOrder = useSessionOrderingStore.subscribe(() => scheduleFlush());
     const unsubscribePinnedSessions = useSessionPinnedStore.subscribe(() => scheduleFlush());
+    const unsubscribeChatsRoot = subscribeChatsRoot(scheduleFlush);
     const unsubscribeWorkspaceDirectories = subscribeWorkspaceDirectories(() => scheduleFlush());
 
     const unsubscribeQuota = useQuotaStore.subscribe((state, previous) => {
@@ -488,6 +528,7 @@ export const useTraySync = (): void => {
       unsubscribeSessionOrder();
       unsubscribePinnedSessions();
       unsubscribeWorkspaceDirectories();
+      unsubscribeChatsRoot();
       unsubscribeQuota();
       unsubscribeChildren?.();
     };

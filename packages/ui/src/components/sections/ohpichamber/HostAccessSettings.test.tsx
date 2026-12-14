@@ -180,6 +180,48 @@ test('tunnel read retries never start a tunnel; lock and password errors have di
   expect(host.textContent).toContain('Open network settings');
 });
 
+test('switching type after a failed read and retry never writes the saved preset list', async () => {
+  const { TunnelSettings } = await import('./TunnelSettings');
+  const { invalidateSettingsCache } = await import('@/lib/persistence');
+  invalidateSettingsCache();
+  let reads = 0;
+  const writes: unknown[] = [];
+  const saved = Promise.withResolvers<void>();
+  const starts: string[] = [];
+  const preset = { id: 'saved', name: 'Saved preset', hostname: 'saved.example' };
+  setRuntimeFetchTransport(async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith('/settings')) {
+      if (init?.method === 'PUT') {
+        writes.push(JSON.parse(String(init.body)));
+        saved.resolve();
+        return Response.json({ tunnelMode: 'managed-remote' });
+      }
+      return Response.json({ tunnelProvider: 'cloudflare', tunnelMode: 'quick' });
+    }
+    if (path.endsWith('/providers')) return Response.json({ providers: [{ provider: 'cloudflare' }] });
+    if (path.endsWith('/check')) return Response.json({ available: true });
+    if (path.endsWith('/status')) {
+      reads += 1;
+      return reads === 1 ? Response.json({ active: false }, { status: 503 })
+        : Response.json({ active: false, mode: 'quick', managedRemoteTunnelPresets: [preset] });
+    }
+    if (path.endsWith('/start')) starts.push(path);
+    throw new Error('Unexpected endpoint');
+  });
+  await render(<TunnelSettings />);
+  expect(host.textContent).toContain('Failed to check tunnel availability');
+  expect(host.querySelector('[data-settings-item="tunnel.type"]')).toBeNull();
+  expect(writes).toEqual([]);
+  await click('Retry');
+  await click('Managed remote');
+  await act(async () => { await saved.promise; });
+  expect(writes).toEqual([{ tunnelMode: 'managed-remote' }]);
+  expect(host.textContent).toContain(preset.name);
+  expect(starts).toEqual([]);
+  invalidateSettingsCache();
+});
+
 test('an unavailable tunnel provider must pass a new check before starting', async () => {
   const { TunnelSettings } = await import('./TunnelSettings');
   let checks = 0;

@@ -274,7 +274,8 @@ export const registerNotificationRoutes = (app: Pick<Application, 'get' | 'post'
 
     const body = isJsonObject(req.body) ? req.body : {};
     const platform = isString(body.platform) ? body.platform : undefined;
-    updateUiVisibility(uiToken, body.visible === true, platform);
+    const windowId = isString(body.windowId) ? body.windowId.trim() : '';
+    updateUiVisibility(uiToken, body.visible === true, platform, windowId && windowId.length <= 128 ? windowId : undefined);
     return res.json({ ok: true });
   });
 

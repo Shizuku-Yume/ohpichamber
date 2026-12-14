@@ -442,9 +442,9 @@ const {
 } = pushRuntime;
 
 let clearPendingPushBadge = () => { };
-const updateUiVisibility: typeof pushRuntime.updateUiVisibility = (token, visible, platform) => {
+const updateUiVisibility: typeof pushRuntime.updateUiVisibility = (token, visible, platform, windowId) => {
  if (visible === true) clearPendingPushBadge();
- return pushRuntime.updateUiVisibility(token, visible, platform);
+ return pushRuntime.updateUiVisibility(token, visible, platform, windowId);
 };
 
 const relayKeyStore = createRelayKeyStore({

@@ -17,6 +17,17 @@ describe('resolveProjectForSessionDirectory', () => {
     expect(resolveProjectForSessionDirectory(roots, new Map(), 'D:/Project')).toBeNull();
   });
 
+  test('requires a path boundary for projects and worktrees', () => {
+    const owner = projects[0];
+    const worktrees = new Map([[owner.path, [{
+      path: '/work/feature', projectDirectory: owner.path, branch: 'feature', label: 'feature',
+    }]]]);
+    expect(resolveProjectForSessionDirectory(projects, worktrees, owner.path + '-old')).toBeNull();
+    expect(resolveProjectForSessionDirectory(projects, worktrees, '/work/features')).toBeNull();
+    expect(resolveProjectForSessionDirectory(projects, worktrees, '/work/feature/src')).toBe(owner);
+    expect(resolveProjectForSessionDirectory(projects, worktrees, owner.path + '/src')).toBe(owner);
+  });
+
   test('resolves a sibling worktree to its registered project', () => {
     const worktrees = new Map([
       ['/workspace/ohpichamber', [{

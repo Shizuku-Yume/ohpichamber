@@ -4,6 +4,7 @@ import { toast } from '@/components/ui';
 import { moveWorkspacePath } from '@/components/views/files/moveWorkspacePath';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useI18n } from '@/lib/i18n';
+import { isFilesystemError } from '@/lib/api/files-errors';
 import { problemMessage } from '@/lib/problemMessage';
 import { useFilesViewTabsStore } from '@/stores/useFilesViewTabsStore';
 import { getDropTargetLabel, getParentPath, getRootPrefix, normalizePath } from './treePaths';
@@ -54,7 +55,7 @@ export const useFileTreeDialogs = ({
         done();
         return;
       }
-      if (!files.writeFile) {
+      if (!files.createFile) {
         toast.error(t('sidebarFilesTree.toast.writeNotSupported'));
         done();
         return;
@@ -64,16 +65,27 @@ export const useFileTreeDialogs = ({
       const prefix = parentPath ? `${parentPath}/` : '';
       const newPath = normalizePath(`${prefix}${dialogInputValue.trim()}`);
 
-      await files.writeFile(newPath, '')
-        .then(async (result) => {
-          if (result.success) {
-            toast.success(t('sidebarFilesTree.toast.fileCreated'));
-            await refreshDirectory(parentPath);
-          }
-          closeDialog();
-        })
-        .catch((error) => toast.error(problemMessage(error, t('sidebarFilesTree.toast.operationFailed'))))
-        .finally(done);
+      try {
+        const result = await files.createFile(newPath, { directory: root });
+        if (!result.success) {
+          toast.error(t('sidebarFilesTree.toast.operationFailed'));
+          return;
+        }
+        closeDialog();
+        toast.success(t('sidebarFilesTree.toast.fileCreated'));
+        await refreshDirectory(parentPath);
+      } catch (error) {
+        if (isFilesystemError(error) && error.reason === 'already-exists') {
+          toast.error(t('sidebarFilesTree.toast.nameTaken', {
+            name: dialogInputValue.trim(),
+            folder: getDropTargetLabel(root, parentPath),
+          }));
+        } else {
+          toast.error(problemMessage(error, t('sidebarFilesTree.toast.operationFailed')));
+        }
+      } finally {
+        done();
+      }
       return;
     }
 

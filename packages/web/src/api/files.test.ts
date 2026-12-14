@@ -45,6 +45,25 @@ const hostProblem = (
 }, { status });
 
 describe('createWebFilesAPI', () => {
+  it('uses scoped exclusive creation and never falls back to a save on conflict or an old host', async () => {
+    const { createWebFilesAPI } = await import('./files');
+    const api = createWebFilesAPI({ urls, getDirectory: () => '/stale' });
+    runtimeFetchMock.mockClear();
+    runtimeFetchMock.mockResolvedValueOnce(hostProblem(409, 'CONFLICT', 'File already exists', { reason: 'already-exists' }));
+    await expect(api.createFile?.('/repo/a', { directory: '/repo' })).rejects.toMatchObject({ reason: 'already-exists', status: 409 });
+    expect(runtimeFetchMock).toHaveBeenLastCalledWith('/api/fs/create', {
+      method: 'POST',
+      query: { directory: '/repo' },
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: '/repo/a' }),
+    });
+    runtimeFetchMock.mockResolvedValueOnce(new Response('<html>old host</html>'));
+    await expect(api.createFile?.('/repo/a')).rejects.toMatchObject({ reason: 'invalid-response' });
+    runtimeFetchMock.mockResolvedValueOnce(hostProblem(404, 'NOT_FOUND', 'Unknown route'));
+    await expect(api.createFile?.('/repo/a')).rejects.toMatchObject({ status: 404 });
+    expect(runtimeFetchMock.mock.calls.map(([route]) => route)).toEqual(Array(3).fill('/api/fs/create'));
+  });
+
   it('searches through the scoped Host filesystem contract', async () => {
     // Import after the transport mock is registered to exercise the runtime boundary.
     const { createWebFilesAPI } = await import('./files');

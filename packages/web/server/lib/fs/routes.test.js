@@ -860,6 +860,42 @@ describe('fs write, delete, rename and mkdir stay inside the workspace through a
     await rm(root, { recursive: true, force: true });
   });
 
+  it('allows only one exclusive create across independent queues, including nested parents', async () => {
+    const file = path.join(workspace, 'src', 'deep', 'race.txt');
+    const responses = await Promise.all([1, 2].map(() => callWrite(registerReal(workspace)('POST', '/api/fs/create'), { path: file })));
+    expect(responses.map((res) => res.statusCode).sort()).toEqual([200, 409]);
+    expect(await nativeFs.readFile(file, 'utf8')).toBe('');
+
+    const create = registerReal(workspace)('POST', '/api/fs/create');
+    const bytes = Buffer.from([0, 255, 127]);
+    await nativeFs.writeFile(file, bytes);
+    for (const target of [file, path.dirname(file), path.join(workspace, 'link')]) {
+      const refused = await callWrite(create, { path: target });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.body.details.reason).toBe('already-exists');
+    }
+    expect(await nativeFs.readFile(file)).toEqual(bytes);
+    expect((await nativeFs.lstat(path.join(workspace, 'link'))).isSymbolicLink()).toBe(true);
+  });
+
+  it('does not follow a link out of the workspace to create files', async () => {
+    const create = registerReal(workspace)('POST', '/api/fs/create');
+    const res = await callWrite(create, { path: path.join(workspace, 'link', 'sub', 'new.txt') });
+    expect(res.statusCode).toBe(403);
+    await expect(nativeFs.lstat(path.join(outside, 'sub'))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await callWrite(create, { path: '' })).statusCode).toBe(400);
+  });
+
+  it.skipIf(process.platform === 'win32')('does not create a missing target of a dangling file link', async () => {
+    const link = path.join(workspace, 'dangling');
+    const target = path.join(workspace, 'absent');
+    await symlink(target, link);
+    const res = await callWrite(registerReal(workspace)('POST', '/api/fs/create'), { path: link });
+    expect(res.statusCode).toBe(409);
+    expect(await nativeFs.readlink(link)).toBe(target);
+    await expect(nativeFs.lstat(target)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('refuses a write whose parent leaves the workspace through a link', async () => {
     const getRoute = registerReal(workspace);
     const res = createMockResponse();

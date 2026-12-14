@@ -2,6 +2,7 @@ import React from 'react';
 import { toast } from '@/components/ui';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { useI18n } from '@/lib/i18n';
+import { isFilesystemError } from '@/lib/api/files-errors';
 import { problemMessage } from '@/lib/problemMessage';
 import { normalizePath, getDisplayPath } from './fileViewPaths';
 import { moveWorkspacePath } from '../moveWorkspacePath';
@@ -31,7 +32,7 @@ export function useFileOperations({ fileDirectory, fileDocument, layout, scope, 
   const [dialogData, setDialogData] = React.useState<{ path: string; name?: string; type?: 'file' | 'directory' } | null>(null);
   const [dialogInputValue, setDialogInputValue] = React.useState('');
   const [isDialogSubmitting, setIsDialogSubmitting] = React.useState(false);
-  const canCreateFile = Boolean(files.writeFile);
+  const canCreateFile = Boolean(files.createFile);
   const canCreateFolder = Boolean(files.createDirectory);
   const canRename = Boolean(files.rename);
   const canDelete = Boolean(files.delete);
@@ -65,7 +66,7 @@ export function useFileOperations({ fileDirectory, fileDocument, layout, scope, 
         done();
         return;
       }
-      if (!files.writeFile) {
+      if (!files.createFile) {
         failDialogOperation(t('sidebarFilesTree.toast.writeNotSupported'));
         done();
         return;
@@ -74,16 +75,27 @@ export function useFileOperations({ fileDirectory, fileDocument, layout, scope, 
       const parentPath = dialogData.path;
       const prefix = parentPath ? `${parentPath}/` : '';
       const newPath = normalizePath(`${prefix}${dialogInputValue.trim()}`);
-      await files.writeFile(newPath, '')
-        .then(async (result) => {
-          if (result.success) {
-            toast.success(t('sidebarFilesTree.toast.fileCreated'));
-            await refreshDirectory(parentPath);
-          }
-          finishDialogOperation();
-        })
-        .catch((error) => failDialogOperation(problemMessage(error, t('sidebarFilesTree.toast.operationFailed'))))
-        .finally(done);
+      try {
+        const result = await files.createFile(newPath, { directory: root });
+        if (!result.success) {
+          toast.error(t('sidebarFilesTree.toast.operationFailed'));
+          return;
+        }
+        finishDialogOperation();
+        toast.success(t('sidebarFilesTree.toast.fileCreated'));
+        await refreshDirectory(parentPath);
+      } catch (error) {
+        if (isFilesystemError(error) && error.reason === 'already-exists') {
+          toast.error(t('sidebarFilesTree.toast.nameTaken', {
+            name: dialogInputValue.trim(),
+            folder: getDisplayPath(root, parentPath) || t('sidebarFilesTree.dialog.rootFallback'),
+          }));
+        } else {
+          toast.error(problemMessage(error, t('sidebarFilesTree.toast.operationFailed')));
+        }
+      } finally {
+        done();
+      }
       return;
     }
 

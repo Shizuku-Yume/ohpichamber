@@ -1,4 +1,5 @@
 import type { FileTabSelectionGuard } from '@/components/views/files/fileTabSelectionGuard';
+import { hasFileDraft } from '@/components/views/files/view/useFileSaving';
 import type { FileTabCloseGuard } from '@/components/views/FilesView';
 import React from 'react';
 import { ReceivedPagesTab } from '@/components/chat/sharePages/received/ReceivedPagesTab';
@@ -751,6 +752,14 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
     const { contextPanelByDirectory, closeContextPanelTabs } = useUIStore.getState();
     const commitClose = () => closeContextPanelTabs(directoryKey, tabIds);
     const guard = fileTabCloseGuard.current;
+    const hiddenDraft = contextPanelByDirectory[directoryKey]?.tabs.find((tab) =>
+      tab.mode === 'file' && tab.targetPath && tabIds.includes(tab.id) && (!guard || tab.id !== activeTab?.id)
+      && hasFileDraft(effectiveDirectory, tab.targetPath));
+    if (hiddenDraft) {
+      setActiveContextPanelTab(directoryKey, hiddenDraft.id);
+      toast.warning(t('filesView.unsaved.title'), { description: hiddenDraft.targetPath });
+      return;
+    }
     if (!guard) {
       commitClose();
       return;
@@ -759,7 +768,7 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
       tab.mode === 'file' && tab.targetPath && tabIds.includes(tab.id) ? [tab.targetPath] : []
     ));
     guard(directoryKey, paths, commitClose);
-  }, [directoryKey, fileTabCloseGuard]);
+  }, [activeTab?.id, directoryKey, effectiveDirectory, fileTabCloseGuard, setActiveContextPanelTab, t]);
 
   const editorClosesTab = isFileTabActive && Boolean(activeTab?.targetPath) && showsEditor;
   const shortcutClosableTabId = isOpen && activeTab && isMultiInstanceMode && !editorClosesTab && !isTrackerBranchTab(activeTab)
@@ -914,7 +923,8 @@ export const ContextPanel: React.FC<{ zone?: ContextZone; variant?: 'center' | '
             const select = () => setActiveContextPanelTab(directoryKey, tabID);
             const target = useUIStore.getState().contextPanelByDirectory[directoryKey]?.tabs.find((tab) => tab.id === tabID);
             const guard = fileTabSelectionGuard.current;
-            if (guard) {
+            const kept = activeTab?.mode === 'file' && activeTab.targetPath && hasFileDraft(effectiveDirectory, activeTab.targetPath);
+            if (guard && !kept) {
               guard(directoryKey, target?.mode === 'file' ? target.targetPath ?? null : null, select);
             } else {
               select();

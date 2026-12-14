@@ -189,9 +189,28 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     return { content, path: target };
   },
 
-  async writeFile(path: string, content: string, options?: { mustExist?: boolean }): Promise<{ success: boolean; path: string }> {
+  async createFile(path, options) {
     const target = normalizePath(path);
-    const directory = requestDirectory(getDirectory);
+    const directory = requestDirectory(getDirectory, options?.directory);
+    const response = await runtimeFetch('/api/fs/create', {
+      method: 'POST',
+      query: directory ? { directory } : undefined,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: target }),
+    });
+    if (!response.ok) {
+      throw await readHostError(response);
+    }
+    const result = z.object({ success: z.literal(true), path: z.string() }).safeParse(await response.json().catch(() => null));
+    if (!result.success) {
+      throw new FilesystemError('File creation returned an invalid response', { reason: 'invalid-response' });
+    }
+    return { success: true, path: normalizePath(result.data.path) };
+  },
+
+  async writeFile(path: string, content: string, options?: { mustExist?: boolean; directory?: string }): Promise<{ success: boolean; path: string }> {
+    const target = normalizePath(path);
+    const directory = requestDirectory(getDirectory, options?.directory);
     const response = await runtimeFetch('/api/fs/write', {
       method: 'POST',
       query: directory ? { directory } : undefined,

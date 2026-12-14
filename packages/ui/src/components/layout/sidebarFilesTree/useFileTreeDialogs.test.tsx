@@ -138,6 +138,25 @@ describe('useFileTreeDialogs Host problem detail', () => {
     expect(successSpy).not.toHaveBeenCalled();
   });
 
+  test('a name conflict keeps the input open and retries only the exclusive create route', async () => {
+    const requests: string[] = [];
+    installFakeRuntimeFetch(async (url) => {
+      requests.push(new URL(url, 'http://localhost').pathname);
+      return Response.json({
+        type: 'urn:ohpichamber:problem:CONFLICT', title: 'Conflict', status: 409, code: 'CONFLICT',
+        retryable: false, detail: 'File already exists', details: { reason: 'already-exists' },
+      }, { status: 409 });
+    });
+    const dialogs = await mountRefusingHost();
+    await act(async () => dialogs.openDialog('createFile', { path: '/repo' }));
+    await act(async () => dialogs.setInput('notes.ts'));
+    await act(async () => dialogs.submit());
+    await act(async () => dialogs.submit());
+    expect(requests).toEqual(['/api/fs/create', '/api/fs/create']);
+    expect(errorMessages.at(-1)).toContain('notes.ts');
+    expect(successSpy).not.toHaveBeenCalled();
+  });
+
   test('a create-folder refusal toast carries the Host problem detail', async () => {
     const dialogs = await mountRefusingHost();
 

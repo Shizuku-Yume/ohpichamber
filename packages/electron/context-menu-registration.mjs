@@ -1,6 +1,6 @@
 import contextMenu from 'electron-context-menu';
 
-import { createCopyLinkMenuHook } from './context-menu-clipboard.mjs';
+import { createCopyLinkMenuHook, saveImageAs } from './context-menu-clipboard.mjs';
 import { createHistoryContextMenuItems } from './menu-history-action.mjs';
 import { createContextMenuLabels } from './menu-locales.mjs';
 
@@ -11,10 +11,11 @@ const resolveMenuWebContents = (menuTarget) => ('webContents' in menuTarget ? me
  * @param {typeof import('electron').clipboard} options.clipboard
  * @param {typeof import('electron').ClipboardItem} options.ClipboardItem
  * @param {(message: string) => void} options.logCopyError
+ * @param {(reason: string) => void} options.onSaveImageError
  * @param {(action: 'undo' | 'redo', contents: import('electron').WebContents) => void} options.onHistoryAction
  * @param {boolean} options.showInspectElement
  */
-export const registerDesktopContextMenu = ({ clipboard, ClipboardItem, logCopyError, onHistoryAction, showInspectElement }) => {
+export const registerDesktopContextMenu = ({ clipboard, ClipboardItem, logCopyError, onSaveImageError, onHistoryAction, showInspectElement }) => {
   const { labels, apply } = createContextMenuLabels();
   const prependCopyLinkMenuItems = createCopyLinkMenuHook({
     clipboard,
@@ -32,6 +33,9 @@ export const registerDesktopContextMenu = ({ clipboard, ClipboardItem, logCopyEr
       */
       (defaultActions, properties, browserWindow) => {
         const target = resolveMenuWebContents(browserWindow);
+        if (properties.mediaType === 'image') {
+          defaultActions.saveImageAs({}).click = () => saveImageAs(target, properties.srcURL, onSaveImageError);
+        }
         return [
           .../** @type {import('electron').MenuItemConstructorOptions[]} */ (prependCopyLinkMenuItems(defaultActions, properties)),
           .../** @type {import('electron').MenuItemConstructorOptions[]} */ (createHistoryContextMenuItems(properties, historyMenuLocale, process.platform, (action) => onHistoryAction(action, target))),

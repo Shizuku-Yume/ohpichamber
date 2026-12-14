@@ -1,35 +1,31 @@
-import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, Menu, MessageChannelMain, nativeTheme, net as electronNet, Notification, powerMonitor, screen, session, shell, systemPreferences, webContents } from 'electron';
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, globalShortcut, ipcMain, MessageChannelMain, nativeTheme, net as electronNet, powerMonitor, session, shell, webContents } from 'electron';
 import log from 'electron-log/main.js';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile, spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import updaterPkg from 'electron-updater';
 import { ElectronSshManager } from './ssh-manager.mjs';
 import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
 import { persistMainWindowState, getWindowStateSnapshot } from './window-state.mjs';
 import { createContextWindowController } from './context-window-controller.mjs';
 import { createWindowGeometryState } from './window-geometry-state.mjs';
 import { attachWindowEvents, isNativeWindowVisible } from './window-events.mjs';
-import { createTrayController, createTrayLocaleRouter } from './tray.mjs';
-import { buildDockMenuTemplate, buildUnreadJumpList, isJumpListSessionId } from './dock-menu.mjs';
+import { isJumpListSessionId } from './dock-menu.mjs';
 import { createMainWindowHandoffs, createWindowLifecycle, FLUSH_WINDOW_STATE, isLastVisibleMacWindow } from './window-lifecycle.mjs';
 import { createSessionLinkGate } from './session-link-gate.mjs';
-import { applyDevDockIdentity, applyDockBadge } from './dev-dock-identity.mjs';
+import { applyDevDockIdentity } from './dev-dock-identity.mjs';
 import { attachDevWindowTape } from './dev-window-tape.mjs';
 import { resolveAgentRuntime } from './agent-runtime.mjs';
 import { startOmpCommandInstall } from './omp-command-install.mjs';
 import { stopEmbeddedServer } from './server-shutdown.mjs';
 import { describeStartupEnvironmentOverrides, resolveStartupUrlProbePlan } from './startup-url-selection.mjs';
 import { clearAppCache } from './app-cache.mjs';
-import { hideWindow, isWindowHidePending, showWindow } from './window-hide.mjs';
+import { showWindow } from './window-hide.mjs';
 import { tryParseExternalUrl } from './external-url-policy.mjs';
-import { showNotificationAndWait } from './notification-delivery.mjs';
-
 import {
   BACKGROUND_START_ARG,
   DEEP_LINK_PROTOCOL,
@@ -76,62 +72,28 @@ import {
   sanitizeClientTokenForStorage,
   sanitizeHostRelayForStorage,
 } from './desktop-hosts-storage.mjs';
-import { isRemoteSafeCommand, parseTrayLocale, isSplashColor, redactHostsConfigForRemote } from './remote-page-policy.mjs';
+import { isRemoteSafeCommand, isSplashColor, redactHostsConfigForRemote } from './remote-page-policy.mjs';
 import { createIpcRegistry } from './ipc-registry.mjs';
 import { shellCommandSpecs } from './ipc-commands-shell.mjs';
 import { hostCommandSpecs } from './ipc-commands-host.mjs';
 import { connectDefaultSshInstanceAtStartup, resolveDefaultSshInstanceId } from './startup-ssh.mjs';
-import { findReusableHostWindowIndex, normalizeNotificationInput, readTrimmedString, resolveHostEntryForRuntimeKey, resolveWindowHostId, runtimeKeyForDeepLinkHost, stampForwardedNotification } from './notification-host-routing.mjs';
+import { findReusableHostWindowIndex, resolveHostEntryForRuntimeKey, runtimeKeyForDeepLinkHost } from './notification-host-routing.mjs';
 import { openWindowProjectInSshEditor } from './ssh-editor-url.mjs';
-import { createDesktopIdleUpdate } from './idle-update-window.mjs';
 import { bindSystemPowerEvents } from './system-power.mjs';
-import { canInstallOnQuit, createSystemShutdownTracker, handleDesktopUpdatePreferenceCommand, readAutoUpdateEnabled } from './auto-update.mjs';
+import { canInstallOnQuit, createSystemShutdownTracker } from './auto-update.mjs';
 import { isPackagedUiRuntimeRequest } from './packaged-ui-routing.mjs';
 import { RUNTIME_CONFIG_SCRIPT, RUNTIME_CONFIG_SCRIPT_PATHNAME, createRuntimeConfigGate, injectRuntimeConfig, isRuntimeConfigFrame } from './packaged-runtime-config.mjs';
 import { settleMainProcessCompileCache } from './compile-cache.mjs';
 import { probeDirectHostWithRetry } from './host-probe-policy.mjs';
 import { probeElectronHostWithDeadline } from './electron-host-probe.mjs';
 import { ensureDesktopLocalClientToken, shouldBootstrapPackagedLocalAuth } from './desktop-local-auth.mjs';
-import { assertUpdaterCapability, enableMacosDirectContentsUpdates, readLinuxPackageType } from './updater-capability.mjs';
+import { readLinuxPackageType } from './updater-capability.mjs';
 import { relaunchAfterExit } from './linux-relaunch.mjs';
-import { installLinuxPackage } from './linux-package-install.mjs';
-import {
-  downloadPendingDesktopUpdate, markDesktopUpdateDownloaded, refreshPendingDesktopUpdate, stageAutomaticDesktopUpdate,
-} from './updater-check.mjs';
 import { shouldRefreshLoginItemSettings } from './login-item-settings.mjs';
-import { resolveUpdaterChannel } from './updater-channel.mjs';
-import { convertShortcutComboToAccelerator, MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY, normalizeStoredShortcutCombo, selectMiniChatGlobalShortcutAction } from './mini-chat-global-shortcut.mjs';
-import {
-  computeQuakeBounds,
-  getQuakeDisplayBounds,
-  parseQuakeHeightFraction,
-  QUAKE_MODE_ENABLED_KEY,
-  QUAKE_MODE_HEIGHT_KEY,
-  QUAKE_MODE_SHORTCUT_KEY,
-  QUAKE_MODE_UNASSIGNED,
-  readQuakeModeSettings,
-  selectQuakeToggleAction,
-} from './quake-mode.mjs';
-import { menuLabel, normalizeMenuLocale, roleMenuItem } from './menu-locales.mjs';
-import { menuAccelerator, normalizeMenuShortcuts } from './menu-shortcuts.mjs';
-import { createCopyMenuAction } from './menu-copy-action.mjs';
-import { createHistoryMenuAction, createHistoryMenuItems } from './menu-history-action.mjs';
+import { menuLabel, normalizeMenuLocale } from './menu-locales.mjs';
 import { readDesktopKeepAwakeStatus, setDesktopKeepAwakeActive } from './keep-awake.mjs';
 import { registerDesktopContextMenu } from './context-menu-registration.mjs';
 import { createBrowserPanelPopups } from './browser-panel-popups.mjs';
-import {
-  PRODUCTION_UPDATER_FEED,
-  resolveUpdaterFeed,
-} from './updater-feed.mjs';
-import {
-  buildLinuxInstalledApps,
-  buildLinuxOpenSpecs,
-  runLinuxSpecChain,
-  fetchLinuxAppIcons,
-  filterLinuxInstalledApps,
-  readLinuxDesktopEntries,
-} from './linux-app-discovery.mjs';
-import { createWindowsAppDiscovery } from './windows-app-discovery.mjs';
 import {
   readLinuxAutostartEnabled,
   setLinuxAutostartEnabled,
@@ -152,11 +114,13 @@ import { attachRendererRecovery, takeSafeStart } from './renderer-recovery.mjs';
 import { createLoadFailureWarningFilter } from './load-failure-warnings.mjs';
 import { createBrowserDriveCommandHandlers } from './browser-drive-commands.mjs';
 import { mintOutsideFileGrant } from 'ohpichamber/server/lib/fs/routes.js';
-import { openWindowsFolder } from 'ohpichamber/server/lib/fs/windows-shell-open.js';
-import { fetchUpdateNotes } from 'ohpichamber/server/lib/changelog/update-notes.js';
-import { compareVersions } from 'ohpichamber/server/lib/version-order.js';
 import { applyConnectAttemptTimeout } from 'ohpichamber/server/lib/network-defaults.js';
 import { assignInjectedEnv } from 'ohpichamber/server/lib/injected-env.js';
+
+import { createInstalledAppCommands } from './installed-app-commands.mjs';
+import { createDesktopUpdates } from './desktop-updates.mjs';
+import { createApplicationMenu } from './application-menu.mjs';
+import { createTrayNotifications } from './tray-notifications.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -310,15 +274,6 @@ const LOCAL_DESKTOP_CLIENT_DEDUPE_KEY = 'desktop-local';
 // connecting to someone else's server).
 const REMOTE_DESKTOP_CLIENT_KIND = 'desktop';
 const ENV_OVERRIDE_HOST_ID = '__env';
-const GITHUB_BUG_REPORT_URL = 'https://github.com/Shizuku-Yume/ohpichamber/issues/new?template=bug_report.yml';
-const GITHUB_FEATURE_REQUEST_URL = 'https://github.com/Shizuku-Yume/ohpichamber/issues/new?template=feature_request.yml';
-const INSTALLED_APPS_CACHE_TTL_SECS = 60 * 60 * 24;
-const INSTALLED_APPS_CACHE_FILE = 'discovered-apps.json';
-// Bump when discovery results change shape or matching semantics change, so cached
-// entries written by an older build are treated as stale and refresh immediately.
-const INSTALLED_APPS_CACHE_VERSION = 3;
-const LINUX_DESKTOP_ENTRIES_CACHE_TTL_MS = 30_000;
-const { autoUpdater } = updaterPkg;
 
 /** @type {import('./electron-types.d.ts').ElectronAppState} */
 const state = {
@@ -1214,160 +1169,6 @@ const registerPackagedUiProtocol = () => {
   });
 };
 
-const isAnyWindowFocused = () =>
-  BrowserWindow.getAllWindows().some(
-    (window) => !window.isDestroyed() && window.isFocused(),
-  );
-
-const focusForegroundWindow = () => {
-  const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed());
-  if (windows.length === 0) return;
-  const target = state.mainWindow && !state.mainWindow.isDestroyed()
-    ? state.mainWindow
-    : windows.find((window) => window.isVisible()) || windows[0];
-  // macOS: bring the app to foreground FIRST. When the window is minimized
-  // to the Dock or hidden via Cmd+H, the app is in the background, and
-  // subsequent window.show/restore/focus calls won't pull it forward
-  // unless app.focus runs first.
-  if (process.platform === 'darwin') app.focus({ steal: true });
-  if (target.isMinimized()) target.restore();
-  showWindow(target);
-  target.focus();
-  if (typeof target.moveTop === 'function') target.moveTop();
-};
-
-// Keep references to live notifications so they aren't garbage-collected
-// before the OS fires click/close. On macOS, losing the JS reference causes
-// click events to silently stop firing after ~1 min.
-// See https://blog.bloomca.me/2025/02/22/electron-mac-notifications
-const activeNotifications = new Set();
-const nativeNotificationClaims = new Map();
-const NATIVE_NOTIFICATION_DEDUPE_TTL_MS = 5000;
-// Ids of the notifications this run delivered on macOS, by session, so viewing
-// the session removes them from Notification Center. Only macOS can remove a
-// delivered notification.
-const deliveredNotificationIdsBySession = new Map();
-
-const clearSessionNotifications = (sessionId) => {
-  const ids = deliveredNotificationIdsBySession.get(sessionId);
-  if (!ids) return;
-  deliveredNotificationIdsBySession.delete(sessionId);
-  Notification.remove(ids);
-};
-
-const getNativeNotificationClaimKey = (payload) => {
-  const tag = typeof payload?.tag === 'string' ? payload.tag.trim() : '';
-  if (tag) return tag;
-  return [payload?.sessionId, payload?.kind, payload?.title, payload?.body]
-    .filter((value) => typeof value === 'string' && value.trim())
-    .map((value) => value.trim())
-    .join('|');
-};
-
-const claimNativeNotification = (payload) => {
-  const key = getNativeNotificationClaimKey(payload);
-  if (!key) return true;
-
-  const now = Date.now();
-  for (const [claimKey, claimedAt] of nativeNotificationClaims) {
-    if (now - claimedAt > NATIVE_NOTIFICATION_DEDUPE_TTL_MS) {
-      nativeNotificationClaims.delete(claimKey);
-    }
-  }
-
-  const claimedAt = nativeNotificationClaims.get(key) ?? 0;
-  if (now - claimedAt < NATIVE_NOTIFICATION_DEDUPE_TTL_MS) {
-    return false;
-  }
-
-  nativeNotificationClaims.set(key, now);
-  return true;
-};
-
-const maybeShowNativeNotification = (rawInput) => {
-  const payload = normalizeNotificationInput(rawInput);
-  const requireHidden = Boolean(payload.requireHidden ?? payload.require_hidden);
-
-  if (requireHidden && isAnyWindowFocused()) {
-    return;
-  }
-
-  if (!Notification.isSupported()) {
-    return;
-  }
-
-  if (!claimNativeNotification(payload)) {
-    return;
-  }
-
-  const title = typeof payload.title === 'string' && payload.title.trim()
-    ? payload.title.trim()
-    : 'OhPiChamber';
-  const body = typeof payload.body === 'string' ? payload.body : '';
-  const sessionId = typeof payload.sessionId === 'string' && payload.sessionId.trim()
-    ? payload.sessionId.trim()
-    : null;
-  const directory = typeof payload.directory === 'string' && payload.directory.trim()
-    ? payload.directory.trim()
-    : null;
-  const runtimeKey = readTrimmedString(payload.runtimeKey) || null;
-
-  const notificationId = globalThis.crypto.randomUUID();
-  const notification = new Notification({
-    id: notificationId,
-    title,
-    body,
-    silent: false,
-    ...(process.platform === 'darwin' ? { sound: 'Glass' } : {}),
-  });
-  if (process.platform === 'darwin' && sessionId) {
-    const ids = deliveredNotificationIdsBySession.get(sessionId) ?? [];
-    ids.push(notificationId);
-    deliveredNotificationIdsBySession.set(sessionId, ids);
-  }
-
-  activeNotifications.add(notification);
-  const release = () => { activeNotifications.delete(notification); };
-
-  notification.on('click', () => {
-    // The open-session route below hands a session owned by another runtime to
-    // the window that shows that runtime, and focuses it there. Pull the
-    // receiving window forward only when it is the window that will open the
-    // session: when the click names no runtime, when the window has not
-    // reported its runtime yet, or when both name the same instance. Otherwise
-    // focusing first raises the window the user did not click for, so activate
-    // the app instead: macOS needs that before the window the route raises can
-    // come forward, whether the route reuses a window or creates one.
-    const receivingKey = readTrimmedString(primaryEventWindow()?.__ocRuntimeKey);
-    if (!runtimeKey || !receivingKey || runtimeKey === receivingKey) {
-      focusForegroundWindow();
-    } else if (process.platform === 'darwin') {
-      app.focus({ steal: true });
-    }
-    if (sessionId) {
-      // Name the runtime that owns the session so the receiving window can
-      // tell a session of its own instance from one of another, and route
-      // cross-instance clicks to the owning instance's window.
-      const openSessionPayload = { sessionId, directory };
-      if (runtimeKey) openSessionPayload.runtimeKey = runtimeKey;
-      emitToPrimaryWindow('ohpichamber:open-session', openSessionPayload);
-    }
-    release();
-  });
-  notification.on('close', release);
-  notification.on('failed', release);
-
-  return showNotificationAndWait(notification).then((shown) => {
-    if (!shown) release();
-    return shown;
-  });
-};
-
-const mapUpdaterProgressEvent = (payload) => ({
-  event: payload.event,
-  data: payload.data,
-});
-
 import { pathLooksUserConfigured, mergePathValues } from 'ohpichamber/server/lib/host/path-utils.js';
 import { provideLoginShellEnvSnapshot } from 'ohpichamber/server/lib/host/login-shell-env.js';
 
@@ -1751,15 +1552,6 @@ const emitToPrimaryWindow = (event, detail) => {
   emitToWindow(primaryEventWindow(), event, detail);
 };
 
-const setTaskbarProgress = (value) => {
-  if (process.platform !== 'win32') return;
-  for (const browserWindow of BrowserWindow.getAllWindows()) {
-    if (!browserWindow.isDestroyed()) {
-      browserWindow.setProgressBar(value);
-    }
-  }
-};
-
 const lifecycle = createWindowLifecycle();
 const handoffs = createMainWindowHandoffs({
   ready: (window) => window === state.mainWindow && mainWindowSessionLinkGate.isListening() && isMainWindowReadyForDeepLink(),
@@ -1768,7 +1560,6 @@ const handoffs = createMainWindowHandoffs({
 const pendingDeepLinks = [];
 let pendingMarkAllRead = process.platform === 'win32' && process.argv.includes('--mark-all-read');
 let mainWindowTrayActionsReady = false;
-let lastJumpListKey = '';
 const PENDING_SESSION_LINK_FALLBACK_MS = 10_000;
 
 // A session link (`ohpichamber://session/<id>`) can also name the message to
@@ -2018,364 +1809,6 @@ const handleDeepLinks = (urls) => {
 
 const extractInitialDeepLinks = () =>
   process.argv.filter((arg) => typeof arg === 'string' && arg.startsWith(`${DEEP_LINK_PROTOCOL}://`));
-
-const dispatchDomEventToWindow = (browserWindow, event, detail) => {
-  if (!browserWindow || browserWindow.isDestroyed()) return;
-
-  const eventLiteral = JSON.stringify(event);
-  const script = detail === undefined
-    ? `window.dispatchEvent(new Event(${eventLiteral}));`
-    : `window.dispatchEvent(new CustomEvent(${eventLiteral}, { detail: ${JSON.stringify(detail)} }));`;
-
-  void browserWindow.webContents.executeJavaScript(script, true).catch(() => { });
-};
-
-const closeTabTargets = new WeakSet();
-const closeTabWatched = new WeakSet();
-
-/** Cmd/Ctrl+W: the page's own tab when it has one open, else the window. */
-const closeTabOrWindow = () => {
-  // Only the focused window: with an About panel or nothing of ours in front,
-  // falling back to the main window would close the wrong thing.
-  const target = BrowserWindow.getFocusedWindow();
-  if (!target || target.isDestroyed()) return;
-  if (closeTabTargets.has(target.webContents)) {
-    dispatchDomEventToWindow(target, 'ohpichamber:close-tab');
-    return;
-  }
-  target.close();
-};
-
-// The combos the renderer sends for menu items Settings can rebind. Until the
-// first update the menus use their built-in keys.
-let menuShortcuts = {};
-let appMenuLocale = 'en';
-const menuKey = (id, fallback) => menuAccelerator(menuShortcuts, id, fallback);
-
-const applyApplicationMenu = () => {
-  Menu.setApplicationMenu(process.platform === 'darwin' ? buildMacMenu(appMenuLocale) : buildAutoHiddenMenu());
-};
-
-const getMenuTargetWindow = () => {
-  const focused = BrowserWindow.getFocusedWindow();
-  if (focused && !focused.isDestroyed()) return focused;
-  if (state.mainWindow && !state.mainWindow.isDestroyed()) return state.mainWindow;
-  const [firstWindow] = BrowserWindow.getAllWindows();
-  return firstWindow && !firstWindow.isDestroyed() ? firstWindow : null;
-};
-
-const dispatchMenuAction = (action) => {
-  const target = getMenuTargetWindow();
-  if (action === 'zoom-in' || action === 'zoom-out' || action === 'zoom-reset') {
-    dispatchDomEventToWindow(target, 'ohpichamber:zoom', action);
-    return;
-  }
-  // Preload already fans IPC events into both its listeners and the DOM.
-  // Deliver menu actions through one path so a shortcut runs only once.
-  dispatchDomEventToWindow(target, 'ohpichamber:menu-action', action);
-};
-
-const dispatchAddSelectionToChat = () => dispatchMenuAction('add-selection-to-chat');
-
-// Copy is not a plain role because the app's own copy action still runs for
-// app pages; the shared handler routes the clipboard write to whatever
-// webContents has focus, DevTools windows and guest pages included (#6012).
-const handleCopyAction = createCopyMenuAction({
-  getFocusedWebContents: () => webContents.getFocusedWebContents(),
-  getAppWindows: () => BrowserWindow.getAllWindows().filter(
-    (window) => !window.isDestroyed() && !isBrowserPanelPopup(window),
-  ),
-  dispatchAppCopy: (window) => dispatchDomEventToWindow(window, 'ohpichamber:menu-action', 'copy'),
-});
-
-const handleHistoryAction = createHistoryMenuAction({
-  getFocusedWebContents: () => webContents.getFocusedWebContents(),
-  getAppWindows: () => BrowserWindow.getAllWindows().filter(
-    (window) => !window.isDestroyed() && !isBrowserPanelPopup(window),
-  ),
-});
-
-// Mini-chat draft windows are not deduplicated, so this must reach the renderer
-// exactly once — emitToWindow alone (no DOM-event double dispatch). The renderer
-// resolves the active directory/project and opens the window.
-const dispatchOpenMiniChat = (browserWindow) => {
-  const target = browserWindow && !browserWindow.isDestroyed() ? browserWindow : getMenuTargetWindow();
-  if (target) emitToWindow(target, 'ohpichamber:open-mini-chat');
-};
-
-// Mini Chat global shortcut. The combo is stored in settings.json under
-// desktopMiniChatGlobalShortcut using the in-app shortcut syntax. Electron
-// globalShortcut accepts a single accelerator, so the combo must convert; a
-// stored combo that fails to convert (or is taken by another app) stays
-// configured but inactive, and the settings row surfaces that state.
-/** @type {string | null} */
-let registeredMiniChatGlobalShortcutAccelerator = null;
-
-const readDesktopMiniChatGlobalShortcutStatus = () => {
-  const combo = normalizeStoredShortcutCombo(readSettingsRoot()[MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY]);
-  return { supported: true, combo, active: registeredMiniChatGlobalShortcutAccelerator !== null };
-};
-
-const ensureMiniChatFocusStampListener = () => {
-  if (state.miniChatFocusListener) return;
-  state.miniChatFocusListener = (_event, browserWindow) => {
-    if (browserWindow && !browserWindow.isDestroyed() && browserWindow.__ocMiniChat === true) {
-      browserWindow.__ocMiniChatFocusedAt = Date.now();
-    }
-  };
-  app.on('browser-window-focus', state.miniChatFocusListener);
-};
-
-const handleMiniChatGlobalShortcut = async () => {
-  await lifecycle.waitForClose();
-  if (state.quitRequested || state.quitInProgress) return;
-  const action = selectMiniChatGlobalShortcutAction(
-    BrowserWindow.getAllWindows().map((browserWindow) => ({
-      id: browserWindow.id,
-      isMiniChat: browserWindow.__ocMiniChat === true,
-      isFocused: browserWindow.isFocused(),
-      focusedAt: browserWindow.__ocMiniChatFocusedAt ?? 0,
-    })),
-    { hasRendererWindow: getMenuTargetWindow() !== null },
-  );
-  if (action.type === 'hide' || action.type === 'focus') {
-    const target = BrowserWindow.fromId(action.windowId);
-    if (!target || target.isDestroyed()) return;
-    if (action.type === 'hide' && !isWindowHidePending(target)) {
-      hideWindow(target);
-    } else {
-      showWindow(target);
-      target.focus();
-    }
-    return;
-  }
-  if (action.type === 'reveal-main') {
-    // No renderer window is alive (windowless tray mode): the renderer owns
-    // draft-mini-chat creation, so surface the main window and let the next
-    // press open one.
-    void revealMainWindow();
-    return;
-  }
-  dispatchOpenMiniChat();
-};
-
-const applyDesktopMiniChatGlobalShortcut = () => {
-  if (registeredMiniChatGlobalShortcutAccelerator !== null) {
-    try {
-      globalShortcut.unregister(registeredMiniChatGlobalShortcutAccelerator);
-    } catch {
-      void 0;
-    }
-    registeredMiniChatGlobalShortcutAccelerator = null;
-  }
-  const { combo } = readDesktopMiniChatGlobalShortcutStatus();
-  if (!combo) return;
-  const accelerator = convertShortcutComboToAccelerator(combo);
-  if (!accelerator) {
-    log.warn('[electron] mini chat global shortcut: unsupported combo', { combo });
-    return;
-  }
-  if (registeredQuakeModeAccelerator !== null && accelerator === registeredQuakeModeAccelerator) {
-    log.warn('[electron] mini chat global shortcut: combo collides with Quake Mode', { combo, accelerator });
-    return;
-  }
-  try {
-    globalShortcut.register(accelerator, handleMiniChatGlobalShortcut);
-    if (globalShortcut.isRegistered(accelerator)) {
-      registeredMiniChatGlobalShortcutAccelerator = accelerator;
-      ensureMiniChatFocusStampListener();
-    } else {
-      log.warn('[electron] mini chat global shortcut: combo is taken by another app', { combo, accelerator });
-    }
-  } catch (error) {
-    log.warn('[electron] mini chat global shortcut: registration failed', error);
-  }
-};
-
-// Quake Mode: one global hotkey toggles the existing main window between
-// hidden (process keeps running, renderer untouched) and a top-attached
-// dropdown. The combo is stored in settings.json under
-// desktopQuakeModeShortcut using the in-app shortcut syntax; when Quake is
-// enabled but nothing was stored, the default applies (Ctrl+`, deliberately
-// without the Win key so it never fires Windows Terminal's own dropdown), and
-// an explicitly unassigned one registers nothing. A stored combo that fails to
-// convert, is taken by another app, or collides with the Mini Chat shortcut
-// stays configured but inactive, and the settings row surfaces that state.
-/** @type {string | null} */
-let registeredQuakeModeAccelerator = null;
-
-const readDesktopQuakeModeStatus = () => {
-  const { enabled, storedCombo, combo, heightFraction } = readQuakeModeSettings(readSettingsRoot());
-  return {
-    supported: true,
-    enabled,
-    combo,
-    storedCombo,
-    active: registeredQuakeModeAccelerator !== null,
-    heightFraction,
-  };
-};
-
-// Close-to-quake gate. Quake Mode is itself a background lifecycle (like the
-// tray): closing the window hides it so the hotkey can bring it back, instead
-// of quitting the app out from under the user. Without a registered hotkey
-// (unassigned, taken by another app, unsupported on Wayland) nothing could
-// bring the window back, so close behaves as if Quake were off.
-const shouldHideMainWindowToQuake = (browserWindow) => {
-  if (!browserWindow || browserWindow.isDestroyed()) return false;
-  if (browserWindow.__ocMiniChat === true || browserWindow.__ocContextWindowOwnerId) return false;
-  if (registeredQuakeModeAccelerator === null) return false;
-  return readSettingsRoot()[QUAKE_MODE_ENABLED_KEY] === true;
-};
-
-const showQuakeWindow = (browserWindow, heightFraction) => {
-  if (!browserWindow || browserWindow.isDestroyed()) return false;
-  if (!state.quakeActive) {
-    try {
-      state.quakeNormalBounds = browserWindow.getBounds();
-    } catch {
-      state.quakeNormalBounds = null;
-    }
-    state.quakeNormalMaximized = (() => {
-      try {
-        return browserWindow.isMaximized();
-      } catch {
-        return false;
-      }
-    })();
-  }
-  try {
-    // macOS: a hotkey pressed from another app leaves OhPiChamber in the
-    // background, where show/focus alone do not bring it forward.
-    if (process.platform === 'darwin') app.focus({ steal: true });
-    if (browserWindow.isMinimized()) browserWindow.restore();
-    if (state.quakeNormalMaximized) browserWindow.unmaximize();
-    const displayBounds = getQuakeDisplayBounds(screen);
-    if (displayBounds) {
-      browserWindow.setBounds(computeQuakeBounds(displayBounds, heightFraction));
-    }
-    showWindow(browserWindow);
-    browserWindow.focus();
-    browserWindow.moveTop();
-    state.quakeActive = true;
-    return true;
-  } catch (error) {
-    log.warn('[electron] quake mode: show failed', error);
-    return false;
-  }
-};
-
-const persistAndHideWindow = (browserWindow, { restoreFullScreen = true } = {}) => {
-  if (!browserWindow || browserWindow.isDestroyed()) return;
-  try {
-    debounceWindowStatePersist(browserWindow, true);
-  } catch {
-    // Persist is best-effort; hiding must not fail because of it.
-  }
-  hideWindow(browserWindow, process.platform, { restoreFullScreen });
-};
-
-// Leaves the dropdown and puts the normal window back: the bounds and the
-// maximized state captured before Quake reshaped the window.
-const restoreNormalWindowFromQuake = () => {
-  const target = state.mainWindow;
-  if (!state.quakeActive) return target;
-  state.quakeActive = false;
-  if (!target || target.isDestroyed()) return target;
-  try {
-    if (state.quakeNormalBounds) {
-      target.setBounds(state.quakeNormalBounds);
-    }
-    if (state.quakeNormalMaximized) target.maximize();
-  } catch (error) {
-    log.warn('[electron] quake mode: restore failed', error);
-  }
-  state.quakeNormalBounds = null;
-  state.quakeNormalMaximized = false;
-  return target;
-};
-
-const handleQuakeModeGlobalShortcut = async () => {
-  await lifecycle.waitForClose();
-  if (state.quitRequested || state.quitInProgress) return;
-  const { heightFraction } = readQuakeModeSettings(readSettingsRoot());
-  const mainWindow = state.mainWindow && !state.mainWindow.isDestroyed() ? state.mainWindow : null;
-  const action = selectQuakeToggleAction({
-    windowExists: mainWindow !== null,
-    isVisible: mainWindow?.isVisible() === true && !isWindowHidePending(mainWindow),
-    isMinimized: mainWindow?.isMinimized() === true,
-    isFocused: mainWindow?.isFocused() === true,
-  });
-  if (action === 'hide' && mainWindow) {
-    persistAndHideWindow(mainWindow);
-    return;
-  }
-  if (mainWindow) {
-    showQuakeWindow(mainWindow, heightFraction);
-    return;
-  }
-  // Windowless background start (or a truly closed window): create the main
-  // window, then shape it into the dropdown once it exists.
-  void openMainWindow().then((created) => {
-    const target = created && !created.isDestroyed() ? created : state.mainWindow;
-    if (target && !target.isDestroyed()) showQuakeWindow(target, heightFraction);
-  }).catch((error) => {
-    log.warn('[electron] quake mode: open failed', error);
-  });
-};
-
-const applyDesktopQuakeModeShortcut = () => {
-  if (registeredQuakeModeAccelerator !== null) {
-    try {
-      globalShortcut.unregister(registeredQuakeModeAccelerator);
-    } catch {
-      void 0;
-    }
-    registeredQuakeModeAccelerator = null;
-  }
-  const { enabled, combo } = readDesktopQuakeModeStatus();
-  if (!enabled || !combo) return;
-  const accelerator = convertShortcutComboToAccelerator(combo);
-  if (!accelerator) {
-    log.warn('[electron] quake mode: unsupported combo', { combo });
-    return;
-  }
-  if (accelerator === registeredMiniChatGlobalShortcutAccelerator) {
-    log.warn('[electron] quake mode: combo collides with the Mini Chat shortcut', { combo, accelerator });
-    return;
-  }
-  try {
-    globalShortcut.register(accelerator, handleQuakeModeGlobalShortcut);
-    if (globalShortcut.isRegistered(accelerator)) {
-      registeredQuakeModeAccelerator = accelerator;
-    } else {
-      log.warn('[electron] quake mode: combo is taken by another app', { combo, accelerator });
-    }
-  } catch (error) {
-    log.warn('[electron] quake mode: registration failed', error);
-  }
-};
-
-const dispatchCheckForUpdates = () => {
-  // Preload dispatches this IPC notification as a DOM event.
-  emitToAllWindows('ohpichamber:check-for-updates');
-};
-
-const reloadMenuTargetWindow = () => {
-  const target = getMenuTargetWindow();
-  if (!target || target.isDestroyed()) return;
-  target.webContents.reload();
-};
-
-const openDevToolsForMenuTarget = () => {
-  const target = getMenuTargetWindow();
-  if (!target || target.isDestroyed()) return;
-  target.webContents.toggleDevTools();
-};
-
-const relaunchFromMenu = () => {
-  void performConfirmedQuit({ relaunch: true });
-};
 
 const nextWindowLabel = () => {
   const value = state.windowCounter++;
@@ -3452,551 +2885,6 @@ const resolveInitialUrl = async ({ onPlainLocalBoot = undefined } = {}) => {
   return { initialUrl, localOrigin, localUiUrl, bootOutcome, apiBaseUrl, clientToken, requestHeaders };
 };
 
-const UPDATER_E2E_BUILD = typeof __OHPICHAMBER_UPDATER_E2E_BUILD__ !== 'undefined'
-  && __OHPICHAMBER_UPDATER_E2E_BUILD__ === true;
-
-/**
- * Points the updater at the fork's GitHub Releases feed. Called before every
- * check, and again when a build carrying the compile-time E2E marker swaps in
- * the loopback feed. Re-setting the same feed would replace the provider that
- * a download in flight reads from, so it happens once per feed.
- */
-const applyUpdaterFeed = () => {
-  const feed = /** @type {import('./electron-types.d.ts').UpdaterFeed} */ (resolveUpdaterFeed({ testBuild: UPDATER_E2E_BUILD }));
-  const feedKey = feed.provider === 'github' ? `${feed.owner}/${feed.repo}` : feed.url;
-  const currentKey = state.updaterFeed
-    ? (state.updaterFeed.provider === 'github' ? `${state.updaterFeed.owner}/${state.updaterFeed.repo}` : state.updaterFeed.url)
-    : null;
-  if (currentKey !== null && currentKey === feedKey) return;
-  // The published feed carries the Windows ARM64 manifest; the E2E fixture does not.
-  const manifestChannel = feed === PRODUCTION_UPDATER_FEED
-    ? resolveUpdaterChannel({ platform: process.platform, architecture: process.arch })
-    : null;
-  if (manifestChannel) {
-    autoUpdater.channel = manifestChannel;
-  }
-  autoUpdater.setFeedURL(feed);
-  state.updaterFeed = feed;
-  log.info('[electron] updater feed configured', {
-    provider: feed.provider,
-    target: feedKey,
-    manifest: manifestChannel || 'latest',
-  });
-};
-
-const supportsAutomaticDesktopUpdates = () => {
-  if (!app.isPackaged || isLinuxPackageInstall()) return false;
-  if (process.platform === 'darwin' && !app.isInApplicationsFolder()) return false;
-  try {
-    assertUpdaterCapability({ packaged: true });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const automaticDesktopUpdatesEnabled = () => readSettingsRoot().desktopAutoUpdateEnabled !== false
-  && supportsAutomaticDesktopUpdates();
-
-const refreshDesktopUpdate = () => {
-  applyUpdaterFeed();
-  return refreshPendingDesktopUpdate({ autoUpdater, currentVersion: APP_VERSION, state });
-};
-
-const checkForAutomaticDesktopUpdate = () => stageAutomaticDesktopUpdate({
-  enabled: () => !state.quitRequested && !state.updateInstallPending && !state.installingUpdate
-    && automaticDesktopUpdatesEnabled(),
-  check: refreshDesktopUpdate,
-  download: () => downloadPendingDesktopUpdate({ autoUpdater, state }),
-}).catch((error) => log.warn('[electron] automatic desktop update failed:', error.message));
-
-/**
- * @param {string} label
- * @returns {import('electron').MenuItemConstructorOptions}
- */
-const automaticDesktopUpdateMenuItem = (label) => ({
-  type: 'checkbox',
-  label,
-  checked: readSettingsRoot().desktopAutoUpdateEnabled !== false,
-  visible: supportsAutomaticDesktopUpdates(),
-  click: async (item) => {
-    try {
-      await mutateSettingsRoot((root) => {
-        root.desktopAutoUpdateEnabled = item.checked;
-      });
-      if (item.checked) void checkForAutomaticDesktopUpdate();
-    } catch (error) {
-      item.checked = readSettingsRoot().desktopAutoUpdateEnabled !== false;
-      log.warn('[electron] could not save automatic desktop update preference:', error instanceof Error ? error.message : String(error));
-    }
-  },
-});
-
-const setupAutoUpdater = () => {
-  if (!app.isPackaged) return;
-  enableMacosDirectContentsUpdates({ app, systemPreferences });
-  autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = false;
-  autoUpdater.allowPrerelease = false;
-  autoUpdater.fullChangelog = true;
-  autoUpdater.disableWebInstaller = false;
-  autoUpdater.logger = log;
-  applyUpdaterFeed();
-
-  autoUpdater.on('download-progress', (progress) => {
-    const total = Number(progress.total || 0);
-    const transferred = Number(progress.transferred || 0);
-    setTaskbarProgress(total > 0 ? Math.max(0, Math.min(1, transferred / total)) : 0.01);
-    emitToAllWindows('ohpichamber:update-progress', mapUpdaterProgressEvent({
-      event: 'Progress',
-      data: {
-        chunkLength: Math.max(0, Math.round(progress.bytesPerSecond || 0)),
-        downloaded: Math.round(progress.transferred || 0),
-        total: Math.round(progress.total || 0),
-      },
-    }));
-  });
-
-  autoUpdater.on('update-downloaded', (info) => {
-    log.info(`[electron] update-downloaded version=${info?.version || 'unknown'}`);
-    setTaskbarProgress(-1);
-    markDesktopUpdateDownloaded(state.pendingUpdate, info);
-    if (state.pendingUpdate?.downloaded && state.pendingUpdate.version === info?.version) {
-      const release = { version: state.pendingUpdate.version, channel: 'stable' };
-      void idleUpdateController.noteRelease(release);
-      emitToAllWindows('ohpichamber:update-downloaded', release);
-    }
-  });
-
-  autoUpdater.on('error', (err) => {
-    setTaskbarProgress(-1);
-    log.error('[electron] autoUpdater error', err);
-  });
-  if (supportsAutomaticDesktopUpdates()) {
-    setTimeout(checkForAutomaticDesktopUpdate, 15_000).unref();
-    setInterval(checkForAutomaticDesktopUpdate, 60 * 60_000).unref();
-  }
-};
-
-// quitAndInstall() reports failures (rejected code signature, a Squirrel
-// session already disabled by an earlier failure) asynchronously on the
-// 'error' event, long after the call returns. Give the install that long to
-// either take the app down or report why it did not.
-const UPDATE_INSTALL_GRACE_MS = 15_000;
-// On macOS the cached ZIP still needs to be unpacked and signature-checked
-// by Squirrel before it can take over the exit.
-const MAC_AUTOMATIC_UPDATE_INSTALL_GRACE_MS = 120_000;
-
-// Releasing terminals, the supervised Agent Service, and SSH sessions must not
-// hold the installer hostage: a stuck session would otherwise keep the app on
-// the old version forever. The backend's own stop() is already bounded; this
-// bounds everything the install path waits on, beyond the backend's 35s limit.
-const UPDATE_SHUTDOWN_TIMEOUT_MS = 40_000;
-
-/**
- * Hand the downloaded update to the platform installer and keep the IPC call
- * open until the app quits or the updater reports a failure, so a rejected
- * install reaches the renderer instead of dying in the log. Restores the
- * quit/install flags when the install never happens.
- */
-const installDownloadedUpdate = ({ automatic = false, relaunch = true } = {}) => new Promise((resolve, reject) => {
-  let settled = false;
-  let graceTimer;
-  let backendStopped = false;
-  const candidate = state.pendingUpdate;
-  if (systemShutdown.isActive()) {
-    reject(new Error('Update installation skipped during system shutdown'));
-    return;
-  }
-
-  // Hold the process from here until the installer has control. Every quit
-  // path checks this, so closing the last window during shutdown can no longer
-  // end the app with the install still pending.
-  state.updateInstallPending = true;
-
-  const rollbackQuitState = () => {
-    state.updateInstallPending = false;
-    state.quitRequested = systemShutdown.isCommitted();
-    state.installingUpdate = false;
-  };
-
-  const fail = (error) => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(graceTimer);
-    autoUpdater.off('error', fail);
-    rollbackQuitState();
-    log.error('[electron] update install failed', error);
-    reject(error instanceof Error ? error : new Error(String(error)));
-    // The backend is gone and does not restart in place, so a failure from
-    // here on (a cancelled Linux password prompt is the common one) would
-    // leave a window that reaches no server. Come back on the current version.
-    if (backendStopped) {
-      void performConfirmedQuit({ relaunch: relaunch && !systemShutdown.isActive(), applyAutomaticUpdate: false });
-    }
-  };
-
-  autoUpdater.on('error', fail);
-
-  // Defer so the renderer's invoke channel is idle before the app starts
-  // shutting down.
-  setImmediate(async () => {
-    let shutdownTimer;
-    try {
-      // Stop the backend first, then declare the quit intent, then hand over.
-      // The flags exist only to let the installer's own quit through the
-      // hide-on-close and confirmation guards, so nothing sets them while the
-      // app is still doing work that can fail.
-      backendStopped = true;
-      await Promise.race([
-        Promise.all([shutdownBackgroundServices(), ...(automatic ? [flushRendererStorage()] : [])]),
-        new Promise((resolveTimeout) => {
-          shutdownTimer = setTimeout(() => {
-            log.warn('[electron] background shutdown timed out before update install; continuing');
-            resolveTimeout(null);
-          }, UPDATE_SHUTDOWN_TIMEOUT_MS);
-        }),
-      ]);
-      if (settled) return;
-      if (systemShutdown.isActive() || (automatic && !installAllowedOnQuit(candidate, relaunch))) {
-        settled = true;
-        autoUpdater.off('error', fail);
-        state.updateInstallPending = false;
-        resolve(null);
-        void performConfirmedQuit({ applyAutomaticUpdate: false });
-        return;
-      }
-      if (isLinuxPackageInstall()) {
-        // Our own async install: the window keeps drawing through the
-        // password prompt, and a rejection lands in fail() like any other.
-        log.info('[electron] installing the downloaded package');
-        // The prompt can stay open for minutes, and a background update check
-        // failing meanwhile must not relaunch the app under a running install.
-        // This install reports its own failure through the await.
-        autoUpdater.off('error', fail);
-        await installLinuxPackage({
-          packageType: readLinuxPackageType(),
-          file: state.pendingUpdate?.downloadedFile,
-        });
-        settled = true;
-        autoUpdater.off('error', fail);
-        resolve(null);
-        log.info('[electron] package installed; restarting into the new version');
-        state.updateInstallPending = false;
-        void performConfirmedQuit({ relaunch: true, applyAutomaticUpdate: false });
-        return;
-      }
-      // Start the installer error window after terminal cleanup, which can
-      // legitimately take longer than UPDATE_INSTALL_GRACE_MS.
-      graceTimer = setTimeout(() => {
-        if (settled) return;
-        if (automatic) {
-          fail(new Error('Automatic update installer did not take over the exit'));
-          return;
-        }
-        settled = true;
-        autoUpdater.off('error', fail);
-        resolve(null);
-      }, automatic && process.platform === 'darwin'
-        ? MAC_AUTOMATIC_UPDATE_INSTALL_GRACE_MS
-        : UPDATE_INSTALL_GRACE_MS);
-      state.quitRequested = true;
-      state.installingUpdate = true;
-      state.quitConfirmationPending = false;
-      log.info(`[electron] handing control to the platform installer (automatic=${automatic})`);
-      if (automatic) {
-        autoUpdater.autoRunAppAfterInstall = relaunch;
-        autoUpdater.quitAndInstall(true, relaunch);
-      } else {
-        autoUpdater.quitAndInstall();
-      }
-      // The installer owns the exit from here; other quit paths may run again.
-      state.updateInstallPending = false;
-    } catch (error) {
-      fail(error);
-    } finally {
-      clearTimeout(shutdownTimer);
-    }
-  });
-});
-
-const idleUpdateController = createDesktopIdleUpdate({
-  state,
-  emitToAllWindows,
-  isLocalRuntimeUrl,
-  install: () => installDownloadedUpdate(),
-  locale: () => appMenuLocale,
-});
-
-const parseRelevantChangelogNotes = (fromVersion, toVersion) => fetchUpdateNotes(fromVersion, toVersion, compareVersions);
-
-const buildInstalledAppsCachePath = () => path.join(path.dirname(settingsFilePath()), INSTALLED_APPS_CACHE_FILE);
-
-// The renderer asks again while a first scan is still running (it retries an
-// empty answer), so later requests share the scan in flight.
-/** @type {Promise<void> | null} */
-let installedAppsRefresh = null;
-
-// Async variants. sips + mdfind via spawnSync blocked the Electron main event
-// loop for 2-3s on boot (22 OPEN_IN_APPS × ~200 ms each). Use execFile promises
-// so each child-process wait yields to the loop and the UI stays responsive.
-const pathExists = async (candidate) => {
-  try {
-    await fsp.access(candidate);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const resolveAppBundlePath = async (appName) => {
-  if (process.platform !== 'darwin') return null;
-  const bundleName = appName.endsWith('.app') ? appName : `${appName}.app`;
-  const candidates = [
-    `/Applications/${bundleName}`,
-    `/System/Applications/${bundleName}`,
-    `/System/Applications/Utilities/${bundleName}`,
-    path.join(os.homedir(), 'Applications', bundleName),
-  ];
-  for (const candidate of candidates) {
-    if (await pathExists(candidate)) return candidate;
-  }
-  try {
-    const { stdout } = await execFileAsync('mdfind', ['-name', bundleName], { encoding: 'utf8' });
-    const first = (stdout || '').split('\n').map((line) => line.trim()).find(Boolean);
-    return first || null;
-  } catch {
-    return null;
-  }
-};
-
-const isAppBundleInstalled = async (appName) => Boolean(await resolveAppBundlePath(appName));
-
-const iconToDataUrl = async (iconPath, appName) => {
-  if (!iconPath || !(await pathExists(iconPath))) return null;
-  const safeName = String(appName || 'app').replace(/[^a-z0-9]/gi, '_');
-  const tempPath = path.join(os.tmpdir(), `ohpichamber-icon-${safeName}-${Date.now()}.png`);
-  try {
-    await execFileAsync('sips', ['-s', 'format', 'png', '-Z', '32', iconPath, '--out', tempPath]);
-  } catch {
-    return null;
-  }
-  if (!(await pathExists(tempPath))) return null;
-  try {
-    const bytes = await fsp.readFile(tempPath);
-    return `data:image/png;base64,${bytes.toString('base64')}`;
-  } finally {
-    await fsp.rm(tempPath, { force: true }).catch(() => { });
-  }
-};
-
-const resolveAppIconPath = async (appPath) => {
-  if (!appPath || !(await pathExists(appPath))) return null;
-  const resourcesPath = path.join(appPath, 'Contents', 'Resources');
-  if (!(await pathExists(resourcesPath))) return null;
-  let entries;
-  try {
-    entries = await fsp.readdir(resourcesPath);
-  } catch {
-    return null;
-  }
-  const icon = entries.find((entry) => entry.toLowerCase().endsWith('.icns'));
-  return icon ? path.join(resourcesPath, icon) : null;
-};
-
-const buildInstalledApps = async (apps) => {
-  const seen = new Set();
-  const names = apps
-    .map((raw) => String(raw || '').trim())
-    .filter((raw) => raw && !seen.has(raw) && seen.add(raw));
-  const results = [];
-  for (const name of names) {
-    const appPath = await resolveAppBundlePath(name);
-    if (!appPath) continue;
-    const iconDataUrl = await iconToDataUrl(await resolveAppIconPath(appPath), name);
-    results.push({ name, iconDataUrl });
-  }
-  return results;
-};
-
-/** @type {{ expiresAt: number, entries: import('./linux-app-discovery.mjs').LinuxDesktopEntry[] | null }} */
-let linuxDesktopEntriesCache = { expiresAt: 0, entries: null };
-
-const getLinuxDesktopEntries = async () => {
-  const now = Date.now();
-  if (linuxDesktopEntriesCache.entries && linuxDesktopEntriesCache.expiresAt > now) {
-    return linuxDesktopEntriesCache.entries;
-  }
-  const entries = await readLinuxDesktopEntries();
-  linuxDesktopEntriesCache = { entries, expiresAt: now + LINUX_DESKTOP_ENTRIES_CACHE_TTL_MS };
-  return entries;
-};
-
-const buildPlatformInstalledApps = async (apps) => {
-  if (process.platform === 'linux') {
-    return buildLinuxInstalledApps(apps);
-  }
-  if (process.platform === 'win32') {
-    return buildWindowsInstalledApps(apps);
-  }
-  return buildInstalledApps(apps);
-};
-
-const JETBRAINS_APP_IDS = new Set([
-  'pycharm',
-  'intellij',
-  'webstorm',
-  'phpstorm',
-  'rider',
-  'rustrover',
-  'android-studio',
-]);
-
-const CLI_BY_APP_ID = {
-  vscode: 'code',
-  cursor: 'cursor',
-  vscodium: 'codium',
-  windsurf: 'windsurf',
-  zed: 'zed',
-};
-
-const {
-  runWhere,
-  buildWindowsInstalledApps,
-  fetchWindowsAppIcons,
-  buildWindowsOpenProjectSpecs,
-  buildWindowsOpenFileSpecs,
-} = createWindowsAppDiscovery({ getFileIcon: (filePath, options) => app.getFileIcon(filePath, options) });
-
-const buildOpenProjectSpecs = ({ projectPath, appId, appName }) => {
-  if (appId === 'finder') {
-    return [{ program: 'open', args: [projectPath] }];
-  }
-
-  if (appId === 'terminal' || appId === 'iterm2' || appId === 'ghostty') {
-    return [{ program: 'open', args: ['-a', appName, projectPath] }];
-  }
-
-  const specs = [];
-
-  const cli = CLI_BY_APP_ID[appId];
-  if (cli) {
-    specs.push({ program: cli, args: ['-n', projectPath] });
-  }
-
-  if (JETBRAINS_APP_IDS.has(appId)) {
-    specs.push({ program: 'open', args: ['-na', appName, '--args', projectPath] });
-  }
-
-  specs.push({ program: 'open', args: ['-a', appName, projectPath] });
-  return specs;
-};
-
-const buildOpenFileSpecs = ({ filePath, appId, appName }) => {
-  if (appId === 'finder') {
-    return [{ program: 'open', args: ['-R', filePath] }];
-  }
-
-  const parentDir = path.dirname(filePath);
-  if (appId === 'terminal' || appId === 'iterm2' || appId === 'ghostty') {
-    return [{ program: 'open', args: ['-a', appName, parentDir] }];
-  }
-
-  const specs = [];
-
-  const cli = CLI_BY_APP_ID[appId];
-  if (cli) {
-    specs.push({ program: cli, args: [filePath] });
-  }
-
-  specs.push({ program: 'open', args: ['-a', appName, filePath] });
-  return specs;
-};
-
-const quoteWindowsCommandArg = (value) => `"${String(value).replace(/"/g, '""')}"`;
-
-const resolveWindowsLaunchProgram = async (program) => {
-  if (path.isAbsolute(program)) {
-    return fs.existsSync(program) ? program : null;
-  }
-  return runWhere(program);
-};
-
-const launchWindowsCommandScript = (spec, program) => {
-  const commandLine = ['call', quoteWindowsCommandArg(program), ...spec.args.map(quoteWindowsCommandArg)].join(' ');
-  const child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', commandLine], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: false,
-    windowsVerbatimArguments: true,
-  });
-  child.unref();
-};
-
-const launchWindowsSpec = async (spec) => {
-  const program = await resolveWindowsLaunchProgram(spec.program);
-  if (!program) {
-    throw new Error('program not found');
-  }
-
-  if (spec.shellStart) {
-    const commandLine = ['start', '""', quoteWindowsCommandArg(program), ...spec.args.map(quoteWindowsCommandArg)].join(' ');
-    const child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', commandLine], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: false,
-      windowsVerbatimArguments: true,
-    });
-    child.unref();
-    return;
-  }
-
-  if (/\.(cmd|bat)$/i.test(program)) {
-    launchWindowsCommandScript(spec, program);
-    return;
-  }
-
-  const child = spawn(program, spec.args, {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: false,
-  });
-  child.unref();
-};
-
-const runSpecChain = async (specs, appName) => {
-  if (!Array.isArray(specs) || specs.length === 0) {
-    throw new Error(`Failed to open in ${appName}: no launch candidates`);
-  }
-
-  if (process.platform === 'win32') {
-    const failures = [];
-    for (const spec of specs) {
-      try {
-        await launchWindowsSpec(spec);
-        return;
-      } catch (error) {
-        failures.push(`${spec.program}: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    }
-    throw new Error(`Failed to open in ${appName}: ${failures.join('; ')}`);
-  }
-
-  const failures = [];
-  for (const spec of specs) {
-    const result = spawnSync(spec.program, spec.args, { stdio: 'ignore', windowsHide: true });
-    if (result.error) {
-      failures.push(`${spec.program}: ${result.error.message}`);
-      continue;
-    }
-    if (result.status === 0) {
-      return;
-    }
-    failures.push(`${spec.program} exited ${result.status}`);
-  }
-  throw new Error(`Failed to open in ${appName}: ${failures.join('; ')}`);
-};
-
 // The tunnel client lives in the web package (it already has a WebSocket
 // client) and is loaded only if the user actually previews a remote dev server.
 /** @type {Promise<import('./electron-types.d.ts').DevTunnelClient> | null} */
@@ -4025,8 +2913,6 @@ const closeAllDevTunnels = () => {
   pending.then((client) => client.closeAll()).catch(() => { });
 };
 
-const trayLocaleRouter = createTrayLocaleRouter((locale) => state.trayController?.setLocale(locale));
-
 const contextWindowController = createContextWindowController({
   BrowserWindow,
   createBrowserWindow,
@@ -4043,29 +2929,54 @@ const contextWindowController = createContextWindowController({
   log,
 });
 
+const revealMainWindow = async () => {
+  await lifecycle.waitForClose();
+  if (state.quitRequested || state.quitInProgress) return null;
+  let target = state.mainWindow;
+  if (!target || target.isDestroyed()) {
+    target = await openMainWindow().catch(() => null) || state.mainWindow;
+  }
+  if (target && !target.isDestroyed()) {
+    if (target.isMinimized()) target.restore();
+    showWindow(target);
+    target.focus();
+  }
+  return target;
+};
+
+const {
+  commands: updateCommands, idleUpdateController, automaticDesktopUpdatesEnabled, installDownloadedUpdate,
+  automaticDesktopUpdateMenuItem, setupAutoUpdater,
+} = createDesktopUpdates({
+  state, APP_VERSION, isLinuxPackageInstall, mutateSettingsRoot, emitToAllWindows,
+  systemShutdown, performConfirmedQuit, shutdownBackgroundServices, flushRendererStorage,
+  installAllowedOnQuit, isLocalRuntimeUrl, getMenuLocale: () => getMenuLocale(), debounceWindowStatePersist,
+});
+
+const {
+  commands: menuCommands, getLocale: getMenuLocale, shouldHideMainWindowToQuake, persistAndHideWindow,
+  handleHistoryAction, getMenuTargetWindow, dispatchOpenMiniChat, applyApplicationMenu,
+  applyDesktopMiniChatGlobalShortcut, applyDesktopQuakeModeShortcut,
+} = createApplicationMenu({
+  state, lifecycle, emitToWindow, emitToAllWindows, revealMainWindow, openMainWindow,
+  debounceWindowStatePersist, performConfirmedQuit, mutateSettingsRoot, automaticDesktopUpdateMenuItem,
+  isBrowserPanelPopup: (window) => isBrowserPanelPopup(window),
+  setContextMenuLocale: (locale) => desktopContextMenu.setLocale(locale),
+  handleInvoke: (window, command) => handleInvoke(window, command),
+});
+
+const {
+  commands: trayCommands, maybeShowNativeNotification, isAnyWindowFocused, focusForegroundWindow,
+  setupTray, dispatchTrayAction, focusMainWindowWithSession, resolveTraySurface,
+} = createTrayNotifications({
+  state, lifecycle, handoffs, primaryEventWindow, emitToPrimaryWindow, emitToWindow,
+  hostRoutingContext, resourceRoot, revealMainWindow, debounceWindowStatePersist,
+  getMenuTargetWindow, dispatchOpenMiniChat,
+});
+
 const desktopCommandHandlers = {
   ...createBrowserDriveCommandHandlers({ resolveBrowserPanelContents, sshManager, getWebPort: () => (state.serverHandle ? state.serverHandle.getPort() : 0) }),
-  // The page says whether Cmd/Ctrl+W has a tab of its own to close (a file
-  // open in Files). The menu decides in this process, so a page that never
-  // reports one, older or remote, keeps closing the window as before.
-  'desktop_set_close_tab_target': async (browserWindow, args) => {
-    const contents = browserWindow && !browserWindow.isDestroyed() ? browserWindow.webContents : null;
-    if (!contents) return null;
-    if (args.active) {
-      closeTabTargets.add(contents);
-      // A reload or navigation drops the page that registered; until the
-      // new page reports again, the shortcut closes the window.
-      if (!closeTabWatched.has(contents)) {
-        closeTabWatched.add(contents);
-        const forget = () => closeTabTargets.delete(contents);
-        contents.on('did-navigate', forget);
-        contents.on('render-process-gone', forget);
-      }
-    } else {
-      closeTabTargets.delete(contents);
-    }
-    return null;
-  },
+  ...menuCommands,
   'desktop_pick_theme_file': async (browserWindow) => {
     const { pickThemeFile } = await import('./theme-file-picker.mjs');
     return pickThemeFile({ showDialog: (options) => dialog.showOpenDialog(browserWindow || undefined, options) });
@@ -4149,67 +3060,6 @@ const desktopCommandHandlers = {
     });
     const active = setDesktopKeepAwakeActive(state, enabled);
     return { supported: true, enabled, active };
-  },
-  'desktop_get_mini_chat_global_shortcut': async () => readDesktopMiniChatGlobalShortcutStatus(),
-  'desktop_set_mini_chat_global_shortcut': async (_browserWindow, args) => {
-    const combo = normalizeStoredShortcutCombo(args.combo);
-    // A combo the OS cannot grab leaves the stored setting untouched and
-    // says why, so the settings row can explain instead of failing generically.
-    if (combo !== null && convertShortcutComboToAccelerator(combo) === null) {
-      return { ...readDesktopMiniChatGlobalShortcutStatus(), error: 'unsupported-combo' };
-    }
-    await mutateSettingsRoot((root) => {
-      if (combo === null) delete root[MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY];
-      else root[MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY] = combo;
-    });
-    applyDesktopMiniChatGlobalShortcut();
-    // A combo Mini Chat just released may be the one Quake was waiting for.
-    applyDesktopQuakeModeShortcut();
-    return readDesktopMiniChatGlobalShortcutStatus();
-  },
-  'desktop_get_quake_mode': async () => readDesktopQuakeModeStatus(),
-  'desktop_set_quake_mode_enabled': async (_browserWindow, args) => {
-    const enabled = args.enabled;
-    await mutateSettingsRoot((root) => {
-      root[QUAKE_MODE_ENABLED_KEY] = enabled;
-    });
-    if (!enabled) restoreNormalWindowFromQuake();
-    applyDesktopQuakeModeShortcut();
-    applyDesktopMiniChatGlobalShortcut();
-    return readDesktopQuakeModeStatus();
-  },
-  'desktop_set_quake_mode_shortcut': async (_browserWindow, args) => {
-    // Unassigned is stored as such, so the default does not come back and
-    // collide with whatever the combo was given to.
-    if (args.combo === QUAKE_MODE_UNASSIGNED) {
-      await mutateSettingsRoot((root) => {
-        root[QUAKE_MODE_SHORTCUT_KEY] = QUAKE_MODE_UNASSIGNED;
-      });
-      applyDesktopQuakeModeShortcut();
-      applyDesktopMiniChatGlobalShortcut();
-      return readDesktopQuakeModeStatus();
-    }
-    const combo = normalizeStoredShortcutCombo(args.combo);
-    // A combo the OS cannot grab leaves the stored setting untouched and
-    // says why, so the settings row can explain instead of failing generically.
-    if (combo !== null && convertShortcutComboToAccelerator(combo) === null) {
-      return { ...readDesktopQuakeModeStatus(), error: 'unsupported-combo' };
-    }
-    await mutateSettingsRoot((root) => {
-      if (combo === null) delete root[QUAKE_MODE_SHORTCUT_KEY];
-      else root[QUAKE_MODE_SHORTCUT_KEY] = combo;
-    });
-    // Quake first, so a combo it releases is free when Mini Chat re-applies.
-    applyDesktopQuakeModeShortcut();
-    applyDesktopMiniChatGlobalShortcut();
-    return readDesktopQuakeModeStatus();
-  },
-  'desktop_set_quake_mode_height': async (_browserWindow, args) => {
-    const heightFraction = parseQuakeHeightFraction(args.heightFraction);
-    await mutateSettingsRoot((root) => {
-      root[QUAKE_MODE_HEIGHT_KEY] = heightFraction;
-    });
-    return readDesktopQuakeModeStatus();
   },
   // Dev-server tunnels: bind a loopback port here and pipe it to a dev server
   // on the remote OhPiChamber host, so the browser panel loads a real origin
@@ -4347,11 +3197,7 @@ const desktopCommandHandlers = {
     })[ext] || 'application/octet-stream';
     return { mime, base64: bytes.toString('base64'), size: bytes.length };
   },
-  'desktop_notify': async (browserWindow, args) => {
-    // Stamp the forwarding window's own host identity: the renderer of a
-    // direct host window cannot name its host (it sees only the API URL).
-    return maybeShowNativeNotification(stampForwardedNotification(args, resolveWindowHostId(browserWindow, hostRoutingContext())));
-  },
+  ...trayCommands,
   'desktop_set_window_runtime_key': async (browserWindow, args) => {
     // The instance the sender window currently shows, reported by its renderer
     // at boot and on every switch. openHostWindow's reuse lookup matches it
@@ -4362,11 +3208,6 @@ const desktopCommandHandlers = {
     if (browserWindow && !browserWindow.isDestroyed()) {
       browserWindow.__ocRuntimeKey = args.runtimeKey.trim();
     }
-    return null;
-  },
-  'desktop_clear_session_notifications': async (_browserWindow, args) => {
-    const sessionId = args.sessionId.trim();
-    if (sessionId) clearSessionNotifications(sessionId);
     return null;
   },
   'desktop_clipboard_read_selection': async () => {
@@ -4384,46 +3225,6 @@ const desktopCommandHandlers = {
     if (pendingMarkAllRead) {
       pendingMarkAllRead = false;
       void dispatchTrayAction({ type: 'mark-all-read' });
-    }
-    return null;
-  },
-  'desktop_tray_update': async (browserWindow, args) => {
-    if (state.trayController) {
-      try {
-        trayLocaleRouter.publish(browserWindow);
-        state.trayController.update(args);
-      } catch (error) {
-        log.warn('[electron] tray update failed', error);
-      }
-    }
-    // Dock badge: count of chats with unseen activity (0 = cleared, also when
-    // the user disabled the badge). A dev copy on a numbered branch shows
-    // that number instead (dev-dock-identity.mjs).
-    try {
-      const badgeCount = Number.isFinite(args.dockBadgeCount) ? Math.max(0, Math.floor(args.dockBadgeCount)) : 0;
-      applyDockBadge(app, badgeCount);
-      if (process.platform === 'darwin' && app.dock) {
-        const template = /** @type {import('electron').MenuItemConstructorOptions[]} */ (buildDockMenuTemplate(args, {
-          locale: normalizeMenuLocale(readPreferredLocale()),
-          onAction: (action) => { void dispatchTrayAction(action); },
-        }));
-        // An empty menu clears it; Electron 45 rejects null here.
-        app.dock.setMenu(Menu.buildFromTemplate(template));
-      }
-      if (process.platform === 'win32' && app.isPackaged) {
-        const jumpList = /** @type {import('electron').JumpListCategory[] | null} */ (/** @type {unknown} */ (buildUnreadJumpList(args, {
-          execPath: process.execPath, locale: normalizeMenuLocale(readPreferredLocale()),
-          removedItems: app.getJumpListSettings().removedItems,
-        })));
-        const key = JSON.stringify(jumpList);
-        if (key !== lastJumpListKey) {
-          const result = app.setJumpList(jumpList);
-          if (result === 'ok') lastJumpListKey = key;
-          else log.warn('[electron] unread jump list update failed', { result });
-        }
-      }
-    } catch (error) {
-      log.warn('[electron] dock badge update failed', error);
     }
     return null;
   },
@@ -4489,133 +3290,7 @@ const desktopCommandHandlers = {
       log: (step, error) => log.warn(`[electron] open in editor over SSH: ${step} failed`, error instanceof Error ? error.message : error),
     });
   },
-  'desktop_open_in_app': async (_browserWindow, args) => {
-    const projectPath = args.projectPath;
-    const appId = args.appId.trim().toLowerCase();
-    const appName = args.appName;
-    const validated = await validateLocalPath(projectPath, 'Project path');
-    if (process.platform === 'win32') {
-      if (appId === 'finder') {
-        await openWindowsFolder(spawn, validated.path);
-        return null;
-      }
-      await runSpecChain(await buildWindowsOpenProjectSpecs({ projectPath: validated.path, appId, appName }), appName);
-      return null;
-    }
-    if (process.platform === 'linux') {
-      const entries = await getLinuxDesktopEntries();
-      await runLinuxSpecChain(buildLinuxOpenSpecs({
-        targetPath: validated.path,
-        appId,
-        appName,
-        targetKind: 'project',
-        entries,
-      }), appName, { shell });
-      return null;
-    }
-    if (process.platform !== 'darwin') {
-      throw new Error(unsupportedAppSpecificOpenError('projects'));
-    }
-    await runSpecChain(buildOpenProjectSpecs({ projectPath: validated.path, appId, appName }), appName);
-    return null;
-  },
-  'desktop_open_file_in_app': async (_browserWindow, args) => {
-    const filePath = args.filePath;
-    const appId = args.appId.trim().toLowerCase();
-    const appName = args.appName;
-    const validated = await validateLocalPath(filePath, 'File path');
-    if (process.platform === 'win32') {
-      // The shell's own reveal, so a replacement file manager handles it too.
-      if (appId === 'finder') {
-        shell.showItemInFolder(validated.path);
-        return null;
-      }
-      await runSpecChain(await buildWindowsOpenFileSpecs({ filePath: validated.path, appId, appName }), appName);
-      return null;
-    }
-    if (process.platform === 'linux') {
-      const entries = await getLinuxDesktopEntries();
-      await runLinuxSpecChain(buildLinuxOpenSpecs({
-        targetPath: validated.path,
-        appId,
-        appName,
-        targetKind: 'file',
-        entries,
-      }), appName, { shell });
-      return null;
-    }
-    if (process.platform !== 'darwin') {
-      throw new Error(unsupportedAppSpecificOpenError('files'));
-    }
-    await runSpecChain(buildOpenFileSpecs({ filePath: validated.path, appId, appName }), appName);
-    return null;
-  },
-  'desktop_filter_installed_apps': async (_browserWindow, args) => {
-    if (process.platform === 'win32') {
-      return (await buildWindowsInstalledApps(args.apps)).map((app) => app.name);
-    }
-    if (process.platform === 'linux') {
-      return filterLinuxInstalledApps(args.apps);
-    }
-    if (process.platform !== 'darwin') {
-      throw new Error('desktop_filter_installed_apps is only supported on macOS, Windows, and Linux');
-    }
-    const results = await Promise.all(
-      (args.apps ?? []).map(async (appName) => (await isAppBundleInstalled(appName)) ? appName : null)
-    );
-    return results.filter(Boolean);
-  },
-  'desktop_fetch_app_icons': async (_browserWindow, args) => {
-    if (process.platform === 'win32') {
-      return fetchWindowsAppIcons(args.apps);
-    }
-    if (process.platform === 'linux') {
-      return fetchLinuxAppIcons(args.apps ?? []);
-    }
-    if (process.platform !== 'darwin') {
-      throw new Error('desktop_fetch_app_icons is only supported on macOS, Windows, and Linux');
-    }
-    const names = args.apps ?? [];
-    const results = [];
-    for (const name of names) {
-      const appPath = await resolveAppBundlePath(name);
-      if (!appPath) continue;
-      const dataUrl = await iconToDataUrl(await resolveAppIconPath(appPath), name);
-      if (dataUrl) results.push({ app: name, dataUrl });
-    }
-    return results;
-  },
-  'desktop_get_installed_apps': async (_browserWindow, args) => {
-    const cachePath = buildInstalledAppsCachePath();
-    const now = Math.floor(Date.now() / 1000);
-    /** @type {{ version?: number, updatedAt?: number, apps?: unknown[] } | null} */
-    let cache = null;
-    try {
-      cache = JSON.parse(await fsp.readFile(cachePath, 'utf8'));
-    } catch {
-      void 0;
-    }
-    const cachedApps = Array.isArray(cache?.apps) ? cache.apps : [];
-    const hasCache = Boolean(cache);
-    const isCacheStale = !cache
-      || cache.version !== INSTALLED_APPS_CACHE_VERSION
-      || (now - Number(cache.updatedAt || 0)) > INSTALLED_APPS_CACHE_TTL_SECS;
-    const refresh = async () => {
-      const apps = await buildPlatformInstalledApps(args.apps);
-      await fsp.mkdir(path.dirname(cachePath), { recursive: true });
-      await fsp.writeFile(cachePath, JSON.stringify({ version: INSTALLED_APPS_CACHE_VERSION, updatedAt: now, apps }, null, 2));
-      emitToAllWindows('ohpichamber:installed-apps-updated', apps);
-    };
-    if (process.platform !== 'darwin' && process.platform !== 'win32' && process.platform !== 'linux') {
-      return { apps: [], hasCache: false, isCacheStale: false, supported: false };
-    }
-    if (!hasCache || isCacheStale || args.force === true) {
-      installedAppsRefresh ??= refresh().finally(() => {
-        installedAppsRefresh = null;
-      });
-    }
-    return { apps: cachedApps, hasCache, isCacheStale };
-  },
+  ...createInstalledAppCommands({ emitToAllWindows }),
   'desktop_hosts_get': async () => {
     const config = readDesktopHostsConfig();
     return {
@@ -4723,132 +3398,7 @@ const desktopCommandHandlers = {
     }
     return null;
   },
-  'desktop_check_for_updates': async () => {
-    assertUpdaterCapability({ packaged: app.isPackaged });
-    const currentVersion = APP_VERSION;
-    const { available, updateInfo, nextVersion } = await refreshDesktopUpdate();
-    const body =
-      (typeof updateInfo?.releaseNotes === 'string' && updateInfo.releaseNotes.trim() ? updateInfo.releaseNotes : null) ||
-      await parseRelevantChangelogNotes(currentVersion, nextVersion);
-    void idleUpdateController.noteRelease(state.pendingUpdate?.downloaded ? {
-      version: state.pendingUpdate.version,
-      channel: 'stable',
-    } : null);
-    return {
-      available,
-      downloaded: state.pendingUpdate?.downloaded === true,
-      currentVersion,
-      version: available ? nextVersion : null,
-      body: body || null,
-      date:
-        (typeof updateInfo?.releaseDate === 'string' && updateInfo.releaseDate) ||
-        null,
-    };
-  },
-  'desktop_download_and_install_update': async () => {
-    assertUpdaterCapability({ packaged: app.isPackaged });
-    if (!state.pendingUpdate) {
-      throw new Error('No pending update');
-    }
-    state.pendingUpdate.manual = true;
-    setTaskbarProgress(0.01);
-    emitToAllWindows('ohpichamber:update-progress', mapUpdaterProgressEvent({
-      event: 'Started',
-      data: {
-        contentLength: null,
-      },
-    }));
-    try {
-      await downloadPendingDesktopUpdate({ autoUpdater, state });
-      emitToAllWindows('ohpichamber:update-progress', mapUpdaterProgressEvent({
-        event: 'Finished',
-        data: {},
-      }));
-      return null;
-    } finally {
-      setTaskbarProgress(-1);
-    }
-  },
-  'desktop_get_auto_update': async (_browserWindow, args) => {
-    return handleDesktopUpdatePreferenceCommand({
-      command: 'desktop_get_auto_update',
-      args,
-      readAutoUpdateEnabled: () => readAutoUpdateEnabled(readSettingsRoot),
-      isSupported: () => supportsAutomaticDesktopUpdates(),
-      mutateSettingsRoot,
-      onAutoUpdateEnabled: () => void checkForAutomaticDesktopUpdate(),
-    });
-  },
-  'desktop_set_auto_update': async (_browserWindow, args) => {
-    return handleDesktopUpdatePreferenceCommand({
-      command: 'desktop_set_auto_update',
-      args,
-      readAutoUpdateEnabled: () => readAutoUpdateEnabled(readSettingsRoot),
-      isSupported: () => supportsAutomaticDesktopUpdates(),
-      mutateSettingsRoot,
-      onAutoUpdateEnabled: () => void checkForAutomaticDesktopUpdate(),
-    });
-  },
-  'desktop_get_idle_update': async () => idleUpdateController.snapshot(),
-  'desktop_queue_idle_update': async () => {
-    assertUpdaterCapability({ packaged: app.isPackaged });
-    if (!state.pendingUpdate?.downloaded) throw new Error('No downloaded update');
-    if (process.platform === 'darwin' && typeof app.isInApplicationsFolder === 'function' && !app.isInApplicationsFolder()) {
-      throw new Error('Desktop update requires OhPiChamber.app to be installed in /Applications');
-    }
-    return await idleUpdateController.queue({ version: state.pendingUpdate.version, channel: 'stable' });
-  },
-  'desktop_cancel_idle_update': async () => await idleUpdateController.cancel(),
-  'desktop_restart': async () => {
-    const applyUpdate = Boolean(state.pendingUpdate?.downloaded && app.isPackaged
-      && (state.pendingUpdate.manual || automaticDesktopUpdatesEnabled()));
-    if (applyUpdate) assertUpdaterCapability({ packaged: app.isPackaged });
-    log.info(`[electron] desktop_restart applyUpdate=${applyUpdate} packaged=${app.isPackaged}`);
-    if (applyUpdate && process.platform === 'darwin' && typeof app.isInApplicationsFolder === 'function') {
-      try {
-        if (!app.isInApplicationsFolder()) {
-          throw new Error('Desktop update requires OhPiChamber.app to be installed in /Applications');
-        }
-      } catch (error) {
-        log.warn('[electron] desktop_restart blocked', error);
-        throw error;
-      }
-    }
-    if (applyUpdate) {
-      // A previous restart click may still be installing: Squirrel accepts
-      // one quitAndInstall() per app session, so a second call throws
-      // SQRLUpdaterErrorInvalidState, and installDownloadedUpdate()'s
-      // fail() path would roll the quit state back while the first install
-      // is still in flight (#3670). updateInstallPending latches
-      // synchronously when the install starts and covers the backend-shutdown
-      // window; installingUpdate covers the tail after the installer has
-      // taken over the exit. A duplicate click joins the same restart
-      // instead of starting a second install.
-      if (state.updateInstallPending || state.installingUpdate) {
-        log.info('[electron] desktop_restart ignored, update install already in flight');
-        return null;
-      }
-      // The quit/install flags belong to installDownloadedUpdate(), which
-      // sets them once the backend is down and the installer is about to take
-      // over. Setting them here left a window in which closing the last
-      // window quit the app with the install still pending (#3027).
-      if (state.mainWindow && !state.mainWindow.isDestroyed()) {
-        try {
-          debounceWindowStatePersist(state.mainWindow, true);
-        } catch {
-          void 0;
-        }
-      }
-      return await idleUpdateController.beginInstall();
-    }
-    // Defer so the IPC reply flushes before the app starts shutting down.
-    // Without this, relaunch can race with the renderer's pending invoke and
-    // the restart appears to do nothing from the UI side.
-    setImmediate(() => {
-      void performConfirmedQuit({ relaunch: true });
-    });
-    return null;
-  },
+  ...updateCommands,
   'desktop_get_lan_address': async () => await detectLanIPv4Address(),
   'desktop_new_window': async () => {
     const config = readDesktopHostsConfig();
@@ -4998,37 +3548,6 @@ const desktopCommandHandlers = {
       visible: isNativeWindowVisible(browserWindow),
     };
   },
-  'desktop_set_tray_locale': async (browserWindow, args) => {
-    trayLocaleRouter.setLocale(browserWindow, parseTrayLocale(args.locale));
-    return null;
-  },
-  'desktop_set_locale': async (_browserWindow, args) => {
-    appMenuLocale = normalizeMenuLocale(args.locale);
-    desktopContextMenu.setLocale(appMenuLocale);
-    if (process.platform === 'darwin') {
-      applyApplicationMenu();
-    }
-    return null;
-  },
-  'desktop_set_menu_shortcuts': async (_browserWindow, args) => {
-    const next = normalizeMenuShortcuts(args.shortcuts);
-    if (JSON.stringify(next) !== JSON.stringify(menuShortcuts)) {
-      menuShortcuts = next;
-      applyApplicationMenu();
-    }
-    return null;
-  },
-  'desktop_show_app_menu': async (browserWindow, args) => {
-    if (!browserWindow || browserWindow.isDestroyed()) {
-      return null;
-    }
-
-    const menu = buildAutoHiddenMenu(args.locale);
-    const x = Math.max(0, Math.round(args.x));
-    const y = Math.max(0, Math.round(args.y));
-    menu.popup({ window: browserWindow, x, y });
-    return null;
-  },
   'desktop_ssh_instances_get': async () => sshManager.readInstances(),
   'desktop_ssh_instances_set': async (_browserWindow, args) => {
     await sshManager.setInstances(args.config);
@@ -5061,232 +3580,14 @@ const desktopCommands = createIpcRegistry({ ...shellCommandSpecs, ...hostCommand
 
 const handleInvoke = (browserWindow, command, args = {}) => desktopCommands.dispatch(command, browserWindow, args);
 
-
-const buildMacMenu = (locale = 'en') => {
-  const dispatchAction = (action) => dispatchMenuAction(action);
-  const t = (key) => menuLabel(locale, key);
-  const roleItem = (role, key) => roleMenuItem(locale, role, key);
-
-  return Menu.buildFromTemplate([
-    {
-      label: t('app.name'),
-      submenu: [
-        { label: t('about'), click: () => dispatchAction('about') },
-        {
-          label: t('checkForUpdates'),
-          click: () => dispatchCheckForUpdates(),
-        },
-        automaticDesktopUpdateMenuItem(t('automaticUpdates')),
-        { type: 'separator' },
-        { label: t('settings'), accelerator: 'Cmd+,', click: () => dispatchAction('settings') },
-        { label: t('reloadWebview'), click: () => reloadMenuTargetWindow() },
-        { label: t('restart'), click: () => relaunchFromMenu() },
-        { label: t('commandPalette'), accelerator: 'Cmd+P', click: () => dispatchAction('command-palette') },
-        { type: 'separator' },
-        roleItem('services', 'services'),
-        { type: 'separator' },
-        roleItem('hide', 'hide'),
-        roleItem('hideOthers', 'hideOthers'),
-        { type: 'separator' },
-        roleItem('quit', 'quit'),
-      ],
-    },
-    {
-      label: t('file'),
-      submenu: [
-        { label: t('newWindow'), accelerator: menuKey('new_window', 'Cmd+Shift+Alt+N'), click: () => void handleInvoke(null, 'desktop_new_window') },
-        { type: 'separator' },
-        { label: t('newSession'), accelerator: 'Cmd+N', click: () => dispatchAction('new-session') },
-        { label: t('newWorktree'), accelerator: 'Cmd+Shift+N', click: () => dispatchAction('new-worktree-session') },
-        // registerAccelerator:false → show the shortcut hint but let the
-        // renderer own the (customizable) key binding, avoiding a double open.
-        { label: t('newMiniChat'), accelerator: 'Cmd+Alt+N', registerAccelerator: false, click: () => dispatchOpenMiniChat() },
-        { type: 'separator' },
-        { label: t('addWorkspace'), click: () => dispatchAction('change-workspace') },
-        { type: 'separator' },
-        { label: t('close'), accelerator: 'CmdOrCtrl+W', click: closeTabOrWindow },
-      ],
-    },
-    {
-      label: t('edit'),
-      submenu: [
-        ...createHistoryMenuItems(locale, 'darwin', handleHistoryAction),
-        { type: 'separator' },
-        roleItem('cut', 'cut'),
-        { label: t('copy'), accelerator: 'Cmd+C', click: () => handleCopyAction() },
-        { label: t('addSelectionToChat'), accelerator: 'Cmd+L', registerAccelerator: false, click: () => dispatchAddSelectionToChat() },
-        roleItem('paste', 'paste'),
-        roleItem('selectAll', 'selectAll'),
-      ],
-    },
-    {
-      label: t('view'),
-      submenu: [
-        { label: t('toggleRightSidebar'), accelerator: 'Cmd+B', click: () => dispatchAction('toggle-right-sidebar') },
-        { label: t('openGitSidebar'), accelerator: menuKey('open_git_panel', 'Cmd+Shift+G'), click: () => dispatchAction('open-right-sidebar-git') },
-        { label: t('openFilesSidebar'), click: () => dispatchAction('open-right-sidebar-files') },
-        { type: 'separator' },
-        { label: t('toggleTerminalDock'), accelerator: 'Cmd+J', click: () => dispatchAction('toggle-terminal') },
-        { label: t('toggleContextPanelExpanded'), accelerator: 'Cmd+Shift+F', click: () => dispatchAction('toggle-context-panel-expanded') },
-        { type: 'separator' },
-        { label: t('lightTheme'), click: () => dispatchAction('theme-light') },
-        { label: t('darkTheme'), click: () => dispatchAction('theme-dark') },
-        { label: t('systemTheme'), click: () => dispatchAction('theme-system') },
-        { type: 'separator' },
-        { label: t('toggleSessionSidebar'), accelerator: 'Cmd+Alt+L', click: () => dispatchAction('toggle-sidebar') },
-        { label: t('toggleMemoryDebug'), accelerator: menuKey('toggle_memory_debug', 'Cmd+Shift+D'), click: () => dispatchAction('toggle-memory-debug') },
-        { type: 'separator' },
-        roleItem('togglefullscreen', 'toggleFullScreen'),
-      ],
-    },
-    {
-      label: t('window'),
-      submenu: [
-        roleItem('minimize', 'minimize'),
-        roleItem('zoom', 'zoom'),
-        { type: 'separator' },
-        { label: t('zoomIn'), accelerator: menuKey('zoom_in', 'CmdOrCtrl+='), click: () => dispatchAction('zoom-in') },
-        { label: t('zoomOut'), accelerator: menuKey('zoom_out', 'CmdOrCtrl+-'), click: () => dispatchAction('zoom-out') },
-        { label: t('resetZoom'), accelerator: menuKey('zoom_reset', 'CmdOrCtrl+0'), click: () => dispatchAction('zoom-reset') },
-        { type: 'separator' },
-        { label: t('close'), accelerator: 'CmdOrCtrl+W', click: closeTabOrWindow },
-      ],
-    },
-    {
-      label: t('help'),
-      submenu: [
-        { label: t('keyboardShortcuts'), accelerator: 'Cmd+.', click: () => dispatchAction('help-dialog') },
-        { label: t('showDiagnostics'), accelerator: menuKey('show_diagnostics', 'Cmd+Shift+L'), click: () => dispatchAction('download-logs') },
-        { label: t('toggleDeveloperTools'), accelerator: menuKey('toggle_developer_tools', 'Cmd+Alt+I'), click: () => openDevToolsForMenuTarget() },
-        { type: 'separator' },
-        { label: t('clearCache'), click: () => void handleInvoke(null, 'desktop_clear_cache') },
-        { type: 'separator' },
-        { label: t('reportABug'), click: () => shell.openExternal(GITHUB_BUG_REPORT_URL) },
-        { label: t('suggestFeature'), click: () => shell.openExternal(GITHUB_FEATURE_REQUEST_URL) },
-      ],
-    },
-  ]);
-};
-
-const buildAutoHiddenMenu = (locale = 'en') => {
-  const dispatchAction = (action) => dispatchMenuAction(action);
-  const t = (key) => menuLabel(locale, key);
-  const roleItem = (role, key) => roleMenuItem(locale, role, key);
-
-  return Menu.buildFromTemplate([
-    {
-      label: t('app.name'),
-      submenu: [
-        { label: t('about'), click: () => dispatchAction('about') },
-        {
-          label: t('checkForUpdates'),
-          click: () => dispatchCheckForUpdates(),
-        },
-        automaticDesktopUpdateMenuItem(t('automaticUpdates')),
-        { type: 'separator' },
-        { label: t('settings'), accelerator: 'Ctrl+,', click: () => dispatchAction('settings') },
-        { label: t('reloadWebview'), click: () => reloadMenuTargetWindow() },
-        { label: t('restart'), click: () => relaunchFromMenu() },
-        { label: t('commandPalette'), accelerator: 'Ctrl+P', click: () => dispatchAction('command-palette') },
-        { type: 'separator' },
-        roleItem('quit', 'quit'),
-      ],
-    },
-    {
-      label: t('file'),
-      submenu: [
-        { label: t('newWindow'), accelerator: menuKey('new_window', 'Ctrl+Shift+Alt+N'), click: () => void handleInvoke(null, 'desktop_new_window') },
-        { type: 'separator' },
-        { label: t('newSession'), accelerator: 'Ctrl+N', click: () => dispatchAction('new-session') },
-        { label: t('newWorktree'), accelerator: 'Ctrl+Shift+N', click: () => dispatchAction('new-worktree-session') },
-        { type: 'separator' },
-        { label: t('addWorkspace'), click: () => dispatchAction('change-workspace') },
-        { type: 'separator' },
-        roleItem('quit', 'quit'),
-      ],
-    },
-    {
-      label: t('edit'),
-      submenu: [
-        ...createHistoryMenuItems(locale, process.platform, handleHistoryAction),
-        { type: 'separator' },
-        roleItem('cut', 'cut'),
-        { label: t('copy'), accelerator: 'Ctrl+C', click: () => handleCopyAction() },
-        { label: t('addSelectionToChat'), accelerator: 'Ctrl+L', registerAccelerator: false, click: () => dispatchAddSelectionToChat() },
-        roleItem('paste', 'paste'),
-        roleItem('selectAll', 'selectAll'),
-      ],
-    },
-    {
-      label: t('view'),
-      submenu: [
-        roleItem('reload', 'reload'),
-        roleItem('forceReload', 'forceReload'),
-        { label: t('toggleDeveloperTools'), accelerator: menuKey('toggle_developer_tools', 'Ctrl+Alt+I'), click: () => openDevToolsForMenuTarget() },
-        { type: 'separator' },
-        { label: t('toggleRightSidebar'), accelerator: 'Ctrl+B', click: () => dispatchAction('toggle-right-sidebar') },
-        { label: t('openGitSidebar'), accelerator: menuKey('open_git_panel', 'Ctrl+Shift+G'), click: () => dispatchAction('open-right-sidebar-git') },
-        { label: t('openFilesSidebar'), click: () => dispatchAction('open-right-sidebar-files') },
-        { type: 'separator' },
-        { label: t('toggleTerminalDock'), accelerator: 'Ctrl+J', click: () => dispatchAction('toggle-terminal') },
-        { label: t('toggleContextPanelExpanded'), accelerator: 'Ctrl+Shift+F', click: () => dispatchAction('toggle-context-panel-expanded') },
-        { type: 'separator' },
-        { label: t('lightTheme'), click: () => dispatchAction('theme-light') },
-        { label: t('darkTheme'), click: () => dispatchAction('theme-dark') },
-        { label: t('systemTheme'), click: () => dispatchAction('theme-system') },
-        { type: 'separator' },
-        { label: t('toggleSessionSidebar'), accelerator: 'Ctrl+Alt+L', click: () => dispatchAction('toggle-sidebar') },
-        { label: t('toggleMemoryDebug'), accelerator: menuKey('toggle_memory_debug', 'Ctrl+Shift+D'), click: () => dispatchAction('toggle-memory-debug') },
-        { type: 'separator' },
-        roleItem('togglefullscreen', 'toggleFullScreen'),
-      ],
-    },
-    {
-      label: t('go'),
-      submenu: [
-        { label: t('back'), accelerator: 'Ctrl+[', click: () => dispatchAction('go-back') },
-        { label: t('forward'), accelerator: 'Ctrl+]', click: () => dispatchAction('go-forward') },
-        { type: 'separator' },
-        // No accelerator: Alt+Up/Down duplicated the customizable Ctrl+Alt+Left/Right
-        // session shortcuts and leaked out of views that use Alt+arrows themselves.
-        { label: t('previousSession'), click: () => dispatchAction('previous-session') },
-        { label: t('nextSession'), click: () => dispatchAction('next-session') },
-        { type: 'separator' },
-        { label: t('previousProject'), accelerator: menuKey('previous_project', 'Ctrl+Alt+Up'), click: () => dispatchAction('previous-project') },
-        { label: t('nextProject'), accelerator: menuKey('next_project', 'Ctrl+Alt+Down'), click: () => dispatchAction('next-project') },
-      ],
-    },
-    {
-      label: t('window'),
-      submenu: [
-        roleItem('minimize', 'minimize'),
-        { label: t('zoomIn'), accelerator: menuKey('zoom_in', 'Ctrl+='), click: () => dispatchAction('zoom-in') },
-        { label: t('zoomOut'), accelerator: menuKey('zoom_out', 'Ctrl+-'), click: () => dispatchAction('zoom-out') },
-        { label: t('resetZoom'), accelerator: menuKey('zoom_reset', 'Ctrl+0'), click: () => dispatchAction('zoom-reset') },
-        roleItem('togglefullscreen', 'toggleFullScreen'),
-        { type: 'separator' },
-        { label: t('close'), accelerator: 'CmdOrCtrl+W', click: closeTabOrWindow },
-      ],
-    },
-    {
-      label: t('help'),
-      submenu: [
-        { label: t('keyboardShortcuts'), accelerator: 'Ctrl+.', click: () => dispatchAction('help-dialog') },
-        { label: t('showDiagnostics'), accelerator: menuKey('show_diagnostics', 'Ctrl+Shift+L'), click: () => dispatchAction('download-logs') },
-        { type: 'separator' },
-        { label: t('clearCache'), click: () => void handleInvoke(null, 'desktop_clear_cache') },
-        { type: 'separator' },
-        { label: t('reportABug'), click: () => shell.openExternal(GITHUB_BUG_REPORT_URL) },
-        { label: t('suggestFeature'), click: () => shell.openExternal(GITHUB_FEATURE_REQUEST_URL) },
-      ],
-    },
-  ]);
-};
-
 const desktopContextMenu = registerDesktopContextMenu({
   clipboard,
   ClipboardItem,
   logCopyError: () => log.warn('[context-menu] Failed to copy link to clipboard'),
+  onSaveImageError: (reason) => {
+    log.error('[context-menu] Image save failed:', reason);
+    dialog.showErrorBox('Save Image As', 'Could not save the image. Check your connection and the destination folder.');
+  },
   onHistoryAction: handleHistoryAction,
   showInspectElement: isDev,
 });
@@ -5452,192 +3753,6 @@ ipcMain.handle('ohpichamber:file:grant-existing', async (event, filePath) => {
     expiresAt: grant.expiresAt,
   };
 });
-
-// --- Native tray / menu bar ---------------------------------------------------
-// Tray lives on macOS, Windows, and Linux. The renderer streams a compact state
-// snapshot via the `desktop_tray_update` IPC command (see the command switch).
-// Tray clicks flow back through dispatchTrayAction → renderer (focus/respond) or
-// native handlers (show / hide / toggle / quit).
-
-// Icon assets: a calm outline (idle), a statically filled cube (a finished
-// session left unread), and an eased sequence the busy state breathes through.
-// Six frames of the original sixteen keep the breath at about two seconds
-// while the icon changes five times a second instead of thirteen.
-const TRAY_BREATH_FRAMES = [0, 3, 6, 9, 12, 15];
-// The window the user is "on" for tray routing: the focused one, else the last
-// focused that is still alive.
-const resolveTraySurface = () => {
-  const focused = BrowserWindow.getFocusedWindow();
-  if (focused && !focused.isDestroyed()) return focused;
-  if (state.lastFocusedWindowId != null) {
-    const remembered = BrowserWindow.fromId(state.lastFocusedWindowId);
-    if (remembered && !remembered.isDestroyed()) return remembered;
-  }
-  return null;
-};
-
-const trayIconAssets = () => {
-  const dir = path.join(resourceRoot(), 'icons', 'tray');
-  const statusDir = path.join(dir, 'status');
-  if (process.platform === 'win32' || process.platform === 'linux') {
-    const iconPath = process.platform === 'linux'
-      ? (getWindowIconPath() || path.join(resourceRoot(), 'icons', 'icon.png'))
-      : (getWindowIconPath() || path.join(resourceRoot(), 'icons', 'icon.ico'));
-    return {
-      idleIconPath: iconPath,
-      unseenIconPath: iconPath,
-      breathIconPaths: [iconPath],
-      statusIconPaths: {
-        busy: path.join(statusDir, 'busy.png'),
-        retry: path.join(statusDir, 'retry.png'),
-        error: path.join(statusDir, 'error.png'),
-        unseen: path.join(statusDir, 'unseen.png'),
-        blank: path.join(statusDir, 'blank.png'),
-      },
-    };
-  }
-  return {
-    idleIconPath: path.join(dir, 'trayTemplate-idle.png'),
-    unseenIconPath: path.join(dir, 'trayTemplate-unseen.png'),
-    breathIconPaths: TRAY_BREATH_FRAMES.map((i) =>
-      path.join(dir, `trayTemplate-breath-${String(i).padStart(2, '0')}.png`)),
-    // Per-session status icons shown in the menu rows (left, vertically centred
-    // across the title + sublabel). 'blank' reserves the gutter for idle rows.
-    statusIconPaths: {
-      busy: path.join(statusDir, 'busy.png'),
-      retry: path.join(statusDir, 'retry.png'),
-      error: path.join(statusDir, 'error.png'),
-      unseen: path.join(statusDir, 'unseen.png'),
-      blank: path.join(statusDir, 'blank.png'),
-    },
-  };
-};
-
-const setupTray = () => {
-  if (!['darwin', 'win32', 'linux'].includes(process.platform) || state.trayController) return;
-  if (process.platform === 'darwin' && readSettingsRoot().desktopMacMenuBarEnabled === false) return;
-  const assets = trayIconAssets();
-  if (!fs.existsSync(assets.idleIconPath)) {
-    log.warn('[electron] tray icon missing, skipping tray setup', { iconPath: assets.idleIconPath });
-    return;
-  }
-  try {
-    state.trayController = createTrayController({
-      ...assets, locale: readPreferredLocale(),
-      onAction: (action) => { void dispatchTrayAction(action); },
-    });
-    if (!state.trayFocusListener) {
-      state.trayFocusListener = (_event, browserWindow) => {
-        if (browserWindow && !browserWindow.isDestroyed()) {
-          state.lastFocusedWindowId = browserWindow.id;
-        }
-      };
-      app.on('browser-window-focus', state.trayFocusListener);
-    }
-  } catch (error) {
-    log.warn('[electron] failed to set up tray', error);
-    state.trayController = null;
-  }
-};
-
-const revealMainWindow = async () => {
-  await lifecycle.waitForClose();
-  if (state.quitRequested || state.quitInProgress) return null;
-  let target = state.mainWindow;
-  if (!target || target.isDestroyed()) {
-    target = await openMainWindow().catch(() => null) || state.mainWindow;
-  }
-  if (target && !target.isDestroyed()) {
-    if (target.isMinimized()) target.restore();
-    showWindow(target);
-    target.focus();
-  }
-  return target;
-};
-
-const focusMainWindowWithSession = async (action) => {
-  const target = await revealMainWindow();
-  handoffs.deliver(target, action);
-  return target;
-};
-
-const dispatchTrayAction = async (action) => {
-  if (!action || typeof action !== 'object') return;
-
-  if (action.type === 'menu-opened') {
-    const target = state.mainWindow;
-    if (target && !target.isDestroyed()) emitToWindow(target, 'ohpichamber:tray-action', action);
-    return;
-  }
-
-  if (action.type === 'quit') {
-    app.quit();
-    return;
-  }
-
-  if (action.type === 'hide-main-window') {
-    const target = (state.mainWindow && !state.mainWindow.isDestroyed())
-      ? state.mainWindow
-      : BrowserWindow.getFocusedWindow();
-    if (target && !target.isDestroyed() && target.isVisible()) {
-      debounceWindowStatePersist(target, true);
-      hideWindow(target);
-    }
-    return;
-  }
-
-  if (action.type === 'toggle-main-window') return lifecycle.toggleTray(async () => {
-    const target = (state.mainWindow && !state.mainWindow.isDestroyed())
-      ? state.mainWindow
-      : null;
-    if (target && target.isVisible() && !target.isMinimized() && !isWindowHidePending(target)) {
-      debounceWindowStatePersist(target, true);
-      hideWindow(target);
-      return;
-    }
-    await revealMainWindow();
-  });
-
-  // Responding to a permission doesn't need to steal focus — just deliver it.
-  if (action.type === 'respond-permission' || action.type === 'mark-all-read') {
-    const target = (state.mainWindow && !state.mainWindow.isDestroyed())
-      ? state.mainWindow
-      : await revealMainWindow();
-    emitToWindow(target, 'ohpichamber:tray-action', action);
-    return;
-  }
-
-  // Mini chat opens its own small window; we only need a renderer with context,
-  // not to surface the main window.
-  if (action.type === 'new-mini-chat') {
-    let target = getMenuTargetWindow();
-    if (!target) target = await revealMainWindow();
-    dispatchOpenMiniChat(target);
-    return;
-  }
-
-  // Open a session on the surface the user was last on: if that's a mini-chat,
-  // switch THAT window to the session in place (no new window); otherwise use
-  // the main window.
-  if (action.type === 'focus-session') {
-    const surface = resolveTraySurface();
-    if (surface && surface.__ocMiniChat === true && !lifecycle.isClosing(surface) && action.sessionId) {
-      if (surface.isMinimized()) surface.restore();
-      showWindow(surface);
-      surface.focus();
-      emitToWindow(surface, 'ohpichamber:open-session', {
-        sessionId: action.sessionId,
-        directory: action.directory || '',
-      });
-      return;
-    }
-    await focusMainWindowWithSession(action);
-    return;
-  }
-
-  if (action.type === 'new-session') await focusMainWindowWithSession({ mode: 'draft' });
-  else await revealMainWindow();
-};
 
 const quitAfterLastWindow = () => {
   if (process.platform === 'darwin' || idleUpdateController.isClosingCountdown()) return;

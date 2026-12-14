@@ -1,32 +1,76 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 
-const executeShell = (shell, args, options) => new Promise((resolve, reject) => {
+const ENV_MARKER = '__OHPICHAMBER_ENV__';
+const ENV_END_MARKER = '__OHPICHAMBER_ENV_END__';
+const ENV_END_LINE = `\0${ENV_END_MARKER}\n`;
+const ENV_COMMAND = `echo ${ENV_MARKER}; env -0 && echo ${ENV_END_MARKER}`;
+
+// external: https://github.com/openchamber/openchamber/issues/8019
+// Profile jobs can inherit stdout, so the shell may exit long before the
+// pipe closes. Keep draining it without pinning quit or sending jobs SIGPIPE.
+const executeShell = (shell, args, { timeout, signal, ...options }) => new Promise((resolve, reject) => {
+  signal?.throwIfAborted();
   const child = spawn(shell, args, { ...options, stdio: ['ignore', 'pipe', 'ignore'] });
   const chunks = [];
   let bytes = 0;
-  let outputTooLarge = false;
-  let processError;
-  child.stdout.on('data', (chunk) => {
-    if (outputTooLarge) return;
+  let exited = false;
+  let settled = false;
+  let failure;
+
+  const finish = (error, stdout) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(deadline);
+    signal?.removeEventListener('abort', abort);
+    chunks.length = 0;
+    child.stdout.off('data', collect);
+    child.stdout.resume();
+    /** @type {import('node:net').Socket} */ (child.stdout).unref();
+    if (error) reject(error);
+    else resolve({ stdout });
+  };
+
+  const stop = (error) => {
+    if (settled) return;
+    failure = error;
+    if (exited) finish(error);
+    else child.kill('SIGKILL');
+  };
+  const abort = () => stop(signal.reason);
+  const deadline = setTimeout(() => stop(new Error('Shell environment probe timed out')), timeout);
+  signal?.addEventListener('abort', abort, { once: true });
+
+  const complete = (closed = false) => {
+    if (settled || !exited) return;
+    const output = Buffer.concat(chunks);
+    const end = output.indexOf(ENV_END_LINE);
+    if (end >= 0) finish(null, output.subarray(0, end + 1));
+    else if (closed) {
+      if (output.includes(`${ENV_MARKER}\n`)) finish(new Error('Incomplete shell environment'));
+      else finish(null, output);
+    }
+  };
+  const collect = (chunk) => {
+    if (failure) return;
     bytes += chunk.length;
     if (bytes > 1024 * 1024) {
-      outputTooLarge = true;
-      chunks.length = 0;
-      child.kill();
+      stop(new Error('Shell environment exceeds the output limit'));
       return;
     }
     chunks.push(chunk);
+    complete();
+  };
+  child.stdout.on('data', collect);
+  child.stdout.on('error', stop);
+  child.once('error', (error) => finish(error));
+  child.once('exit', (code) => {
+    exited = true;
+    if (failure || code !== 0) finish(failure || new Error('Shell environment probe failed'));
+    else complete();
   });
-  child.once('error', (error) => { processError = error; });
-  child.once('close', (code) => {
-    if (code === 0 && !child.killed && !outputTooLarge && !processError) resolve({ stdout: Buffer.concat(chunks) });
-    else reject(processError || new Error('Shell environment probe failed'));
-  });
+  child.once('close', () => complete(true));
 });
-
-const ENV_MARKER = '__OHPICHAMBER_ENV__';
-const ENV_COMMAND = `echo ${ENV_MARKER}; env -0`;
 
 const stripShellStartupOutput = (text) => {
   const markerLine = `${ENV_MARKER}\n`;

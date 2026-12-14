@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { execFileSync, spawn } from 'node:child_process';
+import { watch } from 'node:fs';
+import { mkdtemp, open, writeFile, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -15,7 +16,7 @@ test('concurrent callers await one complete environment and later calls reuse it
     execute: (file, args, options) => {
       calls++;
       assert.equal(file, '/bin/zsh');
-      assert.deepEqual(args, ['-il', '-c', 'echo __OHPICHAMBER_ENV__; env -0']);
+      assert.deepEqual(args, ['-il', '-c', 'echo __OHPICHAMBER_ENV__; env -0 && echo __OHPICHAMBER_ENV_END__']);
       assert.equal(options.timeout, 5000);
       assert.equal(options.windowsHide, true);
       return new Promise(resolve => { complete = resolve; });
@@ -199,4 +200,60 @@ test('quit cancels a real in-flight shell, waits for exit and skips fallback', {
   await assert.rejects(pending, { name: 'AbortError' });
   assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
   await assert.rejects(load(), { name: 'AbortError' });
+});
+
+// A profile job owns the write end of stdout until the test releases it. Use
+// a FIFO rather than racing a fixed sleep against process startup or teardown.
+const profileJob = async (t, probe) => {
+  const shell = await withShell(t, `if [ "$1" = "-l" ]; then printf "FALLBACK=yes\\0"; exit; fi
+(read -r go < "$0.go" && echo tick && : > "$0.done") &
+echo "$!" > "$0.job"
+${probe}
+`);
+  execFileSync('mkfifo', [shell + '.go']);
+  const gate = await open(shell + '.go', 'r+');
+  t.after(() => gate.close());
+  return { shell, gate };
+};
+
+const waitForFile = (t, file) => new Promise(resolve => {
+  const watcher = watch(path.dirname(file), (_event, name) => {
+    if (name === path.basename(file)) resolve();
+  });
+  t.after(() => watcher.close());
+});
+
+const posix = { skip: process.platform === 'win32', timeout: 5_000 };
+test('a profile job keeps stdout and can still write after a successful login probe', posix, async t => {
+  const { shell, gate } = await profileJob(t, 'export PROBE_READY=yes; exec /bin/sh -c "$3"');
+  const load = createShellEnvironmentLoader({ env: { SHELL: shell } });
+  assert.equal((await load())?.PROBE_READY, 'yes');
+  const written = waitForFile(t, shell + '.done');
+  await gate.write('go\n');
+  await written;
+});
+
+for (const [scenario, command] of [
+  ['nonzero exit even after the end marker', '/bin/sh -c "$3"; exit 1'],
+  ['clean exit before the end marker', 'printf "__OHPICHAMBER_ENV__\\nPARTIAL=no\\0"; exit 0'],
+  ['timeout while the shell ignores TERM', 'trap "" TERM; wait'],
+]) {
+  test(`a profile job cannot block fallback on ${scenario}`, posix, async t => {
+    const { shell } = await profileJob(t, command);
+    await warmExec(shell, ['-l']);
+    const load = createShellEnvironmentLoader({ env: { SHELL: shell }, timeoutMs: 300 });
+    assert.deepEqual(await load(), { FALLBACK: 'yes' });
+    assert.ok(Number(await readFile(shell + '.job', 'utf8')) > 0);
+  });
+}
+
+test('quit cancels a probe even if a profile job still holds stdout', posix, async t => {
+  const { shell } = await profileJob(t, 'trap "" TERM; : > "$0.ready"; wait');
+  const controller = new AbortController();
+  const ready = waitForFile(t, shell + '.ready');
+  const load = createShellEnvironmentLoader({ env: { SHELL: shell }, signal: controller.signal });
+  const pending = load();
+  await ready;
+  controller.abort();
+  await assert.rejects(pending, { name: 'AbortError' });
 });

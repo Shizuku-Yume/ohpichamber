@@ -4,6 +4,17 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { useComposerQueueActions } from './useComposerQueueActions';
+import { QueuedMessagesStrip } from '../../QueuedMessagesStrip';
+import { I18nProvider } from '@/lib/i18n';
+import { createComposerText } from '../state/composerText';
+import { useComposerDraft } from '../state/useComposerDraft';
+import { readLinkedReferences, useLinkedReferenceDrafts } from '../linkedReferenceDrafts';
+import { composerRecoveryMailbox } from './handleComposerSendFailure';
+import { createContextPart } from '@/lib/messages/contextParts';
+import { getInlineCommentDraftKey, useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
+import { AmbiguousSendAdoptedError } from '@/sync/session-send-actions';
+import * as reconciliation from '@/sync/send-reconciliation';
+import * as runtimeSwitch from '@/lib/runtime-switch';
 import { sanitizeAttachmentsForSend } from './useComposerMentionAttachments';
 import { useDraftAttachedFiles, useInputStore } from '@/sync/input-store';
 import * as workspaceAttachments from '@/lib/workspace-attachments';
@@ -17,7 +28,7 @@ import { createChatDraftIdentity, readChatDraft } from '@/lib/chatDraftPersisten
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import type { RuntimeAPIs } from '@/lib/api/types';
-import type { QueuedMessage, TakeQueuedItemResult } from '@/stores/messageQueueStore';
+import { getMessageQueueKey, useMessageQueueStore, type QueuedMessage, type TakeQueuedItemResult } from '@/stores/messageQueueStore';
 import type { MessageQueueTarget } from '@/stores/messageQueueHydration';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 
@@ -49,7 +60,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
     let root: Root;
     let host: HTMLDivElement;
     let actions: Actions | null;
-    let draftText: string;
+    let composerText: ReturnType<typeof createComposerText>;
     let infoToasts: string[];
     let errorToasts: string[];
     let takeResult: TakeQueuedItemResult;
@@ -64,6 +75,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
     };
     let attachmentBytes: Map<string, Uint8Array>;
     let queuedAppends: Array<{ content: string; attachments?: AttachedFile[] }>;
+    let addToQueue: Parameters<typeof useComposerQueueActions>[0]['queueState']['addToQueue'];
     let expandCalls: number;
     const spies: Array<{ mockRestore: () => void }> = [];
     const spy = <T extends object, K extends keyof T>(obj: T, key: K, impl: T[K]) => {
@@ -89,40 +101,47 @@ describe('useComposerQueueActions queued edit and send-now', () => {
     };
 
     const editor = {
-        getValue: () => draftText,
-        getSelection: () => ({ start: draftText.length, end: draftText.length }),
-        replaceRange: (from: number, to: number, insert: string) => { draftText = draftText.slice(0, from) + insert + draftText.slice(to); },
+        getValue: () => composerText.get(),
+        getSelection: () => ({ start: composerText.get().length, end: composerText.get().length }),
+        replaceRange: (from: number, to: number, insert: string) => {
+            composerText.set(composerText.get().slice(0, from) + insert + composerText.get().slice(to));
+        },
         focus: () => undefined,
     };
 
-    const Harness = ({ sessionPhase, mobile = false }: { sessionPhase: string; mobile?: boolean }) => {
+    const Harness = ({ sessionPhase, mobile, identity }: { sessionPhase: string; mobile: boolean; identity: MessageQueueTarget }) => {
+        const currentChatDraftIdentityRef = React.useRef(identity);
+        currentChatDraftIdentityRef.current = identity;
+        const confirmedMentionsRef = React.useRef(new Set<string>());
+        const { restoreDraft, persistNow } = useComposerDraft({
+            text: composerText, setMessage: composerText.set, confirmedMentionsRef, identity,
+            persistEnabled: true, initialDraft: { text: '', identity: target },
+        });
         // SAFETY: the edit/send-now paths under test read only these members; the queue-submit paths they do not touch never run.
         const dependencies: Parameters<typeof useComposerQueueActions>[0] = {
             inlineContext: {
                 isMobileCommentOpen: () => false, hasDrafts: () => false,
-                attachmentsToSend: () => useInputStore.getState().getAttachedFiles(draftIdentity()),
-                inlineDraftTarget: null, consumeDrafts: () => [],
+                attachmentsToSend: () => useInputStore.getState().getAttachedFiles(identity),
+                inlineDraftTarget: { directory: identity.directory, sessionKey: identity.sessionId },
+                consumeDrafts: useInlineCommentDraftStore.getState().consumeDrafts,
             } as never,
             attachmentWork: { waitForPendingAttachments: async () => undefined } as never,
             largePasteState: { largeTextPasteOffer: null } as never,
             i18n: { t: (key: string, params?: { files?: string }) => (params?.files ? `${key}:${params.files}` : key) } as never,
-            draftText: {
-                setMessage: (text: string) => { draftText = text; },
-                confirmedMentionsRef: { current: new Set() },
-                composerText: { get: () => draftText },
-            } as never,
+            draftText: { setMessage: composerText.set, confirmedMentionsRef, composerText, currentChatDraftIdentityRef },
+            draftHistory: { persistDraftImmediately: persistNow, restoreDraft },
             editorState: { composerRef: { current: editor } } as never,
             sendHandlers: { handleQueueMessageRef: { current: () => undefined }, handleSubmitRef: { current: () => undefined } } as never,
-            sendAvailability: { getCurrentInputSnapshot: () => ({ message: draftText, hasContent: draftText.trim().length > 0 }) } as never,
+            sendAvailability: { getCurrentInputSnapshot: () => ({ message: editor.getValue(), hasContent: editor.getValue().trim().length > 0 }) },
             sessionScope: {
-                currentSessionId: 'session-1', inputMode: 'normal', sendHeldByMissingFolderRef: { current: false },
-                consumePendingSyntheticParts: () => [], projectActionsRef: { current: null }, clearAttachedFiles: () => undefined,
-                chatDraftIdentity: draftIdentity(), currentDirectory: '/repo',
-                attachedFiles: useDraftAttachedFiles(draftIdentity()),
+                currentSessionId: identity.sessionId, inputMode: 'normal', sendHeldByMissingFolderRef: { current: false },
+                consumePendingSyntheticParts: useInputStore.getState().consumePendingSyntheticParts, projectActionsRef: { current: null }, clearAttachedFiles: () => undefined,
+                chatDraftIdentity: identity, currentDirectory: identity.directory,
+                attachedFiles: useDraftAttachedFiles(identity),
             } as never,
             queueState: {
-                messageQueueTarget: target,
-                addToQueue: async (_t: MessageQueueTarget, message: { content: string; attachments?: AttachedFile[] }) => { queuedAppends.push(message); },
+                messageQueueTarget: identity,
+                addToQueue,
                 popQueuedToInput: (_t: MessageQueueTarget, messageId: string) => { takeCalls.push({ messageId }); lastTake = Promise.resolve(takeResult); return lastTake; },
                 takeQueuedItem: (_t: MessageQueueTarget, messageId: string) => { takeCalls.push({ messageId }); lastTake = Promise.resolve(takeResult); return lastTake; },
             } as never,
@@ -141,13 +160,20 @@ describe('useComposerQueueActions queued edit and send-now', () => {
                 prepareDocumentMentions: async () => ({ status: 'ready', prepared: new Map() }),
             } as never,
             props: { scrollToLatest: () => undefined } as never,
-            referenceDrafts: { setLinkedReferencesFor: () => undefined, updateLinkedReferencesFor: () => undefined, updateLinkedReferences: () => undefined } as never,
+            referenceDrafts: {
+                setLinkedReferencesFor: (owner, references) => useLinkedReferenceDrafts.getState().set(references, owner),
+                updateLinkedReferencesFor: (owner, update) => useLinkedReferenceDrafts.getState().set(update(readLinkedReferences(owner)), owner),
+            },
             preferences: { isMobile: mobile } as never,
             mobileShell: { mobileShell: shell } as never,
             sessionLifecycle: { sessionPhase } as never,
         };
         actions = useComposerQueueActions(dependencies);
-        return null;
+        return (
+            <I18nProvider>
+                <QueuedMessagesStrip target={identity} onEditMessage={actions.handleQueuedMessageEditById} onSendMessage={actions.handleQueuedMessageSend} />
+            </I18nProvider>
+        );
     };
 
     const unavailable = (): never => { throw new Error('queued edit/send-now must not call runtime APIs'); };
@@ -164,13 +190,11 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         get sourceControl() { return unavailable(); },
     };
 
-    const mount = async (sessionPhase = 'idle', mobile = false) => {
-        // The composer's own session owns the live attachment slot while it is open.
-        useInputStore.getState().selectAttachmentDraft(draftIdentity());
+    const mount = async (sessionPhase = 'idle', mobile = false, identity = target) => {
         await act(async () => {
             root.render(
                 <RuntimeAPIContext.Provider value={runtime}>
-                    <Harness sessionPhase={sessionPhase} mobile={mobile} />
+                    <Harness sessionPhase={sessionPhase} mobile={mobile} identity={identity} />
                 </RuntimeAPIContext.Provider>,
             );
         });
@@ -186,13 +210,18 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         Object.assign(globalThis, {
             window: windowInstance,
             document: windowInstance.document,
+            HTMLElement: windowInstance.HTMLElement,
+            Element: windowInstance.Element,
+            Node: windowInstance.Node,
+            requestAnimationFrame: windowInstance.requestAnimationFrame.bind(windowInstance),
+            cancelAnimationFrame: windowInstance.cancelAnimationFrame.bind(windowInstance),
             IS_REACT_ACT_ENVIRONMENT: true,
         });
         host = document.createElement('div');
         document.body.appendChild(host);
         root = createRoot(host);
         actions = null;
-        draftText = '';
+        composerText = createComposerText('');
         infoToasts = [];
         errorToasts = [];
         takeCalls = [];
@@ -200,13 +229,20 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         sentMessages = [];
         attachmentBytes = new Map();
         queuedAppends = [];
+        addToQueue = async (_target, message) => { queuedAppends.push(message); };
         expandCalls = 0;
         expandedRef.current = false;
         takeResult = { status: 'taken', message: queuedMessage(), draft: takenDraft(queuedMessage()) };
-        useInputStore.setState({ attachedFiles: [], attachmentDraftKey: null, attachmentDrafts: new Map() });
+        useInputStore.setState({
+            attachedFiles: [], attachmentDraftKey: null, attachmentDrafts: new Map(),
+            pendingSyntheticParts: null, pinnedSyntheticParts: new Map(),
+        });
+        useInlineCommentDraftStore.setState({ drafts: {} });
+        useLinkedReferenceDrafts.setState({ drafts: new Map() });
         useSessionGoalArmStore.setState({ armed: false, objectiveOverride: null, tokenBudgetOverride: null });
         getDeferredSafeStorage().removeItem('ohpichamber.chatDrafts.v2');
 
+        spy(runtimeSwitch, 'getRuntimeKey', () => target.runtimeKey);
         spy(toast, 'info', (message: string | React.ReactNode) => { infoToasts.push(String(message)); return 0; });
         spy(toast, 'error', (message: string | React.ReactNode) => { errorToasts.push(String(message)); return 0; });
         spy(canonicalClient, 'resolveWorkspace', async () => ({ workspaceId: 'ws-1', projectId: 'proj-1', name: 'repo', displayPath: '/repo' }));
@@ -223,8 +259,41 @@ describe('useComposerQueueActions queued edit and send-now', () => {
     afterEach(async () => {
         await act(async () => { root.unmount(); });
         host.remove();
+        await windowInstance.happyDOM.close();
+        useMessageQueueStore.setState({ queuedMessages: {} });
         for (const handle of spies) handle.mockRestore();
         spies.length = 0;
+    });
+
+    const queueButton = (action: 'edit' | 'send') => {
+        const button = [...host.querySelectorAll('button')].find(item => item.textContent === action);
+        if (!button) throw new Error(`No queued ${action} action`);
+        return button;
+    };
+
+    test('edit appends after the draft as it stands when the Host take completes', async () => {
+        useMessageQueueStore.setState({ queuedMessages: { [getMessageQueueKey(target)]: [queuedMessage()] } });
+        await mount();
+        composerText.set('  my draft');
+        await act(async () => {
+            queueButton('edit').click();
+            editor.replaceRange(10, 10, ' in flight  \n');
+            await flushAsync();
+        });
+        const expected = '  my draft in flight\n\nfix [note.txt] now';
+        expect(editor.getValue()).toBe(expected);
+        expect(readChatDraft(target).text).toBe(expected);
+        expect(sentMessages).toEqual([]);
+    });
+
+    test('edit fills a whitespace-only composer without adding a separator', async () => {
+        await mount();
+        composerText.set('  \n');
+        await act(async () => {
+            actions!.handleQueuedMessageEditById('q1');
+            await flushAsync();
+        });
+        expect(editor.getValue()).toBe('fix [note.txt] now');
     });
 
     test('edit restore returns typed text, re-read attachment bytes, and re-arms the goal', async () => {
@@ -246,7 +315,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             await flushAsync();
         });
         expect(takeCalls).toEqual([{ messageId: 'q1' }]);
-        expect(draftText).toBe('fix [note.txt] now');
+        expect(composerText.get()).toBe('fix [note.txt] now');
         const restored = useInputStore.getState().getAttachedFiles(draftIdentity());
         expect(restored).toHaveLength(1);
         expect(restored[0]!.agentPath).toBe('/repo/note.txt');
@@ -289,7 +358,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
                 await flushAsync();
             });
             expect(useInputStore.getState().getAttachedFiles(draftIdentity())).toHaveLength(1);
-            expect(draftText).toBe('look at [probe.png] now');
+            expect(composerText.get()).toBe('look at [probe.png] now');
 
             await act(async () => {
                 await actions!.handleQueueMessage();
@@ -331,13 +400,15 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             // give it every microtask up to the unresolved read.
             for (let index = 0; index < 8; index += 1) await Promise.resolve();
         });
-        // The re-read is still pending, but the row is already gone server-side:
-        // the typed text must already survive a refresh.
+        // The re-read is still pending, but the row is already gone server-side.
         expect(readChatDraft(draftIdentity()).text).toBe('fix [note.txt] now');
         await act(async () => {
+            editor.replaceRange(0, 3, 'review');
             releaseRead?.(new Blob([new Uint8Array([1, 2, 3, 4])]));
-            for (let index = 0; index < 8; index += 1) await Promise.resolve();
+            await flushAsync();
         });
+        expect(editor.getValue()).toBe('review [note.txt] now');
+        expect(readChatDraft(target).text).toBe('review [note.txt] now');
         expect(useInputStore.getState().getAttachedFiles(draftIdentity())).toHaveLength(1);
     });
 
@@ -383,7 +454,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             await flushAsync();
         });
         expect(useInputStore.getState().getAttachedFiles(draftIdentity())).toEqual([]);
-        expect(draftText).toBe('fix [note.txt] now');
+        expect(composerText.get()).toBe('fix [note.txt] now');
     });
 
     test('a refused take leaves the composer untouched and surfaces the refusal', async () => {
@@ -393,7 +464,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             actions!.handleQueuedMessageEditById('q1');
             await flushAsync();
         });
-        expect(draftText).toBe('');
+        expect(composerText.get()).toBe('');
         expect(useInputStore.getState().getAttachedFiles(draftIdentity())).toEqual([]);
         expect(infoToasts).toEqual(['chat.queuedMessage.toast.takeRefused']);
         expect(sentMessages).toEqual([]);
@@ -407,7 +478,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             await flushAsync();
         });
         expect(infoToasts).toEqual(['chat.queuedMessage.originalUnavailable']);
-        expect(draftText).toBe('fix [note.txt] now');
+        expect(composerText.get()).toBe('fix [note.txt] now');
     });
 
     test('send-now sends with the captured selection and fileResourcesExpanded', async () => {
@@ -525,8 +596,110 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             await flushAsync();
         });
         expect(errorToasts).toEqual(['send exploded']);
-        expect(draftText).toBe('fix [note.txt] now');
+        expect(composerText.get()).toBe('fix [note.txt] now');
     });
+
+    test('a failed manual queue write restores the captured context without consuming newer input', async () => {
+        const started = Promise.withResolvers<void>();
+        const write = Promise.withResolvers<void>();
+        addToQueue = async () => {
+            started.resolve();
+            await write.promise;
+        };
+        await mount();
+        const input = useInputStore.getState();
+        const mailbox = composerRecoveryMailbox(target);
+        input.setPendingSyntheticParts([{ text: 'legacy', synthetic: true }], null);
+        composerText.set('enqueue this');
+        const sending = actions!.handleQueueMessage();
+        expect(input.getPendingSyntheticParts(null)).toBeNull();
+        await started.promise;
+        composerText.set('new typing');
+        input.setPendingSyntheticParts([{ text: 'new', synthetic: true }], mailbox);
+        write.reject(new Error('queue refused'));
+        await sending;
+        expect(editor.getValue()).toBe('new typing\n\nenqueue this');
+        expect(input.getPendingSyntheticParts(mailbox)?.map(part => part.text)).toEqual(['legacy', 'new']);
+        expect(input.getPendingSyntheticParts(null)).toBeNull();
+        expect(sentMessages).toEqual([]);
+    });
+
+    test('a failed send-now keeps text, references and hidden context under the original owner', async () => {
+        const issue = createContextPart({ kind: 'repository-issue', number: 7, title: 'Review', url: 'https://example.test/issues/7' }, 'Issue #7');
+        const quote = createContextPart({ kind: 'file-quote', fileLabel: 'a.ts', quote: 'x', text: 'Why?' });
+        const message = queuedMessage({
+            content: 'queued request', goal: { objective: 'keep me', tokenBudget: 500 }, context: [
+                { kind: 'context', ...issue }, { kind: 'context', ...quote }, { kind: 'synthetic', text: 'queued note' },
+            ],
+        });
+        takeResult = { status: 'taken', message, draft: takenDraft(message) };
+        const send = Promise.withResolvers<void>();
+        const submit = spy(draftSubmit, 'submitSessionMessage', () => {
+            useSessionGoalArmStore.getState().consume();
+            return send.promise;
+        });
+        useMessageQueueStore.setState({ queuedMessages: { [getMessageQueueKey(target)]: [message] } });
+        await mount();
+        composerText.set('previous draft');
+        await act(async () => {
+            queueButton('send').click();
+            await flushAsync();
+        });
+        const other = { ...target, runtimeKey: 'other-host' };
+        spy(runtimeSwitch, 'getRuntimeKey', () => other.runtimeKey);
+        await mount('idle', true, other);
+        composerText.set('unrelated text');
+        await act(async () => {
+            send.reject(new Error('rejected'));
+            await flushAsync();
+        });
+        expect(submit).toHaveBeenCalledTimes(1);
+        expect(queuedAppends).toEqual([]);
+        expect(editor.getValue()).toBe('unrelated text');
+        expect(useSessionGoalArmStore.getState().armed).toBe(false);
+        expect(readLinkedReferences(other)).toEqual([]);
+        expect(readLinkedReferences(target).map(reference => reference.kind)).toEqual(['repository-issue']);
+        const comments = useInlineCommentDraftStore.getState().drafts;
+        expect(comments[getInlineCommentDraftKey(target.runtimeKey, target.directory, target.sessionId)!]?.map(draft => draft.text)).toEqual(['Why?']);
+        expect(comments[getInlineCommentDraftKey(other.runtimeKey, other.directory, other.sessionId)!]).toBeUndefined();
+        const input = useInputStore.getState();
+        expect(input.getPendingSyntheticParts(null)).toBeNull();
+        expect(input.getPendingSyntheticParts(composerRecoveryMailbox(other))).toBeNull();
+        expect(input.getPendingSyntheticParts(composerRecoveryMailbox(target))).toEqual([{ text: 'queued note', synthetic: true }]);
+        const merged = 'previous draft\n\nqueued request https://example.test/issues/7';
+        expect(readChatDraft(target).text).toBe(merged);
+        spy(runtimeSwitch, 'getRuntimeKey', () => target.runtimeKey);
+        await mount();
+        expect(editor.getValue()).toBe(merged);
+        expect(useSessionGoalArmStore.getState().objectiveOverride).toBe('keep me');
+        expect(useSessionGoalArmStore.getState().tokenBudgetOverride).toBe(500);
+    });
+
+    for (const outcome of ['accepted', 'expired', 'orphaned', 'rejected'] as const) {
+        test(`send-now lets reconciliation own an ambiguous delivery: ${outcome}`, async () => {
+            const receipt = Promise.withResolvers<reconciliation.SendReconciliationResolution>();
+            const lookup = spy(reconciliation, 'sendReconciliationOutcome', () => receipt.promise);
+            const submit = spy(draftSubmit, 'submitSessionMessage', async () => {
+                throw Object.assign(new AmbiguousSendAdoptedError('unconfirmed'), { sessionId: target.sessionId, correlationId: 'corr-1' });
+            });
+            await mount('running');
+            await act(async () => {
+                actions!.handleQueuedMessageSend('q1');
+                await flushAsync();
+            });
+            expect(lookup).toHaveBeenCalledWith(target.sessionId, 'corr-1');
+            expect(editor.getValue()).toBe('');
+            composerText.set('new text');
+            await act(async () => {
+                receipt.resolve({ sessionId: target.sessionId, correlationId: 'corr-1', outcome });
+                await flushAsync();
+            });
+            expect(submit).toHaveBeenCalledTimes(1);
+            expect(queuedAppends).toEqual([]);
+            expect(editor.getValue()).toBe(outcome === 'rejected' ? 'new text\n\nfix [note.txt] now' : 'new text');
+            expect(errorToasts).toEqual(outcome === 'rejected' ? ['chat.queuedMessage.toast.sendNowFailed'] : []);
+        });
+    }
 
     test('send-now without a captured selection restores the draft rather than dropping it', async () => {
         takeResult = { status: 'taken-partial', message: queuedMessage({ sendConfig: undefined }) };
@@ -537,7 +710,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         });
         expect(sentMessages).toEqual([]);
         expect(errorToasts).toEqual(['chat.queuedMessage.toast.sendNowFailed']);
-        expect(draftText).toBe('fix [note.txt] now');
+        expect(composerText.get()).toBe('fix [note.txt] now');
     });
     test('a mobile edit take-over expands the collapsed shell exactly once', async () => {
         await mount('idle', true);
@@ -545,7 +718,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             actions!.handleQueuedMessageEditById('q1');
             await flushAsync();
         });
-        expect(draftText).toBe('fix [note.txt] now');
+        expect(composerText.get()).toBe('fix [note.txt] now');
         expect(expandCalls).toBe(1);
     });
 
@@ -556,7 +729,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             actions!.handleQueuedMessageEditById('q1');
             await flushAsync();
         });
-        expect(draftText).toBe('fix [note.txt] now');
+        expect(composerText.get()).toBe('fix [note.txt] now');
         expect(expandCalls).toBe(0);
     });
 
@@ -566,7 +739,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             actions!.handleQueuedMessageEditById('q1');
             await flushAsync();
         });
-        expect(draftText).toBe('fix [note.txt] now');
+        expect(composerText.get()).toBe('fix [note.txt] now');
         expect(expandCalls).toBe(0);
     });
 
@@ -577,7 +750,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
             actions!.handleQueuedMessageEditById('q1');
             await flushAsync();
         });
-        expect(draftText).toBe('');
+        expect(composerText.get()).toBe('');
         expect(expandCalls).toBe(0);
     });
 

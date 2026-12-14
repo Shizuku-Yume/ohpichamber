@@ -1,9 +1,23 @@
 import type { AttachedFile } from '@/stores/types/sessionTypes';
-import type { ChatDraftIdentity } from '@/lib/chatDraftPersistence';
+import { getChatDraftIdentityKey, type ChatDraftIdentity } from '@/lib/chatDraftPersistence';
 import type { useI18n } from '@/lib/i18n';
 import { useInputStore } from '@/sync/input-store';
 import { AttachmentPathSaveError } from '@/sync/model-attachment-paths';
 import { problemMessage } from '@/lib/problemMessage';
+
+export const composerRecoveryMailbox = (identity: ChatDraftIdentity): string =>
+    `recovery:${getChatDraftIdentityKey(identity)}`;
+
+export const bindComposerRecoveryMailbox = (identity: ChatDraftIdentity | null, mailboxTarget: string | null): string | null => {
+    if (!identity) return mailboxTarget;
+    const recoveryMailbox = composerRecoveryMailbox(identity);
+    const input = useInputStore.getState();
+    const pending = input.consumePendingSyntheticParts(mailboxTarget);
+    if (pending?.length) {
+        input.setPendingSyntheticParts([...(input.getPendingSyntheticParts(recoveryMailbox) ?? []), ...pending], recoveryMailbox);
+    }
+    return recoveryMailbox;
+};
 
 type SendFailureContext = {
     allAttachments: AttachedFile[];

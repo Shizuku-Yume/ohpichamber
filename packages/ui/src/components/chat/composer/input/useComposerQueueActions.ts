@@ -1,4 +1,4 @@
-import type { QueuedContextPart } from '@/stores/messageQueueHydration';
+import type { QueuedContextPart, QueuedMessageGoal } from '@/stores/messageQueueHydration';
 import type { FileResourceExpandResult } from '@ohpichamber/agent-contract';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import type { useI18n } from '@/lib/i18n';
@@ -14,6 +14,7 @@ import type { useComposerLanguage } from './useComposerLanguage';
 import type { useComposerInlineContext } from './useComposerInlineContext';
 import type { useComposerMobileShell } from './useComposerMobileShell';
 import type { useComposerEditorState } from './useComposerEditorState';
+import type { useComposerDraftHistory } from './useComposerDraftHistory';
 import type { useComposerDraftText } from './useComposerDraftText';
 import type { useComposerAttachmentWork } from './useComposerAttachmentWork';
 import type { useComposerLargePasteState } from './useComposerLargePasteState';
@@ -32,6 +33,9 @@ import { selectAvailableSkillsForDirectory } from '@/stores/useSkillsStore';
 import { useSkillsStore } from '@/stores/useSkillsStore';
 import { expandCanonicalSkills } from '@/sync/session-send-path';
 import { submitSessionMessage } from '@/sync/draft-submit';
+import { AmbiguousSendAdoptedError } from '@/sync/session-send-actions';
+import { sendReconciliationOutcome } from '@/sync/send-reconciliation';
+import { bindComposerRecoveryMailbox, composerRecoveryMailbox } from './handleComposerSendFailure';
 import { expandWorkspaceSkillNames } from '@/api/fileResourceExpansion';
 import { expandNativeFileResource } from '@/api/fileResourceExpansion';
 import { ROOT_SELECTION_AGENT } from '@/sync/selection-store';
@@ -39,14 +43,15 @@ import React from 'react';
 import { useSessionGoalArmStore } from '@/stores/useSessionGoalArmStore';
 import { useSelectionStore } from '@/sync/selection-store';
 import { useInputStore } from '@/sync/input-store';
-import { useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
+import { createInlineCommentDraftId, useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
 import { useSnippetsStore } from '@/stores/useSnippetsStore';
 import { attachedFilesForModel, AttachmentPathSaveError } from '@/sync/model-attachment-paths';
-import { getChatDraftIdentityKey, writeChatDraft } from '@/lib/chatDraftPersistence';
-import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
+import { getChatDraftIdentityKey, subscribeChatDraftDeletion } from '@/lib/chatDraftPersistence';
+import { captureRuntimeInstance, getRuntimeKey, getRuntimeSwitchRevision } from '@/lib/runtime-switch';
 import { CONTEXT_METADATA_KEY, draftFromContextPayload } from '@/lib/messages/contextParts';
 import { toast } from '@/components/ui';
 import { toContextReference, withComposerReferences } from '../../composer/composerReferences';
+import { withMissingReferenceLinks } from '../referenceLinks';
 import { withMissingCitations } from '@/lib/attachmentIdentity';
 import { filterMissingInlineAttachments } from '../../composer/attachments/inlineMentionAttachments';
 import { buildComposerContext, expandCommentSnippets } from '../../composer/submit/buildOutgoingMessage';
@@ -56,6 +61,21 @@ import { recordLinkedReferences } from './recordLinkedReferences';
 import { saveAttachmentsHeldForSend } from './saveAttachmentsHeldForSend';
 import { canonicalClient } from '@/api/canonicalClient';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
+
+const armQueuedGoal = (goal: QueuedMessageGoal) => {
+    useSessionGoalArmStore.getState().setArmed(true, goal.objective ?? null, false, goal.tokenBudget);
+};
+
+const heldGoals = new Map<string, QueuedMessageGoal>();
+subscribeChatDraftDeletion((identity) => heldGoals.delete(getChatDraftIdentityKey(identity)));
+useInputStore.subscribe(({ attachmentDraftKey }, previous) => {
+    if (!attachmentDraftKey || attachmentDraftKey === previous.attachmentDraftKey) return;
+    const goal = heldGoals.get(attachmentDraftKey);
+    if (!goal) return;
+    heldGoals.delete(attachmentDraftKey);
+    armQueuedGoal(goal);
+});
+
 const base64OfBlob = async (blob: Blob): Promise<string> => {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let binary = '';
@@ -71,7 +91,8 @@ type Dependencies = {
     attachmentWork: Pick<ReturnType<typeof useComposerAttachmentWork>, 'waitForPendingAttachments'>;
     largePasteState: Pick<ReturnType<typeof useComposerLargePasteState>, 'largeTextPasteOffer'>;
     i18n: Pick<ReturnType<typeof useI18n>, 't'>;
-    draftText: Pick<ReturnType<typeof useComposerDraftText>, 'setMessage' | 'confirmedMentionsRef' | 'composerText'>;
+    draftText: Pick<ReturnType<typeof useComposerDraftText>, 'setMessage' | 'confirmedMentionsRef' | 'composerText' | 'currentChatDraftIdentityRef'>;
+    draftHistory: Pick<ReturnType<typeof useComposerDraftHistory>, 'persistDraftImmediately' | 'restoreDraft'>;
     editorState: Pick<ReturnType<typeof useComposerEditorState>, 'composerRef'>;
     sendHandlers: Pick<ComposerSendHandlers, 'handleQueueMessageRef' | 'handleSubmitRef'>;
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'getCurrentInputSnapshot'>;
@@ -81,14 +102,14 @@ type Dependencies = {
     selection: Pick<ReturnType<typeof useComposerSelection>, 'currentProviderId' | 'currentModelId' | 'mailboxTarget' | 'currentAgentName' | 'currentVariant' | 'configuredReasoningEffort' | 'persistedThinkingLevel' | 'reasoningEffortForModel'>;
     mentionAttachments: Pick<ReturnType<typeof useComposerMentionAttachments>, 'sanitizeAttachmentsForSend' | 'prepareReadOnSendMentions' | 'mentionableAgents' | 'extractInlineFileMentions' | 'prepareDocumentMentions'>;
     props: Pick<ChatInputProps, 'scrollToLatest'>;
-    referenceDrafts: Pick<ReturnType<typeof useComposerReferenceDrafts>, 'setLinkedReferencesFor' | 'updateLinkedReferencesFor' | 'updateLinkedReferences'>;
+    referenceDrafts: Pick<ReturnType<typeof useComposerReferenceDrafts>, 'setLinkedReferencesFor' | 'updateLinkedReferencesFor'>;
     preferences: Pick<ReturnType<typeof useComposerPreferences>, 'isMobile'>;
     mobileShell: Pick<ReturnType<typeof useComposerMobileShell>, 'mobileShell'>;
     sessionLifecycle: Pick<ReturnType<typeof useComposerSessionLifecycle>, 'sessionPhase'>;
 };
 
 export function useComposerQueueActions({
-    inlineContext, attachmentWork, largePasteState, i18n, draftText, editorState, sendHandlers, sendAvailability,
+    inlineContext, attachmentWork, largePasteState, i18n, draftText, draftHistory, editorState, sendHandlers, sendAvailability,
     sessionScope, queueState, language, selection, mentionAttachments, props, referenceDrafts,
     preferences, sessionLifecycle, mobileShell: mobileShellState,
 }: Dependencies) {
@@ -98,7 +119,8 @@ export function useComposerQueueActions({
     const { attachmentsToSend } = inlineContext;
     const { handleQueueMessageRef } = sendHandlers;
     const { t } = i18n;
-    const { setMessage, confirmedMentionsRef, composerText } = draftText;
+    const { setMessage, confirmedMentionsRef, composerText, currentChatDraftIdentityRef } = draftText;
+    const { persistDraftImmediately, restoreDraft } = draftHistory;
     const { composerRef } = editorState;
     const { handleSubmitRef } = sendHandlers;
     const { getCurrentInputSnapshot } = sendAvailability;
@@ -115,7 +137,7 @@ export function useComposerQueueActions({
         extractInlineFileMentions, prepareDocumentMentions } = mentionAttachments;
     const { sessionPhase } = sessionLifecycle;
     const { scrollToLatest } = props;
-    const { setLinkedReferencesFor, updateLinkedReferencesFor, updateLinkedReferences } = referenceDrafts;
+    const { setLinkedReferencesFor, updateLinkedReferencesFor } = referenceDrafts;
     const { isMobile } = preferences;
     const { mobileShell } = mobileShellState;
 
@@ -125,12 +147,13 @@ export function useComposerQueueActions({
     const handleQueueMessage = React.useCallback(async () => {
         // The comment's exit paths are attach/cancel; queueing a real prompt
         // underneath comment mode must never fire.
-        if (isMobileCommentOpen() || largeTextPasteOffer) return;
-        const held = await saveAttachmentsHeldForSend(chatDraftIdentity, messageQueueTarget?.directory ?? undefined, attachmentsToSend(getCurrentInputSnapshot().message), t, waitForPendingAttachments);
+        if (isMobileCommentOpen() || largeTextPasteOffer || !messageQueueTarget || !currentSessionId) return;
+        const recoveryMailbox = bindComposerRecoveryMailbox(chatDraftIdentity, mailboxTarget);
+        const held = await saveAttachmentsHeldForSend(chatDraftIdentity, messageQueueTarget.directory, attachmentsToSend(getCurrentInputSnapshot().message), t, waitForPendingAttachments);
         if (held === 'stopped') return;
         if (held === 'saved') { void handleQueueMessageRef.current(); return; }
         const inputSnapshot = getCurrentInputSnapshot();
-        if (!inputSnapshot.hasContent || !currentSessionId || !messageQueueTarget) return;
+        if (!inputSnapshot.hasContent) return;
         const queueRuntimeKey = getRuntimeKey();
         const isQueueRuntime = captureRuntimeInstance();
         const queueDraftKey = useInputStore.getState().attachmentDraftKey;
@@ -223,27 +246,28 @@ export function useComposerQueueActions({
 
         // Everything attached to the composer leaves with the message: the
         // chips are part of what was queued, and come back if it is edited.
-        const syntheticParts = consumePendingSyntheticParts(mailboxTarget) ?? [];
+        const syntheticParts = consumePendingSyntheticParts(recoveryMailbox) ?? [];
         const draftTarget = inlineDraftTarget;
         const drafts = draftTarget ? consumeDrafts(draftTarget) : [];
         const linked = linkedReferences;
+        const restoreQueueContext = () => {
+            if (draftTarget && drafts.length) useInlineCommentDraftStore.getState().restoreDrafts(draftTarget, drafts, queueRuntimeKey);
+            if (syntheticParts.length) {
+                const input = useInputStore.getState();
+                input.setPendingSyntheticParts([...syntheticParts, ...(input.getPendingSyntheticParts(recoveryMailbox) ?? [])], recoveryMailbox);
+            }
+        };
         // Queued context is delivered as captured, so comment snippets expand now.
         let expandedDrafts: InlineCommentDraft[];
         try {
             expandedDrafts = await expandCommentSnippets(drafts, text => useSnippetsStore.getState().expandText(text, queueTarget.directory));
         } catch (error) {
-            if (isQueueRuntime()) {
-                if (draftTarget) useInlineCommentDraftStore.getState().restoreDrafts(draftTarget, drafts);
-                if (syntheticParts.length) useInputStore.getState().setPendingSyntheticParts(syntheticParts, mailboxTarget);
-                toast.error(getSubmitErrorMessage(error, t('chat.queuedMessage.toast.queueFailed')));
-            }
+            restoreQueueContext();
+            if (isQueueRuntime()) toast.error(getSubmitErrorMessage(error, t('chat.queuedMessage.toast.queueFailed')));
             return;
         }
         if (!isQueueOwner()) {
-            if (isQueueRuntime()) {
-                if (draftTarget) useInlineCommentDraftStore.getState().restoreDrafts(draftTarget, drafts);
-                if (syntheticParts.length) useInputStore.getState().setPendingSyntheticParts(syntheticParts, mailboxTarget);
-            }
+            restoreQueueContext();
             return;
         }
         const context = buildComposerContext({
@@ -260,6 +284,7 @@ export function useComposerQueueActions({
 
         // Clear the composer. The mentions it had confirmed were resolved
         // above, so nothing later needs them.
+        const queuedMentions = new Set(confirmedMentionsRef.current);
         setMessage('');
         confirmedMentionsRef.current.clear();
         if (composerAttachments.length > 0) {
@@ -295,32 +320,17 @@ export function useComposerQueueActions({
         } catch (error) {
             console.warn('[queue] failed to queue message:', error);
             if (isQueueRuntime()) toast.error(getSubmitErrorMessage(error, t('chat.queuedMessage.toast.queueFailed')));
-            // The composer was cleared on queueing; give everything back. The
-            // text is appended if the user has already typed something new.
-            const currentInput = composerRef.current?.getValue() ?? composerText.get();
-            const ownsComposer = isQueueRuntime() && chatDraftIdentity && useInputStore.getState().attachmentDraftKey === getChatDraftIdentityKey(chatDraftIdentity);
-            if (!ownsComposer) {
-                writeChatDraft(chatDraftIdentity, messageToQueue, []);
-            } else if (!currentInput) {
-                setMessage(messageToQueue);
-            } else {
-                useInputStore.getState().setPendingInputText(messageToQueue, 'append', mailboxTarget);
-            }
+            restoreDraft(chatDraftIdentity, messageToQueue, queuedMentions);
             if (composerAttachments.length > 0) {
                 useInputStore.getState().restoreAttachedFiles(composerAttachments, chatDraftIdentity);
             }
-            if (draftTarget && drafts.length > 0) {
-                useInlineCommentDraftStore.getState().restoreDrafts(draftTarget, drafts);
-            }
-            if (syntheticParts.length > 0) {
-                useInputStore.getState().setPendingSyntheticParts(syntheticParts, mailboxTarget);
-            }
+            restoreQueueContext();
             // Anything attached while the queue write was out stays, after these.
             updateLinkedReferencesFor(chatDraftIdentity, (current) => withComposerReferences(linked, current));
             return;
         }
         if (isQueueRuntime()) recordLinkedReferences(queueSessionId, queueTarget.directory, linked);
-    }, [largeTextPasteOffer, waitForPendingAttachments, attachmentsToSend, handleQueueMessageRef, getCurrentInputSnapshot, getSubmitErrorMessage, currentSessionId, currentDirectory, messageQueueTarget, inputMode, hasDrafts, loadCommands, attachedFiles, sanitizeAttachmentsForSend, prepareDocumentMentions, extractInlineFileMentions, runtimeFiles, consumePendingSyntheticParts, mailboxTarget, inlineDraftTarget, consumeDrafts, linkedReferences, scrollToLatest, chatDraftIdentity, isMobile, isMobileCommentOpen, addToQueue, currentProviderId, currentModelId, currentVariant, configuredReasoningEffort, persistedThinkingLevel, reasoningEffortForModel, t, readSessionMentionsBeforeSend, sessionMentionsIn, currentAgentName, handleSubmitRef, setLinkedReferencesFor, composerText, updateLinkedReferencesFor, setMessage, composerRef, confirmedMentionsRef]);
+    }, [largeTextPasteOffer, waitForPendingAttachments, attachmentsToSend, handleQueueMessageRef, getCurrentInputSnapshot, getSubmitErrorMessage, currentSessionId, currentDirectory, messageQueueTarget, inputMode, hasDrafts, loadCommands, attachedFiles, sanitizeAttachmentsForSend, prepareDocumentMentions, extractInlineFileMentions, runtimeFiles, consumePendingSyntheticParts, mailboxTarget, inlineDraftTarget, consumeDrafts, linkedReferences, scrollToLatest, chatDraftIdentity, isMobile, isMobileCommentOpen, addToQueue, currentProviderId, currentModelId, currentVariant, configuredReasoningEffort, persistedThinkingLevel, reasoningEffortForModel, t, readSessionMentionsBeforeSend, sessionMentionsIn, currentAgentName, handleSubmitRef, setLinkedReferencesFor, restoreDraft, updateLinkedReferencesFor, setMessage, composerRef, confirmedMentionsRef]);
 
     const restoreQueuedContext = React.useCallback((context: readonly QueuedContextPart[]) => {
         const synthetic: SyntheticContextPart[] = [];
@@ -390,31 +400,56 @@ export function useComposerQueueActions({
             } else {
                 const draft = draftFromContextPayload(payload);
                 if (draft && inlineDraftTarget) {
-                    useInlineCommentDraftStore.getState().addDraft(inlineDraftTarget, draft, { written: true });
+                    const comments = useInlineCommentDraftStore.getState();
+                    if (chatDraftIdentity && chatDraftIdentity.runtimeKey !== getRuntimeKey()) {
+                        comments.restoreDrafts(inlineDraftTarget, [{
+                            ...draft, sessionKey: inlineDraftTarget.sessionKey, id: createInlineCommentDraftId(), createdAt: Date.now(),
+                        }], chatDraftIdentity.runtimeKey);
+                    } else {
+                        comments.addDraft(inlineDraftTarget, draft, { written: true });
+                    }
                 }
             }
         }
         const chips: ComposerReference[] = [...restored, ...sharedPages];
         if (chips.length > 0) {
-            updateLinkedReferences((current) => withComposerReferences(current, chips));
+            updateLinkedReferencesFor(chatDraftIdentity, (current) => withComposerReferences(current, chips));
         }
-        rememberSessionMentions(mentions);
+        if (chatDraftIdentity?.runtimeKey === getRuntimeKey()) rememberSessionMentions(mentions);
         if (synthetic.length > 0) {
-            const pending = useInputStore.getState().getPendingSyntheticParts(mailboxTarget) ?? [];
-            useInputStore.getState().setPendingSyntheticParts([...pending, ...synthetic], mailboxTarget);
+            const mailbox = chatDraftIdentity ? composerRecoveryMailbox(chatDraftIdentity) : mailboxTarget;
+            const input = useInputStore.getState();
+            input.setPendingSyntheticParts([...(input.getPendingSyntheticParts(mailbox) ?? []), ...synthetic], mailbox);
         }
-    }, [inlineDraftTarget, mailboxTarget, rememberSessionMentions, updateLinkedReferences]);
+        return chips;
+    }, [chatDraftIdentity, inlineDraftTarget, mailboxTarget, rememberSessionMentions, updateLinkedReferencesFor]);
 
-    const restoreQueuedDraftToComposer = React.useCallback(async (queued: QueuedMessage) => {
-        writeChatDraft(chatDraftIdentity, withMissingCitations(queued.content, queued.attachments ?? []), []);
-        setMessage(queued.content);
+    const restoreQueuedDraftToComposer = React.useCallback(async (queued: QueuedMessage, isCurrentRuntime: () => boolean) => {
+        const ownsComposer = () => {
+            const current = currentChatDraftIdentityRef.current;
+            return isCurrentRuntime() && current && chatDraftIdentity
+                && getChatDraftIdentityKey(current) === getChatDraftIdentityKey(chatDraftIdentity);
+        };
+        const references = restoreQueuedContext(queued.context ?? []);
+        const draft = ownsComposer() ? getCurrentInputSnapshot().message : '';
+        const restoredTextFor = (files: AttachedFile[]) => {
+            const text = withMissingReferenceLinks(withMissingCitations(queued.content, files), references);
+            return draft.trim() && text ? `${draft.trimEnd()}\n\n${text}` : text || draft;
+        };
         let attachments = queued.attachments ?? [];
-        if (attachments.length > 0 && messageQueueTarget) {
+        const merged = restoredTextFor(attachments);
+        if (ownsComposer()) {
+            setMessage(merged);
+            persistDraftImmediately(chatDraftIdentity, merged);
+        } else if (merged) {
+            restoreDraft(chatDraftIdentity, merged, new Set());
+        }
+        if (attachments.length > 0 && messageQueueTarget && isCurrentRuntime()) {
             try {
                 const workspace = await canonicalClient.resolveWorkspace(messageQueueTarget.directory);
                 attachments = await Promise.all(attachments.map(async (file) => {
                     const reference = /^attachment:\/\/([^/?#]+)$/.exec(file.serverPath ?? '')?.[1];
-                    if (!reference) return file;
+                    if (!reference || !isCurrentRuntime()) return file;
                     try {
                         const blob = await canonicalClient.readAttachment(workspace.workspaceId, reference);
                         const restored = new File([blob], file.filename, { type: file.mimeType });
@@ -429,26 +464,32 @@ export function useComposerQueueActions({
                 console.warn('[queue] workspace resolution failed while restoring attachments:', error);
             }
         }
-        const restoredText = withMissingCitations(queued.content, attachments);
-        writeChatDraft(chatDraftIdentity, restoredText, []);
-        setMessage(restoredText);
         if (attachments.length > 0) {
             useInputStore.getState().restoreAttachedFiles(attachments, chatDraftIdentity);
         }
-        if (queued.goal) useSessionGoalArmStore.getState().setArmed(true, queued.goal.objective ?? null, false, queued.goal.tokenBudget);
-        restoreQueuedContext(queued.context ?? []);
+        if (!ownsComposer()) {
+            if (queued.goal && chatDraftIdentity) heldGoals.set(getChatDraftIdentityKey(chatDraftIdentity), queued.goal);
+            return;
+        }
+        const current = composerText.get();
+        const missingFiles = attachments.length < (queued.attachments?.length ?? 0);
+        const settled = current === merged && missingFiles ? restoredTextFor(attachments) : current;
+        if (settled !== current) setMessage(settled);
+        if (settled !== merged) persistDraftImmediately(chatDraftIdentity, settled);
+        if (queued.goal) armQueuedGoal(queued.goal);
         if (isMobile && !mobileShell.expanded) mobileShell.expand();
         setTimeout(() => {
-            composerRef.current?.focus();
+            if (ownsComposer()) composerRef.current?.focus();
         }, 0);
-    }, [restoreQueuedContext, setMessage, composerRef, messageQueueTarget, chatDraftIdentity, isMobile, mobileShell]);
+    }, [chatDraftIdentity, composerRef, composerText, currentChatDraftIdentityRef, getCurrentInputSnapshot, isMobile, messageQueueTarget, mobileShell, persistDraftImmediately, restoreDraft, restoreQueuedContext, setMessage]);
 
     const handleQueuedMessageEditById = React.useCallback((messageId: string) => {
         if (!messageQueueTarget) return;
+        const isCurrentRuntime = captureRuntimeInstance();
         void popQueuedToInput(messageQueueTarget, messageId).then((result) => {
             if (result.status === 'taken' || result.status === 'taken-partial') {
                 if (result.status === 'taken-partial') toast.info(t('chat.queuedMessage.originalUnavailable'));
-                void restoreQueuedDraftToComposer(result.message);
+                void restoreQueuedDraftToComposer(result.message, isCurrentRuntime);
                 return;
             }
             toast.info(t(result.status === 'refused' ? 'chat.queuedMessage.toast.takeRefused' : 'chat.queuedMessage.toast.takeMissing'));
@@ -461,6 +502,8 @@ export function useComposerQueueActions({
     const handleQueuedMessageSend = React.useCallback((messageId: string) => {
         if (!messageQueueTarget) return;
         const target = messageQueueTarget;
+        const isCurrentRuntime = captureRuntimeInstance();
+        const runtimeRevision = getRuntimeSwitchRevision();
         void (async () => {
             let result;
             try {
@@ -476,12 +519,12 @@ export function useComposerQueueActions({
             }
             const { message } = result;
             const sendConfig = message.sendConfig;
-            if (!sendConfig?.providerID || !sendConfig?.modelID) {
-                toast.error(t('chat.queuedMessage.toast.sendNowFailed'));
-                void restoreQueuedDraftToComposer(message);
+            if (!isCurrentRuntime() || !sendConfig?.providerID || !sendConfig?.modelID) {
+                if (isCurrentRuntime()) toast.error(t('chat.queuedMessage.toast.sendNowFailed'));
+                void restoreQueuedDraftToComposer(message, isCurrentRuntime);
                 return;
             }
-            if (message.goal) useSessionGoalArmStore.getState().setArmed(true, message.goal.objective ?? null, false, message.goal.tokenBudget);
+            if (message.goal) armQueuedGoal(message.goal);
             const additionalParts: SyntheticContextPart[] = (message.context ?? []).flatMap((entry): SyntheticContextPart[] => {
                 if (entry.kind !== 'context') return [{ text: entry.text, synthetic: true }];
                 const parts: SyntheticContextPart[] = [];
@@ -502,6 +545,7 @@ export function useComposerQueueActions({
                     sendConfig.variant,
                     'normal',
                     {
+                        target, runtimeRevision,
                         sessionId: target.sessionId,
                         directory: target.directory,
                         reasoningEffort: sendConfig.reasoningEffort,
@@ -510,9 +554,17 @@ export function useComposerQueueActions({
                     },
                 );
             } catch (error) {
-                console.warn('[queue] send-now failed; restoring the draft into the composer:', error);
-                toast.error(problemMessage(error, t('chat.queuedMessage.toast.sendNowFailed')));
-                void restoreQueuedDraftToComposer(message);
+                if (error instanceof AmbiguousSendAdoptedError) {
+                    const outcome = error.correlationId
+                        ? await sendReconciliationOutcome(error.sessionId ?? target.sessionId, error.correlationId)
+                        : null;
+                    if (outcome?.outcome !== 'rejected') return;
+                    const detail = outcome.receipt?.outcome === 'rejected' ? outcome.receipt.detail.trim() : '';
+                    toast.error(detail || t('chat.queuedMessage.toast.sendNowFailed'));
+                } else if (isCurrentRuntime()) {
+                    toast.error(problemMessage(error, t('chat.queuedMessage.toast.sendNowFailed')));
+                }
+                void restoreQueuedDraftToComposer(message, isCurrentRuntime);
             }
         })();
     }, [messageQueueTarget, takeQueuedItem, restoreQueuedDraftToComposer, sessionPhase, t]);

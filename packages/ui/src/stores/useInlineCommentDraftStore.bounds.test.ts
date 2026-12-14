@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { useInlineCommentDraftStore } from './useInlineCommentDraftStore';
+import { getInlineCommentDraftKey, useInlineCommentDraftStore } from './useInlineCommentDraftStore';
 
 const comment = {
   source: 'file' as const,
@@ -22,6 +22,16 @@ describe('how many comments a session holds', () => {
     for (const text of numbered(50)) store().addDraft(target, { ...comment, text });
 
     expect(texts()).toEqual(numbered(50));
+  });
+
+  test('a late restoration only updates the captured runtime', () => {
+    store().addDraft(target, { ...comment, text: 'current runtime' });
+    const offscreen = { ...store().getDrafts(target)[0]!, id: 'offscreen-draft', text: 'original runtime' };
+    store().restoreDrafts(target, [offscreen], 'original-host');
+    store().restoreDrafts(target, [offscreen], 'original-host');
+    expect(texts()).toEqual(['current runtime']);
+    const key = getInlineCommentDraftKey('original-host', target.directory, target.sessionKey)!;
+    expect(store().drafts[key]).toEqual([offscreen]);
   });
 
   test('a failed send restores every comment it took', () => {

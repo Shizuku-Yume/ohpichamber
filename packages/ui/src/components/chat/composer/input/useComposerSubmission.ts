@@ -1,4 +1,4 @@
-import { handleComposerSendFailure } from './handleComposerSendFailure';
+import { bindComposerRecoveryMailbox, handleComposerSendFailure } from './handleComposerSendFailure';
 import { attachmentsCitedIn } from '@/lib/attachmentIdentity';
 import type { useI18n } from '@/lib/i18n';
 import type { useComposerSessionScope } from './useComposerSessionScope';
@@ -155,6 +155,7 @@ export function useComposerSubmission({
         const submitRuntimeRevision = getRuntimeSwitchRevision();
         const delivery = options?.delivery === 'steer' && sessionPhase !== 'idle' ? 'steer' : undefined;
         const capturedTarget = messageQueueTarget;
+        const recoveryMailbox = isBtwActive ? mailboxTarget : bindComposerRecoveryMailbox(chatDraftIdentity, mailboxTarget);
         // Snapshot the draft and current-session identity before the first
         // async gap so a later sidebar selection cannot reroute the send.
         const capturedDraftSnapshot = newSessionDraftOpen ? { ...newSessionDraft } : null;
@@ -495,18 +496,21 @@ export function useComposerSubmission({
         // Inline review comments and synthetic context are consumed before
         // assembly so a failed send can restore exactly what it took. What is
         // here belongs to this send: queueing took its own context with it.
-        const syntheticParts = isBtwActive ? [] : consumePendingSyntheticParts(mailboxTarget);
+        const syntheticParts = isBtwActive ? [] : consumePendingSyntheticParts(recoveryMailbox) ?? [];
         const consumedDraftTarget = inlineDraftTarget;
         const drafts: InlineCommentDraft[] = consumedDraftTarget
             ? consumeDrafts(consumedDraftTarget)
             : [];
+        let restored = false;
         const restoreConsumedDrafts = () => {
+            if (restored) return;
+            restored = true;
             if (consumedDraftTarget && drafts.length > 0) {
-                useInlineCommentDraftStore.getState().restoreDrafts(consumedDraftTarget, drafts);
+                useInlineCommentDraftStore.getState().restoreDrafts(consumedDraftTarget, drafts, submitRuntimeKey);
             }
-            if (syntheticParts?.length) {
+            if (syntheticParts.length) {
                 const inputState = useInputStore.getState();
-                inputState.setPendingSyntheticParts([...syntheticParts, ...(inputState.getPendingSyntheticParts(mailboxTarget) ?? [])], mailboxTarget);
+                inputState.setPendingSyntheticParts([...syntheticParts, ...(inputState.getPendingSyntheticParts(recoveryMailbox) ?? [])], recoveryMailbox);
             }
         };
         const restoreConsumedInput = () => {
@@ -538,9 +542,8 @@ export function useComposerSubmission({
             composerText: inputSnapshot.hasContent ? inputSnapshot.message : null,
             composerAttachments: attachedFiles,
             inlineComments: expandedDrafts,
-            syntheticTexts: [
-                ...(syntheticParts?.map((part) => part.text) ?? []),
-            ],
+            syntheticTexts: [],
+            hiddenContextParts: syntheticParts,
             references: isBtwActive ? [] : referencesToSend.map(toContextReference).concat(
                 inputSnapshot.hasContent ? sessionMentionsIn(inputSnapshot.message) : [],
             ),
@@ -572,7 +575,7 @@ export function useComposerSubmission({
         }
         if (outgoing.primaryFileResourcesExpanded) sendMessageOptions.fileResourcesExpanded = true;
 
-        if (outgoing.isEmpty) return;
+        if (outgoing.isEmpty) { restoreConsumedDrafts(); return; }
 
         // Skills named inline are attached to the canonical prompt request.
         if (skillNames.length > 0) {
@@ -757,8 +760,7 @@ export function useComposerSubmission({
             transferDraftReferences();
             const referenceOwner = admittedTarget ? createChatDraftIdentity(submitRuntimeKey, admittedTarget.directory ?? currentDirectory ?? '', admittedTarget.sessionId) : chatDraftIdentity;
             updateLinkedReferencesFor(referenceOwner, (current) => current.filter((reference) => !sentKeys.has(composerReferenceKey(reference))));
-        }).catch((error: unknown) => {
-            transferDraftReferences();
+        }, (error: unknown) => {
             const adopted = error instanceof AmbiguousSendAdoptedError;
             handleComposerSendFailure(error, {
                 allAttachments: attachedFiles, chatDraftIdentity, restoreConsumedDrafts, restoreComposerText, t,
@@ -769,16 +771,16 @@ export function useComposerSubmission({
                 const receiptSessionId = error.sessionId ?? null;
                 const outcome = receiptSessionId ? sendReconciliationOutcome(receiptSessionId, error.correlationId) : null;
                 void outcome?.then((resolution) => {
-                    if (resolution.outcome !== 'rejected' || !isAttachmentOwnerCurrent()) return;
+                    if (resolution.outcome !== 'rejected') return;
                     restoreConsumedDrafts();
                     restoreComposerText();
                     if (attachedFiles.length > 0) {
                         useInputStore.getState().restoreAttachedFiles(attachedFiles, chatDraftIdentity);
                     }
-                    toast.error((resolution.receipt?.outcome === 'rejected' ? resolution.receipt.detail.trim() : '') || t('chat.chatInput.toast.messageSendFailed'));
+                    if (isAttachmentOwnerCurrent()) toast.error((resolution.receipt?.outcome === 'rejected' ? resolution.receipt.detail.trim() : '') || t('chat.chatInput.toast.messageSendFailed'));
                 });
             }
-        });
+        }).catch(error => console.error('Composer delivery bookkeeping failed:', error));
 
         if (!isMobile && ownsComposer()) composerRef.current?.focus();
         if (admitted) await deliveryResult;

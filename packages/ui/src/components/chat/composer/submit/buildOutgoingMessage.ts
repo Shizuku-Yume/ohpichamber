@@ -59,6 +59,7 @@ export interface OutgoingMessageInput extends ComposerContextInput {
     queued: readonly QueuedInput[];
     composerText: string | null;
     composerAttachments: readonly AttachedFile[];
+    hiddenContextParts?: readonly Pick<OutgoingPart, 'text' | 'metadata' | 'attachments'>[];
 }
 
 export interface OutgoingMessageDeps {
@@ -123,7 +124,13 @@ export function buildOutgoingMessage(
     }
 
     additionalParts.push(...queuedContextToParts(
-        buildComposerContext(input, null),
+        buildComposerContext({ ...input, references: [] }, null),
+    ));
+    for (const part of input.hiddenContextParts ?? []) {
+        additionalParts.push({ ...part, synthetic: true });
+    }
+    additionalParts.push(...queuedContextToParts(
+        buildComposerContext({ inlineComments: [], syntheticTexts: [], references: input.references }, null),
     ));
 
     return {

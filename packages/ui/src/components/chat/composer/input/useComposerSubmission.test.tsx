@@ -10,6 +10,9 @@ import { nativeClient } from '@/sync/session-message-loader-test-fixtures';
 import { installHarness } from '@/sync/session-ui-store-test-harness';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 import { attachmentsCitedIn } from '@/lib/attachmentIdentity';
+import { composerRecoveryMailbox } from './handleComposerSendFailure';
+import { AmbiguousSendAdoptedError } from '@/sync/session-send-actions';
+import { createContextPart } from '@/lib/messages/contextParts';
 import { useComposerSubmission } from './useComposerSubmission';
 import { useComposerDraft, type ComposerDraftControls } from '../state/useComposerDraft';
 import { createComposerText } from '../state/composerText';
@@ -23,7 +26,8 @@ import { useSessionUIStore } from '@/sync/session-ui-store';
 import * as draftSubmit from '@/sync/draft-submit';
 import { ChildStoreManager } from '@/sync/child-store';
 import { createSyncActionDeps, installSyncActionDepsForTests, type SyncActionDeps } from '@/sync/sync-runtime-registry';
-import { getRuntimeKey } from '@/lib/runtime-switch';
+import { getRuntimeKey, getRuntimeSwitchRevision } from '@/lib/runtime-switch';
+import { reconcileInterruptedSend, resetSendReconciliationForTests } from '@/sync/send-reconciliation';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { canonicalClient, CanonicalApiError } from '@/api/canonicalClient';
@@ -33,7 +37,7 @@ import { createChatDraftIdentity, writeChatDraft, type ChatDraftIdentity } from 
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
 import { RuntimeAPIContext } from '@/contexts/runtimeAPIContext';
 import type { RuntimeAPIs } from '@/lib/api/types';
-import type { ProblemCode, Session, SessionSnapshot } from '@ohpichamber/agent-contract';
+import type { ProblemCode, PromptReceiptResult, Session, SessionSnapshot } from '@ohpichamber/agent-contract';
 
 const draftIdentity = () => {
     const identity = createChatDraftIdentity('host', '/repo', 'session-1');
@@ -202,7 +206,7 @@ describe('useComposerSubmission draft retention', () => {
                 immediateBtwSubmitRef: { current: null },
                 sendHeldByMissingFolder: () => false,
                 setReviewDialogOpen: () => undefined,
-                consumePendingSyntheticParts: () => [],
+                consumePendingSyntheticParts: useInputStore.getState().consumePendingSyntheticParts,
                 projectActionsRef: { current: null },
                 clearAttachedFiles: useInputStore.getState().clearAttachedFiles,
                 btwComposerSessionId: null,
@@ -323,7 +327,7 @@ describe('useComposerSubmission draft retention', () => {
             currentDirectory: { get: () => '/repo', subscribe: () => () => undefined } };
         infoToasts = [];
         errorToasts = [];
-        useInputStore.setState({ attachedFiles: [], attachmentDraftKey: null, attachmentDrafts: new Map(), pendingComposerRestore: null });
+        useInputStore.setState({ attachedFiles: [], attachmentDraftKey: null, attachmentDrafts: new Map(), pendingComposerRestore: null, pendingSyntheticParts: null, pinnedSyntheticParts: new Map() });
         useConfigStore.setState({ isConnected: true });
         useAuthSessionStore.setState({ state: 'ok' });
         useCommandsStore.setState({
@@ -352,6 +356,7 @@ describe('useComposerSubmission draft retention', () => {
         manager?.disposeAll();
         manager = null;
         resetWorkspaceDirectories();
+        resetSendReconciliationForTests();
         useSessionUIStore.setState(originalUI);
         useGlobalSessionsStore.setState(originalGlobal);
         while (spies.length > 0) spies.pop()?.mockRestore();
@@ -478,6 +483,7 @@ describe('useComposerSubmission draft retention', () => {
 
     const prepareForkStores = () => {
         resetWorkspaceDirectories();
+        resetSendReconciliationForTests();
         registerWorkspaceDirectory('ws-1', '/repo');
         manager = new ChildStoreManager();
         const store = manager.ensureChild('/repo', { bootstrap: false });
@@ -649,6 +655,111 @@ describe('useComposerSubmission draft retention', () => {
         expect(draftText).toBe('read @app.ts');
         expect(confirmedMentionsRef.current.has('app.ts')).toBe(true);
         expect(persistCalls).toEqual([]);
+    });
+
+    test('a late send failure returns hidden references and attachments only to their owner', async () => {
+        const owner = draftIdentity();
+        const other = { ...owner, sessionId: 'session-2' };
+        const store = useInputStore.getState();
+        const hidden = createContextPart({ kind: 'session', sessionId: 'quoted', title: 'Quoted session' }, 'excerpt');
+        draftText = 'original [a]';
+        store.setAttachedFiles([file('a')], owner);
+        store.setPendingSyntheticParts([{ ...hidden, synthetic: true }]);
+        sendMessageImpl = async (...args) => {
+            expect(args[6]).toContainEqual({ ...hidden, synthetic: true });
+            currentChatDraftIdentityRef.current = other;
+            store.selectAttachmentDraft(other);
+            store.setAttachedFiles([file('b')], other);
+            store.setPendingSyntheticParts([{ text: 'other hidden note' }]);
+            throw new Error('definite rejection');
+        };
+        await mount();
+        await submit();
+        expect(store.getAttachedFiles(owner).map(entry => entry.id)).toEqual(['a']);
+        expect(store.getAttachedFiles(other).map(entry => entry.id)).toEqual(['b']);
+        expect(store.getPendingSyntheticParts()).toEqual([{ text: 'other hidden note' }]);
+        expect(store.getPendingSyntheticParts(composerRecoveryMailbox(owner))).toEqual([{ ...hidden, synthetic: true }]);
+        expect(store.getPendingSyntheticParts(composerRecoveryMailbox(other))).toBeNull();
+        expect(restoreDraftCalls).toEqual([{ target: owner, draft: 'original [a]' }]);
+    });
+
+    test('a submit delayed by preparation does not consume the newly opened composer mailbox', async () => {
+        const owner = draftIdentity();
+        const next = { ...owner, sessionId: 'session-2' };
+        const store = useInputStore.getState();
+        store.setPendingSyntheticParts([{ text: 'A context' }]);
+        draftText = 'message in A';
+        prepareDocuments = async () => {
+            currentChatDraftIdentityRef.current = next;
+            draftText = 'typed in B';
+            store.setPendingSyntheticParts([{ text: 'B context' }]);
+            return { status: 'ready', prepared: new Map() };
+        };
+        const outgoing: unknown[] = [];
+        sendMessageImpl = async (...args) => { outgoing.push([args[0], args[6]]); };
+        await mount();
+        await submit();
+        expect(outgoing).toEqual([['message in A', [{ text: 'A context', synthetic: true }]]]);
+        expect(store.getPendingSyntheticParts()).toEqual([{ text: 'B context' }]);
+        expect(draftText).toBe('typed in B');
+    });
+
+    test('a recovered hidden note is sent exactly once and accepted or unknown sends do not re-arm it', async () => {
+        const owner = draftIdentity();
+        const store = useInputStore.getState();
+        const key = composerRecoveryMailbox(owner);
+        const next = { text: 'original hidden note', synthetic: true };
+        store.setPendingSyntheticParts([next], key);
+        draftText = 'retry';
+        const payloads: unknown[] = [];
+        sendMessageImpl = async (...args) => {
+            payloads.push(args[6]);
+            if (payloads.length === 1) throw new AmbiguousSendAdoptedError('receipt pending');
+        };
+        await mount();
+        await submit();
+        expect(restoreDraftCalls).toEqual([]);
+        expect(store.getPendingSyntheticParts(key)).toBeNull();
+        draftText = 'new prompt';
+        await mount();
+        await submit();
+        expect(payloads).toEqual([[next], undefined]);
+    });
+
+    test.each(['accepted', 'rejected'] as const)('a later %s receipt decides whether the original context returns', async (outcome) => {
+        const owner = draftIdentity();
+        const ownerSessionId = owner.sessionId;
+        if (!ownerSessionId) throw new Error('missing fixture session');
+        const key = composerRecoveryMailbox(owner);
+        const note = { text: 'deferred hidden note', synthetic: true };
+        const pending = Promise.withResolvers<PromptReceiptResult>();
+        const store = useInputStore.getState();
+        store.setPendingSyntheticParts([note], key);
+        draftText = 'uncertain original';
+        let reconciliation: Promise<unknown> | undefined;
+        sendMessageImpl = async () => {
+            const error = new AmbiguousSendAdoptedError('timeout');
+            error.sessionId = ownerSessionId;
+            error.correlationId = 'test-receipt';
+            reconciliation = reconcileInterruptedSend({
+                runtimeKey: getRuntimeKey(), runtimeRevision: getRuntimeSwitchRevision(),
+                sessionId: ownerSessionId, correlationId: error.correlationId, content: draftText,
+                restoreDraft: () => undefined, reconcileAccepted: null, removePendingEcho: null,
+                notifyResolved: () => undefined, queryReceipt: () => pending.promise,
+            }, { pollDelays: [], now: () => 0 });
+            throw error;
+        };
+        await mount();
+        await submit();
+        expect(restoreDraftCalls).toEqual([]);
+        expect(store.getPendingSyntheticParts(key)).toBeNull();
+        const common = { sessionId: ownerSessionId, correlationId: 'test-receipt', operation: 'send' as const, expiresAt: 20 };
+        const received: PromptReceiptResult = outcome === 'accepted'
+            ? { status: outcome, receipt: { ...common, outcome, runId: 'fixture-run', acceptedAt: 10 } }
+            : { status: outcome, receipt: { ...common, outcome, code: 'RUN_ACTIVE', detail: 'Fixture refusal', rejectedAt: 10 } };
+        await act(async () => { pending.resolve(received); await reconciliation; });
+        expect(restoreDraftCalls).toEqual(outcome === 'accepted' ? [] : [{ target: owner, draft: 'uncertain original' }]);
+        expect(store.getPendingSyntheticParts(key)).toEqual(outcome === 'accepted' ? null : [note]);
     });
 
     describe('first message', () => {

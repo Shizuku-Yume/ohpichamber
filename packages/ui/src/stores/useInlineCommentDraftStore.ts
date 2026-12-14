@@ -54,7 +54,7 @@ interface InlineCommentDraftActions {
   clearDrafts: (target: InlineCommentDraftTarget) => void;
   getDrafts: (target: InlineCommentDraftTarget) => InlineCommentDraft[];
   consumeDrafts: (target: InlineCommentDraftTarget) => InlineCommentDraft[];
-  restoreDrafts: (target: InlineCommentDraftTarget, drafts: InlineCommentDraft[]) => void;
+  restoreDrafts: (target: InlineCommentDraftTarget, drafts: InlineCommentDraft[], runtimeKey?: string) => void;
   getDraftCount: (target: InlineCommentDraftTarget) => number;
   hasDrafts: (target: InlineCommentDraftTarget) => boolean;
   clearSessionDrafts: (runtimeKey: string, directory: string, sessionId: string) => void;
@@ -331,8 +331,8 @@ export const useInlineCommentDraftStore = create<InlineCommentDraftStore>()(
           if (drafts.length > 0) set((state) => removeDraftKey(state, key));
           return drafts;
         },
-        restoreDrafts: (target, draftsToRestore) => {
-          const key = getCurrentKey(target);
+        restoreDrafts: (target, draftsToRestore, runtimeKey = getRuntimeKey()) => {
+          const key = getInlineCommentDraftKey(runtimeKey, target.directory, target.sessionKey);
           if (!key || draftsToRestore.length === 0) return;
           set((state) => {
             const current = state.drafts[key] ?? [];

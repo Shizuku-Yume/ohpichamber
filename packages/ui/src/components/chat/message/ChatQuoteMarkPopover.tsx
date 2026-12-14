@@ -9,11 +9,10 @@ import { HoverTooltip } from '@/components/ui/row-tooltip';
 import { useI18n } from '@/lib/i18n';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { cn } from '@/lib/utils';
-
+import { CommentField } from './SelectionCommentInput';
 
 const POPOVER_GAP_PX = 8;
 const VIEWPORT_MARGIN_PX = 12;
-const PLACE_BELOW_THRESHOLD_PX = 140;
 
 const ACTION_CLASS = 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-[var(--interactive-hover)] hover:text-foreground';
 
@@ -28,6 +27,66 @@ export interface ChatQuoteMarkPopoverProps {
     portalTarget?: HTMLElement | null;
 }
 
+function QuoteEditor({ comment, onEditingChange, onSave }: Pick<ChatQuoteMarkPopoverProps, 'comment' | 'onEditingChange' | 'onSave'>) {
+    const { t } = useI18n();
+    const [draft, setDraft] = React.useState(comment);
+    const inputRef = React.useRef<HTMLTextAreaElement>(null);
+    const emojiPicker = useEmojiPicker(inputRef, true);
+    const commentKeys = useCommentEnterSubmit();
+
+    React.useLayoutEffect(() => {
+        const element = inputRef.current;
+        if (!element) return;
+        element.style.height = 'auto';
+        element.style.height = `${Math.min(element.scrollHeight, 120)}px`;
+    }, [draft]);
+
+    const attachInput = React.useCallback((element: HTMLTextAreaElement | null) => {
+        inputRef.current = element;
+        if (!element) return;
+        element.focus();
+        element.setSelectionRange(element.value.length, element.value.length);
+    }, []);
+
+    const save = () => {
+        if (!onSave(draft.trim())) {
+            toast.error(t('inlineComment.toast.noRoom'));
+            return;
+        }
+        onEditingChange(false);
+    };
+
+    return (
+        <CommentField value={draft} onChange={setDraft} onSubmit={save} onCancel={() => onEditingChange(false)} editing>
+            {(submit) => (
+                <>
+                    <textarea
+                        ref={attachInput}
+                        rows={1}
+                        value={draft}
+                        onChange={(event) => setDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                            if (isIMECompositionEvent(event)) return;
+                            if (event.key === 'Enter' && commentKeys.shouldSubmit(event)) {
+                                event.preventDefault();
+                                submit();
+                            } else if (event.key === 'Escape') {
+                                event.preventDefault();
+                                onEditingChange(false);
+                            }
+                        }}
+                        enterKeyHint={commentKeys.returnKeySends ? 'send' : undefined}
+                        placeholder={t('chat.textSelection.comment.placeholder')}
+                        className="min-w-0 w-full resize-none overflow-y-auto wrap-anywhere pe-3 bg-transparent py-1.5 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground placeholder:opacity-60"
+                        style={{ minHeight: 0, height: 'auto' }}
+                    />
+                    {emojiPicker}
+                </>
+            )}
+        </CommentField>
+    );
+}
+
 export function ChatQuoteMarkPopover({
     ref,
     anchorRect,
@@ -39,40 +98,8 @@ export function ChatQuoteMarkPopover({
     portalTarget,
 }: ChatQuoteMarkPopoverProps) {
     const { t } = useI18n();
-    const [draft, setDraft] = React.useState(comment);
-    const inputRef = React.useRef<HTMLTextAreaElement>(null);
-    const emojiPicker = useEmojiPicker(inputRef, editing);
-    const commentKeys = useCommentEnterSubmit();
-
-    const resizeInput = React.useCallback(() => {
-        const element = inputRef.current;
-        if (!element) return;
-        element.style.height = 'auto';
-        element.style.height = `${Math.min(element.scrollHeight, 120)}px`;
-    }, []);
-
-    React.useEffect(() => {
-        if (!editing) return;
-        setDraft(comment);
-        queueMicrotask(() => {
-            const element = inputRef.current;
-            if (!element) return;
-            element.focus();
-            element.setSelectionRange(element.value.length, element.value.length);
-            resizeInput();
-        });
-        // oxlint-disable-next-line react-hooks/exhaustive-deps
-    }, [editing]);
-
-    const save = () => {
-        if (!onSave(draft.trim())) {
-            toast.error(t('inlineComment.toast.noRoom'));
-            return;
-        }
-        onEditingChange(false);
-    };
-
-    const placeBelow = anchorRect.top < PLACE_BELOW_THRESHOLD_PX;
+    const placeBelow = anchorRect.top < window.innerHeight - anchorRect.bottom;
+    const available = (placeBelow ? window.innerHeight - anchorRect.bottom : anchorRect.top) - POPOVER_GAP_PX - VIEWPORT_MARGIN_PX;
     const left = anchorRect.left + anchorRect.width / 2;
     const translateX = `clamp(${VIEWPORT_MARGIN_PX - left}px, -50%, calc(100vw - ${left + VIEWPORT_MARGIN_PX}px - 100%))`;
 
@@ -85,51 +112,18 @@ export function ChatQuoteMarkPopover({
             )}
             style={{
                 left,
+                maxHeight: Math.max(100, available),
+                overflowY: available < 200 ? 'auto' : undefined,
                 top: placeBelow ? anchorRect.bottom + POPOVER_GAP_PX : anchorRect.top - POPOVER_GAP_PX,
                 transform: `translate(${translateX}, ${placeBelow ? '0' : '-100%'})`,
             }}
         >
             {editing ? (
-                <div className="oc-glass-popover oc-glass-floating flex items-end gap-2 rounded-3xl py-1 ps-4 pe-1">
-                    <textarea
-                        ref={inputRef}
-                        rows={1}
-                        value={draft}
-                        onChange={(event) => {
-                            setDraft(event.target.value);
-                            resizeInput();
-                        }}
-                        onKeyDown={(event) => {
-                            if (isIMECompositionEvent(event)) return;
-                            if (event.key === 'Enter' && commentKeys.shouldSubmit(event)) {
-                                event.preventDefault();
-                                save();
-                            } else if (event.key === 'Escape') {
-                                event.preventDefault();
-                                onEditingChange(false);
-                            }
-                        }}
-                        enterKeyHint={commentKeys.returnKeySends ? 'send' : undefined}
-                        placeholder={t('chat.textSelection.comment.placeholder')}
-                        className="min-w-0 w-64 max-w-[70vw] flex-1 resize-none bg-transparent py-1.5 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground placeholder:opacity-60"
-                        style={{ minHeight: 0, height: 'auto' }}
-                    />
-                    {emojiPicker}
-                    <HoverTooltip label={t('chat.textSelection.comment.save')}>
-                        <button
-                            type="button"
-                            onClick={save}
-                            className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--primary-base)] text-[var(--primary-foreground)] transition-opacity duration-150 hover:opacity-90"
-                            aria-label={t('chat.textSelection.comment.save')}
-                        >
-                            <Icon name="check" className="h-4 w-4" />
-                        </button>
-                    </HoverTooltip>
-                </div>
+                <QuoteEditor comment={comment} onEditingChange={onEditingChange} onSave={onSave} />
             ) : (
                 <div className="oc-glass-popover oc-glass-floating flex max-w-[min(360px,80vw)] items-start gap-1 rounded-2xl py-1 ps-3 pe-1">
                     {comment ? (
-                        <div className="min-w-0 flex-1 whitespace-pre-wrap break-words py-1 text-sm text-foreground">{comment}</div>
+                        <div className="max-h-[min(40vh,18rem)] min-w-0 flex-1 overflow-y-auto overscroll-contain whitespace-pre-wrap wrap-anywhere py-1 text-sm text-foreground">{comment}</div>
                     ) : null}
                     <div className={cn('flex shrink-0 items-center', !comment && '-ms-2')}>
                         <HoverTooltip label={t('chat.chatInput.contextPreview.edit')}>

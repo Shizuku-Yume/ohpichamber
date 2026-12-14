@@ -249,3 +249,54 @@ test('loads an older quote source before scrolling to it', async () => {
         await dom.happyDOM.close();
     }
 });
+
+test('editing a long quote survives outside presses and page mark clicks until explicit close', async () => {
+    const { I18nProvider } = await import('@/lib/i18n');
+    const { emitPageMarkClick } = await import('./pageQuoteBridge');
+    const dom = new Window({ url: 'https://app.test' });
+    const globals = {
+        window: dom, document: dom.document, navigator: dom.navigator, Element: dom.Element, HTMLElement: dom.HTMLElement,
+        Node: dom.Node, getComputedStyle: dom.getComputedStyle.bind(dom), localStorage: dom.localStorage,
+        requestAnimationFrame: dom.requestAnimationFrame.bind(dom), cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom),
+        IS_REACT_ACT_ENVIRONMENT: true,
+    };
+    const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+    for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true });
+    const root = createRoot(document.createElement('div'));
+    const marks: ChatQuoteMark[] = [{
+        id: 'note', messageId: 'message', comment: 'long'.repeat(400),
+        anchor: { text: 'word', prefix: '', suffix: '', start: 0, page: { partId: 'page' } },
+        updateComment: () => true, remove: () => {},
+    }];
+    const store: ChatQuoteHighlightStore = {
+        publishMarks: () => {}, focusMark: () => {}, reveal: () => {},
+        subscribe: () => () => {}, getMarks: () => marks, getChipFocus: () => null, setRevealHandler: () => {},
+    };
+    const open = () => emitPageMarkClick({
+        partId: 'page', markId: 'note', measure: () => document.body.getBoundingClientRect(), portalTarget: null,
+    });
+    try {
+        await act(async () => root.render(
+            <I18nProvider><ChatQuoteHighlightLayer store={store} scrollNode={null}
+                loadHistoryUntilMessage={async () => true} scrollToMessage={async () => true} />
+            </I18nProvider>,
+        ));
+        await act(async () => open());
+        await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Edit comment"]')?.click());
+        const editor = document.querySelector('textarea');
+        expect(editor?.value).toBe(marks[0].comment);
+        await act(async () => { document.body.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true })); });
+        expect(document.querySelector('textarea')).toBe(editor);
+        await act(async () => open());
+        expect(document.querySelector('textarea')).toBe(editor);
+        await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Cancel"]')?.click());
+        expect(document.querySelector('textarea')).toBeNull();
+    } finally {
+        await act(async () => root.unmount());
+        await dom.happyDOM.close();
+        for (const [key, descriptor] of previous) {
+            if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+            else Reflect.deleteProperty(globalThis, key);
+        }
+    }
+});

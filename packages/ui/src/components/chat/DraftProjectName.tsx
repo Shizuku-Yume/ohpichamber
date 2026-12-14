@@ -13,7 +13,11 @@ const lastGraphemeStart = (label: string): number =>
 
 const MORPH_CLASS = 'inline-block max-w-full align-top font-medium data-[width-morphing]:overflow-hidden data-[width-morphing]:whitespace-nowrap';
 
-export const DraftProjectName: React.FC<{ label: string; trailingText?: string }> = ({ label, trailingText }) => {
+export const DraftProjectName: React.FC<{
+    label: string;
+    trailingText?: string;
+    renderWords?: (words: string) => React.ReactNode;
+}> = ({ label, trailingText, renderWords }) => {
     const ref = React.useRef<HTMLSpanElement>(null);
     useWidthMorph(ref);
     if (trailingText === undefined) {
@@ -21,7 +25,8 @@ export const DraftProjectName: React.FC<{ label: string; trailingText?: string }
     }
 
     const punctuation = leadingPunctuation(trailingText);
-    const words = trailingText.slice(punctuation.length);
+    const remainder = trailingText.slice(punctuation.length);
+    const words = renderWords ? renderWords(remainder) : remainder;
     if (!punctuation) {
         return <><span ref={ref} className={MORPH_CLASS}>{label}</span>{words}</>;
     }

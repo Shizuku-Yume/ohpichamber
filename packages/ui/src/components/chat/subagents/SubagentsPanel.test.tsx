@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import type { ApprovalRequest, Session, Subagent } from '@ohpichamber/agent-contract';
 import { useUIStore } from '@/stores/useUIStore';
+import { ThemeSystemProvider } from '@/contexts/ThemeSystemContext';
 import { I18nProvider } from '@/lib/i18n';
 import { SyncProvider } from '@/sync/sync-context';
 import { getSyncChildStores } from '@/sync/sync-refs';
@@ -60,9 +61,11 @@ describe('SubagentsPanel', () => {
   let restoreGlobals: () => void;
   const render = async () => {
     await act(async () => root.render(
-      <SyncProvider directory={directory}>
-        <I18nProvider><SubagentsPanel directory={directory} /></I18nProvider>
-      </SyncProvider>,
+      <ThemeSystemProvider>
+        <SyncProvider directory={directory}>
+          <I18nProvider><SubagentsPanel directory={directory} /></I18nProvider>
+        </SyncProvider>
+      </ThemeSystemProvider>,
     ));
   };
   const publish = async (patch: Partial<State>) => {

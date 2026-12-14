@@ -383,8 +383,9 @@ export const ChatQuoteHighlightLayer = React.memo(function ChatQuoteHighlightLay
     }, [clearTimers]);
 
     React.useEffect(() => onPageMarkClick((click) => {
+        if (editingRef.current) return;
         if (!click.markId) {
-            if (popoverRef.current?.measure && !editingRef.current) closePopover();
+            if (popoverRef.current?.measure) closePopover();
             return;
         }
         if (!marksRef.current.some((mark) => mark.id === click.markId && mark.anchor.page?.partId === click.partId)) return;
@@ -443,12 +444,12 @@ export const ChatQuoteHighlightLayer = React.memo(function ChatQuoteHighlightLay
             if (openTimerRef.current !== null) window.clearTimeout(openTimerRef.current);
             openTimerRef.current = window.setTimeout(() => {
                 openTimerRef.current = null;
-                showPopover(hit);
+                if (!editingRef.current) showPopover(hit);
             }, POPOVER_OPEN_DELAY_MS);
         };
 
         const handleClick = (event: MouseEvent) => {
-            if (lastPointerType === 'mouse') return;
+            if (editingRef.current || lastPointerType === 'mouse') return;
             if (window.getSelection()?.isCollapsed === false) return;
             const hit = markAtPoint(rangesRef.current, event.clientX, event.clientY);
             if (!hit) return;
@@ -481,7 +482,7 @@ export const ChatQuoteHighlightLayer = React.memo(function ChatQuoteHighlightLay
                 const parts = rangesRef.current.get(openMarkId);
                 const rect = parts ? boundsOf(parts) : popoverRef.current?.measure?.();
                 if (!rect) {
-                    closePopover();
+                    if (!editingRef.current) closePopover();
                     return;
                 }
                 setPopover((current) => (current && current.markId === openMarkId ? { ...current, rect } : current));
@@ -497,6 +498,7 @@ export const ChatQuoteHighlightLayer = React.memo(function ChatQuoteHighlightLay
             }
         };
         const handlePressOutside = (event: PointerEvent) => {
+            if (editingRef.current) return;
             // SAFETY: a pointer event target inside the document is always a
             // Node; `contains` only needs that.
             if (popoverElementRef.current?.contains(event.target as Node)) return;

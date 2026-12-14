@@ -1,4 +1,6 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
+import { DictationTargetRevision } from '@/components/chat/composer/input/useComposerDictationState';
 
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/icon/Icon';
@@ -16,7 +18,7 @@ import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 
-let recordingOwner: HTMLSpanElement | null = null;
+let recordingOwner: symbol | null = null;
 
 interface ComposerDictationProps {
  radius?: number | string;
@@ -85,7 +87,59 @@ const useModelDownloadProgress = (active: boolean): number | null => {
  return active ? percent : null;
 };
 
-export const ComposerDictation: React.FC<ComposerDictationProps> = ({
+type Footer = { node: HTMLSpanElement; props: ComposerDictationProps };
+const FooterContext = React.createContext<React.Dispatch<React.SetStateAction<Footer | null>> | null>(null);
+
+// The footer can disappear during selection. Keep a single recorder in the
+// column, and move only its controls between the footer and the compact row.
+export function ComposerRecordingHost({ children, covered, onRecordingChange }: {
+ children: React.ReactNode;
+ covered: boolean;
+ onRecordingChange: (active: boolean) => void;
+}) {
+ const revision = React.useRef(0);
+ const [footer, setFooter] = React.useState<Footer | null>(null);
+ const [active, setActive] = React.useState(false);
+ const lastProps = React.useRef<ComposerDictationProps | null>(null);
+ React.useLayoutEffect(() => {
+  if (footer) lastProps.current = footer.props;
+  else if (!active) lastProps.current = null;
+ }, [active, footer]);
+ const report = React.useCallback((value: boolean) => {
+  setActive(value);
+  onRecordingChange(value);
+ }, [onRecordingChange]);
+ const props = footer?.props ?? (active ? lastProps.current : null);
+ return (
+  <DictationTargetRevision.Provider value={revision}>
+   <FooterContext.Provider value={setFooter}>{children}</FooterContext.Provider>
+   {props ? <Recorder {...props} footer={footer?.node} compact={covered || !footer} report={report} /> : null}
+  </DictationTargetRevision.Provider>
+ );
+}
+
+export function ComposerDictation(props: ComposerDictationProps) {
+ const register = React.useContext(FooterContext);
+ const ref = React.useRef<HTMLSpanElement>(null);
+ React.useLayoutEffect(() => {
+  const node = ref.current;
+  if (!node || !register) return;
+  register({ node, props });
+  return () => register((current) => current?.node === node ? null : current);
+ }, [register, props]);
+ return register ? <span className="contents" ref={ref} /> : <Recorder {...props} />;
+}
+
+type RecorderProps = ComposerDictationProps & {
+ footer?: HTMLSpanElement;
+ compact?: boolean;
+ report?: (active: boolean) => void;
+};
+
+const Recorder: React.FC<RecorderProps> = ({
+ footer,
+ compact = false,
+ report,
  radius,
  isMobile,
  footerIconButtonClass,
@@ -109,20 +163,27 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
  const dictationShortcut = formatShortcutForDisplay(getEffectiveShortcutCombo('toggle_dictation', shortcutOverrides), '');
  const [supported] = React.useState(isDictationCaptureSupported);
 
+ const [owner] = React.useState(() => Symbol('composer'));
+ const revision = React.useContext(DictationTargetRevision);
+ const confirmed = React.useRef<number | undefined>(undefined);
  const pendingActionRef = React.useRef<'insert' | 'send' | null>(null);
  const composerMarkerRef = React.useRef<HTMLSpanElement | null>(null);
  const onInsertRef = React.useRef(onInsert);
  const onInsertAndSendRef = React.useRef(onInsertAndSend);
- React.useEffect(() => {
+ const onSendStartRef = React.useRef(onSendStart);
+ const onContentHeightChangeRef = React.useRef(onContentHeightChange);
+ React.useLayoutEffect(() => {
+  onSendStartRef.current = onSendStart;
+  onContentHeightChangeRef.current = onContentHeightChange;
   onInsertRef.current = onInsert;
   onInsertAndSendRef.current = onInsertAndSend;
- }, [onInsert, onInsertAndSend]);
+ }, [onInsert, onInsertAndSend, onSendStart, onContentHeightChange]);
 
  const dictation = useDictation({
   onTranscript: (text) => {
    const action = pendingActionRef.current;
    pendingActionRef.current = null;
-   if (action === 'send') {
+   if (action === 'send' && !compact && confirmed.current === revision?.current) {
     onInsertAndSendRef.current(text);
    } else {
     onInsertRef.current(text);
@@ -153,46 +214,28 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
  const statusRef = React.useRef(status);
  React.useLayoutEffect(() => {
   statusRef.current = status;
-  if (status === 'idle' && recordingOwner === composerMarkerRef.current) {
+  if (status === 'idle' && recordingOwner === owner) {
    recordingOwner = null;
   }
- });
+  report?.(status !== 'idle');
+  onActiveChange?.(status !== 'idle');
+ }, [owner, status, report, onActiveChange]);
 
  const startRecording = React.useCallback(() => {
-  if (!supported || !dictationEnabled || disabled || recordingOwner || statusRef.current !== 'idle') return;
-  recordingOwner = composerMarkerRef.current;
+  if (compact || !supported || !dictationEnabled || disabled || recordingOwner || statusRef.current !== 'idle') return;
+  recordingOwner = owner;
+  onStart?.();
   void startDictation();
- }, [supported, dictationEnabled, disabled, startDictation]);
-
- const onStartRef = React.useRef(onStart);
- React.useEffect(() => {
-  onStartRef.current = onStart;
- }, [onStart]);
- const onSendStartRef = React.useRef(onSendStart);
- React.useEffect(() => {
-  onSendStartRef.current = onSendStart;
- }, [onSendStart]);
+ }, [compact, supported, dictationEnabled, disabled, owner, onStart, startDictation]);
 
  const confirmWith = React.useCallback((action: 'insert' | 'send') => {
   pendingActionRef.current = action;
+  confirmed.current = revision?.current;
   if (action === 'send') {
    onSendStartRef.current?.();
   }
   void confirmDictation();
- }, [confirmDictation]);
-
- const wasIdleRef = React.useRef(true);
- React.useLayoutEffect(() => {
-  const idle = status === 'idle';
-  if (wasIdleRef.current && !idle) {
-   onStartRef.current?.();
-  }
-  wasIdleRef.current = idle;
- }, [status]);
-
- React.useLayoutEffect(() => {
-  onActiveChange?.(status !== 'idle');
- }, [status, onActiveChange]);
+ }, [confirmDictation, revision]);
 
  React.useEffect(() => {
   if (!shown) return;
@@ -206,37 +249,36 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
     ?? document.activeElement?.closest('form')
     ?? Array.from(document.querySelectorAll('[data-composer-dictation]'))
      .find((element) => !element.closest('[data-chat-column="pinned"]'))?.closest('form');
-   if (recordingOwner ? recordingOwner !== marker : !marker || !targetForm?.contains(marker)) return;
+   if (recordingOwner ? recordingOwner !== owner : !marker || !targetForm?.contains(marker)) return;
    event.stopImmediatePropagation();
    if (statusRef.current === 'idle') {
     startRecording();
    } else if (statusRef.current === 'recording' && !detail?.startOnly) {
-    confirmWith(dictationAutoSend ? 'send' : 'insert');
+    confirmWith(dictationAutoSend && !compact ? 'send' : 'insert');
    }
   };
   window.addEventListener('ohpichamber:dictation-toggle', onToggle);
   return () => window.removeEventListener('ohpichamber:dictation-toggle', onToggle);
- }, [shown, startRecording, confirmWith, dictationAutoSend]);
+ }, [shown, compact, footer, owner, startRecording, confirmWith, dictationAutoSend]);
 
  React.useEffect(() => {
-  const marker = composerMarkerRef.current;
   return () => {
-   if (recordingOwner === marker) recordingOwner = null;
+   if (recordingOwner === owner) recordingOwner = null;
   };
- }, [shown]);
+ }, [owner]);
 
  React.useEffect(() => {
-  if (status !== 'recording') {
+  if (compact || status !== 'recording') {
    return;
   }
   const onKeyDown = (event: KeyboardEvent) => {
-   if (event.isComposing || !composerMarkerRef.current || recordingOwner !== composerMarkerRef.current) {
+   if (event.isComposing || !composerMarkerRef.current || recordingOwner !== owner) {
     return;
    }
    if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
     event.preventDefault();
     event.stopImmediatePropagation();
-    confirmWith(dictationAutoSend ? 'send' : 'insert');
+    confirmWith(dictationAutoSend && !compact ? 'send' : 'insert');
     return;
    }
    if (event.key === 'Escape') {
@@ -247,7 +289,7 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
   };
   window.addEventListener('keydown', onKeyDown, { capture: true });
   return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
- }, [status, confirmWith, cancelDictation, dictationAutoSend]);
+ }, [compact, status, owner, confirmWith, cancelDictation, dictationAutoSend]);
 
  const overlayRef = React.useRef<HTMLDivElement | null>(null);
  const transcriptAreaRef = React.useRef<HTMLDivElement | null>(null);
@@ -256,10 +298,6 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
  const isActiveStatus = status !== 'idle';
  const hasSalvageText = status === 'failed' && Boolean(partialTranscript.trim());
 
- const onContentHeightChangeRef = React.useRef(onContentHeightChange);
- React.useEffect(() => {
-  onContentHeightChangeRef.current = onContentHeightChange;
- }, [onContentHeightChange]);
  const hasReportedHeightRef = React.useRef(false);
  React.useLayoutEffect(() => {
   if (!hasSalvageText) {
@@ -358,10 +396,10 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
   },
  } as const;
 
- return (
+ const controls = (
   <>
    <span ref={composerMarkerRef} data-composer-dictation hidden />
-   {renderTrigger ? (
+   {renderTrigger && !compact ? (
     <Tooltip>
      <TooltipTrigger asChild>
       <Button
@@ -395,7 +433,7 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
      {isMobile ? (
       <div aria-hidden="true" data-dictation-glass="true" className="oc-surface-floating pointer-events-none absolute inset-0 -z-10" />
      ) : null}
-     {topAccessory}
+     {!compact && topAccessory}
      <ScrollableOverlay
       ref={transcriptAreaRef}
       outerClassName="flex-1 min-h-0"
@@ -475,7 +513,7 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
          >
           <Icon name="check" className={controlIconClass} />
          </Button>
-         <Button
+         {!compact && <Button
           variant="ghost"
           size="icon"
           type="button"
@@ -486,7 +524,7 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
           aria-label={t('chat.dictation.insertAndSend')}
          >
           <Icon name="send-plane-2" className={cn('size-4', sendIconSizeClass)} />
-         </Button>
+         </Button>}
         </>
        ) : status === 'uploading' ? (
         <Button
@@ -554,4 +592,12 @@ export const ComposerDictation: React.FC<ComposerDictationProps> = ({
    ) : null}
   </>
  );
+ if (compact) {
+  return isActive ? (
+   <div className="chat-input-column absolute inset-x-0 bottom-full z-50 h-24">
+    {controls}
+   </div>
+  ) : null;
+ }
+ return footer ? createPortal(controls, footer) : controls;
 };

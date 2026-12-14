@@ -7,8 +7,7 @@ import { DraftsHerePicker } from './DraftsHerePicker';
 /**
  * Where a new session will run: the project and the directory within it.
  *
- * Desktop uses a searchable project popup and an inline branch/worktree
- * select; mobile uses bottom sheets, because a native select over a
+ * Desktop uses searchable project and branch/worktree popups; mobile uses bottom sheets, because a native select over a
  * keyboard-resized viewport is unusable. Both render the same options from
  * the same hook, and both offer creating a worktree inline so the user does
  * not have to leave the draft to make one.
@@ -31,20 +30,10 @@ import {
     CommandItem,
     CommandList,
 } from '@/components/ui/command';
-import { handleDropdownNavigationKey, shouldDismissDropdown } from '@/components/ui/dropdown-navigation';
+import { handleDropdownNavigationKey } from '@/components/ui/dropdown-navigation';
 import { isIMECompositionEvent } from '@/lib/ime';
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectLabel,
-    SelectSeparator,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { useI18n } from '@/lib/i18n';
-import { matchesRankQuery, rankByQuery } from '@/lib/search/fuzzySearch';
+import { rankByQuery } from '@/lib/search/fuzzySearch';
 import { PROJECT_COLOR_MAP, PROJECT_ICON_MAP, ProjectIconImage } from '@/lib/projectMeta';
 import { createWorktreeDraft } from '@/lib/worktreeSessionCreator';
 import { shortcutRegistry } from '@/lib/shortcuts';
@@ -142,6 +131,82 @@ export function ProjectLabel({ project, theme }: { project: DraftTargetProject; 
     );
 }
 
+const filterBranches = (props: DraftTargetProps, query: string) => {
+    const { projectRootBranchOption, worktreeBranchOptions, selectedDirectory, selectedBranchLabel, selectedBranchIsKnown } = props;
+    const items = projectRootBranchOption ? [projectRootBranchOption, ...worktreeBranchOptions] : [...worktreeBranchOptions];
+    if (selectedDirectory && !selectedBranchIsKnown && !findIntegrateCheckout(selectedDirectory)
+        && !items.some((item) => item.value === selectedDirectory)) {
+        items.push({ value: selectedDirectory, label: selectedBranchLabel || selectedDirectory });
+    }
+    return rankByQuery(items, query, (item) => [item.label, item.value]);
+};
+
+function handleSearchKey(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (isIMECompositionEvent(event)) {
+        event.stopPropagation();
+        return;
+    }
+    handleDropdownNavigationKey(event, (key) => {
+        event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    });
+}
+
+function BranchSearch({ target, selectedValue, onChoose, inputRef }: {
+    target: DraftTargetProps;
+    selectedValue: string;
+    onChoose: (value: string) => void;
+    inputRef: React.RefObject<HTMLInputElement | null>;
+}) {
+    const { t } = useI18n();
+    const [query, setQuery] = React.useState('');
+    const [active, setActive] = React.useState(selectedValue);
+    const rows = React.useMemo(() => filterBranches(target, query), [target, query]);
+    const activeRow = rows.find((option) => option.value === active) ?? rows[0];
+    return (
+        <Command className="min-h-0 flex-1" shouldFilter={false} value={activeRow?.value ?? ''} onValueChange={setActive}>
+            <CommandInput
+                ref={inputRef}
+                aria-label={t('chat.chatInput.draftPicker.searchBranches')}
+                placeholder={t('chat.chatInput.draftPicker.searchBranches')}
+                value={query}
+                onValueChange={(next) => {
+                    setQuery(next);
+                    setActive(next.trim() ? '' : selectedValue);
+                }}
+                onKeyDown={handleSearchKey}
+            />
+            <CommandList label={t('chat.chatInput.branch')}>
+                {!rows.length && <div role="status" className="px-3 py-6 text-center typography-ui-label text-muted-foreground">
+                    {t('session.newWorktree.noBranchesFound')}
+                </div>}
+                {rows.map((option, index) => {
+                    const root = option.value === target.projectRootBranchOption?.value;
+                    const previousRoot = rows[index - 1]?.value === target.projectRootBranchOption?.value;
+                    return (
+                        <React.Fragment key={option.value}>
+                            {!query.trim() && (index === 0 || previousRoot) ? (
+                                <div className="px-2 py-1.5 typography-meta text-muted-foreground">
+                                    {t(root ? 'chat.chatInput.projectRoot' : 'chat.chatInput.worktrees')}
+                                </div>
+                            ) : null}
+                            <CommandItem
+                                value={option.value}
+                                onSelect={() => onChoose(option.value)}
+                                aria-current={selectedValue === option.value || undefined}
+                                title={option.value}
+                            >
+                                <Icon name={root ? 'folder' : 'git-branch'} className="size-4 shrink-0 text-muted-foreground" />
+                                <span className="min-w-0 flex-1 truncate">{option.pending ? '⏳ ' : ''}{option.label}</span>
+                                {selectedValue === option.value ? <Icon name="check" className="size-4 shrink-0" /> : null}
+                            </CommandItem>
+                        </React.Fragment>
+                    );
+                })}
+            </CommandList>
+        </Command>
+    );
+}
+
 function DraftTargetSelectorsView(props: DraftTargetProps) {
     const { t } = useI18n();
     const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
@@ -150,10 +215,7 @@ function DraftTargetSelectorsView(props: DraftTargetProps) {
         selectedProject,
         selectedDirectory,
         selectedBranchLabel,
-        selectedBranchIsKnown,
         hasUncommittedChanges,
-        projectRootBranchOption,
-        worktreeBranchOptions,
         branchItems,
         showBranchSelector,
         onProjectChange,
@@ -167,10 +229,8 @@ function DraftTargetSelectorsView(props: DraftTargetProps) {
     const [projectFocusReturn, setProjectFocusReturn] = React.useState(false);
     const projectTriggerRef = React.useRef<HTMLButtonElement>(null);
     const worktreeTriggerRef = React.useRef<HTMLButtonElement>(null);
-    // Controlled Select closes can omit finalFocus's interaction type.
-    const keyboardCloseRef = React.useRef(false);
+    const branchSearchRef = React.useRef<HTMLInputElement>(null);
     const getComposerInput = () => projectTriggerRef.current?.closest('form')?.querySelector<HTMLElement>('[data-chat-input="true"] .cm-content');
-    const getFinalFocus = () => keyboardCloseRef.current ? getComposerInput() : true;
     const projectSearchRef = React.useRef<HTMLInputElement>(null);
     const [projectPortalContainer, setProjectPortalContainer] = React.useState<HTMLElement | null>(null);
     const [projectCollisionBoundary, setProjectCollisionBoundary] = React.useState<Element | null>(null);
@@ -180,26 +240,9 @@ function DraftTargetSelectorsView(props: DraftTargetProps) {
         setProjectPortalContainer(dialog instanceof HTMLElement ? dialog : null);
         setProjectCollisionBoundary(element?.closest('main') ?? null);
     }, []);
-    // The popover owns no shortcut suspension (unlike Select/DropdownMenu
-    // wrappers), so suspend global shortcuts while the project popup is
-    // open and restore them on close/unmount.
-    const projectSuspendRef = React.useRef<(() => void) | null>(null);
     React.useEffect(() => {
-        if (openPicker !== 'project') return;
-        projectSuspendRef.current?.();
-        projectSuspendRef.current = shortcutRegistry.suspend();
-        return () => {
-            projectSuspendRef.current?.();
-            projectSuspendRef.current = null;
-        };
+        if (openPicker) return shortcutRegistry.suspend();
     }, [openPicker]);
-    const handlePickerKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-        if (openPicker === null || !shouldDismissDropdown(event)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        keyboardCloseRef.current = true;
-        setOpenPicker(null);
-    };
 
     useKeybind('open_draft_project_picker', () => {
         projectTriggerRef.current?.focus();
@@ -333,19 +376,7 @@ function DraftTargetSelectorsView(props: DraftTargetProps) {
                                     placeholder={t('chat.chatInput.draftPicker.searchProjects')}
                                     value={projectQuery}
                                     onValueChange={setProjectQuery}
-                                    onKeyDown={(event) => {
-                                        if (isIMECompositionEvent(event)) {
-                                            event.stopPropagation();
-                                            return;
-                                        }
-                                        handleDropdownNavigationKey(event, (navigationKey) => {
-                                            event.currentTarget.dispatchEvent(new KeyboardEvent('keydown', {
-                                                key: navigationKey,
-                                                bubbles: true,
-                                                cancelable: true,
-                                            }));
-                                        });
-                                    }}
+                                    onKeyDown={handleSearchKey}
                                 />
                                 <CommandList label={t('chat.chatInput.draftPicker.projectTitle')}>
                                     {filteredProjects.length === 0 ? (
@@ -391,34 +422,30 @@ function DraftTargetSelectorsView(props: DraftTargetProps) {
             </Popover.Root>
 
             {showBranchSelector ? (
-                <Select
-                    value={selectedDirectory ?? branchItems[0]?.value ?? normalizePath(selectedProject.path) ?? ''}
+                <Popover.Root
                     open={openPicker === 'worktree'}
                     onOpenChange={(open, details) => {
-                        keyboardCloseRef.current = !open && details.event.type === 'keydown';
-                        setOpenPicker(open ? 'worktree' : null);
+                        if (open) setOpenPicker('worktree');
+                        else {
+                            setOpenPicker(null);
+                            if (details.reason === 'escape-key') (getComposerInput() ?? worktreeTriggerRef.current)?.focus();
+                        }
                     }}
-                    onValueChange={handleDirectoryChange}
-                    disableGlobalShortcuts
                 >
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <SelectTrigger
-                                ref={worktreeTriggerRef}
-                                onKeyDown={handlePickerKeyDown}
-                                className="h-7 min-w-0 w-fit max-w-[48vw] sm:max-w-[20rem] border-transparent bg-transparent px-1.5 hover:[background-image:none] data-[popup-open]:[background-image:none]"
+                            <Popover.Trigger
+                                render={<Button ref={worktreeTriggerRef} variant="ghost" size="sm" type="button" />}
+                                onPointerDownCapture={(event) => syncProjectPopupContainers(event.currentTarget)}
+                                onFocusCapture={(event) => syncProjectPopupContainers(event.currentTarget)}
+                                className="h-7 min-w-0 w-fit max-w-[48vw] sm:max-w-[20rem] bg-transparent px-1.5 normal-case"
                             >
                                 {hasUncommittedChanges ? (
-                                    <Icon
-                                        name="alert"
-                                        className="size-3.5 shrink-0 text-[var(--status-warning)]"
-                                        aria-label={t('chat.draftDirtyNotice.indicatorAria')}
-                                    />
+                                    <Icon name="alert" className="size-3.5 shrink-0 text-[var(--status-warning)]" aria-label={t('chat.draftDirtyNotice.indicatorAria')} />
                                 ) : null}
-                                <SelectValue>
-                                    {selectedBranchLabel ?? t('chat.chatInput.branch')}
-                                </SelectValue>
-                            </SelectTrigger>
+                                <span className="truncate">{selectedBranchLabel ?? t('chat.chatInput.branch')}</span>
+                                <Icon name="arrow-down-s" className="size-4 shrink-0 opacity-50" />
+                            </Popover.Trigger>
                         </TooltipTrigger>
                         {hasUncommittedChanges ? (
                             <TooltipContent showArrow side="top" sideOffset={8} className="max-w-72">
@@ -426,36 +453,37 @@ function DraftTargetSelectorsView(props: DraftTargetProps) {
                             </TooltipContent>
                         ) : null}
                     </Tooltip>
-                    <SelectContent side="bottom" align="start" sideOffset={4} collisionAvoidance={{ side: 'none' }} constrainToMain className="w-max min-w-48" onKeyDown={handlePickerKeyDown} finalFocus={getFinalFocus}>
-                        {projectRootBranchOption ? (
-                            <SelectGroup>
-                                <SelectLabel>{t('chat.chatInput.projectRoot')}</SelectLabel>
-                                <SelectItem key={projectRootBranchOption.value} value={projectRootBranchOption.value} className="max-w-[24rem] truncate">
-                                    {projectRootBranchOption.label}
-                                </SelectItem>
-                            </SelectGroup>
-                        ) : null}
-                        {projectRootBranchOption ? <SelectSeparator /> : null}
-                        <WorktreeCreateActions
-                            onQuick={() => { setOpenPicker(null); void createWorktreeDraft(); }}
-                            onCustom={onCreateCustomWorktree ? () => { setOpenPicker(null); onCreateCustomWorktree(); } : undefined}
-                        />
-                        {worktreeBranchOptions.length > 0 ? <SelectSeparator /> : null}
-                        {worktreeBranchOptions.length > 0 ? <SelectGroup>
-                            <SelectLabel>{t('chat.chatInput.worktrees')}</SelectLabel>
-                            {worktreeBranchOptions.map((option) => (
-                                <SelectItem key={option.value} value={option.value} className="max-w-[24rem] truncate">
-                                    {option.pending ? '⏳ ' : ''}{option.label}
-                                </SelectItem>
-                            ))}
-                        </SelectGroup> : null}
-                        {selectedDirectory && !selectedBranchIsKnown && !findIntegrateCheckout(selectedDirectory) ? (
-                            <SelectItem value={selectedDirectory} className="max-w-[24rem] truncate">
-                                {selectedBranchLabel}
-                            </SelectItem>
-                        ) : null}
-                    </SelectContent>
-                </Select>
+                    <Popover.Portal container={projectPortalContainer ?? undefined}>
+                        <Popover.Positioner side="bottom" align="start" sideOffset={4} collisionBoundary={projectCollisionBoundary ?? undefined} className="app-region-no-drag z-50">
+                            <Popover.Popup
+                                role="dialog"
+                                aria-label={t('chat.chatInput.branch')}
+                                className={cn(dropdownMenuPopupClass, 'flex w-80 max-w-[calc(100vw-2rem)] flex-col p-0')}
+                                initialFocus={branchSearchRef}
+                                finalFocus={false}
+                            >
+                                {openPicker === 'worktree' && (
+                                    <BranchSearch
+                                        target={props}
+                                        inputRef={branchSearchRef}
+                                        selectedValue={selectedDirectory ?? branchItems[0]?.value ?? normalizePath(selectedProject.path) ?? ''}
+                                        onChoose={(value) => {
+                                            handleDirectoryChange(value);
+                                            (getComposerInput() ?? worktreeTriggerRef.current)?.focus();
+                                        }}
+                                    />
+                                )}
+                                <div className="shrink-0 border-t p-1">
+                                    <WorktreeCreateActions
+                                        onQuick={() => { setOpenPicker(null); void createWorktreeDraft(); }}
+                                        onCustom={onCreateCustomWorktree ? () => { setOpenPicker(null); onCreateCustomWorktree(); } : undefined}
+                                    />
+                                </div>
+                                <GlassRedrawGuard />
+                            </Popover.Popup>
+                        </Popover.Positioner>
+                    </Popover.Portal>
+                </Popover.Root>
             ) : null}
             <DraftFolderTarget />
             <div className="ms-auto flex shrink-0 items-center gap-2">
@@ -556,10 +584,7 @@ export function MobileDraftTargetSheets(
         projects,
         selectedProject,
         selectedDirectory,
-        selectedBranchLabel,
-        selectedBranchIsKnown,
         projectRootBranchOption,
-        worktreeBranchOptions,
         branchItems,
         onProjectChange,
         onDirectoryChange,
@@ -569,8 +594,14 @@ export function MobileDraftTargetSheets(
         theme,
     } = props;
 
+    useKeybind('open_draft_project_picker', () => onOpenPickerChange('project'));
+    useKeybind('open_draft_worktree_picker', () => {
+        if (!props.showBranchSelector) return false;
+        onOpenPickerChange('branch');
+    });
     const [branchQuery, setBranchQuery] = React.useState('');
 
+    const branches = openPicker === 'branch' ? filterBranches(props, branchQuery) : [];
     React.useEffect(() => {
         setBranchQuery('');
     }, [openPicker]);
@@ -597,12 +628,12 @@ export function MobileDraftTargetSheets(
                     <Input
                         value={branchQuery}
                         onChange={(event) => setBranchQuery(event.target.value)}
+                        aria-label={t('chat.chatInput.draftPicker.searchBranches')}
                         placeholder={t('chat.chatInput.draftPicker.searchBranches')}
                         className="h-9"
                     />
                     <div className="flex flex-col">
                         {(() => {
-                            const matches = (label: string) => matchesRankQuery([label], branchQuery);
                             const selectedValue = selectedDirectory
                                 ?? branchItems[0]?.value
                                 ?? normalizePath(selectedProject.path)
@@ -627,7 +658,7 @@ export function MobileDraftTargetSheets(
                             );
                             return (
                                 <>
-                                    {projectRootBranchOption && matches(projectRootBranchOption.label) ? (
+                                    {projectRootBranchOption && branches.includes(projectRootBranchOption) ? (
                                         <>
                                             <div className="px-2 pb-1 pt-1.5 text-muted-foreground typography-meta">
                                                 {t('chat.chatInput.projectRoot')}
@@ -645,11 +676,11 @@ export function MobileDraftTargetSheets(
                                     <div className="px-2 pb-1 pt-2 text-muted-foreground typography-meta">
                                         {t('chat.chatInput.worktrees')}
                                     </div>
-                                    {rankByQuery(worktreeBranchOptions, branchQuery, (option) => [option.label])
+                                    {branches.filter((option) => option !== projectRootBranchOption)
                                         .map((option) => renderRow(option.value, `${option.pending ? '⏳ ' : ''}${option.label}`))}
-                                    {selectedDirectory && !selectedBranchIsKnown && !findIntegrateCheckout(selectedDirectory) && matches(selectedBranchLabel ?? '')
-                                        ? renderRow(selectedDirectory, selectedBranchLabel, 'unknown-current')
-                                        : null}
+                                    {!branches.length && <div role="status" className="px-2 py-2 typography-meta text-muted-foreground">
+                                        {t('session.newWorktree.noBranchesFound')}
+                                    </div>}
                                 </>
                             );
                         })()}

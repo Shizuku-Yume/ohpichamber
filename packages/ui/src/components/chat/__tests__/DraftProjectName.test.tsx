@@ -26,6 +26,17 @@ const globals = {
   HTMLHeadingElement: browser.HTMLHeadingElement,
   HTMLSpanElement: browser.HTMLSpanElement,
   Event: browser.Event,
+  KeyboardEvent: browser.KeyboardEvent,
+  HTMLInputElement: browser.HTMLInputElement,
+  HTMLButtonElement: browser.HTMLButtonElement,
+  InputEvent: browser.InputEvent,
+  MouseEvent: browser.MouseEvent,
+  CustomEvent: browser.CustomEvent,
+  MutationObserver: browser.MutationObserver,
+  IntersectionObserver: browser.IntersectionObserver,
+  ShadowRoot: browser.ShadowRoot,
+  requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+  cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
   localStorage: browser.localStorage,
   sessionStorage: browser.sessionStorage,
   getComputedStyle: browser.getComputedStyle.bind(browser),
@@ -154,4 +165,75 @@ test('renderDraftTitle keeps trailing punctuation attached to the inserted proje
   expect(heading?.textContent).toBe('מה בונים ב-MyProject?');
   const nowrapTail = heading?.querySelector('span > span.whitespace-nowrap');
   expect(nowrapTail?.textContent).toBe('t?');
+});
+
+test('new-session heading invokes the picker but the project label remains noninteractive', async () => {
+  const { shortcutRegistry } = await import('@/lib/shortcuts');
+  let requests = 0;
+  const off = shortcutRegistry.register('open_draft_project_picker', () => { requests += 1; });
+  try {
+    for (const text of ['What are we working on in {project}?', '在 {project} 中做些什么？', 'New session']) {
+      await act(async () => root.render(<h1>{renderDraftTitle(text, 'Project')}</h1>));
+      const title = host.querySelector('h1');
+      expect(title?.textContent).toBe(text.replace('{project}', 'Project'));
+      expect(title?.querySelectorAll('button').length).toBe(1);
+      expect(title?.querySelector('button')?.textContent).not.toContain('Project');
+      title?.querySelector('span')?.click();
+      title?.querySelector('button')?.click();
+    }
+    expect(requests).toBe(3);
+  } finally {
+    off();
+  }
+});
+
+test('desktop draft worktree search filters by branch and path, Enter selects only a visible option, reopening resets search', async () => {
+  const { DraftTargetSelectors } = await import('../composer/ui/DraftTargetSelectors');
+  const { themes } = await import('@/lib/theme/themes');
+  const { shortcutRegistry } = await import('@/lib/shortcuts');
+  const target = { ...project, kind: 'project' as const };
+  const main = { label: 'main', value: directory };
+  const worktrees = [{ label: 'feature', value: '/tmp/trees/november' }, { label: 'release', value: '/tmp/trees/december' }];
+  const selected: string[] = [];
+  await act(async () => root.render(
+    <I18nProvider>
+      <form>
+        <h1>{renderDraftTitle('Work on {project}?', 'Example')}</h1>
+        <DraftTargetSelectors
+          projects={[target]} selectedProject={target} selectedDirectory={directory}
+          selectedBranchLabel="main" selectedBranchIsKnown hasUncommittedChanges={false}
+          projectRootBranchOption={main} worktreeBranchOptions={worktrees}
+          branchItems={[main, ...worktrees]} showBranchSelector onProjectChange={() => {}}
+          onDirectoryChange={(value) => selected.push(value)} theme={themes[0]}
+        />
+      </form>
+    </I18nProvider>,
+  ));
+  const search = () => document.querySelector<HTMLInputElement>('input[placeholder="Search branches..."]');
+  const open = () => act(async () => {
+    shortcutRegistry.invoke('open_draft_worktree_picker');
+  });
+  const change = (query: string) => act(async () => {
+    const input = search();
+    if (!input) throw new Error('Missing search');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, query);
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  });
+  const enter = () => act(async () => {
+    search()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  });
+  await open();
+  expect(search()).not.toBeNull();
+  await change('november');
+  expect(document.querySelector('[cmdk-list]')?.textContent).toBe('feature');
+  await change('no-branches-zzzzzzzz');
+  expect(document.querySelector('[cmdk-list]')?.textContent).toBe('No branches found');
+  expect(document.querySelector('[role=dialog]')?.textContent).toContain('Quick worktree');
+  await enter();
+  expect(selected).toEqual([]);
+  await change('release');
+  await enter();
+  expect(selected).toEqual(['/tmp/trees/december']);
+  await open();
+  expect(search()?.value).toBe('');
 });

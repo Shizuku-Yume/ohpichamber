@@ -227,3 +227,74 @@ test('a start-only request starts an idle composer but never confirms its record
     expect(completions).toHaveLength(0);
     expect(messages).toEqual([]);
 });
+
+const { ComposerRecordingHost } = await import('./ComposerDictation');
+
+for (const overlay of ['selection', 'read-only']) {
+    test(`${overlay} keeps one accessible recorder, leaves navigation keys alone and can only insert`, async () => {
+        const states: boolean[] = [];
+        const report = (active: boolean) => { states.push(active); };
+        const render = (covered: boolean) => act(async () => root.render(
+            <ComposerRecordingHost covered={covered} onRecordingChange={report}>
+                {covered && overlay === 'selection' ? null : (
+                    <div hidden={covered}><Composer session="main" /></div>
+                )}
+            </ComposerRecordingHost>,
+        ));
+        await render(false);
+        focus('main');
+        await toggle();
+        expect(starts).toHaveLength(1);
+        await render(true);
+        expect(document.querySelector('[role="dialog"]')?.closest('[hidden]')).toBeNull();
+        expect(document.querySelector('button[aria-label="chat.dictation.insertAndSend"]')).toBeNull();
+        expect(document.querySelector('button[aria-label="chat.dictation.insert"]')).not.toBeNull();
+        for (const key of ['Escape', 'Enter']) {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            await act(async () => window.dispatchEvent(event));
+            expect(event.defaultPrevented).toBe(false);
+        }
+        expect(completions).toHaveLength(0);
+        await toggle();
+        await render(false);
+        await finish();
+        expect(starts).toHaveLength(1);
+        expect(messages).toEqual([]);
+        expect(insertions).toEqual([{ session: 'main', text: 'transcript' }]);
+        expect(states.at(-1)).toBe(false);
+    });
+}
+
+test('returning from selection before confirming restores controls without another microphone start', async () => {
+    const render = (selecting: boolean) => act(async () => root.render(
+        <ComposerRecordingHost covered={selecting} onRecordingChange={() => {}}>
+            {!selecting && <Composer session="main" />}
+        </ComposerRecordingHost>,
+    ));
+    await render(false);
+    await toggle();
+    await render(true);
+    await render(false);
+    expect(document.querySelector('#main [role="dialog"]')).not.toBeNull();
+    await toggle();
+    await finish();
+    expect(starts).toHaveLength(1);
+    expect(messages).toHaveLength(1);
+});
+
+test('a draft that moved before the transcript returned keeps a confirmed send as unsent text', async () => {
+    const { DictationTargetRevision } = await import('@/components/chat/composer/input/useComposerDictationState');
+    const revision = { current: 0 };
+    await act(async () => root.render(
+        <DictationTargetRevision.Provider value={revision}>
+            <Composer session="main" />
+        </DictationTargetRevision.Provider>,
+    ));
+    focus('main');
+    await toggle();
+    await toggle();
+    revision.current += 1;
+    await finish();
+    expect(messages).toEqual([]);
+    expect(insertions).toEqual([{ session: 'main', text: 'transcript' }]);
+});

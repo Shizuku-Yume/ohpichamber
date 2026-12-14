@@ -17,6 +17,8 @@ import { ChatInput } from '../ChatInput';
 import { PermissionDock } from '../PermissionDock';
 import { FormDock } from '../FormDock';
 import { MessageSelectionBar } from '../messageSelection/MessageSelectionBar';
+import { ComposerPromptReadOnly } from '../composer/input/useComposerDictationState';
+import { ComposerRecordingHost } from '@/components/dictation/ComposerDictation';
 import { ReadOnlyPromptBanner } from './ReadOnlyPromptBanner';
 
 const ComposerRiders: React.FC<{
@@ -156,6 +158,7 @@ export const ComposerSlot: React.FC<{
     active,
     scrollToBottomOnSend,
 }) => {
+        const [recording, setRecording] = React.useState(false);
         return (
             <div
                 ref={attachComposerSlot}
@@ -190,13 +193,18 @@ export const ComposerSlot: React.FC<{
                         isMobile={isMobile}
                         messageSelectionActive={messageSelectionActive}
                     />
-                ) : (
-                    <ChatInput
-                        active={active}
-                        scrollToBottom={scrollToBottomOnSend}
-                        draftPresentationExiting={draftPresentationExiting}
-                    />
-                )}
+                ) : null}
+                <ComposerRecordingHost covered={promptReadOnly || messageSelectionActive} onRecordingChange={setRecording}>
+                    {(!promptReadOnly || recording) && (
+                        <ComposerPromptReadOnly.Provider value={promptReadOnly}>
+                            <ChatInput
+                                active={active && !promptReadOnly}
+                                scrollToBottom={scrollToBottomOnSend}
+                                draftPresentationExiting={draftPresentationExiting}
+                            />
+                        </ComposerPromptReadOnly.Provider>
+                    )}
+                </ComposerRecordingHost>
             </div>
         );
     };

@@ -87,7 +87,7 @@ beforeEach(async () => {
     dom = new Window({ url: 'http://localhost' });
     Object.assign(dom, { AudioContext: FakeAudioContext });
     descriptors = {};
-    const globals = { window: dom, document: dom.document, HTMLElement: dom.HTMLElement, Element: dom.Element, requestAnimationFrame: dom.requestAnimationFrame.bind(dom), cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom), IS_REACT_ACT_ENVIRONMENT: true };
+    const globals = { localStorage: dom.localStorage, getComputedStyle: dom.getComputedStyle.bind(dom), window: dom, document: dom.document, HTMLElement: dom.HTMLElement, Element: dom.Element, requestAnimationFrame: dom.requestAnimationFrame.bind(dom), cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom), IS_REACT_ACT_ENVIRONMENT: true };
     for (const [key, value] of Object.entries(globals)) {
         descriptors[key] = Object.getOwnPropertyDescriptor(globalThis, key);
         Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
@@ -294,3 +294,58 @@ test('closing the panel after the annotation surface unmounted finishes the reco
     expect(recordings()).toEqual([]);
     expect(stoppedTracks).toBe(2);
 });
+
+for (const editing of [false, true]) {
+    test(`a ${editing ? 'quote edit' : 'selection comment'} locks while recording and appends to the latest typed text`, async () => {
+        const { ThemeSystemProvider } = await import('@/contexts/ThemeSystemContext');
+        const { CommentField } = await import('@/components/chat/message/SelectionCommentInput');
+        const { useConfigStore } = await import('@/stores/useConfigStore');
+        const previous = useConfigStore.getState().dictationEnabled;
+        useConfigStore.setState({ dictationEnabled: true });
+        const changes: string[] = [];
+        let submitted = 0;
+        const renderField = (value: string) => act(async () => root.render(
+            <I18nProvider>
+                <FieldDictationHost client={client} />
+                <Panel open />
+                <ThemeSystemProvider>
+                    <CommentField
+                        value={value} onChange={(text) => changes.push(text)} editing={editing}
+                        onSubmit={() => { submitted += 1; }} onCancel={() => { }}
+                    >
+                        {(submit) => <button type="button" id="enter" onClick={submit} />}
+                    </CommentField>
+                </ThemeSystemProvider>
+            </I18nProvider>,
+        ));
+        const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+        try {
+            await renderField('');
+            await act(async () => button('Start dictation')?.click());
+            await settle();
+            expect(document.querySelector('[data-comment-locked]')).not.toBeNull();
+            expect(button(editing ? 'Save comment' : 'Attach')?.disabled).toBe(true);
+            await act(async () => document.querySelector<HTMLButtonElement>('#enter')?.click());
+            expect(submitted).toBe(0);
+            await act(async () => speak());
+            await renderField('typed during capture');
+            await act(async () => button('Insert transcript')?.click());
+            await settle();
+            expect(changes).toEqual(['typed during capture spoken ']);
+            expect(button(editing ? 'Save comment' : 'Attach')?.disabled).toBe(false);
+            await act(async () => document.querySelector<HTMLButtonElement>('#enter')?.click());
+            expect(submitted).toBe(1);
+            await act(async () => button('Start dictation')?.click());
+            await settle();
+            const stale = useFieldDictationStore.getState().recordings.at(-1);
+            expect(stale?.fieldKey.startsWith('chat-comment:')).toBe(true);
+            await show(true);
+            await settle();
+            await stale?.insert('late');
+            expect(changes).toEqual(['typed during capture spoken ']);
+            expect(recordings()).toEqual([]);
+        } finally {
+            useConfigStore.setState({ dictationEnabled: previous });
+        }
+    });
+}

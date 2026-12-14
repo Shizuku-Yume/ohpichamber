@@ -140,6 +140,63 @@ describe('issue 2710: daily scheduled task double execution at the configured ti
   vi.restoreAllMocks();
  });
 
+ it('drops queued occurrences on stop without interrupting or rearming the active dispatch', async () => {
+  vi.setSystemTime(UTC(2026, 0, 1, 14, 0));
+  const tasks = ['one', 'two'].map(id => ({ ...makeTask({ kind: 'daily', times: ['15:00'] }), id }));
+  const stores = new Map(tasks.map(task => [task.id, createSharedProjectConfigRuntime(task)]));
+  const deps = createRuntimeDeps({
+   reconcileLoopTasks: async () => tasks,
+   updateScheduledTaskState: (pid, tid, patch) => stores.get(tid).updateScheduledTaskState(pid, tid, patch),
+   updateScheduledTaskStateIf: (pid, tid, predicate, patch) => stores.get(tid).updateScheduledTaskStateIf(pid, tid, predicate, patch),
+  });
+  const gate = Promise.withResolvers();
+  installSessionService(gate.promise);
+  const runtime = createScheduledTasksRuntime({ ...deps, maxGlobalConcurrency: 1 });
+  try {
+   await runtime.start();
+   await vi.advanceTimersByTimeAsync(HOUR + 3_000);
+   expect(runtime.getStatus()).toMatchObject({ runningScheduledTasksCount: 1, queuedScheduledTasksCount: 1 });
+   const busy = await Promise.all(tasks.map(task => runtime.runNow('p1', task.id)));
+   expect(busy).toEqual(expect.arrayContaining([
+    expect.objectContaining({ running: true }), expect.objectContaining({ queued: true }),
+   ]));
+   await runtime.stop();
+   expect(runtime.getStatus()).toMatchObject({ runningScheduledTasksCount: 1, queuedScheduledTasksCount: 0 });
+   gate.resolve();
+   await vi.advanceTimersByTimeAsync(24 * HOUR);
+   expect(runtime.getStatus().runningScheduledTasksCount).toBe(0);
+   expect(dispatches.sessionCreates).toHaveLength(1);
+   expect(deps.emitTaskRunEvent.mock.calls.map(([event]) => event.status)).toEqual(['running', 'success']);
+  } finally {
+   gate.resolve();
+   await runtime.stop();
+  }
+ });
+
+ it('releases a timed-out dispatch once and does not redeliver a late acknowledgement', async () => {
+  vi.setSystemTime(UTC(2026, 0, 1, 14, 0));
+  const store = createSharedProjectConfigRuntime(makeTask({ kind: 'daily', times: ['15:00'] }));
+  const deps = createRuntimeDeps(store);
+  const gate = Promise.withResolvers();
+  installSessionService(gate.promise);
+  const runtime = createScheduledTasksRuntime({ ...deps, maxRunDurationMs: 100 });
+  try {
+   await runtime.start();
+   const pending = runtime.runNow('p1', 'task-1');
+   await vi.advanceTimersByTimeAsync(100);
+   expect(await pending).toMatchObject({ ok: false, status: 'error', error: 'scheduled task run timed out' });
+   expect(runtime.getStatus().runningScheduledTasksCount).toBe(0);
+   gate.resolve();
+   await vi.advanceTimersByTimeAsync(0);
+   expect(dispatches.sessionCreates).toHaveLength(1);
+   expect(deps.emitTaskRunEvent.mock.calls.map(([event]) => event.status)).toEqual(['running', 'error']);
+   expect((await store.listScheduledTasks('p1'))[0].state).toMatchObject({ lastSessionId: 'sess-1', lastStatus: 'error' });
+  } finally {
+   gate.resolve();
+   await runtime.stop();
+  }
+ });
+
  it('ONE instance fires a daily 15:00 task exactly once at 15:00', async () => {
   vi.setSystemTime(UTC(2026, 0, 1, 14, 0, 0));
   const { runtimes } = await startInstances(1, makeTask({ kind: 'daily', times: ['15:00'] }));
@@ -275,7 +332,7 @@ describe('issue 2710: daily scheduled task double execution at the configured ti
   await vi.advanceTimersByTimeAsync(HOUR + 3_000);
 
   // Initial completion write + best-effort retry.
-  expect(completionWrites).toBeGreaterThanOrEqual(2);
+  expect(completionWrites).toBe(2);
   expect(dispatches.sessionCreates.length).toBe(1);
   expect(runtime.getStatus().runningScheduledTasksCount).toBe(0);
 

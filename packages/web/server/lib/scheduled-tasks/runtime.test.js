@@ -217,6 +217,36 @@ Run something else.
 });
 
 describe('scheduled-tasks runtime syncAllProjects', () => {
+ it('migrates each scope before cleanup recovery and project sync, once per start', async () => {
+  const steps = [];
+  const runtime = createScheduledTasksRuntime({
+   projectConfigRuntime: {
+    migrateProjectScheduledTasks: async id => {
+     steps.push('migrate:' + id);
+     if (id === 'broken') throw new Error('migration failed');
+     return 1;
+    },
+    listScheduledWorktreeCleanups: async () => { steps.push('recover'); return []; },
+    reconcileLoopTasks: async id => { steps.push('sync:' + id); return []; },
+    listScheduledTasks: async id => { steps.push('list:' + id); return []; },
+   },
+   listProjects: async () => [{ id: 'broken', path: '/repo' }],
+   chatsScope: { id: 'chats', root: '/chats' },
+   logger: { warn: (_message, meta) => steps.push(meta.error) },
+  });
+  const cycle = ['migrate:broken', 'migration failed', 'migrate:chats', 'recover', 'sync:broken', 'list:chats'];
+  try {
+   await runtime.start();
+   await runtime.start();
+   expect(steps).toEqual(cycle);
+   await runtime.stop();
+   await runtime.start();
+   expect(steps).toEqual([...cycle, ...cycle]);
+  } finally {
+   await runtime.stop();
+  }
+ });
+
  it('keeps scheduling the other projects when one project cannot be synced', async () => {
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'oc-runtime-sync-all-'));
   try {
@@ -572,6 +602,43 @@ describe('scheduled worktree cleanup', () => {
    runtime.stop();
   } finally {
    await project.cleanup();
+  }
+ });
+
+ it('retains a stopped cleanup for recovery and ignores the late session probe', async () => {
+  vi.useFakeTimers();
+  const probe = Promise.withResolvers();
+  const record = {
+   projectID: 'host-project', projectDirectory: '/repo', worktreeDirectory: '/run', directoryIdentity: 'same',
+   sessionID: 'pending', branch: 'feature/task', phase: 'waiting', ownerPID: 0,
+  };
+  const finish = vi.fn(async (_project, _session, remove) => { if (remove) await remove(record, false); return true; });
+  const open = vi.fn().mockReturnValueOnce(probe.promise).mockResolvedValue({ session: { runtimeStatus: 'idle' } });
+  const { runtime, removeCalls } = makeRuntime({
+   projectConfigRuntime: {
+    listScheduledWorktreeCleanups: async () => [record],
+    finishScheduledWorktreeCleanup: finish,
+    reconcileLoopTasks: async () => [],
+   },
+   projectPath: '/repo', workspace: scopeFor('/run'), sessionService: { open },
+   overrides: { readWorktreeIdentity: async () => 'same' },
+  });
+  try {
+   await runtime.start();
+   expect(open).toHaveBeenCalledTimes(1);
+   await runtime.stop();
+   probe.resolve({ session: { runtimeStatus: 'idle' } });
+   await vi.advanceTimersByTimeAsync(0);
+   expect(finish).not.toHaveBeenCalled();
+   await runtime.start();
+   await vi.advanceTimersByTimeAsync(0);
+   expect(finish).toHaveBeenCalledTimes(1);
+   expect(removeCalls).toEqual([{
+    projectDirectory: '/repo', worktreeDirectory: '/run', branch: 'feature/task', deleteLocalBranch: true,
+   }]);
+  } finally {
+   await runtime.stop();
+   vi.useRealTimers();
   }
  });
 

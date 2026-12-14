@@ -6,7 +6,7 @@ Server-owned scheduled task runtime and routes for OhPiChamber-only automation.
 
 - Per-project scheduled task persistence is owned by `packages/web/server/lib/projects/project-config.js`.
 - Markdown loop discovery/parsing is owned by `packages/web/server/lib/scheduled-tasks/loops.ts`.
-- Runtime orchestration and execution is owned by `packages/web/server/lib/scheduled-tasks/runtime.ts`.
+- `runtime.ts` composes one task store, scheduler, runner and worktree cleanup journal client per Host runtime.
 - The chats scope is owned by `packages/web/server/lib/scheduled-tasks/chats-scope.ts`.
 - `service.ts` owns Host composition dependencies shared with routes: settings/projects, project config, scheduler, and authorized workspace-to-project resolution. Session dispatch stays in the Canonical session service.
 ## Invariants
@@ -339,7 +339,12 @@ last closing parenthesis before selecting the start-time field.
 `routes.ts` reads thrown fields through `controlErrorFields`, forwarding `statusCode` only when `Number.isInteger(statusCode)` and falling back to 500 otherwise. Every error response is `application/problem+json` in the shared Host problem shape (`../shared/http-problem.ts`): `{ type, title, status, detail, code, retryable, details? }` — never a bare `{ error }` body. Input validation refusals (`projectId is required`, `task payload is required`, `taskId is required`, `candidates must be an array of at most 500 entries`) answer `400 INVALID_REQUEST` with the validation sentence verbatim in `detail`. Control-layer refusals keep their numeric `statusCode` and carry the refusal sentence verbatim in `detail`, with the problem `code` chosen by status class (`400 INVALID_REQUEST`, `404 NOT_FOUND`, `409 CONFLICT`, `422 UNPROCESSABLE_CONTENT`). The manual-run endpoint's machine fields travel in problem `details`: `details.busy` (`running`/`queued`) and `details.task` — the UI turns a `409` with `details.busy` into `ScheduledTaskBusyError`. Unexpected failures log the real error with `console.error` and answer `500 OPERATION_FAILED` with a fixed category sentence (`Failed to load scheduled tasks` and friends) and title `Host operation failed`; raw exception text never enters the body. The upsert route keeps its message heuristic: a service error whose message reads `required`/`invalid` answers `400` with the message verbatim, anything else is the fixed 500. `POST .../targets/eligible` caps `candidates` at 500 entries and returns 503 if `listEligibleTargets` is unavailable.
 ## Files
 
-- `packages/web/server/lib/scheduled-tasks/runtime.ts`: next-run computation, timers/queueing, concurrency controls (`maxGlobalConcurrency = 4`, `maxProjectConcurrency = 2`), session create + `sessionService.send` / `sessionService.control`, worktree cleanup waits, and task-run events.
+- `runtime.ts`: public contracts, composition and lifecycle. Startup migrates projects, enables scheduling, recovers cleanup records and then syncs projects.
+- `task-store.ts`: project paths, in-memory tasks, startup migration, loop reconciliation and schedule sync. Project config remains the durable authority.
+- `scheduler.ts`: timers, folder rechecks, queue and running slots (`maxGlobalConcurrency = 4`, `maxProjectConcurrency = 2`). Stop clears timers and queued work without interrupting an in-flight dispatch.
+- `task-runner.ts`: admission, occurrence claims, watchdog, one-time consumption, completion writes and their single retry. A completion retry never repeats dispatch.
+- `session-dispatch.ts`: authorized workspace selection, isolated or chat directory setup, new session creation, and canonical prompt or goal dispatch. Existing targets still go through `existing-session.ts`.
+- `worktree-cleanup.ts`: durable cleanup registration, recovery, settlement polling and cancellation. Stop aborts local waits without clearing the journal.
 - `packages/web/server/lib/scheduled-tasks/loops.ts`: discovers `.agents/loops/*.md` (project scope up to worktree root via `../host/shared.js`) and `~/.agents/loops/*.md` (user scope); `syncProject` reconciles loops on startup, list load, save, and delete.
 - `packages/web/server/lib/scheduled-tasks/routes.ts`: CRUD, target eligibility, loop-file toggles/deletes, manual runs, status, and `/api/ohpichamber/events` SSE stream.
 
@@ -434,13 +439,20 @@ project write lock on every `syncProject` when the project path is known:
 
 ## Public exports (runtime.js)
 
-- `createScheduledTasksRuntime(dependencies)`
-- Returned API:
+- `computeNextRunAt(task, nowMs)`
+- `formatScheduledSessionTitle(task, nowMs)`
+- `createScheduledTasksRuntime(dependencies)` returns:
   - `start()`
   - `stop()`
   - `syncAllProjects()`
   - `syncProject(projectId)`
   - `runNow(projectId, taskId)`
+  - `getStatus()`
+  - `validateTarget(projectId, sessionId)`
+  - `listEligibleTargets(projectId, candidates)`
+  - `beforeScheduledTaskSend(scope, capture)`
+  - `onScheduledTaskResult(provenance, status, error)`
+  - `cancelWaitingPrompt(projectId, taskId)`
 
 ## Public exports (routes.js)
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PromptRequestSchema } from '@ohpichamber/agent-contract';
 import { createExistingSessionTasks, createScheduledTaskContext } from './existing-session.js';
+import { createScheduledTasksRuntime } from './runtime.js';
 import { createScheduledTaskService } from './service.js';
 import { createScheduledPromptExpander } from './file-resource-prompt.js';
 
@@ -34,6 +35,23 @@ const setup = (extra = {}) => {
 };
 
 describe('canonical existing-session scheduling', () => {
+  it('revalidates queued provenance and delegates cancellation through the runtime', async () => {
+    const h = setup();
+    const runtime = createScheduledTasksRuntime({ ...h.dependencies, listProjects: async () => [] });
+    await runtime.syncProject('host-project');
+    expect(await runtime.runNow('host-project', task.id)).toMatchObject({ ok: true, sessionID: 'target' });
+    const capture = h.appended[0].request;
+    const provenance = capture.request.input.context[0].metadata.scheduledTask;
+    await runtime.beforeScheduledTaskSend(scope, capture);
+    h.replace({ ...h.stored(), targetSessionId: 'other' });
+    await expect(runtime.beforeScheduledTaskSend(scope, capture)).rejects.toMatchObject({ statusCode: 409 });
+    await runtime.cancelWaitingPrompt('host-project', task.id);
+    expect(h.messageQueueRuntime.cancelScheduledTask).toHaveBeenCalledWith('host-project', task.id);
+    await runtime.onScheduledTaskResult(provenance, 'cancelled');
+    expect(h.stored().state.lastStatus).toBe('cancelled');
+    expect(h.appended).toHaveLength(1);
+  });
+
   it('captures durable scheduled identity and nullable options that retain the target selection', async () => {
     const h = setup();
     expect(await h.runtime.run('host-project', task, 'manual')).toMatchObject({ ok: true, sessionID: 'target', directory: '/worktree' });

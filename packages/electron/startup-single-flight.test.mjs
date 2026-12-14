@@ -17,6 +17,8 @@ if (!scenario) {
     ['a serverless background start still probes again when the window opens', 'serverless'],
     ['a tray window opened after background start receives one resume event in HMR mode', 'tray-hmr'],
     ['a tray window opened after background start receives one resume event in bundled mode', 'tray-bundled'],
+    ['HMR close, cold draft and session handoffs reuse one main window', 'handoff-hmr'],
+    ['bundled close restores the selected host and concurrent links share a window', 'handoff-bundled'],
   ]) {
     test(name, () => {
       const directory = mkdtempSync(path.join(os.tmpdir(), 'oc-startup-'));
@@ -41,7 +43,9 @@ if (!scenario) {
 } else {
   // Each launch has its own module singletons, environment and settings directory.
   const directory = process.env.OHPICHAMBER_DATA_DIR;
-  const opensFromTray = scenario === 'tray-hmr' || scenario === 'tray-bundled';
+  const handoff = scenario.startsWith('handoff-');
+  const bundled = scenario.endsWith('-bundled');
+  const opensFromTray = handoff || scenario.startsWith('tray-');
   process.on('unhandledRejection', (error) => {
     console.error(error);
     process.exit(1);
@@ -60,6 +64,7 @@ if (!scenario) {
     writeFileSync(path.join(directory, 'settings.json'), JSON.stringify({
       desktopMiniChatGlobalShortcut: '',
       desktopQuakeModeEnabled: false,
+      desktopHosts: handoff ? [{ id: 'one', url: 'https://one.example.test' }, { id: 'two', url: 'https://two.example.test' }] : [],
       locale: 'en',
     }));
 
@@ -101,9 +106,10 @@ if (!scenario) {
       }
       return Response.json({ status: 'ok' });
     };
-    const { app, electron, windows } = installNativeElectron({
+    const { app, electron, windows, handlers } = installNativeElectron({
       directory, app: appOverrides, fetch: fetchAtEdge,
       onNavigate(window, url) {
+        window.webContents.isLoading = () => false;
         if (url.startsWith('http') || url === 'ohpichamber-ui://app/index.html') {
           navigations.push({ window, url });
           navigated.resolve();
@@ -145,13 +151,13 @@ if (!scenario) {
       assert.equal(electron.powerMonitor.emit('resume'), true);
       assert.equal(windows.length, 0, 'waking in the background does not open a window');
 
-      process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI = scenario === 'tray-bundled' ? '1' : '0';
+      process.env.OHPICHAMBER_ELECTRON_USE_BUNDLED_UI = bundled ? '1' : '0';
       const label = trayLabel('en', process.platform === 'darwin' ? 'showApp' : 'showWindow');
       const show = trayMenu?.find((item) => item.label === label);
       assert.ok(show?.click, 'native tray menu exposes the show-window action');
       show.click();
       await navigated.promise;
-      if (scenario === 'tray-bundled') assert.equal(navigations[0].url, 'ohpichamber-ui://app/index.html');
+      if (bundled) assert.equal(navigations[0].url, 'ohpichamber-ui://app/index.html');
       else assert.equal(new URL(navigations[0].url).port, process.env.OHPICHAMBER_HMR_API_PORT);
     } else if (scenario === 'serverless') {
       await tick();
@@ -182,6 +188,50 @@ if (!scenario) {
     electron.powerMonitor.emit('resume');
     assert.equal(resumeEvents.length, 1, 'one OS wake sends one renderer reconnect event');
     assert.ok(Number.isFinite(resumeEvents[0].timestamp));
+
+    if (handoff) {
+      const invoke = (window, command, args = {}) => handlers.get('ohpichamber:invoke')({ sender: window.webContents }, command, args);
+      const main = windows[0];
+      await invoke(main, 'desktop_new_window');
+      const source = windows[1];
+      const selected = bundled ? 'host:one' : 'local';
+      await invoke(main, 'desktop_set_window_runtime_key', { runtimeKey: selected });
+      main.emit('close', { defaultPrevented: false });
+      const requests = [
+        invoke(source, 'desktop_focus_main_window', { mode: 'draft', directory: '/draft', projectId: 'project' }),
+        invoke(source, 'desktop_focus_main_window', { sessionId: 'session-a', directory: '/work' }),
+      ];
+      await tick();
+      assert.equal(windows.length, 2, 'the old main window must finish closing first');
+      main.destroyed = true;
+      main.emit('closed');
+      assert.deepEqual(await Promise.all(requests), [{ focused: true }, { focused: true }]);
+      assert.equal(windows.length, 3, 'the two handoffs create one replacement');
+      const replacement = windows[2];
+      assert.equal(replacement.__ocLabel, 'main');
+      if (bundled) assert.equal(replacement.__ocHostWindowId, 'one');
+      const delivered = [];
+      replacement.webContents.send = (channel, payload) => {
+        if (channel === 'ohpichamber:emit') delivered.push(payload);
+      };
+      await invoke(replacement, 'desktop_take_pending_session_links');
+      await invoke(replacement, 'desktop_take_pending_session_links');
+      assert.deepEqual(delivered, [
+        { event: 'ohpichamber:open-draft-session', detail: { directory: '/draft', projectId: 'project' } },
+        { event: 'ohpichamber:open-session', detail: { sessionId: 'session-a', directory: '/work' } },
+      ]);
+      await Promise.all(['one', 'two'].map((sessionId) =>
+        invoke(source, 'desktop_open_host_session', { runtimeKey: 'host:two', sessionId })));
+      assert.equal(windows.length, 4, 'both host links use the same window');
+      assert.equal(windows[3].__ocHostWindowId, 'two');
+      if (bundled) {
+        await invoke(replacement, 'desktop_set_window_runtime_key', { runtimeKey: 'local' });
+        await invoke(source, 'desktop_open_host_session', { runtimeKey: 'host:one', sessionId: 'moved' });
+        assert.equal(windows.length, 5, 'the switched main window no longer claims its previous host');
+        assert.equal(windows[4].__ocHostWindowId, 'one');
+      }
+      assertPowerListeners();
+    }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

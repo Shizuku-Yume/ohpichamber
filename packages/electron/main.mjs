@@ -17,6 +17,7 @@ import { createWindowGeometryState } from './window-geometry-state.mjs';
 import { attachWindowEvents, isNativeWindowVisible } from './window-events.mjs';
 import { createTrayController, createTrayLocaleRouter } from './tray.mjs';
 import { buildDockMenuTemplate, buildUnreadJumpList, isJumpListSessionId } from './dock-menu.mjs';
+import { createMainWindowHandoffs, createWindowLifecycle, FLUSH_WINDOW_STATE, isLastVisibleMacWindow } from './window-lifecycle.mjs';
 import { createSessionLinkGate } from './session-link-gate.mjs';
 import { applyDevDockIdentity, applyDockBadge } from './dev-dock-identity.mjs';
 import { attachDevWindowTape } from './dev-window-tape.mjs';
@@ -84,7 +85,7 @@ import { findReusableHostWindowIndex, normalizeNotificationInput, readTrimmedStr
 import { openWindowProjectInSshEditor } from './ssh-editor-url.mjs';
 import { createDesktopIdleUpdate } from './idle-update-window.mjs';
 import { bindSystemPowerEvents } from './system-power.mjs';
-import { handleDesktopUpdatePreferenceCommand, readAutoUpdateEnabled } from './auto-update.mjs';
+import { canInstallOnQuit, createSystemShutdownTracker, handleDesktopUpdatePreferenceCommand, readAutoUpdateEnabled } from './auto-update.mjs';
 import { isPackagedUiRuntimeRequest } from './packaged-ui-routing.mjs';
 import { RUNTIME_CONFIG_SCRIPT, RUNTIME_CONFIG_SCRIPT_PATHNAME, createRuntimeConfigGate, injectRuntimeConfig, isRuntimeConfigFrame } from './packaged-runtime-config.mjs';
 import { settleMainProcessCompileCache } from './compile-cache.mjs';
@@ -463,7 +464,7 @@ const flushRendererStorage = async () => {
   const pages = BrowserWindow.getAllWindows()
     .filter((window) => !window.isDestroyed())
     .map((window) => window.webContents
-      .executeJavaScript("window.dispatchEvent(new Event('ohpichamber:flush-persisted-state'))", true)
+      .executeJavaScript(FLUSH_WINDOW_STATE)
       .catch(() => undefined));
   // The browser panel's logins: session cookies get an expiry so they outlive
   // the quit (browser-panel-cookies.mjs), and Chromium writes cookies to disk
@@ -551,13 +552,18 @@ const relaunchApp = () => {
   return 0;
 };
 
+const systemShutdown = createSystemShutdownTracker({ onCommitted: () => { state.quitRequested = true; } });
+const installAllowedOnQuit = (candidate, relaunch) => canInstallOnQuit({
+  candidate, current: state.pendingUpdate, relaunch, shutdown: systemShutdown, enabled: automaticDesktopUpdatesEnabled,
+});
+
 const performConfirmedQuit = async ({ relaunch = false, applyAutomaticUpdate = true } = {}) => {
   if (state.updateInstallPending) {
     log.info('[electron] quit suppressed: update install owns the exit');
     return;
   }
   if (state.quitInProgress) return;
-  if (applyAutomaticUpdate && state.pendingUpdate?.downloaded && automaticDesktopUpdatesEnabled()) {
+  if (applyAutomaticUpdate && installAllowedOnQuit(state.pendingUpdate, relaunch)) {
     await installDownloadedUpdate({ automatic: true, relaunch }).catch(() => { });
     return;
   }
@@ -579,6 +585,7 @@ const performConfirmedQuit = async ({ relaunch = false, applyAutomaticUpdate = t
 // reaper remains the backstop for an unhandled hard crash (SIGKILL).
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(signal, () => {
+    systemShutdown.commit();
     void performConfirmedQuit({ applyAutomaticUpdate: false });
   });
 }
@@ -623,6 +630,8 @@ const requestQuitWithConfirmation = async () => {
   } catch (error) {
     state.quitConfirmationPending = false;
     log.warn('[electron] quit confirmation dialog failed:', error);
+  } finally {
+    if (!state.quitConfirmed && !state.updateInstallPending && !state.installingUpdate && !systemShutdown.isCommitted()) state.quitRequested = false;
   }
 };
 
@@ -1751,6 +1760,11 @@ const setTaskbarProgress = (value) => {
   }
 };
 
+const lifecycle = createWindowLifecycle();
+const handoffs = createMainWindowHandoffs({
+  ready: (window) => window === state.mainWindow && mainWindowSessionLinkGate.isListening() && isMainWindowReadyForDeepLink(),
+  emit: emitToWindow,
+});
 const pendingDeepLinks = [];
 let pendingMarkAllRead = process.platform === 'win32' && process.argv.includes('--mark-all-read');
 let mainWindowTrayActionsReady = false;
@@ -1869,7 +1883,7 @@ const switchToHostById = async (rawId) => {
     ? { target: 'local', status: 'ok' }
     : { target: 'remote', status: 'ok', hostId: id, url: apiBaseUrl };
   log.info('[electron] switching to host', { id, bootOutcome });
-  await activateMainWindow(targetUrl, state.localOrigin, bootOutcome, { apiBaseUrl, clientToken, requestHeaders });
+  await activateMainWindow(targetUrl, state.localOrigin, bootOutcome, { apiBaseUrl, clientToken, requestHeaders, explicitRuntime: true });
 };
 
 const confirmConnectDeepLink = async (payload) => {
@@ -1978,13 +1992,16 @@ const flushPendingDeepLinks = ({ includeSessions }) => {
 
 const mainWindowSessionLinkGate = createSessionLinkGate({
   fallbackMs: PENDING_SESSION_LINK_FALLBACK_MS,
-  onFallback: () => flushPendingDeepLinks({ includeSessions: true }),
+  onFallback: () => {
+    flushPendingDeepLinks({ includeSessions: true });
+    handoffs.flush(state.mainWindow);
+  },
 });
 
 const isMainWindowReadyForDeepLink = () => {
   const mainWindow = state.mainWindow;
   if (!mainWindow) return false;
-  return !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading();
+  return !mainWindow.isDestroyed() && !lifecycle.isClosing(mainWindow) && !mainWindow.webContents.isLoading();
 };
 
 const handleDeepLinks = (urls) => {
@@ -2109,7 +2126,9 @@ const ensureMiniChatFocusStampListener = () => {
   app.on('browser-window-focus', state.miniChatFocusListener);
 };
 
-const handleMiniChatGlobalShortcut = () => {
+const handleMiniChatGlobalShortcut = async () => {
+  await lifecycle.waitForClose();
+  if (state.quitRequested || state.quitInProgress) return;
   const action = selectMiniChatGlobalShortcutAction(
     BrowserWindow.getAllWindows().map((browserWindow) => ({
       id: browserWindow.id,
@@ -2246,7 +2265,7 @@ const showQuakeWindow = (browserWindow, heightFraction) => {
   }
 };
 
-const hideQuakeWindow = (browserWindow, { restoreFullScreen = true } = {}) => {
+const persistAndHideWindow = (browserWindow, { restoreFullScreen = true } = {}) => {
   if (!browserWindow || browserWindow.isDestroyed()) return;
   try {
     debounceWindowStatePersist(browserWindow, true);
@@ -2276,7 +2295,9 @@ const restoreNormalWindowFromQuake = () => {
   return target;
 };
 
-const handleQuakeModeGlobalShortcut = () => {
+const handleQuakeModeGlobalShortcut = async () => {
+  await lifecycle.waitForClose();
+  if (state.quitRequested || state.quitInProgress) return;
   const { heightFraction } = readQuakeModeSettings(readSettingsRoot());
   const mainWindow = state.mainWindow && !state.mainWindow.isDestroyed() ? state.mainWindow : null;
   const action = selectQuakeToggleAction({
@@ -2286,7 +2307,7 @@ const handleQuakeModeGlobalShortcut = () => {
     isFocused: mainWindow?.isFocused() === true,
   });
   if (action === 'hide' && mainWindow) {
-    hideQuakeWindow(mainWindow);
+    persistAndHideWindow(mainWindow);
     return;
   }
   if (mainWindow) {
@@ -2485,33 +2506,17 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
     debounceWindowStatePersist(browserWindow, false);
   });
   browserWindow.on('close', (event) => {
-    if (!state.quitRequested && shouldHideMainWindowToTray(browserWindow)) {
-      debounceWindowStatePersist(browserWindow, true);
+    if (!state.quitRequested && (shouldHideMainWindowToTray(browserWindow) || shouldHideMainWindowToQuake(browserWindow)
+      || isLastVisibleMacWindow(process.platform, browserWindow, BrowserWindow.getAllWindows(), isBrowserPanelPopup))) {
       event.preventDefault();
-      hideWindow(browserWindow, process.platform, { restoreFullScreen: false });
+      persistAndHideWindow(browserWindow, { restoreFullScreen: false });
       return;
     }
-
-    if (!state.quitRequested && shouldHideMainWindowToQuake(browserWindow)) {
-      event.preventDefault();
-      hideQuakeWindow(browserWindow, { restoreFullScreen: false });
-      return;
-    }
-
-    if (process.platform === 'darwin' && !state.quitRequested) {
-      const remainingVisible = BrowserWindow.getAllWindows().filter(
-        (window) => !window.isDestroyed() && window.isVisible() && !window.__ocIdleUpdate && !isBrowserPanelPopup(window) && !window.__ocContextWindowOwnerId,
-      ).length;
-
-      if (remainingVisible <= 1) {
-        debounceWindowStatePersist(browserWindow, true);
-        event.preventDefault();
-        hideWindow(browserWindow, process.platform, { restoreFullScreen: false });
-        return;
-      }
-    }
-
     debounceWindowStatePersist(browserWindow, true);
+    if (!state.quitRequested) {
+      lifecycle.trackClose(event, browserWindow);
+      if (browserWindow === state.mainWindow) previousRuntimeKey = browserWindow.__ocRuntimeKey || runtimeKeyForDeepLinkHost(browserWindow.__ocHostWindowId);
+    }
   });
   browserWindow.on('closed', () => {
     windowGeometryState.cancel(browserWindow);
@@ -2520,19 +2525,11 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
       mainWindowTrayActionsReady = false;
       mainWindowSessionLinkGate.documentReplaced();
       state.mainWindow = null;
+      state.quakeActive = false;
+      state.quakeNormalBounds = null;
+      state.quakeNormalMaximized = false;
     }
-    if (BrowserWindow.getAllWindows().every((window) => window.__ocIdleUpdate)) {
-      if (process.platform !== 'darwin') {
-        if (state.updateInstallPending) {
-          log.info('[electron] last window closed while an update install is pending; leaving the exit to the installer');
-        } else if (state.installingUpdate) {
-          log.info('[electron] last window closed after the installer took over; quitting');
-          app.quit();
-        } else {
-          performConfirmedQuit();
-        }
-      }
-    }
+    if (BrowserWindow.getAllWindows().every((window) => window.__ocIdleUpdate)) quitAfterLastWindow();
   });
 
   // Any navigation target that isn't our own UI (local server / configured
@@ -2596,6 +2593,7 @@ const createBrowserWindow = ({ label, restoreGeometry, url, runtimeConfig = {}, 
       });
     }
     if (state.mainWindow && browserWindow.id === state.mainWindow.id) {
+      handoffs.flush(browserWindow);
       if (pendingDeepLinks.length > 0) {
         const timer = setTimeout(() => flushPendingDeepLinks({ includeSessions: mainWindowSessionLinkGate.isListening() }), 400);
         if (typeof timer?.unref === 'function') timer.unref();
@@ -2745,21 +2743,33 @@ const activateMainWindow = async (url, localOrigin, bootOutcome, runtimeConfig =
   return state.mainWindow;
 };
 
+/** @type {string | null | undefined} */
+let previousRuntimeKey;
 const openMainWindowOnce = async () => {
+  await lifecycle.waitForClose();
+  if (state.quitRequested || state.quitInProgress) return null;
   if (!state.startupResolved) {
     // The tray, a second launch, a deep link or a shortcut can ask for a window
     // while startup still runs. Resolving next to it would start the in-process
     // server a second time, and that run replaces the first one's listener.
     await initialStartup.promise;
-    // A foreground startup has opened the window this caller asked for.
-    if (state.mainWindow && !state.mainWindow.isDestroyed()) return state.mainWindow;
   }
+  if (state.mainWindow && !state.mainWindow.isDestroyed()) return state.mainWindow;
 
   if (!state.startupResolved) {
     const { initialUrl, localOrigin, bootOutcome, apiBaseUrl, clientToken, requestHeaders } = await resolveInitialUrl();
     return activateMainWindow(initialUrl, localOrigin, bootOutcome, { apiBaseUrl, clientToken, requestHeaders });
   }
 
+  const previous = previousRuntimeKey && resolveHostEntryForRuntimeKey(previousRuntimeKey, hostRoutingContext());
+  if (previous && !previous.relay && state.bootOutcome?.sshStartupFallbackHostId !== previous.id
+    && !state.unreachableHosts.has(previous.apiUrl || previous.url)) {
+    await switchToHostById(previous.id);
+    if (state.mainWindow && !state.mainWindow.isDestroyed()) state.mainWindow.__ocHostWindowId = previous.id;
+    previousRuntimeKey = null;
+    return state.mainWindow;
+  }
+  previousRuntimeKey = null;
   const config = readDesktopHostsConfig();
   const localUiUrl = shouldUsePackagedUi() ? buildPackagedUiUrl('/index.html') : (state.sidecarUrl || state.localOrigin);
   const host = config.defaultHostId && config.defaultHostId !== LOCAL_HOST_ID
@@ -2887,7 +2897,11 @@ const hostRoutingContext = () => ({
  * @param {boolean} [options.reuseOpenWindow]
  * @returns {Promise<void>}
  */
-const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = {}) => {
+const openHostWindow = (host, route = null, { reuseOpenWindow = false } = {}) => reuseOpenWindow
+  ? lifecycle.reuseHost(host.id, () => openHostWindowOnce(host, route, true))
+  : openHostWindowOnce(host, route, false);
+
+const openHostWindowOnce = async (host, route, reuseOpenWindow) => {
   // A link to a host already open in a window lands in that window: brought
   // to the front and moved to the session there, instead of one more window
   // per click. "New window" from the switcher always opens one.
@@ -2896,6 +2910,8 @@ const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = 
   // switch), which a window that was opened for another instance and switched
   // since no longer claims through its creation-time tag. A window that has not
   // reported yet (still booting) falls back to the tag it was created with.
+  if (reuseOpenWindow && mainWindowOpening) await mainWindowOpening;
+  if (state.quitRequested || state.quitInProgress) return;
   const allWindows = reuseOpenWindow ? BrowserWindow.getAllWindows() : [];
   const reusableIndex = reuseOpenWindow
     ? findReusableHostWindowIndex(
@@ -2921,8 +2937,9 @@ const openHostWindow = async (host, route = null, { reuseOpenWindow = false } = 
     showWindow(existing);
     existing.focus();
     if (!route) return;
+    if (existing === state.mainWindow) return handoffs.deliver(existing, route);
     // A window still booting has no listener yet; it reloads on the route.
-    if (existing.webContents.isLoading() && existing.__ocHostWindowBaseUrl) {
+    if (existing.webContents.isLoading() && existing.__ocHostWindowId === host.id && existing.__ocHostWindowBaseUrl) {
       await navigateWindow(existing, withSessionRoute(existing.__ocHostWindowBaseUrl, route), { allowAbort: true });
       return;
     }
@@ -3051,6 +3068,7 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
   );
   const sessionWindowKey = mode === 'session' && sessionId ? miniChatSessionWindowKey(effectiveRuntimeConfig, sessionId) : '';
   if (mode === 'session' && sessionId) {
+    await lifecycle.waitForClose();
     const existing = state.miniChatWindowsBySession.get(sessionWindowKey);
     if (existing && !existing.isDestroyed()) {
       if (existing.isMinimized()) existing.restore();
@@ -3113,6 +3131,7 @@ const createMiniChatWindow = async ({ mode, sessionId = '', directory = '', proj
     state.miniChatWindowsBySession.set(sessionWindowKey, browserWindow);
   }
 
+  browserWindow.on('close', (event) => lifecycle.trackClose(event, browserWindow));
   browserWindow.on('closed', () => {
     if (browserWindow.__ocMiniChatSessionId) {
       const existing = state.miniChatWindowsBySession.get(browserWindow.__ocMiniChatSessionId);
@@ -3584,6 +3603,11 @@ const installDownloadedUpdate = ({ automatic = false, relaunch = true } = {}) =>
   let settled = false;
   let graceTimer;
   let backendStopped = false;
+  const candidate = state.pendingUpdate;
+  if (systemShutdown.isActive()) {
+    reject(new Error('Update installation skipped during system shutdown'));
+    return;
+  }
 
   // Hold the process from here until the installer has control. Every quit
   // path checks this, so closing the last window during shutdown can no longer
@@ -3592,7 +3616,7 @@ const installDownloadedUpdate = ({ automatic = false, relaunch = true } = {}) =>
 
   const rollbackQuitState = () => {
     state.updateInstallPending = false;
-    state.quitRequested = false;
+    state.quitRequested = systemShutdown.isCommitted();
     state.installingUpdate = false;
   };
 
@@ -3608,7 +3632,7 @@ const installDownloadedUpdate = ({ automatic = false, relaunch = true } = {}) =>
     // here on (a cancelled Linux password prompt is the common one) would
     // leave a window that reaches no server. Come back on the current version.
     if (backendStopped) {
-      void performConfirmedQuit({ relaunch, applyAutomaticUpdate: false });
+      void performConfirmedQuit({ relaunch: relaunch && !systemShutdown.isActive(), applyAutomaticUpdate: false });
     }
   };
 
@@ -3634,6 +3658,14 @@ const installDownloadedUpdate = ({ automatic = false, relaunch = true } = {}) =>
         }),
       ]);
       if (settled) return;
+      if (systemShutdown.isActive() || (automatic && !installAllowedOnQuit(candidate, relaunch))) {
+        settled = true;
+        autoUpdater.off('error', fail);
+        state.updateInstallPending = false;
+        resolve(null);
+        void performConfirmedQuit({ applyAutomaticUpdate: false });
+        return;
+      }
       if (isLinuxPackageInstall()) {
         // Our own async install: the window keeps drawing through the
         // password prompt, and a rejection lands in fail() like any other.
@@ -4905,6 +4937,7 @@ const desktopCommandHandlers = {
     // Session links open in the main window only.
     if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
     mainWindowSessionLinkGate.documentAsked();
+    handoffs.flush(browserWindow);
     return takePendingSessionDeepLinks();
   },
   'desktop_open_host_session': async (_browserWindow, args) => {
@@ -4926,33 +4959,12 @@ const desktopCommandHandlers = {
     await openHostWindow(host, parseSessionRoute(sessionId, messageId || null), { reuseOpenWindow: true });
     return { opened: true };
   },
-  'desktop_focus_main_window': async (_browserWindow, args) => {
-    const sessionId = args.sessionId?.trim() ?? '';
-    const directory = args.directory?.trim() ?? '';
-    const mode = args.mode?.trim() ?? '';
-    const projectId = args.projectId?.trim() ?? '';
-    const mainWindow = state.mainWindow && !state.mainWindow.isDestroyed() ? state.mainWindow : null;
-
-    // No live main window (e.g. "Open in main window" from a mini-chat after
-    // the main window was closed): create one and open the session in it. A
-    // fresh window can't take an immediate emit, so queue the session as a
-    // pending deep-link for its renderer to take once it listens.
-    if (!mainWindow) {
-      if (sessionId) pendingDeepLinks.push({ type: 'session', value: sessionId });
-      await openMainWindow();
-      return { focused: true };
-    }
-
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    showWindow(mainWindow);
-    mainWindow.focus();
-    if (sessionId) {
-      emitToWindow(mainWindow, 'ohpichamber:open-session', { sessionId, directory });
-    } else if (mode === 'draft') {
-      emitToWindow(mainWindow, 'ohpichamber:open-draft-session', { directory, projectId });
-    }
-    return { focused: true };
-  },
+  'desktop_focus_main_window': async (_browserWindow, args) => ({
+    focused: Boolean(await focusMainWindowWithSession({
+      sessionId: args.sessionId?.trim(), directory: args.directory?.trim(),
+      mode: args.mode?.trim(), projectId: args.projectId?.trim(),
+    })),
+  }),
   'desktop_close_current_window': async (browserWindow) => {
     if (browserWindow && !browserWindow.isDestroyed()) {
       browserWindow.close();
@@ -5528,12 +5540,9 @@ const setupTray = () => {
   }
 };
 
-// Bring the existing main window forward WITHOUT re-navigating it. Only when
-// no live window exists (truly closed) do we recreate one — recreation reloads,
-// but showing an existing window must not. This mirrors desktop_focus_main_window
-// and the notification "open session" path; calling openMainWindow on a live
-// window navigates it (full reload), which is the bug we're avoiding here.
 const revealMainWindow = async () => {
+  await lifecycle.waitForClose();
+  if (state.quitRequested || state.quitInProgress) return null;
   let target = state.mainWindow;
   if (!target || target.isDestroyed()) {
     target = await openMainWindow().catch(() => null) || state.mainWindow;
@@ -5546,22 +5555,10 @@ const revealMainWindow = async () => {
   return target;
 };
 
-// Open a session in the main window, creating one first if none is alive. A
-// freshly created window can't receive an immediate emit (its renderer hasn't
-// mounted its listeners yet), so we queue the session as a pending deep-link
-// for its renderer to take once it listens.
-const focusMainWindowWithSession = async (sessionId, directory) => {
-  if (state.mainWindow && !state.mainWindow.isDestroyed()) {
-    if (state.mainWindow.isMinimized()) state.mainWindow.restore();
-    showWindow(state.mainWindow);
-    state.mainWindow.focus();
-    if (sessionId) {
-      emitToWindow(state.mainWindow, 'ohpichamber:open-session', { sessionId, directory: directory || '' });
-    }
-    return;
-  }
-  if (sessionId) pendingDeepLinks.push({ type: 'session', value: sessionId });
-  await openMainWindow();
+const focusMainWindowWithSession = async (action) => {
+  const target = await revealMainWindow();
+  handoffs.deliver(target, action);
+  return target;
 };
 
 const dispatchTrayAction = async (action) => {
@@ -5589,7 +5586,7 @@ const dispatchTrayAction = async (action) => {
     return;
   }
 
-  if (action.type === 'toggle-main-window') {
+  if (action.type === 'toggle-main-window') return lifecycle.toggleTray(async () => {
     const target = (state.mainWindow && !state.mainWindow.isDestroyed())
       ? state.mainWindow
       : null;
@@ -5599,8 +5596,7 @@ const dispatchTrayAction = async (action) => {
       return;
     }
     await revealMainWindow();
-    return;
-  }
+  });
 
   // Responding to a permission doesn't need to steal focus — just deliver it.
   if (action.type === 'respond-permission' || action.type === 'mark-all-read') {
@@ -5625,7 +5621,7 @@ const dispatchTrayAction = async (action) => {
   // the main window.
   if (action.type === 'focus-session') {
     const surface = resolveTraySurface();
-    if (surface && surface.__ocMiniChat === true && action.sessionId) {
+    if (surface && surface.__ocMiniChat === true && !lifecycle.isClosing(surface) && action.sessionId) {
       if (surface.isMinimized()) surface.restore();
       showWindow(surface);
       surface.focus();
@@ -5635,38 +5631,24 @@ const dispatchTrayAction = async (action) => {
       });
       return;
     }
-    await focusMainWindowWithSession(action.sessionId, action.directory || '');
+    await focusMainWindowWithSession(action);
     return;
   }
 
-  const target = await revealMainWindow();
-  if (!target || target.isDestroyed()) return;
-
-  if (action.type === 'new-session') {
-    emitToWindow(target, 'ohpichamber:open-draft-session', { directory: '', projectId: '' });
-  }
-  // show-main-window: revealing the window above is the whole action.
+  if (action.type === 'new-session') await focusMainWindowWithSession({ mode: 'draft' });
+  else await revealMainWindow();
 };
 
-app.on('window-all-closed', () => {
-  if (idleUpdateController.isClosingCountdown()) return;
-  if (process.platform === 'darwin' && !state.quitRequested) {
+const quitAfterLastWindow = () => {
+  if (process.platform === 'darwin' || idleUpdateController.isClosingCountdown()) return;
+  if (state.updateInstallPending) {
+    log.info('[electron] last window closed while an update install is pending; leaving the exit to the installer');
     return;
   }
-
-  if (process.platform !== 'darwin') {
-    if (state.updateInstallPending) {
-      log.info('[electron] window-all-closed while an update install is pending; leaving the exit to the installer');
-      return;
-    }
-    if (state.installingUpdate) {
-      log.info('[electron] window-all-closed after the installer took over; quitting');
-      app.quit();
-    } else {
-      performConfirmedQuit();
-    }
-  }
-});
+  if (state.installingUpdate) app.quit();
+  else void performConfirmedQuit();
+};
+app.on('window-all-closed', quitAfterLastWindow);
 
 app.on('before-quit', (event) => {
   state.quitRequested = true;
@@ -5689,7 +5671,9 @@ app.on('before-quit', (event) => {
   }
 });
 
-const handleSecondInstance = (argv) => {
+const handleSecondInstance = async (argv) => {
+  await lifecycle.waitForClose();
+  if (state.quitRequested || state.quitInProgress) return;
   if (process.platform === 'win32' && Array.isArray(argv) && argv.includes('--mark-all-read')) {
     pendingMarkAllRead = true;
     if (mainWindowTrayActionsReady) {
@@ -5708,7 +5692,9 @@ const handleSecondInstance = (argv) => {
   }
 };
 
-const handleOpenUrl = (url) => {
+const handleOpenUrl = async (url) => {
+  await lifecycle.waitForClose();
+  if (state.quitRequested || state.quitInProgress) return;
   handleDeepLinks([url]);
   if (BrowserWindow.getAllWindows().length === 0) {
     void openMainWindow();
@@ -5735,7 +5721,11 @@ const replayDeferredAppEvents = () => {
 };
 
 app.on('activate', async () => {
-  const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed());
+  if (!state.startupResolved) await initialStartup.promise;
+  await lifecycle.waitForClose();
+  if (state.quitRequested || state.quitInProgress) return;
+  const windows = BrowserWindow.getAllWindows().filter((window) =>
+    !window.isDestroyed() && !window.__ocIdleUpdate && !window.__ocContextWindowOwnerId && !isBrowserPanelPopup(window));
   // Only spawn a main window when there is genuinely nothing to come back to.
   if (windows.length === 0) {
     await openMainWindow();
@@ -5747,7 +5737,7 @@ app.on('activate', async () => {
   // This covers e.g. "only a minimized mini-chat remains": it should un-minimize
   // rather than open the main window.
   const remembered = resolveTraySurface();
-  const targetWindow = (remembered && !remembered.isDestroyed())
+  const targetWindow = (remembered && windows.includes(remembered))
     ? remembered
     : (windows.find((window) => window.isVisible() && !window.isMinimized()) || windows[0]);
   if (targetWindow.isMinimized()) targetWindow.restore();
@@ -5766,6 +5756,7 @@ const scheduleCompileCacheSettle = () => {
 
 app.whenReady().then(async () => {
   if (wasEarlyWindowClosed()) return;
+  systemShutdown.attach({ app, BrowserWindow, powerMonitor });
   const loginItemSettings = readLoginItemSettings();
   const isBackgroundStart = shouldStartInBackground(loginItemSettings);
   // The window goes up before anything else so the splash renders while the

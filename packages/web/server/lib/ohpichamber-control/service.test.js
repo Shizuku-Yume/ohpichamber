@@ -313,7 +313,9 @@ describe('OhPiChamber control service canonical consumers', () => {
         open: async () => ({ session: { runtimeStatus: 'idle' } }),
         history: async (id, query) => {
           const params = new URLSearchParams(query);
-          return journal.history({ sessionId: id, limit: Number(params.get('limit')), ...(params.has('cursor') ? { cursor: params.get('cursor') } : {}) });
+          const page = { sessionId: id, limit: Number(params.get('limit')) };
+          if (params.has('cursor')) page.cursor = params.get('cursor');
+          return journal.history(page);
         },
       },
     });
@@ -456,9 +458,11 @@ describe('OhPiChamber control service canonical consumers', () => {
   });
 
   it('serves render.page through the render feature policy and carries the call id to a waiting page', async () => {
-    const waits = [];
+    const waiting = Promise.withResolvers();
     const { control } = createHarness(undefined, {
-      onPageWaitChange: (change) => waits.push(change),
+      onPageWaitChange: (change) => {
+        if (change.type === 'waiting') waiting.resolve(change);
+      },
     });
     const scope = { rootSessionId: 'session-1', ...scopeForWorkspace };
     const call = { action: 'render.page', html: '<h1>Fixture</h1>', title: 'Fixture' };
@@ -468,18 +472,11 @@ describe('OhPiChamber control service canonical consumers', () => {
     expect(result).toMatchObject({ ok: true, value: { shown: true, title: 'Fixture' } });
     // A page that waits publishes its call identity, which is what the answer
     // route resolves against.
-    const waiting = new Promise((resolve) => {
-      const previous = waits.length;
-      const poll = () => (waits.length > previous && waits.at(-1).type === 'waiting'
-        ? resolve(waits.at(-1))
-        : setTimeout(poll, 5));
-      poll();
-    });
     const pending = control.invokeHostAction(scope, {
       toolName: 'ohpichamber_render', action: 'render.page', sessionId: 'session-1',
       input: { html: '<h1>Ask</h1>', title: 'Ask', awaitAnswer: true }, toolCallId: 'call-ask',
     });
-    const announced = await waiting;
+    const announced = await waiting.promise;
     expect(announced).toMatchObject({ type: 'waiting', sessionId: 'session-1', callId: 'call-ask', title: 'Ask' });
     await expect(control.answerPage({ sessionId: 'session-1', callId: 'call-ask', summary: 'chose one', data: { n: 1 } }))
       .resolves.toEqual({ answered: true });
@@ -626,6 +623,155 @@ describe('OhPiChamber control service canonical consumers', () => {
       toolName: 'ohpichamber_knowledge', action: 'knowledge.save', sessionId: 'session-1',
       input: { kind: 'note', id: 'n1', body: 'new', expected: 'stale' },
     })).resolves.toEqual({ ok: false, code: 'METADATA_CONFLICT', status: 409, detail: 'Project note changed; reload before saving' });
+  });
+});
+
+describe('control dispatch boundaries', () => {
+  it('refuses disabled tools and CLI-only actions before resolving scope or calling services', async () => {
+    const resolveSessionScope = vi.fn();
+    const { control, requests, created } = createHarness({ agentControlToolEnabled: false }, { resolveSessionScope });
+    const scope = { rootSessionId: 'session-1', ...scopeForWorkspace };
+    const invoke = (action) => control.invokeHostAction(scope, { sessionId: 'session-1', toolName: 'ohpichamber', action, input: {} });
+    for (const action of ['models.search', 'session.create', 'session.messages', 'schedule.list']) {
+      await expect(invoke(action)).resolves.toMatchObject({ ok: false, status: 403 });
+    }
+    await expect(invoke('schedule.status')).resolves.toMatchObject({ ok: false, status: 400 });
+    expect(resolveSessionScope).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
+    expect(created).toEqual([]);
+  });
+
+  it('assembles and patches a scheduled task in the Host project without mutating the original', async () => {
+    const upsert = vi.fn(async (_projectId, task) => ({ task: { ...task, id: 'task-1' }, created: true }));
+    const list = vi.fn();
+    const { control } = createHarness(undefined, {
+      scheduledTaskService: { resolveProjectID: async ({ projectId }) => projectId, upsert, list },
+    });
+    const created = await control.execute('schedule.create', {
+      name: 'Report', prompt: 'Summarize', targetSessionId: 'session-1', weekly: '3,1,3', time: '10:00',
+      goal: true, goalTokenBudget: 4000, variant: 'high',
+    }, '/repo/app');
+    expect(created).toEqual({ created: true, task: {
+      id: 'task-1', name: 'Report', enabled: true, targetSessionId: 'session-1',
+      schedule: { kind: 'weekly', weekdays: [1, 3], times: ['10:00'] },
+      execution: { prompt: 'Summarize', useDefaults: true, goalEnabled: true, goalTokenBudget: 4000, variant: 'high' },
+    } });
+    const original = structuredClone(created.task);
+    list.mockResolvedValue([created.task]);
+    const updated = await control.execute('schedule.update', {
+      taskId: 'task-1', timezone: 'UTC', goal: false, model: 'a/new', disabled: true,
+    }, '/repo/app');
+    expect(updated).toEqual({ updated: true, task: {
+      ...original, enabled: false, schedule: { ...original.schedule, timezone: 'UTC' },
+      execution: { prompt: 'Summarize', providerID: 'a', modelID: 'new' },
+    } });
+    expect(upsert.mock.calls.map(([project]) => project)).toEqual(['host-project-1', 'host-project-1']);
+    expect(created.task).toEqual(original);
+    await expect(control.execute('schedule.update', { taskId: 'task-1', daily: '11:00', cron: '*' }, '/repo/app'))
+      .rejects.toMatchObject({ statusCode: 400 });
+    expect(upsert).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves the catalog failure status and detail instead of reporting an empty result', async () => {
+    const { control } = createHarness(undefined, {
+      service: { request: async (path) => path.endsWith('/providers')
+        ? Response.json({ detail: 'Catalog offline' }, { status: 503 })
+        : Response.json({ models: [] }) },
+    });
+    for (const action of ['models.list', 'models.search']) {
+      await expect(control.execute(action, {}, '/repo/app')).rejects.toMatchObject({ statusCode: 503, message: 'Catalog offline' });
+    }
+  });
+
+  it('does not finish a dispatched wait on the previous assistant answer', async () => {
+    let clock = 100;
+    const { control, sessionService } = createHarness(undefined, {
+      now: () => clock,
+      sleep: async (ms) => { clock += ms; },
+    });
+    sessionService.send = async () => ({ baselineAssistantMessageId: 'old' });
+    sessionService.history = async () => ({
+      turns: [{ turnId: 'turn', finishedAt: clock }],
+      messages: [{
+        turnId: 'turn', messageId: clock === 100 ? 'old' : 'new', role: 'assistant', createdAt: clock,
+        parts: [{ type: 'text', content: 'answer' }],
+      }],
+    });
+    const result = await control.execute('session.send', {
+      sessionId: 'session-1', prompt: 'Continue', wait: true, timeout: 1, lastAssistant: true,
+    });
+    expect(result).toMatchObject({ promptDispatched: true, sessionStatus: { type: 'idle' }, lastAssistantMessage: { id: 'new' } });
+    expect(result).not.toHaveProperty('baselineAssistantMessageId');
+  });
+
+  it('times out without observed activity and stops polling when cancelled mid-wait', async () => {
+    let clock = 0;
+    const abort = new AbortController();
+    const { control, sessionService } = createHarness(undefined, {
+      now: () => clock,
+      sleep: async (ms) => { clock += ms; if (clock > 1000) abort.abort(); },
+    });
+    await expect(control.execute('session.send', { sessionId: 'session-1', prompt: 'Continue', wait: true, timeout: 1 }))
+      .rejects.toMatchObject({ statusCode: 500, message: expect.stringContaining('did not become idle') });
+    expect(clock).toBe(1000);
+    sessionService.open = vi.fn(async () => ({ session: { runtimeStatus: 'awaiting_approval' } }));
+    await expect(control.execute('session.messages', { sessionId: 'session-1', wait: true }, undefined, { signal: abort.signal }))
+      .rejects.toMatchObject({ statusCode: 499 });
+    expect(sessionService.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a repeated history cursor rather than returning a partial journal', async () => {
+    const { control, sessionService } = createHarness();
+    sessionService.history = vi.fn(async () => ({ messages: [], nextCursor: 'page-2' }));
+    await expect(control.execute('session.messages', { sessionId: 'session-1' }))
+      .rejects.toMatchObject({ statusCode: 500, message: 'History cursor repeated' });
+    expect(sessionService.history).toHaveBeenCalledTimes(2);
+  });
+
+  it('filters archives before the list limit and keeps unrecognized status distinct from idle', async () => {
+    const { control, sessionService } = createHarness(undefined, {
+      archiveStore: { archivedAt: async (id) => id === 'archived' ? 40 : null },
+    });
+    sessionService.list = async () => ({ items: [
+      { sessionId: 'archived', runtimeStatus: 'idle' },
+      { sessionId: 'live', runtimeStatus: 'awaiting_input' },
+      { sessionId: 'other', runtimeStatus: 'unavailable' },
+    ] });
+    const result = await control.execute('session.list', { limit: 2, withStatus: true }, '/repo/app');
+    expect(result).toMatchObject({ archived: 'excluded', sessions: [
+      { sessionId: 'live', status: { type: 'busy' } },
+      { sessionId: 'other', status: { type: 'unknown' } },
+    ] });
+  });
+
+  it('preserves the calling session and selected files when handing off a worktree move', async () => {
+    const { control, sessionService } = createHarness();
+    sessionService.moveToWorktree = vi.fn(async () => ({ moved: true }));
+    const input = { worktree: { name: '  feature  ', startRef: 'main' }, carry: ['readme.md'] };
+    const options = { contextSessionId: 'session-1' };
+    await expect(control.execute('session.moveToWorktree', { ...input, projectId: 'p', workspaceId: 'w' }, undefined, options))
+      .rejects.toMatchObject({ statusCode: 400 });
+    await expect(control.execute('session.moveToWorktree', input, undefined, options)).resolves.toEqual({ moved: true });
+    expect(sessionService.moveToWorktree).toHaveBeenCalledExactlyOnceWith('session-1', {
+      worktree: { name: 'feature', startRef: 'main' }, carry: ['readme.md'],
+    }, options);
+  });
+
+  it('registers only an acknowledged dispatch and carries the idle baseline privately', async () => {
+    const register = vi.fn();
+    const { control, sessionService } = createHarness(undefined, { now: () => 42, dispatchResults: { register } });
+    const input = { prompt: 'Summarize', returnResult: true };
+    const context = { contextSessionId: 'session-1' };
+    sessionService.send = async () => { throw new Error('dispatch failed'); };
+    await expect(control.execute('session.create', input, '/repo/app', context)).rejects.toThrow('dispatch failed');
+    expect(register).not.toHaveBeenCalled();
+    sessionService.send = async () => ({ baselineIdleRecordId: 'previous' });
+    const result = await control.execute('session.create', input, '/repo/app', context);
+    expect(register).toHaveBeenCalledExactlyOnceWith({
+      parentSessionId: 'session-1', sessionId: 'session-new', dispatchedAt: 42, afterIdleId: 'previous',
+    });
+    expect(result).toMatchObject({ promptDispatched: true, resultDelivery: { status: 'pending' } });
+    expect(result).not.toHaveProperty('baselineIdleRecordId');
   });
 });
 
@@ -778,9 +924,13 @@ describe('pr.watch and pr.unwatch over prWatchRuntime', () => {
         },
       };
       const broadcasts = [];
+      const watchRemoved = Promise.withResolvers();
       const prWatchRuntime = createPrWatchRuntime({
         sessionService,
-        broadcastUiEvent: (e) => broadcasts.push(e),
+        broadcastUiEvent: (event) => {
+          broadcasts.push(event);
+          if (event.properties.sessionID === 'session-1' && event.properties.watch === null) watchRemoved.resolve();
+        },
         dataDir,
         quietMs: 0,
       });
@@ -824,10 +974,7 @@ describe('pr.watch and pr.unwatch over prWatchRuntime', () => {
         requestedAt: Date.now() + 10,
       }]);
 
-      const deadline = Date.now() + 2000;
-      while (sentWakes.length === 0 && Date.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 10));
-      }
+      await watchRemoved.promise;
 
       expect(sentWakes).toHaveLength(1);
       expect(sentWakes[0].sessionId).toBe('session-1');

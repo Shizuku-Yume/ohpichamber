@@ -16,6 +16,7 @@ import { resolveProjectForSessionDirectory } from '@/lib/projectResolution';
 import { resolveUsageTone } from '@/lib/quota';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { normalizePath } from '@/lib/pathNormalization';
+import { computeCacheHitRate } from '@/stores/utils/tokenUtils';
 import { computeContextUsage } from './contextUsage';
 import { formatCost } from './subagentCost';
 import { useSubagentCostRollup } from './useSubagentCostRollup';
@@ -177,6 +178,21 @@ export const WorkStatusPrimaryGroup: React.FC<Props> = ({ sessionId, directory, 
     [sessionMessages, contextLimit],
   );
 
+  const replyCache = React.useMemo(() => {
+    for (let index = sessionMessages.length - 1; index >= 0; index -= 1) {
+      const message = sessionMessages[index];
+      if (message?.role !== 'assistant') continue;
+      const { usage } = message;
+      if (!usage) return null;
+      const rate = computeCacheHitRate({
+        input: usage.input,
+        cache: { read: usage.cacheRead, write: usage.cacheWrite },
+      });
+      return rate.hasInput ? rate.percent : null;
+    }
+    return null;
+  }, [sessionMessages]);
+
   const openContextSurface = useUIStore((state) => state.openContextSurface);
   const openContextOverview = useUIStore((state) => state.openContextOverview);
   const openContextPanelTab = useUIStore((state) => state.openContextPanelTab);
@@ -252,7 +268,7 @@ export const WorkStatusPrimaryGroup: React.FC<Props> = ({ sessionId, directory, 
   // without them the total *is* the session's own cost and the row would
   // restate the number directly above it.
   const showCostBreakdown = cost !== null && subagentCount > 0 && subagentCost > 0;
-  const hasSession = showSession && (contextUsage !== null || cost !== null || Boolean(goalRow));
+  const hasSession = showSession && (contextUsage !== null || replyCache !== null || cost !== null || Boolean(goalRow));
   const hasRepository = showRepository && Boolean(branch || changed || prSummary || attentionLabel);
 
   useReportWorkStatusPresence('session-repository', hasSession || hasRepository);
@@ -294,6 +310,18 @@ export const WorkStatusPrimaryGroup: React.FC<Props> = ({ sessionId, directory, 
               </p>
             ) : null}
           </>
+        ) : null}
+        {replyCache !== null ? (
+          <WorkStatusRow
+            icon="database-2"
+            label={`${t('chat.timeline.actions.latest')} · ${t('chat.workStatus.replyCacheHit')}`}
+            tooltip={(
+              <span dir="ltr">
+                {t('contextSidebar.tokens.cacheRead')} ÷ ({t('contextSidebar.tokens.input')} + {t('contextSidebar.tokens.cacheRead')} + {t('contextSidebar.tokens.cacheWrite')})
+              </span>
+            )}
+            value={<WorkStatusValue>{formatPercent(replyCache)}</WorkStatusValue>}
+          />
         ) : null}
         {/* Below the context readout: the goal is a standing instruction,
               while context is the live number the reader came for. */}

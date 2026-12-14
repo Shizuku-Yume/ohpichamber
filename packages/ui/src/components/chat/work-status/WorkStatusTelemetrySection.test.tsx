@@ -71,7 +71,7 @@ describe('mounted turn telemetry with canonical sync stores', () => {
     await publish({ sessionStatusReady: true });
     expect(container.textContent).toContain('100 ↑ · 20 ↓');
     expect(container.textContent).toContain('Turn stats');
-    const heading = container.querySelector('button');
+    const heading = container.querySelector('[data-work-status-heading]');
     if (!heading) throw new Error('Expected section heading');
     // No response speed without text parts; elapsed time and cost still show.
     expect(heading.textContent).toBe('Turn stats6.0s · $0.01');
@@ -96,7 +96,7 @@ describe('mounted turn telemetry with canonical sync stores', () => {
     await publish({ session: [session], session_status: { [sessionId]: 'idle' }, message: { [sessionId]: [user, timedAssistant] } });
     const heading = () => container.querySelector('button');
     expect(heading()?.getAttribute('aria-expanded')).toBe('false');
-    expect(heading()?.textContent).toBe('Turn stats6.0s · $0.01');
+    expect(container.querySelector('[data-work-status-heading]')?.textContent).toBe('Turn stats6.0s · $0.01');
     expect(container.textContent).not.toContain('100 ↑ · 20 ↓');
     await act(async () => heading()?.click());
     await render(null);
@@ -111,7 +111,7 @@ describe('mounted turn telemetry with canonical sync stores', () => {
     if (!button) throw new Error('Expected collapse button');
     await act(async () => button.click());
     expect(container.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
-    expect(container.querySelector('button')?.textContent).toBe('Turn stats6.0s · $0.01');
+    expect(container.querySelector('[data-work-status-heading]')?.textContent).toBe('Turn stats6.0s · $0.01');
     expect(container.textContent).not.toContain('100 ↑ · 20 ↓');
     const reopen = container.querySelector('button');
     if (!reopen) throw new Error('Expected reopen button');
@@ -148,9 +148,9 @@ describe('mounted turn telemetry with canonical sync stores', () => {
 
   test('the heading never fabricates response or whole-turn speed from canonical messages', async () => {
     await publish({ message: { [sessionId]: [user, freeAssistant] } });
-    expect(container.querySelector('button')?.textContent).toBe('Turn stats~10 tok/s · 6.0s');
+    expect(container.querySelector('[data-work-status-heading]')?.textContent).toBe('Turn stats~10 tok/s · 6.0s');
     await publish({ message: { [sessionId]: [user, { ...freeAssistant, timing: undefined }] } });
-    expect(container.querySelector('button')?.textContent).toBe('Turn stats6.0s');
+    expect(container.querySelector('[data-work-status-heading]')?.textContent).toBe('Turn stats6.0s');
     expect(container.textContent).not.toContain('Whole turn');
   });
 
@@ -159,7 +159,7 @@ describe('mounted turn telemetry with canonical sync stores', () => {
       useUIStore.getState().setWorkStatusSectionExpanded('telemetry', false);
     });
     await publish({ message: { [sessionId]: [user, timedAssistant] } });
-    const heading = () => container.querySelector('button')?.textContent;
+    const heading = () => container.querySelector('[data-work-status-heading]')?.textContent;
     expect(heading()).toBe('Turn stats6.0s · $0.01');
     await publish({ message: { [sessionId]: [user, freeAssistant] } });
     expect(heading()).toBe('Turn stats~10 tok/s · 6.0s');

@@ -325,8 +325,19 @@ describe('subagent status rows', () => {
 
   test('opens the Subagents panel from its heading action', async () => {
     const button = container.querySelector<HTMLButtonElement>('button[aria-label="Open in the Subagents panel"]');
-    if (!button) throw new Error('Expected the panel button');
+    const disclosure = container.querySelector<HTMLButtonElement>('[data-work-status-heading] button[aria-expanded]');
+    if (!button || !disclosure) throw new Error('Expected separate Subagents controls');
+    const label = document.getElementById(disclosure.getAttribute('aria-labelledby') ?? '');
+    const summary = document.getElementById(disclosure.getAttribute('aria-describedby') ?? '');
+    expect(label?.textContent).toBe('Subagents');
+    expect(label?.nextElementSibling?.contains(button)).toBe(true);
+    expect(summary?.textContent).toBe('1');
+    expect(disclosure.contains(button)).toBe(false);
+    expect(button.tabIndex).toBe(0);
+    await act(async () => button.focus());
     await act(async () => button.click());
+    expect(document.activeElement).toBe(button);
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true');
     const tabs = useUIStore.getState().contextPanelByDirectory[directory]?.tabs ?? [];
     expect(tabs.some((tab) => tab.mode === 'subagents')).toBe(true);
   });

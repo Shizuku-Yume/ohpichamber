@@ -152,10 +152,10 @@ export const WorkStatusUsageSection: React.FC<{ visible?: boolean }> = ({ visibl
               <Button
                 size="icon"
                 variant="ghost"
-                className="size-6 shrink-0 text-muted-foreground"
-                onClick={() => void fetchQuotas(dropdownProviderIds)}
+                className="size-6 shrink-0 text-muted-foreground aria-disabled:opacity-50 focus-visible:ring-1 focus-visible:ring-[var(--interactive-focus-ring)]"
+                onClick={() => { if (!isLoading) void fetchQuotas(dropdownProviderIds); }}
                 aria-label={t('settings.usage.sidebar.actions.refreshAria')}
-                disabled={isLoading}
+                aria-disabled={isLoading}
               >
                 <Icon name="refresh" className={cn('size-3.5', isLoading && 'animate-spin')} />
               </Button>

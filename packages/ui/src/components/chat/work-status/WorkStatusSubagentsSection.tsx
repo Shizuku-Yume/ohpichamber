@@ -66,7 +66,7 @@ export const WorkStatusSubagentsSection: React.FC<Props> = ({ sessionId, directo
               <Button
                 size="icon"
                 variant="ghost"
-                className="size-6 shrink-0 text-muted-foreground"
+                className="size-6 shrink-0 text-muted-foreground focus-visible:ring-1 focus-visible:ring-[var(--interactive-focus-ring)]"
                 onClick={() => openSubagentsPanel(directory)}
                 aria-label={t('chat.workStatus.subagent.openPanel')}
               >

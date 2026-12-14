@@ -1,5 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/icon/Icon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUIStore } from '@/stores/useUIStore';
@@ -79,36 +80,44 @@ export const WorkStatusCollapsibleSection: React.FC<{
   );
   const setExpandedInStore = useUIStore((state) => state.setWorkStatusSectionExpanded);
   const expanded = stored ?? defaultExpanded;
+  const titleId = React.useId();
+  const summaryId = React.useId();
+  const hasSummary = summary !== undefined && summary !== null;
   return (
     <section data-work-status-section={id} className={SECTION_CLASS}>
       <div data-work-status-heading className={cn('mb-0.5 flex items-center gap-1', actionLayout === 'inline' && 'h-6')}>
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpandedInStore(id, !expanded)}
-          className={cn(
-            'group/section flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left',
-            'transition-colors hover:bg-interactive-hover hover:text-foreground',
-          )}
-        >
-          {iconNode ?? (icon ? (
-            <Icon
-              name={icon}
-              className={cn('size-4 shrink-0', !iconColor && 'text-muted-foreground')}
-              style={iconColor ? { color: iconColor } : undefined}
-            />
-          ) : null)}
-          <span className={cn(HEADING_CLASS, 'min-w-0 truncate')}>{title}</span>
-          <Icon
-            name="arrow-right-s"
-            className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', expanded && 'rotate-90 rtl:-rotate-90')}
+        <div className="relative flex min-w-0 flex-1 items-center">
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-expanded={expanded}
+            aria-labelledby={titleId}
+            aria-describedby={hasSummary ? summaryId : undefined}
+            onClick={() => setExpandedInStore(id, !expanded)}
+            className="absolute inset-0 h-full focus-visible:ring-1 focus-visible:ring-[var(--interactive-focus-ring)]"
           />
-          <span className="flex-1" />
-          {summary !== undefined && summary !== null ? (
-            <span className="min-w-0 max-w-[60%] truncate text-right text-xs text-muted-foreground tabular-nums">{summary}</span>
-          ) : null}
-        </button>
-        {actionLayout === 'inline' ? action : null}
+          <div className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-1.5 px-1">
+            {iconNode ?? (icon ? (
+              <Icon
+                name={icon}
+                className={cn('size-4 shrink-0', !iconColor && 'text-muted-foreground')}
+                style={iconColor ? { color: iconColor } : undefined}
+              />
+            ) : null)}
+            <span id={titleId} className={cn(HEADING_CLASS, 'min-w-0 truncate')}>{title}</span>
+            {actionLayout === 'inline' && action ? (
+              <span className="pointer-events-auto inline-flex shrink-0">{action}</span>
+            ) : null}
+            <Icon
+              name="arrow-right-s"
+              className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', expanded && 'rotate-90 rtl:-rotate-90')}
+            />
+            <span className="flex-1" />
+            {hasSummary ? (
+              <span id={summaryId} className="min-w-0 max-w-[60%] truncate text-right text-xs text-muted-foreground tabular-nums">{summary}</span>
+            ) : null}
+          </div>
+        </div>
       </div>
       {actionLayout === 'below' ? action : null}
       {expanded ? children : collapsedContent}

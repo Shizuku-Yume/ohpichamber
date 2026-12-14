@@ -19,6 +19,12 @@ test('the collapsed headline shows the compacted count the row shows', async () 
     navigator: dom.navigator,
     Element: dom.Element,
     HTMLElement: dom.HTMLElement,
+    Node: dom.Node,
+    Window: dom.Window,
+    getComputedStyle: dom.getComputedStyle.bind(dom),
+    requestAnimationFrame: dom.requestAnimationFrame.bind(dom),
+    cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom),
+    ResizeObserver: dom.ResizeObserver,
     Event: dom.Event,
     IS_REACT_ACT_ENVIRONMENT: true,
   })) {
@@ -32,6 +38,7 @@ test('the collapsed headline shows the compacted count the row shows', async () 
   const previousQuota = useQuotaStore.getState();
   const previousProvider = useConfigStore.getState().currentProviderId;
   const load = spyOn(useQuotaStore.getState(), 'ensureLoadedForRuntime').mockImplementation(async () => { });
+  const refresh = spyOn(useQuotaStore.getState(), 'fetchQuotas').mockImplementation(async () => true);
   try {
     useConfigStore.setState({ currentProviderId: 'github-copilot' });
     useQuotaStore.setState({
@@ -59,12 +66,34 @@ test('the collapsed headline shows the compacted count the row shows', async () 
       }],
     });
     await act(async () => root.render(<I18nProvider><WorkStatusUsageSection /></I18nProvider>));
-    const heading = container.querySelector('button[aria-expanded]')?.textContent ?? '';
+    const title = container.querySelector('[data-work-status-heading]');
+    const disclosure = title?.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    const action = title?.querySelector<HTMLButtonElement>('button[aria-label="Refresh usage"]');
+    if (!disclosure || !action) throw new Error('Expected separate Usage controls');
+    const label = document.getElementById(disclosure.getAttribute('aria-labelledby') ?? '');
+    const summary = document.getElementById(disclosure.getAttribute('aria-describedby') ?? '');
+    expect(label?.textContent).toBe('Usage');
+    expect(label?.nextElementSibling?.contains(action)).toBe(true);
+    expect(disclosure.contains(action)).toBe(false);
+    expect(action.tabIndex).toBe(0);
+    await act(async () => action.focus());
+    await act(async () => action.click());
+    expect(refresh.mock.calls).toEqual([[['github-copilot']]]);
+    expect(disclosure.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => useQuotaStore.setState({ isLoading: true }));
+    expect(action.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(action);
+    await act(async () => action.click());
+    expect(refresh.mock.calls).toHaveLength(1);
+    await act(async () => useQuotaStore.setState({ isLoading: false }));
+    expect(document.activeElement).toBe(action);
+    const heading = summary?.textContent ?? '';
     expect(heading).toContain('4K / 20K used');
     expect(heading).not.toContain('3,967.8');
     expect(heading).not.toContain('20,000');
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click());
-    const provider = () => container.querySelector<HTMLButtonElement>('button[aria-labelledby][aria-expanded]');
+    await act(async () => disclosure.click());
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+    const provider = () => container.querySelector<HTMLButtonElement>('button[aria-labelledby][aria-expanded]:not([aria-describedby])');
     expect(provider()?.getAttribute('aria-expanded')).toBe('true');
     await act(async () => provider()?.click());
     expect(provider()?.getAttribute('aria-expanded')).toBe('false');
@@ -76,9 +105,10 @@ test('the collapsed headline shows the compacted count the row shows', async () 
     expect(provider()?.getAttribute('aria-expanded')).toBe('true');
   } finally {
     await act(async () => root.unmount());
+    refresh.mockRestore();
     load.mockRestore();
     useUIStore.setState({ workStatusExpandedSections: previousSections });
-    useQuotaStore.setState({ dropdownProviderIds: previousQuota.dropdownProviderIds, results: previousQuota.results });
+    useQuotaStore.setState({ dropdownProviderIds: previousQuota.dropdownProviderIds, results: previousQuota.results, isLoading: previousQuota.isLoading });
     useConfigStore.setState({ currentProviderId: previousProvider });
     await dom.happyDOM.close();
     for (const [key, descriptor] of originals) {

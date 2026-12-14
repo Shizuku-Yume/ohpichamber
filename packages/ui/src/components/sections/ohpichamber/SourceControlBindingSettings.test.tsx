@@ -6,7 +6,7 @@ test('opens Git Settings after repository configuration finishes closing', async
   const dom = new Window({ url: 'http://localhost' });
   const values = {
     window: dom, document: dom.document, navigator: dom.navigator, localStorage: dom.localStorage,
-    Node: dom.Node, Element: dom.Element, HTMLElement: dom.HTMLElement, HTMLButtonElement: dom.HTMLButtonElement,
+    Node: dom.Node, Element: dom.Element, HTMLElement: dom.HTMLElement, HTMLButtonElement: dom.HTMLButtonElement, customElements: dom.customElements,
     HTMLInputElement: dom.HTMLInputElement, DocumentFragment: dom.DocumentFragment,
     Event: dom.Event, CustomEvent: dom.CustomEvent, MouseEvent: dom.MouseEvent,
     MutationObserver: dom.MutationObserver, ResizeObserver: dom.ResizeObserver,

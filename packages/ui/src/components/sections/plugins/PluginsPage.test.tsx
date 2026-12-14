@@ -742,6 +742,29 @@ test('MarketplaceSourcesDialog localizes structured errors and Delete on a broke
   expect(usePluginsStore.getState().marketplaceFailures).toEqual({});
 });
 
+test('marketplace filters survive opening an installed plugin and returning to the list', async () => {
+  usePluginsStore.setState({
+    readPluginLifecycle: async () => ({ workspaceId, revision: '3', projectWritable: false, plugins: [] }),
+  });
+  await showCatalog({
+    ...emptyCatalog,
+    plugins: [plugin],
+    marketplace: [
+      { marketplace: 'catalog', name: 'lint-kit', description: 'Rules', version: '1.0.0', details: { category: 'Quality' } },
+      { marketplace: 'catalog', name: 'docs-kit', description: 'Docs', version: '1.0.0', details: { category: 'Docs' } },
+    ],
+  });
+  await act(async () => { buttonWith('Quality')?.click(); });
+  expect(container.textContent).not.toContain('docs-kit');
+  await act(async () => { buttonWith(plugin.name)?.click(); });
+  const back = container.querySelector<HTMLButtonElement>('button[aria-label="All plugins"]');
+  expect(back).not.toBeNull();
+  await act(async () => { back?.click(); });
+  expect(buttonWith('Quality')?.getAttribute('aria-pressed')).toBe('true');
+  expect(container.textContent).toContain('lint-kit');
+  expect(container.textContent).not.toContain('docs-kit');
+});
+
 test('a selected marketplace category resets when its source leaves the catalog, and every remaining plugin is listed', async () => {
   const lintKit = { marketplace: 'market-a', name: 'lint-kit', description: 'Lint rules', version: '1.0.0', details: { category: 'Quality' } };
   const docsKit = { marketplace: 'market-b', name: 'docs-kit', description: 'Docs', version: '2.0.0' };

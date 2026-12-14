@@ -222,6 +222,36 @@ test('switching type after a failed read and retry never writes the saved preset
   invalidateSettingsCache();
 });
 
+test('tunnel settings display reported lifetimes and distinguish revoked and expired access without writes', async () => {
+  const { TunnelSettings } = await import('./TunnelSettings');
+  const now = Date.now();
+  const session = { mode: 'serve', createdAt: now - 120000, lastSeenAt: now - 60000 };
+  const writes: string[] = [];
+  setRuntimeFetchTransport(async (input, init) => {
+    const path = new URL(String(input)).pathname;
+    if (init?.method && init.method !== 'GET') writes.push(path);
+    if (path.endsWith('/settings')) return Response.json({});
+    if (path.endsWith('/providers')) return Response.json({ providers: [] });
+    if (path.endsWith('/check')) return Response.json({ available: true });
+    if (path.endsWith('/status')) return Response.json({
+      active: false,
+      ttlConfig: { bootstrapTtlMs: 7200000, sessionTtlMs: 43200000 },
+      activeSessions: [
+        { ...session, sessionId: 'old', status: 'active', expiresAt: now - 60000 },
+        { ...session, sessionId: 'removed', status: 'inactive', inactiveReason: 'tunnel-revoked', expiresAt: now + 60000 },
+      ],
+    });
+    throw new Error('Unexpected endpoint');
+  });
+  await render(<TunnelSettings />);
+  const lifetime = host.querySelector('[data-settings-item="tunnel.ttl"]');
+  expect(lifetime?.textContent).toContain('2h');
+  expect(lifetime?.textContent).toContain('12h');
+  expect(host.textContent).toContain('Inactive (Expired)');
+  expect(host.textContent).toContain('Inactive (Revoked)');
+  expect(writes).toEqual([]);
+});
+
 test('an unavailable tunnel provider must pass a new check before starting', async () => {
   const { TunnelSettings } = await import('./TunnelSettings');
   let checks = 0;

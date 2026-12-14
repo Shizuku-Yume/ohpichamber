@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { create } from 'zustand';
 import { runtimeFetch } from '@/lib/runtime-fetch';
-import { getRuntimeKey } from '@/lib/runtime-switch';
+import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
 
@@ -92,9 +92,11 @@ const uploadKey = (draftId: string): string => keyOf(getRuntimeKey(), draftId);
 
 const writeQueues = new Map<string, Promise<void>>();
 const enqueue = (draftId: string, task: () => Promise<void>): Promise<void> => {
-  const previous = writeQueues.get(draftId) ?? Promise.resolve();
-  const next = previous.then(task, task);
-  writeQueues.set(draftId, next.catch(() => undefined));
+  const key = uploadKey(draftId);
+  const isCurrent = captureRuntimeInstance();
+  const previous = writeQueues.get(key) ?? Promise.resolve();
+  const next = previous.then(() => isCurrent() ? task() : undefined);
+  writeQueues.set(key, next.catch(() => undefined));
   return next;
 };
 
@@ -149,7 +151,29 @@ const bumpRevision = (runtimeKey: string): void => {
   revisions.set(runtimeKey, revisionOf(runtimeKey) + 1);
 };
 
-const attachmentIdOf = (file: AttachedFile): string => `a${file.id.replace(/[^A-Za-z0-9_.-]/g, '-')}`;
+const attachmentIdOf = (file: AttachedFile): string => file.draftAttachmentId ?? `a${file.id.replace(/[^A-Za-z0-9_.-]/g, '-')}`;
+
+const composerAttachmentIds = new Map<string, Set<string>>();
+
+export const forgetSessionDraftComposerAttachments = (draftId: string): void => {
+  composerAttachmentIds.delete(uploadKey(draftId));
+};
+
+type AttachmentScope = Pick<SessionDraftContent, 'directory' | 'projectId' | 'attachments'>;
+
+export const unloadedSessionDraftAttachments = (draftId: string, content: AttachmentScope) => {
+  const key = uploadKey(draftId);
+  const seen = composerAttachmentIds.get(key) ?? new Set<string>();
+  for (const file of content.attachments) seen.add(attachmentIdOf(file));
+  if (seen.size) composerAttachmentIds.set(key, seen);
+
+  const { drafts, runtimeKey } = useSessionDraftsStore.getState();
+  if (runtimeKey !== getRuntimeKey()) return [];
+  const draft = drafts.find((entry) => entry.id === draftId);
+  if (!draft || draft.directory !== content.directory || draft.projectId !== content.projectId) return [];
+  return draft.attachments.filter(({ id }) => !seen.has(id))
+    .map(({ id, filename, mimeType, size }) => ({ id, filename, mimeType, size }));
+};
 
 const serverPathOf = (file: AttachedFile): string | null => {
   if (file.source === 'server' && file.serverPath) return file.serverPath;
@@ -239,7 +263,7 @@ export const useSessionDraftsStore = create<SessionDraftsState & SessionDraftsAc
       const response = await runtimeFetch('/api/session-drafts').catch(() => null);
       if (!response?.ok || runtimeKey !== getRuntimeKey() || startedAt !== revisionOf(runtimeKey)) return;
       const parsed = listSchema.safeParse(await response.json().catch(() => null));
-      if (!parsed.success) return;
+      if (!parsed.success || runtimeKey !== getRuntimeKey() || startedAt !== revisionOf(runtimeKey)) return;
       for (const key of serverDraftKeys) if (key.startsWith(keyOf(runtimeKey, ''))) serverDraftKeys.delete(key);
       for (const draft of parsed.data.drafts) serverDraftKeys.add(keyOf(runtimeKey, draft.id));
       const unsynced = unsyncedRowsOf(runtimeKey);
@@ -248,34 +272,40 @@ export const useSessionDraftsStore = create<SessionDraftsState & SessionDraftsAc
       retryUnsynced(runtimeKey);
     },
 
-    save: (draftId, content) => enqueue(draftId, async () => {
-      const key = uploadKey(draftId);
-      if (finishedDraftKeys.has(key)) return;
-      const runtimeKey = getRuntimeKey();
-      bumpRevision(runtimeKey);
-      const uploaded = uploadedAttachmentIds.get(key) ?? new Set<string>();
-      const attachments = content.attachments.flatMap((file) => {
-        const base = { id: attachmentIdOf(file), filename: file.filename, mimeType: file.mimeType, size: file.size };
-        const serverPath = serverPathOf(file);
-        if (serverPath) return [{ ...base, path: serverPath }];
-        if (file.source !== 'local' || !file.dataUrl.startsWith('data:')) return [];
-        return [uploaded.has(base.id) ? base : { ...base, dataUrl: file.dataUrl }];
+    save: (draftId, content) => {
+      const unloaded = unloadedSessionDraftAttachments(draftId, content);
+      return enqueue(draftId, async () => {
+        const key = uploadKey(draftId);
+        if (finishedDraftKeys.has(key)) return;
+        const runtimeKey = getRuntimeKey();
+        bumpRevision(runtimeKey);
+        const uploaded = uploadedAttachmentIds.get(key);
+        const attachments: PutBody['attachments'] = content.attachments.flatMap((file) => {
+          const base = { id: attachmentIdOf(file), filename: file.filename, mimeType: file.mimeType, size: file.size };
+          if (file.draftAttachmentId || uploaded?.has(base.id)) return [base];
+          const serverPath = serverPathOf(file);
+          if (serverPath) return [{ ...base, path: serverPath }];
+          if (file.source !== 'local' || !file.dataUrl.startsWith('data:')) return [];
+          return [{ ...base, dataUrl: file.dataUrl }];
+        });
+        attachments.push(...unloaded);
+        await put(draftId, runtimeKey, {
+          directory: content.directory,
+          projectId: content.projectId,
+          targetFolderId: content.targetFolderId,
+          text: content.text,
+          mentions: [...content.mentions],
+          attachments,
+        });
       });
-      await put(draftId, runtimeKey, {
-        directory: content.directory,
-        projectId: content.projectId,
-        targetFolderId: content.targetFolderId,
-        text: content.text,
-        mentions: [...content.mentions],
-        attachments,
-      });
-    }),
+    },
 
     discard: (draftId, options) => enqueue(draftId, async () => {
       const key = uploadKey(draftId);
       if (options?.final) finishedDraftKeys.add(key);
       forgetUnsynced(key);
       uploadedAttachmentIds.delete(key);
+      composerAttachmentIds.delete(key);
       const runtimeKey = getRuntimeKey();
       bumpRevision(runtimeKey);
       const previous = draftsOf(runtimeKey);

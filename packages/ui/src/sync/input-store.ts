@@ -102,6 +102,7 @@ export const prepareLocalAttachments = async (
 }
 
 type RestoredAttachment = {
+ draftAttachmentId?: string
  url: string
  mimeType: string
  filename: string
@@ -521,6 +522,7 @@ export const useInputStore = create<InputState>()((set, get) => ({
   const file = restoredAttachmentFile(restored)
   const basename = attachmentBasename(filename)
   const attached: AttachedFile = {
+   draftAttachmentId: restored.draftAttachmentId,
    id: attachmentId ?? `restored-${Date.now()}-${Math.random().toString(36).slice(2)}`,
    file,
    dataUrl: url,

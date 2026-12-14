@@ -4,33 +4,38 @@ import React from 'react';
 import { workDraftIdOfComposerKey, type ChatDraftIdentity } from '@/lib/chatDraftPersistence';
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
-import { useSessionDraftsStore } from '@/stores/useSessionDraftsStore';
+import { getRuntimeKey } from '@/lib/runtime-switch';
+import { unloadedSessionDraftAttachments, useSessionDraftsStore } from '@/stores/useSessionDraftsStore';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
-import { useInputStore } from '@/sync/input-store';
+import { useDraftAttachedFiles } from '@/sync/input-store';
 import { useComposerTextEffect, type ComposerText } from './composerText';
 
 const PUBLISH_DEBOUNCE_MS = 700;
 
 type Snapshot = {
   draftId: string;
+  runtimeKey: string;
   directory: string;
   projectId: string | null;
   targetFolderId?: string;
   text: string;
   mentions: string[];
   attachments: readonly AttachedFile[];
+  unloadedIds: readonly string[];
 };
 
 const signatureOf = (snapshot: Snapshot): string => JSON.stringify([
+  snapshot.runtimeKey,
   snapshot.directory,
   snapshot.projectId,
   snapshot.targetFolderId,
   snapshot.text,
   snapshot.mentions,
   snapshot.attachments.map((file) => file.id),
+  snapshot.unloadedIds,
 ]);
 
-const hasContent = (snapshot: Snapshot): boolean => Boolean(snapshot.text.trim()) || snapshot.attachments.length > 0;
+const hasContent = (snapshot: Snapshot): boolean => Boolean(snapshot.text.trim()) || snapshot.attachments.length > 0 || snapshot.unloadedIds.length > 0;
 
 const publish = (snapshot: Snapshot, hadContent: boolean, onTooLarge: () => void): void => {
   const drafts = useSessionDraftsStore.getState();
@@ -57,7 +62,8 @@ export function useSessionDraftPublishing(options: {
   React.useEffect(() => {
     tRef.current = t;
   }, [t]);
-  const attachments = useInputStore((state) => state.attachedFiles);
+  const attachments = useDraftAttachedFiles(identity);
+  const runtimeKey = identity?.runtimeKey;
   const draftId = enabled ? workDraftIdOfComposerKey(identity?.sessionId) : null;
   const directory = identity?.directory ?? null;
   const pendingRef = React.useRef<{ snapshot: Snapshot; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -71,6 +77,7 @@ export function useSessionDraftPublishing(options: {
     clearTimeout(pending.timer);
     pendingRef.current = null;
     const { snapshot } = pending;
+    if (snapshot.runtimeKey !== getRuntimeKey()) return;
     const signature = signatureOf(snapshot);
     if (lastSignatureRef.current.get(snapshot.draftId) === signature) return;
     lastSignatureRef.current.set(snapshot.draftId, signature);
@@ -82,25 +89,42 @@ export function useSessionDraftPublishing(options: {
     hadContentRef.current.set(snapshot.draftId, hasContent(snapshot));
   }, []);
 
+  const unloadedRef = React.useRef<string[]>([]);
+  React.useEffect(() => {
+    if (!draftId || !directory || runtimeKey !== getRuntimeKey()) {
+      unloadedRef.current = [];
+      return;
+    }
+    if (attachments.some((file) => file.draftAttachmentId)) hadContentRef.current.set(draftId, true);
+    unloadedRef.current = unloadedSessionDraftAttachments(draftId, { directory, projectId, attachments }).map((file) => file.id);
+  }, [attachments, directory, draftId, projectId, runtimeKey]);
+
   useComposerTextEffect(text, (message) => {
-    if (!draftId || !directory) return;
+    if (!draftId || !directory || !runtimeKey) return;
     const mentions = [...confirmedMentionsRef.current].filter((mention) => message.includes(`@${mention}`));
-    const snapshot: Snapshot = { draftId, directory, projectId, targetFolderId, text: withoutShareLinkKeys(message), mentions, attachments };
+    const snapshot: Snapshot = {
+      draftId, runtimeKey, directory, projectId, targetFolderId, text: withoutShareLinkKeys(message),
+      mentions, attachments, unloadedIds: unloadedRef.current,
+    };
     if (pendingRef.current) clearTimeout(pendingRef.current.timer);
     pendingRef.current = { snapshot, timer: setTimeout(flush, PUBLISH_DEBOUNCE_MS) };
-  }, [attachments, confirmedMentionsRef, directory, draftId, flush, projectId, targetFolderId]);
+  }, [attachments, confirmedMentionsRef, directory, draftId, flush, projectId, runtimeKey, targetFolderId]);
 
-  React.useEffect(() => flush, [draftId, flush]);
-  const previousDraftIdRef = React.useRef<string | null>(draftId);
+  const previousDraftRef = React.useRef({ draftId, runtimeKey });
   React.useEffect(() => {
-    const previous = previousDraftIdRef.current;
-    previousDraftIdRef.current = draftId;
-    if (previous && !draftId && enabled && hadContentRef.current.get(previous)) {
+    const { draftId: previous, runtimeKey: previousRuntime } = previousDraftRef.current;
+    previousDraftRef.current = { draftId, runtimeKey };
+    if (previousRuntime !== getRuntimeKey()) {
+      hadContentRef.current.clear();
+      lastSignatureRef.current.clear();
+      warnedTooLargeRef.current.clear();
+    } else if (previous && !draftId && enabled && hadContentRef.current.get(previous)) {
       hadContentRef.current.delete(previous);
       lastSignatureRef.current.delete(previous);
       void useSessionDraftsStore.getState().discard(previous).catch(() => undefined);
     }
-  }, [draftId, enabled]);
+    return flush;
+  }, [draftId, enabled, flush, runtimeKey]);
   React.useEffect(() => {
     const onHide = () => {
       if (document.visibilityState === 'hidden') flush();

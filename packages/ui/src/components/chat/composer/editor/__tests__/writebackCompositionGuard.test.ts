@@ -2,14 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
 import { ComposerEditor, type ComposerChange } from '../ComposerEditor';
 
 describe('composer value writeback composition guard (issue #2527)', () => {
-    test('checks equality, then composition, before dispatching', async () => {
+    test('rebases app writes over IME input, but isolates an incoming draft', async () => {
         const browser = new Window();
         const globals = {
-            window: browser, document: browser.document, navigator: browser.navigator,
+            window: browser, Window: browser.Window, document: browser.document, navigator: browser.navigator,
             HTMLElement: browser.HTMLElement, Element: browser.Element, Node: browser.Node,
             MutationObserver: browser.MutationObserver, ResizeObserver: browser.ResizeObserver,
             CompositionEvent: browser.CompositionEvent,
@@ -27,8 +28,8 @@ describe('composer value writeback composition guard (issue #2527)', () => {
             inputMode: 'normal' as const, knownAgentNames: new Set<string>(), confirmedMentions: new Set<string>(),
             knownSlashNames: new Set<string>(), knownSnippetTriggers: new Set<string>(), attachmentFilenames: [],
         };
-        const render = (value: string, valueRevision: number) => act(async () => root.render(
-            React.createElement(ComposerEditor, { value, valueRevision, languageContext, onChange: (change) => { changes.push(change); } }),
+        const render = (value: string, valueRevision: number, historyRevision = 0) => act(async () => root.render(
+            React.createElement(ComposerEditor, { value, valueRevision, historyRevision, languageContext, onChange: (change) => { changes.push(change); } }),
         ));
         try {
             await render('draft', 0);
@@ -40,11 +41,30 @@ describe('composer value writeback composition guard (issue #2527)', () => {
             if (!view) throw new Error('Composer view not found');
             await act(async () => content.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })));
             expect(view.compositionStarted).toBe(true);
-            await render('stale echo', 2);
+            // A render that only echoes an older text keeps its revision.
+            await render('stale echo', 1);
+            await render('draft\n\nrestored', 2);
             expect(view.state.doc.toString()).toBe('draft');
             expect(changes).toEqual([]);
-            await act(async () => content.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })));
-            await render('replacement', 3);
+            await act(async () => view.dispatch({ changes: { from: 5, insert: 'ed' }, userEvent: 'input.type.compose' }));
+            expect(changes.at(-1)).toMatchObject({ value: 'drafted', settledValue: 'drafted\n\nrestored' });
+            const endComposition = () => act(async () => {
+                content.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+                await browser.happyDOM.waitUntilComplete();
+            });
+            await endComposition();
+            expect(view.state.doc.toString()).toBe('drafted\n\nrestored');
+            expect(changes.at(-1)).toMatchObject({ value: 'drafted\n\nrestored', fromValueProp: true });
+            await act(async () => content.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true })));
+            await render('other draft', 3, 1);
+            const outgoingChanges = changes.length;
+            await act(async () => view.dispatch({ changes: { from: view.state.doc.length, insert: ' typed' }, userEvent: 'input.type.compose' }));
+            expect(changes).toHaveLength(outgoingChanges);
+            await endComposition();
+            expect(view.state.doc.toString()).toBe('other draft');
+            await act(async () => { undo(view); });
+            expect(view.state.doc.toString()).toBe('other draft');
+            await render('replacement', 4, 1);
             expect(view.state.doc.toString()).toBe('replacement');
             expect(changes.at(-1)).toMatchObject({ value: 'replacement', fromValueProp: true });
         } finally {

@@ -1,6 +1,6 @@
 import type { useComposerColumn } from './useComposerColumn';
 import React from 'react';
-import { readChatDraftClaimingFolderDraft, type ChatDraftIdentity, type ChatDraftSnapshot } from '@/lib/chatDraftPersistence';
+import { getChatDraftIdentityKey, readChatDraftClaimingFolderDraft, type ChatDraftIdentity, type ChatDraftSnapshot } from '@/lib/chatDraftPersistence';
 import { createComposerText, useComposerTextValue } from '../../composer/state/composerText';
 import { resolveChatDraftIdentity } from './composerDraftIdentity';
 
@@ -24,9 +24,20 @@ export function useComposerDraftText(chatColumnSession: ReturnType<typeof useCom
         return createComposerText(snapshot.text);
     });
 
+    const currentChatDraftIdentityRef = React.useRef(initialDraftIdentityRef.current);
+    const editorDraftRef = React.useRef(initialDraftIdentityRef.current);
+    const [editorHistoryRevision, setEditorHistoryRevision] = React.useState(0);
     const [editorValueRevision, setEditorValueRevision] = React.useState(0);
 
     const setMessage = React.useCallback((value: string) => {
+        const previous = editorDraftRef.current;
+        const next = currentChatDraftIdentityRef.current;
+        if (previous !== next) {
+            editorDraftRef.current = next;
+            if (!previous || !next || getChatDraftIdentityKey(previous) !== getChatDraftIdentityKey(next)) {
+                setEditorHistoryRevision((revision) => revision + 1);
+            }
+        }
         if (value === composerText.get()) return;
         composerText.set(value);
         setEditorValueRevision((revision) => revision + 1);
@@ -39,10 +50,9 @@ export function useComposerDraftText(chatColumnSession: ReturnType<typeof useCom
     const [storedInputMode, setInputMode] = React.useState<'normal' | 'shell'>('normal');
 
     const inputModeParentRef = React.useRef<string | null>(null);
-    const currentChatDraftIdentityRef = React.useRef<ChatDraftIdentity | null>(initialDraftIdentityRef.current);
 
     return {
-    initialDraftRef, initialDraftIdentityRef, composerText, editorValueRevision, setEditorValueRevision,
+    initialDraftRef, initialDraftIdentityRef, composerText, editorValueRevision, editorHistoryRevision, setEditorValueRevision,
     setMessage, hasText, confirmedMentionsRef, storedInputMode, setInputMode, inputModeParentRef,
     currentChatDraftIdentityRef,
     };

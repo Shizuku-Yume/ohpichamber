@@ -324,6 +324,111 @@ describe('ModelControls native selection and effort restore', () => {
     });
   }
 
+  const openSearch = async () => {
+    await render();
+    await act(async () => trigger('model').click());
+    const search = document.querySelector<HTMLInputElement>('input[role="combobox"]');
+    if (!search) throw new Error('Missing model picker search');
+    search.focus();
+    return search;
+  };
+  const press = async (target: HTMLElement, key: string, options: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+    await act(async () => { target.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+
+  test('model search handles arrows and Ctrl+N/P once, skipping hidden and unavailable catalog entries', async () => {
+    const disabled = { ...model, name: 'Disabled', modelId: 'disabled', enabled: false };
+    const hidden = { ...model, name: 'Hidden', modelId: 'hidden' };
+    const other = { ...model, name: 'Next model', modelId: 'next' };
+    useSessionUIStore.setState({ currentSessionId: null });
+    useConfigStore.setState({
+      models: [model, disabled, hidden, other],
+      providers: [{ ...provider, models: [model, hidden, other] }],
+    });
+    useUIStore.setState({ favoriteModels: [], recentModels: [], hiddenModels: [{ providerID: PROVIDER_ID, modelID: hidden.modelId }] });
+    const search = await openSearch();
+    const highlighted = () => document.getElementById(search.getAttribute('aria-activedescendant') ?? '')?.textContent;
+    expect(highlighted()).toContain(MODEL_ID);
+    expect(await press(search, 'т', { code: 'KeyN', ctrlKey: true })).toBe(true);
+    expect(highlighted()).toContain(other.name);
+    expect(await press(search, 'p', { ctrlKey: true })).toBe(true);
+    expect(highlighted()).toContain(MODEL_ID);
+    expect(await press(search, 'ArrowDown')).toBe(true);
+    expect(highlighted()).toContain(other.name);
+    expect(await press(search, 'ArrowUp')).toBe(true);
+    expect(highlighted()).toContain(MODEL_ID);
+    expect(await press(search, 'n', { ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(search);
+    expect(useConfigStore.getState().currentModelId).toBe(MODEL_ID);
+    await press(search, 'n', { ctrlKey: true });
+    await press(search, 'Enter');
+    expect(useConfigStore.getState().currentModelId).toBe(other.modelId);
+    expect(useUIStore.getState().lastSelectedModel).toBe('openai/next');
+    expect(useUIStore.getState().isModelSelectorOpen).toBe(false);
+    expect(await press(trigger('model'), 'p', { ctrlKey: true })).toBe(false);
+    expect(useUIStore.getState().isModelSelectorOpen).toBe(false);
+  });
+
+  test('IME composition cannot pick a model, dismiss search or change effort; plain left and right wrap', async () => {
+    useSessionUIStore.setState({ currentSessionId: null });
+    useConfigStore.setState({ currentReasoningEffort: 'off', settingsDefaultReasoningEffort: 'high' });
+    const search = await openSearch();
+    expect(await press(search, 'n', { isComposing: true, ctrlKey: true })).toBe(false);
+    expect(await press(search, 'ArrowRight', { isComposing: true })).toBe(false);
+    expect(await press(search, 'Enter', { keyCode: 229 })).toBe(false);
+    expect(await press(search, 'Escape', { isComposing: true })).toBe(false);
+    expect(useUIStore.getState().isModelSelectorOpen).toBe(true);
+    expect(label('effort')).toBe('Off');
+    expect(await press(search, 'ArrowLeft')).toBe(true);
+    expect(label('effort')).toBe('High');
+    expect(await press(search, 'ArrowRight')).toBe(true);
+    expect(label('effort')).toBe('Off');
+    await press(search, 'Escape');
+    expect(useUIStore.getState().isModelSelectorOpen).toBe(false);
+  });
+
+  test('a mobile row honors a saved Default instead of applying the inherited route', async () => {
+    useUIStore.setState({ isMobile: true, favoriteModels: [], recentModels: [] });
+    useConfigStore.setState({ currentVariant: 'high', currentVariantSelection: { override: undefined, inherited: 'high' } });
+    saveVariant(null);
+    await render({
+      sessionId: SESSION_ID,
+      selection: { agent: AGENT_ID, model: { providerId: PROVIDER_ID, modelId: MODEL_ID }, variant: 'high' },
+    });
+    await act(async () => trigger('model').click());
+    const sheet = document.querySelector('[role="dialog"]');
+    expect(sheet?.textContent).toContain('Default');
+    await act(async () => button(MODEL_ID).click());
+    expect(savedVariant()).toBeNull();
+    expect(useConfigStore.getState().currentVariantSelection).toEqual({ override: undefined, inherited: 'high' });
+    expect(useUIStore.getState().lastSelectedModel).toBeUndefined();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  test('mobile route overflow applies the selected route and its matching effort to the session', async () => {
+    const variants = Array.from({ length: 7 }, (_, index) => ({
+      variant: 'route-' + index, label: 'Route ' + index, reasoningEffort: index === 6 ? 'low' : 'high',
+    }));
+    useUIStore.setState({ isMobile: true, favoriteModels: [], recentModels: [] });
+    useConfigStore.setState({ providers: [{ ...provider, models: [{ ...model, variants }] }] });
+    await render({
+      sessionId: SESSION_ID,
+      selection: { agent: AGENT_ID, model: { providerId: PROVIDER_ID, modelId: MODEL_ID }, variant: 'high' },
+    });
+    await act(async () => trigger('model').click());
+    const routes = document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-expanded="false"]');
+    if (!routes) throw new Error('Missing route expander');
+    await act(async () => routes.click());
+    expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('Route 6');
+    await act(async () => button('Show more').click());
+    await act(async () => button('Route 6').click());
+    expect(savedVariant()).toBe('route-6');
+    expect(useSelectionStore.getState().getAgentModelReasoningEffortForSession(SESSION_ID, AGENT_ID, PROVIDER_ID, MODEL_ID)).toBe('low');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   test('long-pressing the phone effort button opens the level sheet and a pick applies', async () => {
     useUIStore.setState({ isMobile: true });
     useSessionUIStore.setState({ currentSessionId: SESSION_ID });

@@ -614,6 +614,39 @@ describe('project setup runtime', () => {
     }
   });
 
+  it('refuses to resolve the plans folder when the shared file cannot tell where it is', async () => {
+    const fs = await import('fs/promises');
+    let readError = null;
+    const { runtime, tempRoot, cleanup } = await createRuntime({
+      fsPromises: { ...fs, open: (file, ...rest) => (readError && String(file).endsWith('project.json') ? Promise.reject(readError) : fs.open(file, ...rest)) },
+    });
+    try {
+      const repo = path.join(tempRoot, 'repo');
+      await mkdir(path.join(repo, '.ohpichamber'), { recursive: true });
+      const projectId = createProjectIdFromPath(repo);
+      const sharedFile = path.join(repo, '.ohpichamber', 'project.json');
+
+      await writeFile(sharedFile, JSON.stringify({ version: 1, plansDir: 'docs/plans' }));
+      readError = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+      await expect(runtime.resolveSharedPlansDir(projectId)).rejects.toMatchObject({ code: 'shared_config_invalid' });
+      readError = null;
+
+      await writeFile(sharedFile, JSON.stringify({ version: 2, plansDir: 'docs/plans' }));
+      await expect(runtime.resolveSharedPlansDir(projectId)).rejects.toMatchObject({ code: 'shared_config_invalid' });
+      await writeFile(sharedFile, '{ broken');
+      await expect(runtime.resolveSharedPlansDir(projectId)).rejects.toMatchObject({ code: 'shared_config_invalid' });
+      await writeFile(sharedFile, JSON.stringify({ version: 1, plansDir: '../outside' }));
+      await expect(runtime.resolveSharedPlansDir(projectId)).rejects.toMatchObject({ code: 'shared_config_invalid' });
+
+      await writeFile(sharedFile, JSON.stringify({ version: 1, setupWorktree: 'bun install', plansDir: 'docs/plans' }));
+      expect(await runtime.resolveSharedPlansDir(projectId)).toBe(path.join(repo, 'docs', 'plans'));
+      await writeFile(sharedFile, JSON.stringify({ version: 1, setupWorktree: 'bun install' }));
+      expect(await runtime.resolveSharedPlansDir(projectId)).toBe(path.join(repo, '.ohpichamber', 'plans'));
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('reports a broken shared file as invalid and still serves the personal setup', async () => {
     const { runtime, tempRoot, cleanup } = await createRuntime();
     try {

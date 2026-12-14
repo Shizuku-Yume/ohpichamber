@@ -62,11 +62,12 @@ export interface ProjectNote {
   planId?: string;
 }
 
-interface ProjectContextData {
+export interface ProjectContextData {
   notes: ProjectNote[];
   todos: ProjectTodoItem[];
   plans: ProjectPlanLink[];
   sharedPlansDir: string | null;
+  sharedPlansError: string | null;
   notesTodosStore: ProjectNotesTodosStore | null;
 }
 
@@ -133,11 +134,13 @@ const parseContext = (payload: unknown): ProjectContextData => {
     throw new Error('Malformed project context response');
   }
   const store = record.notesTodosStore ?? null;
+  const sharedPlansError = z.string().min(1).safeParse(record.sharedPlansError).data ?? null;
   return {
     notes: Array.isArray(record.notes) ? record.notes : [],
     todos: Array.isArray(record.todos) ? record.todos : [],
     plans: Array.isArray(record.plans) ? record.plans.map(toPlanLink) : [],
-    sharedPlansDir: typeof record.sharedPlansDir === 'string' ? record.sharedPlansDir : null,
+    sharedPlansDir: sharedPlansError ? null : z.string().min(1).safeParse(record.sharedPlansDir).data ?? null,
+    sharedPlansError,
     notesTodosStore: store !== null && NOTES_TODOS_STORE_TOKEN.test(store) ? store : null,
   };
 };
@@ -263,6 +266,16 @@ export const setProjectPlanPinned = async (
   }
   const payload = await response.json() as { plan?: ProjectPlanLink };
   return payload?.plan ? toPlanLink(payload.plan) : null;
+};
+
+export const linkProjectPlanSession = async (target: SavedProjectPlanTarget, sessionId: string): Promise<void> => {
+  const path = `${basePath(requireProjectId(target.projectRef))}/plans/${encodeURIComponent(target.planId)}/session`;
+  const response = await runtimeFetch(path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId }),
+  });
+  if (!response.ok) await throwHostError(response);
 };
 
 export const createProjectPlan = async (

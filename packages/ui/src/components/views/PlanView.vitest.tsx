@@ -1,4 +1,5 @@
 import { act } from 'react';
+import type { CreateMultiRunParams } from '@/types/multirun';
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { EditorView } from '@codemirror/view';
@@ -9,6 +10,7 @@ type PlanFixture = {
   wait: (ms: number) => Promise<void>;
   stored: { raw: string };
   writes: string[];
+  links: string[];
 };
 
 const withPlanView = async (run: (fixture: PlanFixture) => Promise<void>, options: { raw?: string; viewMode?: 'edit' | 'preview'; fileTarget?: { path: string }; writeRefusal?: unknown } = {}) => {
@@ -32,9 +34,11 @@ const withPlanView = async (run: (fixture: PlanFixture) => Promise<void>, option
   if (options.viewMode) dom.localStorage.setItem('ohpichamber:plan:md-viewer-mode', JSON.stringify(options.viewMode));
   const link = { id: 'A', file: 'A.md', title: 'Plan A', createdAt: 1, pinned: false };
   const writes: string[] = [];
+  const links: string[] = [];
   globalThis.fetch = Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'http://runtime.test');
     if (url.pathname === '/api/fs/home') return Response.json({ home: '/fixture' });
+    if (url.pathname === '/api/magic-prompts') return Response.json({ version: 1, overrides: {} });
     if (url.pathname === '/api/config/settings') return Response.json({});
     if (url.pathname.endsWith('/event')) return new Response(new ReadableStream(), { headers: { 'Content-Type': 'text/event-stream' } });
     if (url.pathname === '/api/fs/read') return new Response(stored.raw, { status: 200 });
@@ -44,6 +48,10 @@ const withPlanView = async (run: (fixture: PlanFixture) => Promise<void>, option
       writes.push(content);
       stored.raw = content;
       return Response.json({ success: true, path: options.fileTarget?.path });
+    }
+    if (url.pathname.endsWith('/plans/A/session') && init?.method === 'PUT') {
+      links.push(z.object({ sessionId: z.string() }).parse(JSON.parse(String(init.body))).sessionId);
+      return Response.json({ plan: link });
     }
     if (url.pathname.endsWith('/plans/A')) {
       if (init?.method === 'PUT') {
@@ -83,7 +91,7 @@ const withPlanView = async (run: (fixture: PlanFixture) => Promise<void>, option
       </SyncProvider>
     </RuntimeAPIContext.Provider></ThemeSystemProvider></I18nProvider>));
     await wait(30);
-    await run({ host, wait, stored, writes });
+    await run({ host, wait, stored, writes, links });
   } finally {
     await act(async () => root.unmount());
     useProjectContextStore.getState().reset();
@@ -135,6 +143,8 @@ test('an open plan takes agent saves and file edits while clean and keeps unsave
 
 test('a plan opens to read without repeating its title, and an empty one opens to be written', async () => {
   await withPlanView(async ({ host }) => {
+    const { loadMarkdownRendererModule } = await import('@/components/chat/markdownRendererLoader');
+    await act(async () => { await loadMarkdownRendererModule(); });
     expect(host.querySelector('.cm-editor')).toBeNull();
     const preview = host.querySelector('.typography-markdown-body');
     expect(preview?.textContent).toContain('Original');
@@ -205,4 +215,104 @@ test('a refused file plan save surfaces the host problem detail', async () => {
     for (let attempt = 0; attempt < 40 && !errorElement(); attempt += 1) await wait(50);
     expect(errorElement()?.title).toBe('The plan file lives outside the workspace grant');
   }, { viewMode: 'edit', fileTarget: { path: '/fixture/plans/A.md' }, writeRefusal: refusal });
+});
+
+test('Implement stages only a saved plan in its own project; launch remains a separate action', async () => {
+  await withPlanView(async ({ host, wait, links }) => {
+    const { useProjectsStore } = await import('@/stores/useProjectsStore');
+    const { useUIStore } = await import('@/stores/useUIStore');
+    const { useSessionUIStore } = await import('@/sync/session-ui-store');
+    const { useMultiRunStore } = await import('@/stores/useMultiRunStore');
+    const { planForRequest, isCurrentPlanDraft } = await import('./planSendPrompt');
+    const previousProjects = useProjectsStore.getState();
+    const previousUI = useUIStore.getState();
+    const previousRuns = useMultiRunStore.getState();
+    const previousSession = useSessionUIStore.getState();
+    const { createRoot } = await import('react-dom/client');
+    const { I18nProvider } = await import('@/lib/i18n');
+    const { useParallelComposer } = await import('@/components/chat/composer/parallel/useParallelComposer');
+    const { createComposerText } = await import('@/components/chat/composer/state/composerText');
+    const { useConfigStore } = await import('@/stores/useConfigStore');
+    const { useSessionGoalArmStore } = await import('@/stores/useSessionGoalArmStore');
+    const oldConfig = useConfigStore.getState();
+    const oldGoal = useSessionGoalArmStore.getState();
+    const text = createComposerText('');
+    const probe = createRoot(document.createElement('div'));
+    const launches: CreateMultiRunParams[] = [];
+    const projectRef = { id: 'plan-fixture', path: '/plan-fixture' };
+    try {
+      await act(async () => {
+        useProjectsStore.setState({
+          projects: [
+            { id: 'other', path: '/other', label: 'Other', addedAt: 1 },
+            { ...projectRef, label: 'Plan fixture', addedAt: 2 },
+          ],
+          activeProjectId: 'other',
+        });
+        useUIStore.setState({ isMobile: false });
+        useConfigStore.setState({ currentProviderId: '', currentModelId: '' });
+        useMultiRunStore.setState({ createMultiRun: async (params) => {
+          launches.push(params);
+          return { groupSlug: 'plan', groupKey: 'g', sessionIds: ['lane1', 'lane2'], firstSessionId: 'lane1', failedCount: 0 };
+        } });
+      });
+      const implement = [...host.querySelectorAll('button')].find((entry) => entry.textContent?.trim() === 'Implement');
+      if (!implement) throw new Error('Missing Implement');
+      await act(async () => { implement.click(); });
+      await wait(30);
+      const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((entry) => entry.textContent === 'Run in parallel');
+      if (!item) throw new Error('Missing parallel action');
+      await act(async () => { item.click(); });
+      await wait(30);
+      const request = useUIStore.getState().parallelComposerRequest;
+      if (!request) throw new Error('Missing composer request');
+      expect(request.prompt.startsWith('Implement this plan: Plan A\n\n')).toBe(true);
+      expect(request.prompt).toContain('The plan is already agreed; implement it end-to-end');
+      expect(request.prompt.endsWith('# Plan A\n\nOriginal')).toBe(true);
+      const plan = planForRequest(request);
+      if (!plan) throw new Error('Missing owner');
+      expect(plan).toMatchObject({ projectRef, planId: 'A' });
+      expect(isCurrentPlanDraft(plan)).toBe(true);
+      expect(useSessionUIStore.getState().newSessionDraft.selectedProjectId).toBe(projectRef.id);
+      let composer: ReturnType<typeof useParallelComposer> | undefined;
+      const Probe = () => {
+        composer = useParallelComposer({ enabled: true, draftOpen: true, draftProjectId: projectRef.id, text, setMessage: text.set });
+        return null;
+      };
+      await act(async () => { probe.render(<I18nProvider><Probe /></I18nProvider>); });
+      expect(text.get()).toBe(request.prompt);
+      expect(composer?.state?.isolate).toBe(true);
+      expect(useUIStore.getState().parallelComposerRequest).toBeNull();
+      await act(async () => {
+        composer?.addModel({ providerId: 'mock', modelId: 'first', variant: 'low' });
+        composer?.addModel({ providerId: 'mock', modelId: 'second', variant: 'high' });
+      });
+      expect(launches).toEqual([]);
+      expect(links).toEqual([]);
+      useSessionGoalArmStore.getState().setArmed(true, null, true, 1234);
+      await act(async () => { await Promise.all([composer?.launch(), composer?.launch()]); });
+      expect(launches).toHaveLength(1);
+      expect(launches[0]).toMatchObject({
+        isolateRuns: true, goal: { tokenBudget: 1234 },
+        groups: [{ prompt: request.prompt, models: [
+          { providerId: 'mock', modelId: 'first', variant: 'low' },
+          { providerId: 'mock', modelId: 'second', variant: 'high' },
+        ] }],
+      });
+      expect(links).toEqual(['lane1']);
+      expect(useUIStore.getState().runOverviewKey).toBe('g');
+      await act(async () => { useSessionUIStore.getState().closeNewSessionDraft(); });
+      expect(isCurrentPlanDraft(plan)).toBe(false);
+    } finally {
+      await act(async () => {
+        probe.unmount();
+        useConfigStore.setState(oldConfig, true);
+        useSessionGoalArmStore.setState(oldGoal, true);
+        useProjectsStore.setState(previousProjects, true);
+        useUIStore.setState(previousUI, true);
+        useMultiRunStore.setState(previousRuns, true);
+        useSessionUIStore.setState(previousSession, true);
+      });
+    }
+  });
 });

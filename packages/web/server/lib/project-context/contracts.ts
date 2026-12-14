@@ -98,6 +98,7 @@ export interface ProjectContext extends NotesTodos {
   plans: PublicPlan[];
   notesTodosStore: string;
   sharedPlansDir: string | null;
+  sharedPlansError?: string;
 }
 
 export interface ReadPlan {

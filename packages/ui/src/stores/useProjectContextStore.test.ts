@@ -12,7 +12,9 @@ interface NotePayload {
 interface ContextPayload {
   notes: NotePayload[];
   todos: { id: string; text: string; completed: boolean; createdAt: number }[];
-  plans: { id: string; file: string; title: string; createdAt: number; pinned: boolean }[];
+  plans: { id: string; file: string; title: string; createdAt: number; pinned: boolean; source?: 'shared' | 'personal' }[];
+  sharedPlansDir?: string | null;
+  sharedPlansError?: string | null;
   notesTodosStore?: 'local' | 'repository';
 }
 
@@ -155,7 +157,7 @@ beforeEach(() => {
 
 describe('getEntry', () => {
   test('returns a stable empty entry for an unknown project', () => {
-    expect(entry()).toEqual({ notes: [], todos: [], plans: [], sharedPlansDir: null, notesTodosStore: null, loaded: false, loading: false, error: null });
+    expect(entry()).toEqual({ notes: [], todos: [], plans: [], sharedPlansDir: null, sharedPlansError: null, notesTodosStore: null, loaded: false, loading: false, error: null });
   });
 
   test('returns the empty entry for a project without a path', () => {
@@ -640,4 +642,24 @@ describe('reset', () => {
     store().reset();
     expect(entry().loaded).toBe(false);
   });
+});
+
+test('keeps the repository plans it had while the server cannot read them, and reports why', async () => {
+  const repositoryPlan = planLink({ id: 'shared:team.md', file: 'team.md', source: 'shared' });
+  const personalPlan = planLink({ id: 'p2', file: 'mine.md', source: 'personal' });
+  handlers.fetch = async () => ({ notes: [], todos: [], plans: [personalPlan, repositoryPlan], sharedPlansDir: '/repo/docs/plans' });
+  await store().load(PROJECT);
+
+  handlers.fetch = async () => ({ notes: [note()], todos: [], plans: [personalPlan], sharedPlansDir: null, sharedPlansError: 'project.json is invalid' });
+  await store().load(PROJECT, { force: true });
+  expect(entry().plans.map((plan) => plan.id)).toEqual(['p2', 'shared:team.md']);
+  expect(entry().sharedPlansDir).toBe('/repo/docs/plans');
+  expect(entry().sharedPlansError).toBe('project.json is invalid');
+  expect(entry().notes).toHaveLength(1);
+  expect(entry().error).toBeNull();
+
+  handlers.fetch = async () => ({ notes: [], todos: [], plans: [personalPlan], sharedPlansDir: '/repo/docs/plans' });
+  await store().load(PROJECT, { force: true });
+  expect(entry().plans.map((plan) => plan.id)).toEqual(['p2']);
+  expect(entry().sharedPlansError).toBeNull();
 });

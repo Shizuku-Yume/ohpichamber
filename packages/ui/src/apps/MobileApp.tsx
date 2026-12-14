@@ -219,13 +219,32 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
     setWorkspaceOpen(true);
   }, []);
 
+  const revealPages = useMobileDeepLinkHandlers({
+    isTabletLayout,
+    setSidebarOpen,
+    setSessionsSheetOpen,
+    setWorkspaceTab,
+    setWorkspaceOpen,
+    setOpenReceivedPage,
+    openSurface,
+    openFilesSurface,
+    openChangesSurface,
+    openSettingsSurface,
+    closeSurface,
+    closeWorkspace,
+  });
+
   React.useEffect(() => connectMobileWorkspaceOpener((request) => {
+    if (request.tab === 'pages') {
+      revealPages(null);
+      return;
+    }
     if (request.tab === 'changes' && request.commit) {
       setChangesRequest({ commit: { scope: 'commit', directory: request.commit.directory } });
     }
     setWorkspaceTab(request.tab);
     setWorkspaceOpen(true);
-  }), []);
+  }), [revealPages]);
 
   const leftResize = useIpadSidebarResize('left', 'ohpichamber.ipad.leftSidebarWidth', IPAD_LEFT_SIDEBAR_WIDTH);
   const rightResize = useIpadSidebarResize(
@@ -271,27 +290,12 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
       },
       openFiles: () => openFilesSurface(),
       openPlan: setOpenPlan,
-      openReceivedPage: setOpenReceivedPage,
+      openReceivedPage: revealPages,
       openSettings: () => openSettingsSurface('nav'),
       openSourceBoard: () => openSurface('board'),
     }),
-    [openChangesSurface, openFilesSurface, openSettingsSurface, openSurface],
+    [openChangesSurface, openFilesSurface, openSettingsSurface, openSurface, revealPages],
   );
-  useMobileDeepLinkHandlers({
-    isTabletLayout,
-    setSidebarOpen,
-    setSessionsSheetOpen,
-    setWorkspaceTab,
-    setWorkspaceOpen,
-    setOpenReceivedPage,
-    openSurface,
-    openFilesSurface,
-    openChangesSurface,
-    openSettingsSurface,
-    closeSurface,
-    closeWorkspace,
-  });
-
   const chatMainRef = React.useRef<HTMLElement>(null);
   useEdgeSwipe(chatMainRef, {
     onLeftEdgeSwipe: () => {
@@ -520,7 +524,7 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
                 pendingChangesDiff={pendingChangesDiff}
                 pendingChangesCommit={pendingChangesCommit}
                 onOpenPlan={setOpenPlan}
-                onOpenReceivedPage={setOpenReceivedPage}
+                onOpenReceivedPage={revealPages}
                 variant={workspaceAsPanel ? 'panel' : 'drawer'}
                 reconnectBanner={workspaceCoversChat ? reconnectBanner : null}
               />
@@ -567,6 +571,7 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
             <ErrorBoundary>
               <React.Suspense fallback={null}>
                 <ReceivedPagePanel
+                  key={openReceivedPage.receivedId}
                   receivedId={openReceivedPage.receivedId}
                   onAddedToChat={() => {
                     flushSync(() => {

@@ -1,3 +1,6 @@
+import { isCurrentPlanDraft, planForRequest, type ParallelPlan } from '@/components/views/planSendPrompt';
+import { linkProjectPlanSession } from '@/lib/projectContextApi';
+import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { useSessionGoalArmStore } from '@/stores/useSessionGoalArmStore';
 import { prepareParallelAttachments } from './prepareParallelAttachments';
 import { captureRuntimeInstance } from '@/lib/runtime-switch';
@@ -30,6 +33,7 @@ export type ParallelVariant = {
 export type ParallelFuseJudge = { providerId: string; modelId: string; variant?: string; displayName?: string };
 
 export type ParallelComposerState = {
+  plan?: ParallelPlan;
   variants: ParallelVariant[];
   active: number;
   isolate: boolean;
@@ -62,8 +66,9 @@ export function useParallelComposer(input: {
   const { enabled, draftOpen, draftProjectId, text: composerText, setMessage } = input;
   const [state, setState] = React.useState<ParallelComposerState | null>(null);
   const [isLaunching, setIsLaunching] = React.useState(false);
+  const launching = React.useRef(false);
 
-  const enter = React.useCallback((text = '') => {
+  const enter = React.useCallback((text = '', plan?: ParallelPlan) => {
     const config = useConfigStore.getState();
     const providerId = config.currentProviderId;
     const modelId = config.currentModelId;
@@ -72,7 +77,7 @@ export function useParallelComposer(input: {
       ? [{ providerId, modelId, displayName: displayName || undefined, variant: config.currentVariant || undefined, count: 1 }]
       : [];
     if (text) setMessage(text);
-    setState({ variants: [{ id: 'A', text: '', models: seed }], active: 0, isolate: false, baseBranch: '', setupCommands: null, fuse: null });
+    setState({ variants: [{ id: 'A', text: '', models: seed }], active: 0, plan, isolate: Boolean(plan), baseBranch: '', setupCommands: null, fuse: null });
   }, [setMessage]);
 
   const exit = React.useCallback(() => setState(null), []);
@@ -85,8 +90,10 @@ export function useParallelComposer(input: {
   React.useEffect(() => {
     if (!request || !enabled || !draftOpen) return;
     useUIStore.getState().consumeParallelComposerRequest(request.id);
-    enter(request.prompt);
-  }, [draftOpen, enabled, enter, request]);
+    const plan = planForRequest(request);
+    if (plan && (!isCurrentPlanDraft(plan) || plan.projectRef.id !== draftProjectId)) return;
+    enter(request.prompt, plan);
+  }, [draftOpen, draftProjectId, enabled, enter, request]);
 
   const update = React.useCallback((recipe: (current: ParallelComposerState) => ParallelComposerState) => {
     setState((current) => (current ? recipe(current) : current));
@@ -162,7 +169,7 @@ export function useParallelComposer(input: {
 
   const launch = React.useCallback(async () => {
     const current = state;
-    if (!current || isLaunching) return;
+    if (!current || launching.current || !draftOpen || !enabled) return;
     const variants = current.variants.map((variant, index) => (index === current.active ? { ...variant, text: composerText.get() } : variant));
     const ready = variants.filter((variant) => variant.text.trim() && variant.models.length > 0);
     if (ready.length !== variants.length) {
@@ -172,7 +179,7 @@ export function useParallelComposer(input: {
     const projects = useProjectsStore.getState();
     const projectId = draftProjectId ?? projects.activeProjectId;
     const project = projectId ? projects.projects.find((entry) => entry.id === projectId) : undefined;
-    if (!projectId || !project) {
+    if (!projectId || !project || (current.plan && (projectId !== current.plan.projectRef.id || !isCurrentPlanDraft(current.plan)))) {
       toast.error(t('multirun.launcher.project.empty'));
       return;
     }
@@ -184,9 +191,11 @@ export function useParallelComposer(input: {
     const prompts = variants.map((variant) => variant.text).join('\n');
     const cited = attachmentsCitedIn(prompts, useInputStore.getState().attachedFiles);
     const isCurrent = () => isLaunchRuntime() && useInputStore.getState().attachmentDraftKey === draftKey;
-    const goal = useSessionGoalArmStore.getState().armed
-      ? { tokenBudget: useUIStore.getState().sessionGoalDefaultBudgetEnabled ? useUIStore.getState().sessionGoalDefaultBudget : null }
+    const goalArm = useSessionGoalArmStore.getState();
+    const goal = goalArm.armed
+      ? { tokenBudget: goalArm.tokenBudgetOverride ?? (useUIStore.getState().sessionGoalDefaultBudgetEnabled ? useUIStore.getState().sessionGoalDefaultBudget : null) }
       : undefined;
+    launching.current = true;
     setIsLaunching(true);
     try {
     const unsaved = await useInputStore.getState().saveAttachmentsHeldForSend(null, project.path, new Set(cited.map((file) => file.id)));
@@ -221,11 +230,25 @@ export function useParallelComposer(input: {
       goal,
     };
 
+      if (current.plan && (!isCurrentPlanDraft(current.plan) || useProjectsStore.getState().activeProjectId !== projectId)) {
+        toast.error(t('multirun.launcher.project.empty'));
+        return;
+      }
       const result = await useMultiRunStore.getState().createMultiRun(params);
-      if (!isCurrent()) return;
+      if (!isCurrent() || (current.plan && !current.plan.isCurrentRuntime())) return;
       if (!result) {
         toast.error(useMultiRunStore.getState().error ?? t('chat.parallel.toast.failed'));
         return;
+      }
+      if (current.plan && result.firstSessionId) {
+        const target = current.plan;
+        void linkProjectPlanSession(target, result.firstSessionId).then(() => {
+          if (target.isCurrentRuntime()) return useProjectContextStore.getState().load(target.projectRef, { force: true });
+        }).catch((error) => {
+          if (target.isCurrentRuntime()) toast.error(t('rightSidebar.contextNotesTodo.toast.updatePlanFailed'), {
+            description: error instanceof Error ? error.message : undefined,
+          });
+        });
       }
       if (result.failedCount > 0) toast.error(t('multirun.launcher.toast.partialFailure', { failed: result.failedCount }));
       setMessage('');
@@ -236,9 +259,10 @@ export function useParallelComposer(input: {
     } catch (error) {
       if (isCurrent()) toast.error(error instanceof Error ? error.message : t('chat.parallel.toast.failed'));
     } finally {
+      launching.current = false;
       setIsLaunching(false);
     }
-  }, [composerText, draftProjectId, isLaunching, setMessage, state, t]);
+  }, [composerText, draftOpen, draftProjectId, enabled, setMessage, state, t]);
 
   return {
     state,

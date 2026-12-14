@@ -15,6 +15,7 @@ import {
   setProjectPlanPinned,
   updateProjectNote,
   updateProjectPlan,
+  type ProjectContextData,
   type ProjectNote,
   type ProjectNoteSource,
   type ProjectNotesTodosStore,
@@ -28,6 +29,7 @@ interface ProjectContextEntry {
   todos: ProjectTodoItem[];
   plans: ProjectPlanLink[];
   sharedPlansDir: string | null;
+  sharedPlansError: string | null;
   notesTodosStore: ProjectNotesTodosStore | null;
   loaded: boolean;
   loading: boolean;
@@ -72,6 +74,7 @@ export const EMPTY_PROJECT_CONTEXT_ENTRY: ProjectContextEntry = {
   todos: [],
   plans: [],
   sharedPlansDir: null,
+  sharedPlansError: null,
   notesTodosStore: null,
   loaded: false,
   loading: false,
@@ -120,6 +123,17 @@ export const useProjectContextStore = create<ProjectContextStore>((set, get) => 
   const currentEntry = (projectId: string): ProjectContextEntry => (
     get().entries[projectId] ?? EMPTY_PROJECT_CONTEXT_ENTRY
   );
+
+  const plansOf = (projectId: string, data: ProjectContextData, removedId?: string) => {
+    const { plans, sharedPlansDir, sharedPlansError } = data;
+    if (!sharedPlansError) return { plans, sharedPlansDir, sharedPlansError: null };
+    const personal = plans.filter((plan) => plan.source !== 'shared');
+    const previous = currentEntry(projectId);
+    const retained = previous.plans.filter((plan) => (
+      plan.source === 'shared' && plan.id !== removedId && !personal.some((fresh) => fresh.id === plan.id)
+    ));
+    return { plans: [...personal, ...retained], sharedPlansDir: previous.sharedPlansDir, sharedPlansError };
+  };
 
   return {
     entries: {},
@@ -172,12 +186,15 @@ export const useProjectContextStore = create<ProjectContextStore>((set, get) => 
             const committed = currentEntry(projectId);
             const keepTodos = flags.todos || flags.revisions.todos !== revisions.todos;
 
+            const keepPlans = flags.plans || flags.revisions.plans !== revisions.plans;
+            const plans = keepPlans
+              ? { plans: committed.plans, sharedPlansError: committed.sharedPlansError, sharedPlansDir: committed.sharedPlansDir }
+              : plansOf(projectId, data);
             patchEntry(projectId, {
               notes: flags.notes || flags.revisions.notes !== revisions.notes ? committed.notes : data.notes,
               todos: keepTodos ? committed.todos : data.todos,
               notesTodosStore: keepTodos ? committed.notesTodosStore : data.notesTodosStore,
-              plans: flags.plans || flags.revisions.plans !== revisions.plans ? committed.plans : data.plans,
-              sharedPlansDir: data.sharedPlansDir,
+              ...plans,
               loaded: true,
               error: null,
             });
@@ -369,7 +386,7 @@ export const useProjectContextStore = create<ProjectContextStore>((set, get) => 
 
       try {
         const { plan, context } = await enqueueWrite(projectId, 'plans', () => createProjectPlan(project, value));
-        patchEntry(projectId, { plans: context.plans, loaded: true, error: null });
+        patchEntry(projectId, { ...plansOf(projectId, context), loaded: true, error: null });
         return plan;
       } catch (error) {
         patchEntry(projectId, { error: errorMessage(error, 'Failed to create plan') });
@@ -453,7 +470,7 @@ export const useProjectContextStore = create<ProjectContextStore>((set, get) => 
           patchEntry(projectId, { plans: currentEntry(projectId).plans.filter((plan) => plan.id !== planId) });
           return null;
         }
-        patchEntry(projectId, { plans: result.context.plans, sharedPlansDir: result.context.sharedPlansDir, error: null });
+        patchEntry(projectId, { ...plansOf(projectId, result.context, planId), error: null });
         return result.plan.id;
       } catch (error) {
         patchEntry(projectId, { error: errorMessage(error, direction === 'share' ? 'Failed to share plan' : 'Failed to make plan personal') });
@@ -475,7 +492,7 @@ export const useProjectContextStore = create<ProjectContextStore>((set, get) => 
 
       try {
         const context = await enqueueWrite(projectId, 'plans', () => deleteProjectPlan(project, planId));
-        patchEntry(projectId, { plans: context.plans });
+        patchEntry(projectId, plansOf(projectId, context, planId));
         return true;
       } catch (error) {
         patchEntry(projectId, {

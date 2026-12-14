@@ -51,7 +51,7 @@ describe('share page routes', () => {
     const before = await request(app).get(BASE).expect(200);
     expect(before.body).toMatchObject({ title: 'Schema', kind: 'questionnaire', expectAnswer: true, summary: 'Pick a schema', documentState: 'preparing' });
     expect(before.body.recipients[0]).toEqual({
-      recipientId: 'r1', label: 'Yulia', status: 'preparing', link: null, pin: null, opens: [], answeredAt: null, answerSummary: null, error: null,
+      recipientId: 'r1', revision: expect.any(String), expiresAt: before.body.expiresAt, label: 'Yulia', status: 'preparing', link: null, pin: null, opens: [], answeredAt: null, answerSummary: null, error: null,
     });
 
     const uploaded = await request(app).post(`${BASE}/document`).send({ html: '<p>Pick</p>', title: 'Schema' }).expect(200);
@@ -63,6 +63,25 @@ describe('share page routes', () => {
     expect((await request(app).get(`${BASE}/preview`).expect(200)).body).toEqual({ html: '<p>Pick</p>' });
     const cancelled = await request(app).post(`${BASE}/recipients/r1/cancel`).expect(200);
     expect(cancelled.body.recipients[0].status).toBe('cancelled');
+  });
+
+  it('lists metadata without credentials and binds changes to the original recipient revision', async () => {
+    const { app, relay } = await createApp();
+    await request(app).post(`${BASE}/document`).send({ html: '<p>Pick</p>' }).expect(200);
+    const waiting = '/api/ohpichamber/share-pages/waiting';
+    const { body } = await request(app).get(waiting).expect(200);
+    const [recipient] = body.pages[0].recipients;
+    expect(recipient).not.toHaveProperty('pin');
+    expect(recipient).not.toHaveProperty('link');
+    const endpoint = `${BASE}/recipients/r1`;
+    await request(app).post(`${endpoint}/resend`).expect(409);
+    await request(app).post(`${endpoint}/resend`).set('If-Match', recipient.revision).expect(200);
+    await request(app).post(`${endpoint}/resend`).set('If-Match', recipient.revision).expect(409);
+    await request(app).post(`${endpoint}/cancel`).set('If-Match', recipient.revision).expect(409);
+    expect(relay.create).toHaveBeenCalledTimes(2);
+    const updated = (await request(app).get(waiting)).body.pages[0].recipients[0];
+    await request(app).post(`${endpoint}/cancel`).set('If-Match', updated.revision).expect(200);
+    expect((await request(app).get(waiting)).body.pages).toEqual([]);
   });
 
   it('answer 404 for an unknown call and upload the document for a known one', async () => {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ReceivedPagesList } from '@/components/chat/sharePages/received/ReceivedPagesList';
+import { ReceivedPagesTab } from '@/components/chat/sharePages/received/ReceivedPagesTab';
 import { hasReceivedPages, useReceivedPages } from '@/components/chat/sharePages/received/receivedPagesStore';
 import { createPortal } from 'react-dom';
 import { arrayMove } from '@dnd-kit/sortable';
@@ -281,7 +281,7 @@ export const MobileWorkspaceDrawer: React.FC<{
         {visitedTabs.has('pages') ? (
           <div className={cn('h-full overflow-y-auto', tab !== 'pages' && 'hidden')}>
             <ErrorBoundary>
-              <ReceivedPagesList onOpen={(page, title) => onOpenReceivedPage({ receivedId: page.receivedId, title })} />
+              <ReceivedPagesTab onOpen={onOpenReceivedPage} />
             </ErrorBoundary>
           </div>
         ) : null}

@@ -109,6 +109,14 @@ const LIVE_STATUSES = new Set(['open', 'locked']);
 
 type ShareRecipient = ShareGroup['recipients'][number];
 
+const deadlineOf = (group: ShareGroup, recipient: ShareRecipient) => recipient.expiresAt ?? group.expiresAt;
+const EXPIRED_LISTED_MS = 7 * 24 * 60 * 60_000;
+const isWaiting = (group: ShareGroup, recipient: ShareRecipient, at: number) => (
+  group.expectAnswer && !recipient.dismissed && recipient.answeredAt === null && !recipient.delivery
+  && recipient.status !== 'answered' && recipient.status !== 'cancelled'
+  && (recipient.status !== 'expired' || at < deadlineOf(group, recipient) + EXPIRED_LISTED_MS)
+);
+
 export interface ShareDocumentInput {
   html?: unknown;
   title?: unknown;
@@ -225,6 +233,32 @@ export const createSharePagesRuntime = ({
     announce(group);
   };
 
+  const revisionOf = (recipient: ShareRecipient) => crypto.createHash('sha256')
+    .update(recipient.linkKey).update(recipient.shareId ?? '').update(recipient.status).digest('hex');
+
+  const listWaiting = async () => {
+    const at = now();
+    const pages = (await store.list()).flatMap((group) => {
+      const recipients = group.recipients.filter((recipient) => isWaiting(group, recipient, at)).map((recipient) => ({
+        recipientId: recipient.recipientId,
+        revision: revisionOf(recipient),
+        label: recipient.label,
+        status: recipient.status,
+        sentAt: recipient.sentAt ?? group.createdAt,
+        expiresAt: deadlineOf(group, recipient),
+      }));
+      return recipients.length ? [{
+        sessionId: group.sessionId,
+        callId: group.callId,
+        title: group.title,
+        documentReady: group.documentState === 'ready',
+        recipients,
+      }] : [];
+    });
+    const latest = (page: typeof pages[number]) => Math.max(...page.recipients.map((entry) => entry.sentAt));
+    return { pages: pages.sort((left, right) => latest(right) - latest(left)) };
+  };
+
   const viewOf = (group: ShareGroup) => ({
     title: group.title,
     kind: group.kind,
@@ -236,6 +270,8 @@ export const createSharePagesRuntime = ({
       recipientId: recipient.recipientId,
       label: recipient.label,
       status: recipient.status,
+      revision: revisionOf(recipient),
+      expiresAt: deadlineOf(group, recipient),
       link: recipient.url ? `${recipient.url}#${recipient.linkKey}` : null,
       pin: recipient.shareId ? recipient.pin : null,
       opens: recipient.opens,
@@ -318,10 +354,12 @@ export const createSharePagesRuntime = ({
       const created = await relay.create(group.relayBase, blob, {
         kind: group.kind,
         wantsAnswer: group.expectAnswer,
-        expiresAt: group.expiresAt,
+        expiresAt: deadlineOf(group, recipient),
         authHash: keys.authHash,
       });
-      if (!isCreatedShare(created)) throw new Error('The relay answered without a share id');
+      if (!isCreatedShare(created) || !/^[A-Za-z0-9_-]+$/.test(created.id) || created.url !== `${group.relayBase}/p/${created.id}`) {
+        throw new Error('The relay answered without a matching share link');
+      }
       Object.assign(recipient, { shareId: created.id, url: created.url, status: 'open', error: null });
     } catch (error) {
       logger.warn(`[share-pages] upload for ${group.id}/${recipient.recipientId} failed:`, controlErrorFields(error)?.message ?? error);
@@ -335,7 +373,7 @@ export const createSharePagesRuntime = ({
   };
 
   const uploadPending = async (group: ShareGroup, input: ShareDocumentInput, statuses: ShareRecipient['status'][]) => {
-    const pending = group.recipients.filter((recipient) => !recipient.shareId && statuses.includes(recipient.status));
+    const pending = group.recipients.filter((recipient) => recipient.sentAt === undefined && !recipient.shareId && statuses.includes(recipient.status));
     if (pending.length === 0) throw new OhPiChamberControlError('Every recipient already has this page', 409);
     if (now() > group.expiresAt - MIN_REMAINING_MS) {
       for (const recipient of pending) Object.assign(recipient, { status: 'expired', error: null });
@@ -411,7 +449,7 @@ export const createSharePagesRuntime = ({
         Object.assign(recipient, { status: 'cancelled', relayClosed: state.closed === true });
         break;
       case 'missing':
-        if (now() >= group.expiresAt) recipient.status = 'expired';
+        if (now() >= deadlineOf(group, recipient)) recipient.status = 'expired';
         else Object.assign(recipient, { status: 'failed', relayClosed: true, error: 'The relay no longer has this link' });
         break;
       case 'answered':
@@ -460,16 +498,19 @@ export const createSharePagesRuntime = ({
   };
 
   const closeShare = async (group: ShareGroup, recipient: ShareRecipient & { shareId: string }) => {
+    const { shareId } = recipient;
     let closed: ShareState | null = null;
     try {
-      closed = await relay.close(group.relayBase, recipient.shareId);
+      closed = await relay.close(group.relayBase, shareId);
     } catch (error) {
       if (controlErrorFields(error)?.status !== 404) {
         logger.warn(`[share-pages] closing a share of ${group.id} failed:`, controlErrorFields(error)?.message ?? error);
         return;
       }
     }
-    await withLock(group.id, () => commit(group, recipient, () => keepClosedAnswer(recipient, closed)));
+    await withLock(group.id, async () => {
+      if (recipient.shareId === shareId) await commit(group, recipient, () => keepClosedAnswer(recipient, closed));
+    });
   };
 
   const keepClosedAnswer = async (recipient: ShareRecipient, closed: ShareState | null) => {
@@ -502,15 +543,18 @@ export const createSharePagesRuntime = ({
       for (const state of states) {
         const entry = entries.get(state?.id);
         if (!entry) continue;
-        await withLock(entry.group.id, () => applyState(entry.group, entry.recipient, state)).catch((error) => {
+        await withLock(entry.group.id, async () => {
+          if (entry.recipient.shareId === state.id) await applyState(entry.group, entry.recipient, state);
+        }).catch((error) => {
           logger.warn(`[share-pages] could not record a share state of ${entry.group.id}:`, controlErrorFields(error)?.message ?? error);
         });
       }
     }
     for (const group of groups) {
-      if (group.recipients.some((recipient) => LIVE_STATUSES.has(recipient.status) && now() > group.expiresAt + RELAY_FORGETS_AFTER_MS)) {
+      const forgotten = (recipient: ShareRecipient) => LIVE_STATUSES.has(recipient.status) && now() > deadlineOf(group, recipient) + RELAY_FORGETS_AFTER_MS;
+      if (group.recipients.some(forgotten)) {
         await withLock(group.id, async () => {
-          for (const recipient of group.recipients) if (LIVE_STATUSES.has(recipient.status)) recipient.status = 'expired';
+          for (const recipient of group.recipients) if (forgotten(recipient)) recipient.status = 'expired';
           await persist(group);
         }).catch(() => undefined);
       }
@@ -556,39 +600,90 @@ export const createSharePagesRuntime = ({
     heartbeat.unref?.();
   }
 
-  const cancelRecipient = async (sessionId: string | undefined, callId: string | undefined, recipientId: string | undefined) => {
+  const withdraw = async (group: ShareGroup, recipient: ShareRecipient) => {
+    if (!recipient.shareId || recipient.relayClosed) return;
+    const id = recipient.shareId;
+    const unavailable = () => new OhPiChamberControlError('Could not verify withdrawal of the existing link', 502);
+    const [state] = await relay.states(group.relayBase, [id]).catch(() => { throw unavailable(); });
+    if (!state || state.id !== id || state.status === 'unavailable') throw unavailable();
+    if (state.status === 'answered') {
+      await commit(group, recipient, () => mergeState(group, recipient, state));
+      throw new OhPiChamberControlError('They answered before the link was withdrawn', 409);
+    }
+    if (state.status === 'missing' || state.status === 'cancelled') return;
+    const closed = await relay.close(group.relayBase, id).catch((error) => {
+      if (controlErrorFields(error)?.status === 404) return { id, status: 'missing' } satisfies ShareState;
+      throw unavailable();
+    });
+    if (!closed || closed.id !== id) throw unavailable();
+    if (closed.status === 'answered') {
+      await commit(group, recipient, async () => {
+        await mergeState(group, recipient, closed);
+        recipient.relayClosed = closed.closed === true;
+      });
+      throw new OhPiChamberControlError('They answered before the link was withdrawn', 409);
+    }
+    if (closed.status !== 'missing' && closed.status !== 'cancelled' && closed.status !== 'expired') throw unavailable();
+  };
+
+  const changeRecipient = async (
+    sessionId: string | undefined, callId: string | undefined, recipientId: string | undefined,
+    revision: string | undefined, action: 'cancel' | 'dismiss' | 'resend',
+  ) => {
     const group = await findGroup(sessionId, callId);
-    const recipient = group.recipients.find((entry) => entry.recipientId === recipientId);
-    if (!recipient) throw new OhPiChamberControlError('No such recipient', 404);
     return withLock(group.id, async () => {
-      if (recipient.status === 'cancelled') return viewOf(group);
-      if (recipient.status === 'answered') throw new OhPiChamberControlError('They already answered', 409);
-      if (recipient.status === 'expired') throw new OhPiChamberControlError('The link already expired', 409);
-      if (recipient.shareId && !recipient.relayClosed) {
-        const [state] = await relay.states(group.relayBase, [recipient.shareId]).catch((error) => {
-          throw new OhPiChamberControlError(`Could not reach the relay: ${controlErrorFields(error)?.message ?? 'unknown error'}`, 502);
-        });
-        if (state?.status === 'answered') {
-          await applyState(group, recipient, state);
-          throw new OhPiChamberControlError('They answered before the link was withdrawn', 409);
-        }
-        const closed = await relay.close(group.relayBase, recipient.shareId).catch((error) => {
-          if (controlErrorFields(error)?.status === 404) return null;
-          throw new OhPiChamberControlError(`Could not reach the relay: ${controlErrorFields(error)?.message ?? 'unknown error'}`, 502);
-        });
-        if (closed?.status === 'answered') {
-          await commit(group, recipient, async () => {
-            await keepClosedAnswer(recipient, closed);
-            if (!closed.answer) Object.assign(recipient, { status: 'answered', answeredAt: closed.answeredAt ?? now(), error: 'The relay no longer holds the answer' });
-          });
-          throw new OhPiChamberControlError('They answered before the link was withdrawn', 409);
-        }
+      const recipient = group.recipients.find((entry) => entry.recipientId === recipientId);
+      if (!recipient) throw new OhPiChamberControlError('No such recipient', 404);
+      if ((action !== 'cancel' || revision !== undefined) && revision !== revisionOf(recipient)) {
+        throw new OhPiChamberControlError('This link changed. Refresh and try again', 409);
       }
-      Object.assign(recipient, { status: 'cancelled', relayClosed: true, error: null });
+      if (action === 'cancel' && recipient.status === 'cancelled') return revision === undefined ? viewOf(group) : { cancelled: true };
+      if (recipient.status === 'answered' || recipient.answeredAt !== null || recipient.delivery) {
+        throw new OhPiChamberControlError('They already answered', 409);
+      }
+      if (action === 'cancel') {
+        if (recipient.status === 'expired') throw new OhPiChamberControlError('The link already expired', 409);
+        await withdraw(group, recipient);
+        await commit(group, recipient, async () => {
+          Object.assign(recipient, { status: 'cancelled', relayClosed: true, error: null });
+        });
+        return revision === undefined ? viewOf(group) : { cancelled: true };
+      }
+      if (!isWaiting(group, recipient, now())) throw new OhPiChamberControlError('Not waiting for an answer', 409);
+      if (action === 'dismiss') {
+        if (recipient.status !== 'expired') throw new OhPiChamberControlError('The link is not expired', 409);
+        await commit(group, recipient, async () => { recipient.dismissed = true; });
+        return { dismissed: true };
+      }
+      if (group.documentState !== 'ready' || recipient.status === 'preparing') {
+        throw new OhPiChamberControlError('The page is still being prepared', 409);
+      }
+      if (await resolveRelayBase() !== group.relayBase) throw new OhPiChamberControlError('The sharing relay has changed', 409);
+      const { html } = await preview(sessionId, callId);
+      const document = group.documentSource
+        ? { v: 1, title: group.title, html, source: group.documentSource }
+        : { v: 1, title: group.title, html };
+      if (Buffer.byteLength(JSON.stringify(document)) + SEAL_OVERHEAD_BYTES > MAX_SEALED_BYTES) {
+        throw new OhPiChamberControlError('The page is larger than the sharing limit', 413);
+      }
+      await withdraw(group, recipient);
+      const sentAt = now();
+      Object.assign(recipient, {
+        pin: generatePin(), linkKey: toBase64Url(generateLinkKey()), shareId: null, url: null, status: 'failed',
+        opens: [], relayClosed: false, error: 'Replacement link not confirmed', sentAt, expiresAt: shareDeadline(sentAt),
+      });
       await persist(group);
-      return viewOf(group);
+      await uploadOne(group, recipient, document);
+      await persist(group);
+      if (recipient.status === 'failed') throw new OhPiChamberControlError('Could not confirm the new link', 502);
+      ensureHeartbeat();
+      return { replaced: true };
     });
   };
+
+  const cancelRecipient = (sessionId: string | undefined, callId: string | undefined, recipientId: string | undefined, revision?: string) => (
+    changeRecipient(sessionId, callId, recipientId, revision, 'cancel')
+  );
 
   const handleShareState = async (shareId: ShareRecipient['shareId']) => {
     if (!isString(shareId)) return;
@@ -613,5 +708,5 @@ export const createSharePagesRuntime = ({
     }
   };
 
-  return { parseRequest: parseShareRequest, createGroup, getGroup, uploadDocument, cancelRecipient, preview, poll, handleShareState, start };
+  return { parseRequest: parseShareRequest, createGroup, getGroup, listWaiting, uploadDocument, changeRecipient, cancelRecipient, preview, poll, handleShareState, start };
 };

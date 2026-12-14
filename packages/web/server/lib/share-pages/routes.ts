@@ -23,6 +23,7 @@ const machineCodeSchema = z.string().min(1);
 
 const handle = <Result>(fallback: string, work: (req: Request) => Promise<Result>): RequestHandler => async (req, res) => {
   try {
+    res.set('Cache-Control', 'private, no-store');
     return res.json(await work(req));
   } catch (error) {
     const fields = controlErrorFields(error);
@@ -55,6 +56,14 @@ export const registerReceivedPageRoutes = (app: Application, runtime: ReturnType
 
 export const registerSharePageRoutes = (app: Application, runtime: ReturnType<typeof createSharePagesRuntime>) => {
 
+  app.get('/api/ohpichamber/share-pages/waiting', handle('Could not list pending answers', () => runtime.listWaiting()));
+
+  for (const action of ['resend', 'dismiss'] as const) {
+    app.post(`${BASE}/recipients/:recipientId/${action}`, handle('Could not change the link', (req) => (
+      runtime.changeRecipient(req.params.sessionId, req.params.callId, req.params.recipientId, req.headers['if-match'], action)
+    )));
+  }
+
   app.get(BASE, handle('Could not read the shared page', (req) => runtime.getGroup(req.params.sessionId, req.params.callId)));
 
   app.post(`${BASE}/document`, express.json({ limit: '40mb' }), handle('Could not share the page', (req) => (
@@ -66,7 +75,7 @@ export const registerSharePageRoutes = (app: Application, runtime: ReturnType<ty
   )));
 
   app.post(`${BASE}/recipients/:recipientId/cancel`, handle('Could not withdraw the link', (req) => (
-    runtime.cancelRecipient(req.params.sessionId, req.params.callId, req.params.recipientId)
+    runtime.cancelRecipient(req.params.sessionId, req.params.callId, req.params.recipientId, req.headers['if-match'])
   )));
 
   app.get(`${BASE}/preview`, handle('Could not read the shared page', (req) => runtime.preview(req.params.sessionId, req.params.callId)));

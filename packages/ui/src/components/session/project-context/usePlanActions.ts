@@ -1,4 +1,8 @@
 import React from 'react';
+import { buildMultiRunIndex, readMultiRunIdentityWith } from '@/lib/multirun/runs';
+import { resolveGlobalSessionDirectory, useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
+import { useUIStore } from '@/stores/useUIStore';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 
 import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
@@ -7,6 +11,25 @@ import { openSessionLink } from '@/lib/router/openSessionFromRoute';
 import { useProjectContextStore } from '@/stores/useProjectContextStore';
 import { holdOpenPlan } from './openPlanViews';
 import { planDeleteKey, scheduleKnowledgeDelete } from './pendingKnowledgeDeletes';
+
+const openPlanSession = (sessionId: string) => {
+  const { activeSessions, archivedSessions } = useGlobalSessionsStore.getState();
+  const linked = activeSessions.find((session) => session.sessionId === sessionId)
+    ?? archivedSessions.find((session) => session.sessionId === sessionId);
+  const scope: Parameters<typeof readMultiRunIdentityWith>[1] = (session) => (
+    useSessionWorktreeStore.getState().worktreeMetadata.get(session.sessionId)?.projectDirectory
+    ?? resolveGlobalSessionDirectory(session) ?? session.workspaceId
+  );
+  const key = linked && readMultiRunIdentityWith(linked, scope)?.key;
+  if (key && buildMultiRunIndex(activeSessions, scope).runs.has(key)) {
+    useUIStore.getState().setRunOverviewKey(key);
+    return;
+  }
+  const kept = key ? activeSessions.find((session) => (
+    !session.parentSessionId && readMultiRunIdentityWith(session, scope)?.key === key
+  )) : null;
+  void openSessionLink(kept?.sessionId ?? sessionId, null);
+};
 
 type PlanAction = {
   id: 'open-session' | 'move' | 'delete';
@@ -69,7 +92,7 @@ export const usePlanActions = (
       ...(sessionId ? [{
         id: 'open-session' as const,
         label: t('rightSidebar.contextNotesTodo.plans.session.open'),
-        onSelect: () => void openSessionLink(sessionId, null),
+        onSelect: () => openPlanSession(sessionId),
       }] : []),
       {
         id: 'move',

@@ -349,3 +349,87 @@ describe('share pages runtime notification hook', () => {
     expect(replay.onAnswerDelivered).not.toHaveBeenCalled();
   });
 });
+
+describe('pending answers', () => {
+  it('replaces just the selected link and refuses duplicate requests, even after a restart', async () => {
+    const { runtime, relayFake, advance, directory } = await createHarness();
+    await runtime.createGroup({ sessionId: 's', callId: 'one', title: 'Q', share: share({ expiresInHours: 1 }) });
+    const [before, untouched] = (await runtime.uploadDocument('s', 'one', { html: '<p>Q</p>' })).recipients;
+    advance(120_000);
+    const replace = () => runtime.changeRecipient('s', 'one', 'r1', before.revision, 'resend');
+    expect((await Promise.allSettled([replace(), replace()])).map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+    expect(relayFake.relay.create).toHaveBeenCalledTimes(3);
+    expect([...relayFake.shares.values()][0].closed).toBe(true);
+    const restored = await createHarness({ dataDir: directory, relayFake });
+    const [after, other] = (await restored.runtime.getGroup('s', 'one')).recipients;
+    expect(other).toEqual(untouched);
+    expect(after.link.split('#')[1]).not.toBe(before.link.split('#')[1]);
+    expect(after.expiresAt).toBeGreaterThan(before.expiresAt);
+    await expect(restored.runtime.changeRecipient('s', 'one', 'r1', before.revision, 'resend')).rejects.toMatchObject({ statusCode: 409 });
+    await relayFake.answer(after.link, after.pin, { summary: 'Yes' });
+    await restored.runtime.poll();
+    expect((await restored.runtime.listWaiting()).pages[0].recipients.map((r) => r.recipientId)).toEqual(['r2']);
+  });
+
+  it('requires a known withdrawal and never implicitly retries a failed replacement', async () => {
+    const { runtime, relayFake, directory } = await createHarness();
+    await runtime.createGroup({ sessionId: 's', callId: 'one', title: 'Q', share: share({ recipients: ['A'] }) });
+    const [before] = (await runtime.uploadDocument('s', 'one', { html: '<p>Q</p>' })).recipients;
+    const replace = () => runtime.changeRecipient('s', 'one', 'r1', before.revision, 'resend');
+    relayFake.relay.close.mockResolvedValueOnce(null);
+    await expect(replace()).rejects.toMatchObject({ statusCode: 502 });
+    expect(relayFake.relay.create).toHaveBeenCalledTimes(1);
+    relayFake.failNext.add('create');
+    await expect(replace()).rejects.toMatchObject({ statusCode: 502 });
+    const restored = await createHarness({ dataDir: directory, relayFake });
+    await restored.runtime.start();
+    await expect(restored.runtime.uploadDocument('s', 'one', {})).rejects.toMatchObject({ statusCode: 409 });
+    expect(relayFake.relay.create).toHaveBeenCalledTimes(2);
+    expect((await restored.runtime.listWaiting()).pages[0].recipients[0].status).toBe('failed');
+  });
+
+  it('never adds the link secret to a replacement URL outside this relay', async () => {
+    const { runtime, relayFake } = await createHarness();
+    await runtime.createGroup({ sessionId: 's', callId: 'one', title: 'Q', share: share({ recipients: ['A'] }) });
+    const [before] = (await runtime.uploadDocument('s', 'one', { html: '<p>Q</p>' })).recipients;
+    relayFake.relay.create.mockResolvedValueOnce({ id: 'other', url: 'https://wrong.invalid/p/other' });
+    await expect(runtime.changeRecipient('s', 'one', 'r1', before.revision, 'resend')).rejects.toMatchObject({ statusCode: 502 });
+    expect((await runtime.getGroup('s', 'one')).recipients[0]).toMatchObject({ status: 'failed', link: null, pin: null });
+  });
+
+  it('ignores an out-of-date poll and dismisses only the expired recipient', async () => {
+    const { runtime, relayFake } = await createHarness();
+    await runtime.createGroup({ sessionId: 's', callId: 'one', title: 'Q', share: share() });
+    const [before] = (await runtime.uploadDocument('s', 'one', { html: '<p>Q</p>' })).recipients;
+    const entered = Promise.withResolvers();
+    const deferred = Promise.withResolvers();
+    relayFake.relay.states.mockImplementationOnce(async (_base, ids) => {
+      entered.resolve();
+      await deferred.promise;
+      return ids.map((id) => ({ id, status: 'expired' }));
+    });
+    const poll = runtime.poll();
+    await entered.promise;
+    await runtime.changeRecipient('s', 'one', 'r1', before.revision, 'resend');
+    deferred.resolve();
+    await poll;
+    const [live, expired] = (await runtime.listWaiting()).pages[0].recipients;
+    expect(live.status).toBe('open');
+    expect(expired.status).toBe('expired');
+    await expect(runtime.changeRecipient('s', 'one', 'r1', live.revision, 'dismiss')).rejects.toMatchObject({ statusCode: 409 });
+    await runtime.changeRecipient('s', 'one', 'r2', expired.revision, 'dismiss');
+    expect((await runtime.listWaiting()).pages[0].recipients).toEqual([live]);
+  });
+
+  it('retains an answer that beats a replacement and excludes pages that never requested answers', async () => {
+    const { runtime, relayFake } = await createHarness();
+    await runtime.createGroup({ sessionId: 's', callId: 'one', title: 'Q', share: share({ recipients: ['A'] }) });
+    await runtime.createGroup({ sessionId: 's', callId: 'two', title: 'Notice', share: share({ expectAnswer: false }) });
+    const [before] = (await runtime.uploadDocument('s', 'one', { html: '<p>Q</p>' })).recipients;
+    await relayFake.answer(before.link, before.pin, { summary: 'Yes' });
+    await expect(runtime.changeRecipient('s', 'one', 'r1', before.revision, 'resend')).rejects.toMatchObject({ statusCode: 409 });
+    expect(relayFake.relay.create).toHaveBeenCalledTimes(1);
+    expect((await runtime.getGroup('s', 'one')).recipients[0].answerSummary).toBe('Yes');
+    expect((await runtime.listWaiting()).pages).toEqual([]);
+  });
+});

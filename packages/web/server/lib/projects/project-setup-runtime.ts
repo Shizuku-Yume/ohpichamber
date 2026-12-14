@@ -4,7 +4,7 @@ import type { ProjectConfigDependencies } from './project-config.js';
 import { projectPathOf } from './project-config-paths.js';
 import type { ProjectConfigStore } from './project-config-store.js';
 import {
-  DEFAULT_PLANS_DIR,
+  sharedPlansDirOf,
   EMPTY_SHARED_PROJECT_CONFIG,
   NOTES_TODOS_RELATIVE_PATH,
   SHARED_CONFIG_RELATIVE_PATH,
@@ -117,7 +117,7 @@ export const createProjectSetupRuntime = (store: ProjectConfigStore, { path, swi
     const projectPath = projectPathOf(projectID, personalRaw);
     if (!projectPath) return null;
     const shared = await readSharedProjectConfig(projectID, personalRaw);
-    const relative = shared.status === 'ok' && shared.config.plansDir ? shared.config.plansDir : DEFAULT_PLANS_DIR;
+    const relative = sharedPlansDirOf(shared);
     return path.join(projectPath, ...relative.split('/'));
   };
 

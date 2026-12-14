@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { useReceivedPagesStore } from '@/components/chat/sharePages/received/receivedPagesStore';
+import { useI18n } from '@/lib/i18n';
 import type { MobileChangesInitialDiff } from '@/hooks/useMobileChangesNavigation';
 import { closeAllBackLayers } from '@/lib/mobileBackLayers';
 import type { MobileWorkspaceTab } from '@/lib/mobileWorkspaceTabs';
@@ -13,7 +15,7 @@ type MobileShell = {
   setSessionsSheetOpen: (open: boolean) => void;
   setWorkspaceTab: (tab: MobileWorkspaceTab) => void;
   setWorkspaceOpen: (open: boolean) => void;
-  setOpenReceivedPage: (page: null) => void;
+  setOpenReceivedPage: (page: { receivedId: string; title: string } | null) => void;
   openSurface: (surface: 'archive' | 'board' | 'instances' | 'scheduled' | 'settings' | 'usage') => void;
   openFilesSurface: () => void;
   openChangesSurface: (diff: MobileChangesInitialDiff | null) => void;
@@ -21,6 +23,18 @@ type MobileShell = {
   closeSurface: () => void;
   closeWorkspace: () => void;
 };
+
+type PagesShell = Pick<MobileShell, 'setOpenReceivedPage' | 'setWorkspaceTab' | 'setWorkspaceOpen' | 'setSessionsSheetOpen' | 'closeSurface'>;
+
+export function revealMobilePages(shell: PagesShell, page: { receivedId: string; title: string } | null) {
+  closeAllBackLayers();
+  shell.setOpenReceivedPage(null);
+  shell.closeSurface();
+  shell.setSessionsSheetOpen(false);
+  shell.setWorkspaceTab('pages');
+  shell.setWorkspaceOpen(true);
+  if (page && /^rp_[0-9a-f]{32}$/.test(page.receivedId)) shell.setOpenReceivedPage(page);
+}
 
 export function useMobileDeepLinkHandlers({
   isTabletLayout,
@@ -35,7 +49,11 @@ export function useMobileDeepLinkHandlers({
   openSettingsSurface,
   closeSurface,
   closeWorkspace,
-}: MobileShell): void {
+}: MobileShell) {
+  const { t } = useI18n();
+  const revealPages = React.useCallback((page: { receivedId: string; title: string } | null) => {
+    revealMobilePages({ setOpenReceivedPage, closeSurface, setSessionsSheetOpen, setWorkspaceTab, setWorkspaceOpen }, page);
+  }, [closeSurface, setOpenReceivedPage, setSessionsSheetOpen, setWorkspaceOpen, setWorkspaceTab]);
   const handlers = React.useMemo(
     () => ({
       showChat: () => {
@@ -45,6 +63,10 @@ export function useMobileDeepLinkHandlers({
         closeWorkspace();
         setSessionsSheetOpen(false);
         useUIStore.getState().setRunOverviewKey(null);
+      },
+      openPages: (receivedId?: string) => {
+        const target = useReceivedPagesStore.getState().pages?.find((page) => page.receivedId === receivedId);
+        revealPages(target ? { receivedId: target.receivedId, title: target.title || t('chat.sharedPage.untitled') } : null);
       },
       openSessions: () => {
         if (isTabletLayout) setSidebarOpen(true);
@@ -73,6 +95,8 @@ export function useMobileDeepLinkHandlers({
     [
       closeSurface,
       closeWorkspace,
+      revealPages,
+      t,
       isTabletLayout,
       openChangesSurface,
       openFilesSurface,
@@ -86,4 +110,5 @@ export function useMobileDeepLinkHandlers({
     ],
   );
   useDeepLinkHandlers(handlers);
+  return revealPages;
 }

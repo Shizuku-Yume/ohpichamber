@@ -67,7 +67,11 @@ export const createContextPlans = (deps: ProjectContextDependencies, storage: Co
   const readContext = async (projectId: string): Promise<ProjectContext> => {
     const { planSessions, ...stored } = await readStoredContext(projectId);
     const claimed = new Set(stored.plans.filter((plan) => plan.shared).map((plan) => plan.file));
-    const shared = await listSharedPlans(projectId, claimed);
+    let sharedPlansError: string | undefined;
+    const shared = await listSharedPlans(projectId, claimed).catch((error) => {
+      sharedPlansError = error instanceof Error && error.message ? error.message : 'Could not read repository plans';
+      return { dir: null, plans: [] };
+    });
     const own = await Promise.all(stored.plans
       .filter((plan) => !plan.shared || shared.dir)
       .map(async ({ shared: isShared, ...plan }) => {
@@ -78,11 +82,13 @@ export const createContextPlans = (deps: ProjectContextDependencies, storage: Co
       const session = planSessions[plan.id];
       return session ? { ...plan, session } : plan;
     };
-    return {
+    const context: ProjectContext = {
       ...stored,
       plans: [...own, ...shared.plans].map(withSession),
       sharedPlansDir: shared.dir,
     };
+    if (sharedPlansError) context.sharedPlansError = sharedPlansError;
+    return context;
   };
 
   const publicPlanOf = async (projectId: string, planId: string) => {
@@ -299,6 +305,7 @@ export const createContextPlans = (deps: ProjectContextDependencies, storage: Co
       if (!link) {
         return { deleted: false, context: await readContext(projectId) };
       }
+      const folder = await folderOfLink(projectId, link);
       const unlinked = withPlanUnlinked(current, id);
       if (unlinked !== current && await notesTodosFileFor(projectId)) {
         await writeContext(projectId, unlinked);
@@ -309,7 +316,6 @@ export const createContextPlans = (deps: ProjectContextDependencies, storage: Co
         planSessions: withoutKey(current.planSessions, id),
       };
       await writeContext(projectId, next);
-      const folder = await folderOfLink(projectId, link);
       if (folder) await fsPromises.rm(path.join(folder, link.file), { force: true });
       return { deleted: true, context: await readContext(projectId) };
     });

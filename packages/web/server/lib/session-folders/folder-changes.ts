@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { isRecord } from '../shared/guards.js';
 import type {
   FolderChange,
   FolderChangesResult,
   FolderTombstones,
+  MemberTombstones,
   SessionFolder,
   SessionFoldersMap,
   StoredFolderSnapshot,
@@ -11,7 +13,17 @@ import type {
 const id = z.string().trim().min(1).max(32_768);
 const ids = z.array(id).max(10_000);
 const name = z.string().trim().min(1).max(10_000);
-const chatPlacement = z.record(z.string(), id.nullable());
+
+export const folderRecord = <Value>(value: z.ZodType<Value>) => z.preprocess(
+  (input) => isRecord(input) ? Object.entries(input) : null,
+  z.array(z.tuple([z.string(), value])),
+).transform((entries) => {
+  const byId: Record<string, Value> = Object.create(null);
+  for (const [key, item] of entries) byId[key] = item;
+  return byId;
+});
+
+const chatPlacement = folderRecord(id.nullable());
 
 const folderSchema = z.object({
   id: z.string(),
@@ -35,8 +47,8 @@ const folderChangeSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('forget-scopes'), scopeKeys: ids.min(1) }),
   z.object({
     type: z.literal('import'),
-    foldersMap: z.record(z.string(), z.array(folderSchema)),
-    deletedFolderIds: z.record(z.string(), z.number().finite()).optional(),
+    foldersMap: folderRecord(z.array(folderSchema)),
+    deletedFolderIds: folderRecord(z.number().finite()).optional(),
   }),
 ]);
 
@@ -67,7 +79,7 @@ const chatsStillInPlace = (
   from: Record<string, string | null> | undefined,
 ): string[] => (
   sessionIds.filter((sessionId) => {
-    const expected = from?.[sessionId];
+    const expected = from && Object.hasOwn(from, sessionId) ? from[sessionId] : undefined;
     if (expected === undefined) return true;
     const holding = folderHolding(folders, sessionId);
     return holding === expected || (holding === null && !folders.some((folder) => folder.id === expected));
@@ -89,20 +101,56 @@ const descendantIds = (folders: SessionFolder[], rootIds: string[]): Set<string>
   return result;
 };
 
-const importFolders = (
-  foldersMap: SessionFoldersMap,
-  deletedFolderIds: FolderTombstones,
-  incomingMap: SessionFoldersMap,
-  incomingDeletions: FolderTombstones | undefined,
-  now: number,
-): void => {
-  for (const [folderId, deletedAt] of Object.entries(incomingDeletions ?? {})) {
-    if (now - deletedAt > TOMBSTONE_TTL_MS) continue;
-    deletedFolderIds[folderId] = Math.max(deletedFolderIds[folderId] ?? 0, deletedAt);
+export const createFolderMerge = (snapshot: StoredFolderSnapshot, now: number) => {
+  const foldersMap: SessionFoldersMap = Object.assign(Object.create(null), snapshot.foldersMap);
+  const deletedFolderIds: FolderTombstones = Object.create(null);
+  const removedMemberIds: MemberTombstones = Object.create(null);
+  for (const [folderId, deletedAt] of Object.entries(snapshot.deletedFolderIds ?? {})) {
+    if (now - deletedAt <= TOMBSTONE_TTL_MS) deletedFolderIds[folderId] = deletedAt;
   }
+  for (const [scopeKey, members] of Object.entries(snapshot.removedMemberIds ?? {})) {
+    for (const [memberId, removedAt] of Object.entries(members)) {
+      if (now - removedAt <= TOMBSTONE_TTL_MS) (removedMemberIds[scopeKey] ??= Object.create(null))[memberId] = removedAt;
+    }
+  }
+
+  const setScope = (scopeKey: string, folders: SessionFolder[]): void => {
+    const previous = foldersMap[scopeKey];
+    if (previous === folders) return;
+    if (previous) {
+      const kept = new Set(folders.flatMap((folder) => folder.sessionIds));
+      for (const folder of previous) {
+        for (const memberId of folder.sessionIds) {
+          if (!kept.has(memberId)) (removedMemberIds[scopeKey] ??= Object.create(null))[memberId] = now;
+        }
+      }
+    }
+    if (folders.length > 0) foldersMap[scopeKey] = folders;
+    else delete foldersMap[scopeKey];
+  };
+
+  const applyDeletions = (incoming: FolderTombstones | undefined): void => {
+    for (const [folderId, deletedAt] of Object.entries(incoming ?? {})) {
+      if (now - deletedAt > TOMBSTONE_TTL_MS) continue;
+      deletedFolderIds[folderId] = Math.max(deletedFolderIds[folderId] ?? 0, deletedAt);
+    }
+    for (const [scopeKey, folders] of Object.entries(foldersMap)) {
+      const kept = folders.filter((folder) => deletedFolderIds[folder.id] === undefined);
+      if (kept.length !== folders.length) setScope(scopeKey, kept);
+    }
+  };
+
+  return { foldersMap, deletedFolderIds, removedMemberIds, setScope, applyDeletions };
+};
+
+export const importFolders = (
+  { foldersMap, deletedFolderIds, removedMemberIds }: ReturnType<typeof createFolderMerge>,
+  incomingMap: SessionFoldersMap,
+): void => {
   for (const [scopeKey, incomingFolders] of Object.entries(incomingMap)) {
-    const folders = [...(foldersMap[scopeKey] ?? [])].filter((folder) => deletedFolderIds[folder.id] === undefined);
+    const folders = [...(foldersMap[scopeKey] ?? [])];
     const filed = new Set(folders.flatMap((folder) => folder.sessionIds));
+    const removed = removedMemberIds[scopeKey];
     const idMap = new Map<string, string>();
     const pending = incomingFolders.filter((folder) => deletedFolderIds[folder.id] === undefined && folder.id && folder.name.trim());
     const incomingIds = new Set(pending.map((folder) => folder.id));
@@ -118,7 +166,7 @@ const importFolders = (
       }
       const target = folders.find((entry) => entry.id === folder.id)
         ?? folders.find((entry) => (entry.parentId ?? null) === parentId && sameName(entry.name, folder.name));
-      const unfiled = [...new Set(folder.sessionIds)].filter((sessionId) => !filed.has(sessionId));
+      const unfiled = [...new Set(folder.sessionIds)].filter((sessionId) => !filed.has(sessionId) && removed?.[sessionId] === undefined);
       for (const sessionId of unfiled) filed.add(sessionId);
       if (target) {
         idMap.set(folder.id, target.id);
@@ -128,12 +176,7 @@ const importFolders = (
       idMap.set(folder.id, folder.id);
       folders.push({ id: folder.id, name: folder.name.trim(), sessionIds: unfiled, createdAt: folder.createdAt, parentId });
     }
-    foldersMap[scopeKey] = folders;
-  }
-  for (const [scopeKey, folders] of Object.entries(foldersMap)) {
-    const kept = folders.filter((folder) => deletedFolderIds[folder.id] === undefined);
-    if (kept.length > 0) foldersMap[scopeKey] = kept;
-    else delete foldersMap[scopeKey];
+    if (folders.length > 0) foldersMap[scopeKey] = folders;
   }
 };
 
@@ -142,18 +185,11 @@ export const applyFolderChanges = (
   changes: FolderChange[],
   now: number,
 ): FolderChangesResult => {
-  const foldersMap: SessionFoldersMap = { ...snapshot.foldersMap };
-  const deletedFolderIds: FolderTombstones = {};
-  for (const [folderId, deletedAt] of Object.entries(snapshot.deletedFolderIds ?? {})) {
-    if (now - deletedAt <= TOMBSTONE_TTL_MS) deletedFolderIds[folderId] = deletedAt;
-  }
+  const merge = createFolderMerge(snapshot, now);
+  const { foldersMap, deletedFolderIds, removedMemberIds, setScope } = merge;
   let collapsedFolderIds = snapshot.collapsedFolderIds ?? [];
-  const before = JSON.stringify([foldersMap, deletedFolderIds]);
+  const before = JSON.stringify([foldersMap, deletedFolderIds, removedMemberIds]);
 
-  const setScope = (scopeKey: string, folders: SessionFolder[]): void => {
-    if (folders.length > 0) foldersMap[scopeKey] = folders;
-    else delete foldersMap[scopeKey];
-  };
   const removeFolders = (scopeKey: string, folderIds: string[]): void => {
     const folders = foldersMap[scopeKey] ?? [];
     const removed = descendantIds(folders, folderIds);
@@ -171,13 +207,13 @@ export const applyFolderChanges = (
           ? change.folder.parentId
           : null;
         const { id: folderId, name: folderName, createdAt } = change.folder;
-        setScope(change.scopeKey, [...folders, { id: folderId, name: folderName, sessionIds: [], createdAt, parentId }]);
+        foldersMap[change.scopeKey] = [...folders, { id: folderId, name: folderName, sessionIds: [], createdAt, parentId }];
         break;
       }
       case 'rename': {
         const folders = foldersMap[change.scopeKey] ?? [];
         if (!folders.some((folder) => folder.id === change.folderId && folder.name !== change.name)) break;
-        setScope(change.scopeKey, folders.map((folder) => (folder.id === change.folderId ? { ...folder, name: change.name } : folder)));
+        foldersMap[change.scopeKey] = folders.map((folder) => (folder.id === change.folderId ? { ...folder, name: change.name } : folder));
         break;
       }
       case 'delete':
@@ -188,12 +224,17 @@ export const applyFolderChanges = (
         const target = folders.find((folder) => folder.id === change.folderId);
         if (!target) break;
         const moving = new Set(chatsStillInPlace(folders, change.sessionIds, change.from));
+        const removed = removedMemberIds[change.scopeKey];
+        if (removed) {
+          for (const memberId of moving) delete removed[memberId];
+          if (Object.keys(removed).length === 0) delete removedMemberIds[change.scopeKey];
+        }
         const settled = [...moving].every((sessionId) => target.sessionIds.includes(sessionId))
           && folders.every((folder) => folder === target || !folder.sessionIds.some((sessionId) => moving.has(sessionId)));
         if (settled) break;
-        setScope(change.scopeKey, withoutSessions(folders, moving).map((folder) => (
+        foldersMap[change.scopeKey] = withoutSessions(folders, moving).map((folder) => (
           folder.id === change.folderId ? { ...folder, sessionIds: [...folder.sessionIds, ...moving] } : folder
-        )));
+        ));
         break;
       }
       case 'unassign': {
@@ -212,18 +253,19 @@ export const applyFolderChanges = (
         }
         break;
       case 'import':
-        importFolders(foldersMap, deletedFolderIds, change.foldersMap, change.deletedFolderIds, now);
+        merge.applyDeletions(change.deletedFolderIds);
+        importFolders(merge, change.foldersMap);
         break;
     }
   }
 
-  if (JSON.stringify([foldersMap, deletedFolderIds]) === before) return { snapshot, changed: false };
+  if (JSON.stringify([foldersMap, deletedFolderIds, removedMemberIds]) === before) return { snapshot, changed: false };
   const known = new Set(Object.values(foldersMap).flatMap((folders) => folders.map((folder) => folder.id)));
   collapsedFolderIds = collapsedFolderIds.filter((folderId) => known.has(folderId));
   const previousUpdatedAt = snapshot.updatedAt !== undefined && Number.isFinite(snapshot.updatedAt) ? snapshot.updatedAt : 0;
   const updatedAt = Math.max(now, previousUpdatedAt + 1);
   return {
-    snapshot: { version: 1, foldersMap, collapsedFolderIds, deletedFolderIds, updatedAt },
+    snapshot: { version: 1, foldersMap, collapsedFolderIds, deletedFolderIds, removedMemberIds, updatedAt },
     changed: true,
   };
 };

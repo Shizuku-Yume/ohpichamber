@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createDirectoryReachability } from './index.js';
 
 const failure = (code) => Object.assign(new Error(code), { code });
 const disposers = [];
-afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const dispose of disposers.splice(0)) dispose();
+});
 
 const create = (options) => {
   const reachability = createDirectoryReachability({ platform: 'linux', answerDeadlineMs: 400, ...options });
@@ -35,6 +39,47 @@ describe('directory reachability', () => {
     const reachability = create({ touch: async (target) => { if (outcomes[target]) throw failure(outcomes[target]); } });
     const answers = await Promise.all(Object.keys(outcomes).map(reachability.check));
     expect(answers).toEqual(['available', 'available', 'missing', 'unreachable', 'unreachable']);
+  });
+
+  it('opens Windows folders without opendir and closes the handle once', async () => {
+    const opendir = vi.spyOn(fs.promises, 'opendir').mockRejectedValue(failure('EIO'));
+    const close = vi.fn().mockResolvedValue(undefined);
+    const open = vi.spyOn(fs.promises, 'open').mockResolvedValue({ close });
+    const reachability = create({ platform: 'win32' });
+    await expect(reachability.check(import.meta.dirname)).resolves.toBe('available');
+    expect(open).toHaveBeenCalledWith(import.meta.dirname, 'r');
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(opendir).not.toHaveBeenCalled();
+  });
+
+  it.each(['EACCES', 'EPERM', 'EBUSY'])('does not report a denied or locked path as missing (%s)', async (code) => {
+    vi.spyOn(fs.promises, 'open').mockRejectedValue(failure(code));
+    await expect(create({ platform: 'win32' }).check(import.meta.dirname)).resolves.toBe('available');
+  });
+
+  it.each(['read', 'close', 'both'])('turns a directory %s failure into a retryable 503 and closes once', async (step) => {
+    let clock = 0;
+    const read = vi.fn().mockResolvedValue(null);
+    const close = vi.fn().mockResolvedValue(undefined);
+    if (step !== 'close') read.mockRejectedValueOnce(failure('EACCES'));
+    if (step !== 'read') close.mockRejectedValueOnce(failure('ENOENT'));
+    const opendir = vi.spyOn(fs.promises, 'opendir').mockResolvedValueOnce({ read, close });
+    const reachability = create({ now: () => clock });
+    await expect(reachability.assertReachable(import.meta.dirname)).rejects.toMatchObject({
+      code: 'DIRECTORY_UNREACHABLE', status: 503, statusCode: 503,
+    });
+    expect(opendir).toHaveBeenCalledWith(import.meta.dirname, { bufferSize: 1 });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    clock = 6000;
+    await expect(reachability.check(import.meta.dirname)).resolves.toBe('available');
+  });
+
+  it('never treats a Windows close error as proof the opened directory was deleted', async () => {
+    const close = vi.fn().mockRejectedValue(failure('ENOENT'));
+    vi.spyOn(fs.promises, 'open').mockResolvedValueOnce({ close });
+    await expect(create({ platform: 'win32' }).check(import.meta.dirname)).resolves.toBe('unreachable');
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('keeps answering for a live folder while many dead ones hang', async () => {
@@ -124,6 +169,7 @@ describe('directory reachability', () => {
     const reachability = create({ touch: hang, answerDeadlineMs: 5000 });
     expect(await reachability.check('/nowhere/that-hangs')).toBe('missing');
     expect(await reachability.check(import.meta.dirname)).toBe('available');
+    expect(await reachability.check(import.meta.filename)).toBe('available');
     expect(await reachability.check(`${import.meta.dirname}/nothing-here`)).toBe('missing');
   }, 15_000);
 });

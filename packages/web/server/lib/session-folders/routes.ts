@@ -1,17 +1,16 @@
 import pathDefault from 'node:path';
 import fsDefault from 'node:fs';
 import { z } from 'zod';
-import { isRecord as isObjectRecord, isString } from '../shared/guards.js';
+import { isString } from '../shared/guards.js';
 import { createLegacyMetadataConversion } from '../host/metadata-conversion.js';
 import { controlErrorFields } from '../ohpichamber-control/error.js';
 import { problem } from '../shared/http-problem.js';
 import type { Response } from '../shared/http-contracts.js';
-import { applyFolderChanges, folderChangesBodySchema } from './folder-changes.js';
+import { applyFolderChanges, createFolderMerge, folderChangesBodySchema, folderRecord, importFolders } from './folder-changes.js';
 import type {
   FolderChange,
   FolderConversionStatus,
   FolderSnapshot,
-  FolderTombstones,
   SessionFolder,
   SessionFoldersApp,
   SessionFoldersDependencies,
@@ -28,13 +27,11 @@ import {
   createMetadataLifecycle,
   ensureHostMetadataSchema,
   openHostMetadataDatabase,
-  readJsonObject,
   withTransaction,
 } from '../host/metadata-sqlite.js';
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const LEGACY_FILE_NAME = 'sessions-directories.json';
-const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const EMPTY_SNAPSHOT: StoredFolderSnapshot = { version: 1, foldersMap: {}, collapsedFolderIds: [] };
 const FolderSchema = z.looseObject({
   id: z.string(), name: z.string(), sessionIds: z.array(z.string()), createdAt: z.number(),
@@ -42,12 +39,14 @@ const FolderSchema = z.looseObject({
 });
 const FolderListSchema = z.array(FolderSchema);
 const SnapshotRequestSchema = z.looseObject({
-  version: z.literal(1), foldersMap: z.record(z.string(), FolderListSchema),
-  collapsedFolderIds: z.array(z.string()), deletedFolderIds: z.record(z.string(), z.number()).optional(),
+  version: z.literal(1), foldersMap: folderRecord(FolderListSchema),
+  collapsedFolderIds: z.array(z.string()), deletedFolderIds: folderRecord(z.number()).optional(),
 });
 const SnapshotSchema = SnapshotRequestSchema.extend({ updatedAt: z.number().positive() });
-const HeaderSchema = SnapshotSchema.omit({ foldersMap: true });
-const LegacySnapshotSchema = HeaderSchema.extend({ foldersMap: z.record(z.string(), z.unknown()) });
+const HeaderSchema = SnapshotSchema.omit({ foldersMap: true }).extend({
+  removedMemberIds: folderRecord(folderRecord(z.number().finite())).optional(),
+});
+const LegacySnapshotSchema = HeaderSchema.extend({ foldersMap: folderRecord(z.unknown()) });
 const RevisionSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
 const errorMessageOf = (cause: Parameters<typeof controlErrorFields>[0]): string | undefined => {
@@ -68,42 +67,32 @@ const folderFailure = (res: Response, cause: Parameters<typeof controlErrorField
   });
 };
 
-const mergeTombstones = (
-  current: FolderTombstones | undefined,
-  incoming: FolderTombstones | undefined,
-  now: number,
-): FolderTombstones => {
-  const merged: FolderTombstones = {};
-  for (const source of [current, incoming]) {
-    if (!isObjectRecord(source)) continue;
-    for (const [id, deletedAt] of Object.entries(source)) {
-      if (now - deletedAt > TOMBSTONE_TTL_MS) continue;
-      merged[id] = Math.max(merged[id] ?? 0, deletedAt);
-    }
-  }
-  return merged;
-};
-
 const mergeFolderSnapshots = (
   current: StoredFolderSnapshot,
   incoming: StoredFolderSnapshot,
   now: number,
 ): FolderSnapshot => {
-  const deletedFolderIds = mergeTombstones(current.deletedFolderIds, incoming.deletedFolderIds, now);
-  const currentMap = isObjectRecord(current.foldersMap) ? current.foldersMap : {};
-  const incomingMap = isObjectRecord(incoming.foldersMap) ? incoming.foldersMap : {};
-  const mergedScopes: SessionFoldersMap = {};
-  for (const scope of new Set([...Object.keys(currentMap), ...Object.keys(incomingMap)])) {
-    const currentFolders = currentMap[scope];
-    const incomingFolders = incomingMap[scope];
-    if (!Array.isArray(incomingFolders) || incomingFolders.length === 0) {
-      if (Array.isArray(currentFolders) && currentFolders.length > 0) mergedScopes[scope] = currentFolders;
+  const merge = createFolderMerge(current, now);
+  const { foldersMap: mergedScopes, deletedFolderIds, removedMemberIds } = merge;
+  merge.applyDeletions(incoming.deletedFolderIds);
+  const currentUpdatedAt = current.updatedAt ?? 0;
+  const incomingUpdatedAt = incoming.updatedAt ?? 0;
+  const incomingMap = incoming.foldersMap;
+  for (const [scope, incomingFolders] of Object.entries(incomingMap)) {
+    const currentFolders = mergedScopes[scope] ?? [];
+    if (incomingFolders.length === 0) continue;
+    if (currentFolders.length > 0 && incomingUpdatedAt <= currentUpdatedAt) {
+      importFolders(merge, { [scope]: incomingFolders });
       continue;
     }
-    if (!Array.isArray(currentFolders) || currentFolders.length === 0) { mergedScopes[scope] = incomingFolders; continue; }
+    const removed = removedMemberIds[scope];
     const foldersById = new Map<string, SessionFolder>(currentFolders.map((folder) => [folder.id, folder]));
     const idByName = new Map<string, string>(currentFolders.map((folder) => [folder.name.toLowerCase(), folder.id]));
-    for (const folder of incomingFolders) {
+    for (const candidate of incomingFolders) {
+      if (deletedFolderIds[candidate.id] !== undefined) continue;
+      const folder = removed
+        ? { ...candidate, sessionIds: candidate.sessionIds.filter((memberId) => removed[memberId] === undefined) }
+        : candidate;
       const twinId = idByName.get(folder.name.toLowerCase());
       const twin = twinId !== undefined && twinId !== folder.id ? foldersById.get(twinId) : undefined;
       if (twin && twinId !== undefined) {
@@ -111,25 +100,19 @@ const mergeFolderSnapshots = (
         foldersById.set(folder.id, { ...folder, sessionIds: [...new Set([...twin.sessionIds, ...folder.sessionIds])] });
       } else foldersById.set(folder.id, folder);
     }
-    mergedScopes[scope] = [...foldersById.values()];
+    merge.setScope(scope, [...foldersById.values()]);
   }
-  for (const [scope, folders] of Object.entries(mergedScopes)) {
-    const kept = folders.filter((folder) => deletedFolderIds[folder.id] === undefined);
-    if (kept.length > 0) mergedScopes[scope] = kept;
-    else delete mergedScopes[scope];
-  }
-  const incomingFolderIds = new Set(Object.values(incomingMap).flatMap((folders) => Array.isArray(folders) ? folders.map((folder) => folder.id) : []));
+  const incomingFolderIds = new Set(Object.values(incomingMap).flatMap((folders) => folders.map((folder) => folder.id)));
   const collapsedFolderIds = [...new Set([
-    ...(Array.isArray(incoming.collapsedFolderIds) ? incoming.collapsedFolderIds : []),
-    ...(Array.isArray(current.collapsedFolderIds) ? current.collapsedFolderIds.filter((id) => !incomingFolderIds.has(id)) : []),
+    ...incoming.collapsedFolderIds,
+    ...current.collapsedFolderIds.filter((id) => !incomingFolderIds.has(id)),
   ])].filter((id) => deletedFolderIds[id] === undefined);
-  const currentUpdatedAt = current.updatedAt !== undefined && Number.isFinite(current.updatedAt) ? current.updatedAt : 0;
-  const incomingUpdatedAt = incoming.updatedAt !== undefined && Number.isFinite(incoming.updatedAt) ? incoming.updatedAt : 0;
   return {
     version: 1,
     foldersMap: mergedScopes,
     collapsedFolderIds,
     deletedFolderIds,
+    removedMemberIds,
     updatedAt: Math.max(currentUpdatedAt, incomingUpdatedAt),
   };
 };
@@ -168,11 +151,16 @@ export const createSessionFoldersStore = ({
       const headerRow = db.prepare('SELECT revision, payload FROM session_folders WHERE singleton = 1').get();
       if (!headerRow) return null;
       if (!isString(headerRow.payload)) throw new MetadataCorruptError('Stored folder header is corrupt');
-      const parsedHeader = HeaderSchema.safeParse(readJsonObject(headerRow.payload, 'Stored folder header'));
+      let parsedHeader;
+      try {
+        parsedHeader = HeaderSchema.safeParse(JSON.parse(headerRow.payload));
+      } catch (error) {
+        throw new MetadataCorruptError('Stored folder header is malformed JSON', error);
+      }
       if (!parsedHeader.success || !RevisionSchema.safeParse(headerRow.revision).success) throw new MetadataCorruptError('Stored folder header is corrupt');
       const header = parsedHeader.data;
-      const foldersMap: SessionFoldersMap = {};
-      const errors: Record<string, string> = {};
+      const foldersMap: SessionFoldersMap = Object.create(null);
+      const errors: Record<string, string> = Object.create(null);
       for (const row of db.prepare('SELECT scope, payload FROM session_folder_scopes').all()) {
         if (!isString(row.scope)) continue;
         try {
@@ -190,8 +178,8 @@ export const createSessionFoldersStore = ({
     parse: (parsed: Parameters<typeof LegacySnapshotSchema.safeParse>[0]) => {
       const legacy = LegacySnapshotSchema.safeParse(parsed);
       if (!legacy.success) throw new MetadataCorruptError('Legacy folder header is corrupt');
-      const foldersMap: SessionFoldersMap = {};
-      const errors: Record<string, string> = {};
+      const foldersMap: SessionFoldersMap = Object.create(null);
+      const errors: Record<string, string> = Object.create(null);
       for (const [scope, value] of Object.entries(legacy.data.foldersMap)) {
         const folders = FolderListSchema.safeParse(value);
         if (!folders.success) errors[scope] = 'METADATA_CORRUPT';
@@ -201,7 +189,7 @@ export const createSessionFoldersStore = ({
     },
     insert: (snapshot: FolderSnapshot) => {
       const current = readStored();
-      const pendingScopes: SessionFoldersMap = {};
+      const pendingScopes: SessionFoldersMap = Object.create(null);
       const receipt = db.prepare('INSERT OR IGNORE INTO metadata_conversion (source, completed) VALUES (?, 1)');
       for (const [scope, folders] of Object.entries(snapshot.foldersMap)) {
         const key = JSON.stringify(['folder-scope', scope]);

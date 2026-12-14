@@ -292,3 +292,163 @@ describe('session folders change protocol', () => {
     await routes.store.close();
   });
 });
+
+describe('session and worktree membership across devices', () => {
+  const worktree = 'worktree:/repo-wt';
+  const members = ['chat', worktree];
+  const initial = {
+    ...folderPayload(10),
+    foldersMap: { '/repo': [folder('a', 'Work', [...members, 'keep']), folder('b', 'Other', [])] },
+  };
+  const unassign = { type: 'unassign', scopeKey: '/repo', sessionIds: members, from: { chat: 'a', [worktree]: 'a' } };
+  const imported = {
+    type: 'import',
+    foldersMap: { '/repo': [folder('local', 'work', [...members, 'mine'])], '/sibling': [folder('s', 'S', members)] },
+  };
+
+  it('persists scoped removals through a restart and legacy POST, without losing device-only members', async () => {
+    const dataDir = makeDataDir();
+    const first = registerStore(dataDir, { now: () => 100 });
+    await first.post(initial);
+    await first.patch([unassign]);
+    await first.store.close();
+    const second = registerStore(dataDir, { now: () => 200 });
+    try {
+      await expect(second.post({ ...initial, updatedAt: 900, removedMemberIds: { '/repo': { mine: 900 } } }))
+        .resolves.toMatchObject({ statusCode: 200 });
+      const saved = await second.get();
+      expect(saved.body.foldersMap['/repo'][0].sessionIds).toEqual(['keep']);
+      expect(saved.body.removedMemberIds).toEqual({ '/repo': { chat: 100, [worktree]: 100 } });
+      const merged = await second.patch([imported]);
+      expect(merged.body.foldersMap['/repo'][0].sessionIds).toEqual(['keep', 'mine']);
+      expect(merged.body.foldersMap['/sibling'][0].sessionIds).toEqual(members);
+      const repeated = await second.patch([imported]);
+      expect(repeated.body.revision).toBe(merged.body.revision);
+    } finally {
+      await second.store.close();
+    }
+  });
+
+  it.each(['assign-first', 'snapshot-first'])('keeps an explicit reassignment over queued stale copies (%s)', async (order) => {
+    const routes = registerStore(makeDataDir(), { now: () => 100 });
+    try {
+      await routes.post(initial);
+      await routes.patch([unassign]);
+      const assign = () => routes.patch([{ type: 'assign', scopeKey: '/repo', folderId: 'b', sessionIds: members }]);
+      const stale = () => routes.post(initial);
+      const replies = await Promise.all(order === 'assign-first' ? [assign(), stale()] : [stale(), assign()]);
+      expect(replies.map((reply) => reply.statusCode)).toEqual([200, 200]);
+      const final = await routes.patch([imported, unassign]);
+      expect(final.body.foldersMap['/repo'].map((entry) => entry.sessionIds)).toEqual([['keep', 'mine'], members]);
+      expect(final.body.removedMemberIds).toEqual({});
+    } finally {
+      await routes.store.close();
+    }
+  });
+
+  it.each([
+    { type: 'forget-sessions', sessionIds: members },
+    { type: 'forget-scopes', scopeKeys: ['/repo'] },
+    { type: 'delete', scopeKey: '/repo', folderIds: ['a'] },
+    { type: 'import', deletedFolderIds: { a: 100 }, foldersMap: { '/repo': [folder('backup', 'Backup', members)] } },
+  ])('remembers members lost to $type before merging a copy in the same batch', async (removal) => {
+    const routes = registerStore(makeDataDir(), { now: () => 100 });
+    try {
+      await routes.post(initial);
+      const result = await routes.patch([removal, imported]);
+      expect(result.body.foldersMap['/repo'].flatMap((entry) => entry.sessionIds))
+        .toEqual(removal.type === 'forget-sessions' ? ['keep', 'mine'] : ['mine']);
+      expect(result.body.removedMemberIds['/repo']).toMatchObject({ chat: 100, [worktree]: 100 });
+    } finally {
+      await routes.store.close();
+    }
+  });
+
+  it('does not clear removals for a stale from or an unavailable folder', async () => {
+    const routes = registerStore(makeDataDir(), { now: () => 100 });
+    try {
+      await routes.post(initial);
+      const removed = await routes.patch([unassign]);
+      const stale = await routes.patch([
+        { ...unassign, type: 'assign', folderId: 'b' },
+        { type: 'assign', scopeKey: '/repo', folderId: 'absent', sessionIds: members },
+      ]);
+      expect(stale.body.revision).toBe(removed.body.revision);
+      expect(stale.body.removedMemberIds).toEqual({ '/repo': { chat: 100, [worktree]: 100 } });
+    } finally {
+      await routes.store.close();
+    }
+  });
+
+  it('protects a removal made by a newer legacy client against older POST and import', async () => {
+    const routes = registerStore(makeDataDir(), { now: () => 100 });
+    try {
+      await routes.post(initial);
+      await routes.post({ ...folderPayload(20), foldersMap: { '/repo': [folder('a', 'Work', ['keep'])] } });
+      await routes.post(initial);
+      const after = await routes.patch([imported]);
+      expect(after.body.foldersMap['/repo'][0].sessionIds).toEqual(['keep', 'mine']);
+      expect(after.body.removedMemberIds).toEqual({ '/repo': { chat: 100, [worktree]: 100 } });
+    } finally {
+      await routes.store.close();
+    }
+  });
+
+  it('reports a corrupt member-removal ledger instead of replacing it with an empty one', async () => {
+    const dataDir = makeDataDir();
+    const db = new DatabaseSync(path.join(dataDir, 'host-metadata.sqlite'));
+    const routes = registerStore(dataDir, { database: db, closeDatabase: false });
+    try {
+      await routes.post(initial);
+      const badHeader = JSON.stringify({ version: 1, updatedAt: 10, collapsedFolderIds: [], removedMemberIds: { '/repo': { chat: 'bad' } } });
+      db.prepare('UPDATE session_folders SET payload = ? WHERE singleton = 1').run(badHeader);
+      await expect(routes.get()).resolves.toMatchObject({ statusCode: 500, body: { details: { reason: 'METADATA_CORRUPT' } } });
+      await expect(routes.patch([imported])).resolves.toMatchObject({ statusCode: 500 });
+      expect(db.prepare('SELECT payload FROM session_folders WHERE singleton = 1').get().payload).toBe(badHeader);
+    } finally {
+      await routes.store.close();
+      db.close();
+    }
+  });
+
+  it('keeps prototype-like scope and member keys as data, including stale from guards', async () => {
+    const routes = registerStore(makeDataDir(), { now: () => 100 });
+    const scopeKey = '__proto__';
+    const sessionIds = ['__proto__', 'constructor'];
+    const folders = [folder('a', 'A', sessionIds), folder('b', 'B', [])];
+    try {
+      await routes.post({ ...folderPayload(10), foldersMap: { [scopeKey]: folders } });
+      const stale = await routes.patch([{
+        type: 'unassign', scopeKey, sessionIds, from: { ['__proto__']: 'b', constructor: 'b' },
+      }]);
+      expect(stale.body.foldersMap[scopeKey][0].sessionIds).toEqual(sessionIds);
+      await routes.patch([{ type: 'unassign', scopeKey, sessionIds }]);
+      const copy = await routes.patch([{ type: 'import', foldersMap: { [scopeKey]: folders } }]);
+      expect(copy.body.foldersMap[scopeKey][0].sessionIds).toEqual([]);
+      expect(Object.getPrototypeOf(copy.body.removedMemberIds)).toBeNull();
+      expect(Object.getPrototypeOf(copy.body.removedMemberIds[scopeKey])).toBeNull();
+      expect(Object.keys(copy.body.removedMemberIds[scopeKey])).toEqual(sessionIds);
+    } finally {
+      await routes.store.close();
+    }
+  });
+
+  it('keeps member ids opaque and forgets removals after 30 days without refreshing them on a stale import', async () => {
+    let clock = 100;
+    const routes = registerStore(makeDataDir(), { now: () => clock });
+    const ids = [...members, 'constructor', '__proto__'];
+    const copy = { type: 'import', foldersMap: { '/repo': [folder('a', 'A', ids)] } };
+    try {
+      await routes.patch([copy, { type: 'unassign', scopeKey: '/repo', sessionIds: ids }]);
+      clock += 30 * 24 * 60 * 60 * 1000;
+      const before = await routes.patch([copy]);
+      expect(before.body.foldersMap['/repo'][0].sessionIds).toEqual([]);
+      clock += 1;
+      const after = await routes.patch([copy]);
+      expect(after.body.foldersMap['/repo'][0].sessionIds).toEqual(ids);
+      expect(after.body.removedMemberIds).toEqual({});
+    } finally {
+      await routes.store.close();
+    }
+  });
+});

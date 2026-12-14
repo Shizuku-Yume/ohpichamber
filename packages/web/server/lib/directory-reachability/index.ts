@@ -18,7 +18,7 @@ const STUCK_PROCESS_MAX_MS = 600_000;
 const MAX_ENTRIES = 1000;
 
 const MISSING_CODES = new Set(['ENOENT', 'ENOTDIR']);
-const ANSWERED_CODES = new Set(['EACCES', 'EPERM', 'ELOOP', 'ENAMETOOLONG', 'EINVAL', 'ERR_INVALID_ARG_VALUE']);
+const ANSWERED_CODES = new Set(['EACCES', 'EPERM', 'EBUSY', 'ELOOP', 'ENAMETOOLONG', 'EINVAL', 'ERR_INVALID_ARG_VALUE']);
 
 interface Entry {
   last: Reachability | null;
@@ -55,24 +55,33 @@ export const directoryUnreachableError = (directory: string) => Object.assign(
   { code: DIRECTORY_UNREACHABLE, status: 503, statusCode: 503 },
 );
 
-const touchOnDisk = async (target: string) => {
+const touchOnDisk = async (target: string, platform: NodeJS.Platform) => {
+  let opened = false;
   try {
+    if (platform === 'win32') {
+      const handle = await fs.promises.open(target, 'r');
+      opened = true;
+      await handle.close();
+      return;
+    }
     const directory = await fs.promises.opendir(target, { bufferSize: 1 });
+    opened = true;
     try {
       await directory.read();
     } finally {
       await directory.close();
     }
   } catch (error) {
+    if (opened) throw Object.assign(directoryUnreachableError(target), { cause: error });
     if (!hasCode(error) || error.code !== 'ENOTDIR') throw error;
     await fs.promises.stat(target);
   }
 };
 
 export const createDirectoryReachability = ({
-  touch = touchOnDisk,
-  startProcess = startProbeProcess,
   platform = process.platform,
+  touch = (target) => touchOnDisk(target, platform),
+  startProcess = startProbeProcess,
   now = Date.now,
   answerDeadlineMs = ANSWER_DEADLINE_MS,
   stuckProcessMs = STUCK_PROCESS_MS,

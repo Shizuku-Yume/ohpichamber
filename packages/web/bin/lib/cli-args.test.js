@@ -48,6 +48,19 @@ describe('CLI argument helper boundaries', () => {
     expect(findClosestMatch('', ['serve'])).toBeNull();
   });
 
+  it('keeps aliases, empty values and command ownership distinct for optional text flags', () => {
+    const parsed = parseArgs([
+      'session', 'create', '--start-ref', 'old', '--base=main', '--directory=old', '--dir=', 'new',
+      '--worktree', 'tree', '--worktree', '--token-file=local', '--token-file', '--quiet',
+    ]);
+    expect(parsed.options).toMatchObject({
+      startRef: 'main', directory: 'new', worktree: 'tree', tokenFile: 'local', quiet: true,
+    });
+    expect(parsed.removedFlagErrors).toEqual(['Unknown option for session: --token-file (used by: tunnel)']);
+    expect(parseArgs(['schedule', 'update', '--goal-token-budget', '12', '--goal-token-budget']).removedFlagErrors)
+      .toEqual(['Missing value for --goal-token-budget.']);
+  });
+
   it('keeps explicitly undefined defaults and absent conditional flags distinct', () => {
     const { options } = parseArgs([]);
     expect(Object.hasOwn(options, 'configPath')).toBe(true);

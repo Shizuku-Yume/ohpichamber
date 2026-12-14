@@ -15,6 +15,7 @@ export interface SessionFolder {
 
 export type SessionFoldersMap = Record<string, SessionFolder[]>;
 export type FolderTombstones = Record<string, number>;
+export type MemberTombstones = Record<string, FolderTombstones>;
 export type FolderChange = z.infer<typeof folderChangesBodySchema>['changes'][number];
 
 export interface FolderConversionStatus {
@@ -27,6 +28,7 @@ export interface StoredFolderSnapshot {
   foldersMap: SessionFoldersMap;
   collapsedFolderIds: string[];
   deletedFolderIds?: FolderTombstones | undefined;
+  removedMemberIds?: MemberTombstones | undefined;
   updatedAt?: number | undefined;
 }
 

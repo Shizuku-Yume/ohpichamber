@@ -437,6 +437,19 @@ describe('core-routes', () => {
     return { app, dependencies };
   };
 
+  it('keeps pairing redemption ahead of the API guard, without exempting its neighbours', async () => {
+    const requireAuth = vi.fn((_req, res) => res.sendStatus(401));
+    const requireSessionAuth = vi.fn((_req, res) => res.sendStatus(403));
+    const { app, dependencies } = createPairingRouteApp({ uiAuthController: { requireAuth, requireSessionAuth } });
+    await request(app).post('/api/client-auth/pairing/redeem').send({ pairingId: 'p', secret: 's' }).expect(200);
+    await request(app).post('/api/client-auth/pairing/sessions').send({}).expect(403);
+    await request(app).post('/api/client-auth/pairing/redeem/other').send({}).expect(401);
+    expect(dependencies.clientPairingRuntime.redeemPairingSession).toHaveBeenCalledTimes(1);
+    expect(dependencies.clientPairingRuntime.createPairingSession).not.toHaveBeenCalled();
+    expect(requireSessionAuth).toHaveBeenCalledTimes(1);
+    expect(requireAuth).toHaveBeenCalledTimes(1);
+  });
+
   it('creates pairing sessions behind owner auth and returns no-store payload data', async () => {
     const { app, dependencies } = createPairingRouteApp();
 

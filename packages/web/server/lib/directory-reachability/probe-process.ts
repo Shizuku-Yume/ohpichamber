@@ -8,12 +8,26 @@ const PROBE_THREADS = '256';
 const PROBE_PROGRAM = `
 const fs = require('fs');
 const end = () => process.kill(process.pid, 'SIGKILL');
-require('readline').createInterface({ input: process.stdin }).on('line', (line) => {
+require('readline').createInterface({ input: process.stdin }).on('line', async (line) => {
   const { id, path } = JSON.parse(line);
-  const answer = (error) => process.stdout.write(JSON.stringify({ id, code: error ? error.code || 'UNKNOWN' : null }) + '\\n');
-  fs.promises.opendir(path, { bufferSize: 1 }).then(async (directory) => {
-    try { await directory.read(); } finally { await directory.close(); }
-  }).then(() => answer(null), (error) => (error.code === 'ENOTDIR' ? fs.stat(path, answer) : answer(error)));
+  const answer = (code) => process.stdout.write(JSON.stringify({ id, code }) + '\\n');
+  let opened = false;
+  try {
+    if (process.platform === 'win32') {
+      const handle = await fs.promises.open(path, 'r');
+      opened = true;
+      await handle.close();
+    } else {
+      const directory = await fs.promises.opendir(path, { bufferSize: 1 });
+      opened = true;
+      try { await directory.read(); } finally { await directory.close(); }
+    }
+    answer(null);
+  } catch (error) {
+    if (opened) return answer('DIRECTORY_UNREACHABLE');
+    if (error?.code !== 'ENOTDIR') return answer(error?.code || 'UNKNOWN');
+    fs.stat(path, (failure) => answer(failure ? failure.code || 'UNKNOWN' : null));
+  }
 }).on('close', end);
 process.stdout.on('error', end);
 `;

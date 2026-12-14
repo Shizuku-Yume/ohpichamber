@@ -536,13 +536,59 @@ describe('project-config runtime', () => {
   });
 });
 
-describe('project-config file naming', () => {
+describe('project-config persistence', () => {
   const nightly = {
     name: 'nightly',
     enabled: true,
     schedule: { kind: 'daily', time: '09:00', timezone: 'UTC' },
     execution: { prompt: 'run', providerID: 'openai', modelID: 'gpt-4.1' },
   };
+
+  it.each([
+    ['  ', 'projectId is required'],
+    ['my/project', 'projectId contains unsupported characters'],
+    ['my\\project', 'projectId contains unsupported characters'],
+  ])('rejects an invalid project id %j on both reads and writes', async (id, reason) => {
+    const fsPromises = await import('fs/promises');
+    const { runtime, tempRoot, cleanup } = await createRuntime();
+    try {
+      expect(() => runtime.resolveProjectConfigPath(id)).toThrow(reason);
+      await expect(runtime.readProjectSetup(id)).rejects.toThrow(reason);
+      await expect(runtime.upsertScheduledTask(id, nightly)).rejects.toThrow(reason);
+      expect(await fsPromises.readdir(tempRoot)).toEqual([]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('keeps personal metadata, tasks and cleanup records through concurrent writes and a reopen', async () => {
+    const fsPromises = await import('fs/promises');
+    const { runtime, tempRoot, cleanup } = await createRuntime();
+    try {
+      const id = 'project-test';
+      const action = { id: 'build', name: 'Build', command: 'bun run build', icon: 'rocket' };
+      const record = {
+        projectDirectory: tempRoot, worktreeDirectory: path.join(tempRoot, 'run'), directoryIdentity: '1:2',
+        sessionID: 'ses_run', branch: null, startedAt: 1, ownerPID: process.pid, phase: 'waiting',
+      };
+      const file = runtime.resolveProjectConfigPath(id);
+      await writeFile(file, JSON.stringify({ future: { keep: true } }));
+      await Promise.all([
+        runtime.updateProjectSetup(id, { projectActions: [action] }),
+        runtime.upsertScheduledTask(id, nightly),
+        runtime.saveScheduledWorktreeCleanup(id, record),
+      ]);
+
+      const reopened = createProjectConfigRuntime({ fsPromises, path, projectsDirPath: tempRoot });
+      expect((await reopened.readProjectSetup(id)).projectActions).toEqual([{ ...action, source: 'personal' }]);
+      expect(await reopened.listScheduledTasks(id)).toMatchObject([{ name: nightly.name }]);
+      expect(await reopened.listScheduledWorktreeCleanups()).toEqual([{ ...record, projectID: id }]);
+      expect(JSON.parse(await readFile(file, 'utf8')).future).toEqual({ keep: true });
+      expect(await fsPromises.readdir(tempRoot)).toEqual([path.basename(file)]);
+    } finally {
+      await cleanup();
+    }
+  });
 
   it('names the file by the id while the id fits a file name', async () => {
     const { runtime, tempRoot, cleanup } = await createRuntime();

@@ -8,8 +8,8 @@ Each project's personal config lives at `~/.config/ohpichamber/projects/<project
 
 | Keys | Owner | Reached through |
 |---|---|---|
-| `version`, `scheduledTasks`, `scheduledWorktreeCleanups` | `project-config.js` | `/api/projects/:projectId/scheduled-tasks/*` and cleanup recovery |
-| `setup-worktree`, `setup-worktree-wait`, `teardownWorktree`, `createWorktreeCommand`, `projectActions`, `projectActionsPrimaryId`, `draftStarters`, `notesTodosInRepository`, `projectPath` | `project-setup.js` (`readProjectSetup` / `updateProjectSetup`) | `GET/PUT /api/projects/:projectId/config` (`routes.js`) |
+| `version`, `scheduledTasks`, `loopApprovals`, `scheduledWorktreeCleanups` | `project-scheduled-tasks.js` and `project-worktree-cleanups.js` | `/api/projects/:projectId/scheduled-tasks/*` and cleanup recovery |
+| `setup-worktree`, `setup-worktree-wait`, `teardownWorktree`, `createWorktreeCommand`, `projectActions`, `projectActionsPrimaryId`, `draftStarters`, `notesTodosInRepository`, `projectPath` | `project-setup-runtime.js` (`readProjectSetup` / `updateProjectSetup`) | `GET/PUT /api/projects/:projectId/config` (`routes.js`) |
 
 Notes, todos, and plans live in `packages/web/server/lib/project-context` (`notesTodosInRepository` switches notes/todos to `<repo>/.ohpichamber/notes-todos.json`, resolved by `resolveNotesTodosFile`, notifying `onNotesTodosStorageChanged` on toggle). Project environment variables/commands live in `environment.json` (`0600`, `packages/web/server/lib/environment`).
 
@@ -44,7 +44,13 @@ The Host resolves the checkout to its canonical root and rejects symlinked `.ohp
 
 - `project-context-id.ts` — maps a session directory to its primary worktree's project-context id via Git `{ root }` (falling back to session directory on Git failure).
 - `project-id.js` — `createProjectIdFromPath` / `projectPathFromId` (`path_<base64url>`, matching `packages/ui/src/lib/projectId.ts`) and `projectConfigFileStemOf`.
-- `project-config.js` — `createProjectConfigRuntime`: atomic read/write, cross-process file lock, scheduled-task normalization, project-setup access.
+- `project-config.js` — `createProjectConfigRuntime` composes the public API. All writers in a runtime share a single store and project lock queue.
+- `project-config-paths.js` — project ID validation, bounded and legacy config paths, checkout resolution, and shared file containment checks.
+- `project-config-store.js` — project file discovery, personal and shared file I/O, atomic replacement, in-process queue and cross-process lock.
+- `project-setup-runtime.js` — reads merged setup, updates personal and shared entries, and resolves plans and notes/todos locations.
+- `project-task-normalization.js` — validates schedules, execution, task fields, and run state.
+- `project-scheduled-tasks.js` — scheduled task CRUD, state claims, loop reconciliation and approvals.
+- `project-worktree-cleanups.js` — discovers, journals, claims and finalizes scheduled worktree cleanups.
 - `task-text-limits.ts` — enforces 80-char task name and 20,000-char prompt limits on `upsertScheduledTask` (clamping older stored tasks on read).
 - `project-setup.js` — sanitizers, `parseSharedProjectConfig`, `normalizePlansDir`, `mergeProjectSetup`, and personal views.
 - `routes.js` — `/api/ohpichamber/directory` and `/api/projects/:projectId/config*` (both on `server-frame/core-routes.ts` JSON-body allowlist).

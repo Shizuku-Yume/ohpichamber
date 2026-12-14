@@ -15,6 +15,7 @@ import { SyncProvider } from '@/sync/sync-context';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { createWebAPIs } from '../../../../web/src/api/index';
 import { ContextPanel } from './ContextPanel';
+import { cancelZoneDrag, useZoneDragStore } from './zoneDrag';
 
 const WORKSPACE_DIR = '/workspace/reload-test';
 const PARENT_SESSION: Session = {
@@ -56,6 +57,8 @@ async function withPanelHarness(run: (harness: {
     Event: dom.Event,
     CustomEvent: dom.CustomEvent,
     MouseEvent: dom.MouseEvent,
+    PointerEvent: dom.PointerEvent,
+    DOMRect: dom.DOMRect,
     Element: dom.Element,
     HTMLElement: dom.HTMLElement,
     HTMLButtonElement: dom.HTMLButtonElement,
@@ -232,6 +235,115 @@ describe('ContextPanel chat tab title across reload', () => {
       });
 
       expect(container.querySelector('[role="tab"]')?.textContent).toBe('disk-audit-3');
+    });
+  });
+});
+
+describe('ContextPanel zone interactions', () => {
+  test('file selection and close wait for the matching editor guard', async () => {
+    await withPanelHarness(async ({ container, renderNode }) => {
+      const first = WORKSPACE_DIR + '/first.ts';
+      const second = WORKSPACE_DIR + '/second.ts';
+      const ui = useUIStore.getState();
+      ui.openContextPanelTab(WORKSPACE_DIR, { mode: 'file', targetPath: first });
+      ui.openContextPanelTab(WORKSPACE_DIR, { mode: 'file', targetPath: second });
+      const selections: Array<() => void> = [];
+      const closes: Array<() => void> = [];
+      await renderNode(
+        <ContextPanel
+          fileTabSelectionGuard={{ current: (key, path, select) => {
+            expect([key, path]).toEqual([WORKSPACE_DIR, first]);
+            selections.push(select);
+          } }}
+          fileTabCloseGuard={{ current: (key, paths, close) => {
+            expect([key, paths]).toEqual([WORKSPACE_DIR, [first]]);
+            closes.push(close);
+          } }}
+        />,
+      );
+
+      const selected = () => container.querySelector('[role="tab"][aria-selected="true"]')?.textContent;
+      const firstTab = container.querySelector<HTMLButtonElement>('[role="tab"]');
+      expect(firstTab?.textContent).toBe('first.ts');
+      await act(async () => firstTab?.click());
+      expect(selections).toHaveLength(1);
+      expect(selected()).toBe('second.ts');
+      await act(async () => selections[0]());
+      expect(selected()).toBe('first.ts');
+
+      await act(async () => firstTab?.querySelector<HTMLElement>('[role="button"]')?.click());
+      expect(closes).toHaveLength(1);
+      expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+      await act(async () => closes[0]());
+      expect(container.querySelectorAll('[role="tab"]')).toHaveLength(1);
+      expect(selected()).toBe('second.ts');
+    });
+  });
+
+  test('commits a resize only on release of the initiating pointer', async () => {
+    await withPanelHarness(async ({ container, renderNode }) => {
+      const ui = useUIStore.getState();
+      ui.openContextPanelTab(WORKSPACE_DIR, { mode: 'chat', dedupeKey: 'session:resize' });
+      ui.setContextZoneSize('right', 460);
+      await renderNode(<ContextPanel fileTabCloseGuard={{ current: null }} fileTabSelectionGuard={{ current: null }} />);
+      const handle = container.querySelector('[role="separator"]');
+      expect(handle?.getAttribute('aria-orientation')).toBe('vertical');
+      const pointer = (type: string, pointerId: number, clientX: number) =>
+        new PointerEvent(type, { bubbles: true, pointerId, clientX });
+      await act(async () => { handle?.dispatchEvent(pointer('pointerdown', 1, 650)); });
+      await act(async () => {
+        window.dispatchEvent(pointer('pointermove', 1, 700));
+        window.dispatchEvent(pointer('pointermove', 2, 590));
+        window.dispatchEvent(pointer('pointerup', 2, 590));
+      });
+      expect(useUIStore.getState().contextZoneSizes.right).toBe(460);
+      await act(async () => { window.dispatchEvent(pointer('pointerup', 1, 700)); });
+      expect(useUIStore.getState().contextZoneSizes.right).toBe(410);
+      expect(container.querySelector('aside')?.dataset.zoneSize).toBe('410');
+    });
+  });
+
+  test('header drag respects touch, the movement threshold, cancellation and a left-zone drop', async () => {
+    await withPanelHarness(async ({ container, renderNode }) => {
+      useUIStore.getState().openContextPanelTab(WORKSPACE_DIR, { mode: 'chat', dedupeKey: 'session:drag' });
+      await renderNode(
+        <div data-workspace-row="">
+          <div data-workspace-chat="" />
+          <ContextPanel fileTabCloseGuard={{ current: null }} fileTabSelectionGuard={{ current: null }} />
+        </div>,
+      );
+      const row = container.querySelector<HTMLElement>('[data-workspace-row]');
+      const chat = container.querySelector<HTMLElement>('[data-workspace-chat]');
+      const header = container.querySelector('header');
+      if (!row || !chat || !header) throw new Error('Expected mounted workspace');
+      row.getBoundingClientRect = () => new DOMRect(0, 0, 1200, 800);
+      chat.getBoundingClientRect = () => new DOMRect(0, 0, 600, 800);
+      const pointer = (type: string, clientX: number, pointerType = 'mouse') =>
+        new PointerEvent(type, { bubbles: true, pointerId: 1, clientX, clientY: 40, pointerType });
+      try {
+        header.dispatchEvent(pointer('pointerdown', 800, 'touch'));
+        window.dispatchEvent(pointer('pointermove', 15, 'touch'));
+        expect(useZoneDragStore.getState().drag).toBeNull();
+        window.dispatchEvent(pointer('pointerup', 15, 'touch'));
+        header.dispatchEvent(pointer('pointerdown', 800));
+        window.dispatchEvent(pointer('pointermove', 793));
+        expect(useZoneDragStore.getState().drag).toBeNull();
+        window.dispatchEvent(pointer('pointermove', 15));
+        expect(useZoneDragStore.getState().hovered).toBe('left');
+        window.dispatchEvent(pointer('pointercancel', 15));
+        expect(useZoneDragStore.getState().drag).toBeNull();
+        expect(useUIStore.getState().contextSurfaceZones.chat).toBeUndefined();
+
+        await act(async () => {
+          header.dispatchEvent(pointer('pointerdown', 800));
+          window.dispatchEvent(pointer('pointermove', 15));
+          window.dispatchEvent(pointer('pointerup', 15));
+        });
+        expect(useUIStore.getState().contextSurfaceZones.chat).toBe('left');
+        expect(useZoneDragStore.getState().drag).toBeNull();
+      } finally {
+        cancelZoneDrag();
+      }
     });
   });
 });

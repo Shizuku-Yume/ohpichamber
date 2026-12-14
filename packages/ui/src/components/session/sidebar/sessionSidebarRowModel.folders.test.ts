@@ -73,6 +73,28 @@ const sessionRow = (model: ReturnType<typeof build>, id: string) => {
 };
 
 describe('sidebar folder ownership', () => {
+  test('keeps occurrence keys and subtree ranges independent across pinned, work and project rows', () => {
+    const parent = node('root');
+    parent.children.push(node('child'));
+    const item = { node: parent, projectId: 'p', groupDirectory: '/repo', secondaryMeta: null };
+    const sections = [{ project: { id: 'p', normalizedPath: '/repo' }, groups: [rootGroup([parent])] }];
+    const input: Partial<SessionSidebarRowModelArgs> = {
+      sections,
+      authoritativeSections: sections,
+      pinnedItems: [item],
+      workEntries: [{ kind: 'session', item }],
+    };
+    const model = build(input);
+    const rows = model.rows.filter((row) => row.kind === 'session');
+    expect(rows.map((row) => row.repeat)).toEqual([undefined, true, true]);
+    expect(model.selectionEntries.map((entry) => entry.rowKey)).toEqual(rows.map((row) => row.key));
+    expect(model.selectionEntries.map((entry) => entry.scopeKey)).toEqual(['activity:pinned', 'activity:work', 'p']);
+    expect(model.selectionEntries.map((entry) => entry.descendantRange)).toEqual([[1, 2], [3, 4], [5, 6]]);
+    expect(model.selectionDescendantIds).toEqual(['root', 'child', 'root', 'child', 'root', 'child']);
+    for (const row of rows) expect(model.rowIndexByKey.get(row.key)).toBe(model.rows.indexOf(row));
+    expect(build(input).rows).toEqual(model.rows);
+  });
+
   test('a worktree session owns only its worktree folders, and selects with its project', () => {
     const model = build({});
     expect(sessionRow(model, 'root').ownerKey).toBe('p');

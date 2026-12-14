@@ -130,6 +130,42 @@ describe('GhosttyTerminalCore', () => {
     expect(replies).toEqual(['\x1b[0n']);
   });
 
+  test('reads word, line, link and screen coordinates from the same grid', async () => {
+    const core = await createCore();
+    core.write('one \x1b]8;;https://example.invalid/\x07two\x1b]8;;\x07');
+    expect(core.hyperlinkAt(0, 0)).toBeNull();
+    expect(core.hyperlinkAt(4, 0)).toBe('https://example.invalid/');
+    const word = core.selectWord(4, 0);
+    expect(word?.viewport).toEqual({ start: { x: 4, y: 0 }, end: { x: 6, y: 0 } });
+    expect(word?.screen.start).toEqual(core.viewportPointToScreen(4, 0));
+    expect(core.screenPointToViewport(4, 0)).toEqual(word?.viewport.start);
+    expect(core.selectionText()).toBe('two');
+    core.selectLine(0, 0);
+    expect(core.selectionText()).toBe('one two');
+    core.clearSelection();
+    expect(core.selectionText()).toBe('');
+  });
+
+  test('restores the writer after a failed replay and releases only the disposed terminal', async () => {
+    const replies: string[] = [];
+    const core = await createCore((data) => replies.push(data));
+    const other = await createCore();
+    expect(() => core.resetAndReplay(() => {
+      core.write('history\x1b[5n');
+      throw new Error('stop replay');
+    })).toThrow('stop replay');
+    expect(replies).toEqual([]);
+    core.write('\x1b[5n');
+    expect(replies).toEqual(['\x1b[0n']);
+    core.dispose();
+    core.dispose();
+    expect(() => core.snapshot()).toThrow('disposed');
+    expect(() => core.selectWord(0, 0)).toThrow('disposed');
+    expect(() => core.encodePaste('text')).toThrow('disposed');
+    other.write('unrelated');
+    expect(other.snapshot().rowData[0]?.text).toBe('unrelated');
+  });
+
   test('a fresh terminal after disposing a scrolled one shows none of its rows', async () => {
     const first = await createCore();
     first.write(Array.from({ length: 200 }, (_, index) => `leak-${index}\r\n`).join(''));

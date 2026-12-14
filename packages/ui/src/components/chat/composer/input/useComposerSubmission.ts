@@ -31,6 +31,7 @@ import { getRuntimeSwitchRevision } from '@/lib/runtime-switch';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { selectBuiltinCommandsForDirectory } from '@/stores/useCommandsStore';
 import { useCommandsStore } from '@/stores/useCommandsStore';
+import { captureComposerModelIntent } from '../../sessionRecordModel';
 import { ROOT_SELECTION_AGENT } from '@/sync/selection-store';
 import { runForkCommand } from '@/components/chat/composer/submit/forkCommand';
 import { CanonicalApiError } from '@/api/canonicalClient';
@@ -160,6 +161,9 @@ export function useComposerSubmission({
         // async gap so a later sidebar selection cannot reroute the send.
         const capturedDraftSnapshot = newSessionDraftOpen ? { ...newSessionDraft } : null;
         const draftSelectionSessionId = useSessionUIStore.getState().currentSessionId;
+        const modelIntent = captureComposerModelIntent(capturedDraftSnapshot || isBtwActive ? null : currentSessionId, {
+            providerId: currentProviderId, modelId: currentModelId,
+        });
         const confirmedMentionsSnapshot = new Set(confirmedMentionsRef.current);
         const capturedDraftProjectPath = capturedDraftSnapshot?.selectedProjectId
             ? useProjectsStore.getState().projects.find((project) => project.id === capturedDraftSnapshot.selectedProjectId)?.path ?? null
@@ -291,7 +295,7 @@ export function useComposerSubmission({
 
         const providerIdToSend = currentProviderId;
         const modelIdToSend = currentModelId;
-        const variantToSend = currentVariant;
+        const variantToSend = modelIntent.keepSessionModel ? undefined : currentVariant;
         const sessionEffortAgent = currentSessionId
             ? useSelectionStore.getState().getSessionAgentSelection(currentSessionId)
             ?? useConfigStore.getState().currentAgentName
@@ -302,7 +306,7 @@ export function useComposerSubmission({
                 currentSessionId, sessionEffortAgent, providerIdToSend, modelIdToSend,
             )
             : undefined;
-        const reasoningEffortToSend = reasoningEffortForModel(providerIdToSend, modelIdToSend, {
+        const reasoningEffortToSend = modelIntent.keepSessionModel ? undefined : reasoningEffortForModel(providerIdToSend, modelIdToSend, {
             session: sessionReasoningEffort,
             native: currentSessionId ? persistedThinkingLevel : undefined,
             draft: configuredReasoningEffort,
@@ -457,6 +461,8 @@ export function useComposerSubmission({
             ...(capturedDraftSnapshot && { draftSnapshot: capturedDraftSnapshot, draftSelectionSessionId }),
             runtimeRevision: submitRuntimeRevision,
             ...(delivery && { delivery }),
+            ...(modelIntent.keepSessionModel && { keepSessionModel: true }),
+            ...(modelIntent.settle && { settleModelPick: modelIntent.settle }),
             ...(reasoningEffortToSend && { reasoningEffort: reasoningEffortToSend }),
             onSessionCreated: target => {
                 admittedTarget = target;

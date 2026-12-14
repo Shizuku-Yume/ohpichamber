@@ -34,6 +34,8 @@ describe('HOST_TOOLS table', () => {
     expect(ohpichamber?.actions.map(({ action }) => action)).toContain('terminal.read');
     expect(ohpichamber?.actions.map(({ action }) => action)).toContain('models.search');
     expect(ohpichamber?.actions.map(({ action }) => action)).toContain('session.moveToWorktree');
+    expect(resolveAgentToolActions('ohpichamber')).toEqual(expect.arrayContaining(['folder.list', 'folder.create', 'folder.move']));
+    expect(resolveAgentToolActions('ohpichamber_actions')).not.toContain('folder.move');
     expect(web?.actions.map(({ action }) => action)).toEqual(expect.arrayContaining(['browser.select', 'browser.upload', 'browser.close']));
   });
 

@@ -52,9 +52,19 @@ export const createQueueMutations = ({ set, get, appliedRevisions, applyServerSe
 
     return {
         addToQueue: async (target, message) => {
-            if (!message.sendConfig?.providerID || !message.sendConfig?.modelID) {
+            const config = message.sendConfig;
+            const inherited = config?.providerID === null && config.modelID === null;
+            if (!config || (!inherited && (!config.providerID || !config.modelID))) {
                 throw new Error('A queued message needs a provider and model to be delivered later.');
             }
+            const sendConfig = inherited ? { providerID: null, modelID: null } : { ...config };
+            const options = {
+                providerId: sendConfig.providerID,
+                modelId: sendConfig.modelID,
+                agentId: sendConfig.agent ?? null,
+                variant: sendConfig.variant ?? null,
+                reasoningEffort: sendConfig.reasoningEffort ?? null,
+            };
             const key = getMessageQueueKey(target);
             const id = `queued-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
             const queuedMessage: QueuedMessage = {
@@ -62,7 +72,7 @@ export const createQueueMutations = ({ set, get, appliedRevisions, applyServerSe
                 content: message.content,
                 text: message.text ?? message.content,
                 createdAt: Date.now(),
-                sendConfig: message.sendConfig,
+                sendConfig,
                 originalAvailable: true,
             };
             if (message.agentMention) queuedMessage.agentMention = message.agentMention;
@@ -118,13 +128,7 @@ export const createQueueMutations = ({ set, get, appliedRevisions, applyServerSe
                 text: message.text ?? message.content,
                 attachments: draftAttachmentsForQueue(admission.references, admission.prepared),
                 context: promptContext,
-                options: {
-                    providerId: message.sendConfig.providerID,
-                    modelId: message.sendConfig.modelID,
-                    agentId: message.sendConfig.agent ?? null,
-                    variant: message.sendConfig.variant ?? null,
-                    reasoningEffort: message.sendConfig.reasoningEffort ?? null,
-                },
+                options,
             };
             if (message.agentMention) draft.agentMention = { agentId: message.agentMention };
             if (message.goal) {
@@ -144,13 +148,7 @@ export const createQueueMutations = ({ set, get, appliedRevisions, applyServerSe
                         context: promptContext,
                         ...(message.agentMention ? { agentMention: { agentId: message.agentMention } } : {}),
                     },
-                    options: {
-                        providerId: message.sendConfig.providerID,
-                        modelId: message.sendConfig.modelID,
-                        agentId: message.sendConfig.agent ?? null,
-                        variant: message.sendConfig.variant ?? null,
-                        reasoningEffort: message.sendConfig.reasoningEffort ?? null,
-                    },
+                    options,
                 },
                 draft,
             });

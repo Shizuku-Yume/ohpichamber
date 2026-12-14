@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { READY_WAIT, reportsReady } from './action-readiness.js';
 import { createTerminalRuntime } from '../terminal/runtime.js';
 import { createProjectActionsTool, fillOpenUrlTemplate } from './project-actions.js';
 
@@ -44,6 +45,7 @@ const createTerminals = () => {
           kill() { for (const handler of exitHandlers) handler({ exitCode: 0, signal: 15 }); },
           onData(handler) { dataHandlers.add(handler); return { dispose: () => dataHandlers.delete(handler) }; },
           onExit(handler) { exitHandlers.add(handler); return { dispose: () => exitHandlers.delete(handler) }; },
+          emitExit(exitCode) { for (const handler of exitHandlers) handler({ exitCode, signal: null }); },
           emitData(data) { for (const handler of dataHandlers) handler(data); },
         };
         processes.push(pty);
@@ -77,7 +79,7 @@ afterEach(async () => { await terminals?.runtime.shutdown(); terminals = null; }
 
 const PROJECTS = [{ id: 'proj', path: '/repo' }];
 
-const createTool = ({ settings = { agentActionsToolEnabled: true, projects: PROJECTS }, trusted = false } = {}) => {
+const createTool = ({ settings = { agentActionsToolEnabled: true, projects: PROJECTS }, trusted = false, readyWait = { limitMs: 0, pollMs: 1 } } = {}) => {
   terminals = createTerminals();
   const tool = createProjectActionsTool({
     readSettings: async () => settings,
@@ -86,6 +88,7 @@ const createTool = ({ settings = { agentActionsToolEnabled: true, projects: PROJ
     readProjectSetup: async () => ({ projectActions: ACTIONS, trust: { trusted } }),
     readCheckout: async (directory) => (directory === '/repo' ? { branch: 'main', linkedWorktree: false } : { branch: 'feature/auth', linkedWorktree: true }),
     platform: 'darwin',
+    readyWait,
   });
   const call = (action, input = {}, sessionId = 'ses_a', directory = '/repo/.worktrees/feature') => tool.execute(action, input, { directory, sessionId });
   return { tool, call };
@@ -188,6 +191,71 @@ describe('project actions tool', () => {
   it('runs a shared action once the user trusted the setup', async () => {
     const { call } = createTool({ trusted: true });
     expect(await call('actions.run', { name: 'seed' })).toMatchObject({ started: true });
+  });
+
+  it('recognizes readiness, not an address, a startup message or a stale announcement', () => {
+    expect(READY_WAIT.limitMs).toBeLessThan(120_000);
+    for (const line of ['VITE v6 ready in 42 ms', '✓ Ready in 1.3s', 'Web server listening on port 4173', 'Serving HTTP on :: port 3000']) {
+      expect(reportsReady(line)).toBe(true);
+    }
+    for (const line of ['Not ready', 'ready in a moment', 'Starting server', 'http://localhost:5173/', 'ready\r\nrestarting', 'ready\r\nEADDRINUSE']) {
+      expect(reportsReady(line)).toBe(false);
+    }
+  });
+
+  it('stops waiting if the original terminal disappears', async () => {
+    const { call } = createTool({ readyWait: {
+      limitMs: 1_000, pollMs: 500, now: () => 0,
+      pause: async () => { await terminals.runtime.closeTerminal(terminals.runtime.listTerminals()[0].sessionId); },
+    } });
+    await expect(call('actions.run', { name: 'dev' })).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('waits for its own terminal to announce readiness, including on a repeated run', async () => {
+    let now = 0;
+    const { call } = createTool({ readyWait: {
+      limitMs: 2_000, pollMs: 1_000, now: () => now,
+      pause: async (ms) => {
+        now += ms;
+        terminals.processes[0].emitData(now === 1_000 ? 'starting http://localhost:5173\r\n' : '\x1b[32m➜  Local: http://localhost:5173/\x1b[0m\r\n');
+      },
+    } });
+    expect(await call('actions.run', { name: 'dev' })).toMatchObject({ started: true, ready: true, readinessSource: 'terminal' });
+    expect(now).toBe(2_000);
+    expect(await call('actions.run', { name: 'dev' })).toMatchObject({ started: false, ready: true, startedBy: 'you' });
+    expect(terminals.processes).toHaveLength(1);
+  });
+
+  it('reports a command failure and does not mistake an old announcement for a live app', async () => {
+    const { call } = createTool({ readyWait: {
+      limitMs: 1_000, pollMs: 500, now: () => 0,
+      pause: async () => {
+        terminals.processes[0].emitData('ready\r\n');
+        terminals.processes[0].emitExit(23);
+      },
+    } });
+    expect(await call('actions.run', { name: 'docs' })).toMatchObject({ ready: false, state: 'exited', exitCode: 23 });
+  });
+
+  it('cancels only the wait and never reports a silent command as ready', async () => {
+    const controller = new AbortController();
+    const { tool, call } = createTool({ readyWait: {
+      limitMs: 1_000, pollMs: 500, now: () => 0,
+      pause: async () => { controller.abort(); },
+    } });
+    const context = { directory: '/repo', sessionId: 'ses_a', signal: controller.signal };
+    await expect(tool.execute('actions.run', { name: 'dev' }, context)).rejects.toMatchObject({ statusCode: 499 });
+    await expect(tool.execute('actions.run', { name: 'docs' }, context)).rejects.toMatchObject({ statusCode: 499 });
+    expect(terminals.processes).toHaveLength(1);
+    expect(await call('actions.run', { name: 'dev' }, 'other', '/repo')).toMatchObject({ started: false, ready: false, state: 'running' });
+    expect(terminals.runtime.listTerminals()[0].status).toBe('running');
+  });
+
+  it('reports timeout without trying a configured, printed or caller-supplied URL', async () => {
+    const { call } = createTool();
+    expect(await call('actions.run', { name: 'dev', url: 'ignore-me' })).toMatchObject({ ready: false, state: 'timeout' });
+    terminals.processes[0].emitData('server is not ready\r\n');
+    expect(await call('actions.run', { name: 'dev' })).toMatchObject({ ready: false, state: 'timeout' });
   });
 
   it('is off until the setting is on', async () => {

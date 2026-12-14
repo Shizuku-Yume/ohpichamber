@@ -309,10 +309,12 @@ describe('ModelControls native selection and effort restore', () => {
         expect(dom.container.querySelector('.model-controls__agent-label')).toBeNull();
         expect(label('variant')).toBe(variant ? variant.charAt(0).toUpperCase() + variant.slice(1) : 'Default');
         expect(saveModel.mock.calls).toEqual([]);
+        expect(useSelectionStore.getState().getSessionModelPick(controlledId)).toBeNull();
         expect(saveEffort.mock.calls).toEqual([]);
         await openTrigger('model');
         await act(async () => button(MODEL_ID).click());
         expect(saveModel.mock.calls.at(-1)).toEqual([controlledId, PROVIDER_ID, MODEL_ID]);
+        expect(useSelectionStore.getState().getSessionModelPick(controlledId)).toEqual({ providerId: PROVIDER_ID, modelId: MODEL_ID });
         expect(useSelectionStore.getState().getAgentModelForSession(controlledId, planAgent.agentId))
           .toEqual({ providerId: PROVIDER_ID, modelId: MODEL_ID });
         await openTrigger('variant');

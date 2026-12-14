@@ -10,6 +10,7 @@ import type { HostToolAgentActions } from '@ohpichamber/agent-contract';
 
 const ohpichamberActions = [
   'terminal.list', 'terminal.read', 'projects.list', 'models.search', 'models.list',
+  'folder.list', 'folder.create', 'folder.move',
   'session.list', 'session.track', 'session.markDone', 'session.create', 'session.send',
   'session.fork', 'session.status', 'session.messages', 'session.link', 'session.moveToWorktree',
   'pr.watch', 'pr.unwatch', 'wait.list', 'wait.start', 'wait.stop',

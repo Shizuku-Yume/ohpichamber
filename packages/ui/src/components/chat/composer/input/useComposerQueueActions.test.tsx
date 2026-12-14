@@ -18,6 +18,7 @@ import * as runtimeSwitch from '@/lib/runtime-switch';
 import { sanitizeAttachmentsForSend } from './useComposerMentionAttachments';
 import { useDraftAttachedFiles, useInputStore } from '@/sync/input-store';
 import * as workspaceAttachments from '@/lib/workspace-attachments';
+import { useSelectionStore } from '@/sync/selection-store';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useSessionGoalArmStore } from '@/stores/useSessionGoalArmStore';
 import * as draftSubmit from '@/sync/draft-submit';
@@ -74,7 +75,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         return options;
     };
     let attachmentBytes: Map<string, Uint8Array>;
-    let queuedAppends: Array<{ content: string; attachments?: AttachedFile[] }>;
+    let queuedAppends: Array<Parameters<typeof addToQueue>[1]>;
     let addToQueue: Parameters<typeof useComposerQueueActions>[0]['queueState']['addToQueue'];
     let expandCalls: number;
     const spies: Array<{ mockRestore: () => void }> = [];
@@ -229,6 +230,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         sentMessages = [];
         attachmentBytes = new Map();
         queuedAppends = [];
+        useSelectionStore.setState({ sessionPickedModels: new Map(), sessionAgentSelections: new Map() });
         addToQueue = async (_target, message) => { queuedAppends.push(message); };
         expandCalls = 0;
         expandedRef.current = false;
@@ -599,6 +601,51 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         expect(composerText.get()).toBe('fix [note.txt] now');
     });
 
+    test('a cached model and agent are not explicit queue selections', async () => {
+        const selection = useSelectionStore.getState();
+        selection.saveSessionModelSelection(target.sessionId, 'p', 'm');
+        selection.saveSessionAgentSelection(target.sessionId, 'remembered');
+        await mount();
+        composerText.set('follow whichever model is active');
+        await act(async () => { await actions!.handleQueueMessage(); });
+        expect(queuedAppends[0]?.sendConfig).toEqual({ providerID: null, modelID: null });
+        expect(selection.getSessionAgentSelection(target.sessionId)).toBe('remembered');
+    });
+
+    test('queues a manual pick once, without settling an identical newer pick', async () => {
+        const selection = useSelectionStore.getState();
+        const pick = () => selection.pickSessionModel(target.sessionId, 'p', 'm');
+        pick();
+        addToQueue = async (_target, message) => {
+            queuedAppends.push(message);
+            if (queuedAppends.length === 1) pick();
+        };
+        await mount();
+        const enqueue = async () => {
+            composerText.set('keep my pick');
+            await act(async () => { await actions!.handleQueueMessage(); });
+        };
+        await enqueue();
+        expect(queuedAppends[0]?.sendConfig).toMatchObject({ providerID: 'p', modelID: 'm' });
+        expect(selection.getSessionModelPick(target.sessionId)).toEqual({ providerId: 'p', modelId: 'm' });
+        await enqueue();
+        expect(selection.getSessionModelPick(target.sessionId)).toBeNull();
+        await enqueue();
+        expect(queuedAppends[2]?.sendConfig).toEqual({ providerID: null, modelID: null });
+    });
+
+    test('send-now replays an inherited pair without consuming the pending composer selection', async () => {
+        const selection = useSelectionStore.getState();
+        selection.pickSessionModel(target.sessionId, 'another', 'new');
+        takeResult = { status: 'taken-partial', message: queuedMessage({ sendConfig: { providerID: null, modelID: null } }) };
+        await mount();
+        await act(async () => { actions!.handleQueuedMessageSend('q1'); await flushAsync(); });
+        const args = sentMessages[0]!;
+        expect(args[3]).toBeNull();
+        expect(optionsOf(args)).toMatchObject({ keepSessionModel: true, replayQueuedSelection: true });
+        expect(selection.getSessionModelPick(target.sessionId)?.modelId).toBe('new');
+    });
+
     test('a failed manual queue write restores the captured context without consuming newer input', async () => {
         const started = Promise.withResolvers<void>();
         const write = Promise.withResolvers<void>();
@@ -610,6 +657,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         const input = useInputStore.getState();
         const mailbox = composerRecoveryMailbox(target);
         input.setPendingSyntheticParts([{ text: 'legacy', synthetic: true }], null);
+        useSelectionStore.getState().pickSessionModel(target.sessionId, 'p', 'm');
         composerText.set('enqueue this');
         const sending = actions!.handleQueueMessage();
         expect(input.getPendingSyntheticParts(null)).toBeNull();
@@ -618,6 +666,7 @@ describe('useComposerQueueActions queued edit and send-now', () => {
         input.setPendingSyntheticParts([{ text: 'new', synthetic: true }], mailbox);
         write.reject(new Error('queue refused'));
         await sending;
+        expect(useSelectionStore.getState().getSessionModelPick(target.sessionId)?.modelId).toBe('m');
         expect(editor.getValue()).toBe('new typing\n\nenqueue this');
         expect(input.getPendingSyntheticParts(mailbox)?.map(part => part.text)).toEqual(['legacy', 'new']);
         expect(input.getPendingSyntheticParts(null)).toBeNull();

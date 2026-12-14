@@ -1,3 +1,4 @@
+import type { ControlScope } from './service-types.js';
 import type { JsonValue } from '../shared/json-values.js';
 
 export type { SessionMetadata as StoredSessionMetadata } from '../ohpichamber-sessions/session-metadata-store.js';
@@ -10,6 +11,7 @@ export interface PendingPermission {
 export type PublicSessionStatus = { type: 'idle' | 'waiting' | 'busy' };
 
 export interface ControlOptions {
+  contextScope?: ControlScope | undefined;
   signal?: AbortSignal | undefined;
   contextSessionId?: string | null | undefined;
   contextCallId?: string | null | undefined;
@@ -25,6 +27,8 @@ export interface TextMessage {
 }
 
 export interface SessionActionResult {
+  folder?: { id: string; name: string } | null;
+  folderError?: string;
   sessionId: string;
   promptDispatched: boolean;
   sessionStatus?: PublicSessionStatus;
@@ -54,6 +58,8 @@ export interface SessionControlExecute {
 }
 
 export interface ControlInput {
+  folder?: JsonValue | undefined;
+  parentId?: JsonValue | undefined;
   name?: JsonValue | undefined;
   title?: JsonValue | undefined;
   model?: JsonValue | undefined;

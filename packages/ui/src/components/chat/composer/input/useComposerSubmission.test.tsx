@@ -22,6 +22,7 @@ import { useConfigStore } from '@/stores/useConfigStore';
 import { useAuthSessionStore } from '@/lib/runtime-auth-expiry';
 import { useCommandsStore } from '@/stores/useCommandsStore';
 import type { NewSessionDraftState } from '@/sync/draft-session-state';
+import { useSelectionStore } from '@/sync/selection-store';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import * as draftSubmit from '@/sync/draft-submit';
 import { ChildStoreManager } from '@/sync/child-store';
@@ -579,6 +580,25 @@ describe('useComposerSubmission draft retention', () => {
     const file = (id: string): AttachedFile => ({
         id, file: new File(['a'], id), filename: id, dataUrl: 'data:text/plain;base64,YQ==',
         mimeType: 'text/plain', size: 1, source: 'local',
+    });
+
+    test('an ordinary send follows the native session unless the displayed model was picked', async () => {
+        const selection = useSelectionStore.getState();
+        selection.saveSessionModelSelection('session-1', 'p', 'm');
+        const sends: Parameters<draftSubmit.SubmitSessionMessage>[] = [];
+        sendMessageImpl = async (...args) => { sends.push(args); };
+        draftText = 'follow the native selection';
+        await mount();
+        await submit();
+        expect(sends[0]?.[3]).toBeNull();
+        expect(sends[0]?.[9]?.keepSessionModel).toBe(true);
+        selection.pickSessionModel('session-1', 'p', 'm');
+        draftText = 'use my manual pick';
+        await submit();
+        expect(sends[1]?.[9]?.keepSessionModel).not.toBe(true);
+        expect(sends[1]?.[9]?.settleModelPick).toBeDefined();
+        sends[1]?.[9]?.settleModelPick?.();
+        expect(selection.getSessionModelPick('session-1')).toBeNull();
     });
 
     test('an ordinary send preserves edits, mentions and files added while preparing a document', async () => {

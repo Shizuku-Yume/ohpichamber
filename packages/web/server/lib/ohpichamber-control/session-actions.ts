@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { SessionMetadata } from '../ohpichamber-sessions/session-metadata-store.js';
 import { readWorkSettings } from '../session-work/settings.js';
 import { isPinnedMetadata, userStatePatch } from '../session-work/state.js';
-import { asNonEmptyString, isBoolean, isString } from '../shared/guards.js';
+import { asNonEmptyString, isBoolean, isRecord, isString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { ControlInput, ControlOptions, TextMessage } from './contracts.js';
 import { assertSingleScope, type createControlScopes } from './control-scopes.js';
@@ -16,6 +16,7 @@ import type {
   ControlSessionService,
   OhPiChamberControlDependencies,
 } from './service-types.js';
+import type { createSessionFolderActions } from './session-folders.js';
 import { asPublicStatus, createSessionHistory } from './session-history.js';
 import { createSessionWait, normalizeWaitTimeoutMs } from './session-wait.js';
 
@@ -80,6 +81,7 @@ export const createSessionActions = (
     now = Date.now,
   }: SessionDependencies,
   { resolveWorkspaceFor, resolveReadScope }: Pick<ReturnType<typeof createControlScopes>, 'resolveWorkspaceFor' | 'resolveReadScope'>,
+  folders: ReturnType<typeof createSessionFolderActions>,
 ) => {
   const { sessionStatus, sessionMessages } = createSessionHistory(sessionService);
   const waitForIdle = createSessionWait({ sessionStatus, sessionMessages, now, sleep });
@@ -192,6 +194,7 @@ export const createSessionActions = (
     contextDirectory: ControlInput['directory'],
     signal: AbortSignal | undefined,
     contextSessionId: string | null | undefined,
+    contextScope: ControlOptions['contextScope'],
   ) => {
     if (input.wait !== undefined && !isBoolean(input.wait)) {
       throw new OhPiChamberControlError('wait must be a boolean', 400);
@@ -226,13 +229,14 @@ export const createSessionActions = (
       };
       const title = asNonEmptyString(input.title);
       if (title) createPayload.title = title;
+      const place = await folders.prepare(input, parentSessionID, { create: scope }, contextScope);
       const created = await sessionService.create(createPayload);
       const canonicalSessionID = asNonEmptyString(created?.sessionId)
         || asNonEmptyString(created?.session?.sessionId)
         || asNonEmptyString(created?.session?.id)
         || asNonEmptyString(created?.id);
       if (!canonicalSessionID) throw new OhPiChamberControlError('Agent service returned no session id', 502);
-      result = { ...created, sessionId: canonicalSessionID, promptDispatched: false };
+      result = { ...created, sessionId: canonicalSessionID, promptDispatched: false, ...await place?.(canonicalSessionID) };
       const goal = await startSessionGoal(canonicalSessionID, input);
       if (goal) {
         result = { ...result, ...goal, promptDispatched: true };
@@ -301,7 +305,7 @@ export const createSessionActions = (
     return finalResult;
   };
 
-  const moveToWorktree = (input: ControlInput, options: ControlOptions) => {
+  const moveToWorktree = async (input: ControlInput, options: ControlOptions) => {
     assertSingleScope(input);
     if (!sessionService?.moveToWorktree) {
       throw new OhPiChamberControlError('Moving a session into a worktree is unavailable on this server', 501);
@@ -320,11 +324,14 @@ export const createSessionActions = (
     if (startRef) worktreePayload.startRef = startRef;
     if (existingBranch) worktreePayload.existingBranch = existingBranch;
     const carry = Array.isArray(input.carry) ? input.carry : [];
-    return sessionService.moveToWorktree(
+    const place = await folders.prepare(input, options.contextSessionId, { move: sessionID }, options.contextScope);
+    const moved = await sessionService.moveToWorktree(
       sessionID,
       { worktree: worktreePayload, carry },
       { contextSessionId: options.contextSessionId },
     );
+    if (!place || !isRecord(moved)) return moved;
+    return { ...moved, ...await place(sessionID) };
   };
 
   const readSession = async (

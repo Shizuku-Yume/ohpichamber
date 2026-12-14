@@ -21,8 +21,12 @@ export type CanonicalSkillMentions = {
 export function resolveSendSelection(
   _sessionId: string,
   _directory: string | undefined,
-  desired: { providerId: string; modelId: string; variant?: string; agentId?: string | null; reasoningEffort?: string },
+  desired: { providerId: string | null; modelId: string | null; variant?: string; agentId?: string | null; reasoningEffort?: string },
 ): PromptRequest['options'] {
+  if (desired.providerId === null || desired.modelId === null) {
+    if (desired.providerId !== desired.modelId) throw new Error("A model selection must include both ids")
+    return { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null }
+  }
   return {
     providerId: desired.providerId,
     modelId: desired.modelId,
@@ -93,8 +97,9 @@ export async function routeMessage(params: {
   sessionId: string
   directory?: string | null
   content: string
-  providerID: string
-  modelID: string
+  providerID: string | null
+  modelID: string | null
+  settleModelPick?: () => void
   agent?: string
   agentMentionName?: string
   variant?: string
@@ -161,6 +166,9 @@ export async function routeMessage(params: {
       optimistic: !params.delivery || params.delivery === 'run',
     })
     assertSendRuntime(runtimeKey, runtimeRevision)
+    if (params.providerID && request.options.providerId === params.providerID && request.options.modelId === params.modelID) {
+      params.settleModelPick?.()
+    }
   }
 
   if (params.inputMode === "shell") {

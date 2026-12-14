@@ -76,6 +76,48 @@ describe('native UI submit lifecycle', () => {
     expect(h.runCalls[0].request.options).toEqual(captured!.options);
     expect(useSessionUIStore.getState().currentSessionId).toBe('existing-beta');
   });
+  test('dispatch leaves an inherited native selection entirely unset without mutating the composer', async () => {
+    const store = useSelectionStore.getState();
+    store.saveSessionModelSelection('session-a', 'other', 'newer');
+    store.saveSessionAgentSelection('session-a', 'scout');
+    store.pickSessionModel('session-a', 'other', 'newer');
+    await send('follow the session', { keepSessionModel: true, reasoningEffort: 'high' }, 'stale', 'stale');
+    expect(h.runCalls[0].request.options).toEqual({
+      providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null,
+    });
+    expect(store.getSessionModelSelection('session-a')).toEqual({ providerId: 'other', modelId: 'newer' });
+    expect(store.getSessionModelPick('session-a')).toEqual({ providerId: 'other', modelId: 'newer' });
+    expect(store.getSessionAgentSelection('session-a')).toBe('scout');
+  });
+
+  test('explicit queue replay carries the captured pair without overwriting later picks', async () => {
+    const store = useSelectionStore.getState();
+    store.saveSessionModelSelection('session-a', 'other', 'newer');
+    store.pickSessionModel('session-a', 'other', 'newer');
+    await send('replay', { replayQueuedSelection: true, reasoningEffort: 'high' }, undefined, null);
+    expect(h.runCalls[0].request.options).toEqual({
+      providerId: 'provider-a', modelId: 'model-a', agentId: null, variant: null, reasoningEffort: 'high',
+    });
+    expect(store.getSessionModelSelection('session-a')?.modelId).toBe('newer');
+    expect(store.getSessionModelPick('session-a')?.modelId).toBe('newer');
+  });
+
+  test('only the accepted prompt settles the matching pick; failed dispatch leaves it pending', async () => {
+    const store = useSelectionStore.getState();
+    store.pickSessionModel('session-a', 'provider-a', 'model-a');
+    const settleModelPick = store.captureSessionModelPickSettlement('session-a', 'provider-a', 'model-a');
+    let fail = true;
+    stub(canonicalClient, 'createRun', async () => {
+      if (fail) throw new Error('not admitted');
+      return h.runAck('session-a');
+    });
+    await expect(send('first', { settleModelPick }, undefined, null)).rejects.toThrow('not admitted');
+    expect(store.getSessionModelPick('session-a')?.modelId).toBe('model-a');
+    fail = false;
+    await send('second', { settleModelPick }, undefined, null);
+    expect(store.getSessionModelPick('session-a')).toBeNull();
+  });
+
   test('records a root chat effort under the root key and keeps explicit off', async () => {
     await send('root effort', { reasoningEffort: 'high' }, undefined, null);
     expect(useSelectionStore.getState().getAgentModelReasoningEffortForSession(

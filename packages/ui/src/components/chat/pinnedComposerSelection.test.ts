@@ -13,6 +13,13 @@ describe('pinned composer selection', () => {
         });
     });
 
+    test('a live native selection wins over a stale saved preference', () => {
+        const sessionModel = { providerId: 'other', modelId: 'current' };
+        expect(resolvePinnedComposerSelection({
+            savedAgent: null, savedModel: { providerId: 'cached', modelId: 'old' }, sessionModel, savedVariant: undefined,
+        }).model).toEqual(sessionModel);
+    });
+
     test('a pick saved for the session wins over the record', () => {
         expect(resolvePinnedComposerSelection({
             savedAgent: 'plan',

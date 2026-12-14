@@ -23,7 +23,7 @@ import type { MobileControlsPanel } from './mobileControlsUtils';
 import { formatTokens, modelDetails, modelRowBadges } from './modelControlMetadata';
 import { findCatalogModel, modelLabel, resolveComposerEffort, resolveModelRoute, stepEffort } from './modelControlOptions';
 import type { ComposerModelSelection } from './pinnedComposerSelection';
-import { useActiveRunModelSelection } from './useActiveRunModelSelection';
+import { useSessionRecordModel } from './sessionRecordModel';
 import { useModelControlRestore, type ModelApplyResult } from './useModelControlRestore';
 
 export type ModelControlsProps = {
@@ -50,7 +50,7 @@ export const useModelControls = ({
 }: ModelControlsProps) => {
     const { t, locale } = useI18n();
     const { focusInput: focusColumnInput } = useChatColumnActions();
-    const currentSessionId = useSessionUIStore((s) => selection ? null : s.currentSessionId);
+    const currentSessionId = useSessionUIStore((s) => selection || s.newSessionDraft.open ? null : s.currentSessionId);
     const getDirectoryForSession = useSessionUIStore((s) => s.getDirectoryForSession);
     const currentDirectory = useDirectoryStore((state) => state.currentDirectory);
     const currentSessionDirectory = (controlledSessionId ? getDirectoryForSession(controlledSessionId) : undefined)
@@ -67,13 +67,9 @@ export const useModelControls = ({
     }, [currentSessionDirectory, loadAgents]);
     const configProviderId = useConfigStore((state) => selection ? selection.model?.providerId ?? '' : state.currentProviderId);
     const configModelId = useConfigStore((state) => selection ? selection.model?.modelId ?? '' : state.currentModelId);
-    const activeRunModel = useActiveRunModelSelection({
-        enabled: !selection,
-        sessionId: currentSessionId,
-        directory: currentSessionDirectory,
-    });
-    const currentProviderId = selection ? configProviderId : (activeRunModel?.providerId ?? configProviderId);
-    const currentModelId = selection ? configModelId : (activeRunModel?.modelId ?? configModelId);
+    const { model: sessionModel, active: activeRunModel } = useSessionRecordModel(currentSessionId, currentSessionDirectory);
+    const currentProviderId = sessionModel?.providerId ?? configProviderId;
+    const currentModelId = sessionModel?.modelId ?? configModelId;
     const effectiveCurrentVariant = useConfigStore((state) => state.currentVariant);
     const currentVariantSelection = useConfigStore((state) => state.currentVariantSelection);
     const currentVariant = selection
@@ -224,7 +220,7 @@ export const useModelControls = ({
         }
     }, [focusComposer, isModelSelectorOpen, isMobile]);
 
-    const currentProvider = (selection || activeRunModel) ? providers.find((provider) => provider.providerId === currentProviderId) : getCurrentProvider();
+    const currentProvider = (selection || sessionModel) ? providers.find((provider) => provider.providerId === currentProviderId) : getCurrentProvider();
     const models = Array.isArray(currentProvider?.models) ? currentProvider.models : [];
 
     const visibleProviders = React.useMemo(() => {
@@ -374,8 +370,8 @@ export const useModelControls = ({
      */
     const commitVariantSelectionForModel = React.useCallback((providerId: string, modelId: string, variant: string | null | undefined, agentNameOverride?: string | null) => {
         if (selection) {
-            if (controlledSessionId && selection.agent) {
-                saveAgentModelVariantForSession(controlledSessionId, selection.agent, providerId, modelId, variant);
+            if (controlledSessionId) {
+                saveAgentModelVariantForSession(controlledSessionId, selection.agent ?? ROOT_SELECTION_AGENT, providerId, modelId, variant);
             }
             return;
         }
@@ -391,8 +387,8 @@ export const useModelControls = ({
         );
 
         const effectiveAgentName = agentNameOverride ?? resolveLiveAgentName();
-        if (currentSessionId && effectiveAgentName) {
-            saveAgentModelVariantForSession(currentSessionId, effectiveAgentName, providerId, modelId, variant);
+        if (currentSessionId) {
+            saveAgentModelVariantForSession(currentSessionId, effectiveAgentName ?? ROOT_SELECTION_AGENT, providerId, modelId, variant);
         }
     }, [
         currentSessionId,
@@ -439,10 +435,12 @@ export const useModelControls = ({
         if (!providerId || !modelId) return;
         const route = findCatalogModel(providers, providerId, modelId)?.variants.find((option) => option.variant === variant);
         const effort = route?.reasoningEffort ?? 'off';
+        const targetId = selection ? controlledSessionId : currentSessionId;
+        if (targetId) useSelectionStore.getState().pickSessionModel(targetId, providerId, modelId);
         if (selection) {
-            if (!controlledSessionId || !selection.agent) return;
+            if (!controlledSessionId) return;
             commitVariantSelectionForModel(providerId, modelId, variant ?? null);
-            saveAgentModelReasoningEffortForSession(controlledSessionId, selection.agent, providerId, modelId, effort);
+            saveAgentModelReasoningEffortForSession(controlledSessionId, selection.agent ?? ROOT_SELECTION_AGENT, providerId, modelId, effort);
             return;
         }
         commitVariantSelectionForModel(providerId, modelId, variant ?? null);
@@ -465,6 +463,7 @@ export const useModelControls = ({
         const sessionId = selection ? controlledSessionId : currentSessionId;
         const agentId = selection?.agent ?? resolveLiveAgentName() ?? ROOT_SELECTION_AGENT;
         if (sessionId) {
+            useSelectionStore.getState().pickSessionModel(sessionId, providerId, modelId);
             saveAgentModelVariantForSession(sessionId, agentId, providerId, modelId, null);
             saveAgentModelReasoningEffortForSession(sessionId, agentId, providerId, modelId, effort);
         }
@@ -484,6 +483,8 @@ export const useModelControls = ({
                 }
                 return;
             }
+            const targetId = selection ? controlledSessionId : currentSessionId;
+            if (targetId) useSelectionStore.getState().pickSessionModel(targetId, providerId, modelId);
             if (!selection) {
                 if (route === undefined) addRecentModel(providerId, modelId);
                 setLastSelectedModel(providerId, modelId);

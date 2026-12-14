@@ -101,7 +101,9 @@ export const toQueuedMessage = (item: QueueItem): QueuedMessage => {
         createdAt: item.createdAt,
         originalAvailable: item.originalAvailable,
     };
-    if (item.options?.providerId && item.options?.modelId) {
+    if (item.options?.providerId === null && item.options.modelId === null) {
+        message.sendConfig = { providerID: null, modelID: null };
+    } else if (item.options?.providerId && item.options.modelId) {
         message.sendConfig = {
             providerID: item.options.providerId,
             modelID: item.options.modelId,
@@ -187,7 +189,9 @@ export const queuedMessageFromDraft = (
     if (attachments.length > 0) message.attachments = attachments;
     const context = contextFromDraft(draft);
     if (context.length > 0) message.context = context;
-    if (draft.options.providerId && draft.options.modelId) {
+    if (draft.options.providerId === null && draft.options.modelId === null) {
+        message.sendConfig = { providerID: null, modelID: null };
+    } else if (draft.options.providerId && draft.options.modelId) {
         message.sendConfig = {
             providerID: draft.options.providerId,
             modelID: draft.options.modelId,

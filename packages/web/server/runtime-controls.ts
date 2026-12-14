@@ -134,6 +134,10 @@ export function createRuntimeControls(
 
  const browserUploads = createUploadStore();
  const ohPiChamberControlService = createOhPiChamberControlService({
+  sessionFoldersStore: sessions.hostSessionState.sessionFoldersStore,
+  onSessionFoldersChanged: (updatedAt) => broadcastOhPiChamberUiEvent({
+   type: 'ohpichamber:session-folders-changed', properties: { updatedAt },
+  }),
   updateSessionMetadata: updateSessionMetadataWith,
   isWorktreePinned: isWorktreeDirectoryPinned,
   chatRoots: [path.join(OHPICHAMBER_USER_CONFIG_ROOT, 'chats'), OHPICHAMBER_CHATS_DIR],

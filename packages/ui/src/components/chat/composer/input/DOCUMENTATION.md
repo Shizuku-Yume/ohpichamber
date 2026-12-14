@@ -10,6 +10,13 @@ without extra runtime dependencies or subscriptions.
 
 ## Invariants
 
+- In an existing session, the displayed model (pending pick, active turn,
+  directory snapshot, then preferences) is distinct from an explicit switch.
+  An explicit model or effort pick is captured before asynchronous work and
+  consumed only on acceptance of that exact pick. Automatic restoration and a
+  pinned tab's cached settings never arm a switch. A root prompt never infers
+  an agent from saved settings. OMP persistent effort requires live support
+  for the selected model, not a cached capability.
 - Follow-up actions read canonical `awaiting_input` status. Queue entries alone
   never enable Send; host-owned entries cannot contribute attachments or send
   options.

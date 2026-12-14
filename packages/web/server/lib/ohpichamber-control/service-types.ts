@@ -3,6 +3,7 @@ import type { createBrowserControlBroker } from '../browser-control/broker.js';
 import type { createUploadStore } from '../browser-control/uploads.js';
 import type { createArchiveStore } from '../ohpichamber-sessions/archive-store.js';
 import type { SessionMetadata } from '../ohpichamber-sessions/session-metadata-store.js';
+import type { SessionFoldersStore } from '../session-folders/contracts.js';
 import type { JsonValue } from '../shared/json-values.js';
 import type { WorkflowRuntime } from '../workflows/runtime.js';
 import type { ControlInput } from './contracts.js';
@@ -44,6 +45,9 @@ export interface ScheduledTaskRecord {
 }
 
 export interface ControlScope {
+  projectDirectory?: string | undefined;
+  sessionId?: string | undefined;
+  checkoutRemoved?: boolean | undefined;
   projectId: string;
   hostProjectId?: string | null | undefined;
   workspaceId: string;
@@ -87,6 +91,8 @@ export interface ControlHistoryTurn {
 }
 
 export interface ControlSessionDispatchPayload {
+  folder?: { id: string; name: string } | null;
+  folderError?: string;
   sessionId?: string | undefined;
   id?: string | undefined;
   session?: { sessionId?: string | undefined; id?: string | undefined; rootSessionId?: string | undefined; title?: string | undefined; runtimeStatus?: string | undefined } | null | undefined;
@@ -191,6 +197,8 @@ export interface ControlSessionLinks {
 }
 
 export interface OhPiChamberControlDependencies {
+  onSessionFoldersChanged?: ((updatedAt: number) => void) | undefined;
+  sessionFoldersStore?: Pick<SessionFoldersStore, 'get' | 'applyChanges'> | undefined;
   readSettingsFromDiskMigrated: () => Promise<ControlSettings | null | undefined>;
   readHostToolEnablement?: (() => HostToolEnablement) | undefined;
   service: ControlAgentService;

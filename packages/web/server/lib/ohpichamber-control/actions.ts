@@ -14,10 +14,13 @@ const OHPICHAMBER_CONTROL_ACTION_DEFINITIONS: readonly ControlActionDefinition[]
   { action: 'projects.list', title: 'List configured projects', description: 'List configured projects; no parameters' },
   { action: 'models.search', title: 'Search models', description: 'The model catalog, favorites and recent models first; optional query, provider, all, limit, offset' },
   { action: 'models.list', title: 'Show model preferences', description: 'Show default, favorite, and recent model preferences; no parameters' },
+  { action: 'folder.list', title: 'List sidebar folders', description: 'List folder ids, parents, counts and current placement in the calling project' },
+  { action: 'folder.create', title: 'Create a sidebar folder', description: 'Create name under optional parentId in the calling project; reuses an existing sibling' },
+  { action: 'folder.move', title: 'File a session or worktree', description: 'Move sessionId (default: this session) or a worktree directory to folder: id, name (created if missing), or null to unfile' },
   { action: 'session.list', title: 'List sessions', description: 'List sessions; optional projectId or directory, limit (default 10), all, or withStatus' },
   { action: 'session.track', title: 'Track a session', description: 'Put sessionId (default: this session) In work; pinned, archived, child and non-project sessions cannot be tracked' },
   { action: 'session.markDone', title: 'Mark a session done', description: 'Remove sessionId (default: this session) from In work' },
-  { action: 'session.create', title: 'Create a session', description: 'Create a session in the current directory by default; prompt is optional' },
+  { action: 'session.create', title: 'Create a session', description: 'Create a session in the current directory by default; prompt is optional. Omit folder to inherit, use a name or id to file it, or null to leave unfiled' },
   { action: 'session.send', title: 'Send a prompt', description: 'Send a new prompt to sessionId; scope with projectId or directory' },
   { action: 'session.fork', title: 'Fork a session', description: 'Fork sessionId; messageId selects the boundary; prompt is optional' },
   { action: 'session.status', title: 'Check session status', description: 'Check sessionId status; directory defaults to the current session' },
@@ -35,7 +38,7 @@ const OHPICHAMBER_CONTROL_ACTION_DEFINITIONS: readonly ControlActionDefinition[]
   { action: 'schedule.run', title: 'Run a scheduled task', description: 'Run taskId; scope with projectId or directory' },
   { action: 'schedule.delete', title: 'Delete a scheduled task', description: 'Delete taskId; scope with projectId or directory' },
   { action: 'schedule.toggle', title: 'Enable or disable a scheduled task', description: 'Enable or disable taskId; requires the disabled boolean' },
-  { action: 'session.moveToWorktree', title: 'Move a session into a new worktree', description: 'Move sessionId (default: this session) into a new worktree of its repository, made the way the New worktree dialog makes one; requires worktree.name. carry names the files whose uncommitted changes move with it. The session moves only after the worktree and the destination workspace exist; a failure removes the worktree and puts the carried changes back, or names the stash that keeps them' },
+  { action: 'session.moveToWorktree', title: 'Move a session into a new worktree', description: 'Move sessionId (default: this session) into a new worktree of its repository (folder: name, id, null to leave unfiled, omitted to inherit), made the way the New worktree dialog makes one; requires worktree.name. carry names the files whose uncommitted changes move with it. The session moves only after the worktree and the destination workspace exist; a failure removes the worktree and puts the carried changes back, or names the stash that keeps them' },
   { action: 'file.open', title: 'Show a file to the user', description: 'Open path in the user\'s file panel, in front of whatever they had open, so they can look at a result you produced: a screenshot, report, CSV, recording, or generated page. Relative to the session directory. Use it only when seeing the file moves the work forward, not for every file you touch' },
 ]);
 
@@ -88,7 +91,7 @@ export const OHPICHAMBER_USAGE_ACTIONS: readonly string[] = Object.freeze(resolv
 
 export const OHPICHAMBER_PROJECT_ACTIONS_ACTION_DEFINITIONS: readonly ControlActionDefinition[] = Object.freeze([
   { action: 'actions.list', title: 'List project actions', description: "This project's actions for this computer: id, name, command, the folder it runs in, url when set, and its current or last run with who started it" },
-  { action: 'actions.run', title: 'Run a project action', description: 'Start the action name in its folder, as the actions menu does. When the action already runs, nothing starts a second copy and the answer says whose run it is' },
+  { action: 'actions.run', title: 'Run a project action', description: 'Start the action name in its folder and wait for terminal readiness, exit or timeout. When the action already runs, nothing starts a second copy and the answer says whose run it is' },
   { action: 'actions.logs', title: 'Read project action output', description: 'The end of the current or last run of the action name as plain text; maxBytes caps it' },
   { action: 'actions.stop', title: 'Stop a project action', description: 'Stop the action name, only a run you started' },
 ]);

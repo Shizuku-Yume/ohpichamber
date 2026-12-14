@@ -20,6 +20,7 @@ export const OHPICHAMBER_TOOL_DESCRIPTION = 'Invoke retained OhPiChamber project
   + 'Pass action parameters inside input, for example {"action":"pr.watch","input":{"url":"https://github.com/owner/repo/pull/123"}} or {"action":"session.list","input":{}}. '
   + 'pr.watch watches a GitHub pull request at url for check status, reviews/comments, conflicts, or merge, waking the session with a message on change; requires url, optional sessionId (defaults to calling session) and directory. '
   + 'pr.unwatch stops watching a pull request for optional sessionId (defaults to calling session) without waking it. '
+  + 'folder.list shows sidebar folders in the calling project. folder.create takes name and optional parentId. folder.move files a root session (sessionId, default this one) or worktree (directory) using folder: id, name (created if missing), or null to unfile. session.create and session.moveToWorktree accept folder too; omit to inherit in the same project, null to leave unfiled. '
   + 'session.track puts a root project session In work; session.markDone removes it. Both accept sessionId, defaulting to this session. Pinned sessions and worktrees cannot be tracked. '
   + OHPICHAMBER_WAIT_DESCRIPTION_WITHOUT_SCRIPT;
 
@@ -42,6 +43,9 @@ export const HOST_TOOLS = Object.freeze([
       expose('projects.list'),
       expose('models.search'),
       expose('models.list'),
+      expose('folder.list'),
+      expose('folder.create'),
+      expose('folder.move'),
       expose('session.list'),
       expose('session.track'),
       expose('session.markDone'),
@@ -133,6 +137,7 @@ export const HOST_TOOLS = Object.freeze([
     ]),
     description: "Project actions: the commands the user saved to run this project, such as its dev server, the same ones the actions menu runs. "
       + "actions.list shows the ones for this computer, then actions.run starts one in the folder it belongs to (this session's folder, or the project root for some). When the project has an action for what you need running, use actions.run for it instead of starting it yourself in a shell: the user sees your run in the actions menu and does not start a second copy. "
+      + "actions.run waits up to 105 seconds for the running app to announce readiness in its own terminal, exit or time out. Check ready and state; no HTTP request is sent. "
       + "A run is a background terminal the user sees in the actions menu, marked as started by you; read what it printed with actions.logs and stop it with actions.stop once it is no longer needed. "
       + "When the action already runs, run starts no second copy and tells you whose run it is: a run the user or another session started is theirs, so use it and read its output, but never stop or restart it.",
   },

@@ -28,6 +28,7 @@ import { assertSingleScope, createControlScopes } from './control-scopes.js';
 import { createModelQueries } from './model-queries.js';
 import { buildScheduledTask, patchScheduledTask } from './schedule-input.js';
 import type { OhPiChamberControlDependencies } from './service-types.js';
+import { createSessionFolderActions } from './session-folders.js';
 import { createSessionActions } from './session-actions.js';
 
 export type {
@@ -145,7 +146,8 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
   const scopes = createControlScopes({ listProjects, listWorkspaceScopes, resolveWorkspaceScope, resolveSessionScope, sessionService });
   const { projects, resolveProjectDirectory, resolveWorkspaceFor, resolveReadScope, resolveSessionDirectory } = scopes;
   const { models, searchModels } = createModelQueries({ service, readSettingsFromDiskMigrated, resolveWorkspaceFor });
-  const { executeSessionAction, moveToWorktree, readSession, setWorkState } = createSessionActions(dependencies, scopes);
+  const folders = createSessionFolderActions(dependencies);
+  const { executeSessionAction, moveToWorktree, readSession, setWorkState } = createSessionActions(dependencies, scopes, folders);
 
   const knowledgeActions = createProjectKnowledgeActions({
     projectContextRuntime,
@@ -370,12 +372,19 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
       if (!CONTROL_ACTIONS.has(action)) {
         throw new OhPiChamberControlError(`Unsupported OhPiChamber action: ${action || 'missing'}`, 400);
       }
+      if (action === 'folder.list' || action === 'folder.create' || action === 'folder.move') {
+        return await folders.execute(action, input, options.contextSessionId, options.contextScope);
+      }
+      if (input.folder !== undefined && action !== 'session.create' && action !== 'session.moveToWorktree') {
+        throw new OhPiChamberControlError('folder applies to session.create, session.moveToWorktree or folder.move', 400);
+      }
       if (OHPICHAMBER_KNOWLEDGE_ACTIONS.includes(action)) {
         return await knowledgeActions.execute(action, input, contextDirectory, options.contextSessionId);
       }
       if (OHPICHAMBER_PROJECT_ACTIONS_ACTIONS.includes(action)) {
         if (!projectActionsTool) throw new OhPiChamberControlError('Project actions are not available on this server', 503);
         return await projectActionsTool.execute(action, input, {
+          signal: options.signal,
           directory: asNonEmptyString(contextDirectory) ?? null,
           sessionId: asNonEmptyString(options.contextSessionId) ?? null,
         });
@@ -499,7 +508,7 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
         }
       }
       if (action === 'session.create' || action === 'session.send' || action === 'session.fork') {
-        return executeSessionAction(action, input, contextDirectory, options.signal, options.contextSessionId);
+        return executeSessionAction(action, input, contextDirectory, options.signal, options.contextSessionId, options.contextScope);
       }
       if (action === 'session.moveToWorktree') return moveToWorktree(input, options);
       if (action === 'wait.list' || action === 'wait.start' || action === 'wait.stop') {
@@ -603,6 +612,7 @@ export const createOhPiChamberControlService = (dependencies: OhPiChamberControl
       } else {
         value = await execute(request.action, input, scope.cwd, {
           signal,
+          contextScope: { ...resolved },
           contextSessionId: request.sessionId,
           contextCallId: 'toolCallId' in request ? request.toolCallId : undefined,
         });

@@ -33,12 +33,16 @@ export type SendMessageOptions = {
     reasoningEffort?: string;
     skills?: { names: readonly string[] };
     fileResourcesExpanded?: boolean;
+    replayQueuedSelection?: boolean;
+    keepSessionModel?: boolean;
+    settleModelPick?: () => void;
 };
 
 type DraftSubmitCapture = {
     runtimeKey: string;
     runtimeRevision: number;
     draft: NewSessionDraftState;
+    keepSessionModel: boolean;
     targetSessionId: string | null;
     targetDirectory: string | null;
     draftSubmission?: { temporarySessionId: string; ownsSelection: boolean };
@@ -113,7 +117,8 @@ const captureSubmitInput = (
     const targetDirectory = targetSessionId
         ? normalizePath(capturedTarget?.directory ?? options?.directory ?? current.getDirectoryForSession(targetSessionId))
         : null;
-    const trimmedAgent = agent === null ? null : agent?.trim() || undefined;
+    const keepSessionModel = !createsDraftSession && options?.keepSessionModel === true;
+    const trimmedAgent = agent === null || keepSessionModel ? null : agent?.trim() || undefined;
     const effectiveAgent = trimmedAgent === null
         ? undefined
         : (trimmedAgent
@@ -130,6 +135,7 @@ const captureSubmitInput = (
         runtimeKey,
         runtimeRevision,
         draft,
+        keepSessionModel,
         targetSessionId,
         targetDirectory,
         draftSubmission: createsDraftSession ? {
@@ -288,13 +294,17 @@ const admitAttachmentsStep = async (capture: DraftSubmitCapture, sessionId: stri
 };
 
 const recordSelectionAndViewport = (capture: DraftSubmitCapture, sessionId: string): void => {
-    useSelectionStore.getState().saveSessionModelSelection(sessionId, capture.providerID, capture.modelID);
-    if (capture.effectiveAgent) {
-        useSelectionStore.getState().saveSessionAgentSelection(sessionId, capture.effectiveAgent);
-        useSelectionStore.getState().saveAgentModelVariantForSession(sessionId, capture.effectiveAgent, capture.providerID, capture.modelID, capture.variantToRecord);
-    }
-    if (capture.reasoningEffort !== undefined) {
-        useSelectionStore.getState().saveAgentModelReasoningEffortForSession(sessionId, capture.effectiveAgent ?? ROOT_SELECTION_AGENT, capture.providerID, capture.modelID, capture.reasoningEffort);
+    const { providerID, modelID } = capture;
+    if (!capture.keepSessionModel && !capture.options?.replayQueuedSelection && !capture.options?.settleModelPick) {
+        const selections = useSelectionStore.getState();
+        selections.saveSessionModelSelection(sessionId, providerID, modelID);
+        if (capture.effectiveAgent) {
+            selections.saveSessionAgentSelection(sessionId, capture.effectiveAgent);
+            selections.saveAgentModelVariantForSession(sessionId, capture.effectiveAgent, providerID, modelID, capture.variantToRecord);
+        }
+        if (capture.reasoningEffort !== undefined) {
+            selections.saveAgentModelReasoningEffortForSession(sessionId, capture.effectiveAgent ?? ROOT_SELECTION_AGENT, providerID, modelID, capture.reasoningEffort);
+        }
     }
     const viewportState = useViewportStore.getState();
     const memState = getViewportSessionMemory(sessionId);
@@ -335,8 +345,8 @@ const dispatchStep = async (
         sessionId,
         directory,
         content: capture.content,
-        providerID: capture.providerID,
-        modelID: capture.modelID,
+        providerID: capture.keepSessionModel ? null : capture.providerID,
+        modelID: capture.keepSessionModel ? null : capture.modelID,
         agent: capture.effectiveAgent,
         agentMentionName: capture.agentMentionName,
         variant: capture.variant,
@@ -348,6 +358,7 @@ const dispatchStep = async (
         commandId: capture.commandId,
         skills: capture.skills,
         fileResourcesExpanded: capture.options?.fileResourcesExpanded,
+        settleModelPick: capture.options?.settleModelPick,
         fileResourceExpansion,
         additionalParts: additionalContext,
     });

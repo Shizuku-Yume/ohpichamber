@@ -12,8 +12,8 @@ export type MessageQueueTarget = {
 };
 
 export interface QueuedMessageSendConfig {
-    providerID: string;
-    modelID: string;
+    providerID: string | null;
+    modelID: string | null;
     agent?: string;
     variant?: string;
     reasoningEffort?: string;

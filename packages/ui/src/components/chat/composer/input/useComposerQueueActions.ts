@@ -1,4 +1,5 @@
 import type { QueuedContextPart, QueuedMessageGoal } from '@/stores/messageQueueHydration';
+import { captureComposerModelIntent } from '../../sessionRecordModel';
 import type { FileResourceExpandResult } from '@ohpichamber/agent-contract';
 import type { InlineCommentDraft } from '@/stores/useInlineCommentDraftStore';
 import type { useI18n } from '@/lib/i18n';
@@ -148,6 +149,9 @@ export function useComposerQueueActions({
         // The comment's exit paths are attach/cancel; queueing a real prompt
         // underneath comment mode must never fire.
         if (isMobileCommentOpen() || largeTextPasteOffer || !messageQueueTarget || !currentSessionId) return;
+        const modelIntent = captureComposerModelIntent(currentSessionId, { providerId: currentProviderId, modelId: currentModelId });
+        const effortAgent = useSelectionStore.getState().getSessionAgentSelection(currentSessionId) ?? currentAgentName ?? ROOT_SELECTION_AGENT;
+        const capturedEffort = useSelectionStore.getState().getAgentModelReasoningEffortForSession(currentSessionId, effortAgent, currentProviderId, currentModelId);
         const recoveryMailbox = bindComposerRecoveryMailbox(chatDraftIdentity, mailboxTarget);
         const held = await saveAttachmentsHeldForSend(chatDraftIdentity, messageQueueTarget.directory, attachmentsToSend(getCurrentInputSnapshot().message), t, waitForPendingAttachments);
         if (held === 'stopped') return;
@@ -159,8 +163,6 @@ export function useComposerQueueActions({
         const queueDraftKey = useInputStore.getState().attachmentDraftKey;
         const isQueueOwner = () => isQueueRuntime()
             && useInputStore.getState().attachmentDraftKey === queueDraftKey;
-        const effortAgent = useSelectionStore.getState().getSessionAgentSelection(currentSessionId) ?? currentAgentName ?? ROOT_SELECTION_AGENT;
-        const capturedEffort = useSelectionStore.getState().getAgentModelReasoningEffortForSession(currentSessionId, effortAgent, currentProviderId ?? '', currentModelId ?? '');
         if (inputMode === 'normal' && inputSnapshot.message.trimStart().startsWith('/')
             && !planLocalSlashCommand(inputSnapshot.message, inputMode, hasDrafts, true, [])) {
             if (!await loadCommands(currentDirectory)) {
@@ -299,24 +301,26 @@ export function useComposerQueueActions({
 
         const queuedProviderId = expandedResource?.modelSelection?.providerId ?? currentProviderId;
         const queuedModelId = expandedResource?.modelSelection?.modelId ?? currentModelId;
-        const queuedSessionEffort = capturedEffort;
+        const keepSessionModel = modelIntent.keepSessionModel && !expandedResource?.modelSelection;
+        const sameModel = !modelIntent.keepSessionModel && queuedProviderId === currentProviderId && queuedModelId === currentModelId;
         try {
             await addToQueue(queueTarget, {
                 content: messageToQueue,
                 text: textToQueue,
                 attachments: attachmentsToQueue.length > 0 ? attachmentsToQueue : undefined,
                 context: context.length > 0 ? context : undefined,
-                sendConfig: queuedProviderId && queuedModelId ? {
+                sendConfig: keepSessionModel ? { providerID: null, modelID: null } : queuedProviderId && queuedModelId ? {
                     providerID: queuedProviderId,
                     modelID: queuedModelId,
-                    variant: currentVariant ?? undefined,
-                    reasoningEffort: reasoningEffortForModel(queuedProviderId, queuedModelId, {
-                        session: queuedSessionEffort,
+                    variant: sameModel ? currentVariant ?? undefined : undefined,
+                    reasoningEffort: sameModel ? reasoningEffortForModel(queuedProviderId, queuedModelId, {
+                        session: capturedEffort,
                         native: queueSessionId ? persistedThinkingLevel : undefined,
                         draft: configuredReasoningEffort,
-                    }),
+                    }) : undefined,
                 } : undefined,
             });
+            if (sameModel) modelIntent.settle?.();
         } catch (error) {
             console.warn('[queue] failed to queue message:', error);
             if (isQueueRuntime()) toast.error(getSubmitErrorMessage(error, t('chat.queuedMessage.toast.queueFailed')));
@@ -519,7 +523,8 @@ export function useComposerQueueActions({
             }
             const { message } = result;
             const sendConfig = message.sendConfig;
-            if (!isCurrentRuntime() || !sendConfig?.providerID || !sendConfig?.modelID) {
+            const inherited = sendConfig?.providerID === null && sendConfig.modelID === null;
+            if (!isCurrentRuntime() || !sendConfig || (!inherited && (!sendConfig.providerID || !sendConfig.modelID))) {
                 if (isCurrentRuntime()) toast.error(t('chat.queuedMessage.toast.sendNowFailed'));
                 void restoreQueuedDraftToComposer(message, isCurrentRuntime);
                 return;
@@ -536,8 +541,8 @@ export function useComposerQueueActions({
             try {
                 await submitSessionMessage(
                     message.text,
-                    sendConfig.providerID,
-                    sendConfig.modelID,
+                    sendConfig.providerID ?? currentProviderId,
+                    sendConfig.modelID ?? currentModelId,
                     sendConfig.agent ?? null,
                     message.attachments,
                     message.agentMention,
@@ -549,6 +554,8 @@ export function useComposerQueueActions({
                         sessionId: target.sessionId,
                         directory: target.directory,
                         reasoningEffort: sendConfig.reasoningEffort,
+                        replayQueuedSelection: true,
+                        keepSessionModel: inherited,
                         delivery,
                         fileResourcesExpanded: true,
                     },
@@ -567,7 +574,7 @@ export function useComposerQueueActions({
                 void restoreQueuedDraftToComposer(message, isCurrentRuntime);
             }
         })();
-    }, [messageQueueTarget, takeQueuedItem, restoreQueuedDraftToComposer, sessionPhase, t]);
+    }, [messageQueueTarget, takeQueuedItem, restoreQueuedDraftToComposer, sessionPhase, currentProviderId, currentModelId, t]);
 
     return {
         handleQueueMessage, handleQueuedMessageEditById, handleQueuedMessageSend,

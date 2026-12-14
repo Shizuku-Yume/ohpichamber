@@ -5,6 +5,7 @@ import { isLinkedWorktree } from '../git/worktree-observation.js';
 import { OhPiChamberControlError } from './error.js';
 import type { TerminalListing, TerminalRead, TerminalRequestFields } from '../terminal/runtime.js';
 import type { ActionPlatform, ProjectAction } from '../projects/contracts.js';
+import { waitForRun, type ReadinessWait } from './action-readiness.js';
 import type { ControlInput } from './contracts.js';
 
 export interface ProjectActionsTerminalRuntime {
@@ -38,6 +39,7 @@ export interface ProjectActionsDependencies {
   readProjectSetup: (projectId: string) => Promise<MergedSetup>;
   readCheckout?: (directory: string) => Promise<OpenUrlCheckout>;
   platform?: NodeJS.Platform;
+  readyWait?: ReadinessWait;
 }
 
 type StartedBy = 'you' | 'the user' | 'another session';
@@ -112,6 +114,7 @@ export const createProjectActionsTool = ({
   readProjectSetup,
   readCheckout = readGitCheckout,
   platform = process.platform,
+  readyWait,
 }: ProjectActionsDependencies) => {
   const currentPlatform = actionPlatformOf(platform);
   const forThisPlatform = (action: ProjectAction) => !action.platforms?.length
@@ -213,7 +216,7 @@ export const createProjectActionsTool = ({
     }
   };
 
-  const execute = async (action: string, input: ControlInput, context: { directory: string | null; sessionId: string | null }) => {
+  const execute = async (action: string, input: ControlInput, context: { directory: string | null; sessionId: string | null; signal?: AbortSignal | undefined }) => {
     const settings = await readEnabledSettings();
     if (!settings) throw new OhPiChamberControlError('The project actions tool is turned off in OhPiChamber settings', 403);
     const { directory, sessionId } = context;
@@ -245,14 +248,31 @@ export const createProjectActionsTool = ({
       if (needsTrust) throw new OhPiChamberControlError(UNTRUSTED_NOTE, 403);
       if (!sessionId) throw new OhPiChamberControlError('actions.run needs the calling session', 400);
       const url = await urlOf(chosen, runDirectory);
-      const { started, run } = await startRun(runtime, settings, chosen, runDirectory, sessionId);
-      if (!started && run) return alreadyRunning(run, sessionId, url);
+      if (context.signal?.aborted) throw new OhPiChamberControlError('actions.run was cancelled before launch', 499);
+      const { started, run, terminalId } = await startRun(runtime, settings, chosen, runDirectory, sessionId);
+      if (!run || run.purpose.type !== 'project-action' || run.purpose.actionId !== chosen.id) {
+        throw new OhPiChamberControlError('The action terminal is no longer available', 409);
+      }
+      const purpose = run.purpose;
+      const readiness = await waitForRun(() => {
+        const currentRun = runtime.readTerminal(terminalId, { maxBytes: 8_192 });
+        if (!currentRun || currentRun.cwd !== run.cwd || currentRun.sessionId !== terminalId
+          || currentRun.purpose.type !== 'project-action' || currentRun.purpose.actionId !== chosen.id
+          || currentRun.purpose.executionId !== purpose.executionId || currentRun.purpose.agentSessionId !== purpose.agentSessionId
+          || currentRun.createdAt !== run.createdAt) return null;
+        return currentRun;
+      }, purpose.agentSessionId === sessionId, context.signal, readyWait);
+      if (!started) {
+        const previous = alreadyRunning(run, sessionId, url);
+        return { ...previous, ...readiness, note: readiness.note + ' ' + previous.note };
+      }
       return {
         started: true,
         id: chosen.id,
         directory: runDirectory,
         ...url,
-        note: "It runs in the background and shows in the user's actions menu as started by you."
+        ...readiness,
+        note: readiness.state === 'exited' ? readiness.note : readiness.note + " It runs in the background and shows in the user's actions menu as started by you."
           + ' Read its output with actions.logs, and stop it with actions.stop once it is no longer needed.'
           + ' It also stops when this session is archived or OhPiChamber quits.',
       };

@@ -450,6 +450,29 @@ describe("server-owned message queue", () => {
     expect(useMessageQueueStore.getState().queuedMessages[key]?.[0]?.context).toBe(undefined)
   })
 
+  test("a native inherited selection survives append, authoritative reload and Host take", async () => {
+    const options = { providerId: null, modelId: null, agentId: null, variant: null, reasoningEffort: null }
+    const sendConfig = { providerID: null, modelID: null }
+    const item = serverItem("inherited", "follow the session", { options })
+    respond = () => json(queueState([item], "6"))
+    await useMessageQueueStore.getState().addToQueue(target, { content: item.content, sendConfig })
+    expect(calls[0]?.body).toMatchObject({ request: { options }, draft: { options } })
+    respond = () => json(snapshot([queueState([item], "7")]))
+    await useMessageQueueStore.getState().resync()
+    expect(useMessageQueueStore.getState().queuedMessages[key]?.[0]?.sendConfig).toEqual(sendConfig)
+    const draft = { content: item.content, text: item.text, context: [], attachments: [], options }
+    respond = () => json({ queue: queueState([], "8"), draft, text: item.text, content: item.content, createdAt: 1 })
+    const take = await useMessageQueueStore.getState().takeQueuedItem(target, item.queueItemId)
+    expect(take).toMatchObject({ status: "taken", message: { sendConfig } })
+  })
+
+  test("one missing model id is not a request to follow the session", async () => {
+    await expect(useMessageQueueStore.getState().addToQueue(target, {
+      content: "malformed", sendConfig: { providerID: "p", modelID: null },
+    })).rejects.toThrow()
+    expect(calls).toHaveLength(0)
+  })
+
   test("captured reasoning effort survives queue acceptance and reload under Host ownership", async () => {
     const sendConfig = { providerID: "p", modelID: "m", reasoningEffort: "high" }
     const item = serverItem("effort-1", "think carefully", {

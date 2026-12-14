@@ -27,6 +27,7 @@ export const cycleThinkingVariant = (sessionId: string | null | undefined): bool
     state.setCurrentReasoningEffort(next);
     state.setCurrentVariantOverride(null, state.currentVariantSelection.inherited);
     if (sessionId && currentProviderId && currentModelId) {
+      selections.pickSessionModel(sessionId, currentProviderId, currentModelId);
       selections.saveAgentModelVariantForSession(sessionId, agent, currentProviderId, currentModelId, null);
       selections.saveAgentModelReasoningEffortForSession(sessionId, agent, currentProviderId, currentModelId, next);
     }
@@ -35,10 +36,11 @@ export const cycleThinkingVariant = (sessionId: string | null | undefined): bool
 
   const nextVariantOverride = state.cycleCurrentVariant();
   const { currentAgentName, currentProviderId, currentModelId } = useConfigStore.getState();
-  if (sessionId && currentAgentName && currentProviderId && currentModelId) {
+  if (sessionId && currentProviderId && currentModelId) {
+    useSelectionStore.getState().pickSessionModel(sessionId, currentProviderId, currentModelId);
     useSelectionStore.getState().saveAgentModelVariantForSession(
       sessionId,
-      currentAgentName,
+      currentAgentName ?? ROOT_SELECTION_AGENT,
       currentProviderId,
       currentModelId,
       nextVariantOverride,

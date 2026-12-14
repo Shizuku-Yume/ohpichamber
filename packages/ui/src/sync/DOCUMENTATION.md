@@ -280,6 +280,8 @@ Quiet take-back follows the original echo to the canonical id identified by its 
 
 Every input is captured once at submit time in a `DraftSubmitCapture` - content, provider/model/agent/variant, draft snapshot, target session/directory, attachments, runtime key and revision - so nothing the user changes mid-flight (a new selection, a new draft) corrupts the in-flight send. Selection recording and the viewport `lastUserMessageAt` write target the captured session id, not whatever is selected later.
 
+For an existing session, `keepSessionModel` lets attachment preparation use display ids while the native prompt sends null provider, model, agent, variant and effort. The worker resolves the live selection on admission. Queue replay does not record a selection over a newer local pick; an accepted explicit send settles only its captured pick. Failed sends leave it pending.
+
 On failure the rollback restores the draft text and composer state: the echo is removed, `currentSessionId` returns to the pre-submit target, and the draft is restored open so the typed text and composer attachments survive - for creation failure **and** for post-creation failure (mode/goal/attachment/dispatch), which the base store flow did not restore. The restore only fires while the draft id still matches and the selection still belongs to this submission (the fake id, the pre-submit target, or the tracked created session), so newer user navigation is never clobbered. An unapplied armed goal is re-armed. Ambiguous failures skip this path entirely and resolve through `send-reconciliation.ts` instead.
 
 ### Whole-session cache retention

@@ -60,6 +60,7 @@ describe('cycleThinkingVariant', () => {
     install(reasoningModel, 'low');
     expect(cycleThinkingVariant(SESSION_ID)).toBe(true);
     expect(useConfigStore.getState().currentReasoningEffort).toBe('medium');
+    expect(useSelectionStore.getState().getSessionModelPick(SESSION_ID)).toEqual({ providerId: PROVIDER_ID, modelId: MODEL_ID });
     expect(useSelectionStore.getState().getAgentModelVariantForSession(
       SESSION_ID, ROOT_SELECTION_AGENT, PROVIDER_ID, MODEL_ID,
     )).toBeNull();

@@ -811,6 +811,43 @@ describe('fs text saves', () => {
     expect(await nativeFs.readFile(other, 'utf8')).toBe('independent');
   });
 
+  it('keeps the original visible through a partial write, cleans up, and retries with its BOM', async () => {
+    const original = Buffer.from('\uFEFF雪 and the old tail');
+    await nativeFs.writeFile(file, original);
+    let duringWrite;
+    const writeFile = vi.fn(nativeFs.writeFile).mockImplementationOnce(async (staging, bytes) => {
+      await nativeFs.writeFile(staging, bytes.subarray(0, 4));
+      duringWrite = await nativeFs.readFile(file);
+      throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+    });
+    const handler = registerWrite({ ...nativeFs, writeFile }, directory, path);
+    const body = { path: file, content: '雨', mustExist: true, encoding: 'utf-8' };
+    const log = vi.spyOn(console, 'error').mockImplementation(() => { });
+    try {
+      const failed = await callWrite(handler, body);
+      expect(failed.statusCode).toBe(500);
+      expect(failed.body.code).toBe('INTERNAL_ERROR');
+      expect(duringWrite).toEqual(original);
+      expect(await nativeFs.readFile(file)).toEqual(original);
+      expect(await nativeFs.readdir(directory)).toEqual(['notes.txt']);
+    } finally {
+      log.mockRestore();
+    }
+    expect((await callWrite(handler, body)).statusCode).toBe(200);
+    expect(await nativeFs.readFile(file)).toEqual(Buffer.from('\uFEFF雨'));
+  });
+
+  it('leaves the destination intact and removes staging when publication is denied', async () => {
+    await nativeFs.writeFile(file, 'original');
+    const rename = vi.fn(nativeFs.rename).mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'EACCES' }));
+    const handler = registerWrite({ ...nativeFs, rename }, directory, path);
+    const failed = await callWrite(handler, { path: file, content: 'edited', mustExist: true });
+    expect(failed.statusCode).toBe(403);
+    expect(failed.body.details.reason).toBe('os-permission');
+    expect(await nativeFs.readFile(file, 'utf8')).toBe('original');
+    expect(await nativeFs.readdir(directory)).toEqual(['notes.txt']);
+  });
+
   it('does not overwrite an unreadable file and lets the next queued save proceed', async () => {
     await nativeFs.writeFile(file, '\uFEFForiginal');
     const readFile = vi.fn(nativeFs.readFile).mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'EACCES' }));

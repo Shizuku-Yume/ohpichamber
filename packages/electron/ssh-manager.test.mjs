@@ -51,6 +51,125 @@ afterEach(async () => {
 });
 
 describe('ElectronSshManager', () => {
+  test('round-trips normalized SSH settings without touching unrelated hosts or launching a process', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-ssh-settings-'));
+    tempDirs.push(dir);
+    const settingsFilePath = path.join(dir, 'settings.json');
+    const other = { id: 'other', label: 'Other', url: 'https://other.test/' };
+    fs.writeFileSync(settingsFilePath, JSON.stringify({
+      desktopHosts: [other, { id: 'removed' }],
+      desktopSshInstances: [{ id: 'removed' }],
+      desktopDefaultHostId: 'removed',
+    }));
+    const manager = new ElectronSshManager({
+      settingsFilePath,
+      appVersion: '1.2.3',
+      emit: () => undefined,
+      spawn: () => { throw new Error('Saving settings must not start SSH'); },
+    });
+    const instance = {
+      id: ' fixture ',
+      sshCommand: ' ssh -p 2200 user@example.test ',
+      connectionTimeoutSec: -1,
+      localForward: { bindHost: 'invalid' },
+      portForwards: [
+        { id: 'dev', localPort: 3100, remotePort: 4100 },
+        { id: 'dev', localPort: 3101, remotePort: 4101 },
+        { id: 'missing', type: 'dynamic' },
+      ],
+    };
+    await manager.setInstances({ instances: [instance] });
+    const { instances } = manager.readInstances();
+    expect(instances).toHaveLength(1);
+    expect(instances[0]).toMatchObject({
+      id: 'fixture',
+      sshParsed: { destination: 'user@example.test', args: ['-p', '2200'] },
+      connectionTimeoutSec: 60,
+      remoteOhpichamber: { mode: 'managed', bindHost: '127.0.0.1' },
+      localForward: { bindHost: '127.0.0.1' },
+    });
+    expect(instances[0].portForwards).toEqual([{
+      id: 'dev', enabled: true, type: 'local',
+      localHost: '127.0.0.1', localPort: 3100, remoteHost: '127.0.0.1', remotePort: 4100,
+    }]);
+    const saved = fs.readFileSync(settingsFilePath, 'utf8');
+    expect(JSON.parse(saved)).toMatchObject({
+      desktopHosts: [other, { id: 'fixture', label: 'user@example.test' }],
+      desktopDefaultHostId: 'local',
+    });
+    await expect(manager.setInstances({ instances: [{ ...instance, id: 'local' }] })).rejects.toThrow('SSH instance id is required');
+    expect(fs.readFileSync(settingsFilePath, 'utf8')).toBe(saved);
+  });
+
+  test('connects an external instance through loopback and cleans up on disconnect', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ohpichamber-ssh-loopback-'));
+    tempDirs.push(dir);
+    const id = path.basename(dir);
+    const phases = [];
+    const requests = [];
+    const server = http.createServer((req, res) => {
+      requests.push(req.url);
+      res.end('ok');
+    });
+    const master = createChild();
+    const manager = new ElectronSshManager({
+      settingsFilePath: path.join(dir, 'settings.json'),
+      appVersion: '1.2.3',
+      platform: 'linux',
+      emit: (_name, status) => phases.push(status.phase),
+      spawn: (command, args) => {
+        expect(command).toBe('ssh');
+        if (args.includes('ControlMaster=yes')) return master;
+        const child = createChild();
+        const finish = (output = '') => {
+          child.stdout.end(output);
+          child.exitCode = 0;
+          child.emit('close', 0);
+        };
+        if (args.includes('-L')) {
+          const spec = args[args.indexOf('-L') + 1];
+          expect(spec).toMatch(/^127\.0\.0\.1:\d+:127\.0\.0\.1:4321$/);
+          server.once('error', (error) => child.emit('error', error));
+          server.listen(Number(spec.split(':')[1]), '127.0.0.1', () => {
+            servers.push(server);
+            finish();
+          });
+        } else if (args.includes('-G') || args.includes('-O')) {
+          queueMicrotask(() => finish());
+        } else if (args.at(-1).includes('uname -s')) {
+          queueMicrotask(() => finish('Linux\n'));
+        } else if (args.at(-1).includes('/api/system/info')) {
+          queueMicrotask(() => finish('INFO_STATUS=200\nAUTH_STATUS=0\nHEALTH_STATUS=200\n{}'));
+        } else {
+          throw new Error('Unexpected SSH operation');
+        }
+        return child;
+      },
+    });
+    await manager.setInstances({ instances: [{
+      id, sshCommand: 'ssh fixture.test',
+      remoteOhpichamber: { mode: 'external', preferredPort: 4321 },
+    }] });
+    try {
+      await manager.connect(id);
+      expect(phases).toEqual(['config_resolved', 'auth_check', 'master_connecting', 'remote_probe', 'server_detecting', 'forwarding', 'ready']);
+      expect(requests).toEqual(['/health']);
+      const [status] = await manager.statusesWithDefaults(id);
+      expect(status).toMatchObject({ phase: 'ready', remotePort: 4321, startedByUs: false });
+      expect(manager.isForwardedApiUrl(status.localUrl, id)).toBe(true);
+      expect(manager.readInstances().instances[0].localForward.preferredLocalPort).toBe(status.localPort);
+      expect(manager.connectedSshParsed(id)?.destination).toBe('fixture.test');
+      await manager.disconnect(id);
+      expect(manager.connectedSshParsed(id)).toBeNull();
+      expect(manager.isForwardedApiUrl(status.localUrl, id)).toBe(false);
+      expect(phases.at(-1)).toBe('idle');
+      expect(master.exitCode).toBe(0);
+      expect(fs.readdirSync(path.join(dir, 'ssh', id))).toEqual([]);
+    } finally {
+      await manager.shutdownAll();
+    }
+  });
+
   test('bounds local diagnostic snapshots without reading any remote host', () => {
     const manager = new ElectronSshManager({
       settingsFilePath: path.join(os.tmpdir(), 'unused-settings.json'),
@@ -711,14 +830,18 @@ printf '4321\\n'`);
     };
 
     await expect(manager.startRemoteServerManaged(parsed, '/tmp/control.sock', exposed, 4321, '/bin/ohpichamber'))
-      .rejects.toThrow(/requires a UI password/);
+      .resolves.toBe(4321);
+    expect(started).toContain('--hostname 0.0.0.0');
+    expect(started).not.toContain('OHPICHAMBER_UI_PASSWORD=');
 
+    started = '';
     const secured = {
       ...exposed,
       auth: { ohpichamberPassword: { enabled: true, value: 'remote-secret', store: 'settings' } },
     };
     await manager.startRemoteServerManaged(parsed, '/tmp/control.sock', secured, 4321, '/bin/ohpichamber');
     expect(started).toContain('--hostname 0.0.0.0');
+    expect(started).toContain('OHPICHAMBER_UI_PASSWORD=');
   });
 
   describe('managed server reuse', () => {

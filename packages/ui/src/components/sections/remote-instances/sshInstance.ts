@@ -79,7 +79,7 @@ export const instanceStateLabelKey = (state: InstanceState): I18nKey => {
   }
 };
 
-export type ErrorRemedy = 'uiPassword' | 'localPort' | 'noRuntime' | 'noOpencode' | 'externalPort' | null;
+export type ErrorRemedy = 'uiPassword' | 'localPort' | 'noRuntime' | 'externalPort' | null;
 
 export const errorRemedy = (detail?: string): ErrorRemedy => {
   const text = (detail || '').toLowerCase();
@@ -87,22 +87,13 @@ export const errorRemedy = (detail?: string): ErrorRemedy => {
   if (text.includes('ui authentication') || text.includes('ui password')) return 'uiPassword';
   if (text.includes('already in use') || text.includes('eaddrinuse')) return 'localPort';
   if (text.includes('neither bun nor npm')) return 'noRuntime';
-  if (text.includes('opencode cli is not installed')) return 'noOpencode';
-  if (text.includes('requires a ui password')) return 'uiPassword';
   if (text.includes('preferred remote ohpichamber port')) return 'externalPort';
   return null;
 };
 
-const REMEDY_HINT_KEYS = {
-  noRuntime: 'settings.remoteInstances.page.error.hint.noRuntime',
-  noOpencode: 'settings.remoteInstances.page.error.hint.noOpencode',
-} satisfies Record<string, I18nKey>;
-
-export const remedyHintKey = (remedy: ErrorRemedy): I18nKey | null => {
-  if (remedy === 'noRuntime') return REMEDY_HINT_KEYS.noRuntime;
-  if (remedy === 'noOpencode') return REMEDY_HINT_KEYS.noOpencode;
-  return null;
-};
+export const remedyHintKey = (remedy: ErrorRemedy): I18nKey | null => (
+  remedy === 'noRuntime' ? 'settings.remoteInstances.page.error.hint.noRuntime' : null
+);
 
 export const phaseDotClass = (phase?: string): string => {
   if (phase === 'ready') {

@@ -1,35 +1,13 @@
-import fs from 'node:fs';
-import fsp from 'node:fs/promises';
-import net from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
 import { spawn } from 'node:child_process';
 
-import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
-import {
-  buildSshArgs,
-  expandSshIncludeToken,
-  parseSshCommand,
-  sanitizeProcessDiagnostic,
-  shellQuote,
-  splitShellWords,
-  MAX_PROCESS_ERROR_CAPTURE_CHARS,
-} from './ssh-command.mjs';
+import * as askpass from './ssh-askpass.mjs';
+import * as instanceConfig from './ssh-instance-config.mjs';
+import * as forwarding from './ssh-forwarding.mjs';
+import * as remote from './ssh-remote-server.mjs';
+import * as lifecycle from './ssh-session.mjs';
+import * as settings from './ssh-settings.mjs';
+import * as transport from './ssh-transport.mjs';
 
-const LOCAL_HOST_ID = 'local';
-const DEFAULT_CONNECTION_TIMEOUT_SEC = 60;
-const DEFAULT_LOCAL_BIND_HOST = '127.0.0.1';
-const REMOTE_USER_PREFIX = '$HOME/.ohpichamber/npm-global';
-const REMOTE_BUN_CANDIDATE = '"${BUN_INSTALL:-$HOME/.bun}/bin/bun"';
-const REMOTE_NVM_BIN = '${NVM_DIR:-$HOME/.nvm}/versions/node/v$(ls -1 "${NVM_DIR:-$HOME/.nvm}/versions/node" 2>/dev/null | sed "s/^v//" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)/bin';
-const REMOTE_PATH_PREFIX = `\${BUN_INSTALL:-$HOME/.bun}/bin:\${XDG_CACHE_HOME:-$HOME/.cache}/.bun/bin:$HOME/.local/bin:$HOME/.ohpichamber/npm-global/bin:${REMOTE_NVM_BIN}`;
-const REMOTE_BIN_CANDIDATES = [
-  '"$HOME/.ohpichamber/npm-global/bin/ohpichamber"',
-  '"${BUN_INSTALL:-$HOME/.bun}/bin/ohpichamber"',
-  '"${XDG_CACHE_HOME:-$HOME/.cache}/.bun/bin/ohpichamber"',
-];
-const DEFAULT_CONTROL_PERSIST_SEC = 300;
-const DEFAULT_READY_TIMEOUT_SEC = 30;
 const DEFAULT_RECONNECT_MAX_ATTEMPTS = 5;
 const MAX_LOG_LINES_PER_INSTANCE = 1200;
 
@@ -37,227 +15,8 @@ const MONITOR_INITIAL_POLL_MS = 2000;
 const MONITOR_STEADY_POLL_MS = 10000;
 const MONITOR_STABILIZE_TICKS = 5;
 const SSH_STATUS_EVENT = 'ohpichamber:ssh-instance-status';
-const childProcessDiagnostics = new WeakMap();
 
 const nowMillis = () => Date.now();
-
-const readJsonRoot = (settingsFilePath) => {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(settingsFilePath, 'utf8'));
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-
-const writeJsonRoot = async (settingsFilePath, root) => {
-  await fsp.mkdir(path.dirname(settingsFilePath), { recursive: true });
-  const tmp = `${settingsFilePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  try {
-    await fsp.writeFile(tmp, JSON.stringify(root, null, 2));
-    await replaceFileWithRetry(tmp, settingsFilePath);
-  } catch (error) {
-    await fsp.rm(tmp, { force: true }).catch(() => { });
-    throw error;
-  }
-};
-
-const sanitizeBindHost = (raw) => {
-  const trimmed = typeof raw === 'string' ? raw.trim() : '';
-  if (!trimmed) return DEFAULT_LOCAL_BIND_HOST;
-  return ['127.0.0.1', 'localhost', '0.0.0.0'].includes(trimmed) ? trimmed : DEFAULT_LOCAL_BIND_HOST;
-};
-
-const askpassScriptContent = () => `#!/bin/bash
-PROMPT="$1"
-PROMPT_LOWER="$(printf '%s' "$PROMPT" | tr '[:upper:]' '[:lower:]')"
-
-# A one-time code prompt may say "password" too ("One-time password:"), and
-# the stored SSH password never answers it.
-is_one_time_prompt() {
-  case "$PROMPT_LOWER" in
-    *one-time*|*"one time"*|otp*|*" otp"*|*"(otp"*) return 0 ;;
-  esac
-  return 1
-}
-
-if [[ -n "$OHPICHAMBER_SSH_ASKPASS_VALUE" ]]; then
-  if [[ "$PROMPT_LOWER" == *"passphrase"* ]] || { [[ "$PROMPT_LOWER" == *"password"* ]] && ! is_one_time_prompt; }; then
-    printf '%s\\n' "$OHPICHAMBER_SSH_ASKPASS_VALUE"
-    exit 0
-  fi
-fi
-
-DEFAULT_ANSWER=""
-HIDDEN_INPUT="true"
-
-if [[ "$PROMPT" == *"yes/no"* ]]; then
-  DEFAULT_ANSWER="yes"
-  HIDDEN_INPUT="false"
-fi
-
-if command -v osascript >/dev/null 2>&1; then
-  /usr/bin/osascript <<'APPLESCRIPT' "$PROMPT" "$DEFAULT_ANSWER" "$HIDDEN_INPUT"
-on run argv
-  set promptText to item 1 of argv
-  set defaultAnswer to item 2 of argv
-  set hiddenInput to item 3 of argv
-
-  try
-    if hiddenInput is "true" then
-      set response to display dialog promptText default answer defaultAnswer with hidden answer buttons {"Cancel", "OK"} default button "OK"
-    else
-      set response to display dialog promptText default answer defaultAnswer buttons {"Cancel", "OK"} default button "OK"
-    end if
-    return text returned of response
-  on error
-    error number -128
-  end try
-end run
-APPLESCRIPT
-  exit $?
-fi
-
-# DISPLAY=1 is the placeholder older OpenSSH needs to call askpass at all. It
-# names no X server, so a dialog program must not see it: on Wayland an X11
-# toolkit would try to open it and fail instead of using the real session.
-if [[ "$DISPLAY" == "1" ]]; then
-  unset DISPLAY
-fi
-
-has_graphical_session() {
-  [[ -n "$WAYLAND_DISPLAY" || -n "$DISPLAY" ]]
-}
-
-# OpenSSH looks a bare SSH_ASKPASS name up on PATH, so this does too.
-USER_ASKPASS=""
-if [[ -n "$OHPICHAMBER_SSH_ASKPASS_FALLBACK" ]]; then
-  USER_ASKPASS="$(type -P -- "$OHPICHAMBER_SSH_ASKPASS_FALLBACK" 2>/dev/null)"
-fi
-if [[ -n "$USER_ASKPASS" ]]; then
-  exec "$USER_ASKPASS" "$PROMPT"
-fi
-
-if has_graphical_session && command -v zenity >/dev/null 2>&1; then
-  if [[ "$HIDDEN_INPUT" == "true" ]]; then
-    zenity --entry --title="OhPiChamber SSH" --text="$PROMPT" --hide-text
-  else
-    zenity --entry --title="OhPiChamber SSH" --text="$PROMPT" --entry-text="$DEFAULT_ANSWER"
-  fi
-  exit $?
-fi
-
-if has_graphical_session && command -v kdialog >/dev/null 2>&1; then
-  if [[ "$HIDDEN_INPUT" == "true" ]]; then
-    kdialog --title "OhPiChamber SSH" --password "$PROMPT"
-  else
-    kdialog --title "OhPiChamber SSH" --inputbox "$PROMPT" "$DEFAULT_ANSWER"
-  fi
-  exit $?
-fi
-
-printf '%s\\n' "$DEFAULT_ANSWER"
-`;
-
-const writeAskpassScript = async (scriptPath) => {
-  await fsp.writeFile(scriptPath, askpassScriptContent(), { mode: 0o700 });
-  await fsp.chmod(scriptPath, 0o700);
-};
-
-const windowsAskpassScriptContent = () => `$value = [Environment]::GetEnvironmentVariable('OHPICHAMBER_SSH_ASKPASS_VALUE')
-if ($null -ne $value) {
-  [Console]::Out.WriteLine($value)
-}
-`;
-
-const windowsAskpassWrapperContent = () => `@echo off\r
-"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0askpass.ps1"\r
-`;
-
-const randomPortCandidate = (seed) => {
-  let hash = 0;
-  const source = `${seed}:${Date.now()}`;
-  for (let index = 0; index < source.length; index += 1) {
-    hash = ((hash << 5) - hash + source.charCodeAt(index)) | 0;
-  }
-  const base = 20000;
-  const span = 30000;
-  return base + Math.abs(hash % span);
-};
-
-const pickUnusedLocalPort = async () => {
-  return await new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      const port = typeof address === 'object' && address ? address.port : 0;
-      server.close((error) => error ? reject(error) : resolve(port));
-    });
-    server.on('error', reject);
-  });
-};
-
-const isLocalPortAvailable = async (bindHost, port) => {
-  return await new Promise((resolve) => {
-    const server = net.createServer();
-    server.once('error', () => resolve(false));
-    server.listen(port, bindHost, () => {
-      server.close(() => resolve(true));
-    });
-  });
-};
-
-const isLocalTunnelReachable = async (localPort) => {
-  return await new Promise((resolve) => {
-    const socket = net.createConnection({ host: '127.0.0.1', port: localPort });
-    const finish = (value) => {
-      socket.destroy();
-      resolve(value);
-    };
-    socket.once('connect', () => finish(true));
-    socket.once('error', () => finish(false));
-    socket.setTimeout(500, () => finish(false));
-  });
-};
-
-const waitLocalForwardReady = async (localPort) => {
-  const deadline = Date.now() + (DEFAULT_READY_TIMEOUT_SEC * 1000);
-  let pollMs = 250;
-  while (Date.now() < deadline) {
-    try {
-      const response = await fetch(`http://127.0.0.1:${localPort}/health`, { signal: AbortSignal.timeout(1000) });
-      if (response.ok || response.status === 401) {
-        return;
-      }
-    } catch {
-      void 0;
-    }
-    await new Promise((resolve) => setTimeout(resolve, pollMs));
-    pollMs = Math.min(pollMs * 2, 2000);
-  }
-  throw new Error('Timed out waiting for forwarded OhPiChamber health');
-};
-
-const parseVersionToken = (raw) => {
-  for (const token of String(raw).split(/\s+/)) {
-    let candidate = token.trim().replace(/^v/, '');
-    candidate = candidate.replace(/[,)]+$/g, '');
-    // A pre-release version such as 1.0.0-beta.1 is still a version token.
-    if (/^\d+(\.\d+)+(-[0-9A-Za-z.]+)?$/.test(candidate)) {
-      return candidate;
-    }
-  }
-  return null;
-};
-
-const parseProbeStatusLine = (line, prefix) => {
-  if (!line || !line.startsWith(prefix)) return null;
-  const value = Number.parseInt(line.slice(prefix.length).trim(), 10);
-  return Number.isFinite(value) ? value : null;
-};
-
-const isAuthHttpStatus = (status) => status === 401 || status === 403;
-const isLivenessHttpStatus = (status) => (status >= 200 && status <= 299) || isAuthHttpStatus(status);
 
 /**
  * @typedef {object} SshAuthEntry
@@ -309,120 +68,35 @@ export class ElectronSshManager {
   }
 
   authEnvironment(parsed) {
-    const auth = this.sshAuth.get(parsed);
-    if (!auth) return process.env;
-    const userAskpass = (process.env.SSH_ASKPASS || '').trim();
-    /** @type {Record<string, string | undefined>} */
-    const env = {
-      ...process.env,
-      SSH_ASKPASS_REQUIRE: 'force',
-      SSH_ASKPASS: auth.askpassPath,
-      DISPLAY: process.env.DISPLAY || '1',
-      ...(auth.sshPassword ? { OHPICHAMBER_SSH_ASKPASS_VALUE: auth.sshPassword.trim() } : {}),
-    };
-    if (userAskpass && userAskpass !== auth.askpassPath) env.OHPICHAMBER_SSH_ASKPASS_FALLBACK = userAskpass;
-    return env;
+    return askpass.authEnvironment(this.sshAuth, parsed);
   }
 
   independentConnectionArgs() {
-    return [
-      '-o', 'ControlMaster=no',
-      '-o', 'ControlPath=none',
-      '-o', 'StrictHostKeyChecking=accept-new',
-    ];
+    return transport.independentConnectionArgs();
   }
 
   trackSshProcess(child, parsed) {
-    const diagnostics = { stderr: '', error: null, parsed };
-    childProcessDiagnostics.set(child, diagnostics);
-    const auth = this.sshAuth.get(parsed);
-    auth?.children.add(child);
-    child.stderr?.on('data', (chunk) => {
-      diagnostics.stderr = `${diagnostics.stderr}${chunk.toString()}`.slice(-MAX_PROCESS_ERROR_CAPTURE_CHARS);
-    });
-    child.on('error', (error) => {
-      diagnostics.error = error;
-    });
-    child.on('close', () => {
-      auth?.children.delete(child);
-    });
-    return child;
+    return transport.trackSshProcess(this, child, parsed);
   }
 
   processErrorDetail(child, fallback) {
-    const diagnostics = childProcessDiagnostics.get(child);
-    const auth = diagnostics ? this.sshAuth.get(diagnostics.parsed) : null;
-    const detail = sanitizeProcessDiagnostic(
-      diagnostics?.error instanceof Error ? diagnostics.error.message : diagnostics?.stderr,
-      auth?.sshPassword,
-    );
-    return detail || fallback;
+    return transport.processErrorDetail(this, child, fallback);
   }
 
   spawnSsh(parsed, preDestinationArgs, options, remoteCommand = null) {
-    const child = this.spawnProcess('ssh', buildSshArgs(parsed, preDestinationArgs, remoteCommand), {
-      ...options,
-      ...this.hiddenSpawnOptions(),
-      env: this.authEnvironment(parsed),
-    });
-    return this.trackSshProcess(child, parsed);
+    return transport.spawnSsh(this, parsed, preDestinationArgs, options, remoteCommand);
   }
 
   async runSshOutput(parsed, preDestinationArgs, /** @type {string | null} */ remoteCommand = null) {
-    return await new Promise((resolve, reject) => {
-      const child = this.trackSshProcess(this.spawnProcess('ssh', buildSshArgs(parsed, preDestinationArgs, remoteCommand), {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        ...this.hiddenSpawnOptions(),
-        env: this.authEnvironment(parsed),
-      }), parsed);
-
-      let stdout = '';
-      let stderr = '';
-      child.stdout?.on('data', (chunk) => {
-        stdout += chunk.toString();
-      });
-      child.stderr?.on('data', (chunk) => {
-        stderr = `${stderr}${chunk.toString()}`.slice(-MAX_PROCESS_ERROR_CAPTURE_CHARS);
-      });
-      child.on('error', () => {
-        reject(new Error(this.processErrorDetail(child, 'Failed to start SSH process')));
-      });
-      child.on('close', (code) => {
-        const auth = this.sshAuth.get(parsed);
-        resolve({
-          code: typeof code === 'number' ? code : -1,
-          stdout,
-          stderr: sanitizeProcessDiagnostic(stderr, auth?.sshPassword),
-        });
-      });
-    });
+    return transport.runSshOutput(this, parsed, preDestinationArgs, remoteCommand);
   }
 
-  async runRemoteCommand(parsed, controlPath, script, timeoutSec = DEFAULT_CONNECTION_TIMEOUT_SEC) {
-    const connectionArgs = this.usesControlMaster()
-      ? ['-o', 'ControlMaster=no', '-o', `ControlPath=${controlPath}`]
-      : this.independentConnectionArgs();
-    const { code, stdout, stderr } = await this.runSshOutput(parsed, [
-      ...connectionArgs,
-      '-o', `ConnectTimeout=${timeoutSec}`,
-      '-T',
-    ], `sh -lc ${shellQuote(script)}`);
-    if (code !== 0) {
-      const auth = this.sshAuth.get(parsed);
-      throw new Error(sanitizeProcessDiagnostic(stderr || stdout, auth?.sshPassword) || 'Remote command failed');
-    }
-    return stdout;
+  async runRemoteCommand(parsed, controlPath, script, timeoutSec = instanceConfig.DEFAULT_CONNECTION_TIMEOUT_SEC) {
+    return transport.runRemoteCommand(this, parsed, controlPath, script, timeoutSec);
   }
 
   async controlMasterOperation(parsed, controlPath, op, opArgs = []) {
-    return await this.runSshOutput(parsed, [
-      '-o', 'ControlMaster=no',
-      '-o', `ControlPath=${controlPath}`,
-      '-o', 'BatchMode=yes',
-      '-o', 'ConnectTimeout=3',
-      '-O', op,
-      ...opArgs,
-    ]);
+    return transport.controlMasterOperation(this, parsed, controlPath, op, opArgs);
   }
 
   async isControlMasterAlive(parsed, controlPath) {
@@ -440,25 +114,7 @@ export class ElectronSshManager {
   }
 
   async writeAskpassFiles(sessionDir) {
-    if (this.platform === 'win32') {
-      const scriptPath = path.join(sessionDir, 'askpass.ps1');
-      const wrapperPath = path.join(sessionDir, 'askpass.cmd');
-      try {
-        await fsp.writeFile(scriptPath, windowsAskpassScriptContent());
-        await fsp.writeFile(wrapperPath, windowsAskpassWrapperContent());
-      } catch (error) {
-        await Promise.allSettled([
-          fsp.rm(scriptPath, { force: true }),
-          fsp.rm(wrapperPath, { force: true }),
-        ]);
-        throw error;
-      }
-      return { askpassPath: wrapperPath, cleanupPaths: [wrapperPath, scriptPath] };
-    }
-
-    const askpassPath = path.join(sessionDir, 'askpass.sh');
-    await writeAskpassScript(askpassPath);
-    return { askpassPath, cleanupPaths: [askpassPath] };
+    return askpass.writeAskpassFiles(this.platform, sessionDir);
   }
 
   appendLogWithLevel(id, level, message) {
@@ -580,187 +236,31 @@ export class ElectronSshManager {
   }
 
   parseSshConfigCandidates(filePath, source, visited = new Set()) {
-    const resolvedPath = path.resolve(filePath);
-    if (visited.has(resolvedPath) || !fs.existsSync(resolvedPath)) return [];
-    visited.add(resolvedPath);
-
-    const content = fs.readFileSync(resolvedPath, 'utf8');
-    const candidates = [];
-    const baseDir = path.dirname(resolvedPath);
-    for (const line of content.split(/\r?\n/)) {
-      const trimmed = (line.split('#')[0] || '').trim();
-      if (!trimmed) continue;
-
-      if (/^include(?:\s|$)/i.test(trimmed)) {
-        const includeExpr = trimmed.replace(/^include\s+/i, '').trim();
-        if (!includeExpr) continue;
-        let includeTokens = [];
-        try {
-          includeTokens = splitShellWords(includeExpr);
-        } catch {
-          includeTokens = includeExpr.split(/\s+/).filter(Boolean);
-        }
-        for (const includeToken of includeTokens) {
-          const includePaths = expandSshIncludeToken(includeToken, baseDir);
-          for (const includePath of includePaths) {
-            candidates.push(...this.parseSshConfigCandidates(includePath, source, visited));
-          }
-        }
-        continue;
-      }
-
-      if (!/^host(?:\s|$)/i.test(trimmed)) continue;
-      const rest = trimmed.replace(/^host\s+/i, '').trim();
-      if (!rest) continue;
-      for (const token of rest.split(/\s+/)) {
-        const host = token.trim();
-        if (!host || host.startsWith('!') || host === '*') continue;
-        candidates.push({
-          host,
-          pattern: /[*?]/.test(host),
-          source,
-          sshCommand: `ssh ${host}`,
-        });
-      }
-    }
-    return candidates;
+    return settings.parseSshConfigCandidates(filePath, source, visited);
   }
 
   async importHosts() {
-    const candidates = [
-      ...this.parseSshConfigCandidates(path.join(os.homedir(), '.ssh', 'config'), 'user'),
-      ...this.parseSshConfigCandidates('/etc/ssh/ssh_config', 'global'),
-    ];
-    const seen = new Set();
-    return candidates
-      .filter((item) => !seen.has(item.host) && seen.add(item.host))
-      .sort((left, right) => left.host.localeCompare(right.host));
+    return settings.importHosts(this);
   }
 
   readInstances() {
-    const root = readJsonRoot(this.settingsFilePath);
-    return { instances: Array.isArray(root.desktopSshInstances) ? root.desktopSshInstances : [] };
+    return settings.readInstances(this.settingsFilePath);
   }
 
   async setInstances(config) {
-    const root = await readJsonObjectForUpdate(this.settingsFilePath);
-    const previousSshIds = new Set(
-      (Array.isArray(root.desktopSshInstances) ? root.desktopSshInstances : [])
-        .map((entry) => String(entry?.id || '').trim())
-        .filter((id) => id && id !== LOCAL_HOST_ID)
-    );
-    const instances = Array.isArray(config?.instances) ? config.instances.map((instance) => this.sanitizeInstance(instance)) : [];
-    root.desktopSshInstances = instances;
-
-    const hosts = Array.isArray(root.desktopHosts) ? root.desktopHosts.filter(Boolean) : [];
-    const nextIds = new Set(instances.map((instance) => instance.id));
-
-    const filteredHosts = hosts.filter((entry) => {
-      const id = String(entry?.id || '').trim();
-      return id && id !== LOCAL_HOST_ID && !(previousSshIds.has(id) && !nextIds.has(id));
-    });
-
-    for (const instance of instances) {
-      const label = instance.nickname?.trim() || instance.sshParsed?.destination || instance.id;
-      const existing = filteredHosts.find((entry) => entry?.id === instance.id);
-      if (existing) {
-        existing.label = label;
-        if (!existing.url || !String(existing.url).trim()) {
-          existing.url = 'http://127.0.0.1/';
-        }
-      } else {
-        filteredHosts.push({ id: instance.id, label, url: 'http://127.0.0.1/' });
-      }
-    }
-
-    root.desktopHosts = filteredHosts;
-    if (typeof root.desktopDefaultHostId === 'string' && previousSshIds.has(root.desktopDefaultHostId) && !nextIds.has(root.desktopDefaultHostId)) {
-      root.desktopDefaultHostId = LOCAL_HOST_ID;
-    }
-
-    await writeJsonRoot(this.settingsFilePath, root);
+    return settings.setInstances(this, config);
   }
 
   sanitizeStoredSecret(secret) {
-    if (!secret || typeof secret !== 'object') return undefined;
-    return {
-      enabled: Boolean(secret.enabled),
-      store: secret.store === 'settings' ? 'settings' : 'never',
-      ...(typeof secret.value === 'string' && secret.value.trim() ? { value: secret.value } : {}),
-    };
+    return instanceConfig.sanitizeStoredSecret(secret);
   }
 
   sanitizeForward(forward) {
-    const id = typeof forward?.id === 'string' ? forward.id.trim() : '';
-    if (!id) return null;
-    const type = forward?.type === 'remote' || forward?.type === 'dynamic' ? forward.type : 'local';
-    const normalized = {
-      id,
-      enabled: forward?.enabled !== false,
-      type,
-      ...(forward?.localHost ? { localHost: sanitizeBindHost(forward.localHost) } : {}),
-      ...(Number.isFinite(forward?.localPort) ? { localPort: Number(forward.localPort) } : {}),
-      ...(forward?.remoteHost ? { remoteHost: String(forward.remoteHost).trim() || '127.0.0.1' } : {}),
-      ...(Number.isFinite(forward?.remotePort) ? { remotePort: Number(forward.remotePort) } : {}),
-    };
-
-    if (type === 'local' || type === 'remote') {
-      if (!normalized.localPort || !normalized.remotePort) return null;
-      normalized.remoteHost = normalized.remoteHost || '127.0.0.1';
-      normalized.localHost = normalized.localHost || '127.0.0.1';
-    }
-    if (type === 'dynamic' && !normalized.localPort) {
-      return null;
-    }
-    return normalized;
+    return instanceConfig.sanitizeForward(forward);
   }
 
   sanitizeInstance(instance) {
-    const id = typeof instance?.id === 'string' ? instance.id.trim() : '';
-    const sshCommand = typeof instance?.sshCommand === 'string' ? instance.sshCommand.trim() : '';
-    if (!id || id === LOCAL_HOST_ID) {
-      throw new Error('SSH instance id is required');
-    }
-    if (!sshCommand) {
-      throw new Error('SSH command is required');
-    }
-
-    const parsed = parseSshCommand(sshCommand);
-    const seen = new Set();
-    const portForwards = Array.isArray(instance?.portForwards)
-      ? instance.portForwards
-        .map((forward) => this.sanitizeForward(forward))
-        .filter((forward) => forward && !seen.has(forward.id) && seen.add(forward.id))
-      : [];
-
-    return {
-      id,
-      ...(typeof instance?.nickname === 'string' && instance.nickname.trim() ? { nickname: instance.nickname.trim() } : {}),
-      sshCommand,
-      sshParsed: parsed,
-      connectionTimeoutSec: Number.isFinite(instance?.connectionTimeoutSec) && Number(instance.connectionTimeoutSec) > 0
-        ? Number(instance.connectionTimeoutSec)
-        : DEFAULT_CONNECTION_TIMEOUT_SEC,
-      remoteOhpichamber: {
-        mode: instance?.remoteOhpichamber?.mode === 'external' ? 'external' : 'managed',
-        keepRunning: instance?.remoteOhpichamber?.keepRunning !== false,
-        ...(Number.isFinite(instance?.remoteOhpichamber?.preferredPort) ? { preferredPort: Number(instance.remoteOhpichamber.preferredPort) } : {}),
-        installMethod: ['auto', 'npm', 'bun'].includes(instance?.remoteOhpichamber?.installMethod)
-          ? instance.remoteOhpichamber.installMethod
-          : 'auto',
-        bindHost: instance?.remoteOhpichamber?.bindHost === '0.0.0.0' ? '0.0.0.0' : '127.0.0.1',
-        uploadBundleOverSsh: Boolean(instance?.remoteOhpichamber?.uploadBundleOverSsh),
-      },
-      localForward: {
-        bindHost: sanitizeBindHost(instance?.localForward?.bindHost),
-        ...(Number.isFinite(instance?.localForward?.preferredLocalPort) ? { preferredLocalPort: Number(instance.localForward.preferredLocalPort) } : {}),
-      },
-      auth: {
-        ...(this.sanitizeStoredSecret(instance?.auth?.sshPassword) ? { sshPassword: this.sanitizeStoredSecret(instance.auth.sshPassword) } : {}),
-        ...(this.sanitizeStoredSecret(instance?.auth?.ohpichamberPassword) ? { ohpichamberPassword: this.sanitizeStoredSecret(instance.auth.ohpichamberPassword) } : {}),
-      },
-      portForwards,
-    };
+    return instanceConfig.sanitizeInstance(instance);
   }
 
   async updateHostUrl(instanceId, label, localUrl) {
@@ -768,111 +268,27 @@ export class ElectronSshManager {
   }
 
   async updateHostRuntime(instanceId, label, localUrl, clientToken = '') {
-    const root = await readJsonObjectForUpdate(this.settingsFilePath);
-    const hosts = Array.isArray(root.desktopHosts) ? root.desktopHosts : [];
-    const existing = hosts.find((entry) => entry?.id === instanceId);
-    const token = typeof clientToken === 'string' ? clientToken.trim() : '';
-    if (existing) {
-      existing.label = label;
-      existing.url = localUrl;
-      existing.apiUrl = localUrl;
-      if (token) existing.clientToken = token;
-    } else {
-      hosts.push({ id: instanceId, label, url: localUrl, apiUrl: localUrl, ...(token ? { clientToken: token } : {}) });
-    }
-    root.desktopHosts = hosts;
-    await writeJsonRoot(this.settingsFilePath, root);
+    return settings.updateHostRuntime(this.settingsFilePath, instanceId, label, localUrl, clientToken);
   }
 
   async issueClientToken(localUrl, ohpichamberPassword) {
-    const password = typeof ohpichamberPassword === 'string' ? ohpichamberPassword.trim() : '';
-    if (!password) return '';
-
-    const loginResponse = await fetch(new URL('/auth/session', `${localUrl}/`).toString(), {
-      method: 'POST',
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        password,
-        trustDevice: true,
-        issueClientToken: true,
-        clientLabel: 'OhPiChamber Desktop SSH',
-      }),
-    });
-    if (!loginResponse.ok) {
-      throw new Error(`Configured OhPiChamber UI password was rejected by forwarded server (status ${loginResponse.status})`);
-    }
-
-    const payload = await loginResponse.json().catch(() => null);
-    const token = typeof payload?.clientToken === 'string' ? payload.clientToken.trim() : '';
-    if (token) return token;
-
-    const cookie = this.extractCookieHeader(loginResponse);
-    if (!cookie) return '';
-
-    const tokenResponse = await fetch(new URL('/api/client-auth/clients', `${localUrl}/`).toString(), {
-      method: 'POST',
-      signal: AbortSignal.timeout(10_000),
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        Cookie: cookie,
-      },
-      body: JSON.stringify({ label: 'OhPiChamber Desktop SSH' }),
-    });
-    if (!tokenResponse.ok) return '';
-    const tokenPayload = await tokenResponse.json().catch(() => null);
-    return typeof tokenPayload?.token === 'string' ? tokenPayload.token.trim() : '';
+    return lifecycle.issueClientToken(this, localUrl, ohpichamberPassword);
   }
 
   extractCookieHeader(response) {
-    const getSetCookie = typeof response.headers?.getSetCookie === 'function'
-      ? response.headers.getSetCookie.bind(response.headers)
-      : null;
-    const cookies = getSetCookie ? getSetCookie() : [];
-    const rawCookies = cookies.length > 0
-      ? cookies
-      : String(response.headers?.get?.('set-cookie') || '').split(/,(?=\s*[^;,=]+=[^;,]+)/);
-    return rawCookies
-      .map((cookie) => String(cookie || '').split(';')[0].trim())
-      .filter(Boolean)
-      .join('; ');
+    return lifecycle.extractCookieHeader(response);
   }
 
   async persistLocalPort(instanceId, localPort) {
-    const root = await readJsonObjectForUpdate(this.settingsFilePath);
-    const instances = Array.isArray(root.desktopSshInstances) ? root.desktopSshInstances : [];
-    for (const instance of instances) {
-      if (instance?.id !== instanceId) continue;
-      instance.localForward = instance.localForward && typeof instance.localForward === 'object' ? instance.localForward : {};
-      instance.localForward.preferredLocalPort = localPort;
-    }
-    root.desktopSshInstances = instances;
-    await writeJsonRoot(this.settingsFilePath, root);
+    return settings.persistLocalPort(this.settingsFilePath, instanceId, localPort);
   }
 
   async dumpSshConfig(destination, args) {
-    const { code, stdout, stderr } = await this.runSshOutput({ destination, args }, ['-G']);
-    if (code !== 0) {
-      throw new Error(stderr.trim() || 'Failed to resolve SSH config');
-    }
-    return stdout;
+    return transport.dumpSshConfig(this, destination, args);
   }
 
   async resolveSshConfig(parsed) {
-    const stdout = await this.dumpSshConfig(parsed.destination, parsed.args);
-    const map = new Map();
-    for (const line of stdout.split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      const [key, ...rest] = trimmed.split(' ');
-      if (!key || rest.length === 0) continue;
-      map.set(key.toLowerCase(), rest.join(' ').trim());
-    }
-    return map;
+    return transport.resolveSshConfig(this, parsed);
   }
 
   connectedSshParsed(id) {
@@ -880,551 +296,83 @@ export class ElectronSshManager {
   }
 
   ensureSessionDir(id) {
-    const base = path.join(path.dirname(this.settingsFilePath), 'ssh', id);
-    fs.mkdirSync(base, { recursive: true });
-    return base;
+    return lifecycle.ensureSessionDir(this.settingsFilePath, id);
   }
 
   controlPathForInstance(id) {
-    let hash = 0;
-    for (const char of id) {
-      hash = ((hash << 5) - hash + char.charCodeAt(0)) | 0;
-    }
-    return path.join(os.tmpdir(), `ocssh-${Math.abs(hash).toString(16)}.sock`);
+    return transport.controlPathForInstance(id);
   }
 
   async spawnMasterProcess(parsed, controlPath) {
-    return this.spawnSsh(parsed, [
-      '-o', 'ControlMaster=yes',
-      '-o', `ControlPath=${controlPath}`,
-      '-o', `ControlPersist=${DEFAULT_CONTROL_PERSIST_SEC}`,
-      '-N',
-    ], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    return transport.spawnMasterProcess(this, parsed, controlPath);
   }
 
   async waitForMasterReady(parsed, controlPath, timeoutSec, master) {
-    const deadline = Date.now() + (timeoutSec * 1000);
-    let pollMs = 250;
-    while (Date.now() < deadline) {
-      const { code } = await this.runSshOutput(parsed, [
-        '-o', 'ControlMaster=no',
-        '-o', `ControlPath=${controlPath}`,
-        '-O', 'check',
-      ]);
-      if (code === 0) return;
-
-      const exited = master.exitCode;
-      if (typeof exited === 'number') {
-        throw new Error(this.processErrorDetail(master, 'SSH master process exited before ready'));
-      }
-      const spawnError = childProcessDiagnostics.get(master)?.error;
-      if (spawnError) throw new Error(this.processErrorDetail(master, 'Failed to start SSH master process'));
-      await new Promise((resolve) => setTimeout(resolve, pollMs));
-      pollMs = Math.min(pollMs * 2, 2000);
-    }
-    throw new Error('SSH ControlMaster connection timed out');
+    return transport.waitForMasterReady(this, parsed, controlPath, timeoutSec, master);
   }
 
   configuredOhPiChamberPassword(instance) {
-    const secret = instance?.auth?.ohpichamberPassword;
-    return secret?.enabled && typeof secret.value === 'string' && secret.value.trim() ? secret.value.trim() : null;
+    return instanceConfig.configuredOhPiChamberPassword(instance);
   }
 
   async resolveRemoteTool(parsed, controlPath, commandName, extraCandidates = []) {
-    const candidateList = [...extraCandidates, `"$(command -v ${commandName} 2>/dev/null)"`].join(' ');
-    const script = [
-      `for candidate in ${candidateList}; do`,
-      '  [ -n "$candidate" ] || continue;',
-      '  [ -x "$candidate" ] || continue;',
-      `  printf '%s' "$candidate";`,
-      '  exit 0;',
-      'done',
-    ].join(' ');
-
-    try {
-      const output = await this.runRemoteCommand(parsed, controlPath, script);
-      return output.trim() || null;
-    } catch {
-      return null;
-    }
+    return remote.resolveRemoteTool(this, parsed, controlPath, commandName, extraCandidates);
   }
 
   async remoteOhPiChamberCandidates(parsed, controlPath) {
-    const script = [
-      `for candidate in ${REMOTE_BIN_CANDIDATES.join(' ')} "$(command -v ohpichamber 2>/dev/null)"; do`,
-      '  [ -n "$candidate" ] || continue;',
-      '  [ -x "$candidate" ] || continue;',
-      `  printf '%s\t%s\n' "$candidate" "$("$candidate" --version 2>/dev/null | head -n 1)";`,
-      'done',
-    ].join(' ');
-
-    let output = '';
-    try {
-      output = await this.runRemoteCommand(parsed, controlPath, script);
-    } catch {
-      return [];
-    }
-
-    const candidates = [];
-    const seen = new Set();
-    for (const line of output.split(/\r?\n/)) {
-      const [binPath, versionRaw] = line.split('\t');
-      const trimmed = (binPath || '').trim();
-      if (!trimmed || seen.has(trimmed)) continue;
-      seen.add(trimmed);
-      candidates.push({ binPath: trimmed, version: parseVersionToken(versionRaw || '') });
-    }
-    return candidates;
+    return remote.remoteOhPiChamberCandidates(this, parsed, controlPath);
   }
 
   async installOhPiChamberManaged(parsed, controlPath, version, preferred) {
-    const bunPath = await this.resolveRemoteTool(parsed, controlPath, 'bun', [
-      REMOTE_BUN_CANDIDATE,
-      '"${XDG_CACHE_HOME:-$HOME/.cache}/.bun/bin/bun"',
-    ]);
-    const npmPath = await this.resolveRemoteTool(parsed, controlPath, 'npm', [`"${REMOTE_NVM_BIN}/npm"`]);
-
-    // bun's global install targets `~/.bun` or `${XDG_CACHE_HOME:-~/.cache}/.bun` (bun 1.3.x XDG-aware);
-    // npm is pinned to a prefix in the user's home so it never touches the root-owned global directory.
-    const bunCommand = bunPath ? `${shellQuote(bunPath)} add -g ohpichamber@${version}` : null;
-    const npmCommand = npmPath
-      // npm is a node script: an nvm npm finds its node only next to itself.
-      ? `mkdir -p "${REMOTE_USER_PREFIX}" && PATH="$(dirname ${shellQuote(npmPath)}):$PATH" ${shellQuote(npmPath)} install -g --prefix "${REMOTE_USER_PREFIX}" ohpichamber@${version}`
-      : null;
-
-    const commands = [];
-    if (preferred === 'npm') {
-      if (npmCommand) commands.push(npmCommand);
-      if (bunCommand) commands.push(bunCommand);
-    } else {
-      if (bunCommand) commands.push(bunCommand);
-      if (npmCommand) commands.push(npmCommand);
-    }
-
-    if (commands.length === 0) {
-      throw new Error('Remote host has neither bun nor npm available');
-    }
-
-    /** @type {unknown} */
-    let lastError = null;
-    for (const command of commands) {
-      try {
-        await this.runRemoteCommand(parsed, controlPath, command);
-        return;
-      } catch (error) {
-        lastError = error;
-      }
-    }
-    throw lastError || new Error('Failed to install OhPiChamber on remote host');
+    return remote.installOhPiChamberManaged(this, parsed, controlPath, version, preferred);
   }
 
   async probeRemoteSystemInfo(parsed, controlPath, port, ohpichamberPassword) {
-    return (await this.probeRemoteServer(parsed, controlPath, port, ohpichamberPassword)).info;
+    return remote.probeRemoteSystemInfo(this, parsed, controlPath, port, ohpichamberPassword);
   }
 
   async probeRemoteServer(parsed, controlPath, port, ohpichamberPassword, { environmentPassword = false } = {}) {
-    const authRequest = `curl -sS --max-time 3 -o /dev/null --write-out '%{http_code}' -c "$COOKIE_FILE"`;
-    /** @type {string | null} */
-    let authCommand = null;
-    if (ohpichamberPassword) {
-      authCommand = `${authRequest} -H 'content-type: application/json' --data ${shellQuote(JSON.stringify({ password: ohpichamberPassword }))} http://127.0.0.1:${port}/auth/session`;
-    } else if (environmentPassword) {
-      authCommand = `[ -n "$OHPICHAMBER_UI_PASSWORD" ] && printf '%s' "$OHPICHAMBER_UI_PASSWORD" | ${authRequest} --data-urlencode password@- http://127.0.0.1:${port}/auth/session`;
-    }
-    const authEnabled = authCommand ? '1' : '0';
-    const script = `AUTH_STATUS=0; INFO_STATUS=0; HEALTH_STATUS=0; BODY_FILE="$(mktemp)"; COOKIE_FILE="$(mktemp)"; cleanup(){ rm -f "$BODY_FILE" "$COOKIE_FILE"; }; trap cleanup EXIT; if command -v curl >/dev/null 2>&1; then if [ "${authEnabled}" = "1" ]; then AUTH_STATUS="$(${authCommand || 'true'} || true)"; if [ "$AUTH_STATUS" = "200" ]; then INFO_STATUS="$(curl -sS --max-time 3 -b "$COOKIE_FILE" -o "$BODY_FILE" --write-out '%{http_code}' http://127.0.0.1:${port}/api/system/info || true)"; else INFO_STATUS="$(curl -sS --max-time 3 -o "$BODY_FILE" --write-out '%{http_code}' http://127.0.0.1:${port}/api/system/info || true)"; fi; else INFO_STATUS="$(curl -sS --max-time 3 -o "$BODY_FILE" --write-out '%{http_code}' http://127.0.0.1:${port}/api/system/info || true)"; fi; HEALTH_STATUS="$(curl -sS --max-time 3 -o /dev/null --write-out '%{http_code}' http://127.0.0.1:${port}/health || true)"; elif command -v wget >/dev/null 2>&1; then wget -qO "$BODY_FILE" http://127.0.0.1:${port}/api/system/info >/dev/null 2>&1; if [ $? -eq 0 ]; then INFO_STATUS=200; fi; wget -qO- http://127.0.0.1:${port}/health >/dev/null 2>&1; if [ $? -eq 0 ]; then HEALTH_STATUS=200; fi; else exit 127; fi; printf 'INFO_STATUS=%s\\nAUTH_STATUS=%s\\nHEALTH_STATUS=%s\\n' "$INFO_STATUS" "$AUTH_STATUS" "$HEALTH_STATUS"; cat "$BODY_FILE" 2>/dev/null || true`;
-    const output = await this.runRemoteCommand(parsed, controlPath, script);
-    const lines = output.split(/\r?\n/);
-    const infoStatus = parseProbeStatusLine(lines[0], 'INFO_STATUS=') || 0;
-    const authStatus = parseProbeStatusLine(lines[1], 'AUTH_STATUS=') || 0;
-    const healthStatus = parseProbeStatusLine(lines[2], 'HEALTH_STATUS=') || 0;
-    const body = lines.slice(3).join('\n');
-    const passwordAccepted = authStatus === 200;
-
-    if (isLivenessHttpStatus(infoStatus)) {
-      if (isAuthHttpStatus(infoStatus)) {
-        if (ohpichamberPassword && authStatus !== 200) {
-          throw new Error(`Remote OhPiChamber requires UI authentication and configured password was rejected (auth status ${authStatus})`);
-        }
-        if (isLivenessHttpStatus(healthStatus)) return { info: {}, passwordAccepted, authStatus };
-        throw new Error('Remote OhPiChamber requires UI authentication on /api/system/info; configure OhPiChamber UI password');
-      }
-    } else if (isLivenessHttpStatus(healthStatus)) {
-      return { info: {}, passwordAccepted, authStatus };
-    } else {
-      throw new Error(`Remote OhPiChamber probe failed (info status ${infoStatus}, health status ${healthStatus})`);
-    }
-
-    try {
-      return { info: JSON.parse(body), passwordAccepted, authStatus };
-    } catch {
-      return { info: {}, passwordAccepted, authStatus };
-    }
+    return remote.probeRemoteServer(this, parsed, controlPath, port, ohpichamberPassword, { environmentPassword });
   }
 
   async remoteServerRunning(parsed, controlPath, port, ohpichamberPassword) {
-    try {
-      await this.probeRemoteSystemInfo(parsed, controlPath, port, ohpichamberPassword);
-      return true;
-    } catch {
-      return false;
-    }
+    return remote.remoteServerRunning(this, parsed, controlPath, port, ohpichamberPassword);
   }
 
   async startRemoteServerManaged(parsed, controlPath, instance, desiredPort, binPath) {
-    const secret = this.configuredOhPiChamberPassword(instance);
-    const remoteBindHost = instance.remoteOhpichamber?.bindHost === '0.0.0.0' ? '0.0.0.0' : '127.0.0.1';
-    if (remoteBindHost === '0.0.0.0' && !secret) {
-      throw new Error('Exposing the remote server to its network requires a UI password');
-    }
-
-    let envPrefix = `PATH="${REMOTE_PATH_PREFIX}:$PATH" OHPICHAMBER_RUNTIME=ssh-remote`;
-    if (secret) {
-      envPrefix += ` OHPICHAMBER_UI_PASSWORD=${shellQuote(secret)}`;
-    }
-    const output = await this.runRemoteCommand(parsed, controlPath, `${envPrefix} ${shellQuote(binPath)} serve --hostname ${remoteBindHost} --port ${desiredPort}`);
-    const port = output.split(/\s+/).map((token) => Number.parseInt(token, 10)).find((value) => Number.isFinite(value));
-    return port || desiredPort;
+    return remote.startRemoteServerManaged(this, parsed, controlPath, instance, desiredPort, binPath);
   }
 
-  // `ohpichamber stop` owns the daemon lifecycle. The HTTP shutdown route sits
-  // behind UI authentication, so it cannot stop a password-protected server.
   async stopRemoteServerBestEffort(parsed, controlPath, remotePort, remoteBinPath) {
-    if (!remoteBinPath) return;
-    try {
-      await this.runRemoteCommand(parsed, controlPath, `${shellQuote(remoteBinPath)} stop --port ${remotePort}`);
-    } catch {
-      void 0;
-    }
+    return remote.stopRemoteServerBestEffort(this, parsed, controlPath, remotePort, remoteBinPath);
   }
 
-  // external: #4132 ControlMaster owns the listener; -O forward reports forwarding status while a -N -L client can report an unrelated shell exit.
   async spawnMainForward(parsed, controlPath, bindHost, localPort, remotePort) {
-    const forwardSpec = `${bindHost}:${localPort}:127.0.0.1:${remotePort}`;
-    if (this.usesControlMaster()) {
-      const { code, stdout, stderr } = await this.controlMasterOperation(parsed, controlPath, 'forward', ['-L', forwardSpec]);
-      if (code !== 0) {
-        throw new Error((stderr || stdout).trim() || `Failed to start main port forward (status: ${code})`);
-      }
-      return null;
-    }
-    return this.spawnSsh(parsed, [
-      ...this.independentConnectionArgs(),
-      '-o', 'ExitOnForwardFailure=yes',
-      '-N',
-      '-L', forwardSpec,
-    ], {
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
+    return forwarding.spawnMainForward(this, parsed, controlPath, bindHost, localPort, remotePort);
   }
 
   async spawnExtraForward(parsed, controlPath, forward) {
-    const args = this.usesControlMaster()
-      ? ['-o', 'ControlMaster=no', '-o', `ControlPath=${controlPath}`, '-O', 'forward']
-      : [...this.independentConnectionArgs(), '-o', 'ExitOnForwardFailure=yes', '-N'];
-    if (forward.type === 'local') {
-      args.push('-L', `${forward.localHost || '127.0.0.1'}:${forward.localPort}:${forward.remoteHost || '127.0.0.1'}:${forward.remotePort}`);
-    } else if (forward.type === 'remote') {
-      args.push('-R', `${forward.remoteHost || '127.0.0.1'}:${forward.remotePort}:${forward.localHost || '127.0.0.1'}:${forward.localPort}`);
-    } else {
-      args.push('-D', `${forward.localHost || '127.0.0.1'}:${forward.localPort}`);
-    }
-    if (!this.usesControlMaster()) {
-      const child = this.spawnSsh(parsed, args, { stdio: ['ignore', 'ignore', 'pipe'] });
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      if (typeof child.exitCode === 'number' || childProcessDiagnostics.get(child)?.error) {
-        throw new Error(this.processErrorDetail(child, `Failed to configure extra SSH forward ${forward.id}`));
-      }
-      return child;
-    }
-
-    const { code, stdout, stderr } = await this.runSshOutput(parsed, args);
-    if (code !== 0) {
-      throw new Error((stderr || stdout || `Failed to configure extra SSH forward ${forward.id}`).trim());
-    }
-    return null;
+    return forwarding.spawnExtraForward(this, parsed, controlPath, forward);
   }
 
   async listRemoteServers(parsed, controlPath, binPath) {
-    const output = await this.runRemoteCommand(parsed, controlPath, `${shellQuote(binPath)} status --json`);
-    const payload = JSON.parse(output.slice(output.indexOf('{')));
-    return payload.instances
-      .filter((entry) => entry.runtime === 'cli' && Number.isInteger(entry.port))
-      .map((entry) => ({
-        port: entry.port,
-        launchMode: entry.launchMode,
-        bindHost: entry.bindHost ?? null,
-        passwordProtected: entry.passwordProtected ?? null,
-      }));
+    return remote.listRemoteServers(this, parsed, controlPath, binPath);
   }
 
-  // A managed server outlives the SSH session on purpose, so every connect has
-  // to look for it before starting another: servers nobody reconnects to pile
-  // up until the host runs out of memory. Returns the server to reuse, or null
-  // when a new one is needed.
-  // `daemon` marks a server the remote CLI started in the background, the only
-  // kind this manager may stop.
   async adoptRunningRemoteServer(instance, parsed, controlPath, binPath) {
-    const password = this.configuredOhPiChamberPassword(instance);
-    const preferredPort = instance.remoteOhpichamber.preferredPort || null;
-    const wantsNetwork = instance.remoteOhpichamber.bindHost === '0.0.0.0';
-
-    let servers = [];
-    try {
-      servers = await this.listRemoteServers(parsed, controlPath, binPath);
-    } catch (error) {
-      this.appendLogWithLevel(instance.id, 'WARN', `Could not list OhPiChamber servers on the remote host; an already running one will not be reused: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    if (preferredPort) {
-      servers = [servers.find((server) => server.port === preferredPort) || { port: preferredPort, launchMode: null, bindHost: null, passwordProtected: null }];
-    }
-
-    for (const server of servers) {
-      const checksPassword = Boolean(password) || server.passwordProtected === true;
-      let probe;
-      try {
-        probe = await this.probeRemoteServer(parsed, controlPath, server.port, password, { environmentPassword: !password && checksPassword });
-      } catch (error) {
-        this.appendLogWithLevel(instance.id, 'INFO', `Not reusing the server on remote port ${server.port}: ${sanitizeProcessDiagnostic(error instanceof Error ? error.message : String(error), password)}`);
-        continue;
-      }
-      const passwordFits = checksPassword ? probe.passwordAccepted : true;
-      if (!passwordFits) {
-        this.appendLogWithLevel(instance.id, 'INFO', `Not reusing the server on remote port ${server.port}: it does not take this instance's UI password (auth status ${probe.authStatus})`);
-        continue;
-      }
-      const { info } = probe;
-      const adopted = { port: server.port, daemon: server.launchMode === 'daemon' };
-      const runningVersion = parseVersionToken(info.ohpichamberVersion || '');
-      const otherVersion = Boolean(runningVersion) && runningVersion !== this.appVersion;
-      const bindFits = !server.bindHost || (wantsNetwork ? server.bindHost === '0.0.0.0' : ['127.0.0.1', '::1', 'localhost'].includes(server.bindHost));
-      if (!otherVersion && bindFits) {
-        return adopted;
-      }
-      if (!adopted.daemon) {
-        if (server.port === preferredPort) return adopted;
-        this.appendLogWithLevel(instance.id, 'INFO', `Not reusing the server on remote port ${server.port}: it runs in the foreground with another version or bind address and is left to its process manager`);
-        continue;
-      }
-      this.appendLogWithLevel(instance.id, 'INFO', `Replacing the managed server on remote port ${server.port}: ${otherVersion ? `it runs OhPiChamber ${runningVersion}` : `it is bound to ${server.bindHost}`}`);
-      await this.stopRemoteServerBestEffort(parsed, controlPath, server.port, binPath);
-      if (await this.remoteServerRunning(parsed, controlPath, server.port, password)) {
-        this.appendLogWithLevel(instance.id, 'WARN', `The managed server on remote port ${server.port} did not stop and keeps running`);
-        if (server.port === preferredPort) return adopted;
-      }
-    }
-    return null;
+    return remote.adoptRunningRemoteServer(this, instance, parsed, controlPath, binPath);
   }
 
   async ensureRemoteServer(instance, parsed, controlPath) {
-    if (instance.remoteOhpichamber.mode === 'external') {
-      if (!instance.remoteOhpichamber.preferredPort) {
-        throw new Error('External mode requires a preferred remote OhPiChamber port');
-      }
-      const port = instance.remoteOhpichamber.preferredPort;
-      this.setStatus(instance.id, 'server_detecting', 'Probing external OhPiChamber server', null, null, port, false, 0, false);
-      await this.probeRemoteSystemInfo(parsed, controlPath, port, this.configuredOhPiChamberPassword(instance));
-      return { remotePort: port, startedByUs: false, ownsRemoteServer: false, remoteBinPath: null };
-    }
-
-    this.setStatus(instance.id, 'remote_probe', 'Checking remote OhPiChamber installation');
-    const installed = await this.remoteOhPiChamberCandidates(parsed, controlPath);
-    let binary = installed.find((candidate) => candidate.version === this.appVersion) || null;
-
-    if (!binary) {
-      const existing = installed[0] || null;
-      if (existing) {
-        this.setStatus(instance.id, 'updating', `Updating remote OhPiChamber from ${existing.version || 'unknown'} to ${this.appVersion}`);
-      } else {
-        this.setStatus(instance.id, 'installing', 'Installing OhPiChamber on remote host');
-      }
-      await this.installOhPiChamberManaged(parsed, controlPath, this.appVersion, instance.remoteOhpichamber.installMethod);
-
-      const afterInstall = await this.remoteOhPiChamberCandidates(parsed, controlPath);
-      binary = afterInstall.find((candidate) => candidate.version === this.appVersion) || afterInstall[0] || existing;
-      if (!binary) {
-        throw new Error('OhPiChamber was installed on the remote host but no ohpichamber binary could be found');
-      }
-    }
-
-    this.setStatus(instance.id, 'server_detecting', 'Detecting managed OhPiChamber server');
-    const adopted = await this.adoptRunningRemoteServer(instance, parsed, controlPath, binary.binPath);
-    let remotePort = adopted?.port || null;
-    let startedByUs = false;
-    if (!remotePort) {
-      this.setStatus(instance.id, 'server_starting', 'Starting managed OhPiChamber server');
-      const desiredPort = instance.remoteOhpichamber.preferredPort || randomPortCandidate(instance.id);
-      remotePort = await this.startRemoteServerManaged(parsed, controlPath, instance, desiredPort, binary.binPath);
-      startedByUs = true;
-    }
-    if (!(await this.remoteServerRunning(parsed, controlPath, remotePort, this.configuredOhPiChamberPassword(instance)))) {
-      throw new Error('Managed OhPiChamber server failed to become reachable');
-    }
-    return { remotePort, startedByUs, ownsRemoteServer: startedByUs || adopted?.daemon === true, remoteBinPath: binary.binPath };
+    return remote.ensureRemoteServer(this, instance, parsed, controlPath);
   }
 
   async disconnectInternal(id, reportIdle) {
-    const timer = this.monitorTimers.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      this.monitorTimers.delete(id);
-    }
-
-    const session = this.sessions.get(id);
-    this.sessions.delete(id);
-
-    if (session) {
-      if (session.ownsRemoteServer && session.remotePort && session.instance.remoteOhpichamber.mode === 'managed' && !session.instance.remoteOhpichamber.keepRunning) {
-        await this.stopRemoteServerBestEffort(session.parsed, session.controlPath, session.remotePort, session.remoteBinPath);
-      }
-      await this.stopControlMasterBestEffort(session.parsed, session.controlPath);
-      const auth = this.sshAuth.get(session.parsed);
-      const children = new Set([
-        session.mainForward,
-        session.master,
-        ...session.extraForwards.map((entry) => entry.child),
-        ...(auth?.children || []),
-      ].filter(Boolean));
-      for (const child of children) {
-        try {
-          child.kill('SIGTERM');
-        } catch {
-          void 0;
-        }
-      }
-      try {
-        await fsp.rm(session.controlPath, { force: true });
-      } catch {
-        void 0;
-      }
-      for (const askpassFilePath of session.askpassCleanupPaths) {
-        try {
-          await fsp.rm(askpassFilePath, { force: true });
-        } catch {
-          void 0;
-        }
-      }
-      this.sshAuth.delete(session.parsed);
-    }
-
-    this.clearRetryAttempt(id);
-    if (reportIdle) {
-      this.setStatus(id, 'idle', null, null, null, null, false, 0, false);
-    }
+    return lifecycle.disconnectInternal(this, id, reportIdle);
   }
 
   async connectBlocking(instance) {
-    const id = instance.id;
-    this.setStatus(id, 'config_resolved', 'Resolving SSH command');
-    const parsed = instance.sshParsed || parseSshCommand(instance.sshCommand);
-    await this.resolveSshConfig(parsed);
-
-    this.setStatus(id, 'auth_check', 'Checking SSH connectivity');
-    const sessionDir = this.ensureSessionDir(id);
-    const controlPath = this.controlPathForInstance(id);
-    try { await fsp.rm(controlPath, { force: true }); } catch { void 0; }
-    const { askpassPath, cleanupPaths: askpassCleanupPaths } = await this.writeAskpassFiles(sessionDir);
-    const sshPassword = instance.auth?.sshPassword?.enabled ? instance.auth.sshPassword.value?.trim() : null;
-    this.sshAuth.set(parsed, { askpassPath, sshPassword, children: new Set() });
-    /** @type {SshSession} */
-    const session = {
-      instance,
-      parsed,
-      sessionDir,
-      controlPath,
-      askpassCleanupPaths,
-      localPort: null,
-      remotePort: null,
-      startedByUs: false,
-      ownsRemoteServer: false,
-      master: null,
-      mainForward: null,
-      extraForwards: [],
-    };
-    this.sessions.set(id, session);
-
-    this.setStatus(id, 'master_connecting', this.usesControlMaster() ? 'Establishing SSH ControlMaster' : 'Checking SSH connectivity');
-    if (this.usesControlMaster()) {
-      session.master = await this.spawnMasterProcess(parsed, controlPath);
-      await this.waitForMasterReady(parsed, controlPath, instance.connectionTimeoutSec || DEFAULT_CONNECTION_TIMEOUT_SEC, session.master);
-    }
-
-    this.setStatus(id, 'remote_probe', 'Probing remote platform');
-    const remoteOs = (await this.runRemoteCommand(parsed, controlPath, 'uname -s', instance.connectionTimeoutSec || DEFAULT_CONNECTION_TIMEOUT_SEC)).trim().toLowerCase();
-    if (!['linux', 'darwin'].includes(remoteOs)) {
-      throw new Error(`Unsupported remote OS: ${remoteOs}`);
-    }
-
-    const { remotePort, startedByUs, ownsRemoteServer, remoteBinPath } = await this.ensureRemoteServer(instance, parsed, controlPath);
-    session.remotePort = remotePort;
-    session.startedByUs = startedByUs;
-    session.ownsRemoteServer = ownsRemoteServer;
-    session.remoteBinPath = remoteBinPath;
-    this.setStatus(id, 'forwarding', 'Setting up port forwards', null, null, remotePort, startedByUs, 0, false);
-
-    const bindHost = sanitizeBindHost(instance.localForward?.bindHost);
-    let localPort = Number(instance.localForward?.preferredLocalPort) || 0;
-    if (!localPort) {
-      localPort = await pickUnusedLocalPort();
-    }
-    if (!(await isLocalPortAvailable(bindHost, localPort))) {
-      localPort = await pickUnusedLocalPort();
-    }
-
-    const mainForward = await this.spawnMainForward(parsed, controlPath, bindHost, localPort, remotePort);
-    session.mainForward = mainForward;
-    if (mainForward) {
-      await new Promise((resolve) => setTimeout(resolve, 250));
-      if (typeof mainForward.exitCode === 'number' || childProcessDiagnostics.get(mainForward)?.error) {
-        throw new Error(this.processErrorDetail(mainForward, `Failed to start main port forward (status: ${mainForward.exitCode ?? 'spawn error'})`));
-      }
-    } else {
-      this.appendLogWithLevel(id, 'INFO', 'Main tunnel forwarded through ControlMaster');
-    }
-
-    const extraErrors = [];
-    for (const forward of instance.portForwards.filter((item) => item.enabled)) {
-      try {
-        const extraForward = await this.spawnExtraForward(parsed, controlPath, forward);
-        if (extraForward) session.extraForwards.push({ id: forward.id, child: extraForward });
-        if (forward.type === 'local' && forward.localPort) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          if (!(await isLocalTunnelReachable(forward.localPort))) {
-            extraErrors.push(`${forward.id}: local listener 127.0.0.1:${forward.localPort} is not reachable`);
-          }
-        }
-      } catch (error) {
-        extraErrors.push(`${forward.id}: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    }
-
-    await waitLocalForwardReady(localPort);
-
-    const localUrl = `http://127.0.0.1:${localPort}`;
-    const label = instance.nickname?.trim() || parsed.destination || id;
-    const clientToken = await this.issueClientToken(localUrl, this.configuredOhPiChamberPassword(instance));
-    await this.updateHostRuntime(id, label, localUrl, clientToken);
-    if (instance.localForward?.preferredLocalPort !== localPort) {
-      await this.persistLocalPort(id, localPort);
-    }
-
-    session.localPort = localPort;
-
-    this.clearRetryAttempt(id);
-    this.setStatus(
-      id,
-      'ready',
-      extraErrors.length === 0 ? 'SSH instance is ready' : `SSH instance is ready with forward warnings: ${extraErrors.join('; ')}`,
-      localUrl,
-      localPort,
-      remotePort,
-      startedByUs,
-      0,
-      false,
-    );
-    this.spawnMonitor(id);
+    return lifecycle.connectBlocking(this, instance);
   }
 
   spawnMonitor(id) {
@@ -1438,45 +386,13 @@ export class ElectronSshManager {
         return;
       }
 
-      /** @type {string | null} */
-      let droppedReason = null;
-      /** @type {string | null} */
-      let detachedNotice = null;
-
-      if (session.mainForward) {
-        if (typeof session.mainForward.exitCode === 'number') {
-          droppedReason = this.processErrorDetail(session.mainForward, `Main SSH forward exited (${session.mainForward.exitCode})`);
-        } else if (childProcessDiagnostics.get(session.mainForward)?.error) {
-          droppedReason = this.processErrorDetail(session.mainForward, 'Main SSH forward failed');
+      let droppedReason = forwarding.forwardFailure(this, session);
+      if (!droppedReason && !session.mainForward && !await forwarding.isLocalTunnelReachable(session.localPort)) {
+        if (!await this.isControlMasterAlive(session.parsed, session.controlPath)) {
+          droppedReason = 'SSH ControlMaster is not reachable';
+        } else {
+          this.appendLogWithLevel(id, 'INFO', 'Local tunnel unreachable but ControlMaster is alive');
         }
-      }
-
-      if (!droppedReason) {
-        const stoppedExtraForward = session.extraForwards.find(({ child }) => (
-          typeof child.exitCode === 'number' || childProcessDiagnostics.get(child)?.error
-        ));
-        if (stoppedExtraForward) {
-          droppedReason = this.processErrorDetail(
-            stoppedExtraForward.child,
-            `Extra SSH forward ${stoppedExtraForward.id} exited`,
-          );
-        }
-      }
-
-      if (!droppedReason) {
-        if (!session.mainForward) {
-          if (await isLocalTunnelReachable(session.localPort)) {
-            // Tunnel alive — skip SSH check
-          } else if (!await this.isControlMasterAlive(session.parsed, session.controlPath)) {
-            droppedReason = 'SSH ControlMaster is not reachable';
-          } else {
-            detachedNotice = 'Local tunnel unreachable but ControlMaster is alive';
-          }
-        }
-      }
-
-      if (detachedNotice) {
-        this.appendLogWithLevel(id, 'INFO', detachedNotice);
       }
       if (!droppedReason) {
         healthyTicks++;
@@ -1507,7 +423,7 @@ export class ElectronSshManager {
 
   async connect(id) {
     const trimmed = String(id || '').trim();
-    if (!trimmed || trimmed === LOCAL_HOST_ID) {
+    if (!trimmed || trimmed === instanceConfig.LOCAL_HOST_ID) {
       throw new Error('SSH instance id is required');
     }
 
@@ -1542,7 +458,7 @@ export class ElectronSshManager {
 
   async disconnect(id) {
     const trimmed = String(id || '').trim();
-    if (!trimmed || trimmed === LOCAL_HOST_ID) {
+    if (!trimmed || trimmed === instanceConfig.LOCAL_HOST_ID) {
       throw new Error('SSH instance id is required');
     }
     await this.disconnectInternal(trimmed, true);

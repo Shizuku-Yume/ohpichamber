@@ -247,12 +247,6 @@ export const SshAdvancedSettings: React.FC<SshAdvancedSettingsProps> = ({
             <Select
               value={draft.localForward.bindHost}
               onValueChange={(value) => {
-                if (value === '0.0.0.0') {
-                  const allow = window.confirm(
-                    t('settings.remoteInstances.page.confirm.bindAllInterfaces'),
-                  );
-                  if (!allow) return;
-                }
                 updateDraft((current) => ({
                   ...current,
                   localForward: {

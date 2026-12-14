@@ -192,24 +192,6 @@ export const RemoteInstancesPage: React.FC = () => {
     }
 
     if (
-      normalized.remoteOhpichamber.mode === 'managed' &&
-      normalized.remoteOhpichamber.bindHost === '0.0.0.0' &&
-      !normalized.auth.ohpichamberPassword?.value?.trim()
-    ) {
-      toast.error(t('settings.remoteInstances.page.validation.remoteLanNeedsPassword'));
-      setAdvancedOpen(true);
-      window.setTimeout(() => uiPasswordRef.current?.focus(), 0);
-      return;
-    }
-
-    if (normalized.localForward.bindHost === '0.0.0.0') {
-      const allow = await confirmSsh('settings.remoteInstances.page.confirm.bindAllInterfaces');
-      if (!allow) {
-        return;
-      }
-    }
-
-    if (
       normalized.auth.sshPassword?.enabled &&
       normalized.auth.sshPassword.value?.trim() &&
       normalized.auth.sshPassword.store !== 'settings'
@@ -490,18 +472,6 @@ export const RemoteInstancesPage: React.FC = () => {
     if (!canDisconnect && draft.remoteOhpichamber.mode === 'external' && !draft.remoteOhpichamber.preferredPort) {
       toast.error(t('settings.remoteInstances.page.validation.externalPortRequired'));
       setAdvancedOpen(true);
-      return;
-    }
-
-    if (
-      !canDisconnect &&
-      draft.remoteOhpichamber.mode === 'managed' &&
-      draft.remoteOhpichamber.bindHost === '0.0.0.0' &&
-      !draft.auth.ohpichamberPassword?.value?.trim()
-    ) {
-      toast.error(t('settings.remoteInstances.page.validation.remoteLanNeedsPassword'));
-      setAdvancedOpen(true);
-      window.setTimeout(() => uiPasswordRef.current?.focus(), 0);
       return;
     }
 

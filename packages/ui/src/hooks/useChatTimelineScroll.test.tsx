@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
@@ -27,9 +27,9 @@ let dom: Window;
 let alignAnchor: (anchor: MessageViewportAnchor) => 'aligned' | 'missing';
 const descriptors = new Map<string, PropertyDescriptor | undefined>();
 
-function Harness() {
+function Harness({ sessionId = 'session' }: { sessionId?: string }) {
     scroll = useChatTimelineScroll({
-        currentSessionId: 'session', currentSessionKey: 'runtime\n/repo\nsession', composerOverlayHeight: 0,
+        currentSessionId: sessionId, currentSessionKey: `runtime\n/repo\n${sessionId}`, composerOverlayHeight: 0,
         messageListRef: { current: { alignViewportAnchor: (anchor) => alignAnchor(anchor) } }, sessionIsWorking: working,
         checkLinkedMessage,
         loadHistoryUntilMessage: async () => { loads += 1; return false; },
@@ -52,7 +52,7 @@ function Harness() {
         };
         registerList(list);
         return () => registerList(null);
-    }, [registerList]);
+    }, [registerList, sessionId]);
     return null;
 }
 
@@ -229,6 +229,23 @@ for (const leaving of ['first reading position', 'changed reading position', 'en
         if (leaving !== 'end') expect(alignments.at(-1)).toEqual({ messageId: 'message', offsetTop: -30 });
     });
 }
+
+test('a previous timeline cannot reassert its end after switching sessions', async () => {
+    jest.useFakeTimers();
+    try {
+        await act(async () => root.render(<Harness sessionId="first" />));
+        await frame();
+        act(() => scroll.goToBottom());
+        await act(async () => root.render(<Harness sessionId="second" />));
+        await frame();
+        const before = writes;
+        node.scrollTop = 250;
+        act(() => jest.advanceTimersByTime(850));
+        expect(writes).toBe(before);
+    } finally {
+        jest.useRealTimers();
+    }
+});
 
 test('clears return-to-end reassert timers across a hidden interval', async () => {
     await render('visible'); await frame();

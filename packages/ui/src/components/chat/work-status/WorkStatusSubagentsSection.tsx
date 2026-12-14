@@ -50,7 +50,7 @@ export const WorkStatusSubagentsSection: React.FC<Props> = ({ sessionId, directo
 
   if (rows.length === 0) return null;
 
-  const busyChildren = rows.filter((row) => row.busy).length;
+  const busyChildren = rows.filter((row) => row.busy || row.waitingOnBackground).length;
 
   return (
     <WorkStatusCollapsibleSection

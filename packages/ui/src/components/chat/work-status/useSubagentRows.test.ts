@@ -40,6 +40,7 @@ const input = (overrides: Partial<DeriveSubagentRowsInput> = {}): DeriveSubagent
   statuses: {},
   statusReady: false,
   statusInvalidated: undefined,
+  backgroundWork: new Set(),
   observedById: new Map(),
   requestsById: new Map(),
   permissions: {},
@@ -98,6 +99,25 @@ describe('subagentElapsedMs', () => {
 });
 
 describe('deriveSubagentRows', () => {
+  test('background activity changes the badge, not cancellation or terminal outcomes', () => {
+    const base = input({
+      children: [session('child')],
+      statuses: { child: 'idle' },
+      backgroundWork: new Set(['child']),
+    });
+    const [waiting] = deriveSubagentRows(base);
+    expect(waiting.waitingOnBackground).toBe(true);
+    expect(waiting.busy).toBe(false);
+    expect(waiting.finished).toBe(false);
+    const [failed] = deriveSubagentRows({
+      ...base,
+      liveSubagents: [subagent({ childSessionId: 'child', status: 'failed' })],
+    });
+    expect(failed.waitingOnBackground).toBe(false);
+    expect(failed.failed).toBe(true);
+    expect(failed.finished).toBe(true);
+  });
+
   test('merges live subagent records with child sessions by childSessionId', () => {
     const child = session('child-uuid', { title: 'Ignored title' });
     const live = subagent({ subagentId: 'NamedScout', name: 'Named Scout', childSessionId: 'child-uuid', status: 'running' });

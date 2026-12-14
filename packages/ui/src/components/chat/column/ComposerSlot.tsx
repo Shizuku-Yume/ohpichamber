@@ -155,7 +155,6 @@ export const ComposerSlot: React.FC<{
     sessionStatusType,
     active,
     scrollToBottomOnSend,
-    resumeToLatestInstant,
 }) => {
         return (
             <div
@@ -195,7 +194,6 @@ export const ComposerSlot: React.FC<{
                     <ChatInput
                         active={active}
                         scrollToBottom={scrollToBottomOnSend}
-                        scrollToLatest={resumeToLatestInstant}
                         draftPresentationExiting={draftPresentationExiting}
                     />
                 )}

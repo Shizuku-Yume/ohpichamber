@@ -18,6 +18,10 @@ import { useSubagentsStore } from '@/stores/useSubagentsStore';
 import { isSessionDirectoryAdmitted } from '@/sync/session-admission-rule';
 import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests';
 import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
+import { useBackgroundShellsStore } from '@/sync/background-shells';
+import { useExtensionWaitsStore } from '@/sync/extension-waits';
+import { usePrWatchStore } from '@/sync/pr-watch';
+import { useWorkflowActivityStore } from '@/sync/workflow-activity';
 
 import { useAllLiveSessions, useAllSessionStatuses, useDirectorySync } from '@/sync/sync-context';
 import type { State } from '@/sync/types';
@@ -42,6 +46,7 @@ export type SubagentRow = {
   blocked: boolean;
   asked: boolean;
   busy: boolean;
+  waitingOnBackground: boolean;
   failed: boolean;
   cancelled: boolean;
   done: boolean;
@@ -110,10 +115,10 @@ const subagentElapsedMs = (row: Pick<SubagentRow, 'child' | 'subagent' | 'report
   return null;
 };
 
-export const subagentRowLook = (row: Pick<SubagentRow, 'blocked' | 'asked' | 'busy' | 'failed' | 'cancelled' | 'done'>): SubagentRowLook => {
+export const subagentRowLook = (row: Pick<SubagentRow, 'blocked' | 'asked' | 'busy' | 'waitingOnBackground' | 'failed' | 'cancelled' | 'done'>): SubagentRowLook => {
   if (row.blocked) return { icon: 'alert', color: 'var(--status-warning)', labelKey: 'chat.workStatus.subagent.needsPermission' };
   if (row.asked) return { icon: 'alert', color: 'var(--status-warning)', labelKey: 'chat.workStatus.subagent.askedQuestion' };
-  if (row.busy) return { icon: 'record-circle', color: 'var(--status-info)', labelKey: 'chat.workStatus.subagent.working' };
+  if (row.busy || row.waitingOnBackground) return { icon: 'record-circle', color: 'var(--status-info)', labelKey: 'chat.workStatus.subagent.working' };
   if (row.failed) return { icon: 'close-circle', color: 'var(--status-error)', labelKey: 'chat.workStatus.subagent.failed' };
   if (row.cancelled) return { icon: 'close-circle', color: 'var(--text-muted, var(--muted-foreground))', labelKey: 'subagents.status.cancelled' };
   if (row.done) return { icon: 'checkbox-circle', color: 'var(--status-success)', labelKey: 'chat.workStatus.subagent.done' };
@@ -126,6 +131,7 @@ export type DeriveSubagentRowsInput = {
   statuses: Readonly<Record<string, State['session_status'][string]>>;
   statusReady: boolean;
   statusInvalidated: Readonly<Record<string, true>> | undefined;
+  backgroundWork: ReadonlySet<string>;
   observedById: ReadonlyMap<string, string>;
   requestsById: ReadonlyMap<string, string>;
   permissions: State['permission'];
@@ -294,19 +300,22 @@ export const deriveSubagentRows = (input: DeriveSubagentRowsInput): SubagentRow[
     const cancelled = !busy && subagentCancelled;
     const failed = !busy && !cancelled && (subagentFailed || observed === 'failed');
 
+    const waitingOnBackground = !subagentTerminal && !failed && !blocked && !asked
+      && !statusIsBusy && subagent?.status !== 'running'
+      && lookupIds.some((id) => input.backgroundWork.has(id));
     const snapshotCovers = Boolean(
       child
       && statusReady
       && !statusInvalidated?.[child.sessionId]
       && panelDirectory !== null,
     );
-    const done = !busy && !failed && !cancelled && (
+    const done = !busy && !waitingOnBackground && !failed && !cancelled && (
       subagentCompleted
       || liveStatus === 'idle'
       || (!liveStatus && (snapshotCovers || observed === 'settled'))
     );
     const finished = !blocked && !asked && (done || failed || cancelled);
-    const rank = blocked || asked ? 0 : busy ? 1 : finished ? 3 : 2;
+    const rank = blocked || asked ? 0 : busy || waitingOnBackground ? 1 : finished ? 3 : 2;
 
     const displayName = resolveSubagentDisplayName(subagent, child);
     const role = subagent?.role?.trim() || null;
@@ -340,6 +349,7 @@ export const deriveSubagentRows = (input: DeriveSubagentRowsInput): SubagentRow[
       blocked,
       asked,
       busy,
+      waitingOnBackground,
       failed,
       cancelled,
       done,
@@ -433,6 +443,30 @@ export const useSubagentsSurfaceShown = (
     || hasSubagentRowInputs(sessionId, sessions, liveSubagents, workflowAgentIds);
 };
 
+const useBackgroundWork = (sessions: readonly Session[], enabled: boolean): ReadonlySet<string> => {
+  const active = useGlobalSessionStatusStore((state) => enabled ? state.activeSessionIds : null);
+  const workflows = useWorkflowActivityStore((state) => enabled ? state.runningSessionIds : null);
+  const shells = useBackgroundShellsStore((state) => enabled ? state.sessionIds : null);
+  const watches = usePrWatchStore(useShallow((state) => enabled ? [...state.bySession.keys()] : []));
+  const waits = useExtensionWaitsStore(useShallow((state) => enabled ? [...state.bySession.keys()] : []));
+  return React.useMemo(() => {
+    const background = new Set([...(workflows ?? []), ...(shells ?? []), ...watches, ...waits]);
+    if (!background.size && !active?.size) return background;
+    const parents = new Map<string, string>();
+    for (const session of sessions) {
+      if (session.parentSessionId && session.archivedAt === undefined) parents.set(session.sessionId, session.parentSessionId);
+    }
+    const pending = new Set([...background, ...(active ?? [])]);
+    for (const id of pending) {
+      const parentId = parents.get(id);
+      if (!parentId) continue;
+      background.add(parentId);
+      pending.add(parentId);
+    }
+    return background;
+  }, [active, sessions, shells, waits, watches, workflows]);
+};
+
 export const useSubagentRows = (sessionId: string | null, directory: string | null): SubagentRow[] => {
   const providers = useConfigStore((state) => state.providers);
   const projects = useProjectsStore((state) => state.projects);
@@ -478,6 +512,7 @@ export const useSubagentRows = (sessionId: string | null, directory: string | nu
     return [...ids];
   }, [children, liveSubagents]);
 
+  const backgroundWork = useBackgroundWork(sessions, trackedIds.length > 0);
   const observedChildren = useGlobalSessionStatusStore(React.useCallback((state) => trackedIds
     .flatMap((id) => {
       if (state.statusById.has(id)) return [`${id}\tbusy`];
@@ -513,6 +548,7 @@ export const useSubagentRows = (sessionId: string | null, directory: string | nu
       statuses,
       statusReady,
       statusInvalidated,
+      backgroundWork,
       observedById,
       requestsById,
       permissions,
@@ -526,6 +562,7 @@ export const useSubagentRows = (sessionId: string | null, directory: string | nu
       sessionId,
     });
   }, [
+    backgroundWork,
     children,
     directory,
     forms,

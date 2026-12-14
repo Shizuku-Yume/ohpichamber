@@ -9,7 +9,8 @@ import { I18nProvider } from '@/lib/i18n';
 import { SyncProvider } from '@/sync/sync-context';
 import { getSyncChildStores } from '@/sync/sync-refs';
 import { useSessionActivityTimingStore } from '@/sync/session-activity-timing';
-import { useGlobalSessionStatusStore } from '@/sync/global-session-status';
+import { setWorkflowRunningSessions } from '@/sync/workflow-activity';
+import { replaceGlobalSessionStatusById, useGlobalSessionStatusStore } from '@/sync/global-session-status';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { useSubagentsStore } from '@/stores/useSubagentsStore';
@@ -134,6 +135,49 @@ describe('subagent status rows', () => {
     expect(icon()).toBe('#oc-checkbox-circle');
     expect(rowContent().textContent).toMatch(/^Child/);
     expect(row().getAttribute('aria-label')).toContain('Done');
+  });
+
+  test('shows work below an idle row, without subscribing to the idle child as a live turn', async () => {
+    const grandchild = session('grandchild', { parentSessionId: child.sessionId });
+    const leaf = session('leaf', { parentSessionId: grandchild.sessionId });
+    await publish({ session: [parent, child, grandchild, leaf], session_status: { child: 'idle' }, sessionStatusReady: true });
+    expect(icon()).toBe('#oc-checkbox-circle');
+    try {
+      await act(async () => replaceGlobalSessionStatusById(new Map([[leaf.sessionId, { status: 'running', directory }]])));
+      expect(icon()).toBe('#oc-record-circle');
+      expect(rowButtons()).toHaveLength(1);
+      expect(container.textContent).toContain('1/1');
+      expect(row().getAttribute('aria-label')).toContain('is working');
+      await act(async () => setWorkflowRunningSessions([grandchild.sessionId]));
+      await act(async () => replaceGlobalSessionStatusById(new Map()));
+      expect(icon()).toBe('#oc-record-circle');
+      await publish({ permission: { child: [childApproval] } });
+      expect(icon()).toBe('#oc-alert');
+      await publish({ permission: {} });
+      expect(icon()).toBe('#oc-record-circle');
+      await act(async () => setWorkflowRunningSessions(['unrelated']));
+      expect(icon()).toBe('#oc-checkbox-circle');
+    } finally {
+      await act(async () => {
+        replaceGlobalSessionStatusById(new Map());
+        setWorkflowRunningSessions([]);
+      });
+    }
+  });
+
+  test('rejoins live activity when child links arrive after the reconnect snapshot', async () => {
+    const grandchild = session('grandchild', { parentSessionId: child.sessionId });
+    await publish({ session_status: { child: 'idle' }, sessionStatusReady: true });
+    try {
+      await act(async () => replaceGlobalSessionStatusById(new Map([[grandchild.sessionId, { status: 'running', directory }]])));
+      expect(icon()).toBe('#oc-checkbox-circle');
+      await publish({ session: [parent, child, grandchild] });
+      expect(icon()).toBe('#oc-record-circle');
+      await publish({ session: [parent, child, { ...grandchild, parentSessionId: 'another' }] });
+      expect(icon()).toBe('#oc-checkbox-circle');
+    } finally {
+      await act(async () => replaceGlobalSessionStatusById(new Map()));
+    }
   });
 
   test('leaves workflow agents in Workflows while still showing ordinary children', async () => {

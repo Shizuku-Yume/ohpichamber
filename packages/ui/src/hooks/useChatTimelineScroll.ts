@@ -190,6 +190,8 @@ export const useChatTimelineScroll = ({
         const previous = workingSessionRef.current;
         workingSessionRef.current = { key: currentSessionKey, working: sessionIsWorking };
         if (previous.key !== currentSessionKey) {
+            lastStreamingReplyRef.current = null;
+            sendGlideUntilRef.current = 0;
             turnEndGlideUntilRef.current = 0;
         } else if (previous.working && !sessionIsWorking) {
             turnEndGlideUntilRef.current = performance.now() + TURN_END_GLIDE_WINDOW_MS;
@@ -335,6 +337,7 @@ export const useChatTimelineScroll = ({
         for (const timer of goToBottomReassertTimersRef.current) clearTimeout(timer);
         goToBottomReassertTimersRef.current = [];
     }, []);
+    React.useLayoutEffect(() => clearGoToBottomReasserts, [clearGoToBottomReasserts, currentSessionKey]);
 
     const resumeFollow = React.useCallback((passStops: boolean) => {
         isAtEndRef.current = true;
@@ -367,9 +370,7 @@ export const useChatTimelineScroll = ({
 
     const takeViewport = React.useCallback(() => { restoreRef.current?.cancel(); onManualNavigation(); }, [onManualNavigation]);
 
-    const goToBottom = React.useCallback((mode: 'instant' | 'smooth' = 'instant') => {
-        jumpToEnd(mode, !isLiveFollowActive());
-    }, [isLiveFollowActive, jumpToEnd]);
+    const goToBottom = React.useCallback((mode: 'instant' | 'smooth' = 'instant') => jumpToEnd(mode, !isLiveFollowActive()), [isLiveFollowActive, jumpToEnd]);
 
     const streamingAutoFollowEnabled = useUIStore((state) => state.streamingAutoFollowEnabled);
     const streamingAutoFollowEnabledRef = React.useRef(streamingAutoFollowEnabled);
@@ -1288,9 +1289,8 @@ export const useChatTimelineScroll = ({
 
     React.useEffect(() => () => {
         cancelShowButtonTimer();
-        clearGoToBottomReasserts();
         restoreRef.current?.cancel();
-    }, [cancelShowButtonTimer, clearGoToBottomReasserts]);
+    }, [cancelShowButtonTimer]);
 
     React.useEffect(() => {
         if (!onActiveTurnChange) return;

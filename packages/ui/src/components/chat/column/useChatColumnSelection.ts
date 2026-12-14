@@ -1,10 +1,12 @@
 import React from 'react';
+import { useShownAfter } from '@/hooks/useShownAfter';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useSessionRenderable } from '@/sync/sync-context';
 import { useShownSessionSelection } from '../useShownSessionSelection';
 import { usePinnedSessionDirectory } from '../usePinnedSessionDirectory';
 
 const SESSION_SWITCH_HOLD_MS = 400;
+const STARVED_SWITCH_MS = 300;
 
 export type PinnedSelection = { sessionId: string; directory: string | null };
 
@@ -36,21 +38,22 @@ export const useChatColumnSelection = ({
     );
     const liveSessionRenderable = useSessionRenderable(liveSessionId ?? '', liveSessionDirectory ?? undefined);
     const shownSelectionRef = React.useRef(liveSelection);
-    const [expiredHoldSessionId, setExpiredHoldSessionId] = React.useState<string | null>(null);
     const holdPreviousTimeline = Boolean(liveSessionId)
         && !liveSessionRenderable
         && liveSessionId !== materializedDraftSessionId
         && shownSelectionRef.current.sessionId !== null
-        && shownSelectionRef.current.sessionId !== liveSessionId
-        && expiredHoldSessionId !== liveSessionId;
-    React.useEffect(() => {
-        if (!holdPreviousTimeline || !liveSessionId) return;
-        const timer = window.setTimeout(() => setExpiredHoldSessionId(liveSessionId), SESSION_SWITCH_HOLD_MS);
-        return () => window.clearTimeout(timer);
-    }, [holdPreviousTimeline, liveSessionId]);
+        && shownSelectionRef.current.sessionId !== liveSessionId;
     const targetSelection = holdPreviousTimeline ? shownSelectionRef.current : liveSelection;
-    const { sessionId: currentSessionId, directory: currentSessionDirectory } = useShownSessionSelection(targetSelection, draftOpen);
-    shownSelectionRef.current = { sessionId: currentSessionId, directory: currentSessionDirectory };
+    const deferred = useShownSessionSelection(targetSelection, draftOpen);
+    const expired = useShownAfter(
+        liveSessionId !== null && deferred.sessionId !== liveSessionId,
+        holdPreviousTimeline ? SESSION_SWITCH_HOLD_MS : STARVED_SWITCH_MS,
+    );
+    const shown = expired ? liveSelection : deferred;
+    const { sessionId: currentSessionId, directory: currentSessionDirectory } = shown;
+    React.useLayoutEffect(() => {
+        shownSelectionRef.current = shown;
+    }, [shown]);
 
     return {
         pinned,

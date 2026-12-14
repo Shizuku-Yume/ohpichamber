@@ -28,15 +28,12 @@ import { SurfaceInput } from './surfaceInput';
 import { SurfacePointer } from './surfacePointer';
 import { SurfaceScrollbar } from './surfaceScrollbar';
 
-export { DEFAULT_TERMINAL_FONT_FAMILY, loadTerminalFontFamily, terminalFontSize, type GhosttyTerminalFont } from './surfaceFonts';
+export { DEFAULT_TERMINAL_FONT_FAMILY, loadTerminalFontFamily, terminalFontSize } from './surfaceFonts';
 export {
   shouldBlinkTerminalCursor,
   terminalContentOriginY,
   terminalGridCellAt,
   terminalLinkAtPositionWithRange,
-  type GhosttyGridPoint,
-  type GhosttySelectionPosition,
-  type TerminalLinkWithRange,
 } from './surfaceGrid';
 export { TerminalPasteArbiter } from './surfaceInput';
 export {
@@ -46,7 +43,6 @@ export {
   isTerminalPasteShortcut,
   isTerminalZoomShortcut,
   terminalViewportScrollShortcut,
-  type TerminalViewportScroll,
 } from './surfaceKeys';
 export {
   advanceTerminalSelectionClickSequence,
@@ -54,11 +50,8 @@ export {
   resolveTerminalMouseData,
   terminalWheelArrowData,
   terminalWheelDeltaRows,
-  type TerminalMouseDataResolution,
-  type TerminalSelectionClickSequence,
-  type TerminalWheelRows,
 } from './surfaceMouse';
-export { terminalScrollbarGeometry, terminalScrollbarOffsetAtPointer, type TerminalScrollbarGeometry } from './surfaceScrollbar';
+export { terminalScrollbarGeometry, terminalScrollbarOffsetAtPointer } from './surfaceScrollbar';
 
 const CURSOR_BLINK_INTERVAL_MS = 500;
 

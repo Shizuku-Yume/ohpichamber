@@ -39,8 +39,7 @@ import { sessionRelocation, prepareRelocation, finalizeRelocation } from './regi
 import { deleteWorktreeArchiveFamily, retireWorktreeArchiveDelete, deleteSession } from './registry-deletion.ts';
 
 export type {
-  Entry, IdleSessionRestartOutcome, IdleSessionRestartTarget, NativeEntryResult, SessionForkResult,
-  SessionList, SessionWarmingScope, SessionWorkspaceScope,
+  Entry, NativeEntryResult, SessionForkResult, SessionList, SessionWorkspaceScope,
 } from './registry-state.ts';
 
 export class SessionRegistry {

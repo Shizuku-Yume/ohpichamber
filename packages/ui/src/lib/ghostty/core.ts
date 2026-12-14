@@ -5,8 +5,6 @@ import { GhosttyInput, type GhosttyKeyInput, type GhosttyMouseInput } from './co
 import { GhosttySelection, type GhosttyPointInput, type GhosttySelectionRange } from './coreSelection';
 import { GhosttySnapshotReader } from './coreSnapshot';
 
-export type { GhosttyMouseInput } from './coreInput';
-export type { GhosttyPointInput, GhosttySelectionRange } from './coreSelection';
 export { GHOSTTY_CELL_WIDE, ghosttyCellText } from './coreSnapshot';
 
 const encoder = new TextEncoder();

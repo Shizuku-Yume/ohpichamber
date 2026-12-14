@@ -26,6 +26,3 @@ const useWorktreeBootstrapStatus = (directory: string | null) => {
 
 export const useWorktreeBootstrapPending = (directory: string | null): boolean =>
   useWorktreeBootstrapStatus(directory) === 'pending';
-
-export const useWorktreeBootstrapFailed = (directory: string | null): boolean =>
-  useWorktreeBootstrapStatus(directory) === 'failed';

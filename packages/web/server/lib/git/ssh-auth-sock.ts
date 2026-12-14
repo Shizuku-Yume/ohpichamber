@@ -5,9 +5,6 @@ import path from 'node:path';
 
 const gpgconfCandidates = ['gpgconf', '/opt/homebrew/bin/gpgconf', '/usr/local/bin/gpgconf'];
 const GPGCONF_TIMEOUT_MS = 5_000;
-const gpgAgentLaunchesWithoutSocket = new Set<string>();
-const gpgAgentLaunchesInFlight = new Map<string, Promise<string | null>>();
-
 type GpgconfResult = { status: 'ok'; stdout: string } | { status: 'failed' } | { status: 'timed-out' };
 const isSocketPath = async (candidate: string) => {
   if (!candidate) {
@@ -32,12 +29,12 @@ const killProcessGroup = (pid: number | undefined) => {
   }
 };
 
-const runGpgconfCandidate = (command: string, args: string[]) => new Promise<GpgconfResult>((resolve) => {
+const runGpgconfCandidate = (command: string, args: string[], env: NodeJS.ProcessEnv) => new Promise<GpgconfResult>((resolve) => {
   let settled = false;
   let stdout = '';
   let child: ReturnType<typeof spawn>;
   try {
-    child = spawn(command, args, { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    child = spawn(command, args, { env, detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     resolve({ status: 'failed' });
     return;
@@ -63,9 +60,9 @@ const runGpgconfCandidate = (command: string, args: string[]) => new Promise<Gpg
   child.once('close', (code: number | null) => settle(code === 0 ? { status: 'ok', stdout } : { status: 'failed' }));
 });
 
-const runGpgconf = async (args: string[]) => {
+const runGpgconf = async (args: string[], env: NodeJS.ProcessEnv) => {
   for (const candidate of gpgconfCandidates) {
-    const result = await runGpgconfCandidate(candidate, args);
+    const result = await runGpgconfCandidate(candidate, args, env);
     if (result.status === 'ok') {
       return result.stdout;
     }
@@ -76,68 +73,51 @@ const runGpgconf = async (args: string[]) => {
   return '';
 };
 
-const launchGpgAgent = async (candidate: string) => {
-  await runGpgconf(['--launch', 'gpg-agent']);
-  const retried = (await runGpgconf(['--list-dirs', 'agent-ssh-socket'])).trim();
-  if (retried && await isSocketPath(retried)) {
-    return retried;
-  }
-  gpgAgentLaunchesWithoutSocket.add(candidate);
-  return null;
-};
-
 const RESOLUTION_RETRY_MS = 30_000;
-let memoized: { scope: string; value: string | null; at: number } | undefined;
+const MAX_SCOPES = 32;
+const resolutions = new Map<string, { value: string | null; at: number }>();
 const inflights = new Map<string, Promise<string | null>>();
 
-const resolveSshAuthSockUncached = async () => {
-  const existing = (process.env.SSH_AUTH_SOCK || '').trim();
-  if (existing) {
-    return existing;
-  }
+const discoverSocket = async (home: string, env: NodeJS.ProcessEnv) => {
+  const gpgSock = path.join(env.GNUPGHOME || path.join(home, '.gnupg'), 'S.gpg-agent.ssh');
+  if (await isSocketPath(gpgSock)) return gpgSock;
 
-  if (process.platform === 'win32') {
-    return null;
-  }
+  const lookup = async () => (await runGpgconf(['--list-dirs', 'agent-ssh-socket'], env)).trim();
+  const candidate = await lookup();
+  if (!candidate) return null;
+  if (await isSocketPath(candidate)) return candidate;
+  await runGpgconf(['--launch', 'gpg-agent'], env);
+  const retried = await lookup();
+  return await isSocketPath(retried) ? retried : null;
+};
 
-  const gpgSock = path.join(os.homedir(), '.gnupg', 'S.gpg-agent.ssh');
-  if (await isSocketPath(gpgSock)) {
-    return gpgSock;
+const resolveInScope = async (scope: string, home: string, env: NodeJS.ProcessEnv) => {
+  const cached = resolutions.get(scope);
+  if (cached) {
+    if (cached.value === null && Date.now() - cached.at < RESOLUTION_RETRY_MS) return null;
+    if (cached.value !== null && await isSocketPath(cached.value)) return cached.value;
   }
-
-  const candidate = (await runGpgconf(['--list-dirs', 'agent-ssh-socket'])).trim();
-  if (candidate && await isSocketPath(candidate)) {
-    return candidate;
+  const value = await discoverSocket(home, env);
+  resolutions.delete(scope);
+  if (resolutions.size >= MAX_SCOPES) {
+    const oldest = resolutions.keys().next();
+    if (!oldest.done) resolutions.delete(oldest.value);
   }
-
-  if (!candidate || gpgAgentLaunchesWithoutSocket.has(candidate)) {
-    return null;
-  }
-
-  let launch = gpgAgentLaunchesInFlight.get(candidate);
-  if (!launch) {
-    launch = launchGpgAgent(candidate).finally(() => gpgAgentLaunchesInFlight.delete(candidate));
-    gpgAgentLaunchesInFlight.set(candidate, launch);
-  }
-  return launch;
+  resolutions.set(scope, { value, at: Date.now() });
+  return value;
 };
 
 export const resolveSshAuthSock = async () => {
-  const existing = (process.env.SSH_AUTH_SOCK || '').trim();
-  if (existing) {
-    return existing;
-  }
-  const scope = `${os.homedir()}\0${process.env.PATH || ''}`;
-  if (memoized && memoized.scope === scope) {
-    if (memoized.value === null && Date.now() - memoized.at < RESOLUTION_RETRY_MS) return null;
-    if (memoized.value !== null && await isSocketPath(memoized.value)) return memoized.value;
-  }
+  const existing = process.env.SSH_AUTH_SOCK?.trim();
+  if (existing) return existing;
+  if (process.platform === 'win32') return null;
+  const env = { ...process.env };
+  const home = env.HOME || os.homedir();
+  const scope = JSON.stringify([home, env.PATH, env.GNUPGHOME]);
   let inflight = inflights.get(scope);
   if (!inflight) {
-    inflight = resolveSshAuthSockUncached().finally(() => { inflights.delete(scope); });
+    inflight = resolveInScope(scope, home, env).finally(() => { inflights.delete(scope); });
     inflights.set(scope, inflight);
   }
-  const value = await inflight;
-  memoized = { scope, value, at: Date.now() };
-  return value;
+  return inflight;
 };

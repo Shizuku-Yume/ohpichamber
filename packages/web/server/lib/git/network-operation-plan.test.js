@@ -641,6 +641,10 @@ describe('Git network operation planner', () => {
     'ssh://-oProxyCommand=touch@example.com/owner/repo.git',
     'ssh://example.com/owner/repo.git?key=secret',
     'git@example.com:owner/repo.git?key=secret',
+    'git@_mirror:owner/repo.git',
+    'git@mirror_:owner/repo.git',
+    'git@mirror_work:../repo.git',
+    'git@mirror_work:owner/repo.git?access_token=secret',
     'git@example.com:owner/repo.git#private',
     'https://example.com/owner/repo%0A.git',
     'https://dev.azure.com/example-org/CRM 2.0/_git/CRM Example',
@@ -654,6 +658,7 @@ describe('Git network operation planner', () => {
     'https://example.com/owner/repo.git',
     'ssh://example.com/owner/repo.git',
     'git@example.com:owner/repo.git',
+    'git@mirror_work:owner/repo.git',
     'https://dev.azure.com/example-org/CRM%202.0/_git/CRM%20Example',
   ])('accepts strict authoritative endpoint %s', async (endpoint) => {
     const endpointAuthority = {

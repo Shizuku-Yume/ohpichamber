@@ -5,6 +5,7 @@ import {
   HostGitContributorDestinationCandidatesSchema,
   HostGitContributorDestinationSchema,
   HostGitHydrationSchema,
+  HostGitRedactedEndpointSchema,
   HostGitNetworkOperationPlanSchema,
   HostGitNetworkOperationSnapshotSchema,
   HostGitStatusBatchEntrySchema,
@@ -509,3 +510,12 @@ describe('host git checkout trust and bootstrap schemas', () => {
   });
 });
 
+
+test('accepts only interior underscores in SCP aliases without relaxing path or credential guards', () => {
+  const accepts = (displayUrl: string) => HostGitRedactedEndpointSchema.safeParse({ displayUrl, fingerprint }).success;
+  expect(accepts('git@mirror_1:org/repo.git')).toBe(true);
+  for (const value of ['_mirror:org/repo', 'mirror_:org/repo', 'mirror_1:-option', 'mirror_1:../repo',
+    'mirror_1:org/repo?token=unsafe', 'https://user:password@example.com/repo']) {
+    expect(accepts(value)).toBe(false);
+  }
+});

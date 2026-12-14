@@ -282,11 +282,10 @@ export function parseLfsPointer(content: string | Buffer, { maxBytes = LFS_DISCO
   return Object.freeze({ oid: oid[1] ?? '', size: numericSize });
 }
 
-export async function scanLfsPushObjects(objectIdsOutput: string | Buffer, query: LfsQuery) {
+async function* publicationCandidates(objectIdsOutput: string | Buffer, query: LfsQuery) {
   const limits = LFS_DISCOVERY_LIMITS;
   const text = boundedText(objectIdsOutput, limits.maxFilesBytes, 'Push object listing');
   if (text && !text.endsWith('\n')) throw lfsError('Push object listing is incomplete');
-  const pointers = new Map<string, Readonly<LfsPointer>>();
   const prefix = Buffer.from('version https://git-lfs.github.com/spec/');
   for (let offset = 0; offset < text.length;) {
     const batch = [];
@@ -310,13 +309,19 @@ export async function scanLfsPushObjects(objectIdsOutput: string | Buffer, query
     }
     if (!candidates.length) continue;
     for (const { content } of await readSmallBlobs(query, candidates, limits, 'Push object')) {
-      if (!content.subarray(0, prefix.length).equals(prefix)) continue;
-      const pointer = parseLfsPointer(content);
-      if (!pointer) throw lfsError('LFS pointer is malformed');
-      if (pointers.has(pointer.oid) && pointers.get(pointer.oid)?.size !== pointer.size) throw lfsError('LFS pointer sizes disagree');
-      pointers.set(pointer.oid, pointer);
-      if (pointers.size > limits.maxPublicRecords) throw lfsError('Push LFS object limit exceeded', 'LFS_DISCOVERY_LIMIT_EXCEEDED');
+      if (content.subarray(0, prefix.length).equals(prefix)) yield content;
     }
+  }
+}
+
+export async function scanLfsPushObjects(objectIdsOutput: string | Buffer, query: LfsQuery) {
+  const pointers = new Map<string, Readonly<LfsPointer>>();
+  for await (const content of publicationCandidates(objectIdsOutput, query)) {
+    const pointer = parseLfsPointer(content);
+    if (!pointer) throw lfsError('LFS pointer is malformed');
+    if (pointers.has(pointer.oid) && pointers.get(pointer.oid)?.size !== pointer.size) throw lfsError('LFS pointer sizes disagree');
+    pointers.set(pointer.oid, pointer);
+    if (pointers.size > LFS_DISCOVERY_LIMITS.maxPublicRecords) throw lfsError('Push LFS object limit exceeded', 'LFS_DISCOVERY_LIMIT_EXCEEDED');
   }
   return [...pointers.values()];
 }
@@ -471,10 +476,13 @@ export function discoverLfs({
   if (!needed && !pointerScanComplete) {
     throw lfsError('LFS pointer scan did not cover every tracked file', 'LFS_DISCOVERY_LIMIT_EXCEEDED');
   }
+  const hasExtension = [...effectiveConfig.keys()].some((key) => key.startsWith('lfs.extension.'));
+  const cleanFilter = !hasExtension && effectiveConfig.get('filter.lfs.clean') === SAFE_FILTERS['filter.lfs.clean']
+    ? SAFE_FILTERS['filter.lfs.clean'] : null;
   let client: LfsClient;
   if (!needed) {
     client = Object.freeze({ status: 'not-required' });
-  } else if (lfsBinaryAvailable) {
+  } else if (lfsBinaryAvailable && (cleanFilter || (pointerScanComplete && pointers.length === 0))) {
     client = Object.freeze({ status: 'available' });
   } else {
     client = Object.freeze({
@@ -489,5 +497,45 @@ export function discoverLfs({
     pointers: Object.freeze(pointers),
     endpoint,
     client,
+    cleanFilter,
   });
+}
+
+type LocalGitQuery = (args: string[], input: Buffer, maxOutputBytes: number) => Promise<Buffer>;
+type PushEndpointListing = () => Promise<string>;
+
+const OBJECT_ID = '[0-9a-f]{40}(?:[0-9a-f]{24})?';
+const LISTED_TIP = new RegExp(`^(${OBJECT_ID})\\trefs/(?:heads|tags)/\\S+$`);
+const PRESENT_TIP = new RegExp(`^(${OBJECT_ID}) (?:commit|tag) [0-9]+$`);
+
+const listPublicationObjects = async (sourceSha: string, excluded: string[], query: LocalGitQuery) => {
+  const revisions = [sourceSha, ...excluded.map((sha) => `^${sha}`)].map((line) => `${line}\n`).join('');
+  return query(['rev-list', '--objects', '--no-object-names', '--stdin'], Buffer.from(revisions), LFS_DISCOVERY_LIMITS.maxFilesBytes);
+};
+
+const tipsPresentLocally = async (listPushEndpoint: PushEndpointListing, query: LocalGitQuery) => {
+  const listing = await listPushEndpoint();
+  const lines = listing.split('\n');
+  lines.pop();
+  const listed = new Set(lines.flatMap((line) => LISTED_TIP.exec(line)?.[1] ?? []));
+  if (!listed.size) return [];
+  const metadata = String(await query(['cat-file', '--batch-check'], Buffer.from([...listed].map((sha) => `${sha}\n`).join('')),
+    LFS_DISCOVERY_LIMITS.maxFilesBytes));
+  return metadata.split('\n').flatMap((line) => PRESENT_TIP.exec(line)?.[1] ?? []).filter((sha) => listed.has(sha));
+};
+
+export async function scanLfsPublication(sourceSha: string, query: LocalGitQuery, listPushEndpoint: PushEndpointListing) {
+  const batch: LfsQuery = (args, input) => query(args, input ?? Buffer.alloc(0), LFS_DISCOVERY_LIMITS.maxBatchBytes);
+  let objects;
+  try {
+    objects = await listPublicationObjects(sourceSha, [], query);
+    const first = await publicationCandidates(objects, batch).next();
+    if (first.done) return [];
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'LFS_DISCOVERY_LIMIT_EXCEEDED')) throw error;
+  }
+  const published = await tipsPresentLocally(listPushEndpoint, query);
+  if (published.length) objects = await listPublicationObjects(sourceSha, published, query);
+  if (!objects) throw lfsError('Push LFS object limit exceeded', 'LFS_DISCOVERY_LIMIT_EXCEEDED');
+  return scanLfsPushObjects(objects, batch);
 }

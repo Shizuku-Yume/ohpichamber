@@ -466,7 +466,7 @@ export function createNetworkHydration(
       if (!discovery.needed) lfs.push({ path: lfsPath, status: 'not-needed' });
       else if (discovery.client.status === 'missing') lfs.push({
         path: lfsPath, status: 'client-missing',
-        error: publicError('GIT_LFS_CLIENT_MISSING', 'Git LFS is required for this checkout; install git-lfs and retry'),
+        error: publicError('GIT_LFS_CLIENT_MISSING', 'Install Git LFS on the server if needed, then run git lfs install and retry.'),
       });
       else {
         const { candidate: { endpoint: rawEndpoint }, source } = resolvedLfsEndpoint(discovery.endpoint);
@@ -481,7 +481,9 @@ export function createNetworkHydration(
             ], context, deadline);
             await controls.markStepCompleted('transferred');
             await commandResult(transfer.auxiliaryPlan, controls, [
-              '-c', `lfs.url=${rawEndpoint}`, 'lfs', 'checkout',
+              '-c', `lfs.url=${rawEndpoint}`,
+              ...(discovery.cleanFilter ? ['-c', `filter.lfs.clean=${discovery.cleanFilter}`] : []),
+              'lfs', 'checkout',
             ], context, deadline);
           } finally {
             if (await safeRevoke(transfer.context, hydrationPlan.operationId)) {

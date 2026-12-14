@@ -15,7 +15,7 @@ import { resolveWorktreeProjectContext } from './worktree-project.js';
 import { removeWorktree, findRegisteredWorktree, WORKTREE_BUSY_MESSAGE } from './worktree-removal.js';
 import { readGitConfigValue, toTaskTitle } from './worktree-metadata.js';
 import { publishWorktreeTopologyChange } from './worktree-topology.js';
-import { commitSnapshot, fingerprintWorktreeRestore, readWorktreeStateTree, writeWorktreeSnapshot, applyWorktreeArchiveSnapshot, worktreeArchiveError } from './worktree-snapshot.js';
+import { commitSnapshot, fingerprintWorktreeRestore, snapshotStillIntact, writeWorktreeSnapshot, applyWorktreeArchiveSnapshot, worktreeArchiveError } from './worktree-snapshot.js';
 import { cleanBranchName } from './existing-branch-refs.js';
 import { isNonNullObject, isString } from '../shared/guards.js';
 import type { BootstrapOptions, RestoreFingerprint, WorktreeArchiveBoundOwner, WorktreeArchiveCapturedOwner, WorktreeArchiveInput, WorktreeArchiveSessionService, WorktreeLeaseControl, WorktreeProjectContext } from './service-contracts.js';
@@ -209,10 +209,9 @@ export async function archiveWorktree(
         ? error.worktreeArchiveOwner
         : undefined;
       owner ??= errorOwner;
-      const snapshotTree = (await runGitCommand(context.primaryWorktree, ['rev-parse', `${snapshot.commit}^{tree}`])).stdout?.trim();
       const intact = await checkPathExists(worktreeDirectory)
         && await findRegisteredWorktree(context.primaryWorktree, targetCanonical)
-        && (await readWorktreeStateTree(worktreeDirectory).catch(() => null))?.tree === snapshotTree;
+        && await snapshotStillIntact(worktreeDirectory, snapshot).catch(() => false);
       if (owner && !errorOwner) await archiveSessions.rollbackWorktreeArchive(owner, !intact);
       if (intact) {
         const removed = await withGitRepositoryMutationQueue(context.primaryWorktree, () => (
@@ -277,10 +276,9 @@ const archiveRegisteredWorktree = async ({ directory, id, worktreeDirectory, tar
       disposeInstance: input?.disposeInstance,
     }, options);
   } catch (error) {
-    const snapshotTree = (await runGitCommand(context.primaryWorktree, ['rev-parse', `${snapshot.commit}^{tree}`])).stdout?.trim();
     const intact = await checkPathExists(worktreeDirectory)
       && await findRegisteredWorktree(context.primaryWorktree, targetCanonical)
-      && (await readWorktreeStateTree(worktreeDirectory).catch(() => null))?.tree === snapshotTree;
+      && await snapshotStillIntact(worktreeDirectory, snapshot).catch(() => false);
     if (intact) {
       await withGitRepositoryMutationQueue(context.primaryWorktree, () => (
         runGitCommand(context.primaryWorktree, ['update-ref', '-d', ref, snapshot.commit])

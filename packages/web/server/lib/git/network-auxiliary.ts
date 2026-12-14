@@ -5,7 +5,7 @@ import { fingerprintRemoteUrl, redactRemoteUrl } from '../source-control/url-red
 import { GIT_CREDENTIAL_NONCE_ENV } from './credential-broker.js';
 import { normalizeGitRemoteEndpoint } from './credential-resolver.js';
 import { hydrationError, withDerivedFromRemote } from './hydration-results.js';
-import { scanLfsPushObjects, resolveLfsPushConfig, LFS_DISCOVERY_LIMITS } from './lfs-discovery.js';
+import { scanLfsPublication, resolveLfsPushConfig, LFS_DISCOVERY_LIMITS } from './lfs-discovery.js';
 import { auditTransportPart, authoritativeProviderAccountId } from './network-audit.js';
 import { managedEnvironment } from './network-commands.js';
 import {
@@ -180,10 +180,17 @@ export function createNetworkAuxiliary(
     const operationId = `${plan.operationId}:lfs-upload`;
     const recordId = `git:${operationId}`;
     try {
-      const objects = await localGit(plan.directory, ['rev-list', '--objects', '--no-object-names', occupied(plan.sourceSha), '--'], controls, deadline,
-        { maxOutputBytes: LFS_DISCOVERY_LIMITS.maxFilesBytes, rawOutput: true });
-      const pointers = await scanLfsPushObjects(objects, (args, input) => localGit(plan.directory, args, controls, deadline,
-        { input, maxOutputBytes: LFS_DISCOVERY_LIMITS.maxBatchBytes, rawOutput: true }));
+      const pointers = await scanLfsPublication(occupied(plan.sourceSha), (args, input, maxOutputBytes) =>
+        localGit(plan.directory, args, controls, deadline, { input, maxOutputBytes, rawOutput: true }), async () => {
+        const probe = await transport(plan, controls, deadline);
+        try {
+          await revalidate(plan, controls, deadline);
+          const result = await commandResult(plan, controls, ['ls-remote', '--heads', '--tags', '--', occupied(plan.rawEndpoint)], probe, deadline);
+          return String(result.stdout);
+        } finally {
+          if (await safeRevoke(probe, plan.operationId)) rethrow(operationError('UNKNOWN', 'Git credential cleanup failed', 500));
+        }
+      });
       if (!pointers.length) return false;
       const configRef = `${plan.sourceSha}:.lfsconfig`;
       const configObject = await localGit(plan.directory, ['cat-file', '--batch-check'], controls, deadline,

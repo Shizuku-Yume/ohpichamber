@@ -14,7 +14,7 @@ const buildRegistry = (handlerImpl = () => null) => {
 
 describe('createIpcRegistry', () => {
   test('covers every desktop command with a schema and a handler', () => {
-    expect(specCommands.length).toBe(98);
+    expect(specCommands.length).toBe(99);
     for (const command of specCommands) {
       expect(command.startsWith('desktop_')).toBe(true);
       expect(specs[command].schema).toBeInstanceOf(z.ZodType);

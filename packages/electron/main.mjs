@@ -29,6 +29,7 @@ import { createRuntimeConfigGate } from './packaged-runtime-config.mjs';
 import { settleMainProcessCompileCache } from './compile-cache.mjs';
 import { probeDirectHostWithRetry } from './host-probe-policy.mjs';
 import { registerDesktopContextMenu } from './context-menu-registration.mjs';
+import { createBrowserPanelAgentActions } from './browser-panel-agent-actions.mjs';
 import { createBrowserPanelChallenges } from './browser-panel-challenges.mjs';
 import { createBrowserPanelPopups } from './browser-panel-popups.mjs';
 import { createDesktopDevPreviews } from './desktop-dev-previews.mjs';
@@ -442,8 +443,13 @@ const {
   getMenuTargetWindow, dispatchOpenMiniChat,
 });
 
+const browserPanelAgentActions = createBrowserPanelAgentActions();
 const desktopCommandHandlers = {
-  ...createBrowserDriveCommandHandlers({ resolveBrowserPanelContents, sshManager, getWebPort: () => (state.serverHandle ? state.serverHandle.getPort() : 0) }),
+  ...createBrowserDriveCommandHandlers({
+    resolveBrowserPanelContents, sshManager,
+    getWebPort: () => (state.serverHandle ? state.serverHandle.getPort() : 0),
+    agentActions: browserPanelAgentActions,
+  }),
   ...menuCommands,
   ...launchAtLoginCommands,
   ...createDesktopPreferenceCommands({ state, mutateSettingsRoot, setupTray }),
@@ -594,6 +600,7 @@ const desktopContextMenu = registerDesktopContextMenu({
 const browserPanelPopups = createBrowserPanelPopups({
   partition: BROWSER_PANEL_PARTITION,
   logLoadError: (message, error) => log.warn(message, error),
+  agentActions: browserPanelAgentActions,
 });
 const isBrowserPanelPopup = browserPanelPopups.isBrowserPanelPopup;
 

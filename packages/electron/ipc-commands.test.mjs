@@ -185,6 +185,18 @@ const table = {
       { op: 'click' },
     ],
   },
+  desktop_browser_agent_action: {
+    accepts: [
+      { webContentsId: 3, active: true, sessionId: 'ses_1' },
+      { webContentsId: 3, active: false, sessionId: null },
+      { webContentsId: 3, active: false },
+    ],
+    rejects: [
+      { webContentsId: '3', active: true },
+      { webContentsId: 3, active: 'yes' },
+      { webContentsId: 3, active: true, sessionId: '' },
+    ],
+  },
   desktop_browser_stage_upload: {
     accepts: [
       { files: [{ name: 'a.txt', base64: 'aGk=' }] },

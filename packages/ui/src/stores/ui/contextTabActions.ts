@@ -348,7 +348,7 @@ export const createContextTabActions: UIStoreSlice<
   // An agent's page gets its own tab in the background: never the tab
   // the user is on, never an existing tab that happens to show the same
   // address, and the panel stays as the user left it.
-  openAgentBrowserTab: (directory, url, ownerSessionId) => {
+  openAgentBrowserTab: (directory, url, ownerSessionId, options) => {
     const normalizedDirectory = normalizeDirectoryPath((directory || '').trim());
     if (!normalizedDirectory) return null;
     browserTabSequence += 1;
@@ -359,7 +359,8 @@ export const createContextTabActions: UIStoreSlice<
       targetPath: url.trim(),
       dedupeKey,
       label: null,
-      ownerSessionId
+      ownerSessionId,
+      usesUserLogins: options?.usesUserLogins === true,
     }, {
       reveal: false
     });

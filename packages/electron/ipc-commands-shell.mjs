@@ -187,6 +187,14 @@ export const shellCommandSpecs = {
     }),
     remoteSafe: false,
   },
+  desktop_browser_agent_action: {
+    schema: z.object({
+      webContentsId,
+      active: z.boolean(),
+      sessionId: z.string().min(1).max(256).nullable().optional(),
+    }),
+    remoteSafe: false,
+  },
   desktop_browser_stage_upload: {
     schema: z.object({
       files: z.array(z.object({

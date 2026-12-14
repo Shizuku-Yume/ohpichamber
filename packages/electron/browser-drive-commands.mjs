@@ -33,8 +33,9 @@ const focusEmulatedPanelContents = new WeakSet();
  * @param {(rawId: number) => import('electron').WebContents} deps.resolveBrowserPanelContents
  * @param {{ diagnosticLogSnapshots: () => import('ohpichamber/server/lib/diagnostics/contracts.js').SshDiagnosticOptions }} deps.sshManager
  * @param {() => number} deps.getWebPort
+ * @param {ReturnType<typeof import('./browser-panel-agent-actions.mjs').createBrowserPanelAgentActions> | null} [deps.agentActions]
  */
-export const createBrowserDriveCommandHandlers = ({ resolveBrowserPanelContents, sshManager, getWebPort }) => {
+export const createBrowserDriveCommandHandlers = ({ resolveBrowserPanelContents, sshManager, getWebPort, agentActions = null }) => {
   const browserPanelDriver = createBrowserPanelDriver();
   const browserUploadStaging = createBrowserUploadStaging(app.getPath('temp'));
   return {
@@ -176,6 +177,13 @@ export const createBrowserDriveCommandHandlers = ({ resolveBrowserPanelContents,
         throw new Error('Only files staged for this upload can be attached');
       }
       return browserPanelDriver.run(target, args.op, args);
+    },
+    'desktop_browser_agent_action': async (_browserWindow, args) => {
+      if (!agentActions) return { ok: true };
+      const target = resolveBrowserPanelContents(args.webContentsId);
+      if (args.active) agentActions.start(target, args.sessionId ?? null);
+      else agentActions.end(target);
+      return { ok: true };
     },
     'desktop_browser_stage_upload': async (_browserWindow, args) => {
       return { paths: await browserUploadStaging.stage(args.files) };

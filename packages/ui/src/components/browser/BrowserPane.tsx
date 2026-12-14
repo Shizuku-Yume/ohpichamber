@@ -36,6 +36,7 @@ export type BrowserPaneProps = {
   siteDirectory: string;
   tabID: string;
   ownerSessionId: string | null;
+  usesUserLogins?: boolean;
   showHome?: boolean;
   registerBackHandler?: (handler: (() => boolean) | null) => void;
   visible: boolean;
@@ -57,7 +58,7 @@ const browserPartitionOf = (agentProfile = false): string => (
 );
 
 const WebviewBrowser: React.FC<BrowserPaneProps> = (props) => {
-  const { directory: tabsDirectory, siteDirectory: directory, tabID, ownerSessionId, visible, panelOpen = visible } = props;
+  const { directory: tabsDirectory, siteDirectory: directory, tabID, ownerSessionId, usesUserLogins = false, visible, panelOpen = visible } = props;
   const { t } = useI18n();
   const webviewRef = React.useRef<WebviewElement | null>(null);
   const [webviewElement, setWebviewElement] = React.useState<WebviewElement | null>(null);
@@ -66,7 +67,7 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = (props) => {
     setWebviewElement(node);
   }, []);
   const agentBrowserSharesLogins = useUIStore((state) => state.agentBrowserSharesLogins);
-  const partition = browserPartitionOf(ownerSessionId !== null && !agentBrowserSharesLogins);
+  const partition = browserPartitionOf(ownerSessionId !== null && !usesUserLogins && !agentBrowserSharesLogins);
 
   const [zoomLevel, setZoomLevel] = React.useState(0);
   const zoomLevelRef = React.useRef(0);

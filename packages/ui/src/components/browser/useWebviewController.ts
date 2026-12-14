@@ -16,6 +16,7 @@ import {
   type BrowserViewport,
 } from '@/lib/browser/viewport';
 import { useWebviewFocusGuard, type HoldPageFocus } from './useWebviewFocusGuard';
+import { useAgentInputMark } from './useAgentInputMark';
 import { readEventPayload } from './useWebviewNavigation';
 import { revealStage, useWebviewReadiness, VIEW_READY_TIMEOUT_MS, waitForTwoFrames } from './useWebviewReadiness';
 import { usePageDrawn } from './usePageDrawn';
@@ -232,6 +233,7 @@ export function useWebviewController({
   }, [driveStep, ownerSessionId, webviewElement]);
 
   const guardAgentAction = useWebviewFocusGuard(webviewElement, stageRef);
+  const markAgentInput = useAgentInputMark(webviewRef);
   const answeringOwnDialogs = React.useCallback(async <T,>(action: string, acceptDialogs: boolean, run: () => Promise<T>): Promise<T | JsonObject> => {
     if (ownerSessionId === null) return run();
     if (action === 'browser.dialog') {
@@ -265,22 +267,22 @@ export function useWebviewController({
   }, [driveStep, ownerSessionId]);
 
   const actionQueueRef = React.useRef<ReturnType<Controller['run']>>(Promise.resolve());
-  const runControlAction = React.useCallback((action: string, parameters: ActionParameters) => {
+  const runControlAction = React.useCallback((action: string, parameters: ActionParameters, actingSessionId: string | null = null) => {
     const next = actionQueueRef.current.catch(() => undefined).then(async () => {
       if (isAuthPending()) throw new Error('The browser panel is busy. Try again later.');
       setAgentDriven(true);
       agentBusy.current = true;
       try {
-        return await guardAgentAction((holdPageFocus) => (
+        return await guardAgentAction((holdPageFocus) => markAgentInput(action, actingSessionId, () => (
           answeringOwnDialogs(action, parameters.dialog === 'accept', () => performControlAction(action, parameters, holdPageFocus))
-        ));
+        )));
       } finally {
         agentBusy.current = false;
       }
     });
     actionQueueRef.current = next;
     return next;
-  }, [agentBusy, answeringOwnDialogs, guardAgentAction, isAuthPending, performControlAction, setAgentDriven]);
+  }, [agentBusy, answeringOwnDialogs, guardAgentAction, isAuthPending, markAgentInput, performControlAction, setAgentDriven]);
 
   const describeTab = React.useCallback(() => {
     const webview = webviewRef.current;

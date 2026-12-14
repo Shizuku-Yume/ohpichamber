@@ -7,13 +7,15 @@ const BROWSER_PANEL_POPUP_WEB_PREFERENCES = {
   contextIsolation: true,
   nodeIntegration: false,
 };
+const USER_ACTIVATION_PRESS_EVENTS = new Set(['rawKeyDown', 'keyDown', 'mouseDown', 'pointerDown', 'gestureTapDown', 'touchStart']);
 
 /**
  * @param {object} options
  * @param {string} options.partition
  * @param {(message: string, error: unknown) => void} options.logLoadError
+ * @param {ReturnType<typeof import('./browser-panel-agent-actions.mjs').createBrowserPanelAgentActions> | null} [options.agentActions]
  */
-export const createBrowserPanelPopups = ({ partition, logLoadError }) => {
+export const createBrowserPanelPopups = ({ partition, logLoadError, agentActions = null }) => {
   const browserPanelPopups = new WeakSet();
 
   const loadUrlInsideWebContents = (contents, rawUrl, loadOptions) => {
@@ -30,7 +32,8 @@ export const createBrowserPanelPopups = ({ partition, logLoadError }) => {
     }
   };
 
-  const openBrowserPanelTab = (contents, { url, background, referrer }) => {
+  /** @param {import('electron').WebContents} contents @param {{ url: string, background: boolean, referrer?: import('electron').Referrer, sessionId?: string }} target */
+  const openBrowserPanelTab = (contents, { url, background, referrer, sessionId }) => {
     const host = contents.hostWebContents;
     if (!host || host.isDestroyed()) {
       loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
@@ -38,7 +41,7 @@ export const createBrowserPanelPopups = ({ partition, logLoadError }) => {
     }
     host.send('ohpichamber:emit', {
       event: 'ohpichamber:browser-panel-open-tab',
-      detail: { webContentsId: contents.id, url, background, referrer },
+      detail: sessionId ? { webContentsId: contents.id, url, background, referrer, sessionId } : { webContentsId: contents.id, url, background, referrer },
     });
   };
 
@@ -77,11 +80,24 @@ export const createBrowserPanelPopups = ({ partition, logLoadError }) => {
   /** @param {import('electron').WebContents} contents */
   const attachPopupRouting = (contents) => {
     const isUserPanelPage = () => contents.session === session.fromPartition(partition);
+    if (agentActions) {
+      contents.on('input-event', (_event, input) => {
+        if (USER_ACTIVATION_PRESS_EVENTS.has(input.type)) agentActions.userInput(contents);
+      });
+    }
 
     contents.setWindowOpenHandler(({ url, disposition, postBody, referrer }) => {
-      const target = isUserPanelPage()
-        ? browserPanelWindowOpenTarget({ url, disposition, hasPostBody: Boolean(postBody) })
-        : 'in-place';
+      const agentAction = agentActions?.actingSession(contents) ?? null;
+      const target = browserPanelWindowOpenTarget({ url, disposition, hasPostBody: Boolean(postBody), agentActing: agentAction !== null });
+      if (target === 'deny') return { action: 'deny' };
+      if (target === 'agent-tab') {
+        openBrowserPanelTab(contents, { url, background: true, referrer, sessionId: agentAction?.sessionId ?? undefined });
+        return { action: 'deny' };
+      }
+      if (!isUserPanelPage()) {
+        loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
+        return { action: 'deny' };
+      }
       if (target === 'popup') {
         const hostWindow = contents.hostWebContents ? BrowserWindow.fromWebContents(contents.hostWebContents) : null;
         return {

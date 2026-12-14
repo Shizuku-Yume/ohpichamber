@@ -8,8 +8,7 @@ import {
   wasBrowserTabOpenedWithAddress,
   type BrowserTabReferrer,
 } from '@/lib/browser/devServerWait';
-import { browserTabRequestSchema, openBrowserTabFromLink, useBrowserTabReferrer } from '@/hooks/useBrowserTabReferrer';
-import { openBrowserTabForSession } from '@/lib/browser/controlClient';
+import { useBrowserTabReferrer } from '@/hooks/useBrowserTabReferrer';
 import { suggestFromHistory } from '@/lib/browser/history';
 import { selectBrowserHistory, useBrowserHistoryStore } from '@/stores/useBrowserHistoryStore';
 import {
@@ -20,18 +19,17 @@ import {
 } from '@/lib/browser/devTunnel';
 import { useDevServerWait } from '@/hooks/useDevServerWait';
 import { readEventPayload, useWebviewNavigation } from './useWebviewNavigation';
+import { useBrowserOpenTabRequests } from './useBrowserOpenTabRequests';
 import type { BrowserPaneProps } from './BrowserPane';
 
-const BROWSER_OPEN_TAB_EVENT = 'ohpichamber:browser-panel-open-tab';
-
-type AddressOptions = Pick<BrowserPaneProps, 'initialUrl' | 'directory' | 'siteDirectory' | 'tabID' | 'ownerSessionId' | 'visible'> & {
+type AddressOptions = Pick<BrowserPaneProps, 'initialUrl' | 'directory' | 'siteDirectory' | 'tabID' | 'ownerSessionId' | 'usesUserLogins' | 'visible'> & {
   webviewElement: WebviewElement | null;
   webviewRef: React.RefObject<WebviewElement | null>;
   agentDriven: boolean;
 };
 
 export function useWebviewAddress({
-  initialUrl, directory: tabsDirectory, siteDirectory: directory, tabID, ownerSessionId, visible,
+  initialUrl, directory: tabsDirectory, siteDirectory: directory, tabID, ownerSessionId, usesUserLogins = false, visible,
   webviewElement, webviewRef, agentDriven,
 }: AddressOptions) {
   const setContextPanelTabTargetPath = useUIStore((state) => state.setContextPanelTabTargetPath);
@@ -184,26 +182,7 @@ export function useWebviewAddress({
     };
   }, [directory, loadUrl, webviewElement]);
 
-  React.useEffect(() => {
-    if (!webviewElement) return;
-    const onOpenTab = (event: Event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const request = browserTabRequestSchema.safeParse(event.detail);
-      if (!request.success) return;
-      let ownId = -1;
-      try {
-        ownId = webviewElement.getWebContentsId();
-      } catch {
-        return;
-      }
-      if (request.data.webContentsId !== ownId) return;
-      openBrowserTabFromLink(tabDirectory, request.data.referrer, () => (ownerSessionId !== null
-        ? openBrowserTabForSession(request.data.url, { directory: tabDirectory, sessionId: ownerSessionId })
-        : useUIStore.getState().openContextBrowser(tabDirectory, request.data.url, { reveal: !request.data.background })));
-    };
-    window.addEventListener(BROWSER_OPEN_TAB_EVENT, onOpenTab);
-    return () => window.removeEventListener(BROWSER_OPEN_TAB_EVENT, onOpenTab);
-  }, [ownerSessionId, tabDirectory, webviewElement]);
+  useBrowserOpenTabRequests(webviewElement, tabDirectory, ownerSessionId, usesUserLogins);
 
   return {
     tabDirectory, startUrl, initialSrc, initialReferrer, navigation, address, setAddress,

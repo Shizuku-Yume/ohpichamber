@@ -37,13 +37,14 @@ test('every TUI-visible OMP setting has a placement and no hand-kept id list rem
   expect((contract as Record<string, unknown>).OMP_SETTING_IDS).toBeUndefined();
   const all = orderedSettings();
   const tuiVisible = all.filter(s => s.ui?.tab !== undefined);
-  expect(tuiVisible.length).toBe(487);
+  expect(tuiVisible.length).toBe(526);
 
   for (const setting of tuiVisible) {
     const placement = OMP_SETTING_PLACEMENTS[setting.id];
     expect(placement, `Missing placement for TUI-visible setting ${setting.id}`).toBeDefined();
     expect(placement.type, `Placement for ${setting.id} must not be hidden`).not.toBe('hidden');
     expect(['page', 'engine', 'tui-only', 'owned-by', 'config-only', 'boundary'], setting.id).toContain(placement.type);
+    if (setting.id.startsWith('tui.')) expect(placement.type, setting.id).toBe('tui-only');
     if (placement.type === 'owned-by') {
       expect(placement.owner.length, setting.id).toBeGreaterThan(0);
     }
@@ -86,6 +87,14 @@ test('reads surface, owner and condition from the pinned definitions', async () 
     expect(byId.get('compaction.thresholdPercent')).toMatchObject({ placement: { type: 'page', page: 'sessions', section: 'compaction' } });
     expect(byId.has('enabledModels')).toBe(false);
     expect(byId.has('tui.renderMermaid')).toBe(false);
+    expect(byId.has('images.autoResize')).toBe(false);
+    expect(byId.get('images.noAutoResize')).toMatchObject({
+      placement: { type: 'page', page: 'chat', section: 'images' }, value: false, default: false,
+    });
+    expect(byId.get('task.pendingJobs')).toMatchObject({
+      placement: { type: 'engine' }, value: 'handoff', enumValues: ['handoff', 'block'],
+    });
+    expect(byId.get('usage.refreshInterval')?.options?.map(option => option.value)).toEqual(['30s', '1m', '5m', 'off']);
     expect(byId.get('tools.artifactTailLines')).toMatchObject({ placement: { type: 'engine' } });
     expect(byId.has('cycleOrder')).toBe(false);
     // OMP's own `ui.condition` travels with the descriptor and is evaluated
@@ -148,16 +157,24 @@ test('only GUI-owned settings are exposed: boundary, tui-only and unwritten page
   for (const id of ['skills.registryUrl', 'plan.autosaveDir', 'tui.renderSvg', 'stt.enabled', 'collab.relayUrl']) {
     expect(OMP_SETTING_EXPOSED_IDS.has(id), id).toBe(false);
   }
-  // Terminal renderer switches, print mode, and two silent egress toggles have
+  // Terminal renderer switches, print mode, and sensitive settings have
   // no GUI consumer: they stay in config.yml and the route refuses them.
   for (const id of [
     'read.renderMarkdown', 'read.toolResultPreview', 'mcp.renderMarkdownResults',
     'async.printWake', 'extensionRenderers.assistantText',
+    'tools.approvalKeys', 'input.confirmInterrupt', 'composer.predictionTimeoutMs', 'display.toolActivity',
+    'display.usage.enabled', 'display.usage.items', 'display.stepSummaries', 'startup.modelScopeNotice',
   ]) {
     expect(OMP_SETTING_PLACEMENTS[id], id).toEqual({ type: 'tui-only' });
     expect(OMP_SETTING_EXPOSED_IDS.has(id), id).toBe(false);
   }
-  for (const id of ['dev.autoqa', 'spotlight.experiment.enabled']) {
+  for (const id of [
+    'dev.autoqa', 'spotlight.experiment.enabled', 'providers.anthropic.dumpRefusals', 'speech.cloud',
+    'providers.openaiExternalWebAccess', 'providers.webSearchProviderChoice', 'images.questionRouting',
+    'lsp.projectConfig', 'lsp.localBinaries', 'lsp.workspaceDiagnostics', 'toolInterceptor.enabled',
+    'gitlab.enabled', 'act.enabled', 'ssh.multiplexing', 'task.peerMessaging', 'dev.perfSampling',
+    'codexResets.expirySalvage',
+  ]) {
     expect(OMP_SETTING_PLACEMENTS[id], id).toEqual({ type: 'boundary' });
     expect(OMP_SETTING_EXPOSED_IDS.has(id), id).toBe(false);
   }
@@ -182,7 +199,9 @@ test('a moved row is absent from state and refused on write', async () => {
       'dev.autoqa', 'spotlight.experiment.enabled', 'secrets.enabled', 'providers.fetch',
       'git.enabled', 'completion.notify', 'error.notify', 'ask.notify',
       'exa.enabled', 'exa.searchDelayMs', 'providers.webSearchTimeoutSeconds',
-      'commands.enableOpencodeUser', 'commands.enableOpencodeProject',
+      'commands.enableOpencodeProject', 'images.autoResize', 'compaction.idleMethodOrder',
+      'providers.anthropic.dumpRefusals', 'speech.cloud', 'lsp.projectConfig', 'lsp.localBinaries',
+      'lsp.workspaceDiagnostics', 'gitlab.enabled', 'toolInterceptor.enabled', 'task.peerMessaging',
     ];
     for (const id of moved) {
       expect(byId.has(id), id).toBe(false);
@@ -207,8 +226,7 @@ test('discovery exposes only the pinned boolean controls on Commands and Skills'
   for (const id of rows) expect(types.get(id)).toBe('boolean');
   for (const id of [
     'skills.customDirectories', 'skills.ignoredSkills', 'skills.manualSkills', 'skills.includeSkills',
-    'commands.enableClaudeUser', 'commands.enableOpencodeProject', 'commands.enableOpencodeUser',
-    'skills.enableClaudeUser', 'skills.enableCodexUser',
+    'commands.enableOpencodeProject',
   ]) {
     expect(OMP_SETTING_PLACEMENTS[id]).toEqual({ type: 'config-only' });
     expect(OMP_SETTING_EXPOSED_IDS.has(id)).toBe(false);
@@ -869,7 +887,7 @@ test('the auto thinking ceiling reports its condition against defaultThinkingLev
   } finally { await f.close(); }
 });
 
-test('provider tier/protocol, subagent/advisor tier, and voice agent-speech placements are exposed and writable', async () => {
+test('provider, agent, voice and OMP controls write through to native settings', async () => {
   const f = await fixture();
   try {
     const read = await f.native.read('workspace_1', '0');
@@ -910,6 +928,19 @@ test('provider tier/protocol, subagent/advisor tier, and voice agent-speech plac
       { id: 'tier.advisor', value: 'flex' },
       { id: 'tts.localVoice', value: 'maeve' },
       { id: 'tts.localSpeed', value: 1.2 },
+      { id: 'images.noAutoResize', value: true },
+      { id: 'git.childRepoDiscovery', value: false },
+      { id: 'thinkingProgressUpdates', value: true },
+      { id: 'tier.devin', value: 'priority' },
+      { id: 'providers.anthropic.cacheKeepalive', value: false },
+      { id: 'usage.refreshInterval', value: 'off' },
+      { id: 'exa.searchMode', value: 'full' },
+      { id: 'compaction.handoffTimeoutSeconds', value: 300 },
+      { id: 'compaction.spotlightTargetTokens', value: 32000 },
+      { id: 'find.timeoutMs', value: 60000 },
+      { id: 'task.pendingJobs', value: 'block' },
+      { id: 'task.maxIdleAgents', value: 4 },
+      { id: 'prewalk.escalateTimeoutMs', value: 2000 },
     ];
     await f.native.write('workspace_1', '1', {
       expectedRevision: read.revision,
@@ -1115,7 +1146,7 @@ test('a value no generic row can draw is owned by the control that writes it, or
   // writes them or stay in config.yml; none sits on a page as a hollow row.
   expect(OMP_SETTING_PLACEMENTS['retry.fallbackChains']).toEqual({ type: 'owned-by', owner: 'sessions.fallback-model' });
   expect(OMP_SETTING_EXPOSED_IDS.has('retry.fallbackChains')).toBe(true);
-  for (const id of ['tools.approval', 'tools.restrictedFolders', 'compaction.methodOrder', 'ttsr.disabledRules', 'bash.patterns', 'model.toolCallLoopGuard.exemptTools', 'task.perCallModelAllow', 'goal.continuationModes', 'tools.commandInline']) {
+  for (const id of ['tools.approval', 'tools.restrictedFolders', 'compaction.methodOrder', 'compaction.idleMethodOrder', 'ttsr.disabledRules', 'bash.patterns', 'model.toolCallLoopGuard.exemptTools', 'task.perCallModelAllow', 'goal.continuationModes', 'tools.commandInline']) {
     expect(OMP_SETTING_PLACEMENTS[id], id).toEqual({ type: 'config-only' });
     expect(OMP_SETTING_EXPOSED_IDS.has(id), id).toBe(false);
   }
@@ -1165,8 +1196,8 @@ test('every exposed OMP row has a label and description in both locales', () => 
     for (const id of drawn) {
       const label = `settings.omp.items.${id}.label`;
       const description = `settings.omp.items.${id}.description`;
-      if (!entries.has(label)) missing.push(`${locale}: ${label}`);
-      if (!entries.has(description)) missing.push(`${locale}: ${description}`);
+      if (!entries.get(label)?.trim()) missing.push(`${locale}: ${label}`);
+      if (!entries.get(description)?.trim()) missing.push(`${locale}: ${description}`);
       if (locale !== 'en' && entries.has(description) && entries.get(description) === english.get(description)) {
         untranslated.push(`${locale}: ${description}`);
       }
@@ -1218,7 +1249,7 @@ test('every page and engine option has a label and, where OMP describes it, a de
         const keys = [`settings.omp.items.${id}.options.${slug}`];
         if (option.description !== undefined) keys.push(`${keys[0]}.description`);
         for (const key of keys) {
-          if (!entries.has(key)) {
+          if (!entries.get(key)?.trim()) {
             missing.set(key, [...(missing.get(key) ?? []), locale]);
             continue;
           }

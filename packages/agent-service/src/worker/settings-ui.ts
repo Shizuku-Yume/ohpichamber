@@ -15,7 +15,8 @@ import type { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';
  * - `engine`: long-tail settings rendered on the OMP Settings page.
  * - `tui-only`: terminal presentation or terminal interaction.
  * - `owned-by <settingsItem>`: an existing OhPiChamber control already owns and writes the concept.
- * - `boundary`: holds endpoints, credentials or listeners (relay, share, telemetry). Configured in config.yml only; never rendered or written by a GUI route.
+ * - `config-only`: no usable GUI control or session consumer.
+ * - `boundary`: data disclosure, host access, credentials or policy. Never rendered or written by a GUI route.
  *
  * Every TUI-visible setting from OMP's `orderedSettings()` is placed here.
  * Untabbed settings default to `hidden` unless explicitly placed below.
@@ -23,12 +24,9 @@ import type { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';
 const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'auth.unpausedProviders': 'boundary',
   'tui.renderEmbeds': 'tui-only',
-  'encourageEdits': 'config-only',
   // Internal: cache-economics tuning.
   'providers.cacheWarmingStrategy': 'config-only',
-  // Internal: cache-economics tuning.
   'providers.cacheWarmingCompactPercent': 'config-only',
-  // Internal: cache-economics tuning.
   'providers.cacheWarmingCompactTokens': 'config-only',
   'live.endpoint': 'boundary',
   'live.apiKey': 'boundary',
@@ -59,11 +57,12 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'binja.python': 'boundary',
   'mcp.evalNamespaces': 'config-only',
   'mcp.builtinTransforms': 'config-only',
-  // --- appearance (50) ---
+  // --- appearance (61) ---
   'theme.dark': 'tui-only',
   'theme.light': 'tui-only',
   'symbolPreset': 'tui-only',
   'colorBlindMode': 'tui-only',
+  'composer.providerIcon': 'tui-only',
   'composer.shape': 'tui-only',
   'composer.tokenRate': 'tui-only',
   'statusLine.preset': 'tui-only',
@@ -74,8 +73,17 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'statusLine.compactThinkingLevel': 'tui-only',
   'statusLine.showHookStatus': 'tui-only',
   'terminal.showImages': 'tui-only',
-  'images.autoResize': 'chat:images',
+  'images.noAutoResize': 'chat:images',
   'images.blockImages': 'chat:images',
+  'tui.screen': 'tui-only',
+  'tui.copyOnSelect': 'tui-only',
+  'tui.wheelLines': 'tui-only',
+  'tui.fullscreenMouse': 'tui-only',
+  'tui.exitTranscript': 'tui-only',
+  'tui.scrollbar': 'tui-only',
+  'tui.codeFrame': 'tui-only',
+  'tui.titlePrefix': 'tui-only',
+  'tui.showLinkUrl': 'tui-only',
   'tui.resizeScrollback': 'tui-only',
   'pty.notify': 'tui-only',
   'terminal.showProgress': 'tui-only',
@@ -97,16 +105,13 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'display.shimmer': 'tui-only',
   'tui.motion': 'tui-only',
   'display.pinnedAgents': 'tui-only',
-  // OMP reads these seven only in its terminal transcript renderer
-  // (`modes/interactive-mode.ts`, `modes/utils/ui-helpers.ts`) and OMP's own
-  // session loader hardcodes the compacted-history collapse. Nothing in this
-  // app's transcript reads them, so they are terminal presentation and stay
-  // out of the GUI.
+  // These transcript controls belong to OMP's terminal renderer, not the app's chat view.
   'display.subagentLivePreview': 'tui-only',
   'display.smoothStreaming': 'tui-only',
-  'display.hideToolActivity': 'tui-only',
-  'display.showTokenUsage': 'tui-only',
-  'display.showTurnTime': 'tui-only',
+  'display.toolActivity': 'tui-only',
+  'display.usage.enabled': 'tui-only',
+  'display.usage.items': 'tui-only',
+  'display.stepSummaries': 'tui-only',
   'display.cacheMissMarker': 'tui-only',
   'display.shellVisualization': 'tui-only',
   'display.advisorCollapsedLines': 'tui-only',
@@ -116,9 +121,11 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'task.showResolvedModelBadge': 'tui-only',
   'title.icons': 'tui-only',
 
-  // --- interaction (61) ---
+  // --- interaction (83) ---
   'autoResume': 'sessions:general',
   'git.enabled': 'tui-only',
+  // The SDK also uses a sole child checkout for prompt context, independent of the TUI status line.
+  'git.childRepoDiscovery': 'engine',
   'steeringMode': 'engine',
   'followUpMode': 'engine',
   'interruptMode': 'engine',
@@ -132,6 +139,10 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'loop.conditionTimeoutMs': 'tui-only',
   'composer.recallClearedDrafts': 'tui-only',
   'doubleEscapeAction': 'tui-only',
+  'input.confirmExit': 'tui-only',
+  'input.confirmClear': 'tui-only',
+  'input.confirmInterrupt': 'tui-only',
+  'input.continueShortcuts': 'tui-only',
   'input.bareExitOnEmptySession': 'tui-only',
   'input.bareSlashCommands': 'tui-only',
   'treeFilterMode': 'tui-only',
@@ -139,11 +150,13 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'spelling.typoDetection': 'tui-only',
   'spelling.autocomplete': 'tui-only',
   'composer.predictions': 'tui-only',
+  'composer.predictionTimeoutMs': 'tui-only',
   'composer.predictionAlternatives': 'tui-only',
   'spelling.autocorrect': 'tui-only',
   'emojiAutocomplete': 'tui-only',
   'paste.largeMenuThreshold': 'tui-only',
   'startup.quiet': 'tui-only',
+  'startup.modelScopeNotice': 'tui-only',
   'startup.showSplash': 'tui-only',
   'startup.setupWizard': 'tui-only',
   'startup.checkUpdate': 'tui-only',
@@ -168,12 +181,12 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'power.sleepPrevention': 'general:power',
   'features.unexpectedStopDetection': 'engine',
   'tools.approval': 'config-only',
+  'tools.approvalKeys': 'tui-only',
+  'toolInterceptor.enabled': 'boundary',
   'tools.approvalMode': 'sessions:permissions',
   'tools.restrictedFolders': 'config-only',
   'skills.registryUrl': 'boundary',
   'skills.enabled': 'skills:discovery',
-  'skills.enableCodexUser': 'config-only',
-  'skills.enableClaudeUser': 'config-only',
   'skills.enableClaudeProject': 'skills:discovery',
   'skills.enablePiUser': 'skills:discovery',
   'skills.enablePiProject': 'skills:discovery',
@@ -197,7 +210,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'stream.serverUrl': 'boundary',
   'stream.redactPatterns': 'boundary',
 
-  // --- context (31) ---
+  // --- context (36) ---
   'workspace.additionalDirectories': 'boundary',
   'contextFiles.extra': 'boundary',
   'contextPromotion.enabled': 'sessions:context',
@@ -206,15 +219,16 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'compaction.enabled': 'sessions:compaction',
   'compaction.experimentalContextManagement': 'sessions:compaction',
   'compaction.midTurnEnabled': 'sessions:compaction',
-  // An ordered array with five choices the generic row cannot honour: a chip
-  // group would write one string into the array instead of an order. It stays
-  // config.yml-only until a control that edits the sequence exists.
+  // A chip group writes one string, not an ordered sequence of methods.
   'compaction.methodOrder': 'config-only',
+  'compaction.idleMethodOrder': 'config-only',
   'compaction.thresholdPercent': 'sessions:compaction',
   'compaction.thresholdTokens': 'sessions:compaction',
   'compaction.modelThresholds': 'owned-by sessions.model-compaction',
   'compaction.modelThresholdsEnabled': 'owned-by sessions.model-compaction',
   'compaction.handoffSaveToDisk': 'sessions:compaction',
+  'compaction.handoffTimeoutSeconds': 'engine',
+  'compaction.spotlightTargetTokens': 'engine',
   'compaction.remoteStreamingV2Enabled': 'sessions:compaction',
   'compaction.asyncEnabled': 'sessions:compaction',
   'compaction.idleEnabled': 'sessions:compaction',
@@ -242,7 +256,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'ttsr.builtinRules': 'engine',
   'ttsr.disabledRules': 'config-only',
 
-  // --- files (28) ---
+  // --- files (32) ---
   'edit.mode': 'engine',
   'edit.magic.model': 'boundary',
   'edit.fuzzyMatch': 'engine',
@@ -270,17 +284,19 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'lsp.enabled': 'engine',
   'lsp.lazy': 'engine',
   'lsp.shared': 'engine',
+  // Project-controlled server definitions, executables and build commands require host trust.
+  'lsp.projectConfig': 'boundary',
+  'lsp.localBinaries': 'boundary',
+  'lsp.workspaceDiagnostics': 'boundary',
   'lsp.formatOnWrite': 'engine',
   'lsp.diagnosticsOnWrite': 'engine',
   'lsp.diagnosticsOnEdit': 'engine',
   'lsp.diagnosticsDeduplicate': 'engine',
   'lsp.requestTimeout': 'engine',
 
-  // --- shell (18) ---
+  // --- shell (16) ---
   'bash.enabled': 'engine',
   'bash.allowCompoundCommands': 'engine',
-  'bash.autoBackground.enabled': 'engine',
-  'bash.reapBackground': 'config-only',
   'bash.gitGuard': 'engine',
   'bash.patterns': 'config-only',
   'bashInterceptor.enabled': 'engine',
@@ -293,7 +309,6 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'eval.autoProvision': 'engine',
   'eval.tools.enabled': 'engine',
   'eval.workpool.freshAgents': 'engine',
-  'eval.autoBackground.enabled': 'engine',
   'python.kernelMode': 'engine',
   'python.interpreter': 'boundary',
 
@@ -330,7 +345,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'hindsight.mentalModelsEnabled': 'memory:backend',
   'hindsight.mentalModelAutoSeed': 'memory:backend',
 
-  // --- model (65) ---
+  // --- model (69) ---
   // The Defaults section's thinking control writes it; no generic row does,
   // because the value is a model-specific effort the picker renders.
   'defaultThinkingLevel': 'owned-by sessions.default-thinking',
@@ -345,6 +360,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'prewalk.into': 'agents:prewalk',
   'prewalk.auto': 'agents:prewalk',
   'prewalk.autoTarget': 'agents:prewalk',
+  'prewalk.escalateTimeoutMs': 'engine',
   'images.describeForTextModels': 'chat:images',
   'images.urls.enabled': 'boundary',
   'images.urls.backends': 'boundary',
@@ -354,6 +370,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'images.urls.bindHost': 'boundary',
   'images.urls.sshTarget': 'boundary',
   'images.urls.sshRemotePort': 'boundary',
+  'thinkingProgressUpdates': 'engine',
   'hideThinkingBlock': 'chat:thinking',
   'expandThinkingBlocks': 'chat:thinking',
   'proseOnlyThinking': 'chat:thinking',
@@ -376,6 +393,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'tier.openai': 'providers:service-tier',
   'tier.anthropic': 'providers:service-tier',
   'tier.google': 'providers:service-tier',
+  'tier.devin': 'engine',
   'tier.subagent': 'agents:subagents',
   'tier.advisor': 'agents:advisor',
   'retry.maxRetries': 'sessions:retry',
@@ -389,6 +407,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'retry.usageReservePolicy': 'sessions:retry',
   'retry.fallbackChains': 'owned-by sessions.fallback-model',
   'retry.fallbackRevertPolicy': 'sessions:retry',
+  'providers.anthropic.cacheKeepalive': 'engine',
   'providers.anthropic.serverSideFallback': 'sessions:retry',
   'advisor.enabled': 'agents:advisor',
   'advisor.syncBacklog': 'agents:advisor',
@@ -422,9 +441,13 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'task.workerThreads': 'tui-only',
   'task.enableLsp': 'agents:subagents',
   'task.maxRecursionDepth': 'engine',
+  // The peer roster can include other instances when task.crossInstance is on.
+  'task.peerMessaging': 'boundary',
+  'task.pendingJobs': 'engine',
   'task.maxRuntimeMs': 'agents:subagents',
   'task.completionProbe': 'agents:subagents',
   'task.agentIdleTtlMs': 'agents:subagents',
+  'task.maxIdleAgents': 'engine',
   'task.softRequestBudget': 'agents:subagents',
   'task.softRequestBudgetNotice': 'agents:subagents',
   'task.maxEffort': 'agents:subagents',
@@ -441,19 +464,20 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'title.refreshAfterPrompts': 'sessions:title',
   'skills.enableSkillCommands': 'engine',
   // The Commands editor reads native prompt templates, not TUI command discovery.
-  'commands.enableClaudeUser': 'config-only',
   'commands.enableClaudeProject': 'commands:catalog',
-  'commands.enableOpencodeUser': 'config-only',
   'commands.enableOpencodeProject': 'config-only',
 
-  // --- providers (41) ---
+  // --- providers (46) ---
   // Internal: per-provider record no generic row can draw.
   'providers.maxInFlightRequests': 'config-only',
   // Internal: local concurrency tuning.
   'providers.ollama-cloud.maxConcurrency': 'config-only',
   // Duplicate of Web Search page web-search.timeout; owned by the dedicated Web Search catalog.
   'providers.webSearchTimeoutSeconds': 'config-only',
-  'providers.antigravityEndpoint': 'boundary',
+  'usage.refreshInterval': 'engine',
+  'providers.anthropic.dumpRefusals': 'boundary',
+  'providers.openaiExternalWebAccess': 'boundary',
+  'providers.webSearchProviderChoice': 'boundary',
   'providers.fireworksTier': 'providers:service-tier',
   // Internal: local inference platform tuning.
   'providers.tinyModelDevice': 'config-only',
@@ -469,11 +493,9 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'providers.openai-codex.daybreak': 'boundary',
   // Internal: cache-economics tuning.
   'providers.cacheRetention': 'config-only',
-  // Internal: cache-economics tuning.
   'providers.cacheWarming': 'config-only',
   // Internal: watchdog tuning.
   'providers.streamFirstEventTimeoutSeconds': 'config-only',
-  // Internal: watchdog tuning.
   'providers.streamIdleTimeoutSeconds': 'config-only',
   'providers.openrouterVariant': 'providers:protocol',
   // Internal: cache implementation detail.
@@ -484,7 +506,10 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'exa.enabled': 'config-only',
   // Internal: rate-limit pacing.
   'exa.searchDelayMs': 'config-only',
+  'exa.searchMode': 'engine',
   'searxng.endpoint': 'boundary',
+  // This spends a credit even when the account is not blocked. The reset editor does not handle it.
+  'codexResets.expirySalvage': 'boundary',
   'codexResets.minBlockedMinutes': 'omp:resets',
   'codexResets.keepCredits': 'omp:resets',
   'codexResets.salvageHorizonHours': 'omp:resets',
@@ -493,22 +518,20 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'claudeResets.salvageHorizonHours': 'omp:resets',
   // No live-voice surface in the GUI.
   'live.voice': 'config-only',
+  'live.sleepPrevention': 'config-only',
+  'speech.cloud': 'boundary',
   'tts.localVoice': 'voice:agent-speech',
   'tts.localSpeed': 'voice:agent-speech',
   // Terminal/host-speaker vocalization; Voice page owns browser playback.
   'speech.enabled': 'config-only',
-  // Terminal/host-speaker vocalization; Voice page owns browser playback.
   'speech.mode': 'config-only',
-  // Terminal/host-speaker vocalization; Voice page owns browser playback.
   'speech.enhanced': 'config-only',
-  // Terminal/host-speaker vocalization; Voice page owns browser playback.
   'speech.voice': 'config-only',
-  // Terminal/host-speaker vocalization; Voice page owns browser playback.
   'speech.speed': 'config-only',
   // Selecting an external URL reader can send fetched URLs to a third party.
   'providers.fetch': 'boundary',
 
-  // --- tools (80) ---
+  // --- tools (85) ---
   'tools.artifactSpillThreshold': 'engine',
   'tools.artifactTailBytes': 'engine',
   'tools.artifactHeadBytes': 'engine',
@@ -528,6 +551,9 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'astGrep.enabled': 'tools:available',
   'astEdit.enabled': 'tools:available',
   'find.enabled': 'tools:available',
+  'find.timeoutMs': 'engine',
+  'act.enabled': 'boundary',
+  'gitlab.enabled': 'boundary',
   'debug.enabled': 'tools:available',
   'launch.enabled': 'tools:available',
   'speechgen.enabled': 'tools:available',
@@ -542,6 +568,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'computer.maxWidth': 'tools:computer',
   'computer.maxHeight': 'tools:computer',
   'computer.takeover': 'tools:computer',
+  'images.questionRouting': 'boundary',
   'images.questionTimeoutMs': 'engine',
   'checkpoint.enabled': 'tools:available',
   'fetch.enabled': 'tools:available',
@@ -558,10 +585,10 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'out.enabled': 'tools:available',
   'tools.intentTracing': 'engine',
   'tools.abortOnFabricatedResult': 'engine',
-  'tools.speculativeExecution.enabled': 'engine',
-  'tools.speculativeExecution.maxInFlight': 'engine',
+  // The string input requests a save on each keystroke, but partial durations are invalid.
+  'wait.idleTimeout': 'config-only',
+  'ssh.multiplexing': 'boundary',
   'tools.maxTimeout': 'engine',
-  'async.enabled': 'engine',
   // `--wait-async` keeps print mode alive across job results; this app never
   // runs print mode, so nothing in the GUI reads the flag.
   'async.printWake': 'tui-only',
@@ -575,6 +602,7 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   // with no GUI consent surface. It is endpoint and telemetry configuration
   // and stays in config.yml like `dev.autoqaPush.endpoint`.
   'dev.autoqa': 'boundary',
+  'dev.perfSampling': 'boundary',
   'dev.autoqaPush.endpoint': 'boundary',
   'extensionHandlers.toolCallTimeoutMs': 'engine',
   'extensionHandlers.modeControl': 'engine',
@@ -585,6 +613,8 @@ const RAW_PLACEMENTS: Readonly<Record<string, string>> = {
   'browser.enabled': 'tools:available',
   'browser.cdpUrl': 'boundary',
   'browser.relay': 'boundary',
+  // Selects the target of the browser-relay CLI installer, not the GUI browser.
+  'browser.relayBrowser': 'config-only',
   'browser.relayUrl': 'boundary',
   'browser.headless': 'tools:browser',
   'browser.cmux': 'tools:browser',

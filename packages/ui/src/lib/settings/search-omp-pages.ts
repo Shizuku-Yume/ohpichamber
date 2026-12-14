@@ -11,7 +11,7 @@ import type { SettingsSearchItem } from './search';
 const OMP_PAGE_SETTINGS: ReadonlyArray<readonly [page: SettingsPageSlug, settingIds: readonly string[]]> = [
   ['general', ['power.sleepPrevention', 'generate_image.enabled']],
   ['chat', [
-    'images.autoResize', 'images.blockImages', 'images.describeForTextModels',
+    'images.noAutoResize', 'images.blockImages', 'images.describeForTextModels',
     'btw.inject',
     'magicKeywords.enabled', 'magicKeywords.ultrathink', 'magicKeywords.chillax',
     'magicKeywords.orchestrate', 'magicKeywords.workflow', 'magicKeywords.jevify',

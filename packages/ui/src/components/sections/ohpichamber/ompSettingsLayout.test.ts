@@ -57,7 +57,7 @@ const tabOf = (settingId: string): OmpSettingsTab | null => (
 
 describe('OMP settings layout', () => {
   test('the layout covers each engine row the agent service exposes exactly once', () => {
-    expect(ENGINE_PLACED_IDS.length).toBe(102);
+    expect(ENGINE_PLACED_IDS.length).toBe(109);
     expect([...OMP_SETTING_IDS].sort()).toEqual([...ENGINE_PLACED_IDS].sort());
   });
 
@@ -77,7 +77,8 @@ describe('OMP settings layout', () => {
     const moved = [
       'read.renderMarkdown', 'read.toolResultPreview', 'mcp.renderMarkdownResults',
       'async.printWake', 'extensionRenderers.assistantText',
-      'dev.autoqa', 'spotlight.experiment.enabled',
+      'dev.autoqa', 'spotlight.experiment.enabled', 'providers.anthropic.dumpRefusals',
+      'tools.approvalKeys', 'display.usage.enabled', 'speech.cloud', 'lsp.projectConfig',
     ];
     for (const id of moved) {
       expect(`${id}: ${OMP_SETTING_IDS.includes(id)}`).toBe(`${id}: false`);
@@ -107,11 +108,11 @@ describe('OMP settings layout', () => {
     expect(Object.keys(localeDictionaries)).toHaveLength(2);
   });
 
-  test('every layout row has a label and description in the English dictionary', () => {
+  test('every layout row has a label and description in both dictionaries', () => {
     const missing = OMP_SETTING_IDS.flatMap((id) => [
       `settings.omp.items.${id}.label`,
       `settings.omp.items.${id}.description`,
-    ]).filter((key) => !Object.hasOwn(localeDictionaries.en, key));
+    ]).filter((key) => !Object.values(localeDictionaries).every((dictionary) => Object.hasOwn(dictionary, key)));
     expect(missing).toEqual([]);
   });
 

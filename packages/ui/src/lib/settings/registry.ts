@@ -443,7 +443,7 @@ export const SETTINGS_REGISTRY = {
  managedLocalTunnelConfigPath: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseNullableTrimmedPath, validate: validateCustom('managedLocalTunnelConfigPath') }),
  managedRemoteTunnelHostname: field({ scope: 'instance', effect: ['server', 'ui'], parse: parseTrimmedString, validate: validateCustom('managedRemoteTunnelHostname') }),
  managedRemoteTunnelToken: field({ scope: 'instance', effect: ['server', 'ui'], secret: true, parse: parseNullableTrimmedString, validate: validateCustom('managedRemoteTunnelToken') }),
- hasManagedRemoteTunnelToken: field({ scope: 'instance', effect: ['server', 'ui'], computed: true, parse: parseBoolean }),
+ hasManagedRemoteTunnelToken: field({ scope: 'instance', effect: ['server'], computed: true, parse: parseBoolean }),
  managedRemoteTunnelPresets: field<ManagedRemoteTunnelPreset[]>({ scope: 'instance', effect: ['server', 'ui'], parse: parseManagedRemoteTunnelPresets, validate: validateCustom('managedRemoteTunnelPresets') }),
  // Write-only: the tunnel page learns which presets have a token from the
  // tunnel status endpoint (`managedRemoteTunnelTokenPresetIds`), never from here.

@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Icon } from '@/components/icon/Icon';
 import type { IconName } from '@/components/icon/icons';
 import { ButtonTooltip, ToolbarTooltipButton } from '@/components/ui/action-toolbar';
@@ -54,10 +55,7 @@ export const BrowserDeviceBar: React.FC<{
     });
   };
 
-  const sizeInputClass = cn(
-    'w-11 min-w-0 bg-transparent text-center typography-meta tabular-nums text-foreground outline-none',
-    'placeholder:text-muted-foreground',
-  );
+  const sizeInputClass = 'w-11 bg-transparent px-0 text-center typography-meta tabular-nums shadow-none';
 
   return (
     <div className="flex min-w-0 items-center gap-1.5 px-2 pb-1.5">
@@ -77,7 +75,8 @@ export const BrowserDeviceBar: React.FC<{
       </Select>
 
       <div className="oc-raised oc-field flex h-7 shrink-0 items-center rounded-md bg-[var(--surface-elevated)] px-1">
-        <input
+        <Input
+          inputSize="compact"
           value={size ? String(size.width) : ''}
           onChange={(event) => commitSize('width', event.target.value)}
           placeholder={shownPanelSize.width > 0 ? String(shownPanelSize.width) : ''}
@@ -86,7 +85,8 @@ export const BrowserDeviceBar: React.FC<{
           className={sizeInputClass}
         />
         <span className="typography-meta text-muted-foreground" aria-hidden="true">×</span>
-        <input
+        <Input
+          inputSize="compact"
           value={size ? String(size.height) : ''}
           onChange={(event) => commitSize('height', event.target.value)}
           placeholder={shownPanelSize.height > 0 ? String(shownPanelSize.height) : ''}

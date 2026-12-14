@@ -2,7 +2,10 @@ import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
 import { ActionToolbar, ButtonTooltip, ToolbarTooltipButton, type ToolbarGroup } from '@/components/ui/action-toolbar';
+import { getDropdownNavigationKey } from '@/components/ui/dropdown-navigation';
+import { Input } from '@/components/ui/input';
 import { useI18n } from '@/lib/i18n';
+import { isIMECompositionEvent } from '@/lib/ime';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
 import { BrowserAddressSuggestions } from './BrowserAddressSuggestions';
@@ -91,10 +94,12 @@ export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({
   };
 
   const onAddressKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (visibleSuggestions.length === 0) return;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (visibleSuggestions.length === 0 || isIMECompositionEvent(event)) return;
+    const key = getDropdownNavigationKey(event) ?? event.key;
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
       event.preventDefault();
-      const step = event.key === 'ArrowDown' ? 1 : -1;
+      event.stopPropagation();
+      const step = key === 'ArrowDown' ? 1 : -1;
       const count = visibleSuggestions.length;
       setActiveSuggestion((current) => {
         const next = current + step;
@@ -163,7 +168,8 @@ export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({
             <Icon name={addressMark.icon} className="size-3.5" aria-hidden="true" />
           </span>
         ) : null}
-        <input
+        <Input
+          inputSize="compact"
           value={address}
           onChange={(event) => onAddressChange(event.target.value)}
           onFocus={(event) => {
@@ -172,19 +178,15 @@ export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({
           }}
           onBlur={() => setIsAddressFocused(false)}
           onKeyDown={onAddressKeyDown}
-          spellCheck={false}
-          autoComplete="off"
           autoCapitalize="none"
-          autoCorrect="off"
           inputMode="url"
           role="combobox"
           aria-expanded={visibleSuggestions.length > 0}
           aria-controls="ohpichamber-browser-address-suggestions"
           className={cn(
-            'oc-raised oc-field h-7 w-full rounded-full bg-[var(--surface-elevated)] px-3.5',
+            'rounded-full px-3.5 typography-meta',
             addressMark && 'ps-8',
             zoomPercent !== 100 && 'pe-14',
-            'typography-meta text-foreground outline-none',
             shownAddress && 'text-transparent',
           )}
           aria-label={t('contextPanel.browser.addressAria')}

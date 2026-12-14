@@ -71,11 +71,11 @@ const ScrollToBottomButton: React.FC<ScrollToBottomButtonProps> = ({ visible, wo
             style={{ transform: 'translateY(calc(-1 * var(--chat-floating-panel-clearance, 0px)))' }}
         >
             <div className="chat-input-column">
-                <div className="inline-flex max-w-full rounded-full shadow-[0_2px_6px_-2px_rgb(0_0_0_/_0.10)] dark:shadow-[0_2px_6px_-2px_rgb(0_0_0_/_0.35)]">
+                <div className="inline-flex max-w-full rounded-full shadow-sm">
                 <div
                     className={cn(
                         'oc-glass-popover inline-flex min-h-8 max-w-full items-center rounded-full [corner-shape:round]',
-                        'border border-black/[0.06] dark:border-white/[0.08]',
+                        'border border-edge',
                         visible ? 'pointer-events-auto' : 'pointer-events-none',
                     )}
                 >

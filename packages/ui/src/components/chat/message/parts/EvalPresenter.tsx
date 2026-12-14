@@ -92,7 +92,7 @@ export const EvalPresenter: React.FC<EvalPresenterProps> = ({
                                 alt={img.title ?? `eval image ${imgIdx + 1}`}
                                 className="h-24 w-auto max-w-[200px] object-cover"
                             />
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs">
+                            <div className="absolute inset-0 bg-background/80 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-foreground text-xs">
                                 <Icon name="zoom-in" className="size-4" />
                             </div>
                         </button>

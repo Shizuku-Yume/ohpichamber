@@ -2,7 +2,6 @@
 import React, { useState } from 'react';
 import type { SourceControlProvider } from '@/lib/api/types';
 import { Icon } from '@/components/icon/Icon';
-import { StopIcon } from '@/components/icons/StopIcon';
 import { useI18n } from '@/lib/i18n';
 import { useUIStore } from '@/stores/useUIStore';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
@@ -154,10 +153,10 @@ export function MobilePillComposer(props: MobilePillComposerProps) {
                         aria-label={t('chat.chatInput.actions.stopGeneratingAria')}
                     >
                         {hasContent ? (
-                            <StopIcon className={cn(stopIconSizeClass, 'text-[var(--status-error)]')} />
+                            <Icon name="stop" className={cn(stopIconSizeClass, 'text-[var(--status-error)]')} />
                         ) : (
                             <span className="oc-action-disc size-7" data-idle="">
-                                <StopIcon className={cn(stopIconSizeClass, 'text-[var(--status-error)]')} />
+                                <Icon name="stop" className={cn(stopIconSizeClass, 'text-[var(--status-error)]')} />
                             </span>
                         )}
                     </button>

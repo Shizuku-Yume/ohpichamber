@@ -127,6 +127,7 @@ describe('MobilePillComposer', () => {
         const markup = await renderPill({ hasContent: false, newSessionDraftOpen: false, canAbort: true });
 
         expect(markup).toContain('aria-label="Stop generating"');
+        expect(markup).toContain('#oc-stop');
         expect(markup.match(/oc-action-disc/g)).toHaveLength(1);
     });
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +21,7 @@ import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { MobileSheetRow, MobileSheetSearch, MobileSheetSection } from '@/components/ui/MobileSheetList';
 import { rankByQuery } from '@/lib/search/fuzzySearch';
 import { useI18n } from '@/lib/i18n';
+import { isIMECompositionEvent } from '@/lib/ime';
 import { useDeviceInfo } from '@/lib/device';
 import { getGitUnpushedBranchCounts } from '@/lib/gitApi';
 import { getRecentBranches, rememberRecentBranch } from './recentBranches';
@@ -272,15 +274,19 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
                     <span>{t('gitView.branch.create')}</span>
                   </CommandItem>
                 ) : (
-                  <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg">
-                    <input
+                  <div className="flex items-center gap-1 px-2 py-1.5 rounded-lg">
+                    <Input
+                      inputSize="compact"
                       ref={createInputRef}
+                      aria-label={t('gitView.branch.newBranchPlaceholder')}
                       placeholder={t('gitView.branch.newBranchPlaceholder')}
                       value={newBranchName}
+                      readOnly={isCreating}
                       onChange={(e) => setNewBranchName(e.target.value)}
                       onClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => {
                         stopDropdownTypeahead(e);
+                        if (isIMECompositionEvent(e) || isCreating) return;
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           handleCreate();
@@ -289,13 +295,14 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
                           handleCancelCreate();
                         }
                       }}
-                      className="flex-1 min-w-0 bg-transparent typography-meta outline-none placeholder:text-muted-foreground"
+                      className="flex-1"
                     />
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={handleCreate}
                       disabled={!sanitizedNewBranch || isCreating}
-                      className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                      className="size-7 text-muted-foreground"
                       aria-label={t('gitView.history.actions.createBranchConfirm')}
                     >
                       {isCreating ? (
@@ -303,16 +310,17 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
                       ) : (
                         <Icon name="add" className="size-4" />
                       )}
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={handleCancelCreate}
                       disabled={isCreating}
-                      className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                      className="size-7 text-muted-foreground"
                       aria-label={t('gitView.common.cancel')}
                     >
                       <Icon name="close" className="size-4" />
-                    </button>
+                    </Button>
                   </div>
                 )}
               </CommandGroup>

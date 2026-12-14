@@ -2,7 +2,6 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
-import { StopIcon } from '@/components/icons/StopIcon';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useMessageQueueStore } from '@/stores/messageQueueStore';
@@ -66,7 +65,7 @@ export const ComposerActionButtons = React.memo(function ComposerActionButtons(p
                 aria-label={stopText}
             >
                 <span className={discClass} data-idle="">
-                    <StopIcon className={cn(stopIconSizeClass, 'text-[var(--status-error)]')} />
+                    <Icon name="stop" className={cn(stopIconSizeClass, 'text-[var(--status-error)]')} />
                 </span>
             </button>
             </TooltipTrigger>
@@ -112,7 +111,7 @@ export const ComposerActionButtons = React.memo(function ComposerActionButtons(p
                     className={footerIconButtonClass}
                     aria-label={stopText}
                 >
-                    <StopIcon className={cn(stopIconSizeClass, 'text-[var(--status-error)]')} />
+                    <Icon name="stop" className={cn(stopIconSizeClass, 'text-[var(--status-error)]')} />
                 </button>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={8}>{stopText}</TooltipContent>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { StopIcon } from '@/components/icons/StopIcon';
+import { Icon } from '@/components/icon/Icon';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 export const ReadOnlyPromptBanner: React.FC<{ text: string; onStop?: () => void; stopLabel?: string }> = ({ text, onStop, stopLabel }) => (
@@ -18,7 +18,7 @@ export const ReadOnlyPromptBanner: React.FC<{ text: string; onStop?: () => void;
                                 onClick={onStop}
                                 aria-label={stopLabel}
                             >
-                                <StopIcon className="size-4" />
+                                <Icon name="stop" className="size-4" />
                             </Button>
                         </TooltipTrigger>
                         <TooltipContent side="top" sideOffset={6}>{stopLabel}</TooltipContent>

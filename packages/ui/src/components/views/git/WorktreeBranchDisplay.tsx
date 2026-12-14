@@ -1,7 +1,9 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Icon } from "@/components/icon/Icon";
 import { useI18n } from '@/lib/i18n';
+import { isIMECompositionEvent } from '@/lib/ime';
 import { sanitizeBranchNameInput } from './branchName';
 import { ButtonTooltip } from '@/components/ui/action-toolbar';
 
@@ -55,6 +57,7 @@ export const WorktreeBranchDisplay: React.FC<WorktreeBranchDisplayProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isIMECompositionEvent(e) || isRenaming) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       handleSaveEdit();
@@ -68,46 +71,52 @@ export const WorktreeBranchDisplay: React.FC<WorktreeBranchDisplayProps> = ({
     return (
       <div className="flex items-center gap-2 rounded-md bg-primary/12 px-2 py-1 h-7">
         <form
-          className="flex w-full items-center gap-2"
+          className="flex w-full min-w-0 items-center gap-1"
           onSubmit={(e) => {
             e.preventDefault();
             handleSaveEdit();
           }}
         >
           <Icon name="git-branch" className="size-4 text-primary" />
-          <input
+          <Input
+            inputSize="compact"
             ref={inputRef}
             value={editBranchName}
+            readOnly={isRenaming}
             onChange={(e) => setEditBranchName(e.target.value)}
-            className="flex-1 min-w-0 bg-transparent typography-ui-label outline-none placeholder:text-muted-foreground"
+            className="flex-1"
+            aria-label={t('gitView.branch.namePlaceholder')}
             placeholder={t('gitView.branch.namePlaceholder')}
             onKeyDown={handleKeyDown}
             autoFocus
           />
           <ButtonTooltip label={isRenaming ? t('gitView.branch.renameSaving') : t('gitView.branch.renameSave')} side="bottom" className="shrink-0">
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="submit"
               disabled={isRenaming || !sanitizeBranchNameInput(editBranchName)}
               aria-label={isRenaming ? t('gitView.branch.renameSaving') : t('gitView.branch.renameSave')}
-              className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              className="size-7 text-muted-foreground"
             >
               {isRenaming ? (
                 <Icon name="loader-4" className="size-4 animate-spin" />
               ) : (
                 <Icon name="check" className="size-4" />
               )}
-            </button>
+            </Button>
           </ButtonTooltip>
           <ButtonTooltip label={t('gitView.branch.renameCancel')} side="bottom" className="shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={handleCancelEdit}
               disabled={isRenaming}
               aria-label={t('gitView.branch.renameCancel')}
-              className="shrink-0 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              className="size-7 text-muted-foreground"
             >
               <Icon name="close" className="size-4" />
-            </button>
+            </Button>
           </ButtonTooltip>
         </form>
       </div>

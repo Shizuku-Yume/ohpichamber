@@ -88,7 +88,7 @@ test('offers connect for error and idle SSH instances only and retries in place'
     await act(async () => { root.render(<I18nProvider><DesktopHostSwitcherDialog open embedded onOpenChange={() => undefined} onHostSwitched={onHostSwitched} /></I18nProvider>); });
     const row = (id: string) => {
       const label = [...container.querySelectorAll('span')].find((element) => element.textContent === `SSH ${id}`);
-      return label?.closest('.group');
+      return label?.closest('li');
     };
     const connect = (id: string) => [...(row(id)?.querySelectorAll('button') ?? [])].find((button) => button.textContent?.trim() === 'Connect');
     for (const id of ids) expect(row(id)).toBeDefined();
@@ -105,7 +105,9 @@ test('offers connect for error and idle SSH instances only and retries in place'
     await act(async () => { switchButton()?.click(); });
     expect(switches).toHaveLength(0);
     failHostRead = false;
-    await act(async () => { switchButton()?.click(); });
+    const retry = Array.from(document.querySelectorAll('[role="dialog"] button')).find((button) => button.textContent === 'Retry');
+    expect(retry).toBeInstanceOf(HTMLElement);
+    if (retry instanceof HTMLElement) await act(async () => retry.click());
     expect(switches[0]?.apiBaseUrl).toBe('http://localhost:4321');
   } finally {
     failHostRead = false;
@@ -123,7 +125,7 @@ test('opening an idle SSH instance in a new window waits for the tunnel, opens o
   };
   try {
     await render();
-    const row = (id: string) => [...container.querySelectorAll('span')].find((element) => element.textContent === `SSH ${id}`)?.closest('.group');
+    const row = (id: string) => [...container.querySelectorAll('span')].find((element) => element.textContent === `SSH ${id}`)?.closest('li');
     const openButton = () => row('idle')?.querySelector<HTMLButtonElement>('button[aria-label="Open in new window"]');
     const starButton = () => row('ready')?.querySelector<HTMLButtonElement>('button[aria-label="Set as default"]');
     expect(openButton()?.disabled).toBe(false);

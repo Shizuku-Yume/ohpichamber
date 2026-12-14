@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import type { DesktopHost, HostProbeResult } from './desktopHosts';
 
 let probeResults: Record<string, HostProbeResult> = {};
@@ -193,5 +193,61 @@ describe('desktop host statuses', () => {
 
     releaseProbe();
     await run;
+  });
+
+  test('a quiet recheck cannot supersede a slow probe or block other hosts or Refresh', async () => {
+    const slow = host('slow', 'https://slow.example');
+    const fast = host('fast', 'https://fast.example');
+    const gate = Promise.withResolvers<void>();
+    probeGate = gate.promise;
+    const run = probeDesktopHosts([slow], { background: true });
+    await Promise.resolve();
+    const before = getDesktopHostStatusSnapshot();
+    expect(before.pendingHostIds.has(slow.id)).toBe(true);
+    expect(before.isProbing).toBe(false);
+    expect(isDesktopHostStatusPending(slow.id)).toBe(false);
+    probeGate = null;
+    probeResults[fast.url] = { status: 'ok', latencyMs: 5 };
+    await probeDesktopHosts([slow, fast], { background: true });
+    expect(probeCalls).toEqual([slow.url, fast.url]);
+    expect(getDesktopHostStatusSnapshot().byHostId.fast?.status).toBe('ok');
+    gate.resolve();
+    await run;
+    expect(getDesktopHostStatusSnapshot().pendingHostIds.size).toBe(0);
+    expect(before.pendingHostIds.has(slow.id)).toBe(true);
+  });
+
+  test('an authoritative removal revokes even the first in-flight response', async () => {
+    const gate = Promise.withResolvers<void>();
+    probeGate = gate.promise;
+    const run = probeDesktopHosts([host('removed', 'https://removed.example')]);
+    await Promise.resolve();
+    pruneDesktopHostStatuses([]);
+    expect(getDesktopHostStatusSnapshot().isProbing).toBe(false);
+    gate.resolve();
+    await run;
+    expect(getDesktopHostStatusSnapshot().byHostId.removed).toBeUndefined();
+  });
+
+  test('switching away and back discards a late background result, even with the same host ID', async () => {
+    const { getRuntimeApiBaseUrl, getRuntimeKey, switchRuntimeEndpoint } = await import('./runtime-switch');
+    const previous = { runtimeKey: getRuntimeKey(), apiBaseUrl: getRuntimeApiBaseUrl() };
+    const fetch = spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }));
+    const gate = Promise.withResolvers<void>();
+    try {
+      probeGate = gate.promise;
+      setDesktopHostStatus('remote', { status: 'ok', latencyMs: 5 });
+      const run = probeDesktopHosts([host('remote', 'https://remote.example')], { background: true });
+      await Promise.resolve();
+      switchRuntimeEndpoint({ runtimeKey: 'host:second', apiBaseUrl: 'https://second.example' });
+      switchRuntimeEndpoint(previous);
+      gate.resolve();
+      await run;
+      expect(getDesktopHostStatusSnapshot().byHostId.remote).toEqual({ status: 'ok', latencyMs: 5 });
+      expect(getDesktopHostStatusSnapshot().pendingHostIds.size).toBe(0);
+    } finally {
+      gate.resolve();
+      fetch.mockRestore();
+    }
   });
 });

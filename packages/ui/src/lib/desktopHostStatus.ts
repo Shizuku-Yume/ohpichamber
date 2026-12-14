@@ -9,6 +9,7 @@ import {
   type DesktopHost,
   type HostProbeResult,
 } from '@/lib/desktopHosts';
+import { captureRuntimeInstance } from '@/lib/runtime-switch';
 import { LOCAL_HOST_ID, withLocalDesktopHost } from '@/lib/desktopCurrentHost';
 
 export type DesktopHostStatus = {
@@ -21,19 +22,22 @@ type DesktopHostStatusMap = Record<string, DesktopHostStatus>;
 
 type DesktopHostStatusSnapshot = {
   byHostId: Readonly<DesktopHostStatusMap>;
+  pendingHostIds: ReadonlySet<string>;
   isProbing: boolean;
 };
 
 const statuses = new Map<string, DesktopHostStatus>();
-let probeRunSequence = 0;
-const owningRunByHostId = new Map<string, number>();
-const pendingHostIds = new Set<string>();
-let activeProbeRuns = 0;
-let snapshot: DesktopHostStatusSnapshot = { byHostId: {}, isProbing: false };
+const pending = new Map<string, { background: boolean }>();
+const readSnapshot = (): DesktopHostStatusSnapshot => ({
+  byHostId: Object.fromEntries(statuses),
+  pendingHostIds: new Set(pending.keys()),
+  isProbing: Array.from(pending.values()).some((run) => !run.background),
+});
+let snapshot = readSnapshot();
 const listeners = new Set<() => void>();
 
 const publishSnapshot = (): void => {
-  snapshot = { byHostId: Object.fromEntries(statuses), isProbing: activeProbeRuns > 0 };
+  snapshot = readSnapshot();
   for (const listener of listeners) {
     try {
       listener();
@@ -50,27 +54,21 @@ export const subscribeDesktopHostStatuses = (listener: () => void): (() => void)
 
 export const getDesktopHostStatusSnapshot = (): DesktopHostStatusSnapshot => snapshot;
 
-const setStatus = (hostId: string, status: DesktopHostStatus): void => {
+export const setDesktopHostStatus = (hostId: string, status: DesktopHostStatus): void => {
+  pending.delete(hostId);
   statuses.set(hostId, status);
   publishSnapshot();
 };
 
-export const setDesktopHostStatus = (hostId: string, status: DesktopHostStatus): void => {
-  owningRunByHostId.set(hostId, ++probeRunSequence);
-  pendingHostIds.delete(hostId);
-  setStatus(hostId, status);
-};
-
-export const isDesktopHostStatusPending = (hostId: string): boolean => pendingHostIds.has(hostId);
+export const isDesktopHostStatusPending = (hostId: string): boolean => pending.get(hostId)?.background === false;
 
 export const pruneDesktopHostStatuses = (configuredHostIds: readonly string[]): void => {
   const keep = new Set([LOCAL_HOST_ID, ...configuredHostIds]);
   let changed = false;
-  for (const hostId of Array.from(statuses.keys())) {
+  for (const hostId of new Set([...statuses.keys(), ...pending.keys()])) {
     if (keep.has(hostId)) continue;
     statuses.delete(hostId);
-    owningRunByHostId.delete(hostId);
-    pendingHostIds.delete(hostId);
+    pending.delete(hostId);
     changed = true;
   }
   if (changed) publishSnapshot();
@@ -84,7 +82,7 @@ const getLocalClientToken = async (): Promise<string> => {
   return desktopLocalClientTokenGet().catch(() => '');
 };
 
-const probeHost = async (host: DesktopHost, localClientToken: string): Promise<DesktopHostStatus> => {
+const probeHost = async (host: DesktopHost, localClientToken: string, isCurrent: () => boolean): Promise<DesktopHostStatus> => {
   const clientToken = host.id === LOCAL_HOST_ID ? localClientToken : (host.clientToken || '');
   const probeRelayLeg = async (): Promise<DesktopHostStatus> => {
     const res = await probeRelayDesktopHost(host.relay!, { clientToken, requestHeaders: host.requestHeaders || null })
@@ -105,37 +103,39 @@ const probeHost = async (host: DesktopHost, localClientToken: string): Promise<D
     expectedServerId: host.relay?.serverId ?? null,
   })
     .catch((): HostProbeResult => ({ status: 'unreachable', latencyMs: 0 }));
-  if (isBlockedProbeStatus(res.status) && host.relay) {
+  if (isBlockedProbeStatus(res.status) && host.relay && isCurrent()) {
     const relayStatus = await probeRelayLeg();
     if (relayStatus.status === 'ok' || relayStatus.status === 'relay-limit') return relayStatus;
   }
   return { status: res.status, latencyMs: res.latencyMs };
 };
 
-export const probeDesktopHosts = async (hosts: readonly DesktopHost[]): Promise<void> => {
+export const probeDesktopHosts = async (
+  hosts: readonly DesktopHost[],
+  { background = false }: { background?: boolean } = {},
+): Promise<void> => {
   if (!isDesktopShell()) return;
-  const run = ++probeRunSequence;
-  for (const host of hosts) {
-    owningRunByHostId.set(host.id, run);
-    pendingHostIds.add(host.id);
-  }
-  activeProbeRuns += 1;
+  const targets = background ? hosts.filter((host) => !pending.has(host.id)) : hosts;
+  if (!targets.length) return;
+
+  const sameInstance = captureRuntimeInstance();
+  const run = { background };
+  for (const host of targets) pending.set(host.id, run);
   publishSnapshot();
-  try {
-    const localClientToken = await getLocalClientToken();
-    await Promise.all(hosts.map(async (host) => {
-      const status = await probeHost(host, localClientToken);
-      if (owningRunByHostId.get(host.id) !== run) return;
-      pendingHostIds.delete(host.id);
-      setStatus(host.id, status);
-    }));
-  } finally {
-    for (const host of hosts) {
-      if (owningRunByHostId.get(host.id) === run) pendingHostIds.delete(host.id);
+  const localClientToken = targets.some((host) => host.id === LOCAL_HOST_ID) ? await getLocalClientToken() : '';
+  await Promise.all(targets.map(async (host) => {
+    const isCurrent = () => sameInstance() && pending.get(host.id) === run;
+    try {
+      if (!isCurrent()) return;
+      const status = await probeHost(host, localClientToken, isCurrent);
+      if (isCurrent()) statuses.set(host.id, status);
+    } finally {
+      if (pending.get(host.id) === run) {
+        pending.delete(host.id);
+        publishSnapshot();
+      }
     }
-    activeProbeRuns -= 1;
-    publishSnapshot();
-  }
+  }));
 };
 
 let warmUpStarted = false;
@@ -143,8 +143,9 @@ let warmUpStarted = false;
 export const warmDesktopHostStatuses = async (): Promise<void> => {
   if (warmUpStarted || !isDesktopShell()) return;
   warmUpStarted = true;
+  const sameInstance = captureRuntimeInstance();
   const config = await desktopHostsGet().catch(() => null);
-  if (!config) return;
+  if (!config || !sameInstance()) return;
   pruneDesktopHostStatuses(config.hosts.map((host) => host.id));
   await probeDesktopHosts(withLocalDesktopHost(config.hosts, config.localOrigin));
 };

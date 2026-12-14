@@ -20,7 +20,12 @@ const inlineTargetSchema = z.object({ directory: z.string(), sessionKey: z.strin
 
 const attachmentTargetSchema = z.object({ runtimeKey: z.string(), directory: z.string(), sessionId: z.string().nullable() });
 
+const composerTarget = z.strictObject({
+  runtimeKey: z.string(), sessionId: z.string().nullable(), draftId: z.number().nullable(),
+});
+
 const followStateSchema = z.object({
+  composerTarget,
   effectiveDirectory: nullableString,
   directory: nullableString,
   sessionId: nullableString,
@@ -56,6 +61,16 @@ export const contextWindowMessageSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('owner-gone'), ownerId: z.string() }),
   z.object({ kind: z.literal('close'), ownerId: z.string() }),
   z.object({ kind: z.literal('return'), ownerId: z.string() }),
+  z.strictObject({
+    kind: z.literal('composer'),
+    ownerId: z.string(),
+    target: composerTarget,
+    write: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('focus') }),
+      z.strictObject({ kind: z.literal('text'), text: z.string().min(1) }),
+      z.strictObject({ kind: z.literal('page'), receivedId: z.string().min(1), host: z.string(), title: z.string().nullable(), opened: z.boolean() }),
+    ]),
+  }),
   z.object({ kind: z.literal('prefs'), ownerId: z.string(), fields: z.record(z.string(), z.unknown()) }),
   z.object({ kind: z.literal('follow'), ownerId: z.string(), state: followStateSchema }),
   z.object({ kind: z.literal('action'), ownerId: z.string(), action: z.enum(ROUTED_CONTEXT_ACTIONS), args: z.array(z.unknown()) }),

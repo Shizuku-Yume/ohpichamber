@@ -366,3 +366,80 @@ describe('createWebFilesAPI', () => {
     expect(share).toHaveBeenCalledWith({ fileName: 'hello.txt', mimeType: 'text/plain', data: btoa('hello') });
   });
 });
+
+describe('streamed runtime downloads', () => {
+  const desktopSink = () => {
+    const sink = {
+      open: vi.fn(async (_name: string): Promise<string | null> => 'token'),
+      write: vi.fn(async (_id: string, chunk: Uint8Array) => chunk.byteLength),
+      finish: vi.fn(async (_id: string, bytes: number) => bytes),
+      abort: vi.fn(async () => undefined),
+    };
+    vi.stubGlobal('window', { __OHPICHAMBER_DESKTOP__: { fileDownload: sink } });
+    return sink;
+  };
+
+  it('pipes bounded chunks to the approved sink with backpressure and byte progress', async () => {
+    const { createWebFilesAPI } = await import('./files');
+    const api = createWebFilesAPI({ getDirectory: () => '/work' });
+    const sink = desktopSink();
+    const data = new Uint8Array(1024 * 1024 + 13);
+    const response = new Response(data, { headers: { 'content-length': String(data.length) } });
+    const blob = vi.spyOn(response, 'blob');
+    runtimeFetchMock.mockResolvedValueOnce(response);
+    const progress = vi.fn();
+    const complete = vi.fn();
+    let release: (size: number) => void = () => { throw new Error('write was not started'); };
+    sink.write.mockReturnValueOnce(new Promise<number>((resolve) => { release = resolve; }));
+    const result = api.downloadFile?.('/work/output.bin', { outsideFileGrant: 'grant' }, { onProgress: progress, onComplete: complete });
+    await vi.waitFor(() => expect(sink.write).toHaveBeenCalledTimes(1));
+    expect(sink.finish).not.toHaveBeenCalled();
+    release(1024 * 1024);
+    await result;
+    expect(sink.open).toHaveBeenCalledWith('output.bin');
+    expect(runtimeFetchMock).toHaveBeenLastCalledWith('/api/fs/raw', {
+      query: new URLSearchParams({ path: '/work/output.bin', download: 'true', outsideFileGrant: 'grant', directory: '/work' }),
+    });
+    expect(sink.write.mock.calls.map(([, chunk]) => chunk.length)).toEqual([1024 * 1024, 13]);
+    expect(progress).toHaveBeenLastCalledWith({ receivedBytes: data.length, totalBytes: data.length });
+    expect(sink.finish).toHaveBeenCalledWith('token', data.length);
+    expect(complete).toHaveBeenCalledWith({ status: 'saved', bytes: data.length });
+    expect(sink.abort).not.toHaveBeenCalled();
+    expect(blob).not.toHaveBeenCalled();
+  });
+
+  it('cancels before fetching or mid-read, and rejects a truncated transfer', async () => {
+    const { createWebFilesAPI } = await import('./files');
+    const api = createWebFilesAPI({});
+    const sink = desktopSink();
+    const complete = vi.fn();
+    sink.open.mockResolvedValueOnce(null);
+    const before = runtimeFetchMock.mock.calls.length;
+    await api.downloadFile?.('/work/file', {}, { onComplete: complete });
+    expect(runtimeFetchMock.mock.calls.length).toBe(before);
+    expect(complete).toHaveBeenCalledWith({ status: 'canceled' });
+    const controller = new AbortController();
+    const cancel = vi.fn();
+    const stream = new ReadableStream({ start: (reader) => reader.enqueue(Uint8Array.of(2)), cancel });
+    runtimeFetchMock.mockResolvedValueOnce(new Response(stream));
+    await api.downloadFile?.('/work/file', {}, {
+      signal: controller.signal, onProgress: ({ receivedBytes }) => { if (receivedBytes) controller.abort(); },
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(sink.abort).toHaveBeenCalledTimes(1);
+    runtimeFetchMock.mockResolvedValueOnce(new Response('hi', { headers: { 'content-length': '5' } }));
+    await expect(api.downloadFile?.('/work/file')).rejects.toThrow('Incomplete download');
+    expect(sink.abort).toHaveBeenCalledTimes(2);
+    expect(sink.finish).not.toHaveBeenCalled();
+  });
+
+  it('accepts only same-origin raw runtime links without promoting optional grant fields', async () => {
+    const { parseFileDownloadLink } = await import('./file-download');
+    const here = 'ohpichamber-ui://app/index.html';
+    const raw = '/api/fs/raw?download=true&path=%2Fdoc&allowOutsideWorkspace=true';
+    expect(parseFileDownloadLink(raw, here)).toEqual({ path: '/doc' });
+    expect(parseFileDownloadLink('ohpichamber-ui://elsewhere' + raw, here)).toBeNull();
+    expect(parseFileDownloadLink('https://app' + raw, here)).toBeNull();
+    expect(parseFileDownloadLink('/api/fs/read?path=a', here)).toBeNull();
+  });
+});

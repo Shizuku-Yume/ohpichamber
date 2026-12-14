@@ -32,3 +32,16 @@ describe('pull request notifications', () => {
     for (const sink of [h.native, h.ui, h.push, h.apns]) expect(sink).not.toHaveBeenCalled();
   });
 });
+
+it('sends canonical GitHub links to native and UI only, never a supplied origin or path', async () => {
+  const h = harness();
+  await h.runtime.notifyPullRequest({ item, event: 'merged' });
+  const url = 'https://github.com/acme/private/pull/7';
+  expect(h.native.mock.calls[0][0].itemUrl).toBe(url);
+  expect(h.ui.mock.calls[0][0].itemUrl).toBe(url);
+  expect(JSON.stringify(h.apns.mock.calls)).not.toContain(url);
+  for (const invalid of [{ instance: 'unrecognized.invalid' }, { repo: '../admin' }, { number: 0 }]) {
+    await h.runtime.notifyPullRequest({ item: { ...item, ...invalid }, event: 'closed' });
+    expect(h.native.mock.calls.at(-1)[0]).not.toHaveProperty('itemUrl');
+  }
+});

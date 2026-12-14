@@ -99,10 +99,19 @@ if (!isStartupSplash && ipcRenderer.sendSync('ohpichamber:take-safe-start') === 
 }
 
 
+const trackerEvent = 'ohpichamber:open-tracker-item';
+/** @type {{ detail: unknown, at: number } | null} */
+let pendingTracker = null;
+
 const addListener = (event, handler) => {
   const listeners = eventListeners.get(event) || new Set();
   listeners.add(handler);
   eventListeners.set(event, listeners);
+  if (event === trackerEvent && pendingTracker) {
+    const { detail, at } = pendingTracker;
+    pendingTracker = null;
+    if (Date.now() - at < 60_000) handler({ payload: detail });
+  }
 
   return () => {
     const current = eventListeners.get(event);
@@ -148,6 +157,13 @@ ipcRenderer.on('ohpichamber:emit', (_evt, payload) => {
     return;
   }
 
+  if (event === trackerEvent) {
+    if (!isLocalPage || !process.isMainFrame) return;
+    if (!eventListeners.has(event)) {
+      pendingTracker = { detail: payload.detail, at: Date.now() };
+      return;
+    }
+  }
   dispatchNativeEvent(event, payload.detail);
 });
 
@@ -176,6 +192,14 @@ const desktopBridge = {
 };
 
 if (isLocalPage) {
+  if (process.isMainFrame) {
+    desktopBridge.fileDownload = {
+      open: (name) => ipcRenderer.invoke('ohpichamber:file:download', { op: 'open', name }),
+      write: (id, chunk) => ipcRenderer.invoke('ohpichamber:file:download', { op: 'write', id, chunk }),
+      finish: (id, bytes) => ipcRenderer.invoke('ohpichamber:file:download', { op: 'finish', id, bytes }),
+      abort: (id) => ipcRenderer.invoke('ohpichamber:file:download', { op: 'abort', id }),
+    };
+  }
   desktopBridge.openExternal = (url) => ipcRenderer.invoke('ohpichamber:invoke', 'desktop_open_external_url', { url });
   desktopBridge.pickThemeFile = () => ipcRenderer.invoke('ohpichamber:invoke', 'desktop_pick_theme_file', {});
   if (process.platform === 'linux') {

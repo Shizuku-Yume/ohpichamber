@@ -9,6 +9,7 @@ export type ViewTarget = 'files' | 'mcp' | 'instances';
 
 export type DeepLinkIntent =
   | { type: 'pairing'; payload: PairingConnectionPayload | null }
+  | { type: 'tracker-item'; url: string; serverId?: string }
   | { type: 'session'; sessionId: string; directory?: string; messageId?: string; serverId?: string }
   | { type: 'new-session'; directory?: string; projectId?: string; agent?: string; model?: string }
   | { type: 'sessions'; filter?: SessionsFilter }
@@ -16,6 +17,10 @@ export type DeepLinkIntent =
   | { type: 'settings'; section?: string; providerId?: string }
   | { type: 'changes'; path?: string; staged?: boolean }
   | { type: 'view'; target: ViewTarget };
+
+export const isNotificationPullRequest = (url: string): boolean =>
+  /^https:\/\/github\.com\/[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}\/pull\/[1-9]\d{0,14}$/i.test(url)
+  && new URL(url).href === url;
 
 const trimSlashes = (value: string): string => value.replace(/^\/+|\/+$/g, '');
 
@@ -54,6 +59,11 @@ export function parseDeepLink(raw: string | null | undefined): DeepLinkIntent | 
   const query = url.searchParams;
 
   switch (route) {
+    case 'tracker-item': {
+      const item = query.get('url')?.trim() ?? '';
+      return isNotificationPullRequest(item) ? { type: 'tracker-item', url: item } : null;
+    }
+
     case 'session': {
       const sessionId = rest[0] || query.get('id') || '';
       if (!sessionId) {

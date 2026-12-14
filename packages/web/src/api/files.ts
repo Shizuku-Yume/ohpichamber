@@ -11,7 +11,7 @@ import {
 } from '@ohpichamber/ui/lib/api/files-errors';
 import { runtimeFetch } from '@ohpichamber/ui/lib/runtime-fetch';
 import { hostFilesystem } from '@ohpichamber/ui/lib/host-filesystem';
-import { shareFileFromNativeApp } from '@ohpichamber/ui/lib/nativeFileShare';
+import { downloadRuntimeFile } from './file-download';
 import { readHostError } from '@ohpichamber/ui/lib/hostProblem';
 
 const mutationMaxBytesSchema = z.number().int().positive();
@@ -319,7 +319,7 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     return { success: Boolean((result as { success?: boolean }).success) };
   },
 
-  async downloadFile(path: string, options): Promise<void> {
+  async downloadFile(path: string, options, transfer): Promise<void> {
     const target = normalizePath(path);
     const params = new URLSearchParams({ path: target, download: 'true' });
     if (options?.allowOutsideWorkspace) {
@@ -328,30 +328,11 @@ export const createWebFilesAPI = ({ getDirectory }: WebFilesAPIOptions): FilesAP
     if (options?.outsideFileGrant) {
       params.set('outsideFileGrant', options.outsideFileGrant);
     }
-    const response = await runtimeFetch('/api/fs/raw', {
-      query: withDirectoryQuery(params, requestDirectory(getDirectory, options?.directory)),
-    });
-    if (!response.ok) {
-      throw new Error(`Download failed (${response.status})`);
-    }
-
-    const blob = await response.blob();
-    const filename = target.split('/').pop() || 'file';
-    const capacitor = (window as typeof window & {
-      Capacitor?: { isNativePlatform?: () => boolean };
-    }).Capacitor;
-    if (capacitor?.isNativePlatform?.() === true) {
-      await shareFileFromNativeApp(new File([blob], filename, { type: blob.type || 'application/octet-stream' }));
-      return;
-    }
-
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 100);
+    const query = withDirectoryQuery(params, requestDirectory(getDirectory, options?.directory));
+    const result = await downloadRuntimeFile(target.split('/').pop() || 'file', () => runtimeFetch('/api/fs/raw', {
+      query,
+      ...(transfer?.signal ? { signal: transfer.signal } : {}),
+    }), transfer);
+    transfer?.onComplete?.(result);
   },
 });

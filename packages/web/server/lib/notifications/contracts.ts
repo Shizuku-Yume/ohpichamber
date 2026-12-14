@@ -12,6 +12,8 @@ export type PushSettings = {
 };
 
 export interface NotificationPayload {
+  messageId?: string;
+  itemUrl?: string;
   title?: string;
   body?: string | undefined;
   tag?: string | undefined;

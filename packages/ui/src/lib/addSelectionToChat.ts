@@ -1,3 +1,4 @@
+import { sendToOwnerComposer } from '@/lib/contextWindow/ownerComposer';
 import { EditorView } from '@codemirror/view';
 import { focusChatInput } from '@/components/chat/composer/editor/dom';
 import {
@@ -199,6 +200,7 @@ export const addSelectionToChat = (options?: { focusWhenEmpty?: boolean }): bool
   const markdown = captureSelectionMarkdownForChat();
   if (!markdown && options?.focusWhenEmpty === false) return false;
 
+  if (markdown && sendToOwnerComposer({ kind: 'text', text: markdown })) return true;
   useUIStore.getState().setSessionSwitcherOpen(false);
 
   if (markdown) {

@@ -13,11 +13,17 @@ import { useUsageStatsStore } from '@/components/views/usage/usageStatsStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { openSession } from '@/lib/router/openSessionFromRoute';
 
-import { parseDeepLink, type DeepLinkIntent, type SessionsFilter, type ViewTarget } from './deepLinks';
+import { useFolderOfRepository } from '@/components/sourceBoard/boardRepository';
+import { useShowTrackerItem } from '@/components/sourceBoard/openTrackerItem';
+import { isLinkIdentifier } from '@/lib/router/messageFocus';
+import { getDesktopBridge } from '@/lib/desktopBridge';
+import { getRuntimeKey } from '@/lib/runtime-switch';
+import { isNotificationPullRequest, parseDeepLink, type DeepLinkIntent, type SessionsFilter, type ViewTarget } from './deepLinks';
 import type { SavedInstanceSwitchOutcome } from './mobileConnections';
 
 
 interface DeepLinkHandlers {
+  openTrackerItem?: (url: string) => void;
   showChat?: () => void;
   openSessions?: (filter?: SessionsFilter) => void;
   openView?: (target: ViewTarget) => void;
@@ -77,6 +83,11 @@ const execute = (intent: NavigationIntent): boolean => {
       if (!handlers.showChat) return false;
       handlers.showChat();
       return openShortcutSession(intent);
+
+    case 'tracker-item':
+      if (!handlers.openTrackerItem) return false;
+      handlers.openTrackerItem(intent.url);
+      return true;
 
     case 'session':
       void openSession(intent.sessionId, { directory: intent.directory ?? null, messageId: intent.messageId ?? null });
@@ -156,7 +167,7 @@ export const createDeepLinkQueue = <Intent extends { type: string; serverId?: st
     if (switching) return switching;
     if (!pending || waitingForSwitchedRuntime) return Promise.resolve();
     const intent = pending;
-    if (intent.type === 'session' && intent.serverId && switchToServer) {
+    if ((intent.type === 'session' || intent.type === 'tracker-item') && intent.serverId && switchToServer) {
       switching = switchThenFlush(switchToServer, intent.serverId);
       return switching;
     }
@@ -207,7 +218,9 @@ const applyDeepLinkUrl = (raw: string | null | undefined, onPairing?: (payload: 
 
 const notificationTapDataSchema = z.object({
   serverId: z.string().min(1).optional().catch(undefined),
-  sessionId: z.string().min(1).optional().catch(undefined),
+  sessionId: z.string().trim().refine(isLinkIdentifier).optional().catch(undefined),
+  messageId: z.string().trim().refine(isLinkIdentifier).optional().catch(undefined),
+  itemUrl: z.string().trim().refine(isNotificationPullRequest).optional().catch(undefined),
   url: z.string().optional().catch(undefined),
   deeplink: z.string().optional().catch(undefined),
 });
@@ -217,24 +230,65 @@ export type NotificationTapData = z.input<typeof notificationTapDataSchema>;
 export const notificationTapIntent = (data: NotificationTapData | null | undefined): DeepLinkIntent | null => {
   const parsed = notificationTapDataSchema.safeParse(data ?? {});
   if (!parsed.success) return null;
-  const { serverId, sessionId, url, deeplink } = parsed.data;
+  const { serverId, sessionId, messageId, itemUrl, url, deeplink } = parsed.data;
   const fromUrl = parseDeepLink(url ?? deeplink);
-  const intent: DeepLinkIntent | null = fromUrl ?? (sessionId ? { type: 'session', sessionId } : null);
-  if (intent?.type === 'session' && serverId) intent.serverId = serverId;
+  if (fromUrl?.type === 'session' && !isLinkIdentifier(fromUrl.sessionId)) return null;
+  const intent: DeepLinkIntent | null = fromUrl ?? (itemUrl ? { type: 'tracker-item', url: itemUrl }
+    : sessionId ? { type: 'session', sessionId } : null);
+  if (intent?.type === 'session' && !intent.messageId && messageId && (!sessionId || sessionId === intent.sessionId)) {
+    intent.messageId = messageId;
+  }
+  if ((intent?.type === 'session' || intent?.type === 'tracker-item') && serverId) intent.serverId = serverId;
   return intent;
 };
 
-export const useDeepLinkHandlers = (next: DeepLinkHandlers): void => {
+// Match the repository in this runtime's own project list. A notification
+// never supplies a filesystem directory to repository discovery.
+const useNotificationItem = () => {
+  const [item, setItem] = React.useState<{ url: string; runtimeKey: string } | null>(null);
+  const projects = useProjectsStore((state) => state.projects);
+  const candidates = React.useMemo(() => item ? projects.map((project) => project.path) : [], [item, projects]);
+  const resolveFolder = useFolderOfRepository(candidates);
+  const show = useShowTrackerItem();
   React.useEffect(() => {
-    handlers = next;
+    if (!item) return;
+    if (item.runtimeKey !== getRuntimeKey() || !isNotificationPullRequest(item.url)) {
+      setItem(null);
+      return;
+    }
+    const folder = resolveFolder(item.url.split('/').slice(0, 5).join('/').toLowerCase());
+    if (folder && folder !== 'none' && show(item.url, folder)) setItem(null);
+  }, [item, resolveFolder, show]);
+  return React.useCallback((url: string) => setItem({ url, runtimeKey: getRuntimeKey() }), []);
+};
+
+const desktopItem = z.object({ url: z.string().refine(isNotificationPullRequest), runtimeKey: z.string().min(1) });
+
+export const DesktopNotificationTargets = (): null => {
+  const open = useNotificationItem();
+  React.useEffect(() => {
+    const listener = getDesktopBridge()?.listen?.('ohpichamber:open-tracker-item', ({ payload }) => {
+      const parsed = desktopItem.safeParse(payload);
+      if (parsed.success && parsed.data.runtimeKey === getRuntimeKey()) open(parsed.data.url);
+    });
+    return () => { void listener?.then((remove) => remove()); };
+  }, [open]);
+  return null;
+};
+
+export const useDeepLinkHandlers = (next: DeepLinkHandlers): void => {
+  const openTrackerItem = useNotificationItem();
+  React.useEffect(() => {
+    const active = { ...next, openTrackerItem };
+    handlers = active;
     void queue.flush();
     void shareQueue.flush();
     return () => {
-      if (handlers === next) {
+      if (handlers === active) {
         handlers = {};
       }
     };
-  }, [next]);
+  }, [next, openTrackerItem]);
 };
 
 export const useDeepLinkSource = ({ ready: isReady, onPairing, switchToServer }: {

@@ -28,7 +28,11 @@ type NotificationTarget = {
 const getNotificationTarget = (payload?: NotificationPayload): NotificationTarget | undefined => {
   const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId.trim() : '';
   if (!sessionId) return undefined;
-  const url = buildSessionTargetUrl(sessionId);
+  const target = buildSessionTargetUrl(sessionId);
+  const messageId = payload?.messageId?.trim();
+  const url = target && messageId && /^[a-zA-Z0-9_-]{1,128}$/.test(messageId)
+    ? target + '&message=' + encodeURIComponent(messageId)
+    : target;
   if (!url) return undefined;
   return { url, sessionId };
 };
@@ -264,6 +268,8 @@ const notifyWithDesktop = async (payload?: NotificationPayload): Promise<boolean
         tag: payload?.tag,
         kind: payload?.kind,
         sessionId: payload?.sessionId,
+        messageId: payload?.messageId,
+        itemUrl: payload?.itemUrl,
         directory: payload?.directory,
         runtimeKey: payload?.runtimeKey,
         requireHidden: payload?.requireHidden,

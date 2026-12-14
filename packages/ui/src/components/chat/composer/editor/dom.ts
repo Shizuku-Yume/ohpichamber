@@ -1,3 +1,5 @@
+import { sendToOwnerComposer } from '@/lib/contextWindow/ownerComposer';
+
 export const CHAT_INPUT_EDITOR_SELECTOR = '[data-chat-input="true"] .cm-content';
 
 export function findMainChatInputEditor(): HTMLElement | null {
@@ -9,5 +11,5 @@ export function findMainChatInputEditor(): HTMLElement | null {
 }
 
 export function focusChatInput(): void {
-    findMainChatInputEditor()?.focus();
+    if (!sendToOwnerComposer({ kind: 'focus' })) findMainChatInputEditor()?.focus();
 }

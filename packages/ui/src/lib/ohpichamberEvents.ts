@@ -126,6 +126,8 @@ const eventStreamReadySchema = z.object({ connectionId: z.string().min(1).option
 const sourceControlActivitySchema = z.object({ directory: z.string().min(1) });
 
 const notificationPropertiesSchema = z.object({
+ messageId: z.string().optional(),
+ itemUrl: z.string().optional(),
  title: z.string().optional(),
  body: z.string().optional(),
  tag: z.string().optional(),

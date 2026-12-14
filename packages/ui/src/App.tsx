@@ -40,7 +40,9 @@ import {
 } from '@/lib/desktopBoot';
 import type { RecoveryVariant } from '@/components/onboarding/DesktopConnectionRecovery';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import { openSessionLink } from '@/lib/router/openSessionFromRoute';
+import { openSession, openSessionLink } from '@/lib/router/openSessionFromRoute';
+import { isLinkIdentifier } from '@/lib/router/messageFocus';
+import { DesktopNotificationTargets } from '@/apps/deepLinkNavigation';
 import { parseRoute } from '@/lib/router';
 import { beginLastSessionRestore, type LastSessionRestoreResult } from '@/sync/last-session-restore';
 import { markSessionViewed } from '@/sync/notification-store';
@@ -416,7 +418,9 @@ function App({ apis }: AppProps) {
     const handler = (event: Event) => {
       const detail = (event as CustomEvent<{ sessionId?: string; directory?: string; messageId?: string; runtimeKey?: string }>).detail;
       const sessionId = typeof detail?.sessionId === 'string' ? detail.sessionId.trim() : '';
-      if (!sessionId) return;
+      if (!isLinkIdentifier(sessionId)) return;
+      const rawMessage = typeof detail?.messageId === 'string' ? detail.messageId.trim() : '';
+      const messageId = isLinkIdentifier(rawMessage) ? rawMessage : null;
       const directory = typeof detail?.directory === 'string' && detail.directory.trim().length > 0
         ? detail.directory.trim()
         : null;
@@ -424,17 +428,14 @@ function App({ apis }: AppProps) {
       // this window is on another instance, the desktop shell opens the
       // session in a window for the owning one.
       const runtimeKey = String(detail?.runtimeKey ?? '').trim();
-      if (runtimeKey && runtimeKey !== getRuntimeKey() && openHostSession(runtimeKey, sessionId)) {
+      if (runtimeKey && runtimeKey !== getRuntimeKey()) {
+        openHostSession(runtimeKey, sessionId, messageId);
         return;
       }
       // A link (a desktop deep link, a link to this window's instance) carries
       // no directory; the route opener resolves it from the global session
       // list, as for a web link.
-      if (!directory) {
-        void openSessionLink(sessionId, typeof detail?.messageId === 'string' ? detail.messageId.trim() : null);
-        return;
-      }
-      void useSessionUIStore.getState().setCurrentSession(sessionId, directory);
+      void openSession(sessionId, { directory, messageId });
     };
 
     window.addEventListener('ohpichamber:open-session', handler as EventListener);
@@ -778,6 +779,7 @@ function App({ apis }: AppProps) {
             <TooltipProvider delayDuration={300} skipDelayDuration={150}>
               <div className={isDesktopRuntime ? 'h-full text-foreground bg-transparent' : 'h-full text-foreground bg-background'}>
                 <SyncAppEffects backgroundWorkEnabled />
+                {isDesktopRuntime && <DesktopNotificationTargets />}
                 <WindowLayout />
                 <LegacyDataNotice />
                 {/* Unmounted, not faded: the shell under it is ready, and a

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { getWindowIconPath, readPreferredLocale, readSettingsRoot } from './early-startup.mjs';
 import { buildDockMenuTemplate, buildUnreadJumpList } from './dock-menu.mjs';
 import { applyDockBadge } from './dev-dock-identity.mjs';
-import { normalizeNotificationInput, readTrimmedString, resolveWindowHostId, stampForwardedNotification } from './notification-host-routing.mjs';
+import { normalizeNotificationInput, notificationOpenSessionPayload, readTrackerItemTarget, readTrimmedString, resolveWindowHostId, stampForwardedNotification } from './notification-host-routing.mjs';
 import { normalizeMenuLocale } from './menu-locales.mjs';
 import { parseTrayLocale } from './remote-page-policy.mjs';
 import { createTrayController, createTrayLocaleRouter } from './tray.mjs';
@@ -34,6 +34,7 @@ const TRAY_BREATH_FRAMES = [0, 3, 6, 9, 12, 15];
  * @param {(event: string, detail?: unknown) => void} deps.emitToPrimaryWindow
  * @param {(window: BrowserWindow | null, event: string, detail?: unknown) => void} deps.emitToWindow
  * @param {() => { hosts: import('./electron-types.d.ts').DesktopHostEntry[], localUrl: string | null, localClientToken: string }} deps.hostRoutingContext
+ * @param {(target: { url: string, runtimeKey: string }) => Promise<void>} deps.openTrackerItem
  * @param {() => string} deps.resourceRoot
  * @param {() => Promise<BrowserWindow | null>} deps.revealMainWindow
  * @param {(window: BrowserWindow, immediate: boolean) => void} deps.debounceWindowStatePersist
@@ -42,7 +43,7 @@ const TRAY_BREATH_FRAMES = [0, 3, 6, 9, 12, 15];
  */
 export const createTrayNotifications = ({
   state, lifecycle, handoffs, primaryEventWindow, emitToPrimaryWindow, emitToWindow,
-  hostRoutingContext, resourceRoot, revealMainWindow, debounceWindowStatePersist,
+  openTrackerItem, hostRoutingContext, resourceRoot, revealMainWindow, debounceWindowStatePersist,
   getMenuTargetWindow, dispatchOpenMiniChat,
 }) => {
   const focusForegroundWindow = () => {
@@ -130,13 +131,10 @@ export const createTrayNotifications = ({
       ? payload.title.trim()
       : 'OhPiChamber';
     const body = typeof payload.body === 'string' ? payload.body : '';
-    const sessionId = typeof payload.sessionId === 'string' && payload.sessionId.trim()
-      ? payload.sessionId.trim()
-      : null;
-    const directory = typeof payload.directory === 'string' && payload.directory.trim()
-      ? payload.directory.trim()
-      : null;
-    const runtimeKey = readTrimmedString(payload.runtimeKey) || null;
+    const trackerItem = readTrackerItemTarget(payload);
+    const sessionTarget = notificationOpenSessionPayload(payload);
+    const sessionId = sessionTarget?.sessionId;
+    const runtimeKey = sessionTarget?.runtimeKey;
 
     const notificationId = globalThis.crypto.randomUUID();
     const notification = new Notification({
@@ -156,6 +154,11 @@ export const createTrayNotifications = ({
     const release = () => { activeNotifications.delete(notification); };
 
     notification.on('click', () => {
+      if (trackerItem) {
+        release();
+        void openTrackerItem(trackerItem).catch(() => log.warn('[electron] could not open the notified pull request'));
+        return;
+      }
       // The open-session route below hands a session owned by another runtime to
       // the window that shows that runtime, and focuses it there. Pull the
       // receiving window forward only when it is the window that will open the
@@ -170,14 +173,7 @@ export const createTrayNotifications = ({
       } else if (process.platform === 'darwin') {
         app.focus({ steal: true });
       }
-      if (sessionId) {
-        // Name the runtime that owns the session so the receiving window can
-        // tell a session of its own instance from one of another, and route
-        // cross-instance clicks to the owning instance's window.
-        const openSessionPayload = { sessionId, directory };
-        if (runtimeKey) openSessionPayload.runtimeKey = runtimeKey;
-        emitToPrimaryWindow('ohpichamber:open-session', openSessionPayload);
-      }
+      if (sessionTarget) emitToPrimaryWindow('ohpichamber:open-session', sessionTarget);
       release();
     });
     notification.on('close', release);

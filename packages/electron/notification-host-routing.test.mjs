@@ -250,3 +250,43 @@ test('malformed notification input is rejected instead of silently emptied', () 
   assert.throws(() => stampForwardedNotification(42, null));
   assert.throws(() => stampForwardedNotification(null, null));
 });
+
+test('notification clicks retain the announced reply and drop malformed identifiers', async () => {
+  const { notificationOpenSessionPayload } = await import('./notification-host-routing.mjs');
+  const target = { sessionId: 'session_1', messageId: 'reply-2', directory: '/work', runtimeKey: 'host:abc' };
+  assert.deepEqual(notificationOpenSessionPayload({ ...target, url: 'https://example.invalid' }), target);
+  assert.equal(notificationOpenSessionPayload({ sessionId: '../bad' }), null);
+  assert.deepEqual(notificationOpenSessionPayload({ sessionId: 'ok', messageId: '#selector' }), { sessionId: 'ok', directory: null });
+});
+
+test('only a canonical GitHub PR can be handed to the same live runtime', async () => {
+  const { readTrackerItemTarget, createTrackerItemHandoffs } = await import('./notification-host-routing.mjs');
+  const url = 'https://github.com/acme/repo/pull/7';
+  const payload = { kind: 'pull-request', runtimeKey: 'host:abc', itemUrl: url };
+  assert.deepEqual(readTrackerItemTarget(payload), { runtimeKey: 'host:abc', url });
+  for (const itemUrl of ['file:///tmp', 'https://github.com@evil.invalid/acme/repo/pull/7',
+    url + '?redirect=elsewhere', url.replace('repo', '..'), url.replace('github.com', 'github.com.invalid')]) {
+    assert.equal(readTrackerItemTarget({ ...payload, itemUrl }), null);
+  }
+  const events = [];
+  const window = { isDestroyed: () => false };
+  let now = 1;
+  const clicks = createTrackerItemHandoffs({
+    hostRoutingContext: () => ({ hosts: [{ id: 'abc', url: 'https://app.invalid' }] }),
+    emitToWindow: (...args) => events.push(args), now: () => now,
+  });
+  clicks.deliver(window, 'abc', url);
+  assert.equal(events.length, 0);
+  window.__ocRuntimeKey = 'host:abc';
+  clicks.flush(window);
+  clicks.flush(window);
+  assert.deepEqual(events, [[window, 'ohpichamber:open-tracker-item', { url, runtimeKey: 'host:abc' }]]);
+  clicks.deliver(window, 'other', url);
+  clicks.deliver({ ...window, __ocMiniChat: true }, 'abc', url);
+  window.__ocRuntimeKey = null;
+  clicks.deliver(window, 'abc', url);
+  now += 60_000;
+  window.__ocRuntimeKey = 'host:abc';
+  clicks.flush(window);
+  assert.equal(events.length, 1);
+});

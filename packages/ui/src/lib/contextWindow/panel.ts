@@ -4,6 +4,8 @@ import { useInputStore, type InputState } from '@/sync/input-store';
 import { afterDelay } from '@/lib/timing/afterDelay';
 import { generateUuid } from '@/lib/uuid';
 import type { AttachedFile } from '@/stores/types/sessionTypes';
+import { isElectronShell } from '@/lib/desktop';
+import { setOwnerComposerForwarder } from './ownerComposer';
 import { contextWindowOwnerId } from './role';
 import { setSharedFieldsListener } from './storage';
 import { contextWindowMessageSchema, openContextWindowChannel, type ContextWindowFollowState, type ContextWindowMessage } from './protocol';
@@ -83,6 +85,12 @@ export const startContextWindowPanel = (): (() => void) => {
     }
   };
 
+  let target: ContextWindowFollowState['composerTarget'] | null = null;
+  setOwnerComposerForwarder((write) => {
+    if (!target || (write.kind === 'focus' && !document.hasFocus())) return;
+    post({ kind: 'composer', ownerId, target, write });
+    if (!isElectronShell()) window.opener?.focus();
+  });
   const attachments = forwardAttachments(ownerId, channel);
   const localAddAttachedFile = useInputStore.getState().addAttachedFile;
   useInputStore.setState({ addAttachedFile: attachments.addAttachedFile });
@@ -100,6 +108,7 @@ export const startContextWindowPanel = (): (() => void) => {
     switch (message.kind) {
       case 'follow':
         ownerBack();
+        target = message.state.composerTarget;
         applyFollowState(message.state);
         return;
       case 'action':
@@ -110,6 +119,7 @@ export const startContextWindowPanel = (): (() => void) => {
         post({ kind: 'panel-hello', ownerId });
         return;
       case 'owner-gone':
+        target = null;
         ownerBack();
         cancelClose = afterDelay(OWNER_REPLY_MS, () => window.close());
         return;
@@ -134,6 +144,7 @@ export const startContextWindowPanel = (): (() => void) => {
   window.addEventListener('pagehide', onPageHide);
 
   return () => {
+    setOwnerComposerForwarder(null);
     sendReturned = null;
     setSharedFieldsListener(null);
     ownerBack();

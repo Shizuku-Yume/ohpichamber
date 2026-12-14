@@ -91,6 +91,7 @@ interface WebPushPayload {
   nid?: string;
   data: {
     url: string;
+    messageId?: string;
     sessionId?: string | undefined;
     sessionName?: string;
     type: string;
@@ -149,6 +150,22 @@ export interface PullRequestNotificationInput {
   };
   event: PullRequestNotificationEvent;
 }
+
+const notificationItemUrl = (item: PullRequestNotificationInput['item']): string | null => {
+  if (item.instance !== 'github.com' || !/^[a-z0-9][a-z0-9-]{0,38}$/i.test(item.owner)
+    || !/^[a-z0-9_.-]{1,100}$/i.test(item.repo) || item.repo === '.' || item.repo === '..'
+    || !Number.isSafeInteger(item.number) || item.number <= 0 || item.number > 999_999_999_999_999) return null;
+  return `https://github.com/${item.owner}/${item.repo}/pull/${item.number}`;
+};
+
+const completedReplyId = (snapshot: SessionSnapshot, runId: string): string | undefined => {
+  const turn = snapshot.turns.findLast((entry) => entry.runId === runId
+    && entry.sessionId === snapshot.session.sessionId && entry.status === 'completed');
+  if (!turn) return undefined;
+  return snapshot.messages.findLast((entry) => entry.turnId === turn.turnId && entry.role === 'assistant'
+    && entry.sessionId === turn.sessionId && turn.assistantMessageIds.includes(entry.messageId)
+    && /^[a-zA-Z0-9_-]{1,128}$/.test(entry.messageId))?.messageId;
+};
 
 export interface GoalSettlePushInput {
   sessionId: string;
@@ -269,7 +286,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     }
     return false;
   };
-  const send = async (event: CanonicalEvent, scope: NotificationScope, kind: TriggerKind, requestKey?: string) => {
+  const send = async (event: CanonicalEvent, scope: NotificationScope, kind: TriggerKind, requestKey?: string, completion?: SessionSnapshot) => {
     if (stopped) return;
     const resolved = await resolveSessionScope(event.sessionId);
     if (!resolved || resolved.workspaceId !== scope.workspaceId || resolved.rootSessionId !== scope.rootSessionId || resolved.cwd !== scope.cwd) return;
@@ -278,10 +295,11 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
       || ((kind === 'question' || kind === 'permission') && settings.notifyOnQuestion === false)) return;
     if (settings.notificationMode !== 'always' && getIsWindowFocused?.()) return;
     if (kind === 'permission' && event.type === 'approval.requested' && await autoAccepts(event.sessionId, resolved, event.approval.approvalId)) return;
+    const messageId = event.type === 'run.completed' && completion ? completedReplyId(completion, event.runId) : undefined;
+    const reply = messageId ? { messageId } : {};
     let subtask = false;
     if (kind === 'ready') {
-      const snapshot = SessionSnapshotSchema.parse(await sessionService.open(event.sessionId));
-      subtask = Boolean(snapshot.session.parentSessionId);
+      subtask = Boolean(completion?.session.parentSessionId);
       if (subtask && settings.notifyOnSubtasks === false) return;
       const page = await sessionService.list(resolved.workspaceId);
       const sessions = SessionSchema.array().parse(page.items);
@@ -316,7 +334,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     try {
       const variables = await buildTemplateVariables(event, event.sessionId, resolved);
       sessionName = safeText(variables.session_name, resolved);
-      const text = kind === 'ready' || kind === 'goal_complete' || kind === 'goal_budget' ? await fetchLastAssistantMessageText(event.sessionId)
+      const text = messageId ? await fetchLastAssistantMessageText(event.sessionId, messageId)
         : kind === 'error' && event.type === 'run.failed' ? event.error
           : kind === 'question' && event.type === 'question.requested' ? event.question.prompt
             : kind === 'permission' && event.type === 'approval.requested' ? event.approval.commandSummary : '';
@@ -349,7 +367,7 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     const tag = kind === 'permission' ? `permission-${requestKey}` : `${kind}-${event.sessionId}`;
     if (settings.nativeNotificationsEnabled) {
       const notification = {
-        title, body, tag, kind, sessionId: event.sessionId, workspaceId: resolved.workspaceId,
+        title, body, tag, kind, ...reply, sessionId: event.sessionId, workspaceId: resolved.workspaceId,
         projectId: resolved.projectId, requireHidden: settings.notificationMode !== 'always',
       };
       const delivered = emitDesktopNotification(notification);
@@ -363,7 +381,8 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
         notified.delete(oldest);
       }
     }
-    await fanoutPush({ title, body, phoneBody, tag, data: { url: deepLink(event.sessionId), sessionId: event.sessionId, sessionName, type: kind } });
+    const url = deepLink(event.sessionId) + (messageId ? '&message=' + encodeURIComponent(messageId) : '');
+    await fanoutPush({ title, body, phoneBody, tag, data: { url, ...reply, sessionId: event.sessionId, sessionName, type: kind } });
   };
   const processCanonicalEvent = async (input: CanonicalEvent | JsonValue | undefined, scope: NotificationScope | null | undefined) => {
     if (stopped) return;
@@ -375,22 +394,27 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     if (event.type === 'run.cancelled') { clearPending(event.sessionId); return; }
     if (event.type === 'run.completed' || event.type === 'run.failed') {
       if (event.type === 'run.completed') {
-        let mode;
-        try { mode = SessionSnapshotSchema.parse(await sessionService.open(event.sessionId)).session.mode; }
+        let snapshot: SessionSnapshot;
+        try { snapshot = SessionSnapshotSchema.parse(await sessionService.open(event.sessionId)); }
         catch { return; }
+        const { session } = snapshot;
+        if (session.sessionId !== event.sessionId || session.epoch !== event.epoch
+          || session.workspaceId !== scope.workspaceId || session.rootSessionId !== scope.rootSessionId) return;
+        const mode = session.mode;
         if (mode.kind === 'goal' && mode.status === 'active') return;
         if (mode.kind === 'goal' && (mode.status === 'complete' || mode.status === 'budget-limited')) {
-          if (goalNotified.has(event.sessionId)) return send(event, scope, 'ready');
+          if (goalNotified.has(event.sessionId)) return send(event, scope, 'ready', undefined, snapshot);
           goalNotified.add(event.sessionId);
           while (goalNotified.size > 500) {
             const oldest = goalNotified.values().next().value;
             if (oldest === undefined) break;
             goalNotified.delete(oldest);
           }
-          return send(event, scope, mode.status === 'complete' ? 'goal_complete' : 'goal_budget');
+          return send(event, scope, mode.status === 'complete' ? 'goal_complete' : 'goal_budget', undefined, snapshot);
         }
+        return send(event, scope, 'ready', undefined, snapshot);
       }
-      return send(event, scope, event.type === 'run.completed' ? 'ready' : 'error');
+      return send(event, scope, 'error');
     }
     let permission = false;
     let id: string;
@@ -428,6 +452,8 @@ export const createNotificationTriggerRuntime = (deps: NotificationTriggerDepend
     const body = `${item.owner}/${item.repo}#${item.number}`;
     const tag = `pull-request-${createHash('sha256').update(`${item.instance}\n${body}`).digest('hex').slice(0, 16)}-${event}`;
     const payload: NotificationPayload = { title, body, tag, kind: 'pull-request', requireHidden: settings.notificationMode !== 'always' };
+    const itemUrl = notificationItemUrl(item);
+    if (itemUrl) payload.itemUrl = itemUrl;
     if (settings.nativeNotificationsEnabled) {
       const desktopNotificationDelivered = emitDesktopNotification(payload);
       broadcastUiNotification(payload, { desktopNotificationDelivered });

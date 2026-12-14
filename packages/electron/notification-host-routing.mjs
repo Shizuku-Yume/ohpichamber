@@ -95,3 +95,48 @@ export const stampForwardedNotification = (rawInput, hostWindowId) => {
     }),
   };
 };
+
+const identifier = /^[A-Za-z0-9_-]{1,128}$/;
+const pullRequest = /^https:\/\/github\.com\/[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}\/pull\/[1-9]\d{0,14}$/i;
+
+export const notificationOpenSessionPayload = (payload) => {
+  const sessionId = readTrimmedString(payload?.sessionId);
+  if (!identifier.test(sessionId)) return null;
+  const messageId = readTrimmedString(payload?.messageId);
+  const runtimeKey = readTrimmedString(payload?.runtimeKey);
+  const directory = readTrimmedString(payload?.directory) || null;
+  return {
+    sessionId, directory,
+    ...(identifier.test(messageId) ? { messageId } : {}),
+    ...(runtimeKey ? { runtimeKey } : {}),
+  };
+};
+
+export const readTrackerItemTarget = (payload) => {
+  const url = readTrimmedString(payload?.itemUrl);
+  if (payload?.kind !== 'pull-request' || !pullRequest.test(url) || new URL(url).href !== url) return null;
+  const runtimeKey = readTrimmedString(payload.runtimeKey);
+  return runtimeKey ? { url, runtimeKey } : null;
+};
+
+// Deliver only after the chosen window reports its runtime. An in-place
+// switch between the OS click and the report must never reroute the item.
+export const createTrackerItemHandoffs = ({ hostRoutingContext, emitToWindow, now = Date.now }) => {
+  const pending = new WeakMap();
+  const flush = (window) => {
+    const request = pending.get(window);
+    const runtimeKey = readTrimmedString(window?.__ocRuntimeKey);
+    if (!request || !runtimeKey) return;
+    pending.delete(window);
+    if (now() - request.at >= 60_000 || resolveWindowHostId(window, hostRoutingContext()) !== request.hostId) return;
+    emitToWindow(window, 'ohpichamber:open-tracker-item', { url: request.url, runtimeKey });
+  };
+  return {
+    flush,
+    deliver(window, hostId, url) {
+      if (!window || window.isDestroyed() || window.__ocMiniChat || window.__ocContextWindowOwnerId || window.__ocIdleUpdate) return;
+      pending.set(window, { hostId, url, at: now() });
+      flush(window);
+    },
+  };
+};

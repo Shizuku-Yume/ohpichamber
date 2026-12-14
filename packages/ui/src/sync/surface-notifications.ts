@@ -38,6 +38,8 @@ export const handleUiNotificationEvent = (notification: HostNotification): void 
     tag,
     kind,
     sessionId,
+    ...(notification.messageId && sessionId ? { messageId: notification.messageId } : {}),
+    ...(notification.itemUrl && kind === "pull-request" ? { itemUrl: notification.itemUrl } : {}),
     directory: directory || undefined,
     runtimeKey: getRuntimeKey(),
     requireHidden: kind === "plugin" ? true : notification.requireHidden === true,

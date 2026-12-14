@@ -87,3 +87,32 @@ test('the Dictate quick action asks only the draft it opens to record', () => {
   expect(useInputStore.getState().pendingDraftDictation).toEqual({ draftId });
   useInputStore.setState({ pendingDraftDictation: null });
 });
+
+test('a push opens the notified reply, never borrowing a message from a different session', () => {
+  expect(notificationTapIntent({ sessionId: 's-1', messageId: 'm_2', serverId: 'host-a' }))
+    .toEqual({ type: 'session', sessionId: 's-1', messageId: 'm_2', serverId: 'host-a' });
+  expect(notificationTapIntent({ deeplink: 'ohpichamber://session/s-1', messageId: 'reply' }))
+    .toMatchObject({ sessionId: 's-1', messageId: 'reply' });
+  expect(notificationTapIntent({ url: 'ohpichamber://session/s-2', sessionId: 's-1', messageId: 'reply' }))
+    .not.toHaveProperty('messageId');
+  expect(notificationTapIntent({ sessionId: 's-1', messageId: '../invalid' })).toEqual({ type: 'session', sessionId: 's-1' });
+  expect(notificationTapIntent({ sessionId: 's/other' })).toBeNull();
+});
+
+test('PR taps validate the exact target and wait for their own runtime', async () => {
+  const url = 'https://github.com/acme/repo/pull/57';
+  const intent = notificationTapIntent({ serverId: 'remote', url: 'ohpichamber://tracker-item?url=' + encodeURIComponent(url) });
+  if (!intent) throw new Error('missing tracker item');
+  expect(intent).toEqual({ type: 'tracker-item', url, serverId: 'remote' });
+  const opened: DeepLinkIntent[] = [];
+  const queue = createDeepLinkQueue<DeepLinkIntent>((target) => { opened.push(target); return true; });
+  await queue.setReady(true, async () => 'switched');
+  await queue.apply(intent);
+  expect(opened).toEqual([]);
+  await queue.setReady(true, async () => 'active');
+  expect(opened).toHaveLength(1);
+  for (const itemUrl of ['javascript:alert(0)', 'https://github.com.evil.invalid/acme/repo/pull/57',
+    url + '?token=secret', url.replace('repo', '..'), url.replace('/pull/', '/issues/')]) {
+    expect(notificationTapIntent({ itemUrl })).toBeNull();
+  }
+});

@@ -13,6 +13,12 @@ export type RelayDevTunnelEvent = {
 };
 
 export type DesktopBridge = {
+ fileDownload?: {
+  open: (name: string) => Promise<string | null>;
+  write: (id: string, chunk: Uint8Array) => Promise<number>;
+  finish: (id: string, bytes: number) => Promise<number>;
+  abort: (id: string) => Promise<void>;
+ };
  pickThemeFile?: () => Promise<unknown>;
  clipboard?: DesktopClipboardBridge;
  invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;

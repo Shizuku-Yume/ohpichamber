@@ -153,6 +153,11 @@ describe('ohpichamber events', () => {
       send({ title: 'Invalid', desktopNotificationDelivered: 'true' });
       send({ title: 'Invalid', desktopStdoutActive: 1 });
       expect(notifications).toHaveLength(2);
+      const reply = { sessionId: 's-1', messageId: 'reply-2', title: 'Done' };
+      const pull = { itemUrl: 'https://github.com/acme/project/pull/7', kind: 'pull-request' };
+      send(reply);
+      send(pull);
+      expect(notifications.slice(2)).toEqual([reply, pull]);
     } finally {
       unsubscribe();
     }

@@ -195,3 +195,34 @@ describe('canonical notification triggers', () => {
   });
 
 });
+
+describe('reply notification scope', () => {
+  it('targets the completing run, even when a later reply is already visible', async () => {
+    const f = fixture({ notificationTemplates: { completion: { title: 'Done', message: '{last_message}' } } });
+    f.sessionService.open = async () => snapshot([
+      message({ messageId: 'reply-a', parts: [{ type: 'text', partId: 'a', content: 'First reply' }] }),
+      message({ messageId: 'reply-b', turnId: 'later', parts: [{ type: 'text', partId: 'b', content: 'Later reply' }] }),
+    ], [
+      turn({ assistantMessageIds: ['reply-a'] }),
+      turn({ turnId: 'later', runId: 'other', assistantMessageIds: ['reply-b'] }),
+    ]);
+    await f.runtime.processCanonicalEvent(terminal(), scope);
+    for (const target of [f.desktop[0], f.ui[0]]) {
+      expect(target).toMatchObject({ sessionId: 'session', messageId: 'reply-a', body: 'First reply' });
+    }
+    expect(f.web[0].data).toMatchObject({ url: '/?session=session&message=reply-a', messageId: 'reply-a' });
+    expect(JSON.stringify(f.native)).not.toContain('reply-a');
+  });
+
+  it('does not fall back to another run or another host epoch', async () => {
+    const f = fixture();
+    f.sessionService.open = async () => snapshot([message()], [turn({ runId: 'older' })]);
+    await f.runtime.processCanonicalEvent(terminal(), scope);
+    expect(f.desktop[0]).not.toHaveProperty('messageId');
+    expect(f.web[0].data.url).toBe('/?session=session');
+    const stale = fixture();
+    stale.sessionService.open = async () => snapshot([message()], [turn()], { epoch: 'stale' });
+    await stale.runtime.processCanonicalEvent(terminal(), scope);
+    expect(stale.desktop).toEqual([]);
+  });
+});

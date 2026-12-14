@@ -5,8 +5,11 @@ import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
 import { useInputStore } from '@/sync/input-store';
 import { resolveEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
-import { getMiniChatRuntimeArgs, invokeDesktop, isElectronShell } from '@/lib/desktop';
-import { subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
+import { getMiniChatRuntimeArgs, invokeDesktop, isDesktopLocalOriginActive, isElectronShell } from '@/lib/desktop';
+import { addReceivedPageToChat } from '@/components/chat/sharePages/received/addReceivedPageToChat';
+import { focusChatInput } from '@/components/chat/composer/editor/dom';
+import { matchesOwnerComposer } from './ownerComposer';
+import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { afterDelay } from '@/lib/timing/afterDelay';
 import { generateUuid } from '@/lib/uuid';
 import { buildContextWindowUrl, isContextWindow, isContextWindowUrl, isWindowId } from './role';
@@ -99,6 +102,7 @@ const readFollowState = (): ContextWindowFollowState => {
   const session = useSessionUIStore.getState();
   const draft = session.newSessionDraft;
   return {
+    composerTarget: { runtimeKey: getRuntimeKey(), sessionId: session.currentSessionId, draftId: draft.open ? draft.draftId : null },
     effectiveDirectory: resolveEffectiveDirectory() ?? null,
     directory: useDirectoryStore.getState().currentDirectory || null,
     sessionId: session.currentSessionId,
@@ -341,6 +345,19 @@ const onMessage = (event: MessageEvent): void => {
       stopWaiting();
       setDetached(false);
       return;
+    case 'composer': {
+      if (!detached || !owner.ready || !matchesOwnerComposer(message, owner.id, readFollowState().composerTarget)) return;
+      if (message.write.kind === 'page') addReceivedPageToChat(message.write);
+      if (message.write.kind === 'text') {
+        useUIStore.getState().setSessionSwitcherOpen(false);
+        useInputStore.getState().setPendingInputText(message.write.text, 'append');
+      }
+      if (isElectronShell() && (window.location.origin === 'ohpichamber-ui://app' || isDesktopLocalOriginActive())) {
+        void invokeDesktop('desktop_focus_window').catch((error) => console.warn('[context-window] could not focus chat', error));
+      }
+      if (message.write.kind !== 'page') focusChatInput();
+      return;
+    }
     case 'attach':
       if (detached) void attachForPanel(message);
       return;

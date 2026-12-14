@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { sendToOwnerComposer } from '@/lib/contextWindow/ownerComposer';
 import { workDraftComposerKey } from '@/lib/chatDraftPersistence';
 import type { ReceivedPage } from '@/lib/received-pages/api';
 import { getRuntimeKey } from '@/lib/runtime-switch';
@@ -53,6 +54,8 @@ const composerHolds = (target: ComposerReferenceHandoff, receivedId: string): bo
 };
 
 export function addReceivedPageToChat(page: Pick<ReceivedPage, 'receivedId' | 'host' | 'title' | 'opened'>): void {
+  const { receivedId, host, title, opened } = page;
+  if (sendToOwnerComposer({ kind: 'page', receivedId, host, title, opened })) return;
   const state = useSessionUIStore.getState();
   const draft = state.newSessionDraft;
   const target: ComposerReferenceHandoff | null = draft?.open

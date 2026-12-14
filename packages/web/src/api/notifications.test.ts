@@ -378,11 +378,12 @@ describe('web notifications API', () => {
       tag: 'ready-ses_123',
       sessionId: 'ses_123',
       runtimeKey: 'host:abc123',
+      messageId: 'reply_123',
     })).resolves.toBe(true);
 
     expect(invoke).toHaveBeenCalledTimes(1);
     expect(invoke).toHaveBeenCalledWith('desktop_notify', {
-      payload: expect.objectContaining({ sessionId: 'ses_123', runtimeKey: 'host:abc123' }),
+      payload: expect.objectContaining({ sessionId: 'ses_123', runtimeKey: 'host:abc123', messageId: 'reply_123' }),
     });
   });
 

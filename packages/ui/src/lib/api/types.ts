@@ -917,6 +917,16 @@ interface FileReadOptions {
   fresh?: boolean;
 }
 
+export interface FileDownloadTransfer {
+  signal?: AbortSignal;
+  onProgress?: (progress: { receivedBytes: number; totalBytes: number | null }) => void;
+  beforeTransfer?: () => Promise<void>;
+  onCommitStart?: () => void;
+  onComplete?: (result: FileDownloadResult) => void;
+}
+
+export type FileDownloadResult = { status: 'saved'; bytes: number } | { status: 'delegated' } | { status: 'canceled' };
+
 export interface FilesAPI {
   listDirectory(path: string, options?: ListDirectoryOptions): Promise<DirectoryListResult>;
   search(payload: FileSearchQuery): Promise<FileSearchResult[]>;
@@ -931,7 +941,7 @@ export interface FilesAPI {
   delete?(path: string): Promise<{ success: boolean }>;
   rename?(oldPath: string, newPath: string): Promise<{ success: boolean; path: string }>;
   revealPath?(path: string): Promise<{ success: boolean }>;
-  downloadFile?(path: string, options?: FileReadOptions): Promise<void>;
+  downloadFile?(path: string, options?: FileReadOptions, transfer?: FileDownloadTransfer): Promise<void>;
 }
 
 export interface ProjectEntry {
@@ -990,6 +1000,8 @@ export interface PermissionsAPI {
 }
 
 export interface NotificationPayload {
+  itemUrl?: string;
+  messageId?: string;
   title?: string;
   body?: string;
 

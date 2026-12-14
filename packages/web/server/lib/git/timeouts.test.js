@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { prepareWorktreeCreateSource } from './worktree-source.js';
 import { createWorktree } from './worktree-create.js';
 import { continueRebase, rebase } from './sequencer.js';
 import { getBranches } from './branches.js';
@@ -148,6 +149,18 @@ describePosix('git command deadlines', () => {
     const elapsed = Date.now() - started;
     expect(outcome).toBeInstanceOf(Error);
     expect(elapsed).toBeGreaterThanOrEqual(800);
+  }, 8_000);
+
+  it('keeps the local source with a warning when a published branch fetch reaches its deadline', async () => {
+    const repository = createRepository();
+    runGit(repository, ['remote', 'add', 'origin', repository]);
+    runGit(repository, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    runGit(repository, ['branch', '--set-upstream-to=origin/main', 'main']);
+    useHangingGit('fetch');
+    vi.stubEnv('OHPICHAMBER_GIT_COMMAND_TIMEOUT_MS', '500');
+    const input = { mode: 'new', startRef: 'main' };
+    const source = await prepareWorktreeCreateSource({ primaryWorktree: repository }, input);
+    expect(source).toEqual({ input, sourceFetchFailed: true });
   }, 8_000);
 
   it('stops a hanging worktree add at the mutation deadline rather than the default command deadline', async () => {

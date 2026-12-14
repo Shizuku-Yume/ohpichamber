@@ -55,6 +55,12 @@ describe('gitHubMediaRequest', () => {
     });
   });
 
+  test('uses only the bound Cloud tenant for repository files', () => {
+    const url = 'https://acme.ghe.com/acme/app/raw/main/shot.png';
+    expect(requestFor(url, 'acme.ghe.com').urls).toEqual(['https://api.acme.ghe.com/repos/acme/app/contents/shot.png?ref=main']);
+    expect(() => requestFor(url, 'other.ghe.com')).toThrow('not supported');
+  });
+
   test('refuses hosts, schemes and paths outside the bound instance', () => {
     expect(() => requestFor('https://example.com/acme/app/blob/main/shot.png?raw=true')).toThrow();
     expect(() => requestFor('http://github.com/acme/app/blob/main/shot.png?raw=true')).toThrow();

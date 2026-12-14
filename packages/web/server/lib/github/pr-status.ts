@@ -1,3 +1,4 @@
+import { repositoryOfApiUrl } from './api-host.js';
 import { stat } from 'node:fs/promises';
 import { getRemotes } from '../git/branches.js';
 import { getTrackingBranch, isAncestorOfHead, isPatchEquivalentOfHead } from '../git/status.js';
@@ -393,14 +394,13 @@ export const invalidateRepoPullsCache = (owner: string, repo: string, octokitOrC
       repoPullsCache.delete(key);
     }
   }
-  const repoNameLower = normalizeText(repo).toLowerCase();
   for (const key of _searchMissCache.keys()) {
-    if (repoKey && key.split('::').some((part) => part.split(',').includes(repoNameLower)) && matchesIdentity(key)) {
+    if (repoKey && key.split('::').some((part) => part.split(',').includes(repoKey)) && matchesIdentity(key)) {
       _searchMissCache.delete(key);
     }
   }
   for (const [token, key] of pendingSearchMissWrites) {
-    if (repoKey && key.split('::').some((part) => part.split(',').includes(repoNameLower)) && matchesIdentity(key)) {
+    if (repoKey && key.split('::').some((part) => part.split(',').includes(repoKey)) && matchesIdentity(key)) {
       pendingSearchMissWrites.delete(token);
     }
   }
@@ -454,28 +454,6 @@ const getRepoPulls = (octokit: Octokit, repo: Repository, state: 'open' | 'close
   return promise;
 };
 
-const parseRepoFromApiUrl = (value: string | undefined) => {
-  const normalized = normalizeText(value);
-  if (!normalized) {
-    return null;
-  }
-  try {
-    const url = new URL(normalized);
-    const parts = url.pathname.replace(/^\/+/, '').split('/').filter(Boolean);
-    if (parts.length < 2 || parts[0] !== 'repos') {
-      return null;
-    }
-    const owner = parts[1];
-    const repo = parts[2];
-    if (!owner || !repo) {
-      return null;
-    }
-    return { owner, repo };
-  } catch {
-    return null;
-  }
-};
-
 const _searchApiDisabledRepos = new Map<string, number>();
 const SEARCH_API_RETRY_MS = 5 * 60 * 1000;
 
@@ -495,8 +473,9 @@ const rememberSearchMiss = (key: string) => {
   }
 };
 
-const searchFallbackPr = async ({ octokit, branch, repoNames, host }: { octokit: Octokit; branch: string; repoNames: string[]; host: string | null | undefined }) => {
-  const repoKey = scopedCacheKey(octokit, `${normalizeLower(host) || 'github.com'}::${[...repoNames].sort().join(',').toLowerCase()}`);
+const searchFallbackPr = async (octokit: Octokit, branch: string, repositories: Repository[], host: string) => {
+  const network = repositories.map(({ owner, repo }) => normalizeRepoKey(owner, repo)).sort().join(',');
+  const repoKey = scopedCacheKey(octokit, `${host}::${network}`);
 
   const disabledAt = repoKey ? _searchApiDisabledRepos.get(repoKey) : null;
   if (disabledAt && Date.now() - disabledAt < SEARCH_API_RETRY_MS) {
@@ -513,8 +492,6 @@ const searchFallbackPr = async ({ octokit, branch, repoNames, host }: { octokit:
   if (writeToken) pendingSearchMissWrites.set(writeToken, missKey);
 
   try {
-    const normalizedRepoNames = new Set(repoNames.map((name) => normalizeLower(name)).filter(Boolean));
-
     let response;
     try {
       response = await octokit.rest.search.issuesAndPullRequests({
@@ -523,7 +500,7 @@ const searchFallbackPr = async ({ octokit, branch, repoNames, host }: { octokit:
       });
       if (repoKey) _searchApiDisabledRepos.delete(repoKey);
     } catch (error) {
-      noteIfGitHubRateLimit(error);
+      noteIfGitHubRateLimit(error, host);
       if (hasProperty(error, 'status') && error.status === 403) {
         if (repoKey) _searchApiDisabledRepos.set(repoKey, Date.now());
         return null;
@@ -537,13 +514,8 @@ const searchFallbackPr = async ({ octokit, branch, repoNames, host }: { octokit:
 
     const items = Array.isArray(response?.data?.items) ? response.data.items : [];
     for (const item of items) {
-      const repo = parseRepoFromApiUrl(item?.repository_url);
-      if (!repo) {
-        continue;
-      }
-      if (normalizedRepoNames.size > 0 && !normalizedRepoNames.has(normalizeLower(repo.repo))) {
-        continue;
-      }
+      const repo = isString(item?.repository_url) ? repositoryOfApiUrl(repositories, item.repository_url, host) : null;
+      if (!repo) continue;
       try {
         const prResponse = await octokit.rest.pulls.get({
           owner: repo.owner,
@@ -554,15 +526,7 @@ const searchFallbackPr = async ({ octokit, branch, repoNames, host }: { octokit:
         if (!pr || normalizeText(pr.head?.ref) !== branch) {
           continue;
         }
-        return {
-          repo: {
-            owner: repo.owner,
-            repo: repo.repo,
-            host: normalizeLower(host) || null,
-            url: `https://${normalizeLower(host) || 'github.com'}/${repo.owner}/${repo.repo}`,
-          },
-          pr,
-        };
+        return { repo, pr };
       } catch (error) {
         if (hasProperty(error, 'status') && (error.status === 403 || error.status === 404)) {
           continue;
@@ -778,12 +742,7 @@ export async function resolveGitHubPrStatus({ octokit, directory, branch, remote
     if (coverage.authoritative) {
       break;
     }
-    const fallbackSearch = await searchFallbackPr({
-      octokit,
-      branch: candidateBranch,
-      repoNames: resolvedTargets.map((target) => target.repo.repo),
-      host: resolvedTargets[0]?.repo?.host,
-    });
+    const fallbackSearch = await searchFallbackPr(octokit, candidateBranch, resolvedTargets.map((target) => target.repo), requestHostKey);
     if (fallbackSearch) {
       return {
         repo: fallbackSearch.repo,

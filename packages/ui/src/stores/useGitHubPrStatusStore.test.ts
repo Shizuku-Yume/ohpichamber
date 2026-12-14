@@ -635,6 +635,44 @@ describe("GitHub PR status cache ownership", () => {
     expect(replacementRequestCount).toBe(1)
   })
 
+  test("retains a body for the same pull only and keeps both status views identical", async () => {
+    const status = (url: string, body: string) => loadedStatus({
+      project: ACME_APP,
+      changeRequest: changeRequest({ number: 7, title: "topic", state: "open", url, body }),
+    })
+    const key = getSourceControlStatusKey(readContext(), "main")
+    const pullUrl = "https://github.com/acme/app/pull/7"
+    let response = status(pullUrl, "description")
+    const store = useGitHubPrStatusStore.getState()
+    store.setParams(key, params(async () => response))
+    await store.refresh(key, { force: true })
+    response = status(pullUrl, "")
+    await store.refresh(key, { force: true })
+    const held = useGitHubPrStatusStore.getState().entries[key]?.status
+    expect(held?.pr?.body).toBe("description")
+    expect(held?.changeRequest).toBe(held?.pr)
+    response = status("https://github.com/upstream/app/pull/7", "")
+    await store.refresh(key, { force: true })
+    expect(useGitHubPrStatusStore.getState().entries[key]?.status?.pr?.body).toBe("")
+  })
+
+  test("a disconnected binding resolves locally and releases its signature for reconnect", async () => {
+    const key = getSourceControlStatusKey(readContext(), "main")
+    const store = useGitHubPrStatusStore.getState()
+    const load = mock(async () => loadedStatus())
+    const input = params(load)
+    store.setParams(key, { ...input, connected: false })
+    await store.refresh(key)
+    expect(useGitHubPrStatusStore.getState().entries[key]).toMatchObject({
+      status: { connected: false, pr: null }, isInitialStatusResolved: true, isLoading: false,
+    })
+    expect(useGitHubPrStatusStore.getState().totalRequestCount).toBe(0)
+    store.setParams(key, input)
+    await store.refresh(key)
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(useGitHubPrStatusStore.getState().activeRequestCount).toBe(0)
+  })
+
   test("rejects a server-cached response older than the held status", async () => {
     const newer = loadedStatus({
       fetchedAt: 2_000,

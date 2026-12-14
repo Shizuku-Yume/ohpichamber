@@ -579,50 +579,35 @@ const mergeParams = (entry: PrStatusEntry, next: PrRuntimeParams): PrStatusEntry
   return updatedEntry;
 };
 
-const getFetchableParams = (entry: PrStatusEntry | null | undefined): PrRuntimeParams | null => {
-  if (!entry?.params?.canShow
-    || !entry.params.sourceControl?.changeRequestStatus
-    || !entry.params.readContext) {
-    return null;
-  }
+const getFetchableParams = (entry: PrStatusEntry | undefined) => {
+  const params = entry?.params;
+  if (!entry || !params?.canShow || !params.sourceControl?.changeRequestStatus || !params.readContext) return null;
   return {
-    ...entry.params,
-    remoteName: entry.params.remoteName ?? entry.resolvedRemoteName ?? entry.identity?.remoteName ?? null,
+    ...params,
+    sourceControl: params.sourceControl,
+    readContext: params.readContext,
+    remoteName: params.remoteName ?? entry.resolvedRemoteName ?? entry.identity?.remoteName ?? null,
   };
 };
 
+type FetchableParams = NonNullable<ReturnType<typeof getFetchableParams>>;
+
 const pickFetchParamsForSignature = (
-  entries: Record<string, PrStatusEntry>,
-  signature: string,
+  entries: SourceControlStatusStore['entries'],
+  keys: string[],
   preferredKey: string,
-): PrRuntimeParams | null => {
-  const keys = getKeysBySignature(entries, signature);
-  const candidates = keys
-    .map((key) => getFetchableParams(entries[key]))
-    .filter((params): params is PrRuntimeParams => Boolean(params));
-
-  if (candidates.length === 0) {
-    return null;
-  }
-
+): FetchableParams | null => {
   const preferred = getFetchableParams(entries[preferredKey]);
-  if (preferred && getSignatureFromEntry(entries[preferredKey]) === signature) {
-    return preferred;
+  if (preferred) return preferred;
+  let fallback: FetchableParams | null = null;
+  for (const key of keys) {
+    const entry = entries[key];
+    const params = getFetchableParams(entry);
+    if (!params) continue;
+    if (entry?.resolvedRemoteName) return params;
+    if (!fallback || (!fallback.remoteName && params.remoteName)) fallback = params;
   }
-
-  const withResolvedRemote = keys
-    .map((key) => entries[key])
-    .find((entry) => Boolean(entry?.resolvedRemoteName && getFetchableParams(entry)));
-  if (withResolvedRemote) {
-    return getFetchableParams(withResolvedRemote);
-  }
-
-  const withRemote = candidates.find((params) => Boolean(params.remoteName));
-  if (withRemote) {
-    return withRemote;
-  }
-
-  return candidates[0] ?? null;
+  return fallback;
 };
 
 const toPersistedEntry = (entry: PrStatusEntry): PersistedPrStatusEntry | null => {
@@ -842,6 +827,37 @@ const boundEntries = (entries: Record<string, PrStatusEntry>, retainedKey: strin
       - Math.max(left.lastRefreshAt, left.lastDiscoveryPollAt))
     .slice(0, available);
   return Object.fromEntries([...protectedEntries, ...recentEntries]);
+};
+
+const refreshedEntry = (
+  current: PrStatusEntry,
+  response: ChangeRequestStatus,
+  params: FetchableParams,
+  runtimeKey: string,
+): PrStatusEntry => {
+  const lastRefreshAt = Date.now();
+  const previousTime = current.status?.fetchedAt;
+  if (previousTime != null && response.fetchedAt != null && response.fetchedAt < previousTime) {
+    return { ...current, lastRefreshAt };
+  }
+
+  const previous = getStatusChangeRequest(current.status);
+  const pull = response.changeRequest;
+  const status = withStatusAliases(
+    pull && previous && pull.number === previous.number && pull.url === previous.url
+      && !pull.body?.trim() && previous.body?.trim()
+      ? { ...response, changeRequest: { ...pull, body: previous.body } }
+      : response,
+  );
+  const resolvedRemoteName = status.resolvedRemoteName ?? current.resolvedRemoteName ?? params.remoteName;
+  const identity = getIdentityFromEntry(current) ?? createBoundEntryIdentity(params.readContext, params.branch, runtimeKey);
+  return {
+    ...current,
+    status,
+    lastRefreshAt,
+    resolvedRemoteName,
+    identity: { ...identity, remoteName: resolvedRemoteName ?? identity.remoteName },
+  };
 };
 
 const WATCH_RETURN_FLOOR_MS = 60_000;
@@ -1111,7 +1127,7 @@ export const useGitHubPrStatusStore = create<SourceControlStatusStore>()(
           return;
         }
 
-        const params = pickFetchParamsForSignature(state.entries, signature, key);
+        const params = pickFetchParamsForSignature(state.entries, signatureKeys, key);
         if (!params) {
           return;
         }
@@ -1128,205 +1144,70 @@ export const useGitHubPrStatusStore = create<SourceControlStatusStore>()(
         );
         inFlightBySignature.set(signature, requestToken);
 
-        set((prev) => {
-          const nextEntries = { ...prev.entries };
-          signatureKeys.forEach((signatureKey) => {
-            const current = nextEntries[signatureKey];
-            if (!current) {
-              return;
+        const updateEntries = (update: (current: PrStatusEntry) => PrStatusEntry) => {
+          set((prev) => {
+            const entries = { ...prev.entries };
+            for (const target of signatureKeys) {
+              const current = entries[target];
+              if (current && current.paramsRevision === state.entries[target]?.paramsRevision) {
+                entries[target] = update(current);
+              }
             }
-            nextEntries[signatureKey] = {
-              ...current,
-              isLoading: options?.silent ? current.isLoading : true,
-              error: null,
-            };
+            return { entries };
           });
-          return {
-            entries: nextEntries,
-          };
-        });
-
-        const sourceControlIdentity = getParamsIdentity(params);
-        if (getAuthChecked(params) && getConnected(params) === false) {
+        };
+        const finish = (resolve: (current: PrStatusEntry) => PrStatusEntry) => {
           if (!isCurrent()) return;
-          set((prev) => {
-            const nextEntries = { ...prev.entries };
-            signatureKeys.forEach((signatureKey) => {
-              const current = nextEntries[signatureKey];
-              if (!current) {
-                return;
-              }
-              nextEntries[signatureKey] = {
-                ...current,
-                status: {
-                  identity: sourceControlIdentity,
-                  connected: false,
-                  project: null,
-                  branch: params.branch,
-                  changeRequest: null,
-                  pr: null,
-                  repo: null,
-                },
-                error: null,
-                isLoading: options?.silent ? current.isLoading : false,
-                isInitialStatusResolved: options?.markInitialResolved === false ? current.isInitialStatusResolved : true,
-              };
-            });
-            return {
-              entries: nextEntries,
-            };
-          });
-          if (inFlightBySignature.get(signature) === requestToken) inFlightBySignature.delete(signature);
-          return;
-        }
+          updateEntries((current) => ({
+            ...resolve(current),
+            isLoading: options?.silent ? current.isLoading : false,
+            isInitialStatusResolved: options?.markInitialResolved === false ? current.isInitialStatusResolved : true,
+          }));
+        };
 
-        if (!params.sourceControl?.changeRequestStatus || !params.readContext) {
-          if (!isCurrent()) return;
-          set((prev) => {
-            const nextEntries = { ...prev.entries };
-            signatureKeys.forEach((signatureKey) => {
-              const current = nextEntries[signatureKey];
-              if (!current) {
-                return;
-              }
-              nextEntries[signatureKey] = {
-                ...current,
-                status: null,
-                error: 'Source control runtime API unavailable',
-                isLoading: options?.silent ? current.isLoading : false,
-                isInitialStatusResolved: options?.markInitialResolved === false ? current.isInitialStatusResolved : true,
-              };
-            });
-            return {
-              entries: nextEntries,
-            };
-          });
-          if (inFlightBySignature.get(signature) === requestToken) inFlightBySignature.delete(signature);
-          return;
-        }
-
-        const sourceControl = params.sourceControl;
-        const readContext = params.readContext;
+        const disconnected = getAuthChecked(params) && getConnected(params) === false;
         try {
+          if (disconnected) {
+            finish((current) => ({
+              ...current,
+              status: {
+                identity: getParamsIdentity(params),
+                connected: false,
+                project: null,
+                branch: params.branch,
+                changeRequest: null,
+                pr: null,
+                repo: null,
+              },
+              error: null,
+            }));
+            return;
+          }
+
+          updateEntries((current) => ({ ...current, isLoading: options?.silent ? current.isLoading : true, error: null }));
           set((prev) => ({
-            ...prev,
             activeRequestCount: prev.activeRequestCount + 1,
             totalRequestCount: prev.totalRequestCount + 1,
           }));
           await acquirePrStatusNetworkSlot();
-          let next: SourceControlStatus | null | undefined;
+          let next: ChangeRequestStatus | null | undefined;
           try {
             next = await runBackgroundNetworkTask(async () => {
               if (!isCurrent()) return null;
               lastRefreshBySignature.set(signature, Date.now());
-              return withStatusAliases(await sourceControl.changeRequestStatus(
-                readContext,
-                params.branch,
-                { force: options?.force },
-              ));
+              return params.sourceControl.changeRequestStatus(params.readContext, params.branch, { force: options?.force });
             });
           } finally {
             releasePrStatusNetworkSlot();
           }
-          if (!next || !isCurrent()) return;
-          set((prev) => {
-            const nextEntries = { ...prev.entries };
-            signatureKeys.forEach((signatureKey) => {
-              const current = nextEntries[signatureKey];
-              if (!current) {
-                return;
-              }
-
-              const currentFetchedAt = current.status?.fetchedAt;
-              const nextFetchedAt = next.fetchedAt;
-              if (typeof currentFetchedAt === 'number'
-                && typeof nextFetchedAt === 'number'
-                && nextFetchedAt < currentFetchedAt) {
-                nextEntries[signatureKey] = {
-                  ...current,
-                  error: null,
-                  isLoading: options?.silent ? current.isLoading : false,
-                  isInitialStatusResolved: options?.markInitialResolved === false ? current.isInitialStatusResolved : true,
-                  lastRefreshAt: Date.now(),
-                };
-                return;
-              }
-
-              const prevPr = current.status?.pr;
-              const nextPr = next.pr;
-              const shouldCarryBody = Boolean(
-                nextPr
-                && prevPr
-                && nextPr.number === prevPr.number
-                && (!nextPr.body || !nextPr.body.trim())
-                && typeof prevPr.body === 'string'
-                && prevPr.body.trim().length > 0,
-              );
-
-              const status = shouldCarryBody && nextPr && prevPr?.body
-                ? {
-                  ...next,
-                  pr: {
-                    ...nextPr,
-                    body: prevPr.body,
-                  },
-                }
-                : next;
-
-              const resolvedRemoteName = status.resolvedRemoteName ?? current.resolvedRemoteName ?? params.remoteName ?? null;
-              const identity = getIdentityFromEntry(current) ?? {
-                runtimeKey,
-                provider: sourceControlIdentity.provider,
-                instance: sourceControlIdentity.instance,
-                directory: params.directory,
-                branch: params.branch,
-                remoteName: params.remoteName ?? null,
-              };
-
-              nextEntries[signatureKey] = {
-                ...current,
-                status,
-                error: null,
-                isLoading: options?.silent ? current.isLoading : false,
-                isInitialStatusResolved: options?.markInitialResolved === false ? current.isInitialStatusResolved : true,
-                lastRefreshAt: Date.now(),
-                resolvedRemoteName,
-                identity: {
-                  ...identity,
-                  remoteName: resolvedRemoteName ?? identity.remoteName ?? null,
-                },
-              };
-            });
-
-            return {
-              entries: nextEntries,
-            };
-          });
+          if (next) finish((current) => refreshedEntry(current, next, params, runtimeKey));
         } catch (error) {
-          if (!isCurrent()) return;
           const message = error instanceof Error ? error.message : String(error);
-          set((prev) => {
-            const nextEntries = { ...prev.entries };
-            signatureKeys.forEach((signatureKey) => {
-              const current = nextEntries[signatureKey];
-              if (!current) {
-                return;
-              }
-              nextEntries[signatureKey] = {
-                ...current,
-                error: message || 'Failed to load PR status',
-                isLoading: options?.silent ? current.isLoading : false,
-                isInitialStatusResolved: options?.markInitialResolved === false ? current.isInitialStatusResolved : true,
-              };
-            });
-            return {
-              entries: nextEntries,
-            };
-          });
+          finish((current) => ({ ...current, error: message || 'Failed to load PR status' }));
         } finally {
           if (inFlightBySignature.get(signature) === requestToken) inFlightBySignature.delete(signature);
-          if (runtimeGeneration === prRuntimeGeneration) {
-            set((prev) => ({ ...prev, activeRequestCount: Math.max(0, prev.activeRequestCount - 1) }));
+          if (!disconnected && runtimeGeneration === prRuntimeGeneration) {
+            set((prev) => ({ activeRequestCount: Math.max(0, prev.activeRequestCount - 1) }));
           }
         }
       },

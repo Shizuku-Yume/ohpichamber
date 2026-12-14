@@ -1740,6 +1740,28 @@ describe('canonical GitHub mutations', () => {
         expect(refused.body).toMatchObject({ detail: 'Label missing does not exist in this repository', details: { reason: 'SOURCE_CONTROL_MUTATION_REJECTED' } });
       });
 
+      it('adds and removes only the labels the user changed on a discussion with eight', async () => {
+        const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+        const eight = ['bug', 'a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => ({ id: `LA_${name}`, name }));
+        const requests = graphqlRequests(() => ({ addLabelsToLabelable: { clientMutationId: null }, removeLabelsFromLabelable: { clientMutationId: null } }), {
+          discussion: discussionNode({ labels: { nodes: eight } }), labels: { idea: 'LA_idea' },
+        });
+        const { app } = makeApp();
+        const send = (key, labels) => request(app).post('/api/source-control/github/discussions/labels')
+          .send({ ...context(account.accountId, { target: discussionTarget, idempotencyKey: key }), ...labels });
+
+        await send('add', { labels: ['bug', 'a', 'b', 'c', 'd', 'e', 'idea'], add: ['idea'], remove: [] }).expect(200);
+        await send('remove', { labels: ['a', 'b', 'c', 'd', 'e'], add: [], remove: ['bug'] }).expect(200);
+        await send('several', { labels: [], add: ['idea', 'a'], remove: ['b', 'gone'] }).expect(200);
+
+        expect(graphqlWrites(requests)).toEqual([
+          { id: 'D_five', labelIds: ['LA_idea'] },
+          { id: 'D_five', labelIds: ['LA_bug'] },
+          { id: 'D_five', labelIds: ['LA_idea'] },
+          { id: 'D_five', labelIds: ['LA_b'] },
+        ]);
+      });
+
       it('leaves a label change unknown when the labels were added and the removal was refused', async () => {
         const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
         recordRequests((entry) => {
@@ -2207,6 +2229,61 @@ describe('canonical GitHub mutations', () => {
         { method: 'PUT', path: '/repos/acme/app/issues/5/labels', body: { labels: [] } },
       ]);
       expect(store.records.get('request-two')).toMatchObject({ kind: 'issue-labels', state: 'succeeded' });
+    });
+
+    it('changes only the labels the user ticked or unticked, keeping the rest of an item with eight', async () => {
+      const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+      const eight = ['bug', 'checkout', 'payments', 'regression', 'priority: high', 'needs-repro', 'customer-reported', 'release-blocker'];
+      const held = { 5: [...eight], 7: ['bug'] };
+      const requests = recordRequests((entry) => {
+        const [, number, name] = entry.path.match(/\/issues\/(\d+)\/labels(?:\/(.+))?$/) ?? [];
+        if (!number) return entry.path.endsWith('/pulls/7') ? jsonResponse(pullRequest()) : jsonResponse({ number: 5, state: 'open' });
+        if (entry.method === 'PUT') held[number] = [...entry.body.labels];
+        if (entry.method === 'POST') held[number] = [...new Set([...held[number], ...entry.body.labels])];
+        if (entry.method === 'DELETE') {
+          if (!held[number].includes(decodeURIComponent(name))) return jsonResponse({ message: 'Label does not exist' }, 404);
+          held[number] = held[number].filter((label) => label !== decodeURIComponent(name));
+        }
+        return jsonResponse(held[number].map((label) => ({ name: label })));
+      });
+      const { app, store } = makeApp();
+      const issue = { project: pullTarget.project, number: 5 };
+      const send = (route, key, target, labels) => request(app).post(`/api/source-control/github${route}`)
+        .send({ ...context(account.accountId, { target, idempotencyKey: key }), ...labels });
+
+      await send('/issues/labels', 'add-one', issue, { labels: [...eight.slice(0, 6), 'frontend'], add: ['frontend'], remove: [] }).expect(200);
+      expect(held[5]).toEqual([...eight, 'frontend']);
+      await send('/issues/labels', 'remove-one', issue, { labels: [...eight.slice(0, 5), 'frontend'], add: [], remove: ['needs-repro'] }).expect(200);
+      expect(held[5]).toEqual([...eight.filter((label) => label !== 'needs-repro'), 'frontend']);
+      await send('/issues/labels', 'several', issue, { labels: [], add: ['docs', 'ui'], remove: ['bug', 'frontend', 'needs-repro'] }).expect(200);
+      expect(held[5]).toEqual([...eight.filter((label) => !['bug', 'needs-repro'].includes(label)), 'docs', 'ui']);
+      await send('/pr/labels', 'pull', pullTarget, { labels: ['bug', 'docs'], add: ['docs'], remove: [] }).expect(200);
+      expect(held[7]).toEqual(['bug', 'docs']);
+
+      expect(requests.filter((entry) => entry.method === 'PUT')).toEqual([]);
+      expect(requests.filter((entry) => entry.method === 'DELETE').map((entry) => entry.path)).toEqual([
+        '/repos/acme/app/issues/5/labels/needs-repro',
+        '/repos/acme/app/issues/5/labels/bug',
+        '/repos/acme/app/issues/5/labels/frontend',
+        '/repos/acme/app/issues/5/labels/needs-repro',
+      ]);
+      expect(store.records.get('several')).toMatchObject({ kind: 'issue-labels', state: 'succeeded' });
+      await send('/issues/labels', 'both', issue, { labels: [], add: ['ui'], remove: ['UI'] }).expect(400);
+      await send('/issues/labels', 'invalid', issue, { add: null, remove: [] }).expect(400);
+    });
+
+    it('keeps interrupted label edits uncertain after one successful write', async () => {
+      const account = await auth.setGitHubAuth({ accessToken: 'token-one', user: { id: 1, login: 'actor' } });
+      recordRequests((entry) => {
+        if (entry.method === 'DELETE') return jsonResponse({ message: 'Refused' }, 403);
+        if (entry.method === 'POST') return jsonResponse([{ name: 'docs' }]);
+        return jsonResponse({ number: 5, state: 'open' });
+      });
+      const { app, store } = makeApp();
+      const target = { project: pullTarget.project, number: 5 };
+      await request(app).post('/api/source-control/github/issues/labels')
+        .send({ ...context(account.accountId, { target }), add: ['docs'], remove: ['bug'] });
+      expect(store.records.get('request-one')).toMatchObject({ kind: 'issue-labels', state: 'outcome-unknown' });
     });
 
     it('asks and stops asking reviewers so the requested set matches', async () => {

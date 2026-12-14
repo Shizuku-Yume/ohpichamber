@@ -394,7 +394,7 @@ const report = {
 
 function dependencyDiffs(upstream, fork) {
   const diffs = [];
-  const owner = (call) => call.file.replace(/\.ts$/, '.js');
+  const owner = (call) => call.file.replace(/\.ts$/, '.js').replace(/^packages\/web\/server\/runtime-(?:base-routes|controls|feature-routes|foundation|server-frame|session-services|sessions)\.js$/, 'packages/web/server/runtime.js');
   for (const [name, upstreamCalls] of upstream) {
     const forkCalls = fork.get(name) ?? [];
     for (const file of new Set(upstreamCalls.map(owner))) {

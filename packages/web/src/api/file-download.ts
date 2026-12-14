@@ -5,21 +5,7 @@ import { getRuntimeSwitchRevision } from '@ohpichamber/ui/lib/runtime-switch';
 
 const CHUNK_BYTES = 1024 * 1024;
 
-// A Markdown link identifies an existing runtime file, never a new server or
-// an outside-workspace permission. The caller supplies any grants separately.
-export const parseFileDownloadLink = (href: string, windowHref: string): { path: string } | null => {
-  try {
-    const current = new URL(windowHref);
-    const target = new URL(href, current);
-    if (!['http:', 'https:', 'ohpichamber-ui:'].includes(current.protocol)
-      || target.protocol !== current.protocol || target.host !== current.host || target.username || target.password
-      || target.pathname !== '/api/fs/raw' || target.searchParams.get('download') !== 'true') return null;
-    const path = target.searchParams.get('path');
-    return path && !path.includes('\0') ? { path } : null;
-  } catch {
-    return null;
-  }
-};
+export { parseFileDownloadLink } from '@ohpichamber/ui/lib/fileDownload';
 
 type Sink = {
   write: (chunk: Uint8Array<ArrayBuffer>) => Promise<void>;

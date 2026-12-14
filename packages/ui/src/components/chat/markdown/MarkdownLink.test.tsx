@@ -156,3 +156,34 @@ test('an attachment with a resolved icon requests just that symbol without chang
     read.mockRestore();
   }
 });
+
+test('a desktop download click uses only the decoded path and the message scope, not grants or the filename label', async () => {
+  const calls: unknown[] = [];
+  const runtime = { files: {
+    downloadFile: async (...args: unknown[]) => { calls.push(args); },
+  } };
+  const electron = Object.getOwnPropertyDescriptor(window, '__OHPICHAMBER_ELECTRON__');
+  const apis = Object.getOwnPropertyDescriptor(window, '__OHPICHAMBER_RUNTIME_APIS__');
+  try {
+    Object.defineProperty(window, '__OHPICHAMBER_ELECTRON__', { configurable: true, value: { runtime: 'electron' } });
+    Object.defineProperty(window, '__OHPICHAMBER_RUNTIME_APIS__', { configurable: true, value: runtime });
+    const href = '/api/fs/raw?path=%2Frepo%2Fa%20b.zip&download=true&directory=%2Fother&allowOutsideWorkspace=true&outsideFileGrant=untrusted';
+    await act(async () => root.render(<I18nProvider>
+      <MarkdownContent content={'[archive.zip](' + href + ')'} directory="/repo" mode="static" />
+    </I18nProvider>));
+    const link = host.querySelector('a');
+    if (!link) throw new Error('Missing file download link');
+    expect(calls).toHaveLength(0);
+    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    await act(async () => { link.dispatchEvent(click); });
+    expect(click.defaultPrevented).toBe(true);
+    expect(calls).toEqual([['/repo/a b.zip', { directory: '/repo' }, expect.objectContaining({
+      signal: expect.any(AbortSignal), onProgress: expect.any(Function), onCommitStart: expect.any(Function),
+    })]]);
+  } finally {
+    if (electron) Object.defineProperty(window, '__OHPICHAMBER_ELECTRON__', electron);
+    else Reflect.deleteProperty(window, '__OHPICHAMBER_ELECTRON__');
+    if (apis) Object.defineProperty(window, '__OHPICHAMBER_RUNTIME_APIS__', apis);
+    else Reflect.deleteProperty(window, '__OHPICHAMBER_RUNTIME_APIS__');
+  }
+});

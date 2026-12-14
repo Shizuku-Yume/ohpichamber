@@ -14,9 +14,12 @@ export type DeepLinkIntent =
   | { type: 'new-session'; directory?: string; projectId?: string; agent?: string; model?: string }
   | { type: 'sessions'; filter?: SessionsFilter }
   | { type: 'status' }
+  | { type: 'pages'; receivedId?: string; serverId?: string }
   | { type: 'settings'; section?: string; providerId?: string }
   | { type: 'changes'; path?: string; staged?: boolean }
   | { type: 'view'; target: ViewTarget };
+
+export const isReceivedPageId = (id: string): boolean => /^rp_[0-9a-f]{32}$/.test(id);
 
 export const isNotificationPullRequest = (url: string): boolean =>
   /^https:\/\/github\.com\/[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}\/pull\/[1-9]\d{0,14}$/i.test(url)
@@ -98,6 +101,13 @@ export function parseDeepLink(raw: string | null | undefined): DeepLinkIntent | 
 
     case 'status':
       return { type: 'status' };
+
+    case 'pages': {
+      if (url.username || url.password || url.port) return null;
+      const ids = [...rest, ...query.getAll('receivedId'), ...query.getAll('id')];
+      if (ids.length === 0) return { type: 'pages' };
+      return ids.length === 1 && isReceivedPageId(ids[0]) ? { type: 'pages', receivedId: ids[0] } : null;
+    }
 
     case 'settings': {
       const section = rest[0] || query.get('section') || undefined;

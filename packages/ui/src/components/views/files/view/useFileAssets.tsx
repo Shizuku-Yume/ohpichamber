@@ -12,6 +12,7 @@ import { useRawAssetUrl } from '../useRawAssetUrl';
 import { useHtmlPreviewAnnotation } from '../useHtmlPreviewAnnotation';
 import { Icon } from '@/components/icon/Icon';
 import { isDesktopLocalOriginActive, openDesktopPath } from '@/lib/desktop';
+import { startFileDownload } from '@/lib/fileDownload';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { isPathWithinRoot, getDisplayPath } from './fileViewPaths';
 import { type useFileSaving, type useFileDraft } from './useFileSaving';
@@ -107,12 +108,7 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
           variant="outline"
           size="sm"
           onClick={() => {
-            const fn = files.downloadFile;
-            if (!fn || !selectedFile) return;
-            void fn(selectedFile.path, selectedFileReadOptions).catch((error) => {
-              console.error('Download failed:', error);
-              toast.error(t('sidebarFilesTree.toast.operationFailed'));
-            });
+            void startFileDownload(files.downloadFile, selectedFile.path, selectedFileReadOptions, runtimeKey, t);
           }}
         >
           <Icon name="download" className="me-2 size-4" />

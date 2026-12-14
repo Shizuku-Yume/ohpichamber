@@ -53,3 +53,16 @@ describe('New session deep-links', () => {
     });
   });
 });
+
+test('pages links select a received id, never a host, a share URL, or arbitrary paths', () => {
+  const receivedId = 'rp_' + '0a'.repeat(16);
+  expect(parseDeepLink('ohpichamber://pages')).toEqual({ type: 'pages' });
+  expect(parseDeepLink('ohpichamber:/pages?serverId=another')).toEqual({ type: 'pages' });
+  for (const link of ['/' + receivedId, '?receivedId=' + receivedId, '?id=' + receivedId]) {
+    expect(parseDeepLink('ohpichamber://pages' + link)).toEqual({ type: 'pages', receivedId });
+  }
+  for (const link of ['?receivedId=..%2Fsecret', '?id=rp_1234', '/' + receivedId + '/edit',
+    '?id=' + receivedId + '&receivedId=' + receivedId, '?id=https://example.invalid']) {
+    expect(parseDeepLink('ohpichamber://pages' + link)).toBeNull();
+  }
+});

@@ -116,3 +116,45 @@ test('PR taps validate the exact target and wait for their own runtime', async (
     expect(notificationTapIntent({ itemUrl })).toBeNull();
   }
 });
+
+test('a page tap uses the push owner, does not redirect reply taps, and waits for the correct runtime', async () => {
+  const receivedId = 'rp_' + 'a'.repeat(32);
+  expect(notificationTapIntent({ receivedId })).toEqual({ type: 'pages', receivedId });
+  expect(notificationTapIntent({ receivedId, sessionId: 'ses-1' })).toEqual({ type: 'session', sessionId: 'ses-1' });
+  expect(notificationTapIntent({ receivedId: '../secret' })).toBeNull();
+  expect(notificationTapIntent({ receivedId, serverId: 'bad/host' })).toBeNull();
+  expect(notificationTapIntent({ receivedId, url: 'https://elsewhere.invalid' })).toBeNull();
+  const tap = notificationTapIntent({ deeplink: 'ohpichamber://pages?serverId=other', receivedId, serverId: 'owner' });
+  expect(tap).toEqual({ type: 'pages', receivedId, serverId: 'owner' });
+  if (!tap) throw new Error('missing page tap');
+  const calls: string[] = [];
+  const opened: DeepLinkIntent[] = [];
+  const queue = createDeepLinkQueue<DeepLinkIntent>((intent) => { opened.push(intent); return true; }, async (server) => {
+    calls.push(server);
+    if (server !== 'owner') return 'unavailable';
+    return calls.length === 1 ? 'switched' : 'active';
+  });
+  await queue.apply(tap);
+  expect(opened).toEqual([]);
+  await queue.setReady(true, null);
+  await queue.apply({ type: 'pages', serverId: 'removed' });
+  expect(calls).toEqual(['owner', 'owner', 'removed']);
+  expect(opened).toMatchObject([{ type: 'pages', receivedId }]);
+});
+
+test('a page waiting on shell mount cannot escape to the next host', async () => {
+  const opened: string[] = [];
+  let mounted = false;
+  let active = 'owner';
+  const queue = createDeepLinkQueue<DeepLinkIntent>((intent) => {
+    if (!mounted) return false;
+    opened.push(intent.type);
+    return true;
+  }, async (server) => server === active ? 'active' : 'unavailable');
+  await queue.setReady(true, null);
+  await queue.apply({ type: 'pages', serverId: active });
+  mounted = true;
+  active = 'other';
+  await queue.flush();
+  expect(opened).toEqual([]);
+});

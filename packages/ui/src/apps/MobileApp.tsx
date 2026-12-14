@@ -106,7 +106,6 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
   // A plan opened from the workspace drawer's Notes tab, shown as a fullscreen
   // layer on top of it (back returns to the notes).
   const [openPlan, setOpenPlan] = React.useState<{ id: string; title: string; projectRef: ProjectRef } | null>(null);
-  const [openReceivedPage, setOpenReceivedPage] = React.useState<{ receivedId: string; title: string } | null>(null);
 
   const [settingsInitialMobileStage, setSettingsInitialMobileStage] = React.useState<MobileSettingsStage>('nav');
   // When set, the Changes surface opens directly into the per-file diff for this path.
@@ -219,13 +218,13 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
     setWorkspaceOpen(true);
   }, []);
 
-  const revealPages = useMobileDeepLinkHandlers({
+  const { revealPages, openReceivedPage, closeReceivedPage } = useMobileDeepLinkHandlers({
+    pagesVisible: workspaceOpen && workspaceTab === 'pages' && !activeSurface && !sessionsSheetOpen && !openPlan,
     isTabletLayout,
     setSidebarOpen,
     setSessionsSheetOpen,
     setWorkspaceTab,
     setWorkspaceOpen,
-    setOpenReceivedPage,
     openSurface,
     openFilesSurface,
     openChangesSurface,
@@ -316,7 +315,7 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
       return true;
     }
     if (openReceivedPage) {
-      setOpenReceivedPage(null);
+      closeReceivedPage();
       return true;
     }
     if (openPlan) {
@@ -341,7 +340,7 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
       return true;
     }
     return false;
-  }, [activeSurface, closeSurface, closeWorkspace, openPlan, openReceivedPage, sessionsSheetOpen, workspaceOpen, settingsBackRef, previewBackRef]);
+  }, [activeSurface, closeReceivedPage, closeSurface, closeWorkspace, openPlan, openReceivedPage, sessionsSheetOpen, workspaceOpen, settingsBackRef, previewBackRef]);
 
   useAndroidParentSessionBack(handleNativeBack, parentSessionBackRef);
 
@@ -564,7 +563,7 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
           <MobileFullscreenSurface
             open
             variant={surfaceVariant}
-            onClose={() => setOpenReceivedPage(null)}
+            onClose={closeReceivedPage}
             ariaLabel={openReceivedPage.title}
             title={openReceivedPage.title}
           >
@@ -575,7 +574,7 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
                   receivedId={openReceivedPage.receivedId}
                   onAddedToChat={() => {
                     flushSync(() => {
-                      setOpenReceivedPage(null);
+                      closeReceivedPage();
                       closeWorkspace();
                     });
                     const pill = document.querySelector<HTMLElement>('[data-composer-morph-prompt="true"]');

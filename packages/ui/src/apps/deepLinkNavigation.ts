@@ -18,11 +18,12 @@ import { useShowTrackerItem } from '@/components/sourceBoard/openTrackerItem';
 import { isLinkIdentifier } from '@/lib/router/messageFocus';
 import { getDesktopBridge } from '@/lib/desktopBridge';
 import { getRuntimeKey } from '@/lib/runtime-switch';
-import { isNotificationPullRequest, parseDeepLink, type DeepLinkIntent, type SessionsFilter, type ViewTarget } from './deepLinks';
+import { isNotificationPullRequest, isReceivedPageId, parseDeepLink, type DeepLinkIntent, type SessionsFilter, type ViewTarget } from './deepLinks';
 import type { SavedInstanceSwitchOutcome } from './mobileConnections';
 
 
 interface DeepLinkHandlers {
+  openPages?: (receivedId?: string) => void;
   openTrackerItem?: (url: string) => void;
   showChat?: () => void;
   openSessions?: (filter?: SessionsFilter) => void;
@@ -116,6 +117,10 @@ const execute = (intent: NavigationIntent): boolean => {
       handlers.openSessions();
       return true;
 
+    case 'pages':
+      if (!handlers.openPages) return false;
+      handlers.openPages(intent.receivedId);
+      return true;
 
     case 'view':
       if (!handlers.openView) return false;
@@ -137,12 +142,21 @@ const execute = (intent: NavigationIntent): boolean => {
   }
 };
 
-export const createDeepLinkQueue = <Intent extends { type: string; serverId?: string }>(run: (intent: Intent) => boolean) => {
+export const createDeepLinkQueue = <Intent extends { type: string; serverId?: string }>(
+  run: (intent: Intent) => boolean,
+  switchPageServer?: InstanceSwitcher,
+) => {
   let ready = false;
   let pending: Intent | null = null;
   let switchToServer: InstanceSwitcher | null = null;
   let switching: Promise<void> | null = null;
   let waitingForSwitchedRuntime = false;
+
+  const deliver = (intent: Intent) => {
+    if (!ready) return;
+    pending = null;
+    if (!run(intent)) pending = intent;
+  };
 
   const switchThenFlush = (switcher: InstanceSwitcher, serverId: string): Promise<void> => switcher(serverId).then((outcome) => {
     switching = null;
@@ -156,6 +170,10 @@ export const createDeepLinkQueue = <Intent extends { type: string; serverId?: st
       ready = false;
       return undefined;
     }
+    if (pending.type === 'pages') {
+      deliver(pending);
+      return undefined;
+    }
     pending.serverId = undefined;
     return flush();
   }, () => {
@@ -167,13 +185,17 @@ export const createDeepLinkQueue = <Intent extends { type: string; serverId?: st
     if (switching) return switching;
     if (!pending || waitingForSwitchedRuntime) return Promise.resolve();
     const intent = pending;
+    if (intent.type === 'pages' && intent.serverId) {
+      const switcher = switchToServer ?? switchPageServer;
+      if (!switcher) return Promise.resolve();
+      switching = switchThenFlush(switcher, intent.serverId);
+      return switching;
+    }
     if ((intent.type === 'session' || intent.type === 'tracker-item') && intent.serverId && switchToServer) {
       switching = switchThenFlush(switchToServer, intent.serverId);
       return switching;
     }
-    if (!ready) return Promise.resolve();
-    pending = null;
-    if (!run(intent)) pending = intent;
+    deliver(intent);
     return Promise.resolve();
   };
 
@@ -192,7 +214,10 @@ export const createDeepLinkQueue = <Intent extends { type: string; serverId?: st
   };
 };
 
-const queue = createDeepLinkQueue<NavigationIntent>(execute);
+const queue = createDeepLinkQueue<NavigationIntent>(execute, async (serverId) => {
+  const { switchToSavedInstance } = await import('./mobileConnectionRuntime');
+  return switchToSavedInstance(serverId);
+});
 const shareQueue = createDeepLinkQueue<SharedFilesIntent>(openSharedFilesSession);
 useProjectsStore.subscribe((state, previous) => {
   if (
@@ -220,6 +245,7 @@ const notificationTapDataSchema = z.object({
   serverId: z.string().min(1).optional().catch(undefined),
   sessionId: z.string().trim().refine(isLinkIdentifier).optional().catch(undefined),
   messageId: z.string().trim().refine(isLinkIdentifier).optional().catch(undefined),
+  receivedId: z.string().refine(isReceivedPageId).optional().catch(undefined),
   itemUrl: z.string().trim().refine(isNotificationPullRequest).optional().catch(undefined),
   url: z.string().optional().catch(undefined),
   deeplink: z.string().optional().catch(undefined),
@@ -230,11 +256,17 @@ export type NotificationTapData = z.input<typeof notificationTapDataSchema>;
 export const notificationTapIntent = (data: NotificationTapData | null | undefined): DeepLinkIntent | null => {
   const parsed = notificationTapDataSchema.safeParse(data ?? {});
   if (!parsed.success) return null;
-  const { serverId, sessionId, messageId, itemUrl, url, deeplink } = parsed.data;
+  const { serverId, sessionId, messageId, itemUrl, receivedId, url, deeplink } = parsed.data;
   const fromUrl = parseDeepLink(url ?? deeplink);
   if (fromUrl?.type === 'session' && !isLinkIdentifier(fromUrl.sessionId)) return null;
   const intent: DeepLinkIntent | null = fromUrl ?? (itemUrl ? { type: 'tracker-item', url: itemUrl }
-    : sessionId ? { type: 'session', sessionId } : null);
+    : sessionId ? { type: 'session', sessionId }
+    : receivedId && !url && !deeplink ? { type: 'pages', receivedId } : null);
+  if (intent?.type === 'pages') {
+    if (data?.serverId !== undefined && (!serverId || !isLinkIdentifier(serverId))) return null;
+    if (serverId) intent.serverId = serverId;
+    if (!intent.receivedId && receivedId) intent.receivedId = receivedId;
+  }
   if (intent?.type === 'session' && !intent.messageId && messageId && (!sessionId || sessionId === intent.sessionId)) {
     intent.messageId = messageId;
   }
@@ -310,6 +342,7 @@ export const useDeepLinkSource = ({ ready: isReady, onPairing, switchToServer }:
     if (!isCapacitorApp()) return;
     let disposed = false;
     let receivedAppUrl = false;
+    let receivedPush = false;
     const cleanup: Array<() => void> = [];
 
     cleanup.push(subscribeToNativeShortcutRequests((request) => {
@@ -337,6 +370,7 @@ export const useDeepLinkSource = ({ ready: isReady, onPairing, switchToServer }:
         if (!disposed && !receivedAppUrl) {
           const intent = parseDeepLink(launch?.url);
           if (intent?.type === 'pairing') onPairingRef.current?.(intent.payload);
+          else if (!receivedPush && intent?.type === 'pages') applyDeepLinkIntent(intent);
         }
       })
       .catch(() => undefined);
@@ -345,8 +379,12 @@ export const useDeepLinkSource = ({ ready: isReady, onPairing, switchToServer }:
       .then(async ({ PushNotifications }) => {
         if (disposed) return;
         const handle = await PushNotifications.addListener('pushNotificationActionPerformed', (action) => {
+          if (disposed) return;
           const intent = notificationTapIntent(action?.notification?.data);
-          if (intent && intent.type !== 'pairing') applyDeepLinkIntent(intent);
+          if (intent && intent.type !== 'pairing') {
+            receivedPush = true;
+            applyDeepLinkIntent(intent);
+          }
         });
         if (disposed) {
           void handle.remove();

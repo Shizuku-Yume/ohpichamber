@@ -8,6 +8,8 @@ import { parseSessionLink } from '@/lib/sessionLinks';
 import { sessionLinkKey } from '@/lib/sessionLinks';
 import { openSessionLink } from '@/lib/router/openSessionFromRoute';
 import { ensureFileTypeSymbol } from '@/lib/fileTypeIcons';
+import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
+import { parseFileDownloadLink, startFileDownload } from '@/lib/fileDownload';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { isDesktopShell } from '@/lib/desktop';
 import { appOwnOrigins } from '@/lib/router/appOrigins';
@@ -34,7 +36,7 @@ function useConfirmedInlineFile(raw: string, inputKind: FileReferenceSource = 'p
   const runtimeKey = getRuntimeKey();
   const [confirmed, setConfirmed] = React.useState<{ raw: string; inputKind: FileReferenceSource; directory: string; runtimeKey: string; path: string } | null>(null);
   React.useEffect(() => {
-    if (!fileReferences) return;
+    if (!fileReferences || !raw) return;
     let active = true;
     void confirmFile(raw, inputKind).then((path) => {
       if (active && runtimeKey === getRuntimeKey()) setConfirmed(path ? { raw, inputKind, directory, runtimeKey, path } : null);
@@ -166,20 +168,32 @@ function ScreenMarkdownHref({ href, children: originalChildren, node, ...props }
   const mentionChip = session ? mentionChips.get(sessionLinkKey(session)) : undefined;
   const app = isAppLinkUrl(href);
   const desktopMailto = isMailtoUrl(href) && isDesktopShell();
-  const file = presentation.fileNavigation && resolveMarkdownFile(href, directory, 'click', 'href');
+  const download = isDesktopShell() && media?.mode !== 'document'
+    ? parseFileDownloadLink(href, window.location.href)
+    : null;
+  const runtimeKey = getRuntimeKey();
+  const file = !download && presentation.fileNavigation && resolveMarkdownFile(href, directory, 'click', 'href');
   // A link whose URL is not a file but whose text is a path opens that file
   // once the file is confirmed, as the old annotation pass did.
   const probe = file || app || session || skill || agent || attachment ? href : text;
   const probeHref = Boolean(file) || (!app && !session && !skill && !agent && !attachment && Boolean(href));
-  const path = useConfirmedInlineFile(probe, probeHref ? 'href' : 'path');
+  const path = useConfirmedInlineFile(download ? '' : probe, probeHref ? 'href' : 'path');
   const textFile = Boolean(path && probe !== href);
   const external = isExternalHttpUrl(href);
   // A host's own reference (`#12`, a commit) reads as part of the text, without the site's mark.
   const reference = node?.properties.dataOcReference !== undefined;
-  const favicon = external && !path && !reference ? getExternalFaviconUrl(href) : null;
-  const showPreview = presentation.loopbackPreview && isLoopbackHttpUrl(href) && directory;
+  const favicon = !download && external && !path && !reference ? getExternalFaviconUrl(href) : null;
+  const showPreview = !download && presentation.loopbackPreview && isLoopbackHttpUrl(href) && directory;
   const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (media?.documentAssets && openMarkdownDocumentLink(event, media.documentAssets)) return;
+    if (download) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (presentation.fileNavigation) {
+        void startFileDownload(getRegisteredRuntimeAPIs()?.files.downloadFile, download.path, { directory }, runtimeKey, t);
+      }
+      return;
+    }
     if (textFile && path) {
       activateMarkdownFile(event, (external) => { void openFile(text, path, external); });
       return;
@@ -275,6 +289,10 @@ function ScreenMarkdownHref({ href, children: originalChildren, node, ...props }
         data-ohpichamber-file-path={path ?? undefined}
         onClick={handleClick}
         onAuxClick={(event) => {
+          if (download) {
+            if (event.button === 1) event.preventDefault();
+            return;
+          }
           if (desktopMailto) {
             if (event.button === 1) {
               event.preventDefault();

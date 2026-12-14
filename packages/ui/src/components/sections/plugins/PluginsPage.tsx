@@ -604,9 +604,6 @@ const NativePluginsPage: React.FC<{ directory: string | null }> = ({ directory }
   const toggleExtensionProvider = (providerId: string, enabled: boolean) => run(async () => {
     await usePluginsStore.getState().toggleExtensionProvider(providerId, enabled);
   });
-  const toggleExtensionUserSource = (providerId: string, enabled: boolean) => run(async () => {
-    await usePluginsStore.getState().toggleExtensionUserSource(providerId, enabled);
-  });
   const toggleExtensionItem = (providerId: string, extensionId: string, enabled: boolean) => run(async () => {
     await usePluginsStore.getState().toggleExtensionItem(providerId, extensionId, enabled);
   });
@@ -974,7 +971,6 @@ const NativePluginsPage: React.FC<{ directory: string | null }> = ({ directory }
               inventory={pluginCapabilities}
               disabled={disabled}
               onToggleProvider={(providerId, enabled) => void toggleExtensionProvider(providerId, enabled)}
-              onToggleUserSource={(providerId, enabled) => void toggleExtensionUserSource(providerId, enabled)}
               onToggleItem={(providerId, extensionId, enabled) => void toggleExtensionItem(providerId, extensionId, enabled)}
             />
           );

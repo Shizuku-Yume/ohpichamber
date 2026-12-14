@@ -27,6 +27,8 @@ for (const [key, value] of Object.entries({
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
 const { useConfigStore } = await import('@/stores/useConfigStore');
+const { useSelectionStore } = await import('@/sync/selection-store');
+const { useSessionUIStore } = await import('@/sync/session-ui-store');
 const { MobileEffortButton } = await import('./MobileEffortButton');
 
 const PROVIDER_ID = 'omp';
@@ -106,6 +108,35 @@ describe('MobileEffortButton', () => {
     expect(button?.getAttribute('aria-label')).toBe('Thinking: Medium');
     expect(button?.textContent).toContain('/');
     expect(button?.textContent).toContain('Medium');
+  });
+
+  test('a saved Persistent choice is a status, not an active level, after support is withdrawn', async () => {
+    const previousSession = useSessionUIStore.getState();
+    const previousSelection = useSelectionStore.getState();
+    try {
+      useSessionUIStore.setState({ currentSessionId: 'session' });
+      previousSelection.saveAgentModelReasoningEffortForSession('session', 'build', PROVIDER_ID, MODEL_ID, 'persistent');
+      const button = await renderFor(model({ reasoningOptions: [{ reasoningEffort: 'persistent', label: 'persistent', budgetTokens: null }] }));
+      expect(button?.getAttribute('aria-label')).toBe('Thinking: Persistent');
+      expect(button?.getAttribute('aria-description')).toBe('For long tasks, renewable');
+      await act(async () => { useConfigStore.setState({ providers: [providerWith(model({}))] }); });
+      expect(button?.textContent).toContain('Persistent · Unavailable');
+      expect(button?.hasAttribute('aria-description')).toBe(false);
+      await act(async () => { useConfigStore.setState({ providers: [providerWith(model({ reasoningEffortSupported: false, reasoningOptions: [] }))] }); });
+      expect(container.querySelector('button')).toBeNull();
+      expect(container.querySelector('[role="status"]')?.textContent).toContain('Persistent · Unavailable');
+    } finally {
+      await act(async () => {
+        useSelectionStore.setState(previousSelection, true);
+        useSessionUIStore.setState(previousSession, true);
+      });
+    }
+  });
+
+  test('a phone uses the same ordinary settings default as tap and shortcut cycling', async () => {
+    const button = await renderFor(model({}));
+    await act(async () => { useConfigStore.setState({ currentReasoningEffort: undefined, settingsDefaultReasoningEffort: 'high' }); });
+    expect(button?.textContent).toContain('High');
   });
 
   test('renders a single Off level for a reasoning model with no advertised options', async () => {

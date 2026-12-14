@@ -588,6 +588,25 @@ test('compat flag helpers round-trip known flags while preserving unknown keys',
   });
 });
 
+test('Gemini CLI is not selectable, but unrelated edits preserve its stored protocol', () => {
+  const api = 'google-gemini-cli';
+  expect(OMP_PROVIDER_APIS).not.toContain(api);
+  expect(OMP_MODEL_APIS).not.toContain(api);
+  const form = createEmptyCustomProviderForm({
+    revision: '4', configuration: null, models: [], imageModels: [], headerNames: [],
+    native: {
+      providerId: 'campus', name: 'Campus', api, baseUrl: 'https://models.example.edu/v1',
+      hasNativeEntry: true, isBuiltIn: false, headerNames: [], configApiKey: { configured: false },
+      remoteCompaction: { api }, modelOverrides: {},
+      models: [{ id: 'old', headerNames: [], api, remoteCompaction: { api } }],
+    },
+  });
+  form.name = 'Updated';
+  expect(buildCustomProviderRequest(form, '4').request.native).toMatchObject({
+    api, name: 'Updated', remoteCompaction: { api }, models: [{ id: 'old', api, remoteCompaction: { api } }],
+  });
+});
+
 test('every known OMP provider and model api maps to a human label, not its raw slug', () => {
   const required = {
     'openai-completions': 'OpenAI Chat Completions',
@@ -597,7 +616,6 @@ test('every known OMP provider and model api maps to a human label, not its raw 
     'anthropic-messages': 'Anthropic Messages',
     'google-generative-ai': 'Google Gemini',
     'google-vertex': 'Google Vertex AI',
-    'google-gemini-cli': 'Google Gemini CLI',
     'bedrock-converse-stream': 'AWS Bedrock',
     'azure-openai-responses': 'Azure OpenAI',
   };

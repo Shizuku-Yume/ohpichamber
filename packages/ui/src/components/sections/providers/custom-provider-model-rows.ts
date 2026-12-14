@@ -1,6 +1,6 @@
 import {
   JsonObjectSchema,
-  OMP_PROVIDER_APIS,
+  OmpProviderApiSchema,
   type JsonObject,
   type Model,
   type ModelInfoSource,
@@ -103,6 +103,7 @@ export interface ModelRow {
   replaceHeaders: boolean;
   /** Canonical fields kept for legacy fallback or display metadata. */
   base?: Model;
+  catalogProviderId?: string;
   reasoningEffortSupported?: boolean;
   pricing?: Model['pricing'];
   /**
@@ -187,7 +188,7 @@ export function duplicateModelRow(source: ModelRow): ModelRow {
     modelId: '',
     name: '',
     modalities: [...source.modalities],
-    thinkingEfforts: [...source.thinkingEfforts],
+    thinkingEfforts: source.thinkingEfforts.filter((level) => level !== 'persistent'),
     headerNames: [],
     headersPatchRemove: [],
     headers: [],
@@ -329,7 +330,7 @@ export function createModelRow(model?: Model | ProviderModelDiscoveryResult['mod
   });
 }
 
-export function createModelRowFromNative(model: OmpModelDefinitionRead | OmpModelOverrideRead, modelId: string, baseUrl?: string): ModelRow {
+export function createModelRowFromNative(model: OmpModelDefinitionRead | OmpModelOverrideRead, modelId: string, baseUrl?: string, catalogProviderId?: string): ModelRow {
   const modalities: Model['modalities'] = model.input ? [...model.input] : ['text'];
   const nativeKind = nativeKindOf(modalities, model.kind);
   const typed: ModelAutoFillField[] = [];
@@ -342,9 +343,10 @@ export function createModelRowFromNative(model: OmpModelDefinitionRead | OmpMode
   if (model.thinking !== undefined) typed.push('thinking');
   if (model.imageCountBudget !== undefined) typed.push('imageCountBudget');
 
-  const rcApi = OMP_PROVIDER_APIS.find((entry) => entry === model.remoteCompaction?.api) ?? '';
+  const rcApi = OmpProviderApiSchema.safeParse(model.remoteCompaction?.api).data ?? '';
   return emptyModelRowFields({
     modelId,
+    catalogProviderId,
     name: model.name ?? '',
     api: model.api ?? '',
     kind: model.kind ?? '',

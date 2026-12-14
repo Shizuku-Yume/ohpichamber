@@ -8,7 +8,7 @@ import type { ModelPair } from '@/lib/messages/userModelChoice';
 import { afterDelay } from '@/lib/timing/afterDelay';
 import { cn } from '@/lib/utils';
 import { MobileModelButton } from './MobileModelButton';
-import { formatEffortLabel } from './mobileControlsUtils';
+import { formatEffortLabel, persistentEffortCopy } from './mobileControlsUtils';
 import { MobileModelDetails, ModelTooltip } from './ModelControlDetails';
 import { MobileModelList } from './MobileModelList';
 import type { ModelControlsState } from './useModelControls';
@@ -164,7 +164,8 @@ const MobileVariantPanel = ({ mobile, target }: PanelProps & { target: ModelPair
 };
 
 const MobileEffortPanel = ({ mobile }: PanelProps) => {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
+    const persistent = persistentEffortCopy(locale);
     const { closeMobilePanel } = mobile;
     const choices = mobile.mobileEffortChoices();
     if (!choices) return null;
@@ -176,6 +177,7 @@ const MobileEffortPanel = ({ mobile }: PanelProps) => {
             title={t('chat.modelControls.effort')}
         >
             <div className="flex flex-col gap-1.5">
+                {choices.persistentUnavailable && <p role="status" className="typography-meta text-muted-foreground">{persistent.label} · {t('common.unavailable')}</p>}
                 {levels.map((effort) => {
                     const isSelected = selected === effort;
                     return (
@@ -190,7 +192,8 @@ const MobileEffortPanel = ({ mobile }: PanelProps) => {
                             onClick={() => handleSelect(effort)}
                         >
                             <span className="typography-meta font-medium text-inherit">
-                                {effort === 'off' ? t('chat.modelControls.off') : formatEffortLabel(effort, t)}
+                                {effort === 'off' ? t('chat.modelControls.off') : formatEffortLabel(effort, t, locale)}
+                                {effort === 'persistent' && <span className="block typography-meta text-muted-foreground">{persistent.description}</span>}
                             </span>
                             {isSelected && <Icon name="check" className="size-4 text-inherit flex-shrink-0" />}
                         </button>

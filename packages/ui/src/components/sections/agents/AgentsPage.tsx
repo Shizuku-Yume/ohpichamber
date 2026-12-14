@@ -15,6 +15,9 @@ import { normalizePath } from '@/lib/pathNormalization';
 import { AgentPermissionsEditor } from './AgentPermissionsEditor';
 import { toast } from '@/components/ui';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
+import { supportsPersistent } from '@/lib/modelThinkingLevels';
+import { persistentEffortCopy } from '@/components/chat/mobileControlsUtils';
+import { selectCatalogLoadedForDirectory, useConfigStore } from '@/stores/useConfigStore';
 import { useSettingsModels } from '@/hooks/useSettingsModels';
 import { selectAgentsForDirectory, useAgentsStore } from '@/stores/useAgentsStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -81,7 +84,7 @@ const thinkingLevelLabel = (level: AgentThinkingLevel | 'default', t: ReturnType
 };
 
 export const AgentsPage: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const settingsDirectory = useSettingsDirectory();
   const directoryKey = settingsDirectory?.trim() || '__default__';
   const {
@@ -129,6 +132,12 @@ export const AgentsPage: React.FC = () => {
     name: '', description: '', model: null, systemPromptOverride: '', allowedTools: null,
     thinkingLevel: 'default', spawns: '',
   });
+  const catalogReady = useConfigStore((state) => selectCatalogLoadedForDirectory(state, 'models', settingsDirectory));
+  const hasPersistent = (providerId?: string, modelId?: string) => catalogReady && supportsPersistent(
+    models.find((model) => model.provider === providerId && model.modelId === modelId),
+  );
+  const canPersist = hasPersistent(form.model?.providerId, form.model?.modelId);
+  const persistent = persistentEffortCopy(locale);
   const formRef = React.useRef(form);
   formRef.current = form;
   const [toolsCatalog, setToolsCatalog] = React.useState<ToolCatalogEntry[]>([]);
@@ -416,7 +425,11 @@ export const AgentsPage: React.FC = () => {
           <ModelSelector providerId={form.model?.providerId ?? ''} modelId={form.model?.modelId ?? ''}
             directory={settingsDirectory ?? undefined}
             onChange={(providerId, modelId) => {
-              setForm({ ...form, model: providerId && modelId ? { providerId, modelId } : null });
+              setForm({
+                ...form,
+                model: providerId && modelId ? { providerId, modelId } : null,
+                thinkingLevel: form.thinkingLevel === 'persistent' && !hasPersistent(providerId, modelId) ? 'default' : form.thinkingLevel,
+              });
               requestSave();
             }} className={SETTINGS_CUSTOM_TRIGGER_CLASS} />
         </SettingsFieldRow>
@@ -424,12 +437,17 @@ export const AgentsPage: React.FC = () => {
           <Select
             value={form.thinkingLevel}
             onValueChange={(value) => {
+              if (value === 'persistent' && !canPersist) return;
               setForm({ ...form, thinkingLevel: value as AgentThinkingLevel | 'default' });
               requestSave();
             }}
           >
             <SelectTrigger className={SETTINGS_WIDTH_SELECT_CLASS} aria-label={t('sessions.scheduledTasks.editor.thinkingLevel.label')}>
-              <SelectValue>{thinkingLevelLabel(form.thinkingLevel, t)}</SelectValue>
+              <SelectValue>
+                {form.thinkingLevel === 'persistent'
+                  ? canPersist ? persistent.label : `${persistent.label} · ${t(catalogReady ? 'common.unavailable' : 'common.loading')}`
+                  : thinkingLevelLabel(form.thinkingLevel, t)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="default">{t('sessions.scheduledTasks.editor.thinkingLevel.default')}</SelectItem>
@@ -440,6 +458,7 @@ export const AgentsPage: React.FC = () => {
               <SelectItem value="high">{t('settings.omp.modelRoles.effort.high')}</SelectItem>
               <SelectItem value="xhigh">{t('settings.omp.modelRoles.effort.xhigh')}</SelectItem>
               <SelectItem value="max">{t('settings.omp.modelRoles.effort.max')}</SelectItem>
+              {canPersist && <SelectItem value="persistent">{persistent.label}: {persistent.description}</SelectItem>}
               <SelectItem value="auto">{t('settings.remoteInstances.page.field.auto')}</SelectItem>
             </SelectContent>
           </Select>

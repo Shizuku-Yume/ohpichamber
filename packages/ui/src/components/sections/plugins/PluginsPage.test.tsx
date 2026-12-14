@@ -475,6 +475,15 @@ test('PluginsPage hides Capabilities when only ssh, builtin-defaults, or non-plu
   expect(container.textContent).not.toContain('project-rule');
 });
 
+test('an old foreign source flag does not expose a second provider switch', async () => {
+  const extensions = kindInventory([extensionItem({})]);
+  extensions.providers[0]!.foreignUserSource = true;
+  await showCatalog({ ...emptyCatalog, extensions });
+  expect(container.textContent).toContain('Agent Dirs');
+  expect(container.querySelector('[role="switch"][aria-label="Source"]')).toBeNull();
+  expect(container.querySelector('[role="switch"][aria-label*="Agent Dirs"]')).not.toBeNull();
+});
+
 test('capability kind tabs use localized labels instead of the worker English labels', async () => {
   useI18nStore.getState().setLocale('zh-CN');
   for (let attempt = 0; attempt < 50 && useI18nStore.getState().loadingLocale !== null; attempt += 1) await settle();

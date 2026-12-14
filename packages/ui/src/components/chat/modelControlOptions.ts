@@ -20,10 +20,10 @@ export const resolveComposerEffort = ({
     settingsDefault?: string;
 }) => {
     const available = (value?: string | null) => value && (value === 'auto' || levels.includes(value)) ? value : undefined;
-    const fallback = modelDefault ?? available(settingsDefault) ?? 'off';
-    if (selection) return selection.reasoningEffort ?? fallback;
-    if (sessionId) return saved ?? available(persisted) ?? fallback;
-    return configured ?? fallback;
+    const choice = selection ? selection.reasoningEffort : sessionId ? saved ?? persisted : configured;
+    if (choice === 'persistent' && !levels.includes(choice)) return null;
+    const standardDefault = (value?: string) => value === 'persistent' ? undefined : available(value);
+    return available(choice) ?? standardDefault(modelDefault) ?? standardDefault(settingsDefault) ?? 'off';
 };
 
 export const resolveModelRoute = (

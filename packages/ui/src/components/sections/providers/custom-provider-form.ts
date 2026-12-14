@@ -3,6 +3,7 @@ import {
   OMP_DISCOVERY_TYPES,
   OMP_PROVIDER_APIS,
   OMP_PROVIDER_AUTH_MODES,
+  OmpProviderApiSchema,
   type OmpBedrockGuardrailTrace,
   type OmpConfigApiKeyStatus,
   type OmpDiscoveryType,
@@ -440,7 +441,7 @@ export function createEmptyCustomProviderForm(
     const mergedHeaderNames = [...new Set([...native.headerNames, ...initial.headerNames])];
     const resolvedApi = native.api ?? '';
     const resolvedProtocol = legacyProtocolForApi(native.api ?? native.effectiveApi) ?? initial.configuration?.protocol ?? 'chat-completions';
-    const rcApi = OMP_PROVIDER_APIS.find((entry) => entry === native.remoteCompaction?.api) ?? '';
+    const rcApi = OmpProviderApiSchema.safeParse(native.remoteCompaction?.api).data ?? '';
     return {
       isEdit: true,
       isBuiltIn: native.isBuiltIn,
@@ -482,8 +483,8 @@ export function createEmptyCustomProviderForm(
       remoteCompactionV2StreamingEnabled: toTriState(native.remoteCompaction?.v2StreamingEnabled),
       remoteCompactionV2Endpoint: native.remoteCompaction?.v2Endpoint ?? '',
       remoteCompactionStreamingEndpoint: native.remoteCompaction?.streamingEndpoint ?? '',
-      models: native.models.map((model) => createModelRowFromNative(model, model.id, model.baseUrl)),
-      modelOverrides: Object.entries(native.modelOverrides).map(([modelId, override]) => createModelRowFromNative(override, modelId)),
+      models: native.models.map((model) => createModelRowFromNative(model, model.id, model.baseUrl, native.providerId)),
+      modelOverrides: Object.entries(native.modelOverrides).map(([modelId, override]) => createModelRowFromNative(override, modelId, undefined, native.providerId)),
       icon,
       logo: null,
     };

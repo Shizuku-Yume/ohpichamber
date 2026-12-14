@@ -29,6 +29,19 @@ describe('composer model choices', () => {
         expect(resolveComposerEffort({ ...fallback, settingsDefault: 'removed' })).toBe('off');
     });
 
+    test('Persistent never becomes the default and unavailable selections stay distinct from Off', () => {
+        const model = { ...context, levels: [...levels, 'persistent'], saved: undefined, persisted: null,
+            modelDefault: 'persistent', settingsDefault: 'persistent' };
+        expect(resolveComposerEffort(model)).toBe('off');
+        expect(resolveComposerEffort({ ...model, saved: 'persistent' })).toBe('persistent');
+        expect(resolveComposerEffort({ ...context, saved: 'persistent' })).toBeNull();
+        expect(resolveComposerEffort({ ...context, saved: undefined, persisted: 'persistent' })).toBeNull();
+        expect(resolveComposerEffort({ ...context, saved: 'off', persisted: 'persistent' })).toBe('off');
+        expect(resolveComposerEffort({ ...context, selection: {
+            model: null, agent: undefined, variant: null, reasoningEffort: 'persistent',
+        } })).toBeNull();
+    });
+
     test('explicit Default, no override and unavailable routes stay distinct', () => {
         const routes = ['fast', 'accurate'];
         expect(resolveModelRoute(routes, null, 'fast')).toBeNull();

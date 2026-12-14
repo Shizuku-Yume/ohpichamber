@@ -159,9 +159,11 @@ test('enrichment results keep unknown ids as bare entries', () => {
   expect(ProviderModelEnrichResultSchema.safeParse({ models: [{ modelId: 'ok', name: 'Extra' }] }).success).toBe(false);
   expect(ProviderModelEnrichResultSchema.safeParse({ models: [{ modelId: 'ok', catalog: { ...catalog, source: 'openrouter', input: ['audio'] } }] }).success).toBe(false);
 });
-test('OMP provider and model config contracts enforce all 19.0.0 APIs, refinements, and secret redaction', () => {
-  expect(OMP_PROVIDER_APIS).toHaveLength(16);
-  expect(OMP_MODEL_APIS).toHaveLength(24);
+test('OMP 19.6.0 API choices exclude Gemini CLI without invalidating stored settings', () => {
+  expect(OMP_PROVIDER_APIS).toHaveLength(15);
+  expect(OMP_MODEL_APIS).toHaveLength(23);
+  expect(OMP_PROVIDER_APIS).not.toContain('google-gemini-cli');
+  expect(OMP_MODEL_APIS).not.toContain('google-gemini-cli');
 
   const readNative = {
     providerId: 'CLIProxyAPI',
@@ -199,6 +201,10 @@ test('OMP provider and model config contracts enforce all 19.0.0 APIs, refinemen
     },
   };
   expect(OmpProviderConfigReadSchema.parse(readNative)).toMatchObject(readNative);
+  const retired = 'google-gemini-cli';
+  expect(OmpProviderConfigReadSchema.parse({
+    ...readNative, api: retired, models: [{ ...readNative.models[0], api: retired }],
+  })).toMatchObject({ api: retired, models: [{ api: retired }] });
 
   // Raw secrets stay banned from read contracts.
   expect(OmpProviderConfigReadSchema.safeParse({ ...readNative, apiKey: 'sk-secret' }).success).toBe(false);

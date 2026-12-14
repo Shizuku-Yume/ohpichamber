@@ -9,7 +9,6 @@ export const OMP_PROVIDER_APIS = [
   'anthropic-messages',
   'bedrock-converse-stream',
   'google-generative-ai',
-  'google-gemini-cli',
   'google-vertex',
   'openrouter-decisions',
   'openai-decisions',
@@ -20,7 +19,8 @@ export const OMP_PROVIDER_APIS = [
   'typesafe',
 ] as const;
 
-export const OmpProviderApiSchema = z.enum(OMP_PROVIDER_APIS);
+const retiredApi = 'google-gemini-cli';
+export const OmpProviderApiSchema = z.enum([...OMP_PROVIDER_APIS, retiredApi]);
 export type OmpProviderApi = z.infer<typeof OmpProviderApiSchema>;
 
 export const OMP_RUNNER_APIS = [
@@ -38,7 +38,7 @@ export const OmpRunnerApiSchema = z.enum(OMP_RUNNER_APIS);
 export type OmpRunnerApi = z.infer<typeof OmpRunnerApiSchema>;
 
 export const OMP_MODEL_APIS = [...OMP_PROVIDER_APIS, ...OMP_RUNNER_APIS] as const;
-export const OmpModelApiSchema = z.enum(OMP_MODEL_APIS);
+export const OmpModelApiSchema = z.enum([...OMP_MODEL_APIS, retiredApi]);
 export type OmpModelApi = z.infer<typeof OmpModelApiSchema>;
 
 export const OMP_MODEL_KINDS = ['chat', 'tiny', 'image', 'tts', 'stt', 'embedding', 'rerank', 'video', 'judge'] as const;

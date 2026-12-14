@@ -59,8 +59,6 @@ interface PluginsStore {
   /** Toggle one discovery provider; native `disabledProviders` is the persisted switch. */
   toggleExtensionProvider: (providerId: string, enabled: boolean) => Promise<ExtensionInventoryState>;
   /** Toggle one provider's own user-level `~/` config opt-in. */
-  toggleExtensionUserSource: (providerId: string, enabled: boolean) => Promise<ExtensionInventoryState>;
-  /** Toggle one discovered row through its provider's native `disabledExtensions` entry. */
   toggleExtensionItem: (providerId: string, extensionId: string, enabled: boolean) => Promise<ExtensionInventoryState>;
 }
 
@@ -383,9 +381,6 @@ export const usePluginsStore = create<PluginsStore>()(devtools((set, get) => {
     toggleExtensionProvider: (providerId, enabled) =>
       extensionCall((expectedRevision, workspaceId) => canonicalClient.extensions.toggle(workspaceId,
         { expectedRevision, providerId, enabled })),
-    toggleExtensionUserSource: (providerId, enabled) =>
-      extensionCall((expectedRevision, workspaceId) => canonicalClient.extensions.toggle(workspaceId,
-        { expectedRevision, providerId, enabled, userSource: true })),
     toggleExtensionItem: (providerId, extensionId, enabled) =>
       extensionCall((expectedRevision, workspaceId) => canonicalClient.extensions.toggle(workspaceId,
         { expectedRevision, providerId, extensionId, enabled })),

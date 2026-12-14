@@ -1,6 +1,6 @@
 import type { Agent } from '@ohpichamber/agent-contract';
 import { getProviderModelDisplayName, type DisplayProvider } from '@/lib/modelDisplay';
-import type { I18nKey, I18nParams } from '@/lib/i18n';
+import type { I18nKey, I18nParams, Locale } from '@/lib/i18n';
 
 export type MobileControlsPanel = 'model' | 'agent' | 'variant' | 'effort' | null;
 
@@ -49,7 +49,11 @@ const getEffortTone = (variant?: string): EffortTone => {
 
 export const getEffortToneClass = (variant?: string) => EFFORT_TONE_CLASS[getEffortTone(variant)];
 
-/** Label keys for the effort levels OMP names; unknown labels are shown as typed. */
+/** Label keys for named levels. Defaults for effort.persistent and effort.persistent.description: */
+export const persistentEffortCopy = (locale: Locale) => locale === 'zh-CN'
+    ? { label: '持久', description: '适用于长任务，可续期' }
+    : { label: 'Persistent', description: 'For long tasks, renewable' };
+
 const EFFORT_LABEL_KEYS = {
     minimal: 'effort.minimal',
     low: 'effort.low',
@@ -74,7 +78,9 @@ const isKnownEffortLabel = (label: string): label is KnownEffortLabel =>
 export const formatEffortLabel = (
     variant: string | undefined,
     t: (key: I18nKey, params?: I18nParams) => string,
+    locale: Locale = 'en',
 ) => {
+    if (variant === 'persistent') return persistentEffortCopy(locale).label;
     const trimmed = variant?.trim() ?? '';
     if (trimmed.length === 0) return t('effort.default');
     if (/^\d+(\.\d+)?$/.test(trimmed)) return trimmed;

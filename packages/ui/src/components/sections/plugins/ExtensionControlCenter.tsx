@@ -170,7 +170,6 @@ interface ExtensionControlCenterProps {
  inventory: ExtensionInventory;
  disabled: boolean;
  onToggleProvider: (providerId: string, enabled: boolean) => void;
- onToggleUserSource: (providerId: string, enabled: boolean) => void;
  onToggleItem: (providerId: string, extensionId: string, enabled: boolean) => void;
 }
 
@@ -180,7 +179,7 @@ interface ExtensionControlCenterProps {
  * shows where a row came from, its path and its trigger patterns.
  */
 export const ExtensionControlCenter: React.FC<ExtensionControlCenterProps> = ({
- inventory, disabled, onToggleProvider, onToggleUserSource, onToggleItem,
+ inventory, disabled, onToggleProvider, onToggleItem,
 }) => {
  const { t } = useI18n();
  const [kind, setKind] = React.useState<ExtensionKind | 'all'>('all');
@@ -226,17 +225,6 @@ export const ExtensionControlCenter: React.FC<ExtensionControlCenterProps> = ({
       onCheckedChange={enabled => onToggleProvider(provider.id, enabled)}
      />
      <span className="min-w-0 truncate typography-meta text-foreground">{provider.displayName} ({provider.itemCount})</span>
-     {provider.foreignUserSource ? (
-       <>
-        <Switch
-         checked={provider.userSourceEnabled}
-         disabled={disabled}
-         aria-label={t('settings.extensions.detail.field.source')}
-         onCheckedChange={enabled => onToggleUserSource(provider.id, enabled)}
-        />
-        <span className="typography-micro text-muted-foreground">{t('settings.extensions.detail.field.source')}</span>
-       </>
-      ) : null}
     </div>
     ))}
    </div>

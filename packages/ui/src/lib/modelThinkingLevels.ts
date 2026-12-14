@@ -6,11 +6,16 @@
  * different levels for the same model.
  */
 type ThinkingLevelModel = {
+  enabled?: boolean;
   reasoningEffortSupported?: boolean;
   reasoningOptions?: readonly { reasoningEffort: string }[];
   variants?: readonly { variant: string }[];
   defaultReasoningEffort?: string;
 };
+
+export const supportsPersistent = (model: ThinkingLevelModel | undefined): boolean =>
+  model?.reasoningEffortSupported === true && model.enabled !== false
+  && model.reasoningOptions?.some((option) => option.reasoningEffort === 'persistent') === true;
 
 const distinct = (values: readonly string[]): string[] => {
   const seen = new Set<string>();
@@ -29,7 +34,7 @@ const distinct = (values: readonly string[]): string[] => {
 export const getReasoningEffortLevels = (model: ThinkingLevelModel | undefined): string[] => {
   if (!model?.reasoningEffortSupported) return [];
   const levels = distinct((model.reasoningOptions ?? []).map((option) => option.reasoningEffort))
-    .filter((level) => level !== 'off');
+    .filter((level) => level !== 'off' && (level.toLowerCase() !== 'persistent' || (level === 'persistent' && supportsPersistent(model))));
   return ['off', ...levels];
 };
 
@@ -40,7 +45,8 @@ export const getReasoningEffortLevels = (model: ThinkingLevelModel | undefined):
 export const getModelThinkingLevels = (model: ThinkingLevelModel | undefined): string[] => {
   const efforts = getReasoningEffortLevels(model);
   if (efforts.length > 0) return efforts;
-  const variants = distinct((model?.variants ?? []).map((route) => route.variant));
+  const variants = distinct((model?.variants ?? []).map((route) => route.variant))
+    .filter((level) => level.toLowerCase() !== 'persistent');
   return variants.length > 0 ? ['off', ...variants] : [];
 };
 
@@ -54,7 +60,8 @@ export const resolveThinkingLevel = (
   candidates: readonly (string | undefined)[],
 ): string => {
   if (levels.length === 0) return 'off';
-  for (const candidate of candidates) {
+  for (const [index, candidate] of candidates.entries()) {
+    if (index > 0 && candidate === 'persistent') continue;
     if (candidate !== undefined && levels.includes(candidate)) return candidate;
   }
   return 'off';

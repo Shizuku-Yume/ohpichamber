@@ -33,6 +33,20 @@ describe('model thinking levels', () => {
     })).toEqual(['off', 'low', 'medium', 'high']);
   });
 
+  test('only an explicit, exact live option offers Persistent, never a default or a route', () => {
+    const option = { reasoningEffort: 'persistent' };
+    const supported = { ...reasoningModel, reasoningOptions: [{ reasoningEffort: 'max' }, option, option] };
+    const levels = getModelThinkingLevels(supported);
+    expect(levels).toEqual(['off', 'max', 'persistent']);
+    expect(resolveThinkingLevel(levels, [undefined, 'persistent', 'max'])).toBe('max');
+    expect(resolveThinkingLevel(levels, ['persistent', 'max'])).toBe('persistent');
+    expect(getModelThinkingLevels({ variants: [{ variant: 'persistent' }] })).toEqual([]);
+    expect(getReasoningEffortLevels({ ...reasoningModel, reasoningOptions: [{ reasoningEffort: ' persistent ' }] })).toEqual(['off']);
+    expect(getReasoningEffortLevels({ ...supported, reasoningEffortSupported: false })).toEqual([]);
+    expect(getReasoningEffortLevels({ ...supported, enabled: false })).not.toContain('persistent');
+    expect(getReasoningEffortLevels({ ...supported, reasoningOptions: [{ reasoningEffort: 'Persistent' }] })).toEqual(['off']);
+  });
+
   test('a variants-only catalog falls back to its route ids', () => {
     const legacy = { reasoningEffortSupported: false, reasoningOptions: [], variants: [{ variant: 'low' }, { variant: 'max' }] };
     expect(getModelThinkingLevels(legacy)).toEqual(['off', 'low', 'max']);

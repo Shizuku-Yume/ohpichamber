@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
-import type { ProviderConfigurationRead } from '@ohpichamber/agent-contract';
+import type { Model, ProviderConfigurationRead } from '@ohpichamber/agent-contract';
 import type { ModelRow } from './custom-provider-model-rows';
 
 const dom = new Window({ url: 'http://localhost' });
@@ -31,6 +31,8 @@ Object.assign(globalThis, {
 
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
+const { useConfigStore } = await import('@/stores/useConfigStore');
+const { useProjectsStore } = await import('@/stores/useProjectsStore');
 const { CustomProviderModelRow } = await import('./CustomProviderModelRow');
 const { createEmptyCustomProviderForm } = await import('./custom-provider-form');
 const { createModelRow } = await import('./custom-provider-model-rows');
@@ -65,6 +67,34 @@ const buttonByText = (container: HTMLElement, text: string) => {
 };
 
 const noop = () => { };
+
+test('the Persistent chip requires live support on this exact model and can remove a retired setting', async () => {
+  const model: Model = {
+    modelId: 'model', provider: 'provider', name: 'Model', modalities: ['text'], contextWindow: 32768, maxOutputTokens: 4096,
+    reasoningEffortSupported: true, reasoningOptions: [{ reasoningEffort: 'persistent', label: 'persistent', budgetTokens: null }],
+    variants: [], pricing: null,
+  };
+  const config = useConfigStore.getState();
+  const projects = useProjectsStore.getState();
+  cleanups.push(() => { useConfigStore.setState(config, true); useProjectsStore.setState(projects, true); });
+  useProjectsStore.setState({ projects: [{ id: 'project', path: '/project' }], activeProjectId: 'project' });
+  useConfigStore.setState({ activeDirectoryKey: '/project', providersLoaded: true, models: [{ ...model, provider: 'other' }] });
+  const StatefulRow = () => {
+    const [row, setRow] = React.useState<ModelRow>({ ...createModelRow(model), thinkingMode: 'effort', thinkingEfforts: ['high'] });
+    return <CustomProviderModelRow model={row} expanded onToggle={noop} onUpdate={setRow} onClearError={noop} onUserEdit={noop} />;
+  };
+  const { container } = await render(<StatefulRow />);
+  await act(async () => buttonByText(container, 'Thinking & effort').click());
+  expect(container.textContent).not.toContain('Persistent');
+  await act(async () => { useConfigStore.setState({ models: [model] }); });
+  await act(async () => buttonByText(container, 'For long tasks, renewable').click());
+  expect(buttonByText(container, 'For long tasks, renewable').getAttribute('aria-pressed')).toBe('true');
+  await act(async () => { useConfigStore.setState({ models: [{ ...model, reasoningOptions: [] }] }); });
+  const clear = buttonByText(container, 'Persistent: Unavailable · Clear');
+  expect(clear.hasAttribute('aria-pressed')).toBe(false);
+  await act(async () => clear.click());
+  expect(container.textContent).not.toContain('Persistent');
+});
 
 test('collapsed row renders a crisp 2-line summary with human API label, deduplicated modelId, and no repeated host or capability badges', async () => {
   const distinctRow: ModelRow = {

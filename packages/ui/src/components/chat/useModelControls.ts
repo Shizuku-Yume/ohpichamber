@@ -7,7 +7,7 @@ import { useDeviceInfo } from '@/lib/device';
 import { getIntlLocale, useI18n } from '@/lib/i18n';
 import type { ModelPair } from '@/lib/messages/userModelChoice';
 import { mergeModelMetadataWithLiveModel } from '@/lib/modelMetadata';
-import { getReasoningEffortLevels, resolveThinkingLevel } from '@/lib/modelThinkingLevels';
+import { getReasoningEffortLevels } from '@/lib/modelThinkingLevels';
 import { markStartupTrace } from '@/lib/startupTrace';
 import { onEachFrame } from '@/lib/timing/onEachFrame';
 import { useContextStore } from '@/stores/contextStore';
@@ -112,7 +112,6 @@ export const useModelControls = ({
     const saveAgentModelVariantForSession = useSelectionStore((state) => state.saveAgentModelVariantForSession);
     const getAgentModelVariantForSession = useSelectionStore((state) => state.getAgentModelVariantForSession);
     const saveAgentModelReasoningEffortForSession = useSelectionStore((state) => state.saveAgentModelReasoningEffortForSession);
-    const getAgentModelReasoningEffortForSession = useSelectionStore((state) => state.getAgentModelReasoningEffortForSession);
 
     const contextHydrated = useContextStore((state) => state.hasHydrated);
 
@@ -146,11 +145,11 @@ export const useModelControls = ({
         ? (sessionSavedAgentName || stickySessionAgentName || currentAgentName)
         : currentAgentName;
     const effortAgentKey = uiAgentName ?? ROOT_SELECTION_AGENT;
-    const savedReasoningEffort = currentSessionId
-        ? getAgentModelReasoningEffortForSession(currentSessionId, effortAgentKey, currentProviderId, currentModelId)
-        : undefined;
+    const savedReasoningEffort = useSelectionStore((state) => currentSessionId
+        ? state.getAgentModelReasoningEffortForSession(currentSessionId, effortAgentKey, currentProviderId, currentModelId)
+        : undefined);
     const currentCatalogModel = findCatalogModel(providers, currentProviderId, currentModelId);
-    const effortOptions = React.useMemo(() => getReasoningEffortLevels(currentCatalogModel), [currentCatalogModel]);
+    const effortOptions = React.useMemo(() => isReady ? getReasoningEffortLevels(currentCatalogModel) : [], [currentCatalogModel, isReady]);
     // The native transcript's last thinking-level entry is the session's stored level.
     const persistedThinkingLevel = useDirectorySync(
         React.useCallback((state) => (
@@ -163,6 +162,7 @@ export const useModelControls = ({
         saved: savedReasoningEffort, persisted: persistedThinkingLevel, configured: configuredCurrentReasoningEffort,
         modelDefault: currentCatalogModel?.defaultReasoningEffort, settingsDefault: settingsDefaultReasoningEffort,
     });
+    const persistentUnavailable = Boolean(isReady && currentCatalogModel && selectedReasoningEffort === null);
     const routeOptions = currentCatalogModel?.variants ?? [];
     const displayVariant = routeOptions.find((route) => route.variant === currentVariant)?.label ?? currentVariant ?? t('chat.modelControls.default');
 
@@ -452,8 +452,9 @@ export const useModelControls = ({
     }, [commitVariantSelectionForModel, currentModelId, currentProviderId, currentSessionId, providers, resolveLiveAgentName, saveAgentModelReasoningEffortForSession, selection, setCurrentReasoningEffort, controlledSessionId]);
 
     const handleEffortSelect = React.useCallback((effort: string, providerId = currentProviderId, modelId = currentModelId) => {
-        const targetModel = findCatalogModel(providers, providerId, modelId);
-        if (!getReasoningEffortLevels(targetModel).includes(effort)) return;
+        const live = useConfigStore.getState();
+        const targetModel = findCatalogModel(live.providers, providerId, modelId);
+        if (!isReady || !live.providersLoaded || !getReasoningEffortLevels(targetModel).includes(effort)) return;
         if (providerId !== currentProviderId || modelId !== currentModelId) {
             if (tryApplyModelSelection(providerId, modelId) !== 'applied') return;
         }
@@ -467,7 +468,7 @@ export const useModelControls = ({
             saveAgentModelVariantForSession(sessionId, agentId, providerId, modelId, null);
             saveAgentModelReasoningEffortForSession(sessionId, agentId, providerId, modelId, effort);
         }
-    }, [controlledSessionId, currentModelId, currentProviderId, currentSessionId, providers, resolveInheritedVariantForModel, resolveLiveAgentName, saveAgentModelReasoningEffortForSession, saveAgentModelVariantForSession, selection, setCurrentReasoningEffort, setCurrentVariantOverride, tryApplyModelSelection]);
+    }, [controlledSessionId, currentModelId, currentProviderId, currentSessionId, isReady, resolveInheritedVariantForModel, resolveLiveAgentName, saveAgentModelReasoningEffortForSession, saveAgentModelVariantForSession, selection, setCurrentReasoningEffort, setCurrentVariantOverride, tryApplyModelSelection]);
 
     const pickModel = (providerId: string, modelId: string, route?: string | null) => {
         try {
@@ -501,7 +502,7 @@ export const useModelControls = ({
     const handleEffortKey = (event: React.KeyboardEvent, entry: ModelPair) => {
         const levels = getModelReasoningOptions(entry.providerId, entry.modelId);
         const current = entry.providerId === currentProviderId && entry.modelId === currentModelId ? selectedReasoningEffort : 'off';
-        const next = stepEffort(levels, current, event.key);
+        const next = stepEffort(levels, current ?? 'off', event.key);
         if (next === undefined) return false;
         event.preventDefault();
         event.stopPropagation();
@@ -545,13 +546,10 @@ export const useModelControls = ({
 
     const mobileEffortChoices = () => {
         if (!currentProviderId || !currentModelId || !effortOptions.length) return null;
-        const agentId = resolveLiveAgentName() ?? ROOT_SELECTION_AGENT;
-        const saved = currentSessionId
-            ? getAgentModelReasoningEffortForSession(currentSessionId, agentId, currentProviderId, currentModelId)
-            : undefined;
         return {
             levels: effortOptions,
-            selected: resolveThinkingLevel(effortOptions, [saved, configuredCurrentReasoningEffort, currentCatalogModel?.defaultReasoningEffort]),
+            selected: selectedReasoningEffort,
+            persistentUnavailable,
             pick: (effort: string) => {
                 handleEffortSelect(effort);
                 closeMobilePanel();
@@ -564,7 +562,7 @@ export const useModelControls = ({
         isMobile, isReady, selection, modelSelectionReady, readinessLabel,
         currentProviderId, currentModelId, currentModelDisplayName, providerDisplayName,
         modelLabelRef, isModelLabelTruncated, currentMetadata, details,
-        effortOptions, selectedReasoningEffort, handleEffortSelect,
+        effortOptions, selectedReasoningEffort, persistentUnavailable, handleEffortSelect,
         routeOptions, currentVariant, displayVariant, handleVariantSelect,
         isFavoriteModel, toggleFavoriteModel,
         desktop: {

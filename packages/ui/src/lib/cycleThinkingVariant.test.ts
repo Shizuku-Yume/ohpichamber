@@ -69,6 +69,25 @@ describe('cycleThinkingVariant', () => {
     )).toBe('high');
   });
 
+  test('cycles the saved session level, not the draft or legacy route, and forgets no other profile', () => {
+    install({
+      ...reasoningModel,
+      reasoningOptions: [...reasoningModel.reasoningOptions, { reasoningEffort: 'persistent', label: 'Persistent', budgetTokens: null }],
+    }, 'low');
+    const store = useSelectionStore.getState();
+    store.saveSessionAgentSelection(SESSION_ID, 'profile');
+    store.saveAgentModelReasoningEffortForSession(SESSION_ID, 'profile', PROVIDER_ID, MODEL_ID, 'high');
+    expect(cycleThinkingVariant(SESSION_ID)).toBe(true);
+    expect(store.getAgentModelReasoningEffortForSession(SESSION_ID, 'profile', PROVIDER_ID, MODEL_ID)).toBe('persistent');
+    expect(store.getAgentModelVariantForSession(SESSION_ID, 'profile', PROVIDER_ID, MODEL_ID)).toBeNull();
+    expect(store.getAgentModelReasoningEffortForSession(SESSION_ID, ROOT_SELECTION_AGENT, PROVIDER_ID, MODEL_ID)).toBeUndefined();
+    useConfigStore.setState({ providersLoaded: false });
+    expect(cycleThinkingVariant(SESSION_ID)).toBe(false);
+    install(reasoningModel, 'high');
+    expect(cycleThinkingVariant(SESSION_ID)).toBe(true);
+    expect(store.getAgentModelReasoningEffortForSession(SESSION_ID, 'profile', PROVIDER_ID, MODEL_ID)).toBe('low');
+  });
+
   test('keeps the legacy route cycle working for a variants-only catalog', () => {
     const legacy: Model = {
       ...reasoningModel,

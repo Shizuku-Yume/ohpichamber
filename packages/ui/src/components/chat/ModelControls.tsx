@@ -7,31 +7,39 @@ import { useI18n } from '@/lib/i18n';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { cn } from '@/lib/utils';
 import { DesktopModelPicker } from './DesktopModelPicker';
-import { formatEffortLabel } from './mobileControlsUtils';
+import { formatEffortLabel, persistentEffortCopy } from './mobileControlsUtils';
 import { MobileModelPicker, MobileModelPanels } from './MobileModelControls';
 import { useModelControls, type ModelControlsProps, type ModelControlsState } from './useModelControls';
 
 const EffortSelector = ({ controls }: { controls: ModelControlsState }) => {
-    const { t } = useI18n();
-    const { isMobile, isReady, effortOptions, selectedReasoningEffort, handleEffortSelect } = controls;
-    if (!isReady || !effortOptions.length) return null;
+    const { t, locale } = useI18n();
+    const { isMobile, isReady, effortOptions, selectedReasoningEffort: selected, persistentUnavailable, handleEffortSelect } = controls;
+    const persistent = persistentEffortCopy(locale);
+    const unavailable = persistentUnavailable ? `${persistent.label} · ${t('common.unavailable')}` : null;
+    if (!isReady || !effortOptions.length) {
+        return unavailable ? <span role="status" className="typography-meta text-muted-foreground">{unavailable}</span> : null;
+    }
     const buttonHeight = isMobile ? 'h-9' : 'h-8';
     const controlIconSize = isMobile ? 'size-5' : 'size-4';
     const controlTextSize = isMobile ? 'typography-micro' : 'typography-meta';
-    const selected = selectedReasoningEffort || 'off';
+    const label = unavailable ?? (selected === 'off' ? t('chat.modelControls.off') : formatEffortLabel(selected ?? undefined, t, locale));
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild nativeButton>
-                <button type="button" aria-label={t('chat.modelControls.effort')} className={cn('model-controls__effort-trigger flex items-center gap-1.5 min-w-0 hover:opacity-70', buttonHeight)}>
+                <button type="button" aria-label={`${t('chat.modelControls.effort')}: ${label}`} className={cn('model-controls__effort-trigger flex items-center gap-1.5 min-w-0 hover:opacity-70', buttonHeight)}>
                     <Icon name="brain-ai-3" className={cn(controlIconSize, 'flex-shrink-0')} />
-                    <span className={cn('model-controls__effort-label', controlTextSize, 'font-medium truncate')}>{selected === 'off' ? t('chat.modelControls.off') : formatEffortLabel(selected, t)}</span>
+                    <span className={cn('model-controls__effort-label', controlTextSize, 'font-medium truncate')}>{label}</span>
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="end" className="w-[min(180px,calc(100vw-2rem))]">
                 <DropdownMenuLabel>{t('chat.modelControls.effort')}</DropdownMenuLabel>
+                {unavailable && <DropdownMenuLabel>{unavailable}</DropdownMenuLabel>}
                 {effortOptions.map((effort) => (
                     <DropdownMenuItem key={effort} onSelect={() => handleEffortSelect(effort)}>
-                        <span>{effort === 'off' ? t('chat.modelControls.off') : formatEffortLabel(effort, t)}</span>
+                        <span>
+                            {effort === 'off' ? t('chat.modelControls.off') : formatEffortLabel(effort, t, locale)}
+                            {effort === 'persistent' && <span className="block typography-meta text-muted-foreground whitespace-normal">{persistent.description}</span>}
+                        </span>
                         {selected === effort && <Icon name="check" className="ms-auto size-4" />}
                     </DropdownMenuItem>
                 ))}

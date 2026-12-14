@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Agent } from '@ohpichamber/agent-contract';
 import { dict, type I18nKey } from '@/lib/i18n/messages/en';
 import { dict as zhCnDict } from '@/lib/i18n/messages/zh-CN';
-import { formatEffortLabel, getAgentDisplayName } from './mobileControlsUtils';
+import { formatEffortLabel, getAgentDisplayName, persistentEffortCopy } from './mobileControlsUtils';
 
 type TestAgent = Pick<Agent, 'agentId' | 'name'>;
 const agent = (agentId: string, name = agentId): TestAgent => ({ agentId, name });
@@ -50,5 +50,7 @@ describe('formatEffortLabel', () => {
     const zhCn = (key: I18nKey) => zhCnDict[key];
     expect(formatEffortLabel('high', zhCn)).toBe('高');
     expect(formatEffortLabel('medium', zhCn)).toBe('中');
+    expect(formatEffortLabel('persistent', zhCn, 'zh-CN')).toBe('持久');
+    expect(persistentEffortCopy('zh-CN').description).toBe('适用于长任务，可续期');
   });
 });

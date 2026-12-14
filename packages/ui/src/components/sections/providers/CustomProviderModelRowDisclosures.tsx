@@ -13,6 +13,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
+import { selectCatalogLoadedForDirectory, selectModelsForDirectory, useConfigStore } from '@/stores/useConfigStore';
+import { supportsPersistent } from '@/lib/modelThinkingLevels';
+import { persistentEffortCopy } from '@/components/chat/mobileControlsUtils';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import {
@@ -186,7 +190,13 @@ export const ModelThinkingFields: React.FC<ModelDisclosureFieldsProps> = ({
   onClearError,
   onUserEdit,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const directory = useSettingsDirectory();
+  const providerId = model.catalogProviderId ?? model.base?.provider;
+  const canPersist = useConfigStore((state) => selectCatalogLoadedForDirectory(state, 'models', directory)
+    && supportsPersistent(selectModelsForDirectory(state, directory).find((entry) =>
+      entry.provider === providerId && entry.modelId === model.modelId)));
+  const persistent = persistentEffortCopy(locale);
   return (
     <div className={cn(SETTINGS_SPACE_ROW_CLASS, 'ps-4 pt-2')}>
       <SettingsFieldRow label={t('settings.providers.page.custom.omp.model.thinking.mode')}>
@@ -255,13 +265,15 @@ export const ModelThinkingFields: React.FC<ModelDisclosureFieldsProps> = ({
               <div className="flex flex-wrap gap-1.5">
                 {OMP_THINKING_EFFORTS.map((effort) => {
                   const active = model.thinkingEfforts.includes(effort);
+                  const unavailable = effort === 'persistent' && !canPersist;
+                  if (unavailable && !active) return null;
                   return (
                     <Button
                       key={effort}
                       type="button"
-                      variant="chip"
+                      variant={unavailable ? 'outline' : 'chip'}
                       size="xs"
-                      aria-pressed={active}
+                      aria-pressed={unavailable ? undefined : active}
                       disabled={disabled}
                       onClick={() => {
                         onUserEdit('thinking');
@@ -274,7 +286,9 @@ export const ModelThinkingFields: React.FC<ModelDisclosureFieldsProps> = ({
                         }));
                       }}
                     >
-                      {effort}
+                      {unavailable
+                        ? `${persistent.label}: ${t('common.unavailable')} · ${t('settings.common.actions.clear')}`
+                        : effort === 'persistent' ? `${persistent.label}: ${persistent.description}` : effort}
                     </Button>
                   );
                 })}

@@ -371,6 +371,43 @@ describe('ModelControls native selection and effort restore', () => {
     expect(useUIStore.getState().isModelSelectorOpen).toBe(false);
   });
 
+  test('desktop arrows select Persistent only with live support and show withdrawal without overwriting the saved choice', async () => {
+    const enabled = { ...effortOnlyModel, reasoningOptions: [
+      ...model.reasoningOptions, { reasoningEffort: 'persistent', label: 'persistent', budgetTokens: null },
+    ] };
+    useConfigStore.setState({ providers: [{ ...provider, models: [enabled] }], models: [enabled] });
+    const search = await openSearch();
+    await stage([]);
+    await act(async () => { useSessionUIStore.setState({ currentSessionId: SESSION_ID }); });
+    expect(document.body.textContent).toContain('For long tasks, renewable');
+    expect(await press(search, 'ArrowLeft')).toBe(true);
+    expect(label('effort')).toBe('Persistent');
+    await press(search, 'Escape');
+    await act(async () => { useConfigStore.setState({ providers: [effortOnlyProvider], models: [effortOnlyModel] }); });
+    expect(label('effort')).toBe('Persistent · Unavailable');
+    expect(useSelectionStore.getState().getAgentModelReasoningEffortForSession(SESSION_ID, AGENT_ID, PROVIDER_ID, MODEL_ID)).toBe('persistent');
+    await act(async () => { useConfigStore.setState({ providers: [{ ...provider, models: [enabled] }], models: [enabled] }); });
+    expect(label('effort')).toBe('Persistent');
+  });
+
+  test('the phone sheet uses the same live capability and unavailable state as the composer', async () => {
+    useUIStore.setState({ isMobile: true });
+    useSelectionStore.getState().saveAgentModelReasoningEffortForSession(SESSION_ID, AGENT_ID, PROVIDER_ID, MODEL_ID, 'persistent');
+    await render({ mobilePanel: 'effort', onMobilePanelChange: () => undefined });
+    await stage([]);
+    await act(async () => { useSessionUIStore.setState({ currentSessionId: SESSION_ID }); });
+    const sheet = () => document.body.querySelector('[role="dialog"][aria-label="Effort"]');
+    expect(sheet()?.textContent).toContain('Persistent · Unavailable');
+    expect([...sheet()!.querySelectorAll('button')].some((item) => item.textContent?.includes('Persistent'))).toBe(false);
+    const enabled = { ...effortOnlyModel, reasoningOptions: [
+      ...model.reasoningOptions, { reasoningEffort: 'persistent', label: 'persistent', budgetTokens: null },
+    ] };
+    await act(async () => { useConfigStore.setState({ providers: [{ ...provider, models: [enabled] }] }); });
+    expect(sheet()?.textContent).toContain('For long tasks, renewable');
+    expect(sheet()?.textContent).not.toContain('Unavailable');
+    expect(label('effort')).toBe('Persistent');
+  });
+
   test('IME composition cannot pick a model, dismiss search or change effort; plain left and right wrap', async () => {
     useSessionUIStore.setState({ currentSessionId: null });
     useConfigStore.setState({ currentReasoningEffort: 'off', settingsDefaultReasoningEffort: 'high' });

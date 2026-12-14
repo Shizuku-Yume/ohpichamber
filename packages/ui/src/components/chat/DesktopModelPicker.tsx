@@ -8,11 +8,13 @@ import { Tooltip, TooltipTrigger } from '@/components/ui/tooltip';
 import { useModelLists } from '@/hooks/useModelLists';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { persistentEffortCopy } from './mobileControlsUtils';
 import { ModelTooltip } from './ModelControlDetails';
 import type { ModelControlsState } from './useModelControls';
 
 export const DesktopModelPicker = ({ controls, onRunInParallel }: { controls: ModelControlsState; onRunInParallel?: () => void }) => {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
+    const persistent = persistentEffortCopy(locale);
     const { favoriteModelsList, recentModelsList } = useModelLists();
     const {
         currentProviderId, currentModelId, isReady, readinessLabel, modelSelectionReady, selection,
@@ -135,14 +137,13 @@ export const DesktopModelPicker = ({ controls, onRunInParallel }: { controls: Mo
                         onReorderProvider={setProviderOrder}
                         reorderProviderTitle={t('chat.modelControls.reorderProviderTitle')}
                         footerContent={(activeEntry) => {
-                            const activeHasEfforts = activeEntry
-                                ? getModelReasoningOptions(activeEntry.providerId, activeEntry.modelId).length > 0
-                                : false;
+                            const levels = activeEntry ? getModelReasoningOptions(activeEntry.providerId, activeEntry.modelId) : [];
 
                             return (
-                                <div className="flex items-center gap-x-2 whitespace-nowrap overflow-hidden">
+                                <div className="flex flex-wrap items-center gap-x-2">
                                     <span>{t('chat.modelControls.keyboardHintNavigate')}</span>
-                                    {activeHasEfforts ? <span>{t('chat.modelControls.keyboardHintThinking')}</span> : null}
+                                    {levels.length > 1 && <span>{t('chat.modelControls.keyboardHintThinking')}</span>}
+                                    {levels.includes('persistent') && <span>{persistent.label}: {persistent.description}</span>}
                                 </div>
                             );
                         }}

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
-import { OmpSettingsUpdateRequestSchema, type Agent, type OmpSetting, type OmpSettingsState } from '@ohpichamber/agent-contract';
+import { OmpSettingsUpdateRequestSchema, type Agent, type Model, type OmpSetting, type OmpSettingsState } from '@ohpichamber/agent-contract';
 import type { Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 import { plugin } from 'bun';
@@ -43,6 +43,7 @@ const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input) => 
 const { act } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider, useI18nStore } = await import('@/lib/i18n');
+const { useConfigStore } = await import('@/stores/useConfigStore');
 const { useAgentsStore } = await import('@/stores/useAgentsStore');
 const { useProjectsStore } = await import('@/stores/useProjectsStore');
 const { useSessionUIStore } = await import('@/sync/session-ui-store');
@@ -158,6 +159,38 @@ const toggleTool = async (value: string) => {
   const row = await toolRow(value);
   await act(async () => { row.click(); });
 };
+
+test('saved Persistent follows the exact agent provider and model without rewriting an unavailable choice', async () => {
+  const previous = useConfigStore.getState();
+  const model: Model = {
+    modelId: 'model', provider: 'provider', name: 'Model', modalities: ['text'],
+    contextWindow: 32768, maxOutputTokens: 4096, reasoningEffortSupported: true,
+    reasoningOptions: [{ reasoningEffort: 'persistent', label: 'persistent', budgetTokens: null }],
+    variants: [], pricing: null,
+  };
+  const writes: Agent[] = [];
+  useAgentsStore.setState({
+    agentsByDirectory: { '/project': [{ ...initialAgent, thinkingLevel: 'persistent' }] },
+    updateAgent: async (agent) => { writes.push(agent); return { ok: true, revision: '2' }; },
+  });
+  useConfigStore.setState({
+    activeDirectoryKey: '/project', providersLoaded: true, models: [model],
+    loadProviders: async () => undefined,
+  });
+  try {
+    await render();
+    const row = () => container.querySelector('[data-settings-item="agents.thinking-level"]')?.textContent;
+    expect(row()).toContain('Persistent');
+    expect(row()).not.toContain('Unavailable');
+    await act(async () => { useConfigStore.setState({ models: [{ ...model, provider: 'other' }] }); });
+    expect(row()).toContain('Persistent · Unavailable');
+    expect(writes).toHaveLength(0);
+    await edit(field('initial'), 'updated');
+    expect(writes[0]?.thinkingLevel).toBe('persistent');
+  } finally {
+    await act(async () => { useConfigStore.setState(previous, true); });
+  }
+});
 
 test('native catalog refresh during save preserves newer draft and advances only acknowledged revision', async () => {
   const writes: Array<{ agent: Agent; revision: string | undefined; finish: () => void }> = [];

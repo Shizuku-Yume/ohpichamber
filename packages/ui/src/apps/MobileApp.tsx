@@ -14,56 +14,31 @@ import { SharedTrustConfirmDialog } from '@/components/projects/SharedTrustConfi
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { RunOverview } from '@/components/multirun/RunOverview';
 import { RuntimeAPIProvider } from '@/contexts/RuntimeAPIProvider';
-import { useAuthSessionStore } from '@/lib/runtime-auth-expiry';
-import { registerRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { MobileToaster } from './MobileToaster';
-import { usePushVisibilityBeacon } from '@/hooks/usePushVisibilityBeacon';
-import { useRouter } from '@/hooks/useRouter';
 import { useTerminalSessionKeepalive } from '@/hooks/useTerminalSessionKeepalive';
-import { useWindowTitle } from '@/hooks/useWindowTitle';
-import { bootServerStateStores, installServerStateBootEvents } from '@/stores/serverStateBoot';
-import { useHostInvalidationSync } from '@/hooks/useHostInvalidationSync';
-import { useSourceControlProviderSync } from '@/hooks/useSourceControlProviderSync';
-import { hostFilesystem } from '@/lib/host-filesystem';
 import type { RuntimeAPIs } from '@/lib/api/types';
 import type { ProjectRef } from '@/lib/projectContextApi';
 import { readTabletLayout, useOrientation, useTabletLayout } from '@/lib/device';
 import { useHardwareKeyboard } from '@/lib/hardwareKeyboard';
 import { useI18n } from '@/lib/i18n';
-import { isOhpichamberEventsReconnecting, markOhpichamberEventsUnreachable, retryOhpichamberEventsNow, subscribeOhpichamberEvents, subscribeOhpichamberEventsConnection } from '@/lib/ohpichamberEvents';
-import { getRuntimeApiBaseUrl, getRuntimeKey, subscribeRuntimeEndpointChanged, switchRuntimeEndpoint, MOBILE_DISCONNECTED_RUNTIME_KEY } from '@/lib/runtime-switch';
+import { subscribeOhpichamberEvents } from '@/lib/ohpichamberEvents';
 import { useGlobalSessionsStore } from '@/stores/useGlobalSessionsStore';
-import { useAuthoritativeSessionCleanup } from '@/components/session/sidebar/list/useAuthoritativeSessionCleanup';
-import { beginLastSessionRestore } from '@/sync/last-session-restore';
 import { cn } from '@/lib/utils';
-import { useConfigStore } from '@/stores/useConfigStore';
-import { useAgentsStore } from '@/stores/useAgentsStore';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { toast } from '@/components/ui';
 import { canonicalClient } from '@/api/canonicalClient';
 import { fileNameOf, sessionLineage } from './mobileFileRequest';
-import { useSourceControlAuthStore } from '@/stores/useSourceControlAuthStore';
-import { useSourceControlProviderRegistry } from '@/lib/source-control/providers/registry';
-import { useGitStore } from '@/stores/useGitStore';
-import { useProjectsStore } from '@/stores/useProjectsStore';
-import {
-  listProjectWorktrees,
-  partitionWorktreesByRegisteredProject,
-  worktreeMapsEqual,
-} from '@/lib/worktrees/worktreeManager';
-import { refreshWorktreeTopologyForChange } from '@/lib/worktrees/worktreeTopologyRefresh';
 import { useUIStore } from '@/stores/useUIStore';
 import { useChatWidthAttribute } from '@/hooks/useChatWidthAttribute';
 import { closeTopmostBackLayer } from '@/lib/mobileBackLayers';
 import { useSessionUIStore } from '@/sync/session-ui-store';
-import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { SyncProvider } from '@/sync/sync-context';
 
 import { SyncAppEffects } from './AppEffects';
 import type { MobileChangesInitialDiff } from '@/hooks/useMobileChangesNavigation';
 import { BusyDots } from '@/components/chat/message/parts/BusyDots';
-import { MobileConnectionWelcome, type MobileConnectionNotice } from './MobileConnectionWelcome';
+import { MobileConnectionWelcome } from './MobileConnectionWelcome';
 import { MobileHeader } from './MobileHeader';
 import { MobileInstancesSurface } from './MobileInstancesSurface';
 import { MobileSettingsSurface } from './MobileSettingsSurface';
@@ -77,19 +52,12 @@ import { MobileWorkspaceDrawer } from './MobileWorkspaceDrawer';
 import { shownMobileWorkspaceTabs, type MobileWorkspaceTab } from '@/lib/mobileWorkspaceTabs';
 import { DedicatedMobileAppProvider, useMobileSettingsSurfaceOpener, type MobileAppActions } from './mobileAppContext';
 import { connectMobileSettingsNavigation, MOBILE_SETTINGS_PAGES, type MobileSettingsStage } from './mobileSettingsNavigation';
-import { autoConnectLastInstance, getAutoConnectTargetLabel, logMobileConnectEvent, reprobeActiveConnection, suppressAutoConnectUntilManualConnect, type AutoConnectOutcome } from './mobileConnections';
-import { subscribeActiveRelayTunnelStatus } from '@/lib/relay/runtime-tunnel';
-import { isRelayLimitReached } from '@/lib/relay/tunnel-client';
-import { isCapacitorMobileApp, useMobileWebBackButton, useMobileBackHandlers, useAndroidParentSessionBack, useNativeMobileChrome, useNativeMobileLifecycle } from './mobileNativeChrome';
-import { reconnectAppForTransportSwitch, resetAppForRuntimeEndpointChange } from './runtimeEndpointReset';
-import { retryNativeResumeConnection } from './mobileResumeRetry';
-import { useAppFontEffects } from './useAppFontEffects';
-import { useFontsReady } from './useFontsReady';
-import { useDeepLinkSource } from './deepLinkNavigation';
+import { getAutoConnectTargetLabel } from './mobileConnections';
+import { isCapacitorMobileApp, useMobileWebBackButton, useMobileBackHandlers, useAndroidParentSessionBack } from './mobileNativeChrome';
+import { useMobileAppLifecycle, type MobileAppLifecycleProps } from './useMobileAppLifecycle';
 import { useMobileDeepLinkHandlers } from './useMobileDeepLinkHandlers';
 import { useMobilePairingConfirmation } from './useMobilePairingConfirmation';
 import { useEdgeSwipe } from './useEdgeSwipe';
-import { useNativeShellIntegration } from './useNativeShellIntegration';
 import { IpadSidebarResizeHandle } from './IpadSidebarResizeHandle';
 import {
   IPAD_LEFT_SIDEBAR_WIDTH,
@@ -105,8 +73,6 @@ const ReceivedPagePanel = React.lazy(() => import('@/components/chat/sharePages/
 type MobileAppProps = {
   apis: RuntimeAPIs;
 };
-
-const NATIVE_RESUME_SYNC_EVENT_THROTTLE_MS = 1_000;
 
 /** The fullscreen app-level surfaces, reachable from the sessions drawer
     footer. Exactly one can be open at a time — opening another replaces it,
@@ -706,517 +672,45 @@ const MobileShell: React.FC<{ reconnecting: boolean; onActiveConnectionDeleted: 
   );
 };
 
-type MobileAppContentProps = MobileAppProps & {
-  connectionEpoch: number;
-  setConnectionEpoch: React.Dispatch<React.SetStateAction<number>>;
-  onPairing?: Parameters<typeof useDeepLinkSource>[0]['onPairing'];
-};
-
-function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing }: MobileAppContentProps) {
+function MobileAppContent(props: MobileAppLifecycleProps) {
   const { t } = useI18n();
-  const initializeApp = useConfigStore((state) => state.initializeApp);
-  const isInitialized = useConfigStore((state) => state.isInitialized);
-  const isConnected = useConfigStore((state) => state.isConnected);
-  const connectionPhase = useConfigStore((state) => state.connectionPhase);
-  const providersLoaded = useConfigStore((state) => state.providersLoaded);
-  const loadProviders = useConfigStore((state) => state.loadProviders);
-  const loadAgents = useAgentsStore((state) => state.loadAgents);
-  const currentDirectory = useDirectoryStore((state) => state.currentDirectory);
-  const error = useSessionUIStore((state) => state.error);
-  const clearError = useSessionUIStore((state) => state.clearError);
-  const setIsMobile = useUIStore((state) => state.setIsMobile);
-  const refreshSourceControlAuth = useSourceControlAuthStore((state) => state.refreshAll);
-  const refreshSourceControlProviders = useSourceControlProviderRegistry((state) => state.refresh);
-  const projects = useProjectsStore((state) => state.projects);
-  // The mobile shell has no layout-level session list sync, so a lost
-  // `session.deleted` is reconciled here from the same complete global
-  // active+archived snapshots, refreshed whenever the sessions sheet opens.
-  const globalActiveSessions = useGlobalSessionsStore((state) => state.activeSessions);
-  const globalArchivedSessions = useGlobalSessionsStore((state) => state.archivedSessions);
-  const hasAuthoritativeGlobalSessions = useGlobalSessionsStore((state) => state.status === 'ready');
-  const cleanupSessions = React.useMemo(
-    () => [...globalActiveSessions, ...globalArchivedSessions],
-    [globalActiveSessions, globalArchivedSessions],
-  );
-  useAuthoritativeSessionCleanup({ hasAuthoritativeGlobalSessions, sessions: cleanupSessions });
-  const [runtimeEndpointEpoch, setRuntimeEndpointEpoch] = React.useState(0);
-  const [showConnectionRecovery, setShowConnectionRecovery] = React.useState(false);
-  const [autoConnectPhase, setAutoConnectPhase] = React.useState<'pending' | 'attempting' | 'done'>('pending');
-  const [autoConnectNotice, setAutoConnectNotice] = React.useState<MobileConnectionNotice | null>(null);
-  const autoConnectLabel = React.useMemo(() => getAutoConnectTargetLabel(), []);
-  const [, bumpTransportSwitch] = React.useReducer((count: number) => count + 1, 0);
-  const isNativeMobileApp = React.useMemo(() => isCapacitorMobileApp(), []);
-  const eventStreamReconnecting = React.useSyncExternalStore(subscribeOhpichamberEventsConnection, isOhpichamberEventsReconnecting, () => false);
-  const lastNativeResumeSyncEventAtRef = React.useRef(0);
-  const nativeResumeValidationSeqRef = React.useRef(0);
+  const app = useMobileAppLifecycle(props);
 
-  const handleNativeResume = React.useCallback(() => {
-    const apiBaseUrl = getRuntimeApiBaseUrl();
-    const runtimeKey = getRuntimeKey();
-    const validationSeq = nativeResumeValidationSeqRef.current + 1;
-    nativeResumeValidationSeqRef.current = validationSeq;
-    const isCurrentValidation = () => nativeResumeValidationSeqRef.current === validationSeq
-      && getRuntimeKey() === runtimeKey && getRuntimeApiBaseUrl() === apiBaseUrl;
-
-    if (!apiBaseUrl) {
-      logMobileConnectEvent('resume:auto-connect', {});
-      void autoConnectLastInstance();
-      return;
-    }
-    logMobileConnectEvent('resume:reprobe', {});
-
-    const refreshInPlace = () => {
-      retryOhpichamberEventsNow();
-      void initializeApp();
-      void refreshSourceControlProviders(apis.sourceControl);
-      void refreshSourceControlAuth(apis.sourceControl, { force: true });
-      if (!providersLoaded) void loadProviders({ source: 'mobileApp:nativeResume' });
-      void loadAgents(useDirectoryStore.getState().currentDirectory);
-    };
-    const disconnect = (reason: string, noticeKind?: MobileConnectionNotice['kind']) => {
-      if (noticeKind) setAutoConnectNotice({ kind: noticeKind, label: getAutoConnectTargetLabel() ?? '' });
-      logMobileConnectEvent('resume:disconnect', { reason });
-      switchRuntimeEndpoint({ apiBaseUrl: '', clientToken: null, runtimeKey: MOBILE_DISCONNECTED_RUNTIME_KEY });
-      setConnectionEpoch((value) => value + 1);
-    };
-
-    void reprobeActiveConnection().then((outcome) => {
-      if (!isCurrentValidation()) return;
-      if (outcome === 'no-connection') {
-        disconnect('no-connection');
-        return;
-      }
-      if (outcome === 'needs-login') {
-        // Token explicitly rejected (revoked/expired) — tell the user why they
-        // land back on the connect screen instead of silently bouncing them.
-        disconnect('needs-login', 'auth-expired');
-        return;
-      }
-      if (outcome === 'relay-limit') {
-        // The relay refused this device over its limits. The parked tunnel
-        // makes no attempt of its own, so the grace ladder below would only
-        // keep the user on a frozen session. The connect screen says why;
-        // tapping the instance, or the next resume/online, tries again.
-        disconnect('relay-limit', 'relay-limit');
-        return;
-      }
-      if (outcome === 'unreachable') {
-        markOhpichamberEventsUnreachable();
-        void retryNativeResumeConnection({ reprobe: reprobeActiveConnection, isCurrent: isCurrentValidation, refreshInPlace, disconnect });
-        return;
-      }
-      if (outcome === 'switched') return;
-
-      refreshInPlace();
-    });
-
-    const now = Date.now();
-    if (now - lastNativeResumeSyncEventAtRef.current >= NATIVE_RESUME_SYNC_EVENT_THROTTLE_MS) {
-      lastNativeResumeSyncEventAtRef.current = now;
-      window.dispatchEvent(new Event('ohpichamber:system-resume'));
-    }
-  }, [apis.sourceControl, initializeApp, loadAgents, loadProviders, providersLoaded, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
-
-  useNativeMobileChrome();
-  useNativeMobileLifecycle(handleNativeResume);
-
-  // The runtime tunnel can be refused over the relay's limits on a reconnect
-  // while the app is in the foreground. It then parks without a resume to
-  // wake it, and the shell would sit on "reconnecting" over a frozen session.
-  // The resume re-probe settles it: a reachable LAN takes over, otherwise the
-  // connect screen explains the refusal.
-  React.useEffect(() => {
-    if (!isNativeMobileApp) return;
-    return subscribeActiveRelayTunnelStatus((status) => {
-      if (isRelayLimitReached(status)) handleNativeResume();
-    });
-  }, [isNativeMobileApp, handleNativeResume]);
-
-  // Network-change re-probe. The resume hook only fires on background→foreground,
-  // but on Android switching Wi-Fi (quick-settings tile) does NOT background the
-  // app — no visibility/appState event ever fires, so the app would sit on a dead
-  // LAN transport instead of hot-switching to relay. The webview's `online` event
-  // fires on connectivity changes (new Wi-Fi, cellular back, airplane off), so
-  // run the same re-probe then. Debounced: the first seconds after `online` the
-  // route is often not usable yet, and rapid offline/online flaps must collapse
-  // into one probe. iOS also gets this (harmless — same seq-guarded operation the
-  // resume path runs; a concurrent duplicate supersedes via the seq ref).
-  React.useEffect(() => {
-    if (!isNativeMobileApp) return;
-    let timer: number | undefined;
-    const handleOnline = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => handleNativeResume(), 1500);
-    };
-    window.addEventListener('online', handleOnline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.clearTimeout(timer);
-    };
-  }, [isNativeMobileApp, handleNativeResume]);
-
-  React.useEffect(() => {
-    if (!isNativeMobileApp) return;
-    return useAuthSessionStore.subscribe((store, previous) => {
-      if (store.state === 'expired' && previous.state !== 'expired') {
-        handleNativeResume();
-        useAuthSessionStore.getState().markAuthenticated();
-      }
-    });
-  }, [isNativeMobileApp, handleNativeResume]);
-
-  React.useEffect(() => {
-    registerRuntimeAPIs(apis);
-    return () => registerRuntimeAPIs(null);
-  }, [apis]);
-
-  React.useEffect(() => {
-    return subscribeRuntimeEndpointChanged((detail) => {
-      logMobileConnectEvent('endpoint:changed', {
-        runtimeKey: detail.runtimeKey || 'none',
-        previousRuntimeKey: detail.previousRuntimeKey || 'none',
-        connected: Boolean(detail.apiBaseUrl),
-      });
-      const sameDevice = Boolean(detail.runtimeKey) && detail.runtimeKey === detail.previousRuntimeKey;
-      if (sameDevice) {
-        reconnectAppForTransportSwitch();
-        bumpTransportSwitch();
-        return;
-      }
-      resetAppForRuntimeEndpointChange(detail);
-      setRuntimeEndpointEpoch((epoch) => epoch + 1);
-      setConnectionEpoch((epoch) => epoch + 1);
-    });
-  }, [setConnectionEpoch]);
-
-  React.useEffect(() => {
-    if (!isNativeMobileApp || isConnected || getRuntimeApiBaseUrl()) {
-      setAutoConnectPhase('done');
-      return;
-    }
-    let cancelled = false;
-    setAutoConnectPhase('attempting');
-    void (async () => {
-      const outcome = await autoConnectLastInstance()
-        .catch((): AutoConnectOutcome => ({ status: 'no-candidate' }));
-      if (cancelled) return;
-      // Landing on the connect screen silently reads as data loss — say WHY
-      // the saved instance didn't come back (unreachable vs revoked auth).
-      if (outcome.status === 'unreachable') {
-        setAutoConnectNotice({ kind: 'unreachable', label: outcome.label });
-      } else if (outcome.status === 'relay-limit') {
-        setAutoConnectNotice({ kind: 'relay-limit', label: outcome.label });
-      } else if (outcome.status === 'needs-login') {
-        setAutoConnectNotice({ kind: 'auth-expired', label: outcome.label });
-      }
-      setAutoConnectPhase('done');
-      if (outcome.status === 'unreachable') {
-        void autoConnectLastInstance({ fast: false, skipIfConnected: true }).catch(() => null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  React.useEffect(() => {
-    if (!isNativeMobileApp || !getRuntimeApiBaseUrl()) return;
-    let cancelled = false;
-    const dropToConnectScreen = (notice: MobileConnectionNotice | null) => {
-      logMobileConnectEvent('cold-launch:drop', { kind: notice?.kind ?? 'unknown' });
-      if (notice) setAutoConnectNotice(notice);
-      switchRuntimeEndpoint({ apiBaseUrl: '', clientToken: null, runtimeKey: MOBILE_DISCONNECTED_RUNTIME_KEY });
-      setConnectionEpoch((value) => value + 1);
-    };
-    void reprobeActiveConnection().then(async (outcome) => {
-      if (cancelled) return;
-      if (outcome === 'switched' || outcome === 'unchanged') return;
-      const label = getAutoConnectTargetLabel();
-      if (outcome === 'needs-login') {
-        dropToConnectScreen({ kind: 'auth-expired', label: label ?? '' });
-        return;
-      }
-      if (outcome === 'unreachable') {
-        dropToConnectScreen(label ? { kind: 'unreachable', label } : null);
-        void autoConnectLastInstance({ fast: false, skipIfConnected: true }).catch(() => null);
-        return;
-      }
-      if (outcome === 'relay-limit') {
-        dropToConnectScreen(label ? { kind: 'relay-limit', label } : null);
-        return;
-      }
-      const fallback = await autoConnectLastInstance().catch((): AutoConnectOutcome => ({ status: 'no-candidate' }));
-      if (cancelled || fallback.status === 'connected') return;
-      if (fallback.status === 'needs-login') {
-        dropToConnectScreen({ kind: 'auth-expired', label: fallback.label });
-      } else if (fallback.status === 'unreachable') {
-        dropToConnectScreen({ kind: 'unreachable', label: fallback.label });
-      } else if (fallback.status === 'relay-limit') {
-        dropToConnectScreen({ kind: 'relay-limit', label: fallback.label });
-      } else {
-        dropToConnectScreen(null);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  React.useEffect(() => {
-    setIsMobile(true);
-  }, [setIsMobile]);
-
-  React.useEffect(() => {
-    if (isNativeMobileApp && !getRuntimeApiBaseUrl()) return;
-    void initializeApp();
-  }, [connectionEpoch, initializeApp, isNativeMobileApp]);
-
-  React.useEffect(() => {
-    if (!isNativeMobileApp) return;
-    let cancelled = false;
-    const unsubscribe = subscribeOhpichamberEvents((event) => {
-      if (event.type !== 'event-stream-ready') return;
-      const { isConnected, isInitialized, lastInitFailure } = useConfigStore.getState();
-      if (isConnected && isInitialized) return;
-      const runtimeKey = getRuntimeKey();
-      const apiBaseUrl = getRuntimeApiBaseUrl();
-      if (!apiBaseUrl) return;
-      void initializeApp().then(() => {
-        if (cancelled || runtimeKey !== getRuntimeKey() || apiBaseUrl !== getRuntimeApiBaseUrl()) return;
-        const failure = useConfigStore.getState().lastInitFailure;
-        // A ready stream can arrive while an earlier startup attempt is still failing.
-        if (failure !== lastInitFailure && failure?.step === 'serverUnreachable') void initializeApp();
-      });
-    });
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
-  }, [initializeApp, isNativeMobileApp]);
-
-  React.useEffect(() => {
-    if (!isConnected) return;
-    if (!providersLoaded) void loadProviders({ source: 'mobileApp:recovery' });
-    void loadAgents(currentDirectory);
-  }, [currentDirectory, isConnected, loadAgents, loadProviders, providersLoaded]);
-
-  const lastSessionRestoreDoneRef = React.useRef(false);
-  const [lastSessionRestorePending, setLastSessionRestorePending] = React.useState(isNativeMobileApp);
-  React.useEffect(() => {
-    if (!isNativeMobileApp || !isConnected || lastSessionRestoreDoneRef.current) return;
-    let cancelled = false;
-    const overlayTimeoutId = window.setTimeout(() => setLastSessionRestorePending(false), 6000);
-    const attempt = beginLastSessionRestore({ selectNow: true, refresh: true });
-    const showSelectedSession = () => {
-      if (useSessionUIStore.getState().currentSessionId) setLastSessionRestorePending(false);
-    };
-    const stopWatchingSelection = useSessionUIStore.subscribe(showSelectedSession);
-    showSelectedSession();
-    void (async () => {
-      const result = await attempt();
-      if (cancelled) return;
-      if (result !== 'failed') lastSessionRestoreDoneRef.current = true;
-      setLastSessionRestorePending(false);
-    })();
-    return () => {
-      cancelled = true;
-      stopWatchingSelection();
-      window.clearTimeout(overlayTimeoutId);
-    };
-  }, [connectionEpoch, isConnected, isNativeMobileApp]);
-
-  React.useEffect(() => {
-    if (!isConnected) return;
-    hostFilesystem.setDirectory(currentDirectory);
-  }, [currentDirectory, isConnected]);
-
-  React.useEffect(() => {
-    if (!isConnected) return;
-    void refreshSourceControlProviders(apis.sourceControl);
-    void refreshSourceControlAuth(apis.sourceControl, { force: true });
-  }, [apis.sourceControl, isConnected, refreshSourceControlAuth, refreshSourceControlProviders, setConnectionEpoch]);
-
-  // Discover all worktrees for every known project so the draft session's
-  // worktree/branch dropdown can list every available branch — not only the
-  // current one. Mirrors ElectronMiniChatApp + desktop SessionSidebar.
-  // Gated on isConnected: running before the runtime is reachable made every
-  // per-project probe fail silently, leaving the map empty until some later
-  // projects-store update happened to re-run this effect (the "switch projects
-  // back and forth to see worktrees" bug).
-  React.useEffect(() => {
-    if (!isConnected || projects.length === 0) return;
-    let cancelled = false;
-
-    const run = async () => {
-      const worktreesByProject = new Map(useSessionWorktreeStore.getState().availableWorktreesByProject);
-
-      await Promise.all(
-        projects.map(async (project) => {
-          const projectPath = project.path.replace(/\\/g, '/').replace(/\/+$/, '');
-          if (!projectPath) return;
-          try {
-            const cachedIsGitRepo = useGitStore.getState().directories.get(projectPath)?.isGitRepo;
-            const isGitRepo =
-              cachedIsGitRepo ?? (await import('@/lib/gitApi').then((m) => m.checkIsGitRepository(projectPath)));
-            if (!isGitRepo) return;
-            const worktrees = await listProjectWorktrees({ id: project.id, path: projectPath });
-            if (cancelled) return;
-            worktreesByProject.set(projectPath, worktrees);
-          } catch {
-            // Worktree discovery is best-effort per project: a failed probe keeps
-            // that project's previously known (persisted) worktrees instead of
-            // wiping the whole map.
-          }
-        }),
-      );
-
-      if (cancelled) return;
-
-      const partitionedWorktreesByProject = partitionWorktreesByRegisteredProject(projects, worktreesByProject);
-
-      // Skip update if nothing changed — see worktreeMapsEqual JSDoc.
-      const currentByProject = useSessionWorktreeStore.getState().availableWorktreesByProject;
-      if (!worktreeMapsEqual(partitionedWorktreesByProject, currentByProject)) {
-        useSessionWorktreeStore.setState({
-          availableWorktrees: [...partitionedWorktreesByProject.values()].flat(),
-          availableWorktreesByProject: partitionedWorktreesByProject,
-        });
-      }
-    };
-
-    void run();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isConnected, projects]);
-
-  // A worktree added or removed anywhere (another window, an agent, a
-  // terminal) arrives as a server control event; refresh only the projects it
-  // names so the draft's worktree picker stays current without polling.
-  React.useEffect(() => {
-    if (!isConnected) return;
-    let cancelled = false;
-    const unsubscribe = subscribeOhpichamberEvents((event) => {
-      if (event.type !== 'worktree-changed') return;
-      void refreshWorktreeTopologyForChange(projects, event.directories, () => cancelled);
-    });
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
-  }, [isConnected, projects]);
-
-  React.useEffect(() => {
-    if (!error) return;
-    const timeout = window.setTimeout(() => clearError(), 5000);
-    return () => window.clearTimeout(timeout);
-  }, [clearError, error]);
-
-  React.useEffect(() => {
-    const waitingOnConnection = !isConnected && (isNativeMobileApp ? Boolean(getRuntimeApiBaseUrl()) : true);
-    if (!waitingOnConnection) {
-      setShowConnectionRecovery(false);
-      return;
-    }
-    const timeout = window.setTimeout(() => {
-      setShowConnectionRecovery(true);
-    }, isNativeMobileApp ? 4000 : 8000);
-    return () => window.clearTimeout(timeout);
-  }, [isConnected, isNativeMobileApp, connectionEpoch, runtimeEndpointEpoch]);
-
-  useAppFontEffects();
-  usePushVisibilityBeacon({ enabled: true });
-  useWindowTitle();
-  // The phone mounts the same server-owned stores as the desktop app; without
-  // this it read the previous instance's values until a page happened to load.
-  React.useEffect(() => {
-    if (!isInitialized) return;
-    void bootServerStateStores();
-  }, [isInitialized]);
-  React.useEffect(() => installServerStateBootEvents(), []);
-  useRouter();
-  useSourceControlProviderSync(apis.sourceControl);
-  useHostInvalidationSync();
-  useNativeShellIntegration({ native: isNativeMobileApp, connected: isConnected, initialized: isInitialized, onPairing });
-  const fontsReady = useFontsReady();
-
-  const isReconnecting = !isConnected && connectionPhase === 'reconnecting';
-  const showReconnectBanner = isNativeMobileApp && (isReconnecting || eventStreamReconnecting);
-
-  if (!fontsReady) {
+  if (app.stage === 'splash') {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-[var(--splash-background,var(--surface-background))] text-foreground">
+      <main className="relative flex min-h-dvh items-center justify-center bg-[var(--splash-background,var(--surface-background))] text-foreground">
         <OhPiChamberLogo width={120} height={120} isAnimated variant="splash" />
+        {app.label ? (
+          <div className="absolute inset-x-0 top-[calc(50%+84px)] flex flex-col items-center gap-0.5 px-6 text-center">
+            <p className="text-muted-foreground">{t('mobile.connect.splash.connectingTo')}</p>
+            <p className="text-foreground">
+              {app.label}
+              <BusyDots />
+            </p>
+          </div>
+        ) : null}
       </main>
     );
   }
 
-  const hasRuntimeEndpoint = Boolean(getRuntimeApiBaseUrl());
+  if (app.stage === 'welcome') {
+    return <MobileConnectionWelcome onConnected={props.onConnectionChanged} notice={app.notice} />;
+  }
 
-  if (isNativeMobileApp && (!hasRuntimeEndpoint || (!isConnected && !isReconnecting))) {
-    if (hasRuntimeEndpoint) {
+  if (app.stage === 'recovery') {
+    if (app.disconnect) {
       return (
         <main className="flex min-h-dvh items-center justify-center bg-[var(--splash-background,var(--surface-background))] px-6 text-center text-foreground">
           <div className="flex max-w-sm flex-col items-center gap-4">
-            <OhPiChamberLogo width={120} height={120} isAnimated={!showConnectionRecovery} variant="splash" />
-            {showConnectionRecovery ? (
-              <>
-                <div className="space-y-2">
-                  <h1 className="typography-h3 text-foreground">{t('sessionAuth.error.networkTitle')}</h1>
-                  {/* Native copy — the browser-oriented sessionAuth description
-                      (Desktop Network Access etc.) reads as noise here. */}
-                  <p className="text-muted-foreground">{t('mobile.connect.recovery.description')}</p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    switchRuntimeEndpoint({ apiBaseUrl: '', clientToken: null, runtimeKey: MOBILE_DISCONNECTED_RUNTIME_KEY });
-                    setConnectionEpoch((value) => value + 1);
-                  }}
-                >
-                  {t('mobile.connect.cancelPassword')}
-                </Button>
-              </>
-            ) : null}
-          </div>
-        </main>
-      );
-    }
-    if (autoConnectPhase !== 'done') {
-      return (
-        <main className="relative flex min-h-dvh items-center justify-center bg-[var(--splash-background,var(--surface-background))] text-foreground">
-          <OhPiChamberLogo width={120} height={120} isAnimated variant="splash" />
-          {autoConnectLabel ? (
-            <div className="absolute inset-x-0 top-[calc(50%+84px)] flex flex-col items-center gap-0.5 px-6 text-center">
-              <p className="text-muted-foreground">{t('mobile.connect.splash.connectingTo')}</p>
-              <p className="text-foreground">
-                {autoConnectLabel}
-                <BusyDots />
-              </p>
+            <OhPiChamberLogo width={120} height={120} isAnimated={false} variant="splash" />
+            <div className="space-y-2">
+              <h1 className="typography-h3 text-foreground">{t('sessionAuth.error.networkTitle')}</h1>
+              <p className="text-muted-foreground">{t('mobile.connect.recovery.description')}</p>
             </div>
-          ) : null}
-        </main>
-      );
-    }
-    return (
-      <>
-        <MobileConnectionWelcome
-          onConnected={() => setConnectionEpoch((value) => value + 1)}
-          notice={autoConnectNotice}
-        />
-      </>
-    );
-  }
-
-  if (!isConnected && !isReconnecting) {
-    if (!showConnectionRecovery) {
-      return (
-        <main className="flex min-h-dvh items-center justify-center bg-[var(--splash-background,var(--surface-background))] text-foreground">
-          <OhPiChamberLogo width={120} height={120} isAnimated variant="splash" />
+            <Button type="button" variant="outline" onClick={app.disconnect}>
+              {t('mobile.connect.cancelPassword')}
+            </Button>
+          </div>
         </main>
       );
     }
@@ -1232,21 +726,17 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
 
   return (
     <ErrorBoundary>
-      <SyncProvider key={runtimeEndpointEpoch} directory={currentDirectory || ''}>
-        <RuntimeAPIProvider apis={apis}>
+      <SyncProvider key={app.runtimeEndpointEpoch} directory={app.currentDirectory || ''}>
+        <RuntimeAPIProvider apis={props.apis}>
           <TooltipProvider delayDuration={300} skipDelayDuration={150}>
             <div className="h-full bg-background text-foreground">
               {/* Cold-launch continuity: keep the boot logo up over the shell
                   until the last-session restore decides between session and
                   draft — otherwise the auto-opened draft flashes first. The
                   shell (and sync) still mounts and warms up underneath. */}
-              <AppStartupOverlay ready={!isNativeMobileApp || !lastSessionRestorePending || showReconnectBanner} animated />
-              <SyncAppEffects backgroundWorkEnabled={isInitialized} />
-              <MobileShell reconnecting={showReconnectBanner} onActiveConnectionDeleted={() => {
-                suppressAutoConnectUntilManualConnect();
-                switchRuntimeEndpoint({ apiBaseUrl: '', clientToken: null, runtimeKey: MOBILE_DISCONNECTED_RUNTIME_KEY });
-                setConnectionEpoch((value) => value + 1);
-              }} />
+              <AppStartupOverlay ready={app.startupReady} animated />
+              <SyncAppEffects backgroundWorkEnabled={app.isInitialized} />
+              <MobileShell reconnecting={app.showReconnectBanner} onActiveConnectionDeleted={app.onActiveConnectionDeleted} />
               <AppLinkConfirmDialog />
               <SharedTrustConfirmDialog />
             </div>
@@ -1257,10 +747,8 @@ function MobileAppContent({ apis, connectionEpoch, setConnectionEpoch, onPairing
   );
 }
 
-function NativeMobileApp(props: MobileAppContentProps) {
-  const { setConnectionEpoch } = props;
-  const onConnected = React.useCallback(() => setConnectionEpoch((epoch) => epoch + 1), [setConnectionEpoch]);
-  const { onPairing, pairingConfirmation } = useMobilePairingConfirmation(onConnected);
+function NativeMobileApp(props: MobileAppLifecycleProps) {
+  const { onPairing, pairingConfirmation } = useMobilePairingConfirmation(props.onConnectionChanged);
   return <>
     <MobileAppContent {...props} onPairing={onPairing} />
     {pairingConfirmation}
@@ -1268,10 +756,10 @@ function NativeMobileApp(props: MobileAppContentProps) {
 }
 
 export function MobileApp(props: MobileAppProps) {
-  const [connectionEpoch, setConnectionEpoch] = React.useState(0);
+  const [connectionEpoch, onConnectionChanged] = React.useReducer((epoch: number) => epoch + 1, 0);
   const Root = isCapacitorMobileApp() ? NativeMobileApp : MobileAppContent;
   return <>
-    <Root {...props} connectionEpoch={connectionEpoch} setConnectionEpoch={setConnectionEpoch} />
+    <Root {...props} connectionEpoch={connectionEpoch} onConnectionChanged={onConnectionChanged} />
     <MobileToaster />
   </>;
 }

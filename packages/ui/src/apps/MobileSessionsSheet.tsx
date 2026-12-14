@@ -139,7 +139,7 @@ const SortableProjectRow: React.FC<{ project: ReorderProject }> = ({ project }) 
       style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : 1 }}
       className={cn(
         'flex items-center gap-1 rounded-2xl border border-edge bg-[var(--surface-elevated)] px-1.5 py-1.5 transition-colors',
-        isDragging && 'shadow-lg shadow-black/20',
+        isDragging && 'shadow-lg',
       )}
     >
       <button

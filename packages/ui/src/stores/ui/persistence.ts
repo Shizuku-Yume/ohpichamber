@@ -6,7 +6,7 @@ import type { ContextWindowRecord } from '@/lib/contextWindow/layoutState';
 import { EMPTY_NOTIFICATION_TEMPLATES, isLegacyDefaultTemplates } from '../utils/notificationTemplates';
 import { zonePlacementSchema } from '@/lib/workspace/zones';
 import { sanitizeWorkStatusSectionOrder } from '@/components/chat/work-status/sections';
-import type { PersistOptions } from 'zustand/middleware';
+import type { PersistOptions, PersistStorage, StorageValue } from 'zustand/middleware';
 import {
   normalizeLargeTextPasteBehavior,
   documentAttachBehaviorSchema,
@@ -18,9 +18,38 @@ import { withoutForeignComparisons, sanitizeContextPanelByDirectory, sanitizeCon
 import type { LegacyZoneSizes, UIStore } from './types';
 import type { ContextZonePlacement } from '@/lib/workspace/zones';
 
+let adoptingDepth = 0;
+
+export const adoptWithoutSaving = (apply: () => void): void => {
+  adoptingDepth += 1;
+  try {
+    apply();
+  } finally {
+    adoptingDepth -= 1;
+  }
+};
+
+const createWindowStorage = (): PersistStorage<unknown> | undefined => {
+  const storage = createDeferredSafeJSONStorage();
+  if (!storage) return undefined;
+  let queued: WeakRef<StorageValue<unknown>> | undefined;
+  return {
+    ...storage,
+    setItem: (name, value) => {
+      if (adoptingDepth > 0) {
+        const pending = queued?.deref();
+        if (pending) pending.state = value.state;
+        return;
+      }
+      const envelope = { ...value };
+      queued = new WeakRef(envelope);
+      return storage.setItem(name, envelope);
+    },
+  };
+};
+
 export const uiStorePersistOptions = {
   name: 'ui-store',
-  storage: createDeferredSafeJSONStorage(),
   version: 34,
   migrate: (persistedState, version) => {
     if (!persistedState || typeof persistedState !== 'object') {
@@ -486,7 +515,7 @@ export const uiStorePersistOptions = {
 export const contextWindowPersistOptions = (): PersistOptions<UIStore, unknown> => {
   const ownerId = contextWindowOwnerId();
   const layoutStorage = ownerId ? createDeferredSafeJSONStorage<ContextWindowRecord>() : undefined;
-  if (!ownerId || !layoutStorage) return uiStorePersistOptions;
+  if (!ownerId || !layoutStorage) return { ...uiStorePersistOptions, storage: createWindowStorage() };
   return {
     ...uiStorePersistOptions,
     partialize: (state) => ({ ...uiStorePersistOptions.partialize(state), contextPanelByDirectory: state.contextPanelByDirectory }),

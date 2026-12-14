@@ -21,26 +21,30 @@ export type ProjectSetupState = {
 };
 
 export const useProjectSetup = (projectRef: ProjectRef): ProjectSetupState => {
-  const [load, setLoad] = React.useState<ProjectSetupLoad>({ state: 'loading' });
+  const [result, setResult] = React.useState<{ project: ProjectRef; load: ProjectSetupLoad }>();
   const requestRef = React.useRef(0);
+  const shownProject = React.useRef<ProjectRef | null>(null);
 
   const reload = React.useCallback(async () => {
+    const project = shownProject.current;
+    if (!project) return;
     const request = ++requestRef.current;
     try {
-      const setup = await fetchProjectSetup(projectRef);
-      if (request === requestRef.current) setLoad({ state: 'ready', setup });
+      const setup = await fetchProjectSetup(project);
+      if (request === requestRef.current) setResult({ project, load: { state: 'ready', setup } });
     } catch {
-      if (request === requestRef.current) setLoad({ state: 'failed' });
+      if (request === requestRef.current) setResult({ project, load: { state: 'failed' } });
     }
-  }, [projectRef]);
+  }, []);
 
-  React.useEffect(() => {
-    setLoad({ state: 'loading' });
+  React.useLayoutEffect(() => {
+    shownProject.current = projectRef;
     void reload();
     return () => {
+      shownProject.current = null;
       requestRef.current += 1;
     };
-  }, [reload]);
+  }, [projectRef, reload]);
 
   const write = React.useMemo<ProjectSetupWriters>(() => {
     const notifyActions = (ok: boolean): boolean => {
@@ -60,5 +64,5 @@ export const useProjectSetup = (projectRef: ProjectRef): ProjectSetupState => {
     };
   }, [projectRef]);
 
-  return { load, reload, write };
+  return { load: result?.project === projectRef ? result.load : { state: 'loading' }, reload, write };
 };

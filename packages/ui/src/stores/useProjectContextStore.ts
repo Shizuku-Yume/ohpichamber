@@ -107,6 +107,7 @@ const errorMessage = (error: unknown, fallback: string): string => (
 export const useProjectContextStore = create<ProjectContextStore>((set, get) => {
   let generation = 0;
   const loads = new Map<string, { promise: Promise<void>; refresh: () => void }>();
+  const bodySaves = new Map<string, { stored: string; open: number }>();
   const patchEntry = (projectId: string, patch: Partial<ProjectContextEntry>) => {
     set((state) => ({
       entries: {
@@ -258,9 +259,16 @@ export const useProjectContextStore = create<ProjectContextStore>((set, get) => 
       const trimmed = body.trim();
       if (!projectId || !trimmed) return false;
 
-      const previous = currentEntry(projectId).notes;
+      const notes = currentEntry(projectId).notes;
+      const key = JSON.stringify([projectId, noteId]);
+      const startedGeneration = generation;
+      const runtimeKey = getRuntimeKey();
+      const currentRuntime = () => generation === startedGeneration && runtimeKey === getRuntimeKey();
+      const save = bodySaves.get(key) ?? { stored: notes.find((note) => note.id === noteId)?.body ?? trimmed, open: 0 };
+      save.open += 1;
+      bodySaves.set(key, save);
       patchEntry(projectId, {
-        notes: previous.map((note) => (note.id === noteId ? { ...note, body: trimmed } : note)),
+        notes: notes.map((note) => (note.id === noteId ? { ...note, body: trimmed } : note)),
         error: null,
       });
 
@@ -268,20 +276,34 @@ export const useProjectContextStore = create<ProjectContextStore>((set, get) => 
       flags.notes = true;
 
       try {
-        const saved = await enqueueWrite(projectId, 'notes', () => updateProjectNote(project, noteId, { body: trimmed }));
+        const saved = await enqueueWrite(projectId, 'notes', () => (
+          currentRuntime() ? updateProjectNote(project, noteId, { body: trimmed }) : Promise.resolve(null)
+        ));
+        if (!currentRuntime()) return false;
         if (!saved) {
           patchEntry(projectId, { notes: currentEntry(projectId).notes.filter((note) => note.id !== noteId) });
           return false;
         }
-        patchEntry(projectId, {
-          notes: currentEntry(projectId).notes.map((note) => (note.id === noteId ? saved : note)),
-        });
+        save.stored = saved.body;
+        if (save.open === 1) {
+          patchEntry(projectId, {
+            notes: currentEntry(projectId).notes.map((note) => (note.id === noteId ? saved : note)),
+            error: null,
+          });
+        }
         return true;
       } catch (error) {
-        patchEntry(projectId, { notes: previous, error: errorMessage(error, 'Failed to save note') });
+        if (!currentRuntime()) return false;
+        const current = currentEntry(projectId).notes;
+        patchEntry(projectId, {
+          notes: save.open > 1 ? current : current.map((note) => (note.id === noteId ? { ...note, body: save.stored } : note)),
+          error: errorMessage(error, 'Failed to save note'),
+        });
         return false;
       } finally {
-        flags.notes = false;
+        save.open -= 1;
+        flags.notes = save.open > 0;
+        if (save.open === 0 && bodySaves.get(key) === save) bodySaves.delete(key);
       }
     },
 
@@ -469,6 +491,7 @@ export const useProjectContextStore = create<ProjectContextStore>((set, get) => 
     reset: () => {
       generation += 1;
       loads.clear();
+      bodySaves.clear();
       writeChains.clear();
       mutationFlags.clear();
       set({ entries: {} });

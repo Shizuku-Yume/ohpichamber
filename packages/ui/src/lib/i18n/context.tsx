@@ -8,7 +8,8 @@ import { invokeDesktop } from '../desktop';
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const locale = useI18nStore((state) => state.locale);
   const dictionary = useI18nStore((state) => state.dictionary);
-  const setLocale = useI18nStore((state) => state.setLocale);
+  const loading = useI18nStore((state) => state.loadingLocale !== null);
+  const setLocale = useI18nStore((state) => state.selectLocale);
 
   React.useEffect(() => {
     if (typeof document === 'undefined') {
@@ -18,13 +19,14 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [locale]);
 
   React.useEffect(() => {
+    if (loading) return;
     invokeDesktop('desktop_set_locale', { locale }).catch((error) => {
       console.warn('[i18n] failed to sync locale to desktop shell', error);
     });
     invokeDesktop('desktop_set_tray_locale', { locale }).catch((error) => {
       console.warn('[i18n] failed to sync locale to desktop tray', error);
     });
-  }, [locale]);
+  }, [locale, loading]);
 
   const value = React.useMemo<I18nContextValue>(() => {
     const t = (key: I18nKey, params?: I18nParams) => formatMessage(dictionary, key, params);

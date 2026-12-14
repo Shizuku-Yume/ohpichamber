@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { isContextPanelMode } from '@/lib/surfaces/modes';
 import { zonePlacementSchema, zoneOfMode, type ContextZonePlacement } from '@/lib/workspace/zones';
+import { adoptWithoutSaving } from '@/stores/ui/persistence';
+import { getSafeStorage } from '@/stores/utils/safeStorage';
 import { useUIStore } from '@/stores/useUIStore';
 
 const UI_STORE_KEY = 'ui-store';
@@ -21,20 +23,31 @@ export const readPersistedZonePlacement = (raw: string | null): ContextZonePlace
   return parsed.success ? zonePlacementSchema.parse(parsed.data.state.contextSurfaceZones) : null;
 };
 
-export const followZonePlacementOfOtherWindows = (): (() => void) => {
+type UIStoreApi = typeof useUIStore;
+type StorageEventTarget = {
+  addEventListener(type: 'storage', listener: (event: StorageEvent) => void): void;
+  removeEventListener(type: 'storage', listener: (event: StorageEvent) => void): void;
+};
+
+export const followZonePlacementOfOtherWindows = (
+  store: UIStoreApi = useUIStore,
+  target: StorageEventTarget = window,
+): (() => void) => {
   const onStorage = (event: StorageEvent) => {
-    if (event.key !== UI_STORE_KEY) return;
-    const incoming = readPersistedZonePlacement(event.newValue);
+    if (event.key !== UI_STORE_KEY || !readPersistedZonePlacement(event.newValue)) return;
+    const incoming = readPersistedZonePlacement(getSafeStorage().getItem(UI_STORE_KEY));
     if (!incoming) return;
-    const current = useUIStore.getState().contextSurfaceZones;
+    const current = store.getState().contextSurfaceZones;
     const modes = new Set([...Object.keys(current), ...Object.keys(incoming)].filter(isContextPanelMode));
-    for (const mode of modes) {
-      const zone = zoneOfMode(incoming, mode);
-      if (zone !== zoneOfMode(useUIStore.getState().contextSurfaceZones, mode)) {
-        useUIStore.getState().moveContextSurfaceToZone(mode, zone);
+    adoptWithoutSaving(() => {
+      for (const mode of modes) {
+        const zone = zoneOfMode(incoming, mode);
+        if (zone !== zoneOfMode(current, mode)) {
+          store.getState().moveContextSurfaceToZone(mode, zone);
+        }
       }
-    }
+    });
   };
-  window.addEventListener('storage', onStorage);
-  return () => window.removeEventListener('storage', onStorage);
+  target.addEventListener('storage', onStorage);
+  return () => target.removeEventListener('storage', onStorage);
 };

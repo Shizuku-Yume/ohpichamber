@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import type { RuntimeAPIs, SettingsPayload } from '@/lib/api/types';
@@ -10,7 +10,7 @@ import {
   DEFAULT_INPUT_HISTORY_SCOPE,
 } from '@/lib/inputHistoryScope';
 import { LOCALE_STORAGE_KEY } from '@/lib/i18n/runtime';
-import { useI18nStore } from '@/lib/i18n/store';
+import { resetI18nDictionaryCacheForTests, useI18nStore } from '@/lib/i18n/store';
 import { useInputHistoryStore } from '@/stores/useInputHistoryStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { useMessageQueueStore } from '@/stores/messageQueueStore';
@@ -458,14 +458,60 @@ describe('updateDesktopSettings', () => {
     expect(useUIStore.getState().terminalShell).toBe('bash');
   });
 
-  test('restores the interface language from the server after browser storage lost it (#2745)', async () => {
-    // The i18n runtime reads storage through `window`, as it does in a browser.
+  for (const dictionary of ['cold', 'cached'] as const) test(
+    `restores the interface language from the server after browser storage lost it with a ${dictionary} dictionary (#2745)`,
+    async () => {
+      // The i18n runtime reads storage through `window`, as it does in a browser.
+      const testWindow = getWindow();
+      const hadWindowStorage = testWindow.localStorage !== undefined;
+      testWindow.localStorage ??= localStorage;
+      resetI18nDictionaryCacheForTests();
+      if (dictionary === 'cached') await useI18nStore.getState().setLocale('zh-CN');
+      await useI18nStore.getState().setLocale('en');
+      localStorage.clear();
+      const saves: Partial<SettingsPayload>[] = [];
+      registerSettingsApi(async (changes) => {
+        saves.push(changes);
+        return {};
+      }, async () => ({
+        settings: { locale: 'zh-CN', draftStartersCraftGoalAdded: true, draftStartersScheduleTaskAdded: true },
+        source: 'web',
+      }));
+
+      let unsubscribe = () => {};
+      const localeApplied = new Promise<void>((resolve) => {
+        unsubscribe = useI18nStore.subscribe(({ locale }) => {
+          if (locale === 'zh-CN') resolve();
+        });
+      });
+      try {
+        await syncDesktopSettings();
+        if (useI18nStore.getState().locale !== 'zh-CN') await localeApplied;
+
+        expect(useI18nStore.getState().locale).toBe('zh-CN');
+        expect(useI18nStore.getState().loadingLocale).toBeNull();
+        // The next launch paints in the restored language before the server answers.
+        expect(JSON.parse(localStorage.getItem(LOCALE_STORAGE_KEY) ?? '{}')).toEqual({ locale: 'zh-CN' });
+        await delay(400);
+        expect(saves).toEqual([]);
+      } finally {
+        unsubscribe();
+        await useI18nStore.getState().setLocale('en');
+        if (!hadWindowStorage) delete testWindow.localStorage;
+      }
+    },
+  );
+
+  test('a missing profile dictionary preserves the working language and never saves a replacement', async () => {
     const testWindow = getWindow();
     const hadWindowStorage = testWindow.localStorage !== undefined;
     testWindow.localStorage ??= localStorage;
-    useI18nStore.getState().setLocale('en');
-    localStorage.clear();
+    const error = spyOn(console, 'error').mockImplementation(() => {});
     const saves: Partial<SettingsPayload>[] = [];
+    const { setLocale } = useI18nStore.getState();
+    await setLocale('en');
+    const working = useI18nStore.getState().dictionary;
+    resetI18nDictionaryCacheForTests(async () => { throw new Error('Unavailable locale chunk'); });
     registerSettingsApi(async (changes) => {
       saves.push(changes);
       return {};
@@ -473,17 +519,17 @@ describe('updateDesktopSettings', () => {
       settings: { locale: 'zh-CN', draftStartersCraftGoalAdded: true, draftStartersScheduleTaskAdded: true },
       source: 'web',
     }));
-
     try {
       await syncDesktopSettings();
-
-      expect(useI18nStore.getState().locale).toBe('zh-CN');
-      // The next launch paints in the restored language before the server answers.
-      expect(JSON.parse(localStorage.getItem(LOCALE_STORAGE_KEY) ?? '{}')).toEqual({ locale: 'zh-CN' });
       await delay(400);
+      expect(useI18nStore.getState().locale).toBe('en');
+      expect(useI18nStore.getState().dictionary).toBe(working);
+      expect(useI18nStore.getState().loadingLocale).toBeNull();
+      expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe(JSON.stringify({ locale: 'en' }));
       expect(saves).toEqual([]);
     } finally {
-      useI18nStore.getState().setLocale('en');
+      error.mockRestore();
+      resetI18nDictionaryCacheForTests();
       if (!hadWindowStorage) delete testWindow.localStorage;
     }
   });

@@ -216,12 +216,9 @@ export const createWorkspaceActions: UIStoreSlice<
   },
 
   moveContextSurfaceToZone: (mode, zone) => {
+    const from = zoneOfMode(get().contextSurfaceZones, mode);
+    if (from === zone) return;
     set((state) => {
-      const from = zoneOfMode(state.contextSurfaceZones, mode);
-      if (from === zone) {
-        return state;
-      }
-
       const placement: ContextZonePlacement = { ...state.contextSurfaceZones };
       if (zone === 'right') {
         delete placement[mode];

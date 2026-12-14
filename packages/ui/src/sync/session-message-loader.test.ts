@@ -2,6 +2,7 @@ import { afterEach, describe, expect, jest, test } from "bun:test"
 import { CanonicalApiError } from "@/api/canonicalClient"
 import type { HistoryPage, SessionSnapshot } from "@ohpichamber/agent-contract"
 import { ChildStoreManager } from "./child-store"
+import { applyDirectoryEvent } from "./event-reducer"
 import { SessionMessageLoader, type LoaderConfiguration } from "./session-message-loader"
 import { deferred, nativeApproval, nativeClient, nativeHistory, nativeHostSession, nativeMessage, nativeQuestion, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { clearRuntimeSessionPrefetch, getSessionPrefetch, setSessionPrefetch } from "./session-prefetch-cache"
@@ -654,6 +655,125 @@ describe("native history coverage", () => {
 })
 
 describe("native optimistic continuity", () => {
+  const envelope = (sequence: number) => ({ sessionId: target.sessionId, epoch: "epoch-a", sequence: String(sequence), timestamp: sequence })
+
+  test("a queue event cannot promote a pending prompt into the authoritative window", async () => {
+    const { loader, store } = setup()
+    await loader.ensure(target)
+    const before = store.getState().snapshot[target.sessionId]
+    const pending = nativeMessage(target.sessionId, "waiting", 3)
+    loader.optimisticAdd({ ...target, message: pending })
+    const visible = store.getState().message[target.sessionId]
+    const queue = { sessionId: target.sessionId, revision: "8", items: [] }
+    store.setState(applyDirectoryEvent(store.getState(), { ...envelope(5), type: "queue.updated", queue }).state)
+    expect(store.getState().queue[target.sessionId]).toBe(queue)
+    expect(store.getState().message[target.sessionId]).toBe(visible)
+    expect(store.getState().snapshot[target.sessionId]?.messages).toBe(before.messages)
+    loader.dropOptimisticNotInSnapshot(target)
+    expect(store.getState().message[target.sessionId]).toEqual(before.messages)
+    expect(store.getState().partOwner[target.sessionId]?.["part-waiting"]).toBeUndefined()
+  })
+
+  test("a live echo replaces a provisional steer and cannot reappear below a later window", async () => {
+    let read = nativeSnapshot()
+    const { loader, store } = setup({ client: nativeClient({ getSnapshot: async () => read }) })
+    await loader.ensure(target)
+    const pending = nativeMessage(target.sessionId, "steer", 999)
+    loader.optimisticAdd({ ...target, message: pending })
+    const turnId = "native-turn"
+    store.setState(applyDirectoryEvent(store.getState(), { ...envelope(5), type: "turn.started", runId: "run", turnId, userMessageId: pending.messageId }).state)
+    store.setState(applyDirectoryEvent(store.getState(), { ...envelope(6), type: "message.created", turnId, messageId: pending.messageId, role: "user" }).state)
+    const part = { type: "text" as const, partId: "steer:0", content: "delivered" }
+    store.setState(applyDirectoryEvent(store.getState(), { ...envelope(7), type: "part.started", messageId: pending.messageId, part }).state)
+    const delivered = store.getState().message[target.sessionId]?.at(-1)
+    expect(delivered).toEqual({ ...pending, turnId, createdAt: 6, parts: [part] })
+    expect(store.getState().snapshot[target.sessionId]?.messages.at(-1)).toBe(delivered)
+    expect(store.getState().partOwner[target.sessionId]?.["part-steer"]).toBeUndefined()
+    expect(store.getState().partOwner[target.sessionId]?.[part.partId]).toBe(pending.messageId)
+
+    read = nativeSnapshot(target.sessionId, [nativeMessage(target.sessionId, "later", 20)])
+    read.session.headSequence = "8"
+    await loader.refresh(target)
+    expect(loader.getSnapshot(target).status).toBe("ready")
+    expect(store.getState().message[target.sessionId]).toEqual(read.messages)
+    expect(store.getState().partOwner[target.sessionId]?.[part.partId]).toBeUndefined()
+  })
+
+  test("an older page keeps a waiting prompt above its own reply and below the earlier turn", async () => {
+    const pending = nativeMessage(target.sessionId, "sent", 999)
+    const reply = nativeMessage(target.sessionId, "answer", 30, "assistant")
+    const snapshot = historyWindow()
+    snapshot.messages.push(reply)
+    snapshot.turns.push({ turnId: reply.turnId, sessionId: target.sessionId, runId: "run", status: "running", userMessageId: pending.messageId, assistantMessageIds: [reply.messageId], startedAt: 30 })
+    snapshot.window.lastTurnId = reply.turnId
+    snapshot.window.lastMessageId = reply.messageId
+    snapshot.branch.leafMessageId = reply.messageId
+    const older = nativeMessage(target.sessionId, "old", 1)
+    const { loader, store } = setup({ client: nativeClient({
+      getSnapshot: async () => snapshot,
+      getHistory: async (_id, options) => options?.cursor ? nativeHistory([older], null, snapshot) : { ...nativeHistory(snapshot.messages, "older", snapshot), turns: snapshot.turns },
+    }) })
+    loader.optimisticAdd({ ...target, message: pending })
+    await loader.ensure(target)
+    const tail = [...snapshot.messages.slice(0, -1), pending, reply]
+    expect(store.getState().message[target.sessionId]).toEqual(tail)
+    expect(loader.getSnapshot(target).cursor).toBe("older")
+    await loader.loadOlder(target)
+    expect(store.getState().message[target.sessionId]).toEqual([older, ...tail])
+    expect(store.getState().snapshot[target.sessionId]?.messages).toEqual([older, ...snapshot.messages])
+  })
+
+  test("a late delivery stays above the linked answer on refresh without moving the branch cursor", async () => {
+    const prompt = nativeMessage(target.sessionId, "prompt", 9)
+    const reply = { ...nativeMessage(target.sessionId, "answer", 8, "assistant"), turnId: prompt.turnId }
+    const read = nativeSnapshot(target.sessionId, [reply, prompt])
+    read.turns = [{ turnId: prompt.turnId, sessionId: target.sessionId, runId: "run", userMessageId: prompt.messageId, assistantMessageIds: [reply.messageId], status: "running", startedAt: 7 }]
+    const { loader, store } = setup({ client: nativeClient({ getSnapshot: async () => read }) })
+    await loader.ensure(target)
+    expect(store.getState().message[target.sessionId]).toEqual([prompt, reply])
+    expect(store.getState().snapshot[target.sessionId]?.messages).toEqual([reply, prompt])
+    expect(store.getState().snapshot[target.sessionId]?.branch).toEqual(read.branch)
+    expect(store.getState().snapshot[target.sessionId]?.window).toEqual(read.window)
+  })
+
+  test("a failed queue read during replacement neither revives a cancelled steer nor loses the next send", async () => {
+    const replacement = deferred<SessionSnapshot>()
+    const started = deferred<void>()
+    const first = nativeSnapshot()
+    let reads = 0
+    let queueReads = 0
+    const { loader, store } = setup({ client: nativeClient({
+      getSnapshot: async () => {
+        if (++reads === 1) return first
+        started.resolve()
+        return replacement.promise
+      },
+      getQueue: async sessionId => {
+        if (++queueReads > 1) throw new Error("queue unavailable")
+        return { sessionId, revision: "8", items: [] }
+      },
+    }) })
+    await loader.ensure(target)
+    const held = store.getState().queue[target.sessionId]
+    const cancelled = nativeMessage(target.sessionId, "cancelled", 3)
+    loader.optimisticAdd({ ...target, message: cancelled })
+    const refresh = loader.refresh(target)
+    await started.promise
+    loader.optimisticRemove({ ...target, messageId: cancelled.messageId })
+    const next = nativeMessage(target.sessionId, "next", 4)
+    loader.optimisticAdd({ ...target, message: next })
+    const later = nativeSnapshot(target.sessionId, [nativeMessage(target.sessionId, "earlier-turn", 10)])
+    later.session.headSequence = "6"
+    replacement.resolve(later)
+    await refresh
+    expect(queueReads).toBe(2)
+    expect(loader.getSnapshot(target).status).toBe("ready")
+    expect(store.getState().queue[target.sessionId]).toBe(held)
+    expect(store.getState().message[target.sessionId]).toEqual([...later.messages, next])
+    expect(store.getState().snapshot[target.sessionId]?.messages).toEqual(later.messages)
+    expect(store.getState().partOwner[target.sessionId]?.["part-cancelled"]).toBeUndefined()
+  })
+
   test("history echoes promote optimistic records and later rollback cannot remove them", async () => {
     const snapshot = historyWindow()
     const authoritative = nativeMessage(target.sessionId, "history-echo", 0)

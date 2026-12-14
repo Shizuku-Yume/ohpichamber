@@ -98,7 +98,7 @@ export const parseLsRemoteTags = (text) => {
   return [...tags.values()].sort((a, b) => compareVersions(a.name, b.name));
 };
 
-// `git log` on the local main, `-z` rows of `sha<US>trailer-value` per commit.
+// `git log` emits one NUL-delimited record per commit, with newline-delimited trailer values.
 // The trailer value keeps its `openchamber/openchamber@` prefix so a mistaken
 // or foreign trailer cannot be read as a bare sha.
 export const parsePortedLog = (text) => {
@@ -108,11 +108,13 @@ export const parsePortedLog = (text) => {
     const separator = row.indexOf('\x1f');
     if (separator === -1) continue;
     const commit = row.slice(0, separator);
-    const trailer = row.slice(separator + 1).trim();
-    if (!trailer.startsWith(TRAILER_PREFIX)) continue;
-    const upstreamSha = trailer.slice(TRAILER_PREFIX.length).trim();
-    if (!/^[0-9a-f]{7,40}$/u.test(upstreamSha)) continue;
-    ported.set(upstreamSha, commit);
+    for (const value of row.slice(separator + 1).split('\n')) {
+      const trailer = value.trim();
+      if (!trailer.startsWith(TRAILER_PREFIX)) continue;
+      const upstreamSha = trailer.slice(TRAILER_PREFIX.length).trim();
+      if (!/^[0-9a-f]{7,40}$/u.test(upstreamSha)) continue;
+      ported.set(upstreamSha, commit);
+    }
   }
   return ported;
 };

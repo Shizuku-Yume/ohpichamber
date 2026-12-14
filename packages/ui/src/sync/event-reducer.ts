@@ -2,6 +2,7 @@
 import type { AdvisorNote, CanonicalEvent, Message, Part, QueueState, Run, Session, SessionMetadataState, SessionSnapshot } from "@ohpichamber/agent-contract"
 import type { AdvisorState, CleanseProgressState, State } from "./types"
 import { omitKeys } from "@/lib/omitKeys"
+import { projectPromptOrder } from "./message-ordering"
 import { isSessionDeletionTombstoned, noteSessionRelisted } from "./session-deletion-tombstones"
 import { releaseRetiredSessionId } from "./session-rekey-registry"
 
@@ -213,7 +214,7 @@ export function installSessionSnapshot(state: State, snapshot: SessionSnapshot):
  const id = snapshot.session.sessionId
  const old = state.snapshot[id]
  if (old?.session.epoch === snapshot.session.epoch && compareCounters(snapshot.session.headSequence, old.session.headSequence) < 0) return state
- const messages = retain(state.message[id] ?? [], snapshot.messages, (message) => message.messageId)
+ const messages = retain(old?.messages ?? [], snapshot.messages, (message) => message.messageId)
  const approvals = retain(state.permission[id] ?? [], snapshot.approvals, (request) => request.approvalId)
  const questions = retain(state.form[id] ?? [], snapshot.questions, (request) => request.questionId)
  // Compare the candidate with its retained arrays substituted, never the raw
@@ -485,7 +486,8 @@ export function applyDirectoryEvent(state: State, event: CanonicalEvent): Direct
  if (BigInt(event.sequence) !== BigInt(snapshot.session.headSequence) + 1n) return { kind: "resnapshot", state }
  let next = state
  let updated = snapshot
- let messages = state.message[id] ?? snapshot.messages
+ let messages = snapshot.messages
+ let visible = state.message[id] ?? messages
  let turns = snapshot.turns
  let owners = state.partOwner[id] ?? {}
  let recover = false
@@ -495,8 +497,16 @@ export function applyDirectoryEvent(state: State, event: CanonicalEvent): Direct
   const current = messages[index]!
   const message = change(current)
   if (message === current) return
+  const shared = visible === messages
   messages = [...messages]
   messages[index] = message
+  if (shared) visible = messages
+  else {
+   const position = visible[index] === current ? index : visible.findIndex(item => item.messageId === messageId)
+   if (position < 0) { recover = true; return }
+   visible = [...visible]
+   visible[position] = message
+  }
  }
  const updatePart = (partId: string, change: (part: Part) => Part) => {
   const messageId = owners[partId]
@@ -604,7 +614,24 @@ export function applyDirectoryEvent(state: State, event: CanonicalEvent): Direct
    break
   }
   case "message.created": {
-   if (!messages.some((message) => message.messageId === event.messageId)) messages = [...messages, { messageId: event.messageId, sessionId: id, turnId: event.turnId, role: event.role, createdAt: event.timestamp, parts: [], ...(event.providerId === undefined ? {} : { providerId: event.providerId }), ...(event.modelId === undefined ? {} : { modelId: event.modelId }), ...(event.usage === undefined ? {} : { usage: event.usage }), ...(event.timing === undefined ? {} : { timing: event.timing }) }]
+   if (!messages.some((message) => message.messageId === event.messageId)) {
+    const created: Message = {
+     messageId: event.messageId, sessionId: id, turnId: event.turnId, role: event.role, createdAt: event.timestamp, parts: [],
+     ...(event.providerId === undefined ? {} : { providerId: event.providerId }),
+     ...(event.modelId === undefined ? {} : { modelId: event.modelId }),
+     ...(event.usage === undefined ? {} : { usage: event.usage }),
+     ...(event.timing === undefined ? {} : { timing: event.timing }),
+    }
+    const shared = visible === messages
+    const pendingCount = visible.length - messages.length
+    messages = [...messages, created]
+    if (pendingCount > 0) {
+     const delivered = new Set(messages.map(message => message.messageId))
+     const waiting = visible.filter(message => !delivered.has(message.messageId))
+     visible = projectPromptOrder(messages, turns, waiting)
+     if (waiting.length < pendingCount) owners = partOwners(visible)
+    } else visible = shared && created.role !== "user" ? messages : projectPromptOrder(messages, turns, [])
+   }
    if (event.role === "assistant") {
     const index = turns.findIndex((turn) => turn.turnId === event.turnId)
     if (index < 0) { recover = true; break }
@@ -711,13 +738,13 @@ export function applyDirectoryEvent(state: State, event: CanonicalEvent): Direct
   // tie-break; the snapshot keeps the service's own value, and the next list
   // read carries the file's newer mtime.
   session: { ...updated.session, epoch: event.epoch, headSequence: event.sequence },
-  window: turns === snapshot.turns && messages === (state.message[id] ?? snapshot.messages) ? updated.window : { ...updated.window, firstTurnId: turns[0]?.turnId ?? null, lastTurnId: turns.at(-1)?.turnId ?? null, firstMessageId: messages[0]?.messageId ?? null, lastMessageId: messages.at(-1)?.messageId ?? null },
+  window: turns === snapshot.turns && messages === snapshot.messages ? updated.window : { ...updated.window, firstTurnId: turns[0]?.turnId ?? null, lastTurnId: turns.at(-1)?.turnId ?? null, firstMessageId: messages[0]?.messageId ?? null, lastMessageId: messages.at(-1)?.messageId ?? null },
   branch: event.type === "message.created" ? { ...updated.branch, leafMessageId: messages.at(-1)?.messageId ?? null } : updated.branch,
  }
  const committed: State = {
   ...next,
   snapshot: { ...next.snapshot, [id]: updated },
-  message: messages === state.message[id] ? next.message : { ...next.message, [id]: messages },
+  message: visible === state.message[id] ? next.message : { ...next.message, [id]: visible },
   partOwner: owners === state.partOwner[id] ? next.partOwner : { ...next.partOwner, [id]: owners },
   permission: updated.approvals === snapshot.approvals ? next.permission : { ...next.permission, [id]: updated.approvals },
   form: updated.questions === snapshot.questions ? next.form : { ...next.form, [id]: updated.questions },

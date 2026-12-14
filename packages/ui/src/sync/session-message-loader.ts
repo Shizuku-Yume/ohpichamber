@@ -4,8 +4,8 @@ import type { CanonicalClient } from "@/api/canonicalClient"
 import type { ChildStoreManager, DirectoryStore } from "./child-store"
 import { compareCounters, installHostSession, installSessionSnapshot } from "./event-reducer"
 import { clearHostReadRetry, createHostReadTracking, isArchivedSession, loadHostState, type HostReadTracking } from "./session-host-reads"
-import { findMessageIndex, insertMessageChronologically, sortMessagesChronologically } from "./message-ordering"
-import { mergeMessages, mergeOptimisticPage, type OptimisticItem } from "./optimistic"
+import { findMessageIndex, projectPromptOrder, sortMessagesChronologically } from "./message-ordering"
+import { mergeMessages, reconcileOptimisticMessages, type OptimisticItem } from "./optimistic"
 import { clearDirectorySessionPrefetch, clearRuntimeSessionPrefetch, clearSessionPrefetch, getSessionPrefetch, setSessionPrefetch } from "./session-prefetch-cache"
 import { isMobileSurfaceRuntime } from "@/lib/runtimeSurface"
 import { normalizePath } from "@/lib/pathNormalization"
@@ -425,11 +425,12 @@ export class SessionMessageLoader {
     const target = this.normalizeTarget(input)
     if (!target || this.disposed || input.message.sessionId !== target.sessionId) return
     const entry = this.getEntry(target)
-    entry.optimistic.set(input.message.messageId, { message: input.message })
     const store = this.childStores.ensureChild(target.directory, { bootstrap: false })
     const current = store.getState()
-    const messages = [...(current.message[target.sessionId] ?? [])]
-    if (findMessageIndex(messages, input.message.messageId) < 0) insertMessageChronologically(messages, input.message)
+    const existing = current.message[target.sessionId] ?? []
+    if (findMessageIndex(existing, input.message.messageId) >= 0) return
+    entry.optimistic.set(input.message.messageId, { message: input.message })
+    const messages = projectPromptOrder(existing, current.snapshot[target.sessionId]?.turns, [input.message])
     store.setState({
       message: { ...current.message, [target.sessionId]: messages },
       partOwner: { ...current.partOwner, [target.sessionId]: partOwners(messages) },
@@ -765,9 +766,8 @@ export class SessionMessageLoader {
       const read = preserveInFlightRunControl(old, current.session.find((item) => item.sessionId === target.sessionId), current.runControlActiveRun?.[target.sessionId], snapshot, current, requestedRunControlRevision)
       const resolved: State = current.workspace ? current : { ...current, workspace, project: workspace.projectId, path: { ...current.path, directory: target.directory, workspaceId: workspace.workspaceId, projectId: workspace.projectId } }
       let next = installSessionSnapshot(resolved, { ...read, messages: sortMessagesChronologically(read.messages) })
-      const optimistic = mergeOptimisticPage({ session: next.message[target.sessionId] ?? [], complete: !read.window.hasEarlier }, [...entry.optimistic.values()])
-      for (const messageId of optimistic.confirmed) entry.optimistic.delete(messageId)
-      if (entry.optimistic.size > 0) next = { ...next, message: { ...next.message, [target.sessionId]: optimistic.session }, partOwner: { ...next.partOwner, [target.sessionId]: partOwners(optimistic.session) } }
+      const visible = reconcileOptimisticMessages(next.message[target.sessionId], read.turns, entry.optimistic, old?.messages)
+      if (visible !== next.message[target.sessionId]) next = { ...next, message: { ...next.message, [target.sessionId]: visible }, partOwner: { ...next.partOwner, [target.sessionId]: partOwners(visible) } }
       // The installed snapshot now owns run control, including any run the
       // projected-only branch carried over from an acknowledgement.
       if (next.runControlActiveRun !== undefined && Object.hasOwn(next.runControlActiveRun, target.sessionId)) {
@@ -856,14 +856,10 @@ export class SessionMessageLoader {
     const snapshot = current.snapshot[target.sessionId]
     const entry = this.getEntry(target)
     const incoming = sortMessagesChronologically(page.messages)
-    const echoed = new Set(incoming.map(message => message.messageId))
-    const existing = current.message[target.sessionId] ?? []
-    const retained = existing.filter(message => !echoed.has(message.messageId) || entry.optimistic.get(message.messageId)?.message !== message)
-    const messages = mergeMessages(retained.length === existing.length ? existing : retained, incoming)
-    for (const messageId of echoed) entry.optimistic.delete(messageId)
     const authoritativeMessages = mergeMessages(snapshot.messages, incoming)
     const turns = this.mergeTurns(snapshot.turns, page.turns)
-    if (messages === current.message[target.sessionId] && authoritativeMessages === snapshot.messages && turns === snapshot.turns) return
+    if (authoritativeMessages === snapshot.messages && turns === snapshot.turns) return
+    const messages = reconcileOptimisticMessages(authoritativeMessages, turns, entry.optimistic)
     store.setState({
       message: messages === current.message[target.sessionId] ? current.message : { ...current.message, [target.sessionId]: messages },
       snapshot: {

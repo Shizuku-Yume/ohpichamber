@@ -1,38 +1,21 @@
-import type { Message } from "@ohpichamber/agent-contract"
-import { sortMessagesChronologically } from "./message-ordering"
+import type { Message, Turn } from "@ohpichamber/agent-contract"
+import { projectPromptOrder, sortMessagesChronologically } from "./message-ordering"
 
 export type OptimisticItem = { message: Message }
 
-export type MessagePage = {
-  session: Message[]
-  cursor?: string
-  complete: boolean
-}
-
-export function mergeOptimisticPage(page: MessagePage, items: readonly OptimisticItem[]) {
-  if (items.length === 0) return { ...page, confirmed: [] as string[] }
-  const session = [...page.session]
-  const confirmed: string[] = []
-
-  for (const item of items) {
-    const messageId = item.message.messageId
-    const index = session.findIndex((message) => message.messageId === messageId)
-    if (index < 0) {
-      session.push(item.message)
-      continue
-    }
-    // Native identity is the reconciliation key. Once the server echoes the
-    // client-generated ID, its complete record is authoritative even if a
-    // partial response omits one optimistic part.
-    confirmed.push(messageId)
+export function reconcileOptimisticMessages(
+  messages: Message[],
+  turns: readonly Turn[],
+  pending: Map<string, OptimisticItem>,
+  previousWindow?: readonly Message[],
+): Message[] {
+  // A live echo can precede the send acknowledgement. Retire it even if
+  // the replacing window no longer reaches that delivered message.
+  if (pending.size) {
+    if (previousWindow) for (const message of previousWindow) pending.delete(message.messageId)
+    for (const message of messages) pending.delete(message.messageId)
   }
-
-  return {
-    cursor: page.cursor,
-    complete: page.complete,
-    session: sortMessagesChronologically(session),
-    confirmed,
-  }
+  return projectPromptOrder(messages, turns, Array.from(pending.values(), item => item.message))
 }
 
 /** Merge chronologically sorted message arrays by native message identity. */

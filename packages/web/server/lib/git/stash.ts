@@ -1,19 +1,35 @@
+import type { SimpleGit } from 'simple-git';
 import { gitMutationTimeoutMs } from './git-exec.js';
 import { createRepositoryGitContext, withGitRepositoryMutationQueue } from './repository-context.js';
 import { isString } from '../shared/guards.js';
 
+const STASH_POSITION = /^stash@\{\d+\}$/;
+const STASH_HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const LISTED_STASH = /^stash@\{\d+\} \(([0-9a-f]+)\)$/;
+
+const stashTarget = (ref: string) => {
+  const target = LISTED_STASH.exec(ref)?.[1] ?? ref;
+  if (STASH_HASH.test(target) || STASH_POSITION.test(ref)) return target;
+  throw Object.assign(new Error('Invalid stash reference'), { statusCode: 400 });
+};
+
+async function readStashes(git: SimpleGit) {
+  const output = await git.raw(['stash', 'list', '--format=%gd%x1f%H%x1f%cr%x1f%gs']);
+  return output.split('\n').filter(Boolean).map((line) => {
+    const [position = '', hash = '', relativeTime = '', ...message] = line.split('\x1f');
+    if (!STASH_POSITION.test(position) || !STASH_HASH.test(hash)) {
+      throw new Error('Could not identify the listed stash');
+    }
+    return { position, hash, relativeTime, message: message.join('\x1f').trim() };
+  });
+}
+
 export async function listStashes(directory: string) {
   const { git } = await createRepositoryGitContext(directory);
-  const output = await git.raw(['stash', 'list', '--format=%gd%x1f%gs%x1f%cr%x1f%H']);
-  return String(output || '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [ref = '', message = '', relativeTime = '', hash = ''] = line.split('\x1f');
-      return { ref, message, relativeTime, hash };
-    })
-    .filter((entry) => entry.ref);
+  return (await readStashes(git)).map(({ position, ...entry }) => ({
+    ref: `${position} (${entry.hash})`,
+    ...entry,
+  }));
 }
 
 export async function countStashFiles<Refs>(directory: string, refs?: Refs) {
@@ -28,7 +44,7 @@ export async function countStashFiles<Refs>(directory: string, refs?: Refs) {
       const ref = uniqueRefs[cursor++];
       if (!ref) continue;
       try {
-        const names = await git.raw(['stash', 'show', '--include-untracked', '--name-only', ref]);
+        const names = await git.raw(['stash', 'show', '--include-untracked', '--name-only', stashTarget(ref)]);
         counts[ref] = String(names || '').split('\n').map((line) => line.trim()).filter(Boolean).length;
       } catch {
         counts[ref] = 0;
@@ -61,35 +77,45 @@ export async function stashPush(directory: string, options: { message?: unknown;
   return withGitRepositoryMutationQueue(directory, () => stashPushQueued(directory, options));
 }
 
-const stashApplyQueued = async (directory: string, options: { ref?: unknown } = {}) => {
-  const { git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
-  const ref = isString(options.ref) && options.ref.trim() ? options.ref.trim() : 'stash@{0}';
-  await git.raw(['stash', 'apply', '--index', ref]).catch(async () => {
-    await git.raw(['stash', 'apply', ref]);
-  });
-  return { success: true, ref };
-};
+type StashOptions = { ref?: unknown };
 
-export async function stashApply(directory: string, options: { ref?: unknown } = {}) {
-  return withGitRepositoryMutationQueue(directory, () => stashApplyQueued(directory, options));
+async function resolveStash(git: SimpleGit, target: string) {
+  const entries = await readStashes(git);
+  const selected = entries.find((entry) => entry.hash === target || entry.position === target);
+  if (!selected) throw new Error('This stash is no longer in the list');
+  if (entries.some((entry) => entry !== selected && entry.hash === selected.hash)) {
+    throw new Error('This stash is listed more than once; use git to pick the entry');
+  }
+  return selected;
 }
 
-const stashDropQueued = async (directory: string, options: { ref?: unknown } = {}) => {
-  const { git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
-  const ref = isString(options.ref) && options.ref.trim() ? options.ref.trim() : 'stash@{0}';
-  await git.raw(['stash', 'drop', ref]);
-  return { success: true, ref };
-};
-
-export async function stashDrop(directory: string, options: { ref?: unknown } = {}) {
-  return withGitRepositoryMutationQueue(directory, () => stashDropQueued(directory, options));
-}
-
-export async function stashPop(directory: string, options: { ref?: unknown } = {}) {
+function mutateStash(directory: string, operation: 'apply' | 'drop' | 'pop', options: StashOptions) {
   return withGitRepositoryMutationQueue(directory, async () => {
-    const ref = isString(options.ref) && options.ref.trim() ? options.ref.trim() : 'stash@{0}';
-    await stashApplyQueued(directory, { ref });
-    await stashDropQueued(directory, { ref });
+    const ref = options.ref === undefined ? 'stash@{0}' : isString(options.ref) ? options.ref.trim() : '';
+    const target = stashTarget(ref);
+    const { git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
+    const selected = await resolveStash(git, target);
+    if (operation !== 'drop') {
+      await git.raw(['stash', 'apply', '--index', selected.hash]).catch(async () => {
+        await git.raw(['stash', 'apply', selected.hash]);
+      });
+    }
+    if (operation !== 'apply') {
+      const current = operation === 'pop' ? await resolveStash(git, selected.hash) : selected;
+      await git.raw(['stash', 'drop', current.position]);
+    }
     return { success: true, ref };
   });
+}
+
+export async function stashApply(directory: string, options: StashOptions = {}) {
+  return mutateStash(directory, 'apply', options);
+}
+
+export async function stashDrop(directory: string, options: StashOptions = {}) {
+  return mutateStash(directory, 'drop', options);
+}
+
+export async function stashPop(directory: string, options: StashOptions = {}) {
+  return mutateStash(directory, 'pop', options);
 }

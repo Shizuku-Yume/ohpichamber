@@ -186,6 +186,23 @@ test('parsePortedLog reads only real Ported-from trailers', () => {
   assert.equal(ported.size, 1);
 });
 
+test('parsePortedLog reads distinct full and short SHAs from one commit', () => {
+  const fork = 'c'.repeat(40);
+  const full = 'a'.repeat(40);
+  const short = 'b'.repeat(8);
+  const trailers = [
+    `openchamber/openchamber@${full}`,
+    `other/repo@${'e'.repeat(40)}`,
+    `openchamber/openchamber@${short}`,
+    `openchamber/openchamber@${full}`,
+  ].join('\n');
+
+  assert.deepEqual(parsePortedLog(`${fork}\x1f${trailers}\0`), new Map([
+    [full, fork],
+    [short, fork],
+  ]));
+});
+
 test('parseRevListLog reads sha and date rows', () => {
   const text = `${'a'.repeat(40)}\x1f2026-11-26T23:57:36+02:00\0${'b'.repeat(40)}\x1f2026-11-27T00:44:35+02:00\0`;
   assert.deepEqual(parseRevListLog(text), [
@@ -254,11 +271,18 @@ test('fixture run lists releases, ported commits, and newer OMP versions', async
   const upstream = buildUpstream(root, [
     { message: 'fork point commit', tag: 'v2.8.0', date: '2026-11-22T02:19:13+02:00' },
     { message: 'fix one', date: '2026-11-26T23:00:00+02:00' },
-    { message: 'fix two', tag: 'v2.8.1', date: '2026-11-27T00:44:35+02:00' },
+    { message: 'fix two', date: '2026-11-26T23:30:00+02:00' },
+    { message: 'fix three', tag: 'v2.8.1', date: '2026-11-27T00:44:35+02:00' },
   ]);
-  const forkPoint = upstream.shas[0];
-  const portedUpstreamSha = upstream.shas[1];
-  const fork = buildFork(root, { forkPointSha: forkPoint, portedShas: [portedUpstreamSha] });
+  const [forkPoint, firstPort, secondPort] = upstream.shas;
+  const fork = buildFork(root, { forkPointSha: forkPoint });
+  git(fork, ['commit', '-q', '--allow-empty', '-m', [
+    'fix: port both changes',
+    '',
+    `Ported-from: openchamber/openchamber@${firstPort}`,
+    `Ported-from: openchamber/openchamber@${secondPort.slice(0, 9)}`,
+    `Ported-from: openchamber/openchamber@${firstPort}`,
+  ].join('\n')]);
   const cacheDir = path.join(root, 'cache');
 
   const npmUrl = await serveJson(JSON.stringify({
@@ -282,8 +306,9 @@ test('fixture run lists releases, ported commits, and newer OMP versions', async
   assert.equal(result.status, 0, `stderr: ${result.stderr}`);
   assert.match(result.stdout, /OpenChamber releases after v2\.8\.0/);
   assert.match(result.stdout, /v2\.8\.1 \(2026-11-27\)/);
-  assert.match(result.stdout, /ported commits: 1\/2/);
-  assert.match(result.stdout, new RegExp(`${portedUpstreamSha.slice(0, 10)} ported in`));
+  assert.match(result.stdout, /ported commits: 2\/3/);
+  assert.match(result.stdout, new RegExp(`${firstPort.slice(0, 10)} ported in`));
+  assert.match(result.stdout, new RegExp(`${secondPort.slice(0, 10)} ported in`));
   assert.match(result.stdout, /19\.1\.1 \(2026-11-23\)/);
   assert.match(result.stdout, /19\.2\.1 \(2026-11-27\)/);
   assert.doesNotMatch(result.stdout, /19\.1\.0 \(2026-11-21\)/);

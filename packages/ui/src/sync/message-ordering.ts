@@ -1,4 +1,4 @@
-import type { Message } from "@ohpichamber/agent-contract"
+import type { Message, Turn } from "@ohpichamber/agent-contract"
 
 // Canonical authoring order inside one turn: the prompt header first, then the
 // assistant message, then independently authored tool results. This is the
@@ -31,6 +31,36 @@ export const sortMessagesChronologically = <T extends Message>(messages: readonl
 export const findMessageIndex = (messages: readonly Message[], messageId: string): number => (
   messages.findIndex((message) => message.messageId === messageId)
 )
+
+export function projectPromptOrder(messages: Message[], turns: readonly Turn[] | undefined, waiting: readonly Message[]): Message[] {
+  if (!turns) {
+    const visible = [...messages]
+    for (const prompt of waiting) insertMessageChronologically(visible, prompt)
+    return visible
+  }
+  const promptByTurn = new Map(turns.map(turn => [turn.turnId, turn.userMessageId]))
+  const unplaced = new Map<string, Message>()
+  for (const message of messages) {
+    if (message.role === "user") unplaced.set(message.messageId, message)
+  }
+  for (const prompt of waiting) unplaced.set(prompt.messageId, prompt)
+  let visible: Message[] | undefined
+  for (const [index, message] of messages.entries()) {
+    if (message.role === "user" && !unplaced.delete(message.messageId)) continue
+    if (message.role === "assistant") {
+      const promptId = promptByTurn.get(message.turnId)
+      const prompt = promptId && unplaced.get(promptId)
+      if (prompt) {
+        visible ??= messages.slice(0, index)
+        visible.push(prompt)
+        unplaced.delete(prompt.messageId)
+      }
+    }
+    visible?.push(message)
+  }
+  if (unplaced.size) return [...(visible ?? messages), ...unplaced.values()]
+  return visible ?? messages
+}
 
 export const insertMessageChronologically = <T extends Message>(messages: T[], message: T): number => {
   let low = 0

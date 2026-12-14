@@ -92,6 +92,39 @@ describe("native canonical event reducer", () => {
     expect(result.state).toBe(base)
   })
 
+  test("steps in the running turn stay above a waiting steer; its own reply stays below it through promotion", () => {
+    const pending: Message = { messageId: "steer", sessionId: "session-1", turnId: "provisional", role: "user", createdAt: 999, parts: [] }
+    let current = state({ snapshot: { "session-1": snapshot() }, message: { "session-1": [pending] } })
+    const apply = (input: CanonicalEvent) => {
+      const result = applyDirectoryEvent(current, input)
+      expect(result.kind).toBe("applied")
+      current = result.state
+    }
+    const ids = () => current.message["session-1"].map(message => message.messageId)
+    apply(event("1", "turn.started", { turnId: "old", runId: "run", userMessageId: "previous" }))
+    apply(event("2", "message.created", { turnId: "old", messageId: "step", role: "assistant" }))
+    expect(ids()).toEqual(["step", "steer"])
+    apply(event("3", "part.started", { messageId: "step", part: { partId: "text", type: "text", content: "" } }))
+    apply(event("4", "part.delta", { partId: "text", delta: "still running" }))
+    expect(current.snapshot["session-1"].messages).toEqual([current.message["session-1"][0]])
+    expect(current.snapshot["session-1"].window.lastMessageId).toBe("step")
+    expect(current.message["session-1"][1]).toBe(pending)
+    apply(event("5", "turn.completed", { turnId: "old", runId: "run" }))
+    apply(event("6", "turn.started", { turnId: "new", runId: "run", userMessageId: "steer" }))
+    apply(event("7", "message.created", { turnId: "new", messageId: "reply", role: "assistant" }))
+    expect(ids()).toEqual(["step", "steer", "reply"])
+    expect(current.snapshot["session-1"].messages.map(message => message.messageId)).toEqual(["step", "reply"])
+    apply(event("8", "message.created", { turnId: "new", messageId: "steer", role: "user" }))
+    expect(ids()).toEqual(["step", "steer", "reply"])
+    expect(current.message["session-1"][1]).toMatchObject({ createdAt: 8, turnId: "new" })
+    expect(current.snapshot["session-1"].messages.map(message => message.messageId)).toEqual(["step", "reply", "steer"])
+    expect(current.snapshot["session-1"].branch.leafMessageId).toBe("steer")
+    apply(event("9", "part.started", { messageId: "reply", part: { partId: "reply-text", type: "text", content: "answer" } }))
+    expect(current.message["session-1"][2]).toBe(current.snapshot["session-1"].messages[1])
+    apply(event("10", "message.created", { turnId: "new", messageId: "next", role: "assistant" }))
+    expect(ids()).toEqual(["step", "steer", "reply", "next"])
+  })
+
   test("projects live selection updates into the snapshot", () => {
     const base = state({ snapshot: { "session-1": snapshot() }, sessionCursor: { "session-1": "epoch-1:0" } })
     const changed = applyDirectoryEvent(base, event("1", "session.updated", { selection: { model: { providerId: "provider-1", modelId: "model-1" }, thinkingLevel: "off" } }))

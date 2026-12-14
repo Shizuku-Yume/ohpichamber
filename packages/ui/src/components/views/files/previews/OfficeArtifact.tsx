@@ -20,7 +20,7 @@ import { TableGrid, type TableEditing } from './TableArtifact';
 import { cellKey, type StructureChange } from './workbook/model';
 import { patchSheetView, type SheetView, type WorkbookBook } from './documentClient';
 import type { BookChange, BookEdit } from './documentProtocol';
-import type { CellRestore } from './workbook/workbookSession';
+import type { CellInput, CellRestore } from './workbook/workbookSession';
 
 const MAX_UNDO = 100;
 const officeFrameMessage = z.discriminatedUnion('type', [
@@ -45,7 +45,7 @@ type LoadState =
   | { status: 'ready'; preview: OfficePreview };
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
-type CellEdit = { sheet: number; cells: CellRestore[] } | { sheet: number; bytes: Uint8Array<ArrayBuffer> };
+type CellEdit = { sheet: number; cells: CellRestore[]; pasted?: number[] } | { sheet: number; bytes: Uint8Array<ArrayBuffer> };
 
 const sameBytes = (left: Uint8Array, right: Uint8Array): boolean => {
   if (left.byteLength !== right.byteLength) return false;
@@ -99,6 +99,15 @@ const WorkbookView: React.FC<{
   const sheet = sheets[selected] ?? sheets[0];
   const editable = Boolean(onSave) && !sheet.protected;
   const viewRef = React.useRef<SheetView | null>(null);
+  const pastedRows = React.useRef(new Map<string, number>());
+  const countPasted = (sheetIndex: number, rows: number[], delta: 1 | -1) => {
+    for (const row of rows) {
+      const key = `${sheetIndex}:${row}`;
+      const count = (pastedRows.current.get(key) ?? 0) + delta;
+      if (count > 0) pastedRows.current.set(key, count);
+      else pastedRows.current.delete(key);
+    }
+  };
   const showView = (next: SheetView) => {
     viewRef.current = next;
     setView(next);
@@ -176,18 +185,23 @@ const WorkbookView: React.FC<{
       if (!edit) return;
       setSelected(edit.sheet);
       if ('bytes' in edit) {
+        pastedRows.current.clear();
         const { previousBytes, ...change } = await book.restoreBytes(edit.bytes);
         to.current.push({ sheet: edit.sheet, bytes: previousBytes });
         await applyChange(change);
         return;
       }
-      await finishEdit(await book.restore(edit.sheet, edit.cells), (cells) => to.current.push({ sheet: edit.sheet, cells }));
+      await finishEdit(await book.restore(edit.sheet, edit.cells), (cells) => {
+        to.current.push({ sheet: edit.sheet, cells, pasted: edit.pasted });
+        countPasted(edit.sheet, edit.pasted ?? [], from === undoStack ? -1 : 1);
+      });
     });
   };
 
   const restructure = (change: StructureChange) => {
     enqueue(async () => {
       const { previousBytes, ...outcome } = await book.restructure(change);
+      pastedRows.current.clear();
       redoStack.current = [];
       undoStack.current.push({ sheet: change.sheet, bytes: previousBytes });
       await applyChange(outcome);
@@ -211,10 +225,18 @@ const WorkbookView: React.FC<{
       })), true);
       if (typed) showView(typed);
       enqueue(async () => {
-        await finishEdit(await book.edit(sheetIndex, inputs), (previous) => {
+        const shown = view.rowNumbers.at(-1) ?? 0;
+        const writable = inputs.map((cell): CellInput => {
+          if (cell.row <= shown) return cell;
+          const appended = cell.row > view.totalRows && pastedRows.current.has(`${sheetIndex}:${cell.row}`);
+          return { ...cell, overflow: appended ? 'replace' : 'append' };
+        });
+        await finishEdit(await book.edit(sheetIndex, writable), (previous) => {
+          const pasted = [...new Set(previous.filter(({ row }) => row > shown).map(({ row }) => row))];
           redoStack.current = [];
-          undoStack.current.push({ sheet: sheetIndex, cells: previous });
+          undoStack.current.push({ sheet: sheetIndex, cells: previous, pasted });
           if (undoStack.current.length > MAX_UNDO) undoStack.current.shift();
+          countPasted(sheetIndex, pasted, 1);
         });
       });
     },

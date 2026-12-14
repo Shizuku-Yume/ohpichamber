@@ -1,5 +1,5 @@
 import React, { act } from 'react';
-import { expect, test } from 'bun:test';
+import { expect, jest, test } from 'bun:test';
 import { Window } from 'happy-dom';
 
 import type { DirectoryListResult } from '@/lib/api/types';
@@ -45,17 +45,38 @@ for (const [directory, folder] of [['/', '/etc'], ['C:/', 'C:/Users']] as const)
   useFilesViewTabsStore.getState().expandPaths(directory, getAncestorPaths(`${folder}/a.ts`, directory));
 
   let refresh = async () => { };
-  const Tree = () => {
+  const Tree = ({ visible }: { visible: boolean }) => {
     const treeRoot = normalizePath(directory);
     const expandedPaths = useFilesViewTabsStore((state) => state.byRoot[treeRoot]?.expandedPaths ?? []);
-    const { refreshRoot } = useFileTreeListing({ root: treeRoot, visible: true, showHidden: true, showGitignored: true, expandedPaths });
+    const { refreshRoot } = useFileTreeListing({ root: treeRoot, visible, showHidden: true, showGitignored: true, expandedPaths });
     React.useEffect(() => { refresh = refreshRoot; }, [refreshRoot]);
     return null;
   };
   const root = createRoot(document.createElement('div'));
   try {
-    await act(async () => root.render(<RuntimeAPIContext.Provider value={apis}><Tree /></RuntimeAPIContext.Provider>));
+    const show = async (visible: boolean) => act(async () => {
+      root.render(<RuntimeAPIContext.Provider value={apis}><Tree visible={visible} /></RuntimeAPIContext.Provider>);
+    });
+    await show(false);
+    expect(listed).toEqual([]);
+    await show(true);
     expect(listed.sort()).toEqual([directory, folder]);
+
+    listed.length = 0;
+    const { notifyFileTreeChanged } = await import('@/lib/fileTreeChanges');
+    jest.useFakeTimers();
+    try {
+      await show(false);
+      notifyFileTreeChanged({ directory, paths: [`${folder}/new.ts`] });
+      await act(async () => { jest.advanceTimersByTime(2000); });
+      expect(listed).toEqual([]);
+      await show(true);
+      expect(listed).toEqual([]);
+      await act(async () => { jest.advanceTimersByTime(2000); });
+      expect(listed).toEqual([folder]);
+    } finally {
+      jest.useRealTimers();
+    }
 
     listed.length = 0;
     await act(async () => refresh());

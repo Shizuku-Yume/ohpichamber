@@ -100,6 +100,52 @@ const click = async (element: HTMLElement | undefined) => {
 };
 
 describe('reviewing a change request', () => {
+  test('the Tracker and board composer keeps Markdown per item until the host accepts it', async () => {
+    const { apis } = await setUp();
+    const { SourceBoardReply } = await import('./SourceBoardReply');
+    const { EditorView } = await import('@codemirror/view');
+    const runtime = apis();
+    const comments: string[] = [];
+    let refreshes = 0;
+    runtime.sourceControl.changeRequestComment = async (input) => {
+      comments.push(input.body);
+      if (comments.length === 1) throw new Error('Not saved');
+      return {
+        status: 'succeeded', replayed: false, result: {},
+        actor: { provider: input.provider, instance: input.instance, providerAccountId: input.accountId },
+        target: { repositoryId: input.repositoryId, bindingRevision: input.bindingRevision, primaryRemote: input.primaryRemote, project: { id: '1', owner: 'acme', name: 'app' } },
+      };
+    };
+    const open = (number: number) => render(runtime, (
+      <SourceBoardReply
+        reference={{ ...pullOn('github'), number, url: `https://example.com/${number}` }}
+        context={context}
+        onRefresh={() => { refreshes += 1; }}
+      />
+    ));
+    await open(12);
+    const editor = () => {
+      const element = host.querySelector<HTMLElement>('.cm-editor');
+      const view = element && EditorView.findFromDOM(element);
+      if (!view) throw new Error('Expected the shared editor');
+      return view;
+    };
+    await act(async () => editor().dispatch({ changes: { from: 0, insert: '**Ready**' } }));
+    await open(13);
+    expect(editor().state.doc.toString()).toBe('');
+    await open(12);
+    expect(editor().state.doc.toString()).toBe('**Ready**');
+    await click(buttonNamed('Comment'));
+    expect(editor().state.doc.toString()).toBe('**Ready**');
+    expect(refreshes).toBe(0);
+    await act(async () => {
+      editor().contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+    });
+    expect(comments).toEqual(['**Ready**', '**Ready**']);
+    expect(refreshes).toBe(1);
+    expect(editor().state.doc.toString()).toBe('');
+  });
+
   test('a verdict host keeps its two verdict buttons and sends a verdict', async () => {
     const { apis, reviews } = await setUp();
     const { SourceBoardReply } = await import('./SourceBoardReply');

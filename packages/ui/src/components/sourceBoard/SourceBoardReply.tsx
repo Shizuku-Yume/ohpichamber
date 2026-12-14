@@ -5,11 +5,12 @@ import { referenceNumberLabel } from '@/components/references/referencePickerIte
 import { toast } from '@/components/ui';
 import { ButtonTooltip, TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { ReferenceMarkdownEditor } from '@/components/references/ReferenceMarkdownEditor';
+import { commentDraft, commentDraftScope, forgetCommentDraft, rememberCommentDraft } from '@/components/references/referenceCommentDrafts';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import type { RepositoryReference, SourceControlReadContext } from '@/lib/api/types';
 import { useI18n } from '@/lib/i18n';
-import { isIMECompositionEvent } from '@/lib/ime';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 import { formatShortcutForDisplay } from '@/lib/shortcuts';
 import { useSourceControlProvider } from '@/lib/source-control/providers/registry';
 import { reviewLabelsOf } from '@/lib/source-control/reviewLabels';
@@ -19,17 +20,36 @@ import { SourceBoardVotes } from './SourceBoardVotes';
 
 type Busy = 'comment' | 'thread' | 'vote' | ReviewVerdict | null;
 
-export const SourceBoardReply: React.FC<{
+type ReplyProps = {
     reference: RepositoryReference;
     context: SourceControlReadContext;
     onRefresh: () => void;
     voteLabels?: ChangeRequestVoteLabel[];
     onLatestRevision?: boolean;
     latestRevision?: string;
-}> = ({ reference, context, onRefresh, voteLabels, onLatestRevision = true, latestRevision }) => {
+};
+
+export const SourceBoardReply: React.FC<ReplyProps> = (props) => {
+    const { context, reference } = props;
+    const draftKey = `reply:\u0000${commentDraftScope(getRuntimeKey(), context.directory, context.accountId, reference.url)}`;
+    return <ReplyComposer key={draftKey} draftKey={draftKey} {...props} />;
+};
+
+const ReplyComposer: React.FC<ReplyProps & { draftKey: string }> = ({
+    reference, context, onRefresh, voteLabels, onLatestRevision = true, latestRevision, draftKey,
+}) => {
     const { t } = useI18n();
     const { sourceControl } = useRuntimeAPIs();
-    const [text, setText] = React.useState('');
+    const [text, setText] = React.useState(() => commentDraft(draftKey) ?? '');
+    const changeText = (value: string) => {
+        setText(value);
+        if (value) rememberCommentDraft(draftKey, value);
+        else forgetCommentDraft(draftKey);
+    };
+    const clearSubmitted = () => {
+        if (commentDraft(draftKey) === text) forgetCommentDraft(draftKey);
+        setText('');
+    };
     const [busy, setBusy] = React.useState<Busy>(null);
     const [votes, setVotes] = React.useState<Record<string, number>>({});
 
@@ -50,7 +70,7 @@ export const SourceBoardReply: React.FC<{
             if (reference.kind === 'pull') await sourceControl.changeRequestComment(payload);
             else if (reference.kind === 'discussion') await sourceControl.discussionComment(payload);
             else await sourceControl.issueComment(payload);
-            setText('');
+            clearSubmitted();
             toast.success(t('sourceBoard.reply.toast.commented', { reference: label }));
             onRefresh();
         } catch (error) {
@@ -65,7 +85,7 @@ export const SourceBoardReply: React.FC<{
         setBusy('thread');
         try {
             await sourceControl.changeRequestStartThread({ ...context, idempotencyKey: newMutationKey(), target: { project, number: reference.number }, body });
-            setText('');
+            clearSubmitted();
             toast.success(t('sourceBoard.reply.toast.threadStarted', { reference: label }));
             onRefresh();
         } catch (error) {
@@ -92,7 +112,7 @@ export const SourceBoardReply: React.FC<{
             if (body && !receipt.result.commented) {
                 toast.warning(t(doneKey, { reference: label }), { description: t('sourceBoard.reply.toast.textNotPosted') });
             } else {
-                setText('');
+                clearSubmitted();
                 toast.success(t(doneKey, { reference: label }));
             }
             onRefresh();
@@ -120,7 +140,7 @@ export const SourceBoardReply: React.FC<{
             if (body && !receipt.result.commented) {
                 toast.warning(t('sourceBoard.vote.toast.voted', { reference: label }), { description: t('sourceBoard.reply.toast.textNotPosted') });
             } else {
-                setText('');
+                clearSubmitted();
                 toast.success(t('sourceBoard.vote.toast.voted', { reference: label }));
             }
             onRefresh();
@@ -132,26 +152,18 @@ export const SourceBoardReply: React.FC<{
         }
     };
 
-    const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-        if (isIMECompositionEvent(event)) return;
-        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault();
-            void comment();
-        }
-    };
-
     const busyIcon = (kind: Busy) => (busy === kind ? <Icon name="loader-4" className="size-3.5 animate-spin" /> : null);
 
     return (
         <section className="flex flex-col gap-2 border-t border-edge pt-4" aria-label={t('sourceBoard.reply.label')}>
-            <Textarea
+            <ReferenceMarkdownEditor
                 value={text}
-                onChange={(event) => setText(event.target.value)}
-                onKeyDown={onKeyDown}
+                onChange={changeText}
+                onSubmit={() => void comment()}
                 placeholder={t('sourceBoard.reply.placeholder')}
                 aria-label={t('sourceBoard.reply.label')}
                 disabled={busy !== null}
-                rows={3}
+                field
             />
             {openPull && review.model === 'votes' ? (
                 onLatestRevision ? (

@@ -1,13 +1,12 @@
 import { useTableDelimiter } from './useTableDelimiter';
 import React from 'react';
-import { readAssetBlob } from '@/lib/runtime-asset';
+import { readAssetBlob, runtimeAssetsNeedFetch } from '@/lib/runtime-asset';
 import { runtimeFetch } from '@/lib/runtime-fetch';
 import { toast } from '@/components/ui';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getImageMimeType } from '@/lib/toolHelpers';
 import { MAX_DATA_PREVIEW_BYTES, MAX_OFFICE_PREVIEW_BYTES } from '@/lib/fileOpenLimits';
-import { isRelayModeActive } from '@/lib/relay/runtime-tunnel';
 import { useHtmlPreviewUrl } from '../useHtmlPreviewUrl';
 import { useRawAssetUrl } from '../useRawAssetUrl';
 import { useHtmlPreviewAnnotation } from '../useHtmlPreviewAnnotation';
@@ -60,9 +59,8 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
     [runtimeKey, selectedFile?.path, usesRawAssetUrl, root, fileContentRevision, selectedFileReadOptions.allowOutsideWorkspace],
   );
 
-  const htmlPreviewUnreachable = isRelayModeActive();
   const htmlPreviewRequest = React.useMemo(
-    () => (selectedFile?.path && isHtml && htmlViewMode === 'preview' && !htmlPreviewUnreachable
+    () => (selectedFile?.path && isHtml && htmlViewMode === 'preview'
       ? {
         path: selectedFile.path,
         directory: root || '',
@@ -70,11 +68,13 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
         outsideWorkspace: selectedFileReadOptions.allowOutsideWorkspace,
       }
       : null),
-    [selectedFile?.path, isHtml, htmlViewMode, htmlPreviewUnreachable, root, fileContentRevision, selectedFileReadOptions.allowOutsideWorkspace],
+    [selectedFile?.path, isHtml, htmlViewMode, root, fileContentRevision, selectedFileReadOptions.allowOutsideWorkspace],
   );
 
   const assetAuthErrorFallback = t('filesView.error.readFileFailed');
   const htmlPreview = useHtmlPreviewUrl(htmlPreviewRequest, assetAuthErrorFallback);
+  const inlineHtmlPreview = runtimeAssetsNeedFetch();
+  const htmlPreviewUnreachable = inlineHtmlPreview && htmlPreview.status === 'error';
   const htmlPreviewFrameRef = React.useRef<HTMLIFrameElement | null>(null);
   const htmlPreviewAnnotation = useHtmlPreviewAnnotation({
     frameRef: htmlPreviewFrameRef,
@@ -84,14 +84,10 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
   const canAnnotateHtmlPreview = !isMobile && htmlPreview.status === 'ready';
   const annotateWhenLoadedRef = React.useRef<string | null>(null);
   React.useEffect(() => {
-    if (htmlViewMode !== 'preview' || annotateWhenLoadedRef.current !== selectedFile?.path) {
+    if (inlineHtmlPreview || htmlViewMode !== 'preview' || annotateWhenLoadedRef.current !== selectedFile?.path) {
       annotateWhenLoadedRef.current = null;
     }
-  }, [htmlViewMode, selectedFile?.path]);
-  React.useEffect(() => {
-    if (htmlPreview.status === 'error') setFileError(htmlPreview.message);
-    else if (htmlPreview.status === 'ready') setFileError(null);
-  }, [htmlPreview, setFileError]);
+  }, [inlineHtmlPreview, htmlViewMode, selectedFile?.path]);
   const rawAsset = useRawAssetUrl(rawAssetRequest, setFileError, assetAuthErrorFallback);
   const isPdfAssetAuthLoading = rawAsset.loading;
 
@@ -223,7 +219,7 @@ export function useFileAssets({ draft, fileDocument, fileKinds, fileSaving, scop
   ) : null;
   const binaryFileActions = <>{downloadButton}{openInDefaultAppButton}</>;
   return {
-    htmlPreviewUnreachable, assetAuthErrorFallback, htmlPreview, htmlPreviewFrameRef, htmlPreviewAnnotation,
+    htmlPreviewUnreachable, inlineHtmlPreview, assetAuthErrorFallback, htmlPreview, htmlPreviewFrameRef, htmlPreviewAnnotation,
     canAnnotateHtmlPreview, annotateWhenLoadedRef, rawAsset, isPdfAssetAuthLoading, imageSrc, pdfSrc, downloadButton,
     maxDataBytes, loadOfficeBytes, loadDataBytes, exportDocument, saveOfficeBytes, binaryFileActions, tableDelimiter,
   };

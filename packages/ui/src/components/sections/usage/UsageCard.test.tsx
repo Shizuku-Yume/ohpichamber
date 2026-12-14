@@ -137,3 +137,20 @@ test('a monthly spending row shows its money without a quota bar and marks an un
   );
   expect(zero.textContent).toContain('$0.00');
 });
+
+test('a reset toggles every card between the local clock and a live duration', () => {
+  const resetAt = Date.now() + 90 * 60_000 + 15_000;
+  const first = render({ ...percentWindow, resetAt });
+  const second = render({ ...balanceWindow, resetAt });
+  const switchTime = first.querySelector<HTMLButtonElement>('button[aria-pressed]');
+  const clock = first.textContent;
+  expect(switchTime?.getAttribute('aria-pressed')).toBe('false');
+  flushSync(() => switchTime?.click());
+  expect(first.textContent).toContain('Resets in 1h 30m');
+  expect(second.textContent).toContain('Resets in 1h 30m');
+  flushSync(() => useI18nStore.setState({ locale: 'zh-CN', dictionary: zhCnDict }));
+  expect(second.textContent).toContain('1小时30分 后 重置');
+  flushSync(() => useI18nStore.setState({ locale: 'en', dictionary: enDict }));
+  flushSync(() => switchTime?.click());
+  expect(first.textContent).toEqual(clock);
+});

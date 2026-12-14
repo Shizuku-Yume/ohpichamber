@@ -5,6 +5,7 @@ import { Window } from 'happy-dom';
 import { I18nProvider } from '@/lib/i18n';
 import { getBackgroundNetworkState, runBackgroundNetworkTask } from '@/lib/background-network';
 import { useConfigStore } from '@/stores/useConfigStore';
+import { useUIStore } from '@/stores/useUIStore';
 import { useQuotaStore } from '@/stores/useQuotaStore';
 import { installHookTestDom } from '@/components/session/sidebar/test-utils/testDom';
 import { WorkStatusUsageSection } from './WorkStatusUsageSection';
@@ -27,6 +28,7 @@ test('the collapsed headline shows the compacted count the row shows', async () 
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
+  const previousSections = useUIStore.getState().workStatusExpandedSections;
   const previousQuota = useQuotaStore.getState();
   const previousProvider = useConfigStore.getState().currentProviderId;
   const load = spyOn(useQuotaStore.getState(), 'ensureLoadedForRuntime').mockImplementation(async () => { });
@@ -61,9 +63,21 @@ test('the collapsed headline shows the compacted count the row shows', async () 
     expect(heading).toContain('4K / 20K used');
     expect(heading).not.toContain('3,967.8');
     expect(heading).not.toContain('20,000');
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click());
+    const provider = () => container.querySelector<HTMLButtonElement>('button[aria-labelledby][aria-expanded]');
+    expect(provider()?.getAttribute('aria-expanded')).toBe('true');
+    await act(async () => provider()?.click());
+    expect(provider()?.getAttribute('aria-expanded')).toBe('false');
+    expect(useUIStore.getState().workStatusExpandedSections['usage:provider:github-copilot']).toBe(false);
+    await act(async () => root.render(null));
+    await act(async () => root.render(<I18nProvider><WorkStatusUsageSection /></I18nProvider>));
+    expect(provider()?.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => provider()?.click());
+    expect(provider()?.getAttribute('aria-expanded')).toBe('true');
   } finally {
     await act(async () => root.unmount());
     load.mockRestore();
+    useUIStore.setState({ workStatusExpandedSections: previousSections });
     useQuotaStore.setState({ dropdownProviderIds: previousQuota.dropdownProviderIds, results: previousQuota.results });
     useConfigStore.setState({ currentProviderId: previousProvider });
     await dom.happyDOM.close();

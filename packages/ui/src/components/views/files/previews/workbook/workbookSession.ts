@@ -2,6 +2,7 @@ import { columnName } from '@/sync/document-attachments';
 import { getFileExtension } from '@/lib/toolHelpers';
 import { FormulaEngine, type EngineModel } from './formulaEngine';
 import { cellKey, movedCell, type BookCell, type BookSheet, type CellChange, type CellValue, type StructureChange, type WorkbookDocument } from './model';
+import { DEFAULT_TABLE_ROW_CAP } from '../delimitedText';
 import { openOdsDocument } from './odsDocument';
 import { openXlsxDocument } from './xlsxDocument';
 
@@ -20,20 +21,48 @@ type SheetGrid = {
 
 const MAX_GRID_COLUMNS = 256;
 
-export const sheetGrid = (sheet: BookSheet, rowCap: number, editable: boolean): SheetGrid => {
+const isRead = (sheet: BookSheet, row: number): boolean => !sheet.unreadRows?.some(({ first, last }) => row >= first && row <= last);
+
+const readRows = (sheet: BookSheet, end: number): number[] => {
+  const rows: number[] = [];
+  let row = 1;
+  for (const { first, last } of sheet.unreadRows ?? []) {
+    for (; row < Math.min(first, end + 1); row += 1) rows.push(row);
+    row = last + 1;
+  }
+  for (; row <= end; row += 1) rows.push(row);
+  return rows;
+};
+
+const shownRows = (sheet: BookSheet, rowCap: number, editable: boolean): number[] => {
   const filled = new Set<number>();
-  let lastColumn = -1;
   let lastRow = 0;
   for (const cell of sheet.cells.values()) {
     filled.add(cell.row);
-    if (cell.column > lastColumn) lastColumn = cell.column;
     if (cell.row > lastRow) lastRow = cell.row;
   }
   const spare = editable ? 1 : 0;
-  const columnCount = Math.min(MAX_GRID_COLUMNS, lastColumn + 1 + spare);
-  const ordered = lastRow + spare <= rowCap
-    ? Array.from({ length: lastRow + spare }, (_, index) => index + 1)
+  return lastRow + spare <= rowCap
+    ? readRows(sheet, lastRow + spare)
     : Array.from(filled).sort((left, right) => left - right).slice(0, rowCap);
+};
+
+const lastShownRow = (sheet: BookSheet, rowCap: number): number => {
+  let lastRow = 0;
+  for (const cell of sheet.cells.values()) {
+    if (cell.row > lastRow) lastRow = cell.row;
+  }
+  return lastRow <= rowCap ? lastRow : shownRows(sheet, rowCap, false).at(-1) ?? 0;
+};
+
+export const sheetGrid = (sheet: BookSheet, rowCap: number, editable: boolean): SheetGrid => {
+  let lastColumn = -1;
+  for (const cell of sheet.cells.values()) {
+    if (cell.column > lastColumn) lastColumn = cell.column;
+  }
+  const spare = editable ? 1 : 0;
+  const columnCount = Math.min(MAX_GRID_COLUMNS, lastColumn + 1 + spare);
+  const ordered = shownRows(sheet, rowCap, editable);
   return {
     header: Array.from({ length: columnCount }, (_, column) => columnName(column)),
     rowNumbers: ordered,
@@ -88,7 +117,18 @@ export const cellInput = (cell: BookCell | undefined): string => {
 
 const sameValue = (left: BookCell, right: CellValue | BookCell): boolean => left.kind === right.kind && left.raw === right.raw && (left.formula ?? '') === (right.formula ?? '');
 
-export type CellInput = { row: number; column: number; input: string };
+export type CellInput = { row: number; column: number; input: string; overflow?: 'append' | 'replace' };
+
+const pasteLimit = (sheet: BookSheet, cells: CellInput[]): number => {
+  if (!cells.some((cell) => cell.overflow)) return Infinity;
+  const last = lastShownRow(sheet, DEFAULT_TABLE_ROW_CAP);
+  if (last < sheet.rowCount) return last;
+  let limit = Infinity;
+  for (const cell of cells) {
+    if (cell.overflow === 'append' && cell.row <= sheet.rowCount) limit = Math.min(limit, cell.row - 1);
+  }
+  return limit;
+};
 export type CellRestore = { row: number; column: number; value: CellValue | null };
 
 export type EditOutcome =
@@ -150,7 +190,9 @@ export class WorkbookSession {
 
   async edit(sheet: number, cells: CellInput[]): Promise<EditOutcome> {
     const book = this.document.sheets[sheet];
+    const limit = pasteLimit(book, cells);
     const parsed = cells.flatMap(({ row, column, input }) => {
+      if (row > limit || !isRead(book, row)) return [];
       const previous = book.cells.get(cellKey(row, column));
       const value = parseCellInput(input, previous, this.document.date1904);
       if (!value && !previous) return [];

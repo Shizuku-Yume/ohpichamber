@@ -9,7 +9,22 @@ export function renderFileHtmlPreview({ fileAssets, tabs, t }: {
 }) {
   const { annotateWhenLoadedRef, htmlPreview, htmlPreviewAnnotation, htmlPreviewFrameRef } = fileAssets;
   const { selectedFile } = tabs;
-  if (!selectedFile) return null;
+  if (!selectedFile || htmlPreview.status === 'idle') return null;
+  if (htmlPreview.status === 'inline') {
+    return (
+      <iframe
+        key="static"
+        srcDoc={htmlPreview.srcDoc}
+        sandbox=""
+        referrerPolicy="no-referrer"
+        className="h-full w-full border-none"
+        title={t('filesView.editor.htmlPreviewTitle')}
+      />
+    );
+  }
+  if (htmlPreview.status === 'error') {
+    return <div role="alert" className="p-3 typography-ui-label text-muted-foreground">{htmlPreview.message}</div>;
+  }
   return (
     htmlPreview.status === 'loading' ? (
       <div className="flex h-full items-center justify-center text-muted-foreground typography-ui-label">
@@ -24,7 +39,7 @@ export function renderFileHtmlPreview({ fileAssets, tabs, t }: {
             annotateWhenLoadedRef.current = null;
             if (!htmlPreviewAnnotation.isAnnotating) htmlPreviewAnnotation.toggle();
           }}
-          src={htmlPreview.status === 'ready' ? htmlPreview.url : undefined}
+          src={htmlPreview.url}
           className="w-full h-full border-none"
           sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"
           title={t('filesView.editor.htmlPreviewTitle')}

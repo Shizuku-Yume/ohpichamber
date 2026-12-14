@@ -7,9 +7,13 @@ import { useFilesViewTabsStore } from '@/stores/useFilesViewTabsStore';
 import { DirectoryRequests } from '@/components/views/files/directoryRequests';
 import { areDirectoryNodesEqual } from '@/components/views/files/fileTreeStatus';
 import { AUTO_RELIST_MAX_ENTRIES, useFileTreeChanges, type FileTreeChangeBatch } from '@/components/views/files/useFileTreeChanges';
+import { cancelWhenLayoutSettled, runWhenLayoutSettled } from '@/lib/layoutAnimation';
+import { expandedFoldersOnScreen } from '@/components/views/files/view/fileViewPaths';
 import { sortNodes, type FileNode } from './fileNode';
 import { getParentPath, getRootPrefix, isAbsolutePath, normalizePath, shouldIgnoreEntryName } from './treePaths';
 import { fileTreeCacheByRoot, fileTreeCacheKey, getOrCreateCache, touchCache } from './treeCache';
+
+const RESUME_RELIST_AFTER_MS = 30_000;
 
 export const useFileTreeListing = ({
   root,
@@ -214,18 +218,10 @@ export const useFileTreeListing = ({
   }, [directoryRequests, loadDirectory, root, showHidden, showGitignored]);
 
   React.useEffect(() => {
-    if (!visible || !root || expandedPaths.length === 0) return;
+    if (!visible || !root) return;
 
-    const toLoad = expandedPaths
-      .map((p) => normalizePath(p))
-      .filter((normalized): normalized is string =>
-        !!normalized &&
-        normalized !== root &&
-        normalized.startsWith(getRootPrefix(root)) &&
-        !loadedDirsRef.current.has(normalized) &&
-        !directoryRequests.has(normalized),
-      )
-      .sort((a, b) => a.split('/').length - b.split('/').length);
+    const toLoad = [root, ...expandedFoldersOnScreen(root, expandedPaths)]
+      .filter((dir) => !loadedDirsRef.current.has(dir) && !directoryRequests.has(dir));
 
     if (toLoad.length === 0) return;
 
@@ -239,13 +235,6 @@ export const useFileTreeListing = ({
     })();
     return () => { cancelled = true; };
   }, [directoryRequests, expandedPaths, loadDirectory, root, visible]);
-
-  const wasVisibleRef = React.useRef(visible);
-  React.useEffect(() => {
-    const resumed = visible && !wasVisibleRef.current;
-    wasVisibleRef.current = visible;
-    if (resumed) void refreshRoot();
-  }, [refreshRoot, visible]);
 
   const applyFileTreeChanges = React.useCallback(({ directories }: FileTreeChangeBatch) => {
     if (!root) return;
@@ -287,7 +276,27 @@ export const useFileTreeListing = ({
     })();
   }, [loadDirectory, root]);
 
-  useFileTreeChanges({ root, active: visible, whileInactive: 'drop', onChanges: applyFileTreeChanges });
+  useFileTreeChanges({ root, active: visible, whileInactive: 'hold', onChanges: applyFileTreeChanges });
+
+  const hiddenSinceRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (!visible) {
+      hiddenSinceRef.current ??= performance.now();
+      return;
+    }
+    const since = hiddenSinceRef.current;
+    if (since === null) return;
+    if (performance.now() - since < RESUME_RELIST_AFTER_MS) {
+      hiddenSinceRef.current = null;
+      return;
+    }
+    const relistShown = () => {
+      hiddenSinceRef.current = null;
+      applyFileTreeChanges({ directories: null });
+    };
+    runWhenLayoutSettled(relistShown);
+    return () => cancelWhenLayoutSettled(relistShown);
+  }, [applyFileTreeChanges, visible]);
 
   return { childrenByDir, loadErrorsByDir, loadedDirsRef, loadDirectory, refreshRoot, refreshDirectory };
 };

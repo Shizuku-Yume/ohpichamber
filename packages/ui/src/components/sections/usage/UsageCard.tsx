@@ -1,5 +1,6 @@
 import type { QuotaProviderId, UsageWindow } from '@/types';
-import { formatQuotaWindowValueLabel, formatQuotaResetLabel, formatWindowLabel } from '@/lib/quota';
+import { formatQuotaWindowValueLabel, formatWindowLabel } from '@/lib/quota';
+import { UsageResetTime } from '@/components/usage/UsageProviderCards';
 import { UsageProgressBar } from './UsageProgressBar';
 import { useQuotaStore } from '@/stores/useQuotaStore';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -41,13 +42,9 @@ export const UsageCard: React.FC<UsageCardProps> = ({
     ? t('settings.usage.card.bar.remaining')
     : t('settings.usage.card.bar.used');
   const percentLabel = formatQuotaWindowValueLabel(window, displayPercent, t, displayMode);
-  const resetLabel = formatQuotaResetLabel(
-    window.resetAt,
-    window.resetAfterFormatted ?? window.resetAtFormatted,
-    timeFormatPreference,
-    providerId,
-  );
-  const resetText = resetLabel ? t('settings.usage.card.resetsAt', { time: resetLabel }) : '';
+  const resetText = window.resetAt || window.resetAfterFormatted || window.resetAtFormatted
+    ? <UsageResetTime window={window} providerId={providerId} timeFormatPreference={timeFormatPreference} withLabel />
+    : null;
   const windowLabel = formatWindowLabel(title);
 
   return (

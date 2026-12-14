@@ -24,7 +24,7 @@ import { buildFileActions } from './buildFileActions';
 import { renderFileToolbarPath } from './renderFileToolbarPath';
 
 export function useFileToolbar({ fileAssets, draft, fileKinds, viewModes, diagram, editor, fileDocument, filePreviewModes, externalActions, fileSaving, markdownPreview, tabs, fileComments, files, isMobile, t }: {
-  fileAssets: Pick<ReturnType<typeof useFileAssets>, 'annotateWhenLoadedRef' | 'canAnnotateHtmlPreview' | 'exportDocument' | 'htmlPreviewAnnotation' | 'htmlPreviewUnreachable'>;
+  fileAssets: Pick<ReturnType<typeof useFileAssets>, 'annotateWhenLoadedRef' | 'canAnnotateHtmlPreview' | 'exportDocument' | 'htmlPreviewAnnotation' | 'inlineHtmlPreview'>;
   draft: Pick<ReturnType<typeof useFileDraft>, 'autoSaveEnabled' | 'autoSaveStatus' | 'isSaving' | 'setAutoSaveEnabled' | 'shortcutOverrides'>;
   fileKinds: Pick<ReturnType<typeof useFileKinds>, 'canCopy' | 'canCopyPath' | 'canEdit' | 'canUseShikiFileView' | 'displaySelectedPath' | 'isDrawio' | 'isHtml' | 'isJson' | 'isMarkdown' | 'isMermaid' | 'isNotebook' | 'isSelectedSvg' | 'isTable' | 'isTableView' | 'isTextFile' | 'sourceEditorShown'>;
   viewModes: Pick<ReturnType<typeof useFileViewModes>, 'drawioViewMode' | 'jsonViewMode' | 'mermaidViewMode' | 'svgViewMode' | 'tableViewMode' | 'textViewMode'>;
@@ -41,7 +41,7 @@ export function useFileToolbar({ fileAssets, draft, fileKinds, viewModes, diagra
   isMobile: boolean;
   t: ReturnType<typeof useI18n>['t'];
 }) {
-  const { annotateWhenLoadedRef, canAnnotateHtmlPreview, htmlPreviewAnnotation, htmlPreviewUnreachable } = fileAssets;
+  const { annotateWhenLoadedRef, canAnnotateHtmlPreview, htmlPreviewAnnotation, inlineHtmlPreview } = fileAssets;
   const { autoSaveEnabled, setAutoSaveEnabled, shortcutOverrides } = draft;
   const { canCopyPath, canEdit, displaySelectedPath, isHtml, isTextFile } = fileKinds;
 
@@ -71,7 +71,7 @@ export function useFileToolbar({ fileAssets, draft, fileKinds, viewModes, diagra
     const { searchAction, outlineAction, goToLineAction, symbolsAction, wrapAction, readAloudAction } = sourceActions;
     const saveShortcut = formatShortcutForDisplay(getEffectiveShortcutCombo('save_file', shortcutOverrides));
 
-    const annotateAction: ToolbarAction | null = isHtml && !isMobile && !htmlPreviewUnreachable ? {
+    const annotateAction: ToolbarAction | null = isHtml && !isMobile && !inlineHtmlPreview ? {
       id: 'annotate',
       label: t('contextPanel.browser.annotate.toggle'),
       icon: 'markup',

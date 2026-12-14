@@ -901,6 +901,34 @@ describe('Git network operations', () => {
     });
   });
 
+  it('isolates audit joins and credential leases across services with the same operation ID', async () => {
+    const services = ['credential-one', 'credential-two'].map((credentialId) => {
+      const auditStore = {
+        plan: vi.fn(async (record) => ({ status: 'planned', record })),
+        start: vi.fn(async () => ({})),
+        finish: vi.fn(async () => ({})),
+      };
+      return { ...setup({ auditStore, credentialId }), auditStore, credentialId };
+    });
+    const plans = await Promise.all(services.map(({ service }) => service.plan(request('fetch'))));
+    const { operationId } = plans[0];
+    expect(plans[1].operationId).toBe(operationId);
+
+    const results = await Promise.all(services.map(({ service }) => service.execute(operationId)));
+
+    expect(results.map(({ state }) => state)).toEqual(['succeeded', 'succeeded']);
+    for (const { auditStore, credentialId, credentialBroker } of services) {
+      expect(auditStore.plan).toHaveBeenCalledWith(expect.objectContaining({
+        transportReference: { kind: 'managed', credentialId },
+      }));
+      expect(auditStore.start).toHaveBeenCalledOnce();
+      expect(auditStore.finish).toHaveBeenCalledOnce();
+      expect(credentialBroker.start).toHaveBeenCalledOnce();
+      expect(credentialBroker.issue).toHaveBeenCalledOnce();
+      expect(credentialBroker.revoke).toHaveBeenCalledWith(operationId);
+    }
+  });
+
   it('preserves separate system and managed sync transport references', async () => {
     const auditStore = {
       plan: vi.fn(async (record) => ({ status: 'planned', record: { ...record, state: 'planned' } })),

@@ -860,7 +860,7 @@ test('native async work pauses and wakes one canonical run without reporting idl
   const ended = session.waitForRunEnd();
   work.resolve('The background job finished.');
   await ended;
-  await harness.worker['modeController'].settleTransition();
+  await harness.worker['runtime'].modeController.settleTransition();
   expect(session.isRunActive).toBe(false);
   expect(session.wakeSources).toBeUndefined();
   expect(harness.requests).toHaveLength(2);
@@ -1347,7 +1347,7 @@ test('native subagent progress retains ordered task briefs and finished status w
  const harness = await fixture({ respond: () => completion() });
  try {
   const task = renderStepsBrief(['Inspect sources', 'Run checks']);
-  const bus = harness.worker['subagentEventBus'];
+  const bus = harness.worker['runtime'].subagentEventBus;
   const frame = { agent: 'worker', task, progress: { id: 'child', agent: 'worker', status: 'running', currentTool: 'read', currentToolIntent: 'Inspect implementation', stage: 'Inspect sources', completionPercent: 25, recentOutput: ['Read source'], taskFile: 'removed', sourceSession: 'removed' } };
   await bus.emit(TASK_SUBAGENT_PROGRESS_CHANNEL, frame);
   const updated = harness.events.findLast(input => input.event.type === 'subagent.updated');
@@ -1368,7 +1368,7 @@ test('native subagent progress retains ordered task briefs and finished status w
 test('a subagent tool event that beats its lifecycle frame keeps its initial activeTool and live identity stays off the child session id', async () => {
  const harness = await fixture({ respond: () => completion() });
  try {
-  const bus = harness.worker['subagentEventBus'];
+  const bus = harness.worker['runtime'].subagentEventBus;
   // The native id is the allocated name; the canonical child session id only
   // exists once the registry reads the child's JSONL header.
   await bus.emit(TASK_SUBAGENT_EVENT_CHANNEL, { id: 'SettingsAuditScout', event: { type: 'tool_execution_start', toolName: 'read', toolCallId: 'call-1' } });
@@ -2116,17 +2116,17 @@ test('Stop cancels plan-review compaction without starting approved execution', 
    version: question.version, epoch: question.epoch, workerGeneration: question.workerGeneration,
   });
   await compacting.promise;
-  expect(harness.worker['reviewingPlan']).toBe(true);
-  expect(harness.worker['projection'].activeRun()).toBeNull();
+  expect(harness.worker['runtime'].reviewingPlan).toBe(true);
+  expect(harness.worker['runtime'].projection.activeRun()).toBeNull();
   expect(await harness.worker.operation({ type: 'compact.abort' })).toEqual({ type: 'compact.abort', aborted: true });
-  await harness.worker['planReviewTask'];
+  await harness.worker['runtime'].planReviewTask;
   expect(abort).toHaveBeenCalledTimes(1);
   expect(harness.events.filter(input => input.event.type === 'run.started')).toHaveLength(1);
-  expect(harness.worker['reviewingPlan']).toBe(false);
+  expect(harness.worker['runtime'].reviewingPlan).toBe(false);
   expect(harness.fatal()).toBe(false);
  } finally {
   release.reject(new Error('Compaction cancelled'));
-  await harness.worker['planReviewTask'];
+  await harness.worker['runtime'].planReviewTask;
   compact.mockRestore(); abort.mockRestore(); Reflect.deleteProperty(harness.worker.session, 'isCompacting');
   await harness.close();
  }
@@ -2283,8 +2283,8 @@ test('btw.branch validates leafId and status, forks session, and rehydrates stat
   if (askRes.type !== 'btw.ask') throw new Error('Expected btw.ask result');
   // Wait for BTW question to complete
   const completed = Promise.withResolvers<void>();
-  const originalPublish = harness.worker['publish'];
-  harness.worker['publish'] = (inputs: ProjectionInput[]) => {
+  const originalPublish = harness.worker['runtime']['publish'];
+  harness.worker['runtime']['publish'] = (inputs: ProjectionInput[]) => {
    originalPublish(inputs);
    if (inputs.some(i => i.event.type === 'btw.completed')) completed.resolve();
   };
@@ -2366,7 +2366,7 @@ test('completed rewind rehydrates natively and second rewind refuses correctly, 
    .rejects.toThrow('Checkpoint already completed; continue from the retained rewind report instead of calling rewind again.');
 
   // Projection projects rewind-report as step_summary
-  const seed = harness.worker['projection'].seed();
+  const seed = harness.worker['runtime'].projection.seed();
   const rewindMsg = seed.messages.find(m => m.parts.some(p => p.type === 'step_summary' && p.title.includes('reverted file edits')));
   expect(rewindMsg).toBeDefined();
   expect(rewindMsg?.role).toBe('system');
@@ -2435,7 +2435,7 @@ test('valid execution model with thinking level applies to session execution', a
    workerGeneration: question.workerGeneration,
   };
   await harness.interactions.resolveQuestion(rootSessionId, question.questionId, validReply);
-  await harness.worker['planReviewTask'];
+  await harness.worker['runtime'].planReviewTask;
   await execution.promise;
   expect(harness.fatal()).toBe(false);
   expect(harness.worker.session.model?.id).toBe('native-model');
@@ -2636,6 +2636,86 @@ test('cached persistent selection is rechecked against live session selectors an
   expect(worker.session.configuredThinkingLevel()).toBe('persistent');
   expect(events.some(input => input.event.type === 'run.started')).toBe(false);
  } finally {
+  await worker?.close();
+  provider.stop(true);
+  await rm(root, { recursive: true, force: true });
+ }
+}, 30000);
+
+test('one live worker shares catalog changes, prompt admission and command guards across turns', async () => {
+ const root = await mkdtemp(join(tmpdir(), 'native-catalog-turns-'));
+ const agentDirectory = join(root, 'agent');
+ const events: ProjectionInput[] = [];
+ const paths: string[] = [];
+ const release = Promise.withResolvers<void>();
+ const provider = Bun.serve({
+  hostname: '127.0.0.1', port: 0, async fetch(request) {
+   // OMP may probe model capabilities or predict the next turn in the background.
+   const payload = ProviderRequestSchema.parse(await request.json());
+   const content = JSON.stringify(payload.messages.at(-1)?.content ?? '');
+   if (content.includes('foreground-turn-')) {
+    paths.push(new URL(request.url).pathname);
+    await release.promise;
+   }
+   return completion();
+  },
+ });
+ const configure = (route: string) => writeFile(join(agentDirectory, 'models.yml'), Bun.YAML.stringify({
+  providers: {
+   [options.providerId]: {
+    auth: 'none', api: 'openai-completions', baseUrl: `http://127.0.0.1:${provider.port}/${route}`,
+    models: [{ id: options.modelId, name: route, contextWindow: 65536, maxTokens: 128 }],
+   },
+  },
+ }));
+ let worker: WorkerSession | undefined;
+ let fatal = false;
+ try {
+  await mkdir(agentDirectory);
+  await configure('first');
+  worker = await WorkerSession.open({
+   type: 'bootstrap', rootSessionId, workerGeneration: generation, projectId: 'project', workspaceId: 'workspace',
+   cwd: root, agentDirectory, options, sessionsDirectory: join(root, 'sessions'),
+  }, updates => events.push(...updates), () => {}, () => { fatal = true; }, async () => { throw new Error('No Host action expected'); }, () => {});
+  const live = worker;
+  async function expectModel(name: string) {
+   const read = await live.operation({ type: 'catalog', revision: '1', operation: { type: 'catalog.models.read' } });
+   if (read.type !== 'catalog' || read.result.type !== 'catalog.models') throw new Error('Expected model catalog');
+   expect(read.result.catalog.models.find(model => model.provider === options.providerId && model.modelId === options.modelId)?.name).toBe(name);
+  }
+  const completed = (id: string) => waitForGoal(live, () => events.some(({ event }) => event.type === 'run.completed' && event.runId === id), 10000);
+  await expectModel('first');
+  const original = await readFile(join(agentDirectory, 'models.yml'), 'utf8');
+  await expect(live.operation({
+   type: 'catalog', revision: '2', operation: {
+    type: 'catalog.provider.configure', request: {
+     expectedRevision: '1', configuration: {
+      providerId: options.providerId, name: 'Unbound', protocol: 'chat-completions',
+      endpoint: `http://127.0.0.1:${provider.port}/unbound`, credentialRef: credentialReference(options.providerId, 99),
+     },
+    },
+   },
+  })).rejects.toMatchObject({ status: 409, code: 'CATALOG_CONFLICT', message: 'Provider credential reference is not available' });
+  expect(await readFile(join(agentDirectory, 'models.yml'), 'utf8')).toBe(original);
+  await expect(live.operation({ type: 'command', text: '/context' })).resolves.toMatchObject({ type: 'command' });
+  await expect(live.operation({ type: 'command', text: '/ssh' })).rejects.toMatchObject({ status: 400, code: 'INVALID_REQUEST' });
+  await live.operation({ type: 'prompt', runId: 'one', request: prompt('foreground-turn-one') });
+  await expect(live.operation({ type: 'btw.branch', recordId: 'not-current' })).rejects.toMatchObject({ status: 409, code: 'RUN_ACTIVE' });
+  await expect(live.operation({ type: 'command', text: '/clear' })).rejects.toMatchObject({ status: 409, code: 'RUN_ACTIVE' });
+  await expect(live.operation({ type: 'prompt', runId: 'duplicate', request: prompt('foreground-turn-rejected') })).rejects.toMatchObject({ status: 409, code: 'RUN_ACTIVE' });
+  release.resolve();
+  await completed('one');
+  await configure('replacement');
+  await expectModel('replacement');
+  await live.operation({ type: 'prompt', runId: 'two', request: prompt('foreground-turn-two') });
+  await completed('two');
+  expect(paths).toEqual(['/first/chat/completions', '/replacement/chat/completions']);
+  expect(events.filter(({ event }) => event.type === 'run.started')).toHaveLength(2);
+  expect(fatal).toBe(false);
+  await live.close();
+  await expect(live.operation({ type: 'subagents.list' })).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+ } finally {
+  release.resolve();
   await worker?.close();
   provider.stop(true);
   await rm(root, { recursive: true, force: true });

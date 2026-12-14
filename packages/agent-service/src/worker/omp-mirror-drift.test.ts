@@ -630,7 +630,7 @@ function validateTodoAutoClearDrift(
 ): string[] {
   const errors: string[] = [];
   const ompSyncBody = stripComments(extractMethodBody(interactiveModeSource, '\t#syncTodoHudState('));
-  const workerSyncBody = stripComments(extractMethodBody(workerSessionSource, '  private syncTodoAutoClear('));
+  const workerSyncBody = stripComments(extractMethodBody(workerSessionSource, '  syncTodoAutoClear('));
   const workerCurrentTodosBody = stripComments(extractMethodBody(workerProjectionSource, '  currentTodos('));
 
   const requiredOmpPrimitives: ReadonlyArray<readonly [string, RegExp]> = [
@@ -682,7 +682,9 @@ describe('OMP builtin slash command mirror drift', () => {
       expect(commandCaseStart).toBeGreaterThan(-1);
       const commandCaseEnd = sessionSource.indexOf("case 'usage.stats':", commandCaseStart);
       expect(commandCaseEnd).toBeGreaterThan(commandCaseStart);
-      const commandCaseSlice = sessionSource.slice(commandCaseStart, commandCaseEnd);
+      expect(sessionSource.slice(commandCaseStart, commandCaseEnd)).toContain('executeSessionCommand(owner, operation)');
+      const commandSource = readFileSync(join(WORKER_DIR, 'session-commands.ts'), 'utf8');
+      const commandCaseSlice = extractMethodBody(commandSource, 'export async function executeSessionCommand(');
       for (const name of CUSTOM_HANDLED_BUILTIN_COMMANDS) {
         const handlerPattern = new RegExp(`if\\s*\\(\\s*parsed\\.name\\s*===\\s*['"]${name}['"]\\s*\\)`);
         expect(handlerPattern.test(commandCaseSlice)).toBe(true);
@@ -770,10 +772,11 @@ describe('OMP plan-mode orchestration mirror drift', () => {
 });
 
 describe('OMP todo auto-clear mirror drift', () => {
+  const workerSessionSource = readFileSync(join(WORKER_DIR, 'session-runtime.ts'), 'utf8');
+  const workerProjectionSource = readFileSync(join(WORKER_DIR, 'projection.ts'), 'utf8');
+
   test('WorkerSession and WorkerProjection todo auto-clear mirror matches pinned OMP InteractiveMode.#syncTodoHudState', () => {
     const interactiveModeSource = loadOmpInteractiveModeSource();
-    const workerSessionSource = readFileSync(join(WORKER_DIR, 'session.ts'), 'utf8');
-    const workerProjectionSource = readFileSync(join(WORKER_DIR, 'projection.ts'), 'utf8');
     const driftErrors = validateTodoAutoClearDrift(interactiveModeSource, workerSessionSource, workerProjectionSource);
     expect(driftErrors).toEqual([]);
   });
@@ -783,8 +786,6 @@ describe('OMP todo auto-clear mirror drift', () => {
       Bun.resolveSync('@oh-my-pi/pi-coding-agent/modes/interactive-mode', WORKER_DIR),
       'utf8',
     );
-    const workerSessionSource = readFileSync(join(WORKER_DIR, 'session.ts'), 'utf8');
-    const workerProjectionSource = readFileSync(join(WORKER_DIR, 'projection.ts'), 'utf8');
 
     const withChangedDelay = pinnedInteractive.replace(
       'cfgTasksTodoClearDelay.get(owner.settings)',

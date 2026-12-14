@@ -9,6 +9,7 @@ const OVERSCAN_PX = 400;
 interface StackedDiffWindowProps {
     files: FileEntry[];
     windowed: boolean;
+    visible?: boolean;
     scrollRef: React.RefObject<HTMLElement | null>;
     expandedFiles: ReadonlySet<string>;
     pinnedFiles: ReadonlySet<string>;
@@ -32,7 +33,50 @@ function LiveEntry({ file, ...handles }: StackedEntryHandles & {
     return renderEntry(file, handles);
 }
 
-export function StackedDiffWindow({ files, scrollRef, windowed, renderEntry, ...entries }: StackedDiffWindowProps) {
+function useReadingAnchor(scrollRef: StackedDiffWindowProps['scrollRef'], enabled: boolean) {
+    return React.useCallback((rows: HTMLDivElement | null) => {
+        if (!enabled || !rows) return;
+        const scroller = rows.closest<HTMLElement>('[data-diff-virtual-root]') ?? scrollRef.current;
+        const content = rows.parentElement;
+        if (!scroller || !content || !scroller.contains(rows)) return;
+        const capture = () => {
+            const scrollTop = scroller.scrollTop;
+            if (scrollTop <= 0) return null;
+            const top = scroller.getBoundingClientRect().top;
+            let low = 0;
+            let high = rows.children.length;
+            while (low < high) {
+                const mid = (low + high) >>> 1;
+                if (rows.children[mid].getBoundingClientRect().bottom <= top) low = mid + 1;
+                else high = mid;
+            }
+            const row = rows.children[low];
+            return row ? { row, scrollTop, offset: row.getBoundingClientRect().top - top } : null;
+        };
+        let anchor = capture();
+        const onScroll = () => { anchor = capture(); };
+        const restore = () => {
+            if (anchor && anchor.row.parentElement === rows && anchor.scrollTop === scroller.scrollTop) {
+                const delta = anchor.row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - anchor.offset;
+                if (Math.abs(delta) >= 1) scroller.scrollTop += delta;
+            }
+            anchor = capture();
+        };
+        const resize = new ResizeObserver(restore);
+        resize.observe(content);
+        const reorder = new MutationObserver(restore);
+        reorder.observe(rows, { childList: true });
+        scroller.addEventListener('scroll', onScroll, { passive: true });
+        return () => {
+            scroller.removeEventListener('scroll', onScroll);
+            resize.disconnect();
+            reorder.disconnect();
+        };
+    }, [enabled, scrollRef]);
+}
+
+export function StackedDiffWindow({ files, scrollRef, windowed, visible = true, renderEntry, ...entries }: StackedDiffWindowProps) {
+    const rowsRef = useReadingAnchor(scrollRef, visible && !windowed);
     const observeRow = useIntersectionRows(scrollRef, windowed, OVERSCAN_PX);
     const handledPointerRelease = React.useRef(false);
     const markPointerReleaseHandled = React.useCallback(() => { handledPointerRelease.current = true; }, []);
@@ -40,6 +84,7 @@ export function StackedDiffWindow({ files, scrollRef, windowed, renderEntry, ...
     return (
         <RenderEntryContext.Provider value={renderEntry}>
             <div
+                ref={rowsRef}
                 className="contents"
                 data-stacked-diff-rows=""
                 onPointerDownCapture={() => { handledPointerRelease.current = false; }}

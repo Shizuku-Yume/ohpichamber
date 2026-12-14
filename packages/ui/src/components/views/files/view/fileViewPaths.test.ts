@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { getAncestorPaths, getDisplayPath, isPathWithinRoot, normalizePath } from './fileViewPaths';
+import { expandedFoldersOnScreen, getAncestorPaths, getDisplayPath, isPathWithinRoot, normalizePath } from './fileViewPaths';
 
 describe('file view paths at a filesystem root', () => {
   test('a file under the unix root is inside it', () => {
@@ -35,4 +35,12 @@ describe('file view paths at a filesystem root', () => {
     expect(getDisplayPath('C:/', 'C:/Users/person')).toBe('Users/person');
     expect(getDisplayPath('/repo', '/elsewhere/a.ts')).toBe('/elsewhere/a.ts');
   });
+});
+
+test('stored expansions require the whole chain inside the root and retain original path spelling', () => {
+  expect(expandedFoldersOnScreen('/repo', ['/repo', '/repo/closed/file', '/repo2', '/repo2/path', '/repo/..', '/repo/../else', '/repo/b/', '/repo/b']))
+    .toEqual(['/repo/b']);
+  expect(expandedFoldersOnScreen('C:/', ['C:/src/a', 'c:/src', 'D:/other', 'C:/missing/b'])).toEqual(['c:/src', 'C:/src/a']);
+  expect(expandedFoldersOnScreen('/', ['/tmp/sub', '/tmp', '/var/not-visible'])).toEqual(['/tmp', '/tmp/sub']);
+  expect(expandedFoldersOnScreen('//machine/share', ['//machine/share/a', '//machine/other/a'])).toEqual(['//machine/share/a']);
 });

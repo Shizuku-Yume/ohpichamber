@@ -18,6 +18,7 @@ import { describeChange } from '../git/changeStatus';
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon';
 import { Icon } from '@/components/icon/Icon';
 import { ToolbarTooltipButton } from '@/components/ui/action-toolbar';
+import { FileReviewToggle } from './FileReviewToggle';
 import { ReviewFileMark } from '@/components/review/ReviewFileMark';
 import { sessionEvents } from '@/lib/sessionEvents';
 import { useI18n } from '@/lib/i18n';
@@ -26,7 +27,7 @@ import { extractHunkPatch, haveMatchingPatchVersions, getPatchHunkAnchors } from
 import { type DiffCommentOrigin } from '@/lib/diffCommentOrigin';
 import { useWholeFileComment, WholeFileCommentButton } from '@/components/comments';
 import type { FileEntry, DiffContextMode, DiffData, DiffLoadFailure, ComparisonDiffResult, DiffFindReveal } from './types';
-import { toAbsolutePath, createTextDiffDataFromPatch, comparisonResultDiffData, formatDiffTotals } from './diffData';
+import { toAbsolutePath, refreshDiffData, comparisonResultDiffData, formatDiffTotals } from './diffData';
 import { InlineDiffViewer } from './InlineDiffViewer';
 import { NestedRepositoryChanges } from './NestedRepositoryChanges';
 import { LARGE_DIFF_CHANGED_LINES, FULL_CONTEXT_DIFF_LINES, DEFAULT_CONTEXT_DIFF_LINES } from './diffContextLines';
@@ -60,7 +61,7 @@ interface MultiFileDiffEntryProps {
     registerSectionRef: (path: string, node: HTMLDivElement | null) => void;
     showOpenInEditorAction?: boolean;
     isOpeningInEditor?: boolean;
-    onOpenInEditor?: (filePath: string, diffData: DiffData | null) => void;
+    onOpenInEditor?: (filePath: string, diffData: DiffData | null, staged: boolean) => void;
     staged?: boolean;
     loadFullFiles?: boolean;
     initialDiffData?: DiffData | null;
@@ -76,6 +77,8 @@ interface MultiFileDiffEntryProps {
     onFindWordRequest?: (path: string, request: DiffFindWordRequest) => void;
     onFullContextChange?: (path: string, full: boolean) => void;
     findReveal?: DiffFindReveal | null;
+    reviewed?: boolean;
+    onToggleReviewed?: (path: string, advance: boolean) => void;
     leadingAction?: React.ReactNode;
     extraFileActions?: React.ReactNode;
     hideExpandChevron?: boolean;
@@ -114,6 +117,8 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
     onFindWordRequest,
     onFullContextChange,
     findReveal = null,
+    reviewed = false,
+    onToggleReviewed,
     leadingAction,
     extraFileActions,
     hideExpandChevron = false,
@@ -144,7 +149,7 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
     const isLoading = comparisonDiff ? comparisonDiff.status === 'loading' : isFetching;
     const [hunkAction, setHunkAction] = React.useState<HunkBusyState>(null);
     const mutationInFlight = React.useRef(false);
-    const [canonicalPatch, setCanonicalPatch] = React.useState<{ scope: string; patch: string; submodule: GitSubmoduleState | null } | null>(null);
+    const [canonicalPatch, setCanonicalPatch] = React.useState<{ side: string; scope: string; patch: string; submodule: GitSubmoduleState | null } | null>(null);
     const rangeComparisonDiffRef = React.useRef(rangeComparisonDiff);
     rangeComparisonDiffRef.current = rangeComparisonDiff;
     const [forcedLarge, setForcedLarge] = React.useState<{ source: ComparisonDiffResult | undefined } | null>(null);
@@ -198,7 +203,9 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
     const desiredContextMode: DiffContextMode = loadFullFiles ? 'full' : 'patch';
     const fileStatusKey = `${file.index}:${file.working_dir}:${file.previousPath ?? ''}:${file.insertions}:${file.deletions}`;
     const hunkEligible = hunkActionsEnabled && !readOnlyActions && !initialDiffData && !comparisonDiff && !hasFileVersionsDiff(file.path);
-    const patchScope = JSON.stringify([getRuntimeKey(), directory, file.path, staged, fileStatusKey, diffRetryNonce, contentRevision]);
+    const patchSide = JSON.stringify([getRuntimeKey(), directory, file.path, staged]);
+    const patchScope = JSON.stringify([patchSide, fileStatusKey, diffRetryNonce, contentRevision]);
+    const shownPatch = canonicalPatch?.side === patchSide ? canonicalPatch.patch : null;
     const actionPatch = canonicalPatch?.scope === patchScope ? canonicalPatch.patch : null;
     const actionSubmodule = canonicalPatch?.scope === patchScope ? canonicalPatch.submodule : null;
 
@@ -315,29 +322,14 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
                     setCanonicalPatch(null);
                     throw new Error(t('diffView.hunk.unavailable'));
                 }
-                if (hunkEligible && patch !== null) setCanonicalPatch({ scope: patchScope, patch, submodule: response.submodule });
+                if (hunkEligible && patch !== null) setCanonicalPatch({ side: patchSide, scope: patchScope, patch, submodule: response.submodule });
 
-                if ('diff' in response) {
-                    const nextDiff = { ...createTextDiffDataFromPatch(file.path, response.diff, desiredContextMode), submodule: response.submodule };
-                    if (staged) {
-                        setStagedDiffData(nextDiff);
-                    } else {
-                        setLocalDiffData(nextDiff);
-                    }
+                const nextDiff = refreshDiffData(diffData, file.path, response, desiredContextMode);
+                if (staged) {
+                    setStagedDiffData(nextDiff);
                 } else {
-                    const nextDiff = {
-                        original: response.original ?? '',
-                        modified: response.modified ?? '',
-                        isBinary: response.isBinary,
-                        submodule: response.submodule,
-                        contextMode: 'full' as const,
-                    };
-                    if (staged) {
-                        setStagedDiffData(nextDiff);
-                    } else {
-                        setDiff(directory, file.path, nextDiff, runtimeKey);
-                        setLocalDiffData(nextDiff);
-                    }
+                    if (!('diff' in response)) setDiff(directory, file.path, { ...nextDiff, submodule: response.submodule }, runtimeKey);
+                    setLocalDiffData(nextDiff);
                 }
                 setLoadedVersion(diffVersion);
                 setIsLoading(false);
@@ -360,7 +352,7 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
                 lastDiffRequestRef.current = null;
             }
         };
-    }, [actionPatch, actionSubmodule, contentRevision, diffVersion, hunkEligible, isDiffCurrent, patchScope, comparisonDiff, desiredContextMode, diffData, diffDataMatchesContextMode, diffRetryNonce, directory, fetchStatus, file.path, file.previousPath, fileStatusKey, git, initialDiffData, isExpanded, isMounted, loadFullFiles, localDiffLoadFailure, setDiff, staged, t, visible]);
+    }, [actionPatch, actionSubmodule, contentRevision, diffVersion, hunkEligible, isDiffCurrent, patchSide, patchScope, comparisonDiff, desiredContextMode, diffData, diffDataMatchesContextMode, diffRetryNonce, directory, fetchStatus, file.path, file.previousPath, fileStatusKey, git, initialDiffData, isExpanded, isMounted, loadFullFiles, localDiffLoadFailure, setDiff, staged, t, visible]);
 
     const handleToggle = React.useCallback(() => {
         handleOpenChange(!isExpanded);
@@ -425,11 +417,11 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
         }
     }, [actionPatch, confirmDiscard, hunkEligible, isLoading, diffLoadFailure, directory, fetchStatus, file.path, git, hunkAction, invalidatePatch, staged, t]);
 
-    const hunkAnchors = React.useMemo(() => hunkEligible && actionPatch !== null ? getPatchHunkAnchors(actionPatch) : [], [actionPatch, hunkEligible]);
-    const renderHunkActions = React.useCallback((index: number, revealed: boolean) => (
+    const hunkAnchors = React.useMemo(() => hunkEligible && shownPatch !== null ? getPatchHunkAnchors(shownPatch) : [], [shownPatch, hunkEligible]);
+    const renderHunkActions = React.useCallback((index: number, revealed: boolean) => actionPatch === null ? null : (
         <HunkActions index={index} revealed={revealed} staged={staged} busyHunk={hunkAction}
             disabled={isLoading || Boolean(diffLoadFailure)} onAction={handleHunkAction} />
-    ), [diffLoadFailure, handleHunkAction, hunkAction, isLoading, staged]);
+    ), [actionPatch, diffLoadFailure, handleHunkAction, hunkAction, isLoading, staged]);
     const diffHunkActions = React.useMemo<DiffHunkActions | undefined>(() => hunkAnchors.length > 0
         ? { anchors: hunkAnchors, render: renderHunkActions } : undefined, [hunkAnchors, renderHunkActions]);
 
@@ -459,7 +451,7 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
                     iconClassName={isOpeningInEditor ? 'animate-spin' : undefined}
                     onClick={(event) => {
                         event.stopPropagation();
-                        onOpenInEditor(file.path, diffData);
+                        onOpenInEditor(file.path, diffData, staged);
                     }}
                     disabled={isOpeningInEditor}
                 />
@@ -517,6 +509,9 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
                     )}>
                         <div className="relative flex min-w-0 flex-1 items-center gap-2">
                             {leadingAction}
+                            {onToggleReviewed && (
+                                <FileReviewToggle path={file.path} reviewed={reviewed} toggle={onToggleReviewed} advance />
+                            )}
                             {!hideExpandChevron && (
                                 <span className="flex size-5 items-center justify-center opacity-70 group-hover/header:opacity-100">
                                     {isExpanded ? (

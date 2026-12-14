@@ -30,6 +30,7 @@ type Options = {
 };
 
 const IDLE: FileContentSearchState = { status: 'idle' };
+const SEARCHING: FileContentSearchState = { status: 'searching' };
 
 export const useFileContentSearch = ({
   searchContents,
@@ -40,43 +41,34 @@ export const useFileContentSearch = ({
   respectGitignore,
   active,
 }: Options): FileContentSearchState => {
-  const [state, setState] = React.useState<FileContentSearchState>(IDLE);
+  const request = React.useMemo(() => active && searchContents && directory && query.trim()
+    ? { searchContents, directory, query, regex, includeHidden, respectGitignore }
+    : null, [active, directory, includeHidden, query, regex, respectGitignore, searchContents]);
+  const [answer, setAnswer] = React.useState<{ request: typeof request; state: FileContentSearchState } | null>(null);
 
   React.useEffect(() => {
-    if (!active || !searchContents || !directory || !query.trim()) {
-      setState(IDLE);
+    if (!request) {
+      setAnswer(null);
       return;
     }
 
     const abort = new AbortController();
-    let cancelled = false;
-    setState({ status: 'searching' });
-
-    searchContents({
-      directory,
-      query,
-      regex,
-      limit: FILE_CONTENT_SEARCH_LIMIT,
-      includeHidden,
-      respectGitignore,
-      signal: abort.signal,
-    })
+    const { searchContents: search, ...options } = request;
+    search({ ...options, limit: FILE_CONTENT_SEARCH_LIMIT, signal: abort.signal })
       .then((outcome) => {
-        if (cancelled) return;
-        setState(outcome.status === 'ok'
+        if (abort.signal.aborted) return;
+        setAnswer({ request, state: outcome.status === 'ok'
           ? { status: 'results', matches: outcome.matches, stopped: outcome.stopped }
-          : outcome);
+          : outcome });
       })
       .catch((error) => {
-        if (cancelled) return;
-        setState({ status: 'failed', message: error instanceof Error ? error.message : String(error) });
+        if (abort.signal.aborted) return;
+        setAnswer({ request, state: { status: 'failed', message: error instanceof Error ? error.message : String(error) } });
       });
 
-    return () => {
-      cancelled = true;
-      abort.abort();
-    };
-  }, [active, directory, includeHidden, query, regex, respectGitignore, searchContents]);
+    return () => abort.abort();
+  }, [request]);
 
-  return state;
+  if (!request) return IDLE;
+  return answer?.request === request ? answer.state : SEARCHING;
 };

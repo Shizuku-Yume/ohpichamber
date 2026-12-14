@@ -3,7 +3,7 @@ import React from 'react';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { areDirectoryNodesEqual } from '../fileTreeStatus';
 import { type FileNode } from './fileViewTypes';
-import { sortNodes, normalizePath, isAbsolutePath } from './fileViewPaths';
+import { sortNodes, normalizePath, isAbsolutePath, expandedFoldersOnScreen } from './fileViewPaths';
 import { shouldIgnoreEntryName } from './fileViewEntries';
 import { DirectoryRequests } from '../directoryRequests';
 import { type useFileDocument } from './useFileDocument';
@@ -14,15 +14,20 @@ import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 
 export function useFileDirectory({ fileDocument, layout, scope, tabs, files }: {
   fileDocument: Pick<ReturnType<typeof useFileDocument>, 'activeFileLoadIdRef' | 'loadingFilePathRef' | 'setDesktopImageSrc' | 'setFileContent' | 'setFileError' | 'setLoadedFilePath'>;
-  layout: Pick<ReturnType<typeof useFileLayout>, 'setShowMobilePageContent'>;
+  layout: Pick<ReturnType<typeof useFileLayout>, 'setShowMobilePageContent' | 'showMobilePageContent'>;
   scope: Pick<ReturnType<typeof useFileScope>, 'fileScope' | 'root' | 'showGitignored' | 'showHidden' | 'treeActive' | 'treeScope' | 'treeScopeRef'>;
   tabs: Pick<ReturnType<typeof useFileTabs>, 'expandedPaths' | 'removeExpandedPathsByPrefix'>;
   files: ReturnType<typeof useRuntimeAPIs>['files'];
 }) {
   const { activeFileLoadIdRef, loadingFilePathRef, setDesktopImageSrc, setFileContent, setFileError, setLoadedFilePath } = fileDocument;
-  const { setShowMobilePageContent } = layout;
+  const { setShowMobilePageContent, showMobilePageContent } = layout;
   const { fileScope, root, showGitignored, showHidden, treeActive, treeScope, treeScopeRef } = scope;
   const { expandedPaths, removeExpandedPathsByPrefix } = tabs;
+  const treeOnScreen = treeActive && !showMobilePageContent;
+  const visibleDirectories = React.useMemo(
+    () => treeOnScreen && root ? [root, ...expandedFoldersOnScreen(root, expandedPaths)] : [],
+    [expandedPaths, root, treeOnScreen],
+  );
   const [childrenByDir, setChildrenByDir] = React.useState<Record<string, FileNode[]>>({});
   const [loadErrorsByDir, setLoadErrorsByDir] = React.useState<Record<string, string>>({});
   const loadedDirsRef = React.useRef<Set<string>>(new Set());
@@ -51,8 +56,8 @@ export function useFileDirectory({ fileDocument, layout, scope, tabs, files }: {
   }, [showGitignored, showHidden]);
 
   const loadDirectory = React.useCallback(async (dirPath: string, force = false) => {
-    if (!treeActive) return;
-    const normalizedDir = normalizePath(dirPath.trim());
+    if (!treeOnScreen || document.hidden) return;
+    const normalizedDir = normalizePath(dirPath);
     if (!normalizedDir) {
       return;
     }
@@ -102,20 +107,11 @@ export function useFileDirectory({ fileDocument, layout, scope, tabs, files }: {
         }));
       }
     }, force);
-  }, [directoryRequests, files, mapDirectoryEntries, removeExpandedPathsByPrefix, root, showGitignored, treeActive, treeScopeRef]);
+  }, [directoryRequests, files, mapDirectoryEntries, removeExpandedPathsByPrefix, root, showGitignored, treeOnScreen, treeScopeRef]);
 
   const refreshRoot = React.useCallback(async () => {
-    if (!root) {
-      return;
-    }
-
-    loadedDirsRef.current = new Set();
-    directoryRequests.clear();
-    setLoadErrorsByDir({});
-    setChildrenByDir((prev) => (Object.keys(prev).length === 0 ? prev : {}));
-
-    await loadDirectory(root);
-  }, [directoryRequests, loadDirectory, root]);
+    await Promise.all(visibleDirectories.map((dir) => loadDirectory(dir, true)));
+  }, [loadDirectory, visibleDirectories]);
 
   const refreshDirectory = React.useCallback(async (dirPath: string) => {
     if (!dirPath) {
@@ -161,51 +157,33 @@ export function useFileDirectory({ fileDocument, layout, scope, tabs, files }: {
       directoryRequests.clear();
       setLoadErrorsByDir({});
       setChildrenByDir((prev) => (Object.keys(prev).length === 0 ? prev : {}));
-      void loadDirectory(root);
     }
-  }, [activeFileLoadIdRef, directoryRequests, fileScope, loadDirectory, loadingFilePathRef, root, setDesktopImageSrc, setFileContent, setFileError, setLoadedFilePath, setShowMobilePageContent, treeScope]);
+  }, [activeFileLoadIdRef, directoryRequests, fileScope, loadingFilePathRef, root, setDesktopImageSrc, setFileContent, setFileError, setLoadedFilePath, setShowMobilePageContent, treeScope]);
+
+  const previouslyVisible = React.useRef(new Set<string>());
+  React.useEffect(() => {
+    const previous = previouslyVisible.current;
+    previouslyVisible.current = new Set(visibleDirectories);
+    for (const dir of visibleDirectories) {
+      if (!directoryRequests.has(dir)) void loadDirectory(dir, !previous.has(dir));
+    }
+  }, [directoryRequests, loadDirectory, treeScope, visibleDirectories]);
 
   React.useEffect(() => {
-    if (!treeActive || !files.listDirectory) return;
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden && expandedPaths.length > 0) {
-        for (const dir of expandedPaths) {
-          if (!directoryRequests.has(dir)) void refreshDirectory(dir);
-        }
+    if (!visibleDirectories.length || !files.listDirectory) return;
+    const refresh = () => {
+      if (document.hidden) return;
+      for (const dir of visibleDirectories) {
+        if (!directoryRequests.has(dir)) void loadDirectory(dir, true);
       }
     };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [directoryRequests, expandedPaths, files.listDirectory, refreshDirectory, treeActive]);
-
-  const treeWasActiveRef = React.useRef(false);
-  React.useEffect(() => {
-    const resumed = treeActive && !treeWasActiveRef.current;
-    treeWasActiveRef.current = treeActive;
-    if (!treeActive || !root) return;
-    void loadDirectory(root);
-    if (resumed) {
-      for (const dir of expandedPaths) {
-        if (!directoryRequests.has(dir)) void refreshDirectory(dir);
-      }
-    }
-  }, [directoryRequests, expandedPaths, loadDirectory, refreshDirectory, root, treeActive]);
-
-  React.useEffect(() => {
-    if (!treeActive || !files.listDirectory) return;
-    if (expandedPaths.length === 0) return;
-
-    const interval = setInterval(() => {
-      if (document.hidden) return;
-      for (const dir of expandedPaths) {
-        if (!directoryRequests.has(dir)) void refreshDirectory(dir);
-      }
-    }, 8000);
-
-    return () => clearInterval(interval);
-  }, [directoryRequests, expandedPaths, files.listDirectory, refreshDirectory, treeActive]);
+    document.addEventListener('visibilitychange', refresh);
+    const interval = setInterval(refresh, 8000);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      clearInterval(interval);
+    };
+  }, [directoryRequests, files.listDirectory, loadDirectory, visibleDirectories]);
 
   return {
     mapDirectoryEntries, loadDirectory, refreshRoot, refreshDirectory,

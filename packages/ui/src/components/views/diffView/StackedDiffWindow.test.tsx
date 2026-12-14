@@ -131,3 +131,61 @@ test('without windowing every stacked row mounts regardless of intersection', as
     await act(async () => root.unmount());
   });
 });
+
+test('a resize above the reader keeps their row, without overriding navigation or anchoring at the top', async () => {
+  await withDom(async () => {
+    const { createRoot } = await import('react-dom/client');
+    const { StackedDiffWindow } = await import('./StackedDiffWindow');
+    const original = globalThis.ResizeObserver;
+    const notify = new Set<() => void>();
+    class ManualResize implements ResizeObserver {
+      constructor(private readonly handler: ResizeObserverCallback) {}
+      fire = () => this.handler([], this);
+      observe() { notify.add(this.fire); }
+      unobserve() { notify.delete(this.fire); }
+      disconnect() { notify.delete(this.fire); }
+    }
+    globalThis.ResizeObserver = ManualResize;
+    const scroller = document.createElement('div');
+    document.body.append(scroller);
+    let height = 100;
+    const root = createRoot(scroller);
+    const files = [fileOf('before'), fileOf('reading'), fileOf('after')];
+    const resize = (value: number) => {
+      height = value;
+      notify.forEach((fire) => fire());
+    };
+    const scroll = (top: number) => {
+      scroller.scrollTop = top;
+      scroller.dispatchEvent(new window.Event('scroll'));
+    };
+    try {
+      await act(async () => root.render(
+        <div data-diff-virtual-content="">
+          <StackedDiffWindow
+            files={files} windowed={false} scrollRef={{ current: scroller }} expandedFiles={new Set()}
+            pinnedFiles={new Set()} registerPlaceholder={() => {}} onActivate={() => {}} renderEntry={() => null}
+          />
+        </div>
+      ));
+      const rows = scroller.querySelectorAll<HTMLElement>('[data-stacked-diff-path]');
+      rows.forEach((row, i) => {
+        row.getBoundingClientRect = () => new window.DOMRect(0, (i ? height + (i - 1) * 100 : 0) - scroller.scrollTop, 300, i ? 100 : height);
+      });
+      scroll(135);
+      resize(175);
+      expect(scroller.scrollTop).toBe(210);
+      scroller.scrollTop = 45;
+      resize(200);
+      expect(scroller.scrollTop).toBe(45);
+      scroll(0);
+      resize(240);
+      expect(scroller.scrollTop).toBe(0);
+    } finally {
+      await act(async () => root.unmount());
+      globalThis.ResizeObserver = original;
+      scroller.remove();
+    }
+    expect(notify.size).toBe(0);
+  });
+});

@@ -104,3 +104,23 @@ export const getDisplayPath = (root: string | null, path: string): string => {
   const relative = normalizedFilePath.slice(root.length);
   return relative.startsWith('/') ? relative.slice(1) : relative;
 };
+
+export const expandedFoldersOnScreen = (root: string, expandedPaths: readonly string[]): string[] => {
+  const base = normalizePath(root);
+  if (!base) return [];
+  const rootKey = toComparablePath(base);
+  const folders = new Map<string, string>();
+  for (const path of expandedPaths) {
+    const folder = normalizePath(path);
+    const key = toComparablePath(folder);
+    if (key === rootKey || !isPathWithinRoot(folder, base) || /(?:^|\/)\.{1,2}(?:\/|$)/.test(folder)) continue;
+    folders.set(key, folder);
+  }
+  const visible: string[] = [];
+  for (const folder of folders.values()) {
+    if (getAncestorPaths(folder, base).every((ancestor) => folders.has(toComparablePath(ancestor)))) {
+      visible.push(folder);
+    }
+  }
+  return visible.sort((left, right) => left.split('/').length - right.split('/').length);
+};

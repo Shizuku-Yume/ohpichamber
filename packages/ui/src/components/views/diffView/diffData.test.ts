@@ -8,6 +8,7 @@ import {
     createComparisonDiffFromPatch,
     createComparisonDiffFromVersions,
     patchShowsLine,
+    refreshDiffData,
 } from './diffData';
 
 const patchOf = (lines: string[]) => [
@@ -97,5 +98,25 @@ describe('patchShowsLine', () => {
         expect(patchShowsLine(patch, 43, 'additions')).toBe(true);
         expect(patchShowsLine(patch, 44, 'additions')).toBe(false);
         expect(patchShowsLine(patch, 40, 'deletions')).toBe(true);
+    });
+});
+
+describe('stable live diff refresh', () => {
+    test('a repeated patch keeps the parsed file and changes invalidate it', () => {
+        const response = { diff: patchOf(['-first', '+second']), submodule: null };
+        const shown = refreshDiffData(null, 'src/a.ts', response, 'patch');
+        expect(shown.fileDiff).toBeDefined();
+        expect(refreshDiffData(shown, 'src/a.ts', { ...response }, 'patch')).toBe(shown);
+        expect(refreshDiffData(shown, 'src/a.ts', response, 'full')).not.toBe(shown);
+        expect(refreshDiffData(shown, 'src/a.ts', { ...response, diff: patchOf(['-first', '+third']) }, 'patch')).not.toBe(shown);
+    });
+    test('full versions compare both sides, binary state and submodule metadata', () => {
+        const response = { path: 'doc.xlsx', original: 'before', modified: 'after', isBinary: true, submodule: null };
+        const shown = refreshDiffData(null, 'doc.xlsx', response, 'full');
+        expect(refreshDiffData(shown, 'doc.xlsx', { ...response }, 'full')).toBe(shown);
+        const submodule = { headCommit: 'abc', indexCommit: 'abc', worktreeCommit: 'def', hasTrackedChanges: false, hasUntrackedFiles: false, hasConflict: false };
+        for (const change of [{ original: '' }, { modified: '' }, { isBinary: false }, { submodule }]) {
+            expect(refreshDiffData(shown, 'doc.xlsx', { ...response, ...change }, 'full')).not.toBe(shown);
+        }
     });
 });

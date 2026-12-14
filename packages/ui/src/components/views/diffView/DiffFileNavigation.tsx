@@ -10,18 +10,22 @@ import { ReviewFileMark } from '@/components/review/ReviewFileMark';
 import { useI18n } from '@/lib/i18n';
 import { buildDiffTreeRows } from '../diffFileTree';
 import type { FileEntry } from './types';
+import { FileReviewToggle } from './FileReviewToggle';
+import type { useDiffReview } from './useDiffReview';
 import { formatDiffTotals } from './diffData';
 
 interface FileListProps {
     changedFiles: FileEntry[];
     selectedFile: string | null;
     onSelectFile: (path: string) => void;
+    review?: ReturnType<typeof useDiffReview>;
 }
 
 export const FileList = React.memo<FileListProps>(({
     changedFiles,
     selectedFile,
     onSelectFile,
+    review,
 }) => {
     const { t } = useI18n();
     if (changedFiles.length === 0) return null;
@@ -34,12 +38,12 @@ export const FileList = React.memo<FileListProps>(({
                     const isActive = selectedFile === file.path;
 
                     return (
-                        <li key={file.path}>
+                        <li key={file.path} className="flex items-center">
                             <button
                                 type="button"
                                 onClick={() => onSelectFile(file.path)}
                                 className={cn(
-                                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start transition-colors',
+                                    'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-start transition-colors',
                                     isActive
                                         ? 'bg-interactive-selection text-interactive-selection-foreground'
                                         : 'text-muted-foreground hover:bg-interactive-hover hover:text-foreground'
@@ -63,6 +67,7 @@ export const FileList = React.memo<FileListProps>(({
                                 </span>
                                 {formatDiffTotals(file.insertions, file.deletions)}
                             </button>
+                            {review && <FileReviewToggle path={file.path} reviewed={review.reviewed.has(file.path)} toggle={review.toggle} />}
                         </li>
                     );
                 })}
@@ -70,10 +75,26 @@ export const FileList = React.memo<FileListProps>(({
         </ScrollableOverlay>
     );
 });
+function revealSelected(active: HTMLButtonElement | null) {
+    const scroller = active?.closest<HTMLElement>('.overlay-scrollbar-target');
+    if (!active || !scroller) return;
+    const viewport = scroller.getBoundingClientRect();
+    const row = active.getBoundingClientRect();
+    if (!viewport.height || !row.height) return;
+    if (row.bottom <= viewport.top || row.top >= viewport.bottom) {
+        scroller.scrollTop += row.top - viewport.top - (viewport.height - row.height) / 2;
+    } else if (row.top < viewport.top) {
+        scroller.scrollTop += row.top - viewport.top;
+    } else if (row.bottom > viewport.bottom) {
+        scroller.scrollTop += row.bottom - viewport.bottom;
+    }
+}
+
 export const FileTree = React.memo<FileListProps>(({
     changedFiles,
     selectedFile,
     onSelectFile,
+    review,
 }) => {
     const { t } = useI18n();
     const [collapsedDirectories, setCollapsedDirectories] = React.useState<ReadonlySet<string>>(() => new Set());
@@ -137,10 +158,11 @@ export const FileTree = React.memo<FileListProps>(({
                     const descriptor = describeChange(row.file);
                     const isActive = selectedFile === row.file.path;
                     return (
-                        <li key={row.key} className="relative" data-tree-disclosure-path={row.file.path}>
+                        <li key={row.key} className="relative flex items-center" data-tree-disclosure-path={row.file.path}>
                             <FileTreeIndentGuides depth={row.depth} />
                             <button
                                 type="button"
+                                ref={isActive ? revealSelected : undefined}
                                 onClick={() => onSelectFile(row.file.path)}
                                 aria-current={isActive ? 'true' : undefined}
                                 className={cn(
@@ -161,6 +183,11 @@ export const FileTree = React.memo<FileListProps>(({
                                     />
                                 </FileTreeRowEnd>
                             </button>
+                            {review && (
+                                <span className="sticky end-0 shrink-0 bg-background">
+                                    <FileReviewToggle path={row.file.path} reviewed={review.reviewed.has(row.file.path)} toggle={review.toggle} />
+                                </span>
+                            )}
                         </li>
                     );
                 })}

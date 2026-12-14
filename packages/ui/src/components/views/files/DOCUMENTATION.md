@@ -18,6 +18,8 @@ This module owns shared file-tree behavior, file-editor handoffs and artifact pr
 
 `FilesView` and `SidebarFilesTree` hold directory snapshots in component state. `DirectoryRequests` deduplicates in-flight reads per path, allows explicit mutation refreshes to supersede them, and clears on scope change or unmount; callers also verify runtime identity on completion.
 
+On the phone `FilesView` lists the root and expanded folders whose ancestors are also expanded. A closed ancestor keeps its descendants' expansion preferences without polling them. Showing the tree after an editor, background tab or hidden surface refreshes reachable folders; opening a new branch does not reread unrelated branches. Explicit refresh includes visible descendants.
+
 Directory arrays keep reference identity when rendered fields and order match. `fileTreeStatus.ts` indexes paths and ancestors once per Git snapshot, while open-file membership uses its own set so tab switches do not rebuild Git indexes.
 
 `SidebarFilesTree`, `FilesView` and `MobileFilesSurface` pass `respectGitignore` unless "Show gitignored files" is enabled, delegating filtering to server `git check-ignore` inside repositories and falling back to hiding `node_modules` outside repositories.
@@ -26,13 +28,13 @@ Directory arrays keep reference identity when rendered fields and order match. `
 
 `MobileFilesSurface` keeps the name query on request failure for retry, reports empty results only after a successful search, and isolates folder-listing errors from name search.
 
-Where the runtime exposes `files.searchContents` (web and desktop; mobile keeps name search), the sidebar search icon toggles to content search (`useFileContentSearch`) with a regex `.*` toggle. It sends debounced queries with hidden/gitignore settings, aborts superseded requests (cancelling server ripgrep) and discards stale responses. Single-click opens a preview tab (`openContextFileAtLine` with `preview`); double-click pins it; cards drag into chat. Truncation ("Showing the first N matches"), server deadlines, invalid regex reasons, missing ripgrep and request failures render explicitly rather than as empty results.
+Where the runtime exposes `files.searchContents` (web and desktop; mobile keeps name search), the sidebar search icon toggles to content search (`useFileContentSearch`) with a regex `.*` toggle. It sends debounced queries with hidden/gitignore settings, aborts superseded requests (cancelling server ripgrep) and discards stale responses. The result is keyed to the current request at render time so the first frame of a new directory, query or filter cannot expose an earlier result. Single-click opens a preview tab (`openContextFileAtLine` with `preview`); double-click pins it; cards drag into chat. Truncation ("Showing the first N matches"), server deadlines, invalid regex reasons, missing ripgrep and request failures render explicitly rather than as empty results.
 
 `FilesView` has no tab strip and skips loading a tree on desktop. Closing a file from the editor (`Cmd/Ctrl+W` via `ohpichamber:close-tab` in `lib/closeTabTarget.ts` or the unsaved prompt) routes through `onCloseFile` to `closeContextFile`. On mobile, opening a file replaces the tree in the same scroller (`memoryKey` per workspace root) and restores its scroll offset before repaint; loading, failed, stale or superseded lists do not overwrite the active list.
 
 Context panels pass actual visibility (panel open, active tab, editor toggle) to each file surface:
 
-- Hidden surfaces keep drafts, loaded content and scroll state, pause polling (expanded directories every 8s, visible open file every 2s; document-hidden pauses both), and re-check freshness once when shown. Autosave runs regardless of visibility.
+- Hidden surfaces keep drafts, loaded content and scroll state, pause polling (root and reachable expanded directories every 8s, visible open file every 2s; document-hidden pauses both), and re-check freshness once when shown. Autosave runs regardless of visibility.
 - Background polling never supersedes an in-flight directory read; explicit post-mutation refreshes do. Directory failures stay local and keep prior snapshots.
 - Outside-workspace files read directly through the active runtime without native file grants. Server-backed text reads and metadata stats enforce a 30s deadline, including body reads.
 - Unreadable or missing files stay selected with their error so the editor never falls back to another tab; `openFilePollStep` keeps polling missing files (reloading on return) while preserving unsaved edits and never auto-reloading existing unreadable files.

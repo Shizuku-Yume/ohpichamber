@@ -28,6 +28,17 @@ remain in their existing neighbouring modules.
   line counts. Refresh keeps the previous diff visible until replacement, but
   switching between staged and unstaged clears that side's old content even
   while the entry is hidden or collapsed.
+- A refresh with the same patch (or full file versions), context and submodule
+  keeps the displayed object. Existing hunk positions can stay visible while the
+  same side refreshes, but mutation controls require the new authoritative patch.
+- A non-windowed stack tracks the first visible row on resize and reorder. It
+  leaves explicit navigation, removed anchors, the top edge and virtual lists
+  alone. A newly selected tree row centers only if fully out of view.
+- Review checkmarks belong to this DiffView, not to server review threads.
+  Marking a row keeps the selection. Marking a header steps forward in navigation
+  order to the next unmarked file without wrapping. Disappearing rows, changed
+  scopes, sides, status or revisions invalidate marks. Turn snapshots use object
+  identity. An unscoped working-tree invalidation clears local working marks.
 - Tree mode expands its selected file for fetching as well as rendering.
   Otherwise its default first file can wait forever for an unrequested patch.
 - A navigation scroll owns the position until the reader moves it. Entries above

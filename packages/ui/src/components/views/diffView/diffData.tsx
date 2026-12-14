@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { type GitStatus, type GitSubmoduleState } from '@/lib/api/types';
+import { type GitStatus, type GitSubmoduleState, type GitFileDiffResponse, type GitPathDiffResponse } from '@/lib/api/types';
 import { toAbsoluteFilePath } from '@/lib/path-utils';
 import { fileDiffFromPatch, isBinaryPatch } from '@/lib/diff/patchFileDiff';
 import { parseDiffFromFile, type FileDiffMetadata } from '@pierre/diffs';
@@ -61,6 +61,24 @@ export const createTextDiffDataFromPatch = (filePath: string, patch: string, con
         fileDiff: fileDiffFromPatch(filePath, patch, { complete: contextMode === 'full' }),
         contextMode,
     };
+};
+
+export const refreshDiffData = (
+    shown: DiffData | null,
+    filePath: string,
+    response: GitPathDiffResponse | GitFileDiffResponse,
+    contextMode: DiffContextMode,
+): DiffData => {
+    const sameSubmodule = shown && JSON.stringify(shown.submodule ?? null) === JSON.stringify(response.submodule);
+    if ('diff' in response) {
+        if (sameSubmodule && shown.patch === response.diff && shown.contextMode === contextMode) return shown;
+        return { ...createTextDiffDataFromPatch(filePath, response.diff, contextMode), submodule: response.submodule };
+    }
+    const original = response.original ?? '';
+    const modified = response.modified ?? '';
+    if (sameSubmodule && shown.contextMode === 'full' && shown.patch === undefined
+        && shown.original === original && shown.modified === modified && shown.isBinary === response.isBinary) return shown;
+    return { original, modified, isBinary: response.isBinary, submodule: response.submodule, contextMode: 'full' };
 };
 
 export const LARGE_PATCH_CHARS = 1_000_000;

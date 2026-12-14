@@ -122,3 +122,18 @@ describe('useFileContentSearch', () => {
     expect(last()).toEqual({ status: 'idle' });
   });
 });
+
+test('the first render in a new search scope never offers matches from the previous scope', async () => {
+  await render();
+  requests[0].resolve({ status: 'ok', matches: [match], stopped: null });
+  await settle();
+  expect(last().status).toBe('results');
+  states = [];
+  await render({ directory: '/other' });
+  expect(states[0]).toEqual({ status: 'searching' });
+  requests[1].resolve({ status: 'ok', matches: [], stopped: null });
+  await settle();
+  states = [];
+  await render({ directory: '/other', query: 'changed' });
+  expect(states[0]).toEqual({ status: 'searching' });
+});

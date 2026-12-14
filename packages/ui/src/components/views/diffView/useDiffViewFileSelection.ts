@@ -97,5 +97,5 @@ export function useDiffViewFileSelection({
         diff_previous_file: (event) => stepChangedFile(event, -1),
     });
 
-    return { treeSelectedFile, handleSelectFileAndScroll, getFileStaged, handleSelectFile };
+    return { navigationFiles, treeSelectedFile, handleSelectFileAndScroll, getFileStaged, handleSelectFile };
 }

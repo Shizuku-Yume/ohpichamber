@@ -25,6 +25,7 @@ import { useDiffViewTreeLayout } from './diffView/useDiffViewTreeLayout';
 import { useDiffViewStackedEntries } from './diffView/useDiffViewStackedEntries';
 import { useDiffViewFileSelection } from './diffView/useDiffViewFileSelection';
 import { useDiffViewFind } from './diffView/useDiffViewFind';
+import { useDiffReview } from './diffView/useDiffReview';
 import { useDiffViewEditor } from './diffView/useDiffViewEditor';
 import { DiffViewToolbar } from './diffView/DiffViewToolbar';
 import { MultiFileDiffEntry } from './diffView/MultiFileDiffEntry';
@@ -266,7 +267,7 @@ export const DiffView: React.FC<DiffViewProps> = ({
         fileTreeLayoutRef, draggingFileTree, fileTreeWidth,
         handleFileTreeResizeStart, handleFileTreeResizeKey } = useDiffViewTreeLayout();
     const {
-        treeSelectedFile, handleSelectFileAndScroll, getFileStaged, handleSelectFile,
+        navigationFiles, treeSelectedFile, handleSelectFileAndScroll, getFileStaged, handleSelectFile,
     } = useDiffViewFileSelection({
         isTreeMode, changedFiles, displayFile, expandedFiles, expandStackedFile,
         cancelPendingScrollAlignment, setDisplayFile, setDisplayFileStaged, diffScrollRef, shouldPinAfterAlignRef,
@@ -286,6 +287,16 @@ export const DiffView: React.FC<DiffViewProps> = ({
             setDiffLayoutForAllFiles, rootDirectory, effectiveDirectory,
             git, activeDiffStaged, setDiff, files, openContextFileAtLine, setComparisonRetryRevision,
         });
+    const reviewRevision = React.useCallback((file: FileEntry) => activeDiffScope === 'turn'
+        ? lastTurnDiffData.get(file.path) ?? JSON.stringify([turnSessionId, turnId])
+        : JSON.stringify([
+            runtimeKey, effectiveDirectory, activeDiffScope, currentBranch, comparisonRangeKey, file.previousPath,
+            file.index, file.working_dir, file.insertions, file.deletions,
+            comparisonRangeKey ? comparisonPathRevisions?.get(file.path)
+                : [getFileStaged(file.path), workingTreeRevision, fileDiffRefreshNonce.get(file.path)],
+        ]), [runtimeKey, effectiveDirectory, activeDiffScope, currentBranch, comparisonRangeKey,
+            comparisonPathRevisions, getFileStaged, workingTreeRevision, fileDiffRefreshNonce, lastTurnDiffData, turnSessionId, turnId]);
+    const review = useDiffReview(navigationFiles, reviewRevision, handleSelectFileAndScroll);
     const pinnedStackedFiles = React.useMemo(() => {
         const paths = new Set<string>();
         if (pinnedStackedTarget) paths.add(pinnedStackedTarget);
@@ -312,6 +323,8 @@ export const DiffView: React.FC<DiffViewProps> = ({
                     isExpanded={isExpanded}
                     isMounted={isSingleFile || mountedStackedFiles.has(file.path) || file.path === pinnedStackedTarget}
                     onSelect={handleSelectFile}
+                    reviewed={review.reviewed.has(file.path)}
+                    onToggleReviewed={review.toggle}
                     onExpandedChange={handleStackedEntryExpandedChange}
                     {...handles}
                     registerSectionRef={registerSectionRef}
@@ -341,7 +354,7 @@ export const DiffView: React.FC<DiffViewProps> = ({
                 {isTreeMode && (
                     <>
                         <section className="flex max-w-[50%] flex-shrink-0 flex-col" style={{ width: `${fileTreeWidth}px` }}>
-                            <FileTree changedFiles={changedFiles} selectedFile={treeSelectedFile?.path ?? null} onSelectFile={handleSelectFileAndScroll} />
+                            <FileTree changedFiles={changedFiles} selectedFile={treeSelectedFile?.path ?? null} onSelectFile={handleSelectFileAndScroll} review={review} />
                         </section>
                         <div
                             role="separator"
@@ -365,7 +378,7 @@ export const DiffView: React.FC<DiffViewProps> = ({
                             <span className="typography-ui-header font-semibold text-foreground">{t('diffView.section.files')}</span>
                             <span className="typography-meta text-muted-foreground">{changedFiles.length}</span>
                         </div>
-                        <FileList changedFiles={changedFiles} selectedFile={null} onSelectFile={handleSelectFileAndScroll} />
+                        <FileList changedFiles={changedFiles} selectedFile={null} onSelectFile={handleSelectFileAndScroll} review={review} />
                     </section>
                 )}
                 <div className="relative flex-1 min-w-0 min-h-0 h-full">
@@ -399,6 +412,7 @@ export const DiffView: React.FC<DiffViewProps> = ({
                                         key={JSON.stringify([runtimeKey, effectiveDirectory])}
                                         files={stackedEntriesPending ? changedFiles.slice(0, stackedEntryCount) : changedFiles}
                                         windowed={windowStackedRows}
+                                        visible={visible}
                                         scrollRef={diffScrollRef}
                                         expandedFiles={expandedFiles}
                                         pinnedFiles={pinnedStackedFiles}

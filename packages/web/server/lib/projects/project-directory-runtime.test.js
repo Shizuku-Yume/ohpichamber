@@ -11,6 +11,7 @@ const createTestRuntime = (overrides = {}) => {
     path: {
       resolve: (p) => p,
     },
+    checkDirectory: async () => 'available',
     normalizeDirectoryPath: (value) => value,
     readSettingsFromDiskMigrated: async () => ({}),
     getReadSettingsFromDiskMigrated: () => async () => ({}),
@@ -40,6 +41,17 @@ describe('project directory runtime', () => {
       const result = await runtime.validateDirectoryPath('/symlink/path/to/project');
 
       expect(result).toEqual({ ok: true, directory: '/real/path/to/project', requestedDirectory: '/symlink/path/to/project' });
+    });
+
+    it('rechecks a recreated directory instead of activating a cached symlink target', async () => {
+      let destination = '/old';
+      const runtime = createTestRuntime({
+        fsPromises: { stat: async () => ({ isDirectory: () => true }), realpath: async () => destination },
+      });
+      expect((await runtime.validateDirectoryPath('/link')).directory).toBe('/old');
+      destination = '/new';
+      expect((await runtime.validateDirectoryPath('/link', { fresh: true })).directory).toBe('/new');
+      expect((await runtime.validateDirectoryPath('/link')).directory).toBe('/new');
     });
 
     it('returns error when candidate is empty', async () => {
@@ -79,7 +91,7 @@ describe('project directory runtime', () => {
 
       const result = await runtime.validateDirectoryPath('/nonexistent');
 
-      expect(result).toEqual({ ok: false, error: 'Directory not found' });
+      expect(result).toEqual({ ok: false, error: 'Directory not found', reason: 'not-found', requestedDirectory: '/nonexistent' });
     });
 
     it('returns error when access is denied', async () => {
@@ -105,7 +117,7 @@ describe('project directory runtime', () => {
 
       const result = await runtime.validateDirectoryPath('/deleted-after-stat');
 
-      expect(result).toEqual({ ok: false, error: 'Directory not found' });
+      expect(result).toEqual({ ok: false, error: 'Directory not found', reason: 'not-found', requestedDirectory: '/deleted-after-stat' });
     });
   });
 

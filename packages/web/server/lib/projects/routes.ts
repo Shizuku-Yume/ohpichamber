@@ -1,5 +1,4 @@
 import { isRecord as isObjectRecord } from '../shared/guards.js';
-import path from 'node:path';
 import { z } from 'zod';
 import { createProjectIdFromPath } from './project-id.js';
 import { actionPlatformOf, isProjectSetupValidationError } from './project-setup.js';
@@ -11,7 +10,7 @@ import type { createProjectConfigRuntime } from './project-config.js';
 
 export interface ProjectDirectoryDependencies {
   fsPromises: Pick<typeof import('node:fs/promises'), 'mkdir'>;
-  validateDirectoryPath: (directory: string) => Promise<DirectoryValidation>;
+  validateDirectoryPath: (directory: string, options?: { fresh?: boolean }) => Promise<DirectoryValidation>;
   readSettingsFromDisk: () => Promise<SettingsDocument>;
   sanitizeProjects: (projects: SettingsDocument[string]) => SessionProject[] | null | undefined;
   persistSettings: (settings: { projects: SessionProject[]; activeProjectId: string; lastDirectory: string }) => Promise<FormattedSettings | SettingsDocument>;
@@ -46,11 +45,11 @@ export const registerProjectDirectoryRoutes = (app: Application, dependencies: P
         return problem(res, 400, 'INVALID_REQUEST', 'Path is required');
       }
 
-      if (create) {
-        await fsPromises.mkdir(path.resolve(requestedPath), { recursive: true });
+      let validated = await validateDirectoryPath(requestedPath);
+      if (create && !validated.ok && validated.reason === 'not-found' && validated.requestedDirectory) {
+        await fsPromises.mkdir(validated.requestedDirectory, { recursive: true });
+        validated = await validateDirectoryPath(requestedPath, { fresh: true });
       }
-
-      const validated = await validateDirectoryPath(requestedPath);
       if (!validated.ok) {
         return problem(res, 400, 'INVALID_REQUEST', validated.error);
       }

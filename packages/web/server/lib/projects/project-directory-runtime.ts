@@ -70,14 +70,15 @@ export const createProjectDirectoryRuntime = (dependencies: ProjectDirectoryDepe
       return null;
     }
     const trimmed = value.trim();
-    if (!trimmed) {
+    if (!trimmed || trimmed.includes('\0')) {
       return null;
     }
     const normalized = normalizeDirectoryPath(trimmed);
+    if (!normalized.trim() || normalized.includes('\0')) return null;
     return path.resolve(normalized);
   };
 
-  const validateDirectoryPath = async (candidate: JsonValue | undefined): Promise<ProjectDirectoryValidation> => {
+  const validateDirectoryPath = async (candidate: JsonValue | undefined, { fresh = false } = {}): Promise<ProjectDirectoryValidation> => {
     const resolved = resolveDirectoryCandidate(candidate);
     if (!resolved) {
       return { ok: false, error: 'Directory parameter is required' };
@@ -90,12 +91,13 @@ export const createProjectDirectoryRuntime = (dependencies: ProjectDirectoryDepe
       if (!stats.isDirectory()) {
         return { ok: false, error: 'Specified path is not a directory' };
       }
+      if (fresh) realpathCache.clear();
       const realPath = await realpathCache.resolve(resolved);
       return { ok: true, directory: realPath, requestedDirectory: resolved };
     } catch (error) {
       const err = error;
       if (isDirectoryError(err) && err.code === 'ENOENT') {
-        return { ok: false, error: 'Directory not found' };
+        return { ok: false, error: 'Directory not found', reason: 'not-found', requestedDirectory: resolved };
       }
       if (isDirectoryError(err) && err.code === 'EACCES') {
         return { ok: false, error: 'Access to directory denied' };

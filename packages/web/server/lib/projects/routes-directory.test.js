@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs/promises';
+import { createProjectDirectoryRuntime } from './project-directory-runtime.js';
 import { registerCommonRequestMiddleware } from '../server-frame/core-routes.js';
 import { registerProjectDirectoryRoutes } from './routes.js';
 
@@ -20,16 +23,24 @@ const createApp = (overrides = {}) => {
   return { app, dependencies };
 };
 
+const missing = (requestedDirectory) => ({ ok: false, reason: 'not-found', error: 'Directory not found', requestedDirectory });
+const missingThenValid = (directory) => vi.fn()
+  .mockResolvedValueOnce(missing(directory))
+  .mockResolvedValueOnce({ ok: true, directory });
+
 describe('OhPiChamber project directory route', () => {
   it('creates and activates a requested project outside the active workspace', async () => {
-    const { app, dependencies } = createApp();
+    const { app, dependencies } = createApp({
+      validateDirectoryPath: missingThenValid('/projects/testing-one'),
+    });
 
     const response = await request(app)
       .post('/api/ohpichamber/directory')
       .send({ path: '/projects/testing-one', create: true })
       .expect(200);
 
-    expect(dependencies.fsPromises.mkdir).toHaveBeenCalledWith(path.resolve('/projects/testing-one'), { recursive: true });
+    expect(dependencies.fsPromises.mkdir).toHaveBeenCalledWith('/projects/testing-one', { recursive: true });
+    expect(dependencies.validateDirectoryPath).toHaveBeenCalledTimes(2);
     expect(dependencies.validateDirectoryPath).toHaveBeenCalledWith('/projects/testing-one');
     expect(response.body).toMatchObject({
       success: true,
@@ -41,6 +52,59 @@ describe('OhPiChamber project directory route', () => {
       },
     });
     expect(response.body.settings.activeProjectId).toBe(response.body.settings.projects[0].id);
+  });
+
+  it('does not create an already valid directory', async () => {
+    const { app, dependencies } = createApp();
+    await request(app).post('/api/ohpichamber/directory').send({ path: '/existing', create: true }).expect(200);
+    expect(dependencies.validateDirectoryPath).toHaveBeenCalledOnce();
+    expect(dependencies.fsPromises.mkdir).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { ok: false, error: 'Directory not found' },
+    { ok: false, error: 'Access to directory denied' },
+    { ok: false, error: 'Specified path is not a directory' },
+    { ok: false, reason: 'not-found', error: 'Missing resolved path' },
+  ])('does not infer permission to create from the error message: %j', async (validation) => {
+    const { app, dependencies } = createApp({ validateDirectoryPath: vi.fn(async () => validation) });
+    const response = await request(app).post('/api/ohpichamber/directory').send({ path: '/refused', create: true }).expect(400);
+    expect(response.body).toMatchObject({ code: 'INVALID_REQUEST', detail: validation.error });
+    expect(dependencies.fsPromises.mkdir).not.toHaveBeenCalled();
+    expect(dependencies.persistSettings).not.toHaveBeenCalled();
+  });
+
+  it('does not activate a directory that fails revalidation', async () => {
+    const validateDirectoryPath = vi.fn().mockResolvedValueOnce(missing('/resolved/new'))
+      .mockResolvedValueOnce({ ok: false, error: 'Access to directory denied' });
+    const { app, dependencies } = createApp({ validateDirectoryPath });
+    await request(app).post('/api/ohpichamber/directory').send({ path: '~/new', create: true }).expect(400);
+    expect(dependencies.fsPromises.mkdir).toHaveBeenCalledWith('/resolved/new', { recursive: true });
+    expect(validateDirectoryPath).toHaveBeenLastCalledWith('~/new', { fresh: true });
+    expect(dependencies.persistSettings).not.toHaveBeenCalled();
+  });
+
+  it('creates only the expanded, reachable path and leaves refused paths absent on disk', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'project-create-'));
+    try {
+      const target = path.join(root, 'created');
+      const { validateDirectoryPath } = createProjectDirectoryRuntime({
+        fsPromises: fs, path, readSettingsFromDiskMigrated: async () => ({}), sanitizeProjects: (value) => value,
+        normalizeDirectoryPath: (value) => value === '~/created' ? target : value,
+        checkDirectory: async (value) => value === target ? 'available' : 'unreachable',
+      });
+      const { app, dependencies } = createApp({ fsPromises: fs, validateDirectoryPath });
+      for (const refused of [path.join(root, 'denied', 'nested'), path.join(root, 'invalid\0path')]) {
+        await request(app).post('/api/ohpichamber/directory').send({ path: refused, create: true }).expect(400);
+      }
+      expect(await fs.readdir(root)).toEqual([]);
+      expect(dependencies.persistSettings).not.toHaveBeenCalled();
+      const result = await request(app).post('/api/ohpichamber/directory').send({ path: '~/created', create: true }).expect(200);
+      expect(await fs.readdir(root)).toEqual(['created']);
+      expect(result.body.path).toBe(await fs.realpath(target));
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 
   it('does not create a directory for the existing activation flow', async () => {
@@ -136,6 +200,7 @@ describe('OhPiChamber project directory route', () => {
 
   it('reports persistence failure rather than successful activation', async () => {
     const { app, dependencies } = createApp({
+      validateDirectoryPath: missingThenValid('/projects/new'),
       persistSettings: vi.fn(async () => { throw new Error('Settings write failed'); }),
     });
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHostPromptDeliveryRuntime } from '../host/prompt-delivery-runtime.js';
+import type { JsonValue } from '../shared/json-values.js';
 import { createSessionKnowledgeRuntime } from '../session-knowledge/runtime.js';
 import { createProjectIdFromPath } from './project-id.js';
 import { resolveProjectContextId } from './project-context-id.js';
@@ -40,9 +41,10 @@ describe('project context directory resolution', () => {
   it('captures the first prompt with fresh metadata and no pins', async () => {
     execFileSync('git', ['init', '--quiet', directory]);
     const readContext = vi.fn(async () => ({ notes: [], plans: [] }));
+    const readSessionMetadata = vi.fn(async (): Promise<JsonValue> => ({}));
     const sessionKnowledgeRuntime = createSessionKnowledgeRuntime({
       resolveProjectId: resolveProjectContextId,
-      readSessionMetadata: async () => ({}),
+      readSessionMetadata,
       projectContextRuntime: { readContext },
     });
     const scope = { sessionId: 'session-new', rootSessionId: 'session-new', projectId: 'project-a', workspaceId: 'workspace-a', cwd: directory };
@@ -58,6 +60,10 @@ describe('project context directory resolution', () => {
       options: { providerId: 'provider-a', modelId: 'model-a', agentId: null, variant: null, reasoningEffort: null },
     };
     expect(await delivery.capturePrompt(scope, request)).toEqual(request);
+    expect(readSessionMetadata).toHaveBeenCalledWith(scope.sessionId);
+    expect(readContext).not.toHaveBeenCalled();
+    readSessionMetadata.mockResolvedValue({ ohpichamber: { project_context_pins: { notes: ['pinned'] } } });
+    await delivery.capturePrompt(scope, request);
     expect(readContext).toHaveBeenCalledWith(createProjectIdFromPath(directory));
   });
 });

@@ -70,7 +70,13 @@ export interface KnowledgeEntries {
   'ohpichamber.lead-brief'?: string;
 }
 
+export interface KnowledgeReadError {
+  code: 'PINS_READ_FAILED' | 'PROJECT_READ_FAILED' | 'PLAN_READ_FAILED';
+  retryable: boolean;
+}
+
 export interface KnowledgeSummary {
+  error?: KnowledgeReadError;
   notes: Pick<KnowledgeNote, 'id' | 'body'>[];
   plans: Pick<KnowledgePlan, 'id' | 'title'>[];
   memory?: { global: number; project: number };

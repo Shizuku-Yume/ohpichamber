@@ -35,10 +35,29 @@ const debugDetailsSchema = z.object({
     }).optional(),
 });
 
-const githubDetailsSchema = z.object({
+const forgeDetailsSchema = z.object({
     status: z.string().optional(),
     conclusion: z.string().optional(),
     failedJobs: z.array(z.string()).optional(),
+    watch: z.object({
+        status: z.string().optional(),
+        state: z.string().optional(),
+    }).optional(),
+});
+
+const forgeSummary: ToolPresentation['describeResult'] = (result) => {
+    const parsed = forgeDetailsSchema.safeParse(result).data;
+    if (!parsed) return null;
+    const state = text(parsed.conclusion) ?? text(parsed.status) ?? text(parsed.watch?.status) ?? text(parsed.watch?.state);
+    const failedCount = parsed.failedJobs?.length ?? 0;
+    const failedPart = failedCount > 0 ? tt('chat.toolPart.summary.failedCount', { count: failedCount }) : null;
+    return [state, failedPart].filter(Boolean).join(' · ') || null;
+};
+
+const videoReadDetailsSchema = z.object({
+    diagnostic: z.string().optional(),
+    frameCount: z.number().int().nonnegative().optional(),
+    hasAudio: z.boolean().optional(),
 });
 
 const goalDetailsSchema = z.object({
@@ -92,14 +111,34 @@ export const STRUCTURED_TOOL_PRESENTATIONS = {
             const parts = [op, target].filter(Boolean);
             return parts.length > 0 ? parts.join(' · ') : null;
         },
+        describeResult: forgeSummary,
+    },
+    gitlab: {
+        label: 'GitLab', icon: 'git-repository', group: 'call', outputLanguage: 'text',
+        describeCall: (input) => {
+            const project = inputText(input, 'repo', 'group');
+            const mrs = z.array(z.string()).safeParse(input.mr).data;
+            const target = text(mrs?.join(', ')) ?? inputText(input, 'query', 'path', 'job', 'pipeline', 'mr', 'issue', 'ref');
+            return text([inputText(input, 'op'), project, target].filter(Boolean).join(' · '));
+        },
+        describeResult: forgeSummary,
+    },
+    video_read: {
+        label: 'Video Read', icon: 'file-video', group: 'call', outputLanguage: 'text',
+        describeCall: (input) => {
+            const start = detailNumber(input, 'start_seconds');
+            const end = detailNumber(input, 'end_seconds');
+            const range = start !== null && end !== null ? `${start}–${end}s` : null;
+            return [inputText(input, 'action'), inputText(input, 'video_id'), range].filter(Boolean).join(' · ') || null;
+        },
         describeResult: (result) => {
-            const parsed = githubDetailsSchema.safeParse(result).data;
-            if (!parsed) return null;
-            const state = text(parsed.conclusion) ?? text(parsed.status);
-            const failedCount = parsed.failedJobs?.length ?? 0;
-            const failedPart = failedCount > 0 ? tt('chat.toolPart.summary.failedCount', { count: failedCount }) : null;
-            const parts = [state, failedPart].filter(Boolean);
-            return parts.length > 0 ? parts.join(' · ') : null;
+            const details = videoReadDetailsSchema.safeParse(result).data;
+            if (!details) return null;
+            if (details.diagnostic) return text(details.diagnostic);
+            const count = details.frameCount;
+            const frames = count ? tt(count === 1 ? 'chat.toolPart.summary.imageSingle' : 'chat.toolPart.summary.imagePlural', { count }) : null;
+            const audio = details.hasAudio === undefined ? null : `${tt('chat.modelControls.modality.audio')} ${details.hasAudio ? '✓' : '✗'}`;
+            return [frames, audio].filter(Boolean).join(' · ') || null;
         },
     },
     checkpoint: {

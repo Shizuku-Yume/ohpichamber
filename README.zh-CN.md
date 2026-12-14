@@ -63,14 +63,14 @@
 
 ### Web 与 PWA (CLI)
 
-运行环境需要 Node.js 24.14+、`PATH` 中的 Bun 1.3.14+ 以及 `git`：
+请确保 `PATH` 中有 Node.js 24.14+ 和 `git`：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
 ohpichamber --ui-password your-strong-password
 ```
 
-也可以直接使用 `bun add -g ohpichamber` 或 `npm install -g ohpichamber` 安装 CLI。首次启动会从 GitHub Release 下载当前平台的 Agent 运行时（约 250 MB）；无法访问 GitHub 的机器可以先下载 Release 里的 `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz`，再用 `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` 指向它。启动后打开终端输出的地址（默认 `http://localhost:3000`）并输入界面密码登录。常用参数与子命令包括 `--port`、`--lan`、`tunnel`、`startup enable` 与 `connect-url --qr`。
+也可以直接使用 `bun add -g ohpichamber` 或 `npm install -g ohpichamber` 安装 CLI。首次启动会从 GitHub Release 下载当前平台的 Agent 运行时（含 Bun，约 250 MB）；无法访问 GitHub 的机器可以先下载 Release 里的 `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz`，再用 `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` 指向它。启动后打开终端输出的地址（默认 `http://localhost:3000`）并输入界面密码登录。常用参数与子命令包括 `--port`、`--lan`、`tunnel`、`startup enable` 与 `connect-url --qr`。
 
 当机器的 `PATH` 中没有其他 `omp` 二进制文件时，OhPiChamber 会提供一个内置 `omp` 命令（Linux 与 macOS 下为 `~/.local/bin/omp`，Windows 下为 `omp.cmd`，Docker 镜像中为 `/usr/local/bin/omp`），与应用共用 `~/.omp/agent` 目录；若用户之后自行安装了 `omp`，该命令会自动让位。
 
@@ -86,7 +86,7 @@ curl -fsS http://localhost:3000/api/agent/v1/ready
 
 ## 本地开发
 
-从源码构建需要 Node.js 24.14+、`package.json` 中声明的 Bun 版本以及 `git`。
+从源码运行需要 Node.js 24.14+、`PATH` 中的 Bun 1.4.4+ 以及 `git`。开发时请使用 `package.json` 中指定的 Bun 版本。若缺少 OMP 压缩包，请在运行 `bun install` 前[按清单补齐](packages/agent-service/README.md#package-inputs)。
 
 | 命令 | 用途 |
 | --- | --- |

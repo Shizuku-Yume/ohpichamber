@@ -286,26 +286,36 @@ const waitSummary: ToolPresentation['describeResult'] = (result) => {
     return parts.length ? parts.join(' · ') : null;
 };
 
-const bashAsyncSchema = z.object({
-    jobId: z.string().min(1),
-    state: z.string().min(1),
-});
-
-const bashServiceSchema = z.object({
-    name: z.string().min(1),
-    state: z.string().optional(),
-    ready: z.boolean().optional(),
-    timedOut: z.boolean().optional(),
-    pid: z.number().optional(),
+const bashDetailsSchema = z.object({
+    async: z.object({
+        type: z.literal('bash').optional(),
+        jobId: z.string().trim().min(1),
+        state: z.enum(['running', 'completed', 'failed', 'cancelled']),
+    }).optional().catch(undefined),
+    backgroundJobs: z.array(z.object({ id: z.string().trim().min(1) })).optional().catch(undefined),
+    service: z.object({
+        name: z.string().min(1),
+        state: z.string().optional(),
+        ready: z.boolean().optional(),
+        timedOut: z.boolean().optional(),
+        pid: z.number().optional(),
+    }).optional().catch(undefined),
+    exitCode: z.number().optional().catch(undefined),
+    timedOut: z.boolean().optional().catch(undefined),
+    outputIncomplete: z.boolean().optional().catch(undefined),
 });
 
 const bashSummary: ToolPresentation['describeResult'] = (result) => {
+    const details = bashDetailsSchema.safeParse(result).data;
+    if (!details) return null;
+    const { async: handoff, backgroundJobs, service: serviceInfo, exitCode, timedOut } = details;
     const parts: string[] = [];
-    const asyncInfo = bashAsyncSchema.safeParse(detailValue(result, 'async')).data;
-    if (asyncInfo) {
-        parts.push(`job ${asyncInfo.jobId} · ${asyncInfo.state}`);
+    if (handoff && (handoff.state !== 'running' || (exitCode === undefined && !timedOut))) {
+        parts.push(`job ${handoff.jobId} · ${handoff.state}`);
     }
-    const serviceInfo = bashServiceSchema.safeParse(detailValue(result, 'service')).data;
+    if (backgroundJobs?.length) {
+        parts.push(tt('chat.eval.backgroundJob', { id: backgroundJobs.map((job) => job.id).join(', ') }));
+    }
     if (serviceInfo) {
         const readyText = serviceInfo.ready === true
             ? 'ready'
@@ -321,11 +331,13 @@ const bashSummary: ToolPresentation['describeResult'] = (result) => {
         ].filter(Boolean);
         parts.push(serviceParts.join(' · '));
     }
-    const exitCode = detailNumber(result, 'exitCode');
-    if (exitCode !== null) {
-        parts.push(exitCode === 0 ? 'exit 0' : `exit ${exitCode}`);
-    } else if (detailValue(result, 'timedOut') === true) {
-        parts.push('timed out');
+    if (exitCode !== undefined) {
+        parts.push(`exit ${exitCode}`);
+    } else if (timedOut) {
+        parts.push(tt('chat.toolPart.summary.timedOut'));
+    }
+    if (details.outputIncomplete) {
+        parts.push(tt('chat.toolPart.outputTruncated'));
     }
     return parts.length > 0 ? parts.join(' · ') : null;
 };

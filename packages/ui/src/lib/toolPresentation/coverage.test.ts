@@ -1,5 +1,8 @@
-import { describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { overrides } from '../../../../../package.json';
@@ -33,18 +36,6 @@ const tarball = (name: '@oh-my-pi/pi-coding-agent'): string => {
     return fileURLToPath(new URL(pin.slice('file:'.length), REPO_ROOT));
 };
 
-const listMembers = (archive: string, prefix: string): string[] => {
-    const result = spawnSync('tar', ['-tzf', archive, prefix], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-    if (result.status !== 0) throw new Error(`tar list failed for ${prefix}: ${result.stderr}`);
-    return result.stdout.split('\n').map((line) => line.trim()).filter(Boolean);
-};
-
-const readMembers = (archive: string, members: readonly string[]): string => {
-    const result = spawnSync('tar', ['-xOzf', archive, ...members], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
-    if (result.status !== 0) throw new Error(`tar failed for ${members.join(', ')}: ${result.stderr}`);
-    return result.stdout;
-};
-
 /** The string literals of a `const NAME = [...] as const` list in OMP's source. */
 const nameList = (source: string, constant: string): string[] => {
     const start = source.indexOf(`export const ${constant}`);
@@ -54,8 +45,7 @@ const nameList = (source: string, constant: string): string[] => {
     return [...source.slice(start, end).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? '');
 };
 
-const presenterModules = (indexSource: string, availableMembers: readonly string[]): string[] => {
-    const memberSet = new Set(availableMembers);
+const presenterModules = (indexSource: string, directory: string): string[] => {
     const modules = [...indexSource.matchAll(/import\s+["']\.\/([^"']+)["']/g)].map((match) => match[1] ?? '');
     expect(modules.length).toBeGreaterThan(15);
     return modules.map((spec) => {
@@ -65,7 +55,7 @@ const presenterModules = (indexSource: string, availableMembers: readonly string
             `package/src/ui/tools/${spec}/index.tsx`,
             `package/src/ui/tools/${spec}/index.ts`,
         ];
-        const resolved = candidates.find((candidate) => memberSet.has(candidate));
+        const resolved = candidates.find((candidate) => existsSync(join(directory, candidate)));
         if (!resolved) {
             throw new Error(`Could not resolve presenter module ./${spec} in @oh-my-pi/pi-coding-agent`);
         }
@@ -85,24 +75,33 @@ interface OmpToolNames {
 
 const ompNames = (): OmpToolNames => {
     const archive = tarball('@oh-my-pi/pi-coding-agent');
-    const codingAgent = readMembers(archive, ['package/src/tools/builtin-names.ts']);
-    const registry = readMembers(archive, ['package/src/ui/tools/registry.ts']);
-    expect(registry).toContain('export function registerToolPresenter');
-    const uiToolsIndex = readMembers(archive, ['package/src/ui/tools/index.ts']);
-    const uiToolFiles = listMembers(archive, 'package/src/ui/tools');
-    const modules = presenterModules(uiToolsIndex, uiToolFiles);
-    const presenterSources = readMembers(archive, modules);
-    return {
-        builtin: nameList(codingAgent, 'BUILTIN_TOOL_NAMES'),
-        hidden: nameList(codingAgent, 'HIDDEN_TOOL_NAMES'),
-        presenters: presenterNames(presenterSources),
-    };
+    // Scan the pinned archive once, not once per member or assertion.
+    const directory = mkdtempSync(join(tmpdir(), 'ohpichamber-tool-coverage-'));
+    try {
+        const builtinPath = 'package/src/tools/builtin-names.ts';
+        const result = spawnSync('tar', ['-xzf', archive, '-C', directory, builtinPath, 'package/src/ui/tools'], { encoding: 'utf8' });
+        if (result.status !== 0) throw new Error(`tar failed: ${result.error?.message ?? result.stderr}`);
+        const read = (path: string) => readFileSync(join(directory, path), 'utf8');
+        const codingAgent = read(builtinPath);
+        expect(read('package/src/ui/tools/registry.ts')).toContain('export function registerToolPresenter');
+        const modules = presenterModules(read('package/src/ui/tools/index.ts'), directory);
+        return {
+            builtin: nameList(codingAgent, 'BUILTIN_TOOL_NAMES'),
+            hidden: nameList(codingAgent, 'HIDDEN_TOOL_NAMES'),
+            presenters: modules.flatMap((path) => presenterNames(read(path))),
+        };
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
 };
 
 /** The fork's own tools: the Agent Service registers these beside OMP's. */
 const HOST_TOOL_NAMES = ['ohpichamber', 'ohpichamber_knowledge', 'web', 'notify', 'ohpichamber_render', 'ohpichamber_workflow', 'ohpichamber_usage'] as const;
 
 describe('OMP tool presentation coverage', () => {
+    let names: OmpToolNames;
+    beforeAll(() => { names = ompNames(); });
+
     test('resolve, reject, and propose parse OMP reason/title and details.action without inventing malformed values', () => {
         const propose = toolPresentation('propose');
         expect(propose.label).toBe('Propose');
@@ -122,20 +121,20 @@ describe('OMP tool presentation coverage', () => {
         expect(reject.describeCall({ reason: 'Wrong target branch' })).toBe('Wrong target branch');
         expect(reject.describeResult({ action: 'discard', reason: 'Wrong target branch' })).toBe('discard');
     });
+
     test('every OMP builtin and hidden tool has a registry entry', () => {
-        const { builtin, hidden } = ompNames();
+        const { builtin, hidden } = names;
         expect(builtin.length).toBeGreaterThan(25);
-        for (const name of [...builtin, ...hidden]) {
-            expect(`${name}: ${known(name)}`).toBe(`${name}: true`);
-        }
+        expect(hidden).toContain('video_read');
+        expect(builtin).toContain('gitlab');
+        expect([...builtin, ...hidden].filter((name) => !known(name))).toEqual([]);
     });
 
     test('every tool pi-coding-agent registers a UI presenter for has a registry entry', () => {
-        const { presenters } = ompNames();
+        const { presenters } = names;
         expect(presenters.length).toBeGreaterThan(20);
-        for (const name of presenters) {
-            expect(`${name}: ${known(name)}`).toBe(`${name}: true`);
-        }
+        expect(presenters).toContain('gitlab');
+        expect(presenters.filter((name) => !known(name))).toEqual([]);
     });
 
     test('the advisor and the fork host tools are covered', () => {
@@ -193,12 +192,62 @@ describe('OMP tool presentation coverage', () => {
         expect(todo.describeResult({})).toBeNull();
     });
 
-    test('bashSummary surfaces async job and service details', () => {
+    test('act is a browser/computer prelude operation inside eval, not a native tool', () => {
+        expect(OMP_TOOL_NAMES).not.toContain('act');
+        expect(toolPresentation('eval').describeResult({
+            cells: [{ statusEvents: [
+                { op: 'browser', detail: 'tab.act("Next")' },
+                { op: 'computer', detail: 'win.act("Save")' },
+            ] }],
+        })).toBe('1 cell · 2 tool calls');
+    });
+
+    test('GitLab summarizes the operation and target, not note bodies or CI logs', () => {
+        const gitlab = toolPresentation('runtime.gitlab:2');
+        expect(gitlab.label).toBe('GitLab');
+        expect(gitlab.icon).toBe('git-repository');
+        expect(categorizeTool('gitlab')).toBe('web_and_external');
+        expect(getToolOneLineDescription('gitlab')).toContain('GitLab');
+        expect(gitlab.describeCall({ op: 'mr_note', repo: 'group/app', mr: '!42', body: 'draft' })).toBe('mr_note · group/app · !42');
+        expect(gitlab.describeCall({ op: 'mr_checkout', mr: ['!1', '!2'] })).toBe('mr_checkout · !1, !2');
+        expect(gitlab.describeCall({ op: 'pipeline_watch', pipeline: '24' })).toBe('pipeline_watch · 24');
+        expect(gitlab.describeResult({ watch: { state: 'watching', status: 'running' } })).toBe('running');
+        expect(gitlab.describeResult({
+            status: 'failed', failedJobs: ['test'], watch: { failedLogs: [{ tail: 'log' }] },
+        })).toBe('failed · 1 failed');
+        expect(gitlab.describeResult({ status: 123 })).toBeNull();
+        expect(toolPresentation('github').describeResult({ conclusion: 'success', status: 'completed' })).toBe('success');
+    });
+
+    test('native video_read uses snake-case arguments and camel-case metadata, never a file path', () => {
+        const video = toolPresentation('video_read');
+        expect(video.label).toBe('Video Read');
+        expect(video.icon).toBe('file-video');
+        expect(categorizeTool('video_read')).toBe('files_and_search');
+        expect(getToolOneLineDescription('video_read')).toContain('video');
+        expect(video.describeCall({ action: 'metadata', video_id: 'v1', path: 'unused' })).toBe('metadata · v1');
+        expect(video.describeCall({ action: 'read', video_id: 'v1', start_seconds: 0, end_seconds: 2.5 })).toBe('read · v1 · 0–2.5s');
+        expect(video.describeResult({ action: 'read', frameCount: 2, hasAudio: true })).toBe('2 images · Audio ✓');
+        expect(video.describeResult({ action: 'metadata', hasAudio: false })).toBe('Audio ✗');
+        expect(video.describeResult({ diagnostic: 'Unknown video_id.', frameCount: 2 })).toBe('Unknown video_id.');
+        expect(video.describeResult({ frameCount: '2' })).toBeNull();
+    });
+
+    test('Bash ignores retired async input, keeping actual job, exit and service details separate', () => {
         const bash = toolPresentation('bash');
+        expect(bash.describeCall({ command: 'echo ok', notify: 'ok' })).toBe('echo ok');
+        expect(bash.describeCall({ command: 'echo ok', async: true })).toBe('echo ok');
+        expect(bash.describeResult({ async: true })).toBeNull();
+        expect(bash.describeResult({ async: true, exitCode: 2 })).toBe('exit 2');
+        expect(bash.describeResult({ exitCode: 0 })).toBe('exit 0');
         expect(bash.describeResult({
-            async: { jobId: 'job-42', state: 'running', type: 'bash' },
-            exitCode: 0,
-        })).toBe('job job-42 · running · exit 0');
+            backgroundJobs: [{ id: 'j1', label: 'private command' }, { id: 'j2' }], exitCode: 7,
+        })).toBe('Background job: j1, j2 · exit 7');
+        expect(bash.describeResult({ outputIncomplete: true })).toBe('Output was truncated');
+        const async = { jobId: 'job-42', state: 'running', type: 'bash' };
+        expect(bash.describeResult({ async })).toBe('job job-42 · running');
+        expect(bash.describeResult({ async, exitCode: 1 })).toBe('exit 1');
+        expect(bash.describeResult({ async, timedOut: true })).toBe('timed out');
         expect(bash.describeResult({
             service: { name: 'dev-server', state: 'running', ready: true, timedOut: false, pid: 1234 },
         })).toBe('service dev-server · ready · pid 1234');

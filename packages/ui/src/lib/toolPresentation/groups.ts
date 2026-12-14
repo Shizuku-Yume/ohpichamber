@@ -24,7 +24,7 @@ export function categorizeTool(name: string): ToolPermissionGroupKey {
     return 'multi_agent';
   }
   if (
-    ['read', 'write', 'edit', 'apply_patch', 'glob', 'grep', 'find'].includes(name) ||
+    ['read', 'video_read', 'write', 'edit', 'apply_patch', 'glob', 'grep', 'find'].includes(name) ||
     name.startsWith('ast_')
   ) {
     return 'files_and_search';
@@ -32,7 +32,7 @@ export function categorizeTool(name: string): ToolPermissionGroupKey {
   if (['bash', 'eval', 'debug', 'lsp', 'ida', 'ask', 'security_scan', 'tts', 'run_experiment'].includes(name)) {
     return 'execution';
   }
-  if (['web_search', 'web', 'github'].includes(name)) {
+  if (['web_search', 'web', 'github', 'gitlab'].includes(name)) {
     return 'web_and_external';
   }
   if (
@@ -64,6 +64,7 @@ export function categorizeTool(name: string): ToolPermissionGroupKey {
 
 const TOOL_ONE_LINE_DESCRIPTIONS = {
   read: 'Read files, images, archives and structured data sources',
+  video_read: 'Inspect metadata, frames and audio from attached videos',
   write: 'Create or overwrite files in the workspace',
   edit: 'Edit files in place with hashline patches',
   apply_patch: 'Apply unified diff patches to files',
@@ -85,8 +86,9 @@ const TOOL_ONE_LINE_DESCRIPTIONS = {
   web_search: 'Search the web for documentation and current information',
   web: 'Fetch web pages and inspect browser content',
   github: 'Interact with GitHub issues, PRs, and repositories',
+  gitlab: 'Work with GitLab projects, issues, merge requests and CI pipelines',
   todo: 'Manage structured task list and phase milestones',
-  checkpoint: 'Save session state checkpoint for recovery',
+  checkpoint: 'Mark a conversation checkpoint before exploring',
   rewind: 'Rewind conversation to a previous checkpoint',
   context_notes: 'Save concise notes across context compactions',
   new_context: 'Start a fresh context segment for the session',

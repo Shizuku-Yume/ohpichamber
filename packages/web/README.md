@@ -15,7 +15,7 @@ curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scrip
 
 Or install globally: `bun add -g ohpichamber` (or npm, pnpm, yarn).
 
-> **Runtime prerequisites:** Node.js 24.14+ for the Host. A source checkout also needs Bun 1.3.14+ on `PATH` for the supervised Agent Service (use the Bun version pinned in root `package.json`) and built Agent Service entries with their pinned native dependencies. The npm package carries none of that: before the first server start, the CLI downloads this version's Agent runtime (pinned Bun, OMP and platform native assets) from the GitHub release into `<data dir>/agent-runtime/`, verified against the SHA-256 in `resources/agent-runtime-index.json`. `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` replaces the release URL with a local path or mirror URL.
+> **Runtime prerequisites:** Node.js 24.14+ for the Host. A source checkout also needs Bun 1.4.4+ on `PATH` for the supervised Agent Service (use the Bun version pinned in root `package.json`) and built Agent Service entries with their pinned native dependencies. The npm package carries none of that: before the first server start, the CLI downloads this version's Agent runtime (pinned Bun, OMP and platform native assets) from the GitHub release into `<data dir>/agent-runtime/`, verified against the SHA-256 in `resources/agent-runtime-index.json`. `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` replaces the release URL with a local path or mirror URL.
 
 ### The `omp` terminal command
 

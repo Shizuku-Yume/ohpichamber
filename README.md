@@ -63,14 +63,14 @@ Download Desktop installers and Android APKs from [GitHub Releases](https://gith
 
 ### Web & PWA (CLI)
 
-Requires Node.js 24.14+, Bun 1.3.14+ on `PATH`, and `git`:
+Requires Node.js 24.14+ and `git` on `PATH`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Shizuku-Yume/ohpichamber/main/scripts/install.sh | bash
 ohpichamber --ui-password your-strong-password
 ```
 
-You can also install the CLI directly with `bun add -g ohpichamber` or `npm install -g ohpichamber`. The first start downloads the Agent runtime for your platform (about 250 MB) from the GitHub release; on a machine without GitHub access, point `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` at a copy of the release's `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz`. Open the URL printed by the CLI (default `http://localhost:3000`) and sign in with your UI password. Common options and subcommands include `--port`, `--lan`, `tunnel`, `startup enable`, and `connect-url --qr`.
+You can also install the CLI directly with `bun add -g ohpichamber` or `npm install -g ohpichamber`. The first start downloads the Agent runtime, including Bun, for your platform (about 250 MB) from the GitHub release; on a machine without GitHub access, point `OHPICHAMBER_AGENT_RUNTIME_ARCHIVE` at a copy of the release's `ohpichamber-agent-runtime-<version>-<platform>-<arch>.tar.gz`. Open the URL printed by the CLI (default `http://localhost:3000`) and sign in with your UI password. Common options and subcommands include `--port`, `--lan`, `tunnel`, `startup enable`, and `connect-url --qr`.
 
 When no other `omp` binary is present on `PATH`, OhPiChamber provides a bundled `omp` command (`~/.local/bin/omp` on Linux and macOS, `omp.cmd` on Windows, `/usr/local/bin/omp` in Docker) sharing `~/.omp/agent` with the app, and defers automatically to any user-installed `omp`.
 
@@ -86,7 +86,7 @@ curl -fsS http://localhost:3000/api/agent/v1/ready
 
 ## Development
 
-Building from source requires Node.js 24.14+, the Bun version declared in `package.json`, and `git`.
+Running from source requires Node.js 24.14+, Bun 1.4.4+ on `PATH`, and `git`. For development, use the Bun version pinned in `package.json`. If the OMP archives are missing, [restore them](packages/agent-service/README.md#package-inputs) before running `bun install`.
 
 | Command | Purpose |
 | --- | --- |

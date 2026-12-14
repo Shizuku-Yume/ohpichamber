@@ -281,7 +281,8 @@ EOF
     fi
     echo ""
     echo "  Prerequisites:"
-    echo "    Make sure Bun 1.3.14+ and git are on PATH"
+    echo "    Make sure git is on PATH. The CLI downloads its own Bun runtime."
+    echo "    Running from source requires Bun 1.4.4+ on PATH."
     echo ""
   else
     echo ""

@@ -6,7 +6,7 @@ Detailed module invariants and feature contracts live in [DOCUMENTATION.md](./DO
 
 ## Lifecycle
 
-Build with `bun run build` (emits `dist/index.js`, `dist/worker/index.js`, and `private-protocol` declarations in `dist` so the Host consumes protocol types without compiling Agent Service sources). The service runs only under the Host supervisor; starting without IPC exits with code `1` without listening.
+Running from source requires Bun 1.4.4+ on `PATH`. Build with `bun run build` (emits `dist/index.js`, `dist/worker/index.js`, and `private-protocol` declarations in `dist` so the Host consumes protocol types without compiling Agent Service sources). The service runs only under the Host supervisor; starting without IPC exits with code `1` without listening.
 
 The Host sends a 256-bit token over spawn IPC; the service accepts only a 64-hex value (10s timeout) and never reads or logs it via env, args, or URLs. Every HTTP request requires `X-Internal-Secret` and a loopback peer on `127.0.0.1`. Stdout emits `{ "type": "agent-service.listening", "port": ... }` for endpoint discovery (not readiness). IPC `disconnect`, `SIGTERM`, and `SIGINT` stop the service and its workers.
 
@@ -88,4 +88,6 @@ Private credential handoff (`/internal/workspaces/:workspaceId/credentials/hando
 
 ## Package inputs
 
-The SDK closure uses 12 core archives and patches under `vendor/omp/b55cd1bb` (OMP 19.2.1) plus 6 registry-pinned native leaves (integrity in `bun.lock`; native leaves are omitted from Git due to blob size limits). `bun run type-check` resolves the patched SDK via `Bun.resolveSync`, emits declarations into `node_modules/.cache/omp-types`, and type-checks strictly without facades or aliases; see [vendor/omp/b55cd1bb/README.md](../../vendor/omp/b55cd1bb/README.md) for patch contents and replay steps.
+OMP 19.6.0 uses 12 core archives and an SDK patch under [vendor/omp/f8e5b80a](../../vendor/omp/f8e5b80a/README.md), plus 6 registry-pinned native packages. The [copy manifest](../../vendor/omp/f8e5b80a/copy-manifest.json) lists the source URLs and SHA-256 digests. If the tarballs are absent, restore the 12 `files` entries to their listed destinations and verify their digests before running `bun install`.
+
+`bun run type-check` resolves the patched SDK via `Bun.resolveSync`, emits declarations into `node_modules/.cache/omp-types`, and type-checks strictly without facades or aliases.

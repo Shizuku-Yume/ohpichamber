@@ -1,9 +1,10 @@
 import fs from 'node:fs';
-import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
+import { isRecord } from 'ohpichamber/server/lib/shared/guards.js';
+import { parseSettingsJson } from 'ohpichamber/server/lib/settings/settings-files.js';
+import { mutateDesktopSettings } from './windows-file-replace.mjs';
 import { expandSshIncludeToken, splitShellWords } from './ssh-command.mjs';
 import { LOCAL_HOST_ID } from './ssh-instance-config.mjs';
 
@@ -11,22 +12,11 @@ import { LOCAL_HOST_ID } from './ssh-instance-config.mjs';
 
 const readJsonRoot = (settingsFilePath) => {
   try {
-    const parsed = JSON.parse(fs.readFileSync(settingsFilePath, 'utf8'));
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    /** @type {unknown} */
+    const parsed = parseSettingsJson(fs.readFileSync(settingsFilePath, 'utf8'));
+    return isRecord(parsed) ? parsed : {};
   } catch {
     return {};
-  }
-};
-
-const writeJsonRoot = async (settingsFilePath, root) => {
-  await fsp.mkdir(path.dirname(settingsFilePath), { recursive: true });
-  const tmp = `${settingsFilePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  try {
-    await fsp.writeFile(tmp, JSON.stringify(root, null, 2));
-    await replaceFileWithRetry(tmp, settingsFilePath);
-  } catch (error) {
-    await fsp.rm(tmp, { force: true }).catch(() => { });
-    throw error;
   }
 };
 
@@ -96,69 +86,68 @@ export function readInstances(settingsFilePath) {
 
 /** @param {Pick<SshManager, 'sanitizeInstance' | 'settingsFilePath'>} manager */
 export async function setInstances(manager, config) {
-  const root = await readJsonObjectForUpdate(manager.settingsFilePath);
-  const previousSshIds = new Set(
-    (Array.isArray(root.desktopSshInstances) ? root.desktopSshInstances : [])
-      .map((entry) => String(entry?.id || '').trim())
-      .filter((id) => id && id !== LOCAL_HOST_ID)
-  );
-  const instances = Array.isArray(config?.instances) ? config.instances.map((instance) => manager.sanitizeInstance(instance)) : [];
-  root.desktopSshInstances = instances;
+  await mutateDesktopSettings(manager.settingsFilePath, (root) => {
+    const previousSshIds = new Set(
+      (Array.isArray(root.desktopSshInstances) ? root.desktopSshInstances : [])
+        .map((entry) => String(entry?.id || '').trim())
+        .filter((id) => id && id !== LOCAL_HOST_ID)
+    );
+    const instances = Array.isArray(config?.instances) ? config.instances.map((instance) => manager.sanitizeInstance(instance)) : [];
+    root.desktopSshInstances = instances;
 
-  const hosts = Array.isArray(root.desktopHosts) ? root.desktopHosts.filter(Boolean) : [];
-  const nextIds = new Set(instances.map((instance) => instance.id));
+    const hosts = Array.isArray(root.desktopHosts) ? root.desktopHosts.filter(Boolean) : [];
+    const nextIds = new Set(instances.map((instance) => instance.id));
 
-  const filteredHosts = hosts.filter((entry) => {
-    const id = String(entry?.id || '').trim();
-    return id && id !== LOCAL_HOST_ID && !(previousSshIds.has(id) && !nextIds.has(id));
-  });
+    const filteredHosts = hosts.filter((entry) => {
+      const id = String(entry?.id || '').trim();
+      return id && id !== LOCAL_HOST_ID && !(previousSshIds.has(id) && !nextIds.has(id));
+    });
 
-  for (const instance of instances) {
-    const label = instance.nickname?.trim() || instance.sshParsed?.destination || instance.id;
-    const existing = filteredHosts.find((entry) => entry?.id === instance.id);
-    if (existing) {
-      existing.label = label;
-      if (!existing.url || !String(existing.url).trim()) {
-        existing.url = 'http://127.0.0.1/';
+    for (const instance of instances) {
+      const label = instance.nickname?.trim() || instance.sshParsed?.destination || instance.id;
+      const existing = filteredHosts.find((entry) => entry?.id === instance.id);
+      if (existing) {
+        existing.label = label;
+        if (!existing.url || !String(existing.url).trim()) {
+          existing.url = 'http://127.0.0.1/';
+        }
+      } else {
+        filteredHosts.push({ id: instance.id, label, url: 'http://127.0.0.1/' });
       }
-    } else {
-      filteredHosts.push({ id: instance.id, label, url: 'http://127.0.0.1/' });
     }
-  }
 
-  root.desktopHosts = filteredHosts;
-  if (typeof root.desktopDefaultHostId === 'string' && previousSshIds.has(root.desktopDefaultHostId) && !nextIds.has(root.desktopDefaultHostId)) {
-    root.desktopDefaultHostId = LOCAL_HOST_ID;
-  }
-
-  await writeJsonRoot(manager.settingsFilePath, root);
+    root.desktopHosts = filteredHosts;
+    if (typeof root.desktopDefaultHostId === 'string' && previousSshIds.has(root.desktopDefaultHostId) && !nextIds.has(root.desktopDefaultHostId)) {
+      root.desktopDefaultHostId = LOCAL_HOST_ID;
+    }
+  });
 }
 
 export async function updateHostRuntime(settingsFilePath, instanceId, label, localUrl, clientToken = '') {
-  const root = await readJsonObjectForUpdate(settingsFilePath);
-  const hosts = Array.isArray(root.desktopHosts) ? root.desktopHosts : [];
-  const existing = hosts.find((entry) => entry?.id === instanceId);
-  const token = typeof clientToken === 'string' ? clientToken.trim() : '';
-  if (existing) {
-    existing.label = label;
-    existing.url = localUrl;
-    existing.apiUrl = localUrl;
-    if (token) existing.clientToken = token;
-  } else {
-    hosts.push({ id: instanceId, label, url: localUrl, apiUrl: localUrl, ...(token ? { clientToken: token } : {}) });
-  }
-  root.desktopHosts = hosts;
-  await writeJsonRoot(settingsFilePath, root);
+  await mutateDesktopSettings(settingsFilePath, (root) => {
+    const hosts = Array.isArray(root.desktopHosts) ? root.desktopHosts : [];
+    const existing = hosts.find((entry) => entry?.id === instanceId);
+    const token = typeof clientToken === 'string' ? clientToken.trim() : '';
+    if (existing) {
+      existing.label = label;
+      existing.url = localUrl;
+      existing.apiUrl = localUrl;
+      if (token) existing.clientToken = token;
+    } else {
+      hosts.push({ id: instanceId, label, url: localUrl, apiUrl: localUrl, ...(token ? { clientToken: token } : {}) });
+    }
+    root.desktopHosts = hosts;
+  });
 }
 
 export async function persistLocalPort(settingsFilePath, instanceId, localPort) {
-  const root = await readJsonObjectForUpdate(settingsFilePath);
-  const instances = Array.isArray(root.desktopSshInstances) ? root.desktopSshInstances : [];
-  for (const instance of instances) {
-    if (instance?.id !== instanceId) continue;
-    instance.localForward = instance.localForward && typeof instance.localForward === 'object' ? instance.localForward : {};
-    instance.localForward.preferredLocalPort = localPort;
-  }
-  root.desktopSshInstances = instances;
-  await writeJsonRoot(settingsFilePath, root);
+  await mutateDesktopSettings(settingsFilePath, (root) => {
+    const instances = Array.isArray(root.desktopSshInstances) ? root.desktopSshInstances : [];
+    for (const instance of instances) {
+      if (instance?.id !== instanceId) continue;
+      instance.localForward = instance.localForward && typeof instance.localForward === 'object' ? instance.localForward : {};
+      instance.localForward.preferredLocalPort = localPort;
+    }
+    root.desktopSshInstances = instances;
+  });
 }

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createShellEnvironmentLoader } from './shell-environment.mjs';
+import { savedWindowBoundsAreNormal } from './window-state.mjs';
 import { isSplashColor } from './remote-page-policy.mjs';
 import { UI_PROTOCOL } from './packaged-ui-routing.mjs';
 import { clearAppImageArgv0FromProcessEnv } from 'ohpichamber/server/lib/inherited-env.js';
@@ -85,7 +86,7 @@ export const settingsFilePath = () => {
 
 const readJsonFile = (filePath) => {
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return {};
     console.warn('[electron] failed to read JSON file', filePath, error);
@@ -161,7 +162,7 @@ const readWindowState = () => {
   return stateValue && typeof stateValue === 'object' ? stateValue : null;
 };
 
-export const clampWindowBoundsToVisibleWorkArea = (bounds) => {
+export const clampWindowBoundsToVisibleWorkArea = (bounds, displayBounds = bounds) => {
   const width = Math.max(MIN_RESTORE_WINDOW_WIDTH, Math.round(Number(bounds?.width) || 0));
   const height = Math.max(MIN_RESTORE_WINDOW_HEIGHT, Math.round(Number(bounds?.height) || 0));
   const x = Math.round(Number(bounds?.x));
@@ -172,7 +173,12 @@ export const clampWindowBoundsToVisibleWorkArea = (bounds) => {
   }
 
   try {
-    const display = screen.getDisplayMatching({ x, y, width, height }) || screen.getPrimaryDisplay();
+    const display = screen.getDisplayMatching(displayBounds === bounds ? { x, y, width, height } : {
+      x,
+      y,
+      width: Math.max(1, Math.round(Number(displayBounds.width) || 0)),
+      height: Math.max(1, Math.round(Number(displayBounds.height) || 0)),
+    }) || screen.getPrimaryDisplay();
     const workArea = display.workArea;
     const clampedWidth = Math.min(width, Math.max(MIN_WINDOW_WIDTH, workArea.width));
     const clampedHeight = Math.min(height, Math.max(MIN_WINDOW_HEIGHT, workArea.height));
@@ -285,12 +291,23 @@ const buildStartupSplashHtml = () => {
 };
 
 
+export const resolveRestoredWindowBounds = (saved) => {
+  if (!saved || !Number.isFinite(saved.width) || !Number.isFinite(saved.height)) return null;
+  if (savedWindowBoundsAreNormal(saved)) return clampWindowBoundsToVisibleWorkArea(saved);
+
+  const fallback = { width: DEFAULT_WINDOW_WIDTH, height: DEFAULT_WINDOW_HEIGHT };
+  if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+    fallback.x = saved.x;
+    fallback.y = saved.y;
+  }
+  return clampWindowBoundsToVisibleWorkArea(fallback, saved);
+};
+
 export const resolveMainWindowBounds = () => {
   const saved = readWindowState();
-  const useSaved = Boolean(saved && typeof saved.width === 'number' && typeof saved.height === 'number');
   return {
-    bounds: useSaved ? clampWindowBoundsToVisibleWorkArea(saved) : null,
-    maximized: useSaved && saved.maximized === true,
+    bounds: resolveRestoredWindowBounds(saved),
+    maximized: saved?.maximized === true,
   };
 };
 

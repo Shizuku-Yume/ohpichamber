@@ -9,7 +9,7 @@ import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { ElectronSshManager } from './ssh-manager.mjs';
-import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
+import { mutateDesktopSettings } from './windows-file-replace.mjs';
 import { persistMainWindowState, getWindowStateSnapshot } from './window-state.mjs';
 import { createContextWindowController } from './context-window-controller.mjs';
 import { createWindowGeometryState } from './window-geometry-state.mjs';
@@ -484,7 +484,7 @@ const prepareForQuit = () => {
 
   setDesktopKeepAwakeActive(state, false);
 
-  return Promise.all([flushRendererStorage(), shutdownBackgroundServices()]);
+  return Promise.all([flushRendererStorage(), shutdownBackgroundServices(), windowGeometryState.settled(), contextWindowController.flushGeometry()]);
 };
 
 // An installed .deb or .rpm updates through pkexec, which app.relaunch()'s
@@ -648,43 +648,7 @@ const sshManager = new ElectronSshManager({
   emit: (event, detail) => emitToAllWindows(event, detail),
 });
 
-const writeJsonFile = async (filePath, data) => {
-  const directory = path.dirname(filePath);
-  // Tighten only a directory this write created: an existing one keeps the
-  // permissions and ACLs an administrator gave it.
-  const created = await fsp.mkdir(directory, { recursive: true, mode: 0o700 });
-  if (created && process.platform !== 'win32') await fsp.chmod(directory, 0o700);
-  // Atomic: write to a temp file then rename. Readers never see a partial
-  // JSON file that could parse-error and get coerced to {}.
-  const tmp = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  try {
-    await fsp.writeFile(tmp, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 });
-    if (process.platform !== 'win32') await fsp.chmod(tmp, 0o600);
-    await replaceFileWithRetry(tmp, filePath);
-    if (process.platform !== 'win32') await fsp.chmod(filePath, 0o600);
-  } catch (error) {
-    await fsp.rm(tmp, { force: true }).catch(() => { });
-    throw error;
-  }
-};
-
-// Serializes read-modify-write of the settings file within this process.
-// Multiple call sites (spawnLocalServer, writeDesktopHostsConfig, theme
-// preference saves, ssh manager imports, etc.) would otherwise have their
-// RMW pairs interleave across awaits, letting one writer's stale copy
-// overwrite another writer's just-persisted changes.
-let settingsMutationChain = Promise.resolve();
-const mutateSettingsRoot = (mutator) => {
-  const next = settingsMutationChain.then(async () => {
-    const current = await readJsonObjectForUpdate(settingsFilePath());
-    const result = await mutator(current);
-    const nextRoot = result ?? current;
-    await writeJsonFile(settingsFilePath(), nextRoot);
-  });
-  // Keep the chain alive even if one mutator throws.
-  settingsMutationChain = next.catch(() => { });
-  return next;
-};
+const mutateSettingsRoot = (mutator) => mutateDesktopSettings(settingsFilePath(), mutator);
 
 // Stable per-install identifier for this desktop, persisted in settings. Used as
 // the client dedupe key on remote hosts so re-authenticating (e.g. after a login

@@ -597,7 +597,7 @@ describe('settings runtime', () => {
     }
   });
 
-  it.skipIf(process.platform !== 'win32')('falls back when Windows blocks atomic settings replacement', async () => {
+  it('preserves the original if atomic settings replacement remains blocked', async () => {
     const tempRoot = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'oc-settings-runtime-'));
     const settingsFilePath = path.join(tempRoot, 'settings.json');
     const wrappedFs = {
@@ -628,9 +628,11 @@ describe('settings runtime', () => {
     });
 
     try {
-      await runtime.writeSettingsToDisk({ theme: 'dark' });
-
-      await expect(fsPromises.readFile(settingsFilePath, 'utf8')).resolves.toBe(JSON.stringify({ theme: 'dark' }, null, 2));
+      const original = JSON.stringify({ projects: [{ id: 'keep' }] });
+      await fsPromises.writeFile(settingsFilePath, original);
+      await expect(runtime.writeSettingsToDisk({ theme: 'dark' })).rejects.toMatchObject({ code: 'EPERM' });
+      await expect(fsPromises.readFile(settingsFilePath, 'utf8')).resolves.toBe(original);
+      expect(await fsPromises.readdir(tempRoot)).toEqual(['settings.json']);
     } finally {
       await fsPromises.rm(tempRoot, { recursive: true, force: true });
     }
@@ -989,10 +991,36 @@ describe('settings runtime: preferences.json split', () => {
     }
   });
 
+  it('publishes the initial preferences only once when startup readers overlap', async () => {
+    const readerCount = 7;
+    const initialReads = Promise.withResolvers();
+    let completedReads = 0;
+    const readFile = async (filePath, ...args) => {
+      try {
+        return await fsPromises.readFile(filePath, ...args);
+      } finally {
+        if (path.basename(filePath) === 'preferences.json') {
+          if (++completedReads === readerCount) initialReads.resolve();
+          await initialReads.promise;
+        }
+      }
+    };
+    const writeFile = vi.fn(fsPromises.writeFile);
+    const { runtime, tempRoot, cleanup } = await createRuntime({ fs: { ...fsPromises, readFile, writeFile } });
+    try {
+      const results = await Promise.all(Array.from({ length: readerCount }, () => runtime.readSettingsFromDisk()));
+      expect(results).toEqual(Array.from({ length: readerCount }, () => ({})));
+      expect(writeFile.mock.calls.filter(([file]) => file.includes('preferences.json.tmp-'))).toHaveLength(1);
+      expect(await readJson(path.join(tempRoot, 'preferences.json'))).toEqual({ version: 1, fields: {} });
+    } finally {
+      await cleanup();
+    }
+  });
+
   it.each([
-    ['before', 2],
+    ['before', 1],
     ['during', 3],
-  ])('serves preferences a save published %s the seed publication, without a warning', async (_phase, heldRead) => {
+  ])('preserves a save racing %s seed publication without a warning', async (phase, heldRead) => {
     let preferencesReads = 0;
     let releaseSeedRead;
     let seedReadHeld;
@@ -1014,14 +1042,63 @@ describe('settings runtime: preferences.json split', () => {
       await fsPromises.writeFile(settingsFilePath, JSON.stringify({ projects: [], fontSize: 110 }));
       const seeding = runtime.readSettingsFromDisk();
       await seedReadStarted;
-      await runtime.persistSettings({ fontSize: 120 });
+      const saving = runtime.persistSettings({ fontSize: 120 });
+      // Once the seed owns the lock, a competing save must wait for it.
+      if (phase === 'before') await saving;
+      else await fsPromises.access(`${settingsFilePath}.lock`);
       releaseSeedRead();
 
-      expect(await seeding).toMatchObject({ fontSize: 120 });
+      expect(await seeding).toMatchObject({ fontSize: phase === 'before' ? 120 : 110 });
+      await saving;
+      expect(await runtime.readSettingsFromDisk()).toMatchObject({ fontSize: 120 });
       expect(warn).not.toHaveBeenCalled();
       expect((await readJson(path.join(tempRoot, 'preferences.json'))).fields.fontSize.value).toBe(120);
     } finally {
+      releaseSeedRead();
       warn.mockRestore();
+      await cleanup();
+    }
+  });
+
+  it.each([
+    ['NUL bytes', '\0'.repeat(2048)],
+    ['nothing', ''],
+    ['whitespace', ' \r\n'],
+  ])('moves aside a preferences.json holding only %s, reseeds it and saves profile keys again', async (_label, blank) => {
+    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime({ mergePersistedSettings: (current, changes) => ({ ...current, ...changes }) });
+    try {
+      const preferencesPath = path.join(tempRoot, 'preferences.json');
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify({ projects: [], fontSize: 115 }));
+      await fsPromises.writeFile(preferencesPath, blank);
+
+      expect(await runtime.readSettingsFromDisk()).toMatchObject({ fontSize: 115 });
+      await runtime.persistSettings({ notifyOnCompletion: false });
+
+      expect((await readJson(preferencesPath)).fields).toMatchObject({ fontSize: { value: 115 }, notifyOnCompletion: { value: false } });
+      const [backup, ...others] = runtime.takeSetAsideSettingsFiles();
+      expect(others).toEqual([]);
+      expect(backup).toMatch(/^preferences\.json\.damaged-/);
+      expect(await fsPromises.readFile(path.join(tempRoot, backup), 'utf8')).toBe(blank);
+      expect(runtime.takeSetAsideSettingsFiles()).toEqual([]);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('moves aside a settings.json holding only NUL bytes and saves again', async () => {
+    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime();
+    try {
+      await fsPromises.writeFile(settingsFilePath, '\0'.repeat(512));
+
+      await runtime.readSettingsFromDiskMigrated();
+      await runtime.persistSettings({ desktopKeepAwakeEnabled: true, fontSize: 120 });
+
+      expect(await readJson(settingsFilePath)).toMatchObject({ desktopKeepAwakeEnabled: true, fontSize: 120 });
+      const setAside = runtime.takeSetAsideSettingsFiles();
+      expect(setAside).toHaveLength(1);
+      expect(setAside[0]).toMatch(/^settings\.json\.damaged-/);
+      expect(await fsPromises.readdir(tempRoot)).toContain(setAside[0]);
+    } finally {
       await cleanup();
     }
   });

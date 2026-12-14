@@ -23,11 +23,11 @@ const createRealSanitizer = () => createSettingsHelpers({
   sanitizeProjects: () => undefined,
 }).sanitizeSettingsUpdate;
 
-const createHarness = async () => {
+const createHarness = async (files = fsPromises) => {
   const tempRoot = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'oc-settings-file-state-'));
   const warnings = [];
   const state = createSettingsFileState({
-    fsPromises,
+    fsPromises: files,
     path,
     settingsFilePath: path.join(tempRoot, 'settings.json'),
     preferencesFilePath: path.join(tempRoot, 'preferences.json'),
@@ -176,5 +176,39 @@ describe('settings file state legacy value tolerance', () => {
     } finally {
       await cleanup();
     }
+  });
+});
+
+describe('settings file encoding and blank recovery', () => {
+  it('does not move aside a repair that arrived after the first blank read', async () => {
+    const replacement = { version: 1, fields: { darkThemeId: { value: 'replacement', updatedAt: 2 } } };
+    const { state, tempRoot, preferencesFilePath, cleanup } = await createHarness({
+      ...fsPromises,
+      async readFile(file, ...args) {
+        const text = await fsPromises.readFile(file, ...args);
+        if (text === '\0') await fsPromises.writeFile(file, '\uFEFF' + JSON.stringify(replacement));
+        return text;
+      },
+    });
+    try {
+      await fsPromises.writeFile(preferencesFilePath, '\0');
+      await expect(state.read('preferences')).resolves.toMatchObject({ status: 'ok', document: replacement.fields });
+      expect(await fsPromises.readdir(tempRoot)).toEqual(['preferences.json']);
+      expect(state.takeSetAsideFiles()).toEqual([]);
+    } finally { await cleanup(); }
+  });
+
+  it('keeps nonblank damage untouched and refuses to replace it even with a BOM', async () => {
+    const { state, settingsFilePath, cleanup } = await createHarness();
+    try {
+      await fsPromises.writeFile(settingsFilePath, '\uFEFF{"lightThemeId":"kept"}');
+      await expect(state.read('settings')).resolves.toMatchObject({ status: 'ok', document: { lightThemeId: 'kept' } });
+      for (const broken of ['\0{', '\uFEFF[1]', '\uFEFF{"a":', 'null']) {
+        await fsPromises.writeFile(settingsFilePath, broken);
+        await expect(state.readForWrite('settings')).resolves.toMatchObject({ status: 'failed', document: { lightThemeId: 'kept' } });
+        expect(await fsPromises.readFile(settingsFilePath, 'utf8')).toBe(broken);
+      }
+      expect(state.takeSetAsideFiles()).toEqual([]);
+    } finally { await cleanup(); }
   });
 });

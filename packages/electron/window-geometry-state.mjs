@@ -3,9 +3,16 @@ export const createWindowGeometryState = ({
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
   delayMs = 300,
+  onError = (error) => console.warn('[electron] could not save window geometry:', error),
 }) => {
   const revisions = new Map();
   const timers = new Map();
+
+  const writes = new Set();
+  const track = (write) => {
+    writes.add(write);
+    void write.catch(onError).finally(() => writes.delete(write));
+  };
 
   const cancel = (browserWindow) => {
     if (!browserWindow) return;
@@ -40,15 +47,16 @@ export const createWindowGeometryState = ({
     };
 
     if (immediate) {
-      void run();
+      track(run());
       return;
     }
 
     const timer = setTimeoutFn(() => {
-      void run(timer);
+      track(run(timer));
     }, delayMs);
     timers.set(key, timer);
   };
 
-  return { schedule, cancel };
+  const settled = () => Promise.allSettled([...writes]).then(() => undefined);
+  return { schedule, cancel, settled };
 };

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { createWindowGeometryState } from './window-geometry-state.mjs';
-import { showWindow } from './window-hide.mjs';
+import { savedWindowBoundsAreNormal } from './window-state.mjs';
+import { followWindowVisibility, showWindow } from './window-hide.mjs';
 
 const PANEL_WINDOW_WIDTH = 980;
 const PANEL_WINDOW_HEIGHT = 720;
@@ -45,7 +46,6 @@ export const createContextWindowController = ({
     const windowState = getWindowStateSnapshot(panel, { minWidth: 400, minHeight: 300 });
     if (!windowState) return;
     await mutateSettingsRoot((root) => {
-      if (panel.isDestroyed()) return root;
       root.desktopContextWindowState = windowState;
     });
   };
@@ -56,7 +56,9 @@ export const createContextWindowController = ({
       if (!saved || !(saved instanceof Object)) return null;
       const { x, y, width, height } = saved;
       if (![x, y, width, height].every((value) => Number.isFinite(value))) return null;
-      return { x, y, width, height };
+      const normal = savedWindowBoundsAreNormal(saved);
+      const bounds = normal ? { x, y, width, height } : { x, y, width: PANEL_WINDOW_WIDTH, height: PANEL_WINDOW_HEIGHT };
+      return { bounds: clampWindowBoundsToVisibleWorkArea(bounds, saved), maximized: saved.maximized === true };
     } catch {
       return null;
     }
@@ -127,12 +129,12 @@ export const createContextWindowController = ({
     const url = new URL(ownerPath, `${base}/`);
     url.searchParams.set('contextWindow', ownerId);
     const saved = readSavedPlacement();
-    const bounds = preferredBounds ?? (saved ? clampWindowBoundsToVisibleWorkArea(saved) : {
+    const bounds = preferredBounds ?? saved?.bounds ?? {
       x: undefined,
       y: undefined,
       width: PANEL_WINDOW_WIDTH,
       height: PANEL_WINDOW_HEIGHT,
-    });
+    };
     const panel = createBrowserWindow({
       label: nextWindowLabel(),
       restoreGeometry: false,
@@ -147,6 +149,8 @@ export const createContextWindowController = ({
         void 0;
       }
     }
+    if (!preferredBounds && saved?.maximized) panel.maximize();
+    const unfollow = followWindowVisibility(owner, panel);
     const schedulePersist = () => geometry.schedule(panel);
     panel.on('resize', schedulePersist);
     panel.on('move', schedulePersist);
@@ -154,6 +158,8 @@ export const createContextWindowController = ({
     panel.on('unmaximize', schedulePersist);
     panel.on('close', () => { geometry.schedule(panel, true); });
     panel.on('closed', () => {
+      geometry.cancel(panel);
+      unfollow();
       const ownerIdNow = ownerOfPanel(panel);
       panelsByOwner.delete(owner.id);
       if (!isQuitting()) persistOpenOwners();
@@ -203,6 +209,10 @@ export const createContextWindowController = ({
   return {
     invoke,
     panelsByOwner,
+    flushGeometry: () => {
+      for (const panel of panelsByOwner.values()) geometry.schedule(panel, true);
+      return geometry.settled();
+    },
     closePanelWindow,
     notifyOwner,
     ownerOfPanel,

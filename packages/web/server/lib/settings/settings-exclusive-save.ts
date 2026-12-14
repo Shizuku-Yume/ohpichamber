@@ -1,10 +1,9 @@
-import { withSourceControlFileLock } from '../source-control/file-lock.js';
+import { withSettingsFileLock } from './settings-files.js';
 import { SettingsWriteConflict } from './settings-file-state.js';
 import { createExternalSettingsReconciler } from './settings-reconciliation.js';
 import type { SettingsFileChange } from './settings-file-state.js';
 import type { createSettingsWriteQueue } from './settings-write-queue.js';
 
-const LOCK_WAIT_MS = 10_000;
 const SAVE_ATTEMPTS = 5;
 
 type TakenInListener = (changes: SettingsFileChange[]) => void;
@@ -13,10 +12,9 @@ type ReconcilerOptions = Parameters<typeof createExternalSettingsReconciler>[0];
 
 export const createExclusiveSettingsSave = (options: ReconcilerOptions) => {
   const { settingsFileState, settingsFilePath } = options;
-  const lockPath = `${settingsFilePath}.lock`;
   const takeIn = createExternalSettingsReconciler(options);
   const listeners = new Set<TakenInListener>();
-  const withLock = <Result>(operation: () => Promise<Result>) => withSourceControlFileLock(lockPath, operation, { waitMs: LOCK_WAIT_MS });
+  const withLock = <Result>(operation: () => Promise<Result>) => withSettingsFileLock(settingsFilePath, operation);
 
   const takeInPending = async () => {
     await settingsFileState.readForWrite('settings');

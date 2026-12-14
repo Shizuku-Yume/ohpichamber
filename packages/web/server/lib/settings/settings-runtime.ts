@@ -15,7 +15,10 @@ import {
   isProfileSettingsKey,
   legacySettingsDocumentOf,
   normalizeSettingsSurface,
+  parseSettingsJson,
   preferencesFilePathFor,
+  publishSettingsFile,
+  withSettingsRecoveryLock,
   profilePartOf,
   seedPreferencesFrom,
   serializePreferencesDocument,
@@ -41,7 +44,7 @@ export interface ValidSettingsSnapshot {
 }
 
 export interface SettingsRuntimeDependencies {
-  fsPromises: Pick<typeof nodeFsPromises, 'access' | 'chmod' | 'copyFile' | 'mkdir' | 'readFile' | 'readdir' | 'realpath' | 'rename' | 'rm' | 'stat' | 'writeFile'>;
+  fsPromises: Pick<typeof nodeFsPromises, 'access' | 'chmod' | 'copyFile' | 'mkdir' | 'open' | 'readFile' | 'readdir' | 'realpath' | 'rename' | 'rm' | 'stat' | 'writeFile'>;
   path: Pick<typeof nodePath, 'basename' | 'dirname' | 'isAbsolute' | 'join' | 'relative' | 'sep'>;
   crypto: Pick<typeof nodeCrypto, 'createHash'>;
   SETTINGS_FILE_PATH: string;
@@ -163,7 +166,7 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
   const readJsonFile = async (filePath: string): Promise<SettingsDocument | null> => {
     try {
       const raw = await fsPromises.readFile(filePath, 'utf8');
-      const parsed: unknown = JSON.parse(raw);
+      const parsed: unknown = parseSettingsJson(raw);
       return isObjectLike(parsed) ? parsed : null;
     } catch (error) {
       if (hasErrorCode(error) && error.code === 'ENOENT') {
@@ -632,19 +635,9 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
         await fsPromises.rename(tmp, target);
         return;
       } catch (error) {
-        if (!isTransientWindowsReplaceError(error)) {
-          throw error;
-        }
-        if (attempt === maxAttempts) {
-          break;
-        }
+        if (!isTransientWindowsReplaceError(error) || attempt === maxAttempts) throw error;
         await sleep(25 * attempt);
       }
-    }
-    try {
-      await fsPromises.copyFile(tmp, target);
-    } finally {
-      await fsPromises.rm(tmp, { force: true }).catch(() => { });
     }
   };
 
@@ -675,30 +668,28 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     if (source && settingsFileState.getRevision(source) !== publicationRevision) {
       throw new SettingsWriteConflict(`${path.basename(filePath)} changed before publication`);
     }
-    const directory = path.dirname(filePath);
-    const created = await fsPromises.mkdir(directory, { recursive: true, mode: 0o700 });
-    if (created && process.platform !== 'win32') await fsPromises.chmod(directory, 0o700);
-    const tmp = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     try {
-      await fsPromises.writeFile(tmp, text, { encoding: 'utf8', mode: 0o600 });
-      if (process.platform !== 'win32') await fsPromises.chmod(tmp, 0o600);
-      if (source) {
-        const latest = await settingsFileState.readForWrite(source);
-        if (latest.status === 'failed' || settingsFileState.getRevision(source) !== publicationRevision) {
-          throw new SettingsWriteConflict(`${path.basename(filePath)} changed during publication`);
-        }
-      }
-      await replaceFile(tmp, filePath);
-      if (source && acknowledge) settingsFileState.acknowledge(filePath, text, { expectedRevision: publicationRevision });
-      if (process.platform !== 'win32') await fsPromises.chmod(filePath, 0o600);
+      await publishSettingsFile(filePath, text, {
+        fsPromises,
+        replaceFile,
+        beforeReplace: async () => {
+          if (!source) return;
+          const latest = await settingsFileState.readForWrite(source);
+          if (latest.status === 'failed' || settingsFileState.getRevision(source) !== publicationRevision) {
+            throw new SettingsWriteConflict(`${path.basename(filePath)} changed during publication`);
+          }
+        },
+        afterReplace: () => {
+          if (source && acknowledge) settingsFileState.acknowledge(filePath, text, { expectedRevision: publicationRevision });
+        },
+      });
     } catch (error) {
-      await fsPromises.rm(tmp, { force: true }).catch(() => { });
       if (!(error instanceof SettingsWriteConflict)) console.warn(`Failed to write ${path.basename(filePath)}:`, error);
       throw error;
     }
   };
 
-  const readSettingsWithStatus = async ({ surface = null }: { surface?: SettingsDocument[string] } = {}): Promise<{ settings: SettingsDocument; profileUnreadable: boolean }> => {
+  const readSettingsWithStatus = async ({ surface = null }: { surface?: SettingsDocument[string] } = {}, seeding = false): Promise<{ settings: SettingsDocument; profileUnreadable: boolean }> => {
     const instance = await readInstanceSettingsFromDisk();
     const preferences = await readPreferenceFields();
     if (preferences.status === 'failed') {
@@ -709,8 +700,9 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     preferencesUnavailable = false;
     if (preferences.status === 'missing') {
       if (settingsFileState.isUnreadable('settings')) return { profileUnreadable: false, settings: instance };
-      const seeded = seedPreferencesFrom(instance, Date.now());
       try {
+        if (!seeding) return await withSettingsRecoveryLock(SETTINGS_FILE_PATH, () => readSettingsWithStatus({ surface }, true));
+        const seeded = seedPreferencesFrom(instance, Date.now());
         await writeJsonFileAtomic(PREFERENCES_FILE_PATH, serializePreferencesDocument(seeded), { expectedRevision: preferences.revision ?? 0 });
       } catch (error) {
         if (error instanceof SettingsWriteConflict && settingsFileState.getRevision('preferences') !== 0) return readSettingsWithStatus({ surface });
@@ -743,8 +735,8 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
       }
       throw error;
     }
-    const parsed: unknown = JSON.parse(raw);
-    if (!isObjectLike(parsed)) {
+    const parsed: unknown = parseSettingsJson(raw);
+    if (!isObjectLike(parsed) || Array.isArray(parsed)) {
       throw new Error('Settings file is malformed (non-object payload)');
     }
     return parsed;
@@ -1168,8 +1160,9 @@ export const createSettingsRuntime = (deps: SettingsRuntimeDependencies) => {
     readSettingsFromDisk,
     readSettingsFromDiskStrict,
     readValidSettingsSnapshot,
+    takeSetAsideSettingsFiles: settingsFileState.takeSetAsideFiles,
     readSettingsFromDiskMigrated,
-    writeSettingsToDisk,
+    writeSettingsToDisk: (...args: Parameters<typeof writeSettingsToDisk>) => exclusive.withLock(() => writeSettingsToDisk(...args)),
     persistSettings,
     persistResolvedSettings,
     updateSettingsFromDisk,

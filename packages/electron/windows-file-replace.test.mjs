@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { readInstances, setInstances, persistLocalPort, updateHostRuntime } from './ssh-settings.mjs';
+import { withSettingsFileLock } from 'ohpichamber/server/lib/settings/settings-files.js';
 
-import { readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
+import { mutateDesktopSettings, readJsonObjectForUpdate, replaceFileWithRetry } from './windows-file-replace.mjs';
 
 const fileError = (code = 'EPERM') => Object.assign(new Error(code), { code });
 
@@ -129,4 +134,52 @@ test('refuses a settings file that does not hold an object', async () => {
     readJsonObjectForUpdate('settings.json', { readFile: async () => '[]', wait: async () => {} }),
     /does not hold a JSON object/,
   );
+});
+
+const fixture = async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpi-desktop-settings-'));
+  t.after(() => fs.rm(directory, { force: true, recursive: true }));
+  return { directory, file: path.join(directory, 'settings.json') };
+};
+
+test('desktop and SSH mutations preserve each other and wait for the server lock, including after a rejection', async t => {
+  const { directory, file } = await fixture(t);
+  const instance = { id: 'test', nickname: 'Build' };
+  const manager = { settingsFilePath: file, sanitizeInstance: item => item };
+  await fs.writeFile(file, '\uFEFF' + JSON.stringify({ desktopSshInstances: [instance] }));
+  assert.deepEqual(readInstances(file), { instances: [instance] });
+  let writes;
+  await withSettingsFileLock(file, async () => {
+    writes = Promise.all([
+      mutateDesktopSettings(file, root => { root.desktopKeepAwakeEnabled = true; }),
+      setInstances(manager, { instances: [instance] }),
+      assert.rejects(mutateDesktopSettings(file, () => { throw new Error('interrupted'); }), /interrupted/),
+      updateHostRuntime(file, 'test', 'Build 2', 'http://127.0.0.1:4200/'),
+      persistLocalPort(file, 'test', 4200),
+    ]);
+    await fs.writeFile(file, '\uFEFF{"lastDirectory":"retained"}');
+  });
+  await writes;
+  const saved = JSON.parse(await fs.readFile(file, 'utf8'));
+  assert.equal(saved.lastDirectory, 'retained');
+  assert.equal(saved.desktopKeepAwakeEnabled, true);
+  assert.equal(saved.desktopSshInstances[0].localForward.preferredLocalPort, 4200);
+  assert.deepEqual(saved.desktopHosts.map(host => host.label), ['Build 2']);
+  assert.equal(saved.desktopHosts[0].apiUrl, 'http://127.0.0.1:4200/');
+  if (process.platform !== 'win32') assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
+  assert.deepEqual(await fs.readdir(directory), ['settings.json']);
+});
+
+test('archives a confirmed blank before a desktop save, not a torn or non-object file', async t => {
+  const { directory, file } = await fixture(t);
+  const blank = '\uFEFF \r\n\0';
+  await fs.writeFile(file, blank);
+  await mutateDesktopSettings(file, root => { root.recovered = true; });
+  const damaged = (await fs.readdir(directory)).filter(name => name.startsWith('settings.json.damaged-'));
+  assert.equal(damaged.length, 1);
+  assert.equal(await fs.readFile(path.join(directory, damaged[0]), 'utf8'), blank);
+  assert.deepEqual(JSON.parse(await fs.readFile(file, 'utf8')), { recovered: true });
+  for (const broken of ['\uFEFF{"test":', '\0{"valid":true}', '\uFEFF[]']) {
+    await assert.rejects(readJsonObjectForUpdate(file, { readFile: async () => broken, wait: async () => {} }));
+  }
 });

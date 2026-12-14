@@ -1,4 +1,10 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import fsPromises from 'node:fs/promises';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
+import type { JsonValue } from '../shared/json-values.js';
+import { withSourceControlFileLock } from '../source-control/file-lock.js';
 import { isRecord } from '../shared/guards.js';
 import type fsModule from 'node:fs';
 import type pathModule from 'node:path';
@@ -36,6 +42,43 @@ export type PreferenceReadResult =
   | { status: 'missing'; revision?: number }
   | { status: 'failed'; fields?: PreferenceFields | undefined; revision?: number }
   | { status: 'ok'; fields: PreferenceFields; revision: number; missing: boolean | undefined };
+
+const currentLock = new AsyncLocalStorage<{ path: string; held: boolean }>();
+
+export const withSettingsFileLock = async <Result>(settingsFilePath: string, operation: () => Promise<Result>) => {
+  await fsPromises.mkdir(path.dirname(settingsFilePath), { recursive: true, mode: 0o700 });
+  return withSourceControlFileLock(`${settingsFilePath}.lock`, () => {
+    const lock = { path: settingsFilePath, held: true };
+    return currentLock.run(lock, async () => {
+      try {
+        return await operation();
+      } finally {
+        lock.held = false;
+      }
+    });
+  }, { waitMs: 10_000 });
+};
+
+export const withSettingsRecoveryLock = <Result>(settingsFilePath: string, operation: () => Promise<Result>) => {
+  const lock = currentLock.getStore();
+  return lock?.held && lock.path === settingsFilePath ? operation() : withSettingsFileLock(settingsFilePath, operation);
+};
+
+export const parseSettingsJson = (text: string): JsonValue => JSON.parse(text.replace(/^\uFEFF/, ''));
+export const isBlankSettingsText = (text: string) => /^\uFEFF?[\0\t\n\r ]*$/.test(text);
+
+export const confirmBlankSettingsFile = async (
+  filePath: string,
+  files: Pick<typeof fsPromises, 'readFile' | 'rename'>,
+  onBackup: (name: string) => void,
+) => {
+  const latest = await files.readFile(filePath, 'utf8');
+  if (!isBlankSettingsText(latest)) return latest;
+  const backup = `${filePath}.damaged-${randomUUID()}`;
+  await files.rename(filePath, backup);
+  onBackup(path.basename(backup));
+  return null;
+};
 
 const TEMP_FILE_IN_USE_MS = 60_000;
 
@@ -80,7 +123,7 @@ const parseStamp = (value: SettingsDocument[string]) => (isFiniteNumber(value) ?
 export const parsePreferencesDocument = (raw: string): PreferencesParseResult => {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = parseSettingsJson(raw);
   } catch (error) {
     return { ok: false, reason: `invalid JSON: ${error instanceof Error ? error.message : String(error)}` };
   }
@@ -193,7 +236,7 @@ export const readMergedSettingsSync = ({ fs, path, settingsFilePath }: {
 }) => {
   let settings: SettingsDocument = {};
   try {
-    const parsed: unknown = JSON.parse(fs.readFileSync(settingsFilePath, 'utf8'));
+    const parsed: unknown = parseSettingsJson(fs.readFileSync(settingsFilePath, 'utf8'));
     if (isRecord(parsed)) settings = parsed;
   } catch {
     settings = {};
@@ -206,4 +249,40 @@ export const readMergedSettingsSync = ({ fs, path, settingsFilePath }: {
     preferences = {};
   }
   return { ...settings, ...preferences };
+};
+
+type PublicationFs = Pick<typeof fsPromises, 'mkdir' | 'writeFile' | 'open' | 'rename' | 'chmod' | 'rm'>;
+
+export const publishSettingsFile = async (filePath: string, text: string, {
+  fsPromises: files = fsPromises,
+  replaceFile = files.rename,
+  beforeReplace,
+  afterReplace,
+}: {
+  fsPromises?: PublicationFs;
+  replaceFile?: (source: string, target: string) => Promise<void>;
+  beforeReplace?: (() => Promise<void>) | undefined;
+  afterReplace?: (() => void) | undefined;
+} = {}) => {
+  const directory = path.dirname(filePath);
+  const created = await files.mkdir(directory, { recursive: true, mode: 0o700 });
+  if (created && process.platform !== 'win32') await files.chmod(directory, 0o700);
+  const temporary = `${filePath}.tmp-${process.pid}-${Date.now()}-${randomUUID()}`;
+  try {
+    await files.writeFile(temporary, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    const handle = await files.open(temporary, 'r+');
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    if (process.platform !== 'win32') await files.chmod(temporary, 0o600);
+    if (beforeReplace) await beforeReplace();
+    await replaceFile(temporary, filePath);
+    afterReplace?.();
+    if (process.platform !== 'win32') await files.chmod(filePath, 0o600);
+  } catch (error) {
+    await files.rm(temporary, { force: true }).catch(() => {});
+    throw error;
+  }
 };

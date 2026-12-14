@@ -14,7 +14,11 @@ const makeWindow = (id, { url = 'http://127.0.0.1:4096/index.html', destroyed = 
     isDestroyed: () => destroyed,
     on: (event, fn) => listeners.set(event, fn),
     emit: (event) => listeners.get(event)?.(),
-    setBounds: () => { },
+    removeListener: (event) => listeners.delete(event),
+    setBounds(bounds) { this.bounds = bounds; },
+    maximize() { this.maximized = true; },
+    hide() { this.hidden = true; },
+    showInactive() { this.hidden = false; },
     show: () => { },
     isVisible: () => false,
     isFocused: () => false,
@@ -127,5 +131,26 @@ describe('context window restore list', () => {
     const main = makeWindow(1);
     assert.equal(await controller.invoke(main, 'desktop_save_context_window_restore', { ownerId: OWNER_B, state: { planted: true } }), undefined);
     assert.deepEqual(await controller.invoke(main, 'desktop_take_context_window_restore'), [OWNER_A]);
+  });
+});
+
+describe('context panel window ownership', () => {
+  it('restores marked normal bounds and unregisters visibility listeners on close', async () => {
+    const normal = { x: 22, y: 44, width: 1120, height: 670 };
+    const { controller, created } = harness({ settings: {
+      desktopContextWindowState: { ...normal, maximized: true, boundsSource: 'normal' },
+    } });
+    const owner = makeWindow(1);
+    await controller.invoke(owner, 'desktop_open_context_window');
+    const [panel] = created;
+    assert.deepEqual(panel.bounds, normal);
+    assert.equal(panel.maximized, true);
+    owner.emit('hide');
+    assert.equal(panel.hidden, true);
+    owner.emit('show');
+    assert.equal(panel.hidden, false);
+    panel.emit('closed');
+    owner.emit('hide');
+    assert.equal(panel.hidden, false);
   });
 });

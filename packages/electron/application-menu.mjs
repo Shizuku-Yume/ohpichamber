@@ -1,5 +1,6 @@
 import { app, BrowserWindow, globalShortcut, Menu, screen, shell, webContents } from 'electron';
 import log from 'electron-log/main.js';
+import { captureQuakeRestoreState } from './window-state.mjs';
 import { readSettingsRoot } from './early-startup.mjs';
 import { hideWindow, isWindowHidePending, showWindow } from './window-hide.mjs';
 import { convertShortcutComboToAccelerator, MINI_CHAT_GLOBAL_SHORTCUT_SETTING_KEY, normalizeStoredShortcutCombo, selectMiniChatGlobalShortcutAction } from './mini-chat-global-shortcut.mjs';
@@ -257,18 +258,13 @@ export const createApplicationMenu = ({
   const showQuakeWindow = (browserWindow, heightFraction) => {
     if (!browserWindow || browserWindow.isDestroyed()) return false;
     if (!state.quakeActive) {
-      try {
-        state.quakeNormalBounds = browserWindow.getBounds();
-      } catch {
-        state.quakeNormalBounds = null;
+      const restoreState = captureQuakeRestoreState(browserWindow);
+      if (!restoreState) {
+        log.warn('[electron] quake mode: could not read the windowed bounds; leaving the window as it is');
+        return false;
       }
-      state.quakeNormalMaximized = (() => {
-        try {
-          return browserWindow.isMaximized();
-        } catch {
-          return false;
-        }
-      })();
+      state.quakeNormalBounds = restoreState.bounds;
+      state.quakeNormalMaximized = restoreState.maximized;
     }
     try {
       // macOS: a hotkey pressed from another app leaves OhPiChamber in the
@@ -482,7 +478,7 @@ export const createApplicationMenu = ({
         ],
       },
       {
-        label: t('window'),
+        ...roleItem('windowMenu', 'window'),
         submenu: [
           roleItem('minimize', 'minimize'),
           roleItem('zoom', 'zoom'),

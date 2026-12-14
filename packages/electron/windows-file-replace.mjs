@@ -1,5 +1,6 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { confirmBlankSettingsFile, isBlankSettingsText, parseSettingsJson, publishSettingsFile, withSettingsFileLock } from 'ohpichamber/server/lib/settings/settings-files.js';
 import { z } from 'zod';
 
 const settingsRootSchema = z.looseObject({});
@@ -37,7 +38,14 @@ export const readJsonObjectForUpdate = async (filePath, options = {}) => {
 
   for (let attempt = 0; ; attempt += 1) {
     try {
-      const parsed = settingsRootSchema.safeParse(JSON.parse(await readFile(filePath)));
+      let text = await readFile(filePath);
+      if (options.recoverBlank && isBlankSettingsText(text)) {
+        text = await confirmBlankSettingsFile(filePath, fsp, (backup) => {
+          console.warn(`[electron] Empty settings file moved to ${backup} before saving.`);
+        });
+        if (text === null) return {};
+      }
+      const parsed = settingsRootSchema.safeParse(parseSettingsJson(text));
       if (parsed.success) return parsed.data;
       throw new Error(`${path.basename(filePath)} does not hold a JSON object`);
     } catch (error) {
@@ -47,4 +55,20 @@ export const readJsonObjectForUpdate = async (filePath, options = {}) => {
       await wait(delay);
     }
   }
+};
+
+const pendingWrites = new Map();
+export const mutateDesktopSettings = (filePath, mutate) => {
+  const target = path.resolve(filePath);
+  const previous = pendingWrites.get(target) ?? Promise.resolve();
+  const next = previous.then(() => withSettingsFileLock(target, async () => {
+    const current = await readJsonObjectForUpdate(target, { recoverBlank: true });
+    const root = await mutate(current) ?? current;
+    await publishSettingsFile(target, JSON.stringify(root, null, 2), { replaceFile: replaceFileWithRetry });
+  }));
+  const settled = next.catch(() => {}).finally(() => {
+    if (pendingWrites.get(target) === settled) pendingWrites.delete(target);
+  });
+  pendingWrites.set(target, settled);
+  return next;
 };

@@ -717,7 +717,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
         return res.json({ authenticated: true, scope: "tunnel" });
       }
       tunnelAuthController.clearTunnelSessionCookie(req, res);
-      return res.status(401).json({ authenticated: false, locked: true, tunnelLocked: true });
+      return res.status(401).json({ authenticated: false, locked: true, tunnelLocked: true, reason: "tunnel_locked" });
     }
     try {
       await uiAuthController.handleSessionStatus(req, res);
@@ -743,7 +743,7 @@ export const registerAuthAndAccessRoutes = (app: Application, dependencies: Auth
   app.get("/auth/passkey/status", (req, res) => {
     const requestScope = tunnelAuthController.classifyRequestScope?.(req);
     if (requestScope === "tunnel" || requestScope === "unknown-public") {
-      return res.json({ enabled: false, hasPasskeys: false, passkeyCount: 0, rpID: null, tunnelLocked: true });
+      return res.json({ enabled: false, hasPasskeys: false, passkeyCount: 0, rpID: null, tunnelLocked: true, reason: "tunnel_locked" });
     }
     return uiAuthController.handlePasskeyStatus(req, res);
   });

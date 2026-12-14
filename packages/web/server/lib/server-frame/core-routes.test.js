@@ -1191,6 +1191,24 @@ describe('client auth routes', () => {
     expect(dependencies.uiAuthController.handlePasskeyStatus).toHaveBeenCalledTimes(1);
   });
 
+  it('labels a locked tunnel session without changing the login requirement', async () => {
+    const app = express();
+    const dependencies = createDependencies();
+    const tunnelAuthController = createTunnelAuth();
+    tunnelAuthController.setActiveTunnel({ tunnelId: 'tunnel-1', publicUrl: 'https://tunnel.example.com' });
+    dependencies.tunnelAuthController = tunnelAuthController;
+    registerAuthAndAccessRoutes(app, dependencies);
+
+    await request(app).get('/auth/session').set('Host', 'tunnel.example.com').expect(401, {
+      authenticated: false,
+      locked: true,
+      tunnelLocked: true,
+      reason: 'tunnel_locked',
+    });
+    const passkeys = await request(app).get('/auth/passkey/status').set('Host', 'tunnel.example.com').expect(200);
+    expect(passkeys.body).toMatchObject({ enabled: false, tunnelLocked: true, reason: 'tunnel_locked' });
+  });
+
   it('does not trust a private Host header from a public socket peer', () => {
     const tunnelAuthController = createTunnelAuth();
     tunnelAuthController.setActiveTunnel({ tunnelId: 'tunnel-1', publicUrl: 'https://tunnel.example.com' });

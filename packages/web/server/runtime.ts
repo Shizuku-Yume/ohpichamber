@@ -38,6 +38,7 @@ import {
  isNetworkExposedBindHost,
  isUnsafeUnauthenticatedLanAllowed,
  readAdvertisedLanUrl,
+ resolveDirectLanCandidates,
 } from './lib/security/bind-host.js';
 import {
  TUNNEL_MODE_MANAGED_LOCAL,
@@ -1562,60 +1563,22 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   return address;
  };
  const advertisedLanUrl = readAdvertisedLanUrl();
- const resolvePairingTransports = async (req: Request) => {
-  const activePort = tunnelRuntimeContext.getActivePort() || port;
-  const local = `http://127.0.0.1:${activePort}`;
-  const relayAvailable = relayServiceInstance ? await relayServiceInstance.isConfigured() : false;
-  if (advertisedLanUrl) {
-   return { local, lan: advertisedLanUrl, relayAvailable };
-  }
-  let lanHost: string | null = null;
-  if (isNetworkExposedBindHost(effectiveBindHost)) {
-   lanHost = requestReachedLanAddress(req);
-   try {
-    if (!lanHost) {
-     for (const list of Object.values(os.networkInterfaces())) {
-      for (const entry of (list || [])) {
-       if (entry.family === 'IPv4' && !entry.internal) { lanHost = entry.address; break; }
-      }
-      if (lanHost) break;
-     }
-    }
-   } catch {
-    lanHost = null;
-   }
-  } else {
-   const h = String(effectiveBindHost || '').toLowerCase();
-   if (h && h !== '127.0.0.1' && h !== 'localhost' && h !== '::1') lanHost = effectiveBindHost;
-  }
-  const lan = lanHost ? `http://${lanHost.includes(':') ? `[${lanHost}]` : lanHost}:${activePort}` : null;
-  return { local, lan, relayAvailable };
- };
+ const directCandidates = new WeakMap<Request, string[]>();
  const resolveDirectLanUrls = (req: Request): string[] => {
   if (advertisedLanUrl) return [advertisedLanUrl];
-  const activePort = tunnelRuntimeContext.getActivePort() || port;
-  const urls: string[] = [];
-  const push = (candidateHost: string | null | undefined) => {
-   if (!isString(candidateHost) || !candidateHost) return;
-   const url = `http://${candidateHost.includes(':') ? `[${candidateHost}]` : candidateHost}:${activePort}`;
-   if (!urls.includes(url)) urls.push(url);
-  };
-  if (isNetworkExposedBindHost(effectiveBindHost)) {
-   push(requestReachedLanAddress(req));
-   try {
-    for (const list of Object.values(os.networkInterfaces())) {
-     for (const entry of (list || [])) {
-      if (entry.family === 'IPv4' && !entry.internal) push(entry.address);
-     }
-    }
-   } catch {
-    void 0;
-   }
-  } else {
-   const h = String(effectiveBindHost || '').toLowerCase();
-   if (h && h !== '127.0.0.1' && h !== 'localhost' && h !== '::1') push(effectiveBindHost);
-  }
+  const cached = directCandidates.get(req);
+  if (cached) return cached;
+  const bound = server?.address();
+  const urls = bound && !isString(bound)
+   ? resolveDirectLanCandidates(bound.address, bound.port, os.networkInterfaces, requestReachedLanAddress(req))
+   : [];
+  directCandidates.set(req, urls);
   return urls;
+ };
+ const resolvePairingTransports = async (req: Request) => {
+  const activePort = tunnelRuntimeContext.getActivePort() || port;
+  const relayAvailable = relayServiceInstance ? await relayServiceInstance.isConfigured() : false;
+  return { local: `http://127.0.0.1:${activePort}`, lan: resolveDirectLanUrls(req)[0] ?? null, relayAvailable };
  };
  const uiPassword = isString(options.uiPassword)
   ? options.uiPassword
@@ -1879,7 +1842,25 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
 
  registerSettingsRoutes(app, {
   readSettingsFromDiskMigrated,
-  formatSettingsResponse,
+  formatSettingsResponse: (settings) => {
+   const response = formatSettingsResponse(settings);
+   const bound = server?.address();
+   if (!bound || isString(bound)) return response;
+   const uiPasswordConfigured = Boolean(uiPassword?.trim());
+   const lanAccessActive = isNetworkExposedBindHost(bound.address);
+   if (lanAccessActive && !uiPasswordConfigured) return response;
+   const uiPasswordSource = !uiPasswordConfigured ? 'none'
+    : process.env.OHPICHAMBER_RUNTIME === 'desktop' ? 'desktop-setting' : 'env-or-cli';
+   return {
+    ...response,
+    uiPasswordConfigured,
+    uiPasswordSource,
+    listenHost: bound.address,
+    listenPort: bound.port,
+    lanAccessActive,
+    lanUrls: resolveDirectLanCandidates(bound.address, bound.port, os.networkInterfaces),
+   };
+  },
   persistSettings: (changes: SettingsDocument, options?: { surface?: SettingsDocument[string]; preserveProjectIcons?: boolean }) => persistSettings(changes, { ...options, preserveProjectIcons: true }),
   onSettingsUpdated: async (settings: FormattedSettings | SettingsDocument) => {
    try {

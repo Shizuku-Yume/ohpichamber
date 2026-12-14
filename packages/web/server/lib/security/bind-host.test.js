@@ -3,6 +3,7 @@ import {
   isLoopbackBindHost,
   isNetworkExposedBindHost,
   readAdvertisedLanUrl,
+  resolveDirectLanCandidates,
 } from './bind-host.js';
 
 describe('bind host exposure classification', () => {
@@ -54,5 +55,31 @@ describe('readAdvertisedLanUrl', () => {
       expect(readAdvertisedLanUrl({ OHPICHAMBER_LAN_URL: value }, logger), value).toBeNull();
       expect(logger.warn).toHaveBeenCalledOnce();
     }
+  });
+});
+
+describe('direct LAN candidates', () => {
+  it('reads one snapshot for wildcard listeners and prefers the reached interface', () => {
+    const interfaces = vi.fn(() => ({
+      wired: [
+        { address: '10.0.0.5', family: 'IPv4', internal: false },
+        { address: '127.0.0.1', family: 'IPv4', internal: true },
+      ],
+      wifi: [{ address: '192.168.1.10', family: 'IPv4', internal: false }],
+    }));
+    expect(resolveDirectLanCandidates('0.0.0.0', 4123, interfaces, '192.168.1.10')).toEqual([
+      'http://192.168.1.10:4123',
+      'http://10.0.0.5:4123',
+    ]);
+    expect(interfaces).toHaveBeenCalledOnce();
+  });
+
+  it('does not advertise other interfaces for a specific bind, or localhost as LAN', () => {
+    const interfaces = vi.fn(() => ({}));
+    expect(resolveDirectLanCandidates('10.0.0.5', 4123, interfaces)).toEqual(['http://10.0.0.5:4123']);
+    expect(resolveDirectLanCandidates('fd00::1', 4123, interfaces)).toEqual(['http://[fd00::1]:4123']);
+    expect(resolveDirectLanCandidates('::1', 4123, interfaces)).toEqual([]);
+    expect(resolveDirectLanCandidates('0.0.0.0', 0, interfaces)).toEqual([]);
+    expect(interfaces).not.toHaveBeenCalled();
   });
 });

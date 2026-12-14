@@ -45,7 +45,9 @@ type Harness = {
 const boot = async ({
   turnDiffs,
   sessionId = SESSION,
+  onClose,
 }: {
+  onClose?: () => void;
   turnDiffs: Map<string, TurnDiff>;
   sessionId?: string | null;
 }): Promise<Harness> => {
@@ -132,7 +134,7 @@ const boot = async ({
     root.render(<SyncProvider client={client} directory="/repo"><I18nProvider><RuntimeAPIContext.Provider value={apis}>
       <MobileChangesPane rootDirectory="/repo"
         repository={{ rootIsGitRepo: true, gitDirectory: '/repo', nestedRepos: null, nestedRepoSelection: null, repositoryOptions: null, repositoriesKnown: true, unreadable: null }}
-        visible initialDiff={initialDiff} />
+        visible initialDiff={initialDiff} onClose={onClose} />
     </RuntimeAPIContext.Provider></I18nProvider></SyncProvider>);
   });
   const settle = async () => {
@@ -182,6 +184,33 @@ test('a turn-scoped initial diff opens the turn file detail, never the working-t
     expect(harness.container.textContent).toContain('Changed files');
     expect(harness.turnDiffRequests.map((url) => url.pathname)).toEqual([`/api/agent/v1/sessions/${SESSION}/turns/${TURN}/diff`]);
     expect(harness.requests.filter((url) => url.pathname === '/api/git/file-diff')).toEqual([]);
+  } finally {
+    await harness.cleanup();
+  }
+}, 30_000);
+
+test('the diff toolbar toggles whitespace and returns to the turn list before closing', async () => {
+  let closes = 0;
+  const harness = await boot({
+    turnDiffs: new Map([[`${SESSION}/${TURN}`, turnDiffPayload(SESSION, TURN)]]),
+    onClose: () => { closes += 1; },
+  });
+  try {
+    harness.setInitialDiff({ path: 'src/a.ts', staged: false, scope: 'turn', turnId: TURN, sessionId: SESSION, directory: '/repo' });
+    await harness.render();
+    const selector = 'button[aria-label="Hide whitespace changes"]';
+    const pressed = () => harness.container.querySelector(selector)?.getAttribute('aria-pressed');
+    const before = pressed();
+    expect(['true', 'false']).toContain(before);
+    await harness.click(selector);
+    expect(pressed()).toBe(before === 'true' ? 'false' : 'true');
+    await harness.click(selector);
+    expect(pressed()).toBe(before);
+    await harness.click('button[aria-label="Back"]');
+    expect(closes).toBe(0);
+    expect(harness.container.querySelector('[data-mobile-comparison-trigger]')?.textContent).toContain('Changed files');
+    await harness.click('button[aria-label="Close"]');
+    expect(closes).toBe(1);
   } finally {
     await harness.cleanup();
   }

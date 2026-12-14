@@ -1,3 +1,7 @@
+import { connectRuntimeIntegrateSessions, createRuntimeHostAgent } from './runtime-agent-assembly.js';
+import { assembleScheduledTasks, createLegacyQueueConverter } from './runtime-scheduling.js';
+import { createRuntimeAgentLifecycle } from './runtime-agent-lifecycle.js';
+import { createRuntimeHttpApp } from './runtime-http-app.js';
 import { z } from 'zod';
 import { asNonEmptyString, isBoolean, isString } from './lib/shared/object-guards.js';
 import type { Application, Request, Response, Router } from './lib/shared/http-contracts.js';
@@ -15,10 +19,9 @@ import type { ListenOptions } from './lib/server-frame/server-startup-runtime.js
 import { webPackagePaths } from './lib/web-package-paths.js';
 import 'reflect-metadata';
 import express from 'express';
-import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
-import http from 'http';
+import type http from 'http';
 import { fileURLToPath } from 'url';
 import os from 'os';
 import crypto from 'crypto';
@@ -32,7 +35,7 @@ import { createTunnelProviderRegistry } from './lib/tunnels/registry.js';
 import { createCloudflareTunnelProvider } from './lib/tunnels/providers/cloudflare.js';
 import { createNgrokTunnelProvider } from './lib/tunnels/providers/ngrok.js';
 import { createTailscaleTunnelProvider } from './lib/tunnels/providers/tailscale.js';
-import { allowsLocalDevOrigins, buildFrameAncestorsPolicy, createClientCorsMiddleware, createRequestSecurityRuntime } from './lib/security/request-security.js';
+import { allowsLocalDevOrigins, createRequestSecurityRuntime } from './lib/security/request-security.js';
 import {
  isNetworkExposedBindHost,
  readAdvertisedLanUrl,
@@ -63,8 +66,6 @@ import {
 } from './lib/event-stream/index.js';
 import { createFsSearchRuntime as createFsSearchRuntimeFactory } from './lib/fs/search.js';
 import { createProjectDirectoryRuntime } from './lib/projects/project-directory-runtime.js';
-import { createServerCanonicalPaths } from './lib/settings/canonical-paths.js';
-import { createSettingsNormalizationRuntime } from './lib/settings/settings-normalization-runtime.js';
 import { createSettingsHelpers } from './lib/settings/settings-helpers.js';
 import { createThemeRuntime } from './lib/appearance/theme-runtime.js';
 import { parseServeCliOptions } from './lib/server-frame/cli-options.js';
@@ -89,17 +90,13 @@ import { createBootstrapRuntime } from './lib/server-frame/bootstrap-runtime.js'
 import { createGracefulShutdownRuntime } from './lib/server-frame/shutdown-runtime.js';
 import { runCliEntryIfMain } from './lib/server-frame/cli-entry-runtime.js';
 import { configureAgentService } from './lib/small-model/client.js';
-import { configureIntegrateSessions, isInside, readProjectPaths, type IntegrateSessionInfo } from './lib/git/integrate-sessions.js';
 import { createSessionAssistRuntime } from './lib/session-assist/runtime.js';
 import { createChatDirectoryCleanupRuntime } from './lib/chat-directories/runtime.js';
 import { createContextObligatoryRuntime } from './lib/context-obligatory/runtime.js';
 import { createSessionKnowledgeRuntime } from './lib/session-knowledge/runtime.js';
 import { createMessageSearchRuntime } from './lib/message-search/runtime.js';
-import { createScheduledTasksRuntime } from './lib/scheduled-tasks/runtime.js';
-import { createUnregisteredScheduledWorktreeBridge } from './lib/scheduled-tasks/worktree-bridge.js';
+import type { createScheduledTasksRuntime } from './lib/scheduled-tasks/runtime.js';
 import { createUnregisteredSessionWorktreeMoveBridge } from './lib/ohpichamber-sessions/worktree-move-bridge.js';
-import { resolveScheduledTaskOptions, resolveSessionDefaults } from './lib/scheduled-tasks/session-defaults.js';
-import { createScheduledTaskContext } from './lib/scheduled-tasks/existing-session.js';
 import { createChatsScope } from './lib/scheduled-tasks/chats-scope.js';
 import { createServerStartupRuntime } from './lib/server-frame/server-startup-runtime.js';
 import { createTunnelWiringRuntime } from './lib/tunnels/tunnel-wiring-runtime.js';
@@ -135,8 +132,8 @@ import { createWorktreeBootstrapStore } from './lib/git/worktree-bootstrap-stora
 import { createRemoteClientAuthRuntime } from './lib/client-auth/remote-clients.js';
 import { createClientPairingRuntime } from './lib/client-auth/pairing.js';
 import { attachRealtimeProxy } from './lib/realtime-proxy.js';
-import { createRelayService } from './lib/relay/service.js';
-import { createRelayHostLock } from './lib/relay/host-lock.js';
+import type { createRelayService } from './lib/relay/service.js';
+import { createRuntimeRelay, startRuntimeRelayReconciliation } from './runtime-relay.js';
 import { createRelayKeyStore } from './lib/relay/key-store.js';
 import { createBrowserControlBroker } from './lib/browser-control/broker.js';
 import { createBrowserClientEvents } from './lib/browser-control/client-events.js';
@@ -148,7 +145,6 @@ import { createCanonicalSessionService } from './lib/ohpichamber-sessions/canoni
 import { registerCanonicalSessionRoutes } from './lib/ohpichamber-sessions/routes.js';
 import { createHostSessionState } from './lib/host/session-state.js';
 import { createHostAgentScopeRuntime } from './lib/host/agent-scope-runtime.js';
-import { createHostAgentRuntime } from './lib/host/agent-runtime.js';
 import { createAttachmentRoutes } from './lib/host/attachment-routes.js';
 import { createLegacyAttachmentImporter } from './lib/host/legacy-attachment-importer.js';
 import { createHostPromptDeliveryRuntime } from './lib/host/prompt-delivery-runtime.js';
@@ -188,7 +184,8 @@ import { createPrWatchRuntime } from './lib/pr-watch/runtime.js';
 import { collectDesktopUpdateIdle } from './lib/desktop-update-idle-status.js';
 import { createWaitsRuntime } from './lib/waits/runtime.js';
 import { createClientPushAccess } from './lib/notifications/client-push-access.js';
-import { detectDesktopNotify, detectPlanModeExperiment, isEnvFlagEnabled, shouldSkipApiCompression } from './lib/server-frame/env-flags.js';
+import { isEnvFlagEnabled } from './lib/server-frame/env-flags.js';
+import { createRuntimeSettingsNormalization, resolveRuntimeConfig } from './runtime-config.js';
 import { createSessionObservation, type SessionObservation } from './lib/event-stream/session-observation.js';
 applyConnectAttemptTimeout();
 applySystemCertificates();
@@ -231,7 +228,6 @@ export interface StartWebUiServerOptions {
  getDesktopRuntimeConfig?: (() => DesktopRuntimeConfig | null) | undefined;
 }
 
-const packageVersionSchema = z.object({ version: z.string().optional() });
 const errorDetailsSchema = z.object({
  code: z.string().optional(),
  message: z.string().optional(),
@@ -244,13 +240,6 @@ const worktreeLeaseProblemSchema = z.object({
 });
 const providerMutationSchema = z.object({ providerId: z.string() });
 type QueueFailureProperties = { code: string; sessionId?: string };
-type ScheduledTaskRanProperties = {
- projectId: string;
- taskId: string;
- ranAt: number;
- status: string;
- sessionId?: string;
-};
 const __filename = fileURLToPath(new URL('./index.js', import.meta.url));
 const __dirname = path.join(webPackagePaths.root, 'server');
 let exitOnShutdown = false;
@@ -276,91 +265,29 @@ const uiOhPiChamberEventClients = new Set<ScheduledTaskEventClient>();
 const SHUTDOWN_TIMEOUT = 10000;
 const MODELS_DEV_API_URL = 'https://models.dev/api.json';
 const MODELS_METADATA_CACHE_TTL = 5 * 60 * 1000;
-const TUNNEL_BOOTSTRAP_TTL_DEFAULT_MS = 30 * 60 * 1000;
-const TUNNEL_BOOTSTRAP_TTL_MIN_MS = 60 * 1000;
-const TUNNEL_BOOTSTRAP_TTL_MAX_MS = 24 * 60 * 60 * 1000;
-const TUNNEL_SESSION_TTL_DEFAULT_MS = 8 * 60 * 60 * 1000;
-const TUNNEL_SESSION_TTL_MIN_MS = 5 * 60 * 1000;
-const TUNNEL_SESSION_TTL_MAX_MS = 30 * 24 * 60 * 60 * 1000;
-
-function headerIncludesEventStream(value: string | string[] | number | undefined): boolean {
- if (isString(value)) {
-  return value.toLowerCase().includes('text/event-stream');
- }
-
- if (Array.isArray(value)) {
-  return value.some((entry) => isString(entry) && entry.toLowerCase().includes('text/event-stream'));
- }
-
- return false;
-}
-
-const SSE_PATH_PREFIXES = [
- '/api/event',
- '/api/global/event',
- '/api/notifications/stream',
- '/api/ohpichamber/events',
- '/api/ohpichamber/realtime-proxy/sse',
-];
-
-function shouldSkipCompression(req: Request, res: Response): boolean {
- if (process.env.OHPICHAMBER_RUNTIME === 'desktop') {
-  return true;
- }
-
- if (headerIncludesEventStream(req.headers.accept)) {
-  return true;
- }
-
- const pathname = req.path || req.url || '';
- if ((pathname === '/api' || pathname.startsWith('/api/')) && shouldSkipApiCompression(process)) {
-  return true;
- }
-
- for (const prefix of SSE_PATH_PREFIXES) {
-  if (pathname === prefix) {
-   return true;
-  }
- }
-
- return headerIncludesEventStream(res.getHeader('Content-Type'));
-}
-
-const OHPICHAMBER_VERSION = (() => {
- try {
-  const packagePath = path.resolve(__dirname, '..', 'package.json');
-  const raw = fs.readFileSync(packagePath, 'utf8');
-  const parsed = packageVersionSchema.safeParse(JSON.parse(raw));
-  const version = parsed.success ? asNonEmptyString(parsed.data.version) : null;
-  if (version) {
-   return version;
-  }
- } catch {
-  return 'unknown';
- }
- return 'unknown';
-})();
-
-const OHPICHAMBER_VERBOSE_REQUEST_LOGS = isEnvFlagEnabled(process.env.OHPICHAMBER_VERBOSE_REQUEST_LOGS);
-
-const PLAN_MODE_EXPERIMENT_ENABLED = detectPlanModeExperiment(process);
-
-const ENV_DESKTOP_NOTIFY = detectDesktopNotify(process);
+const {
+ OHPICHAMBER_VERSION,
+ OHPICHAMBER_VERBOSE_REQUEST_LOGS,
+ PLAN_MODE_EXPERIMENT_ENABLED,
+ ENV_DESKTOP_NOTIFY,
+ OHPICHAMBER_DEFAULT_CONFIG_ROOT,
+ OHPICHAMBER_USER_CONFIG_ROOT,
+ OHPICHAMBER_USER_THEMES_DIR,
+ OHPICHAMBER_PROJECTS_CONFIG_DIR,
+ OHPICHAMBER_CHATS_DIR,
+ OHPICHAMBER_DATA_DIR,
+ SETTINGS_FILE_PATH,
+ PUSH_SUBSCRIPTIONS_FILE_PATH,
+ APNS_TOKENS_FILE_PATH,
+ REMOTE_CLIENTS_FILE_PATH,
+ CLIENT_PAIRING_SESSIONS_FILE_PATH,
+ CLOUDFLARE_MANAGED_REMOTE_TUNNELS_FILE_PATH,
+ CLOUDFLARE_LEGACY_NAMED_TUNNELS_FILE_PATH,
+} = resolveRuntimeConfig(__dirname, process);
 
 const fsPromises = fs.promises;
 
-const settingsNormalizationRuntime = createSettingsNormalizationRuntime({
- os,
- path,
- processLike: process,
- canonicalPaths: createServerCanonicalPaths(),
- tunnelBootstrapTtlDefaultMs: TUNNEL_BOOTSTRAP_TTL_DEFAULT_MS,
- tunnelBootstrapTtlMinMs: TUNNEL_BOOTSTRAP_TTL_MIN_MS,
- tunnelBootstrapTtlMaxMs: TUNNEL_BOOTSTRAP_TTL_MAX_MS,
- tunnelSessionTtlDefaultMs: TUNNEL_SESSION_TTL_DEFAULT_MS,
- tunnelSessionTtlMinMs: TUNNEL_SESSION_TTL_MIN_MS,
- tunnelSessionTtlMaxMs: TUNNEL_SESSION_TTL_MAX_MS,
-});
+const settingsNormalizationRuntime = createRuntimeSettingsNormalization(process);
 
 const {
  normalizeDirectoryPath,
@@ -378,16 +305,6 @@ const {
  refreshCanonicalPaths,
 } = settingsNormalizationRuntime;
 
-const OHPICHAMBER_DEFAULT_CONFIG_ROOT = path.join(os.homedir(), '.config', 'ohpichamber');
-const OHPICHAMBER_USER_CONFIG_ROOT = process.env.OHPICHAMBER_DATA_DIR
- ? path.resolve(process.env.OHPICHAMBER_DATA_DIR)
- : OHPICHAMBER_DEFAULT_CONFIG_ROOT;
-const OHPICHAMBER_USER_THEMES_DIR = path.join(OHPICHAMBER_USER_CONFIG_ROOT, 'themes');
-const OHPICHAMBER_PROJECTS_CONFIG_DIR = path.join(OHPICHAMBER_USER_CONFIG_ROOT, 'projects');
-const OHPICHAMBER_CHATS_DIR = process.env.OHPICHAMBER_CHATS_DIR && process.env.OHPICHAMBER_CHATS_DIR.trim()
- ? path.resolve(process.env.OHPICHAMBER_CHATS_DIR.trim())
- : path.join(OHPICHAMBER_USER_CONFIG_ROOT, 'chats');
-
 const MAX_THEME_JSON_BYTES = 512 * 1024;
 
 const themeRuntime = createThemeRuntime({
@@ -399,14 +316,6 @@ const themeRuntime = createThemeRuntime({
 });
 
 const { readCustomThemesFromDisk, saveImportedTheme, deleteImportedTheme } = themeRuntime;
-const OHPICHAMBER_DATA_DIR = OHPICHAMBER_USER_CONFIG_ROOT;
-const SETTINGS_FILE_PATH = path.join(OHPICHAMBER_DATA_DIR, 'settings.json');
-const PUSH_SUBSCRIPTIONS_FILE_PATH = path.join(OHPICHAMBER_DATA_DIR, 'push-subscriptions.json');
-const APNS_TOKENS_FILE_PATH = path.join(OHPICHAMBER_DATA_DIR, 'apns-tokens.json');
-const REMOTE_CLIENTS_FILE_PATH = path.join(OHPICHAMBER_DATA_DIR, 'remote-clients.json');
-const CLIENT_PAIRING_SESSIONS_FILE_PATH = path.join(OHPICHAMBER_DATA_DIR, 'client-pairing-sessions.json');
-const CLOUDFLARE_MANAGED_REMOTE_TUNNELS_FILE_PATH = path.join(OHPICHAMBER_DATA_DIR, 'cloudflare-managed-remote-tunnels.json');
-const CLOUDFLARE_LEGACY_NAMED_TUNNELS_FILE_PATH = path.join(OHPICHAMBER_DATA_DIR, 'cloudflare-named-tunnels.json');
 const CLOUDFLARE_MANAGED_REMOTE_TUNNELS_VERSION = 1;
 const worktreeBootstrapStore = createWorktreeBootstrapStore({
  filePath: path.join(OHPICHAMBER_DATA_DIR, 'git-worktree-bootstrap.json'),
@@ -599,27 +508,12 @@ const resolveHostTools = async (): Promise<Record<string, boolean>> => {
  const { settings } = settingsRuntime.readValidSettingsSnapshot();
  return { ...resolveHostToolsFromSettings(settings, { workflowAvailable: isWorkflowFeatureAvailable() }) };
 };
-const hostAgentRuntime = createHostAgentRuntime({
+const hostAgentRuntime = createRuntimeHostAgent({
  dataDir: OHPICHAMBER_DATA_DIR,
  scopeRuntime: agentScopeRuntime,
- bunPath: process.env.OHPICHAMBER_BUN,
- entrypoint: process.env.OHPICHAMBER_AGENT_SERVICE_ENTRYPOINT,
  resolveHostTools,
- getEnvironmentForDirectory: async (directory: string) => {
-  const environment = await environmentRuntime.forDirectory(directory) ?? {};
-  const settings: SettingsDocument | null = await readSettingsFromDiskMigrated().catch(() => null);
-  const checker = settings?.sessionGoalChecker === 'small-model' ? 'small-model' : 'classifier';
-  const parsedMaxTurns = z.number().int().safeParse(settings?.sessionGoalMaxAutoTurns);
-  const maxTurns = parsedMaxTurns.success && Number.isSafeInteger(parsedMaxTurns.data)
-   ? parsedMaxTurns.data
-   : 20;
-  return {
-   ...environment,
-   OHPICHAMBER_SESSION_GOAL_CHECKER: checker,
-   OHPICHAMBER_SESSION_GOAL_MAX_AUTO_TURNS: String(maxTurns),
-   OHPICHAMBER_PLAN_ALLOW_AGENTS: settings?.planModeAllowAgents === true ? 'true' : 'false',
-  };
- },
+ getEnvironmentForDirectory: (directory) => environmentRuntime.forDirectory(directory),
+ readSettingsFromDiskMigrated,
  invokeHostAction: (scope: HostAuthorizationScope, request: HostActionRequest, signal: AbortSignal) => ohPiChamberControlService.invokeHostAction(scope, request, signal),
 });
 const worktreeLeaseControl: WorktreeLeaseControl = {
@@ -1239,66 +1133,20 @@ const startupPipelineRuntime = createStartupPipelineRuntime({
  createServerStartupRuntime,
 });
 
-const scheduledWorktreeBridge = createUnregisteredScheduledWorktreeBridge();
-const scheduledTasksRuntime = createScheduledTasksRuntime({
+const { scheduledWorktreeBridge, scheduledTasksRuntime } = assembleScheduledTasks({
  projectConfigRuntime,
- chatsScope: scheduledChatsScope,
- sessionService: ohPiChamberSessionService,
- service: hostAgentRuntime.service,
- resolveWorkspaceScope: hostAgentRuntime.resolveWorkspaceScope,
- resolveSessionScope: hostAgentRuntime.resolveSessionScope,
+ scheduledChatsScope,
+ ohPiChamberSessionService,
+ hostAgentRuntime,
  listWorkspaceScopes,
- createChatWorkspace: agentScopeRuntime.createChatWorkspace,
+ agentScopeRuntime,
  messageQueueRuntime,
- isSessionArchived: (sessionID) => archiveStore.isArchived(sessionID),
- createTaskWorktree: (input) => {
-  const create = scheduledWorktreeBridge.create;
-  if (!create) {
-   return Promise.reject(new Error('worktree creation is unavailable'));
-  }
-  return create(input);
- },
- removeTaskWorktree: (input) => scheduledWorktreeBridge.remove(input),
- isGitRepository: (projectDirectory) => scheduledWorktreeBridge.isGitRepository(projectDirectory),
- readSessionDefaults: async (projectID) => {
-  const settings = await readSettingsFromDiskMigrated();
-  const project = (sanitizeProjects(settings?.projects || []) ?? []).find((entry) => entry.id === projectID) ?? null;
-  return resolveSessionDefaults({ settings, project });
- },
- readDefaultGoalTokenBudget: async () => {
-  const settings = await readSettingsFromDiskMigrated();
-  const parsedBudget = z.number().finite().safeParse(settings?.sessionGoalDefaultBudget);
-  return settings?.sessionGoalDefaultBudgetEnabled === true && parsedBudget.success ? parsedBudget.data : null;
- },
- listProjects: async () => {
-  const settings = await readSettingsFromDiskMigrated();
-  return sanitizeProjects(settings?.projects || []) ?? [];
- },
- setSessionAutoAccept: async (sessionId, enabled, directory) => {
-  await permissionAutoAcceptRuntime.setSessionPolicy(sessionId, enabled ? 'auto' : 'ask', directory);
- },
- emitTaskRunEvent: (event) => {
-  const properties: ScheduledTaskRanProperties = {
-   projectId: scheduledChatsScope.toPublicID(event.projectID),
-   taskId: event.taskID,
-   ranAt: event.ranAt,
-   status: event.status,
-  };
-  if (event.sessionID) {
-   properties.sessionId = event.sessionID;
-  }
-  for (const client of uiOhPiChamberEventClients) {
-   try {
-    writeSseEvent(client, {
-     type: 'ohpichamber:scheduled-task-ran',
-     properties,
-    });
-   } catch {
-    uiOhPiChamberEventClients.delete(client);
-   }
-  }
- },
- logger: console,
+ archiveStore,
+ readSettingsFromDiskMigrated,
+ sanitizeProjects,
+ permissionAutoAcceptRuntime,
+ uiOhPiChamberEventClients,
+ writeSseEvent,
 });
 const hostPromptDeliveryRuntime = createHostPromptDeliveryRuntime({
  resolveSessionScope: hostAgentRuntime.resolveHostSessionScope,
@@ -1312,40 +1160,14 @@ const hostPromptDeliveryRuntime = createHostPromptDeliveryRuntime({
   readMergedSettings: readMergedSettingsSync,
  }),
 });
-const convertLegacyQueue = async () => {
- const result = await promptQueueStore.convertLegacy({
-  resolveScope: async (sessionId: string, directory: string) => {
-   const scope = await hostAgentRuntime.resolveHostSessionScope(sessionId);
-   if (!scope || await fsPromises.realpath(directory) !== scope.cwd) {
-    throw new OhPiChamberControlError('Legacy queue session scope is unavailable', 404);
-   }
-   return { sessionId: scope.sessionId, projectId: scope.projectId, workspaceId: scope.workspaceId };
-  },
-  importAttachment: importLegacyAttachment,
-  resolveScheduledTask: async (queuedScope: { sessionId: string; projectId: string; workspaceId: string }, hint: { projectId: string; taskId: string }) => {
-   const scope = await hostAgentRuntime.resolveHostSessionScope(queuedScope.sessionId);
-   if (!scope || scope.projectId !== queuedScope.projectId || scope.workspaceId !== queuedScope.workspaceId || scope.hostProjectId !== hint.projectId) {
-    throw new OhPiChamberControlError('Legacy scheduled queue scope does not match', 409);
-   }
-   const task = (await projectConfigRuntime.listScheduledTasks(scope.hostProjectId)).find((entry) => entry.id === hint.taskId);
-   if (!task || task.targetSessionId !== scope.sessionId) {
-    throw new OhPiChamberControlError('Legacy scheduled queue target is unavailable', 409);
-   }
-   await scheduledTasksRuntime.validateTarget(scope.hostProjectId, scope.sessionId);
-   const options = resolveScheduledTaskOptions(task.execution);
-   return {
-    options,
-    context: [createScheduledTaskContext({
-     projectId: scope.hostProjectId, taskId: task.id, sessionId: scope.sessionId,
-     workspaceId: scope.workspaceId, mode: 'existing', triggeredAt: task.state?.lastRunAt ?? Date.now()
-    })],
-   };
-  },
- });
- if (result.status === 'partial' || result.status === 'failed') {
-  console.warn('[message-queue] legacy conversion incomplete:', result.status, result.storage ?? 'conversion_failed', result.errors.length);
- }
-};
+const convertLegacyQueue = createLegacyQueueConverter({
+ promptQueueStore,
+ hostAgentRuntime,
+ fsPromises,
+ importLegacyAttachment,
+ projectConfigRuntime,
+ scheduledTasksRuntime,
+});
 const scheduledTaskService = createScheduledTaskService({
  readSettingsFromDiskMigrated,
  sanitizeProjects: (projects) => sanitizeProjects(projects) ?? [],
@@ -1465,24 +1287,17 @@ const ohPiChamberControlService = createOhPiChamberControlService({
  workflowRuntime: workflowsModule.workflowRuntime,
 });
 
-const ensureGlobalWatcherStarted = async () => {
- if (hostAgentRuntime.service.getState().phase !== 'ready') return;
- await globalMessageStreamHub.start();
- const listed = await ohPiChamberSessionService.list();
- if (Object.keys(listed.errors).length > 0) {
-  console.warn('[agent-events] persisted session discovery was partial:', Object.values(listed.errors).join(','));
- }
-};
-const startAgentService = async () => {
- await hostAgentRuntime.start();
- if (isShuttingDown) return hostAgentRuntime.service.getState();
- await ensureGlobalWatcherStarted();
- if (workflowsModule.available) void workflowsModule.deliverPending();
- await convertLegacyQueue();
- await messageQueueRuntime.start();
- await scheduledTasksRuntime.start();
- return hostAgentRuntime.service.getState();
-};
+const { ensureGlobalWatcherStarted, startAgentService, stopAgentService } = createRuntimeAgentLifecycle({
+ getIsShuttingDown: () => isShuttingDown,
+ hostAgentRuntime,
+ globalMessageStreamHub,
+ ohPiChamberSessionService,
+ workflowsModule,
+ convertLegacyQueue,
+ messageQueueRuntime,
+ scheduledTasksRuntime,
+ sessionRuntime,
+});
 const gracefulShutdownRuntime = createGracefulShutdownRuntime({
  process,
  shutdownTimeoutMs: SHUTDOWN_TIMEOUT,
@@ -1630,35 +1445,8 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
  const sayTTSCapability = detectSayTtsCapability(process);
 
 
- const app = express();
- const serverStartedAt = new Date().toISOString();
- const allowLocalDevOrigins = allowsLocalDevOrigins(process.env);
- const frameAncestorsPolicy = buildFrameAncestorsPolicy({
-  allowLocalDevOrigins,
-  extra: process.env.OHPICHAMBER_FRAME_ANCESTORS,
- });
- app.set('trust proxy', 'loopback, linklocal, uniquelocal');
- app.use((req, res, next) => {
-  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  if (!req.path.startsWith('/api/preview/proxy/')) {
-   res.setHeader('X-Content-Type-Options', 'nosniff');
-   res.setHeader('Referrer-Policy', 'same-origin');
-   res.setHeader('Content-Security-Policy', frameAncestorsPolicy);
-  }
-  next();
- });
- app.get('/robots.txt', (_req, res) => {
-  res.type('text/plain').send('User-agent: *\nDisallow: /\n');
- });
- app.use(createClientCorsMiddleware(allowLocalDevOrigins));
- app.use(compression({
-  filter: (req, res) => {
-   if (shouldSkipCompression(req, res)) return false;
-   return compression.filter(req, res);
-  },
-  threshold: 1024,
- }));
- server = http.createServer(app);
+ const { app, httpServer, serverStartedAt } = createRuntimeHttpApp();
+ server = httpServer;
  gracefulShutdownRuntime.trackServerConnections(server);
  let tunnelRuntimeContextHolder: ReturnType<ReturnType<typeof createTunnelWiringRuntime>['initialize']> | null = null;
  const bootstrapResult = bootstrapRuntime.setupBaseRoutes(app, {
@@ -1790,33 +1578,15 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
  const { tunnelService, startTunnelWithNormalizedRequest } = tunnelRuntimeContext;
  tunnelRuntimeContextHolder = tunnelRuntimeContext;
 
- const relayService = createRelayService({
-  crypto,
+ const relayService = createRuntimeRelay({
+  dataDir: OHPICHAMBER_DATA_DIR,
   readSettingsFromDiskMigrated,
   updateSettingsFromDisk: settingsRuntime.updateSettingsFromDisk,
   relayKeyStore,
-  onShareState: (shareId) => {
-   void sharePagesRuntime.handleShareState(shareId).catch(() => undefined);
-  },
+  sharePagesRuntime,
   getLocalPort: () => tunnelRuntimeContext.getActivePort(),
-  hostLock: createRelayHostLock({
-   lockFilePath: path.join(OHPICHAMBER_DATA_DIR, 'relay-host.lock'),
-   fs,
-   process,
-  }),
-  allowPassiveHost: process.env.OHPICHAMBER_RELAY_HOST === 'on'
-   || (process.env.OHPICHAMBER_RELAY_HOST !== 'off' && process.env.OHPICHAMBER_ELECTRON_DEV !== '1'),
-  hasRelayDemand: async () => {
-   const [pendingRelay, deviceRelay] = await Promise.allSettled([
-    clientPairingRuntime.hasActiveRelaySession(),
-    remoteClientAuthRuntime.hasActiveRelayClients(),
-   ]);
-   if (pendingRelay.status === 'fulfilled' && pendingRelay.value) return true;
-   if (deviceRelay.status === 'fulfilled' && deviceRelay.value) return true;
-   if (pendingRelay.status === 'rejected') throw pendingRelay.reason;
-   if (deviceRelay.status === 'rejected') throw deviceRelay.reason;
-   return false;
-  },
+  clientPairingRuntime,
+  remoteClientAuthRuntime,
  });
  relayServiceInstance = relayService;
  relayService.registerRoutes(app, server);
@@ -1997,38 +1767,11 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
   startAgentService: async () => {
    try {
     await startAgentService();
-    configureIntegrateSessions({
-     listSessionsInWorkspaces: async (roots, signal) => {
-      const { items: workspaces } = await agentScopeStore.listWorkspaces();
-      const matching = workspaces.filter((workspace) => roots.some((root) => isInside(root, workspace.cwd)));
-      const found: IntegrateSessionInfo[] = [];
-      for (const workspace of matching) {
-       const { items, errors } = await ohPiChamberSessionService.list(workspace.workspaceId, signal === undefined ? {} : { signal });
-       if (Object.keys(errors).length > 0) {
-        throw new Error(`Unable to inspect sessions in ${workspace.cwd}`);
-       }
-       for (const session of items) {
-        found.push({
-         sessionId: session.sessionId,
-         rootSessionId: session.rootSessionId,
-         directory: workspace.cwd,
-         activeRunId: session.activeRunId,
-        });
-       }
-      }
-      return found;
-     },
-     abortRun: async (sessionId, runId) => {
-      await ohPiChamberSessionService.control(sessionId, { type: 'abort', runId });
-     },
-     relocateSession: async (rootSessionId, destinationDirectory) => {
-      const destination = await agentScopeRuntime.resolveWorkspaceDirectory(destinationDirectory);
-      if (!destination) {
-       throw new Error(`Destination workspace was not found for ${destinationDirectory}`);
-      }
-      await ohPiChamberSessionService.relocate(rootSessionId, { workspaceId: destination.workspaceId });
-     },
-     listProjects: readProjectPaths(() => readSettingsFromDiskMigrated()),
+    connectRuntimeIntegrateSessions({
+     agentScopeStore,
+     agentScopeRuntime,
+     ohPiChamberSessionService,
+     readSettingsFromDiskMigrated,
     });
    } catch (error) {
     console.error('Agent Service startup failed:', error instanceof Error ? error.message : String(error));
@@ -2065,27 +1808,14 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
  dictationRuntime = startupPipelineResult.dictationRuntime;
  messageStreamRuntime = startupPipelineResult.messageStreamRuntime;
 
-
- void relayService.reconcile();
-
- relayReconcileTimer = setInterval(() => {
-  void relayService.reconcile();
- }, 60_000);
- relayReconcileTimer.unref?.();
-
+ relayReconcileTimer = startRuntimeRelayReconciliation(relayService);
 
  return {
   expressApp: app,
   httpServer: server,
   getPort: () => tunnelRuntimeContext.getActivePort(),
   startAgentService,
-  stopAgentService: async () => {
-   await scheduledTasksRuntime.stop();
-   await messageQueueRuntime.stop();
-   await globalMessageStreamHub.stop();
-   await hostAgentRuntime.stop();
-   sessionRuntime.interruptBusySessionsAfterRestart();
-  },
+  stopAgentService,
   getAgentServiceState: () => hostAgentRuntime.service.getState(),
   getTunnelUrl: () => tunnelService.getPublicUrl(),
   getQuitRiskStatus: () => ({

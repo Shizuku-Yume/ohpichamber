@@ -19,7 +19,7 @@ import { useMobileRowSwipe, useMobileSidebarActions, useMobileSidebarRowsStore }
 import { MobileSwipeAction } from './mobileRowParts';
 import { MobileRowMenu } from './MobileRowMenu';
 
-const SECTION_HEADER_CLASS = 'flex min-h-10 min-w-0 flex-1 items-center gap-1.5 ps-2 pe-3 py-1.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+const SECTION_HEADER_CLASS = 'flex h-auto min-h-10 min-w-0 flex-1 shrink justify-start rounded-none ps-2 pe-3 py-1.5 text-start transition-colors hover:bg-transparent has-[>svg]:pe-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
 const putAwayRevealed = (): boolean => {
   const rows = useMobileSidebarRowsStore.getState();
@@ -35,8 +35,10 @@ const MobileCaption: React.FC<{
 }> = ({ label, collapsed, onToggle }) => {
   const { t } = useI18n();
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
+      size="sm"
       className={cn(SECTION_HEADER_CLASS, 'w-full gap-1')}
       onClick={() => {
         if (!putAwayRevealed()) onToggle();
@@ -47,7 +49,7 @@ const MobileCaption: React.FC<{
     >
       <span className="min-w-0 truncate typography-ui-label font-medium text-muted-foreground">{label}</span>
       <Icon name={collapsed ? 'arrow-right-s' : 'arrow-down-s'} className="size-4 shrink-0 text-muted-foreground" />
-    </button>
+    </Button>
   );
 };
 
@@ -68,9 +70,11 @@ export const MobileProjectsCaption: React.FC<{
 };
 
 const HeaderIconButton: React.FC<{ icon: 'add' | 'git-branch'; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
-  <button
+  <Button
     type="button"
-    className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    variant="ghost"
+    size="icon"
+    className="size-9 rounded-full text-muted-foreground transition-colors hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     aria-label={label}
     title={label}
     onClick={(event) => {
@@ -80,7 +84,7 @@ const HeaderIconButton: React.FC<{ icon: 'add' | 'git-branch'; label: string; on
     style={{ touchAction: 'manipulation' }}
   >
     <Icon name={icon} className={icon === 'add' ? 'size-4' : 'size-3.5'} />
-  </button>
+  </Button>
 );
 
 export const MobileProjectHeader: React.FC<{
@@ -131,8 +135,10 @@ export const MobileProjectHeader: React.FC<{
       </>}
     >
       <div data-active-project={active || undefined} className="flex min-h-10 w-full items-center">
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           className={SECTION_HEADER_CLASS}
           onClick={() => {
             if (!putAwayRevealed()) onToggle();
@@ -143,7 +149,7 @@ export const MobileProjectHeader: React.FC<{
         >
           <MobileProjectIcon project={project} size="xs" />
           <span className="block min-w-0 flex-1 truncate ps-1 typography-ui-label font-medium text-foreground">{label}</span>
-        </button>
+        </Button>
         {isRepo ? <HeaderIconButton icon="git-branch" label={t('sessions.sidebar.project.actions.newWorktree')} onClick={() => actions.openNewWorktree(project.id)} /> : null}
         <MobileRowMenu menu={<>
           <ContextMenuItem onClick={onNewSession}>
@@ -167,9 +173,11 @@ export const MobileGroupHeader: React.FC<{
   const label = row.group.label;
   const expanded = !row.collapsed;
   return (
-    <button
+    <Button
       type="button"
-      className="flex min-h-10 w-full items-center gap-0.5 py-1 pe-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      variant="ghost"
+      size="default"
+      className="flex h-auto min-h-10 w-full justify-start gap-0.5 rounded-none py-1 pe-3 text-start hover:bg-transparent has-[>svg]:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       onClick={() => {
         if (!putAwayRevealed() && !row.empty) onToggle(row.groupKey);
       }}
@@ -180,7 +188,7 @@ export const MobileGroupHeader: React.FC<{
       {row.empty ? <span aria-hidden className="size-3.5 shrink-0" /> : <FileTreeChevron expanded={expanded} />}
       <Icon name="folder" className="mx-px size-3 shrink-0 text-muted-foreground" />
       <span className="block min-w-0 flex-1 truncate typography-ui-label font-medium oc-group-label">{label}</span>
-    </button>
+    </Button>
   );
 };
 
@@ -192,9 +200,11 @@ export const MobileFolderRow: React.FC<{
   const expanded = !row.collapsed;
   const project = useProjectsStore((state) => (row.mixed ? state.projects.find((entry) => entry.id === row.projectId) : undefined));
   return (
-    <button
+    <Button
       type="button"
-      className="flex min-h-10 w-full items-center gap-0.5 py-1 pe-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      variant="ghost"
+      size="default"
+      className="flex h-auto min-h-10 w-full justify-start gap-0.5 rounded-none py-1 pe-3 text-start hover:bg-transparent has-[>svg]:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       onClick={() => {
         if (!putAwayRevealed() && !row.empty) useSessionFoldersStore.getState().toggleFolderCollapse(row.folder.id);
       }}
@@ -210,7 +220,7 @@ export const MobileFolderRow: React.FC<{
       <Icon name={expanded && !row.empty ? 'folder-open' : 'folder'} className="mx-px size-3 shrink-0 text-muted-foreground" />
       <span className="block min-w-0 flex-1 truncate typography-ui-label font-medium oc-group-label">{row.displayName}</span>
       {project ? <span className="min-w-0 shrink-[2] truncate typography-micro text-muted-foreground">{formatProjectLabel(project.label?.trim() || project.path)}</span> : null}
-    </button>
+    </Button>
   );
 };
 

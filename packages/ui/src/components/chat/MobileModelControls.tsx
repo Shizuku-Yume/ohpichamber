@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { ProviderLogo } from '@/components/ui/ProviderLogo';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -42,17 +43,18 @@ export const MobileModelPicker = ({ controls }: { controls: ModelControlsState }
     return (
         <>
             <Tooltip delayDuration={600}>
-                <button
+                <Button
                     type="button"
+                    variant="ghost"
+                    size="lg"
                     onClick={isReady ? () => setActiveMobilePanel('model') : undefined}
                     onTouchStart={isReady ? handleLongPressStart : undefined}
                     onTouchEnd={isReady ? handleLongPressEnd : undefined}
                     onTouchCancel={isReady ? handleLongPressEnd : undefined}
                     disabled={!isReady}
                     className={cn(
-                        'model-controls__model-trigger flex items-center gap-1.5 min-w-0 focus:outline-none',
-                        isReady ? 'cursor-pointer hover:bg-transparent hover:opacity-70' : 'opacity-60 cursor-not-allowed',
-                        'h-9'
+                        'model-controls__model-trigger min-w-0 shrink justify-start gap-1.5 whitespace-normal px-0 hover:bg-transparent focus:outline-none has-[>svg]:px-0',
+                        isReady ? 'cursor-pointer hover:opacity-70' : 'disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-60'
                     )}
                 >
                     {!modelSelectionReady ? (
@@ -82,7 +84,7 @@ export const MobileModelPicker = ({ controls }: { controls: ModelControlsState }
                             </span>
                         </>
                     )}
-                </button>
+                </Button>
                 <ModelTooltip controls={controls} />
             </Tooltip>
             {detailsOpen && <MobileModelDetails controls={controls} onClose={closeDetails} />}
@@ -93,6 +95,14 @@ export const MobileModelPicker = ({ controls }: { controls: ModelControlsState }
 type PanelProps = {
     mobile: ModelControlsState['mobile'];
 };
+
+const choiceButtonClass = (selected: boolean) => cn(
+    'h-auto w-full justify-between gap-2 whitespace-normal rounded-xl border px-2 py-1.5 text-start',
+    'focus:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+    selected
+        ? 'border-border bg-interactive-selection text-interactive-selection-foreground hover:bg-interactive-selection hover:text-interactive-selection-foreground'
+        : 'border-border/40 hover:bg-transparent'
+);
 
 const MobileVariantPanel = ({ mobile, target }: PanelProps & { target: ModelPair | null }) => {
     const { t } = useI18n();
@@ -112,50 +122,48 @@ const MobileVariantPanel = ({ mobile, target }: PanelProps & { target: ModelPair
             title={t('chat.modelControls.routes')}
             renderHeader={target ? ((closeButton) => (
                 <div className="flex items-center justify-between px-3 py-2 border-b border-border/40">
-                    <button
+                    <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={handleBack}
-                        className="flex items-center gap-1 rounded-lg px-1.5 py-1 typography-meta text-muted-foreground hover:bg-interactive-hover"
+                        className="h-auto shrink gap-1 whitespace-normal rounded-lg px-1.5 py-1 typography-meta font-normal text-muted-foreground hover:text-muted-foreground has-[>svg]:px-1.5"
                     >
                         <Icon name="arrow-go-back" className="size-4" />
                         <span>{t('onboarding.common.actions.back')}</span>
-                    </button>
+                    </Button>
                     <h2 className="typography-ui-label font-semibold text-foreground">{t('chat.modelControls.routes')}</h2>
                     {closeButton}
                 </div>
             )) : undefined}
         >
             <div className="flex flex-col gap-1.5">
-                <button
+                <Button
                     type="button"
-                    className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-xl border px-2 py-1.5 text-start',
-                        'focus:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                        isDefault ? 'border-border bg-interactive-selection text-interactive-selection-foreground' : 'border-border/40'
-                    )}
+                    variant="ghost"
+                    size="sm"
+                    className={choiceButtonClass(isDefault)}
                     onClick={() => handleSelect(undefined)}
                 >
                     <span className="typography-meta font-medium text-foreground">{t('chat.modelControls.default')}</span>
                     {isDefault && <Icon name="check" className="size-4 text-inherit flex-shrink-0" />}
-                </button>
+                </Button>
 
                 {routes.map(({ variant, label }) => {
                     const selected = selectedVariant === variant;
 
                     return (
-                        <button
+                        <Button
                             key={variant}
                             type="button"
-                            className={cn(
-                                'flex w-full items-center justify-between gap-2 rounded-xl border px-2 py-1.5 text-start',
-                                'focus:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                                selected ? 'border-border bg-interactive-selection text-interactive-selection-foreground' : 'border-border/40'
-                            )}
+                            variant="ghost"
+                            size="sm"
+                            className={choiceButtonClass(selected)}
                             onClick={() => handleSelect(variant)}
                         >
                             <span className="typography-meta font-medium text-inherit">{label ?? variant}</span>
                             {selected && <Icon name="check" className="size-4 text-inherit flex-shrink-0" />}
-                        </button>
+                        </Button>
                     );
                 })}
             </div>
@@ -181,14 +189,12 @@ const MobileEffortPanel = ({ mobile }: PanelProps) => {
                 {levels.map((effort) => {
                     const isSelected = selected === effort;
                     return (
-                        <button
+                        <Button
                             key={effort}
                             type="button"
-                            className={cn(
-                                'flex w-full items-center justify-between gap-2 rounded-xl border px-2 py-1.5 text-start',
-                                'focus:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                                isSelected ? 'border-border bg-interactive-selection text-interactive-selection-foreground' : 'border-border/40'
-                            )}
+                            variant="ghost"
+                            size="sm"
+                            className={choiceButtonClass(isSelected)}
                             onClick={() => handleSelect(effort)}
                         >
                             <span className="typography-meta font-medium text-inherit">
@@ -196,7 +202,7 @@ const MobileEffortPanel = ({ mobile }: PanelProps) => {
                                 {effort === 'persistent' && <span className="block typography-meta text-muted-foreground">{persistent.description}</span>}
                             </span>
                             {isSelected && <Icon name="check" className="size-4 text-inherit flex-shrink-0" />}
-                        </button>
+                        </Button>
                     );
                 })}
             </div>

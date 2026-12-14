@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { isIMECompositionEvent } from '@/lib/ime';
 import {
@@ -285,8 +286,10 @@ export const TodosSection: React.FC<{
                         disabled={editing}
                         render={<div className={cn('group/knowledge flex gap-1.5 rounded-md px-1 py-1', editing ? 'items-start' : 'items-center')} />}
                       >
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           ref={dragHandleProps.setActivatorNodeRef}
                           {...dragHandleProps.attributes}
                           {...dragHandleProps.listeners}
@@ -294,12 +297,12 @@ export const TodosSection: React.FC<{
                             event.preventDefault();
                             event.stopPropagation();
                           }}
-                          className={cn('flex h-6 w-4 flex-shrink-0 touch-none items-center justify-center text-muted-foreground hover:text-foreground', reveal)}
+                          className={cn('h-6 w-4 touch-none text-muted-foreground hover:bg-transparent', reveal)}
                           aria-label={t('rightSidebar.contextNotesTodo.todo.actions.reorder', { text: todo.text })}
                           data-row-tooltip={t('contextTooltips.workspace.todo.reorder')}
                         >
-                          <Icon name="draggable" className="h-3.5 w-3.5" />
-                        </button>
+                          <Icon name="draggable" className="size-3.5" />
+                        </Button>
                         <div
                           className="flex h-6 items-center"
                           data-row-tooltip={t(todo.completed ? 'contextTooltips.workspace.todo.reopen' : 'contextTooltips.workspace.todo.complete')}
@@ -321,19 +324,21 @@ export const TodosSection: React.FC<{
                           </div>
                         ) : (
                           <div className="flex min-h-6 min-w-0 flex-1 items-center gap-2">
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="sm"
                               onClick={() => setEditingTodoId(todo.id)}
                               className={cn(
-                                'min-w-0 shrink cursor-text truncate bg-transparent p-0 text-start typography-ui-label leading-normal focus-visible:outline-none',
-                                todo.completed ? 'text-muted-foreground line-through' : 'text-foreground',
+                                'block h-auto min-w-0 shrink cursor-text truncate rounded-none bg-transparent p-0 text-start font-normal leading-normal hover:bg-transparent focus-visible:outline-none',
+                                todo.completed ? 'text-muted-foreground line-through hover:text-muted-foreground' : 'text-foreground',
                               )}
                               title={todo.text}
                               aria-label={t('rightSidebar.contextNotesTodo.todo.actions.editAria', { text: todo.text })}
                               dir="auto"
                             >
                               {todo.text}
-                            </button>
+                            </Button>
                             {waitingFor.length > 0 && !todo.completed ? (
                               <span
                                 className="inline-flex flex-shrink-0 text-muted-foreground"
@@ -346,30 +351,34 @@ export const TodosSection: React.FC<{
                               </span>
                             ) : null}
                             {planTitle && planId ? (
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="xs"
                                 onClick={() => onOpenPlan(planId)}
-                                className="ms-auto min-w-12 max-w-[40%] shrink-[4] truncate typography-micro text-muted-foreground hover:text-foreground focus-visible:outline-none"
+                                className="ms-auto block h-auto min-w-12 max-w-[40%] shrink-[4] truncate rounded-none px-0 font-normal text-muted-foreground hover:bg-transparent focus-visible:outline-none"
                                 data-row-tooltip={t('rightSidebar.contextNotesTodo.todo.openPlan')}
                                 dir="auto"
                               >
                                 {planTitle}
-                              </button>
+                              </Button>
                             ) : null}
                           </div>
                         )}
                         <div className="-me-1 flex h-6 items-center gap-0.5">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <button
+                              <Button
                                 type="button"
+                                variant="ghost"
+                                size="icon"
                                 disabled={sendingTodoId === todo.id}
-                                className={cn(KNOWLEDGE_ICON_BUTTON_CLASS, reveal)}
+                                className={cn(KNOWLEDGE_ICON_BUTTON_CLASS, 'hover:bg-transparent disabled:pointer-events-auto', reveal)}
                                 aria-label={t('rightSidebar.contextNotesTodo.todo.actions.send', { text: todo.text })}
                                 data-row-tooltip={t('contextTooltips.workspace.todo.send')}
                               >
-                                <Icon name="send-plane" className="h-3.5 w-3.5" />
-                              </button>
+                                <Icon name="send-plane" className="size-3.5" />
+                              </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-56">
                               <DropdownMenuItem onClick={() => onSendToCurrentSession(todo.text)}>

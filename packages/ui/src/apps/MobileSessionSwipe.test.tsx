@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { I18nProvider } from '@/lib/i18n';
 import { MobileSessionRowActions, MobileSwipeActionsRow, ROW_ACTIONS_WIDTH } from './MobileSessionSwipe';
 
-test('mobile session swipe actions copy the exact ID and close only after a successful copy', async () => {
+test('mobile swipe actions stay out of the tab order when hidden and close only after a successful copy', async () => {
   const dom = new Window({ url: 'http://localhost' });
   const originals = new Map<string, PropertyDescriptor | undefined>();
   const globals = {
@@ -92,7 +92,15 @@ test('mobile session swipe actions copy the exact ID and close only after a succ
   try {
     await act(async () => root.render(<I18nProvider><Harness /></I18nProvider>));
     expect(ROW_ACTIONS_WIDTH).toBe(192);
-    expect(container.querySelectorAll('[aria-hidden="false"] button')).toHaveLength(4);
+    const actions = container.querySelectorAll<HTMLButtonElement>('[aria-hidden="false"] button');
+    expect(actions).toHaveLength(4);
+    for (const button of actions) {
+      expect(button.type).toBe('button');
+      expect(button.getAttribute('aria-label')).toBeTruthy();
+      expect(button.tabIndex).toBe(0);
+      button.focus();
+      expect(document.activeElement).toBe(button);
+    }
 
     await act(async () => {
       getCopyButton().click();
@@ -103,10 +111,12 @@ test('mobile session swipe actions copy the exact ID and close only after a succ
     expect(successToast.mock.calls[0]?.[0]).toBe('Session ID copied');
     expect(changes).toEqual([false]);
     expect(container.querySelector('[aria-hidden="true"] [aria-label="Copy session ID"]')).not.toBeNull();
+    for (const button of actions) expect(button.tabIndex).toBe(-1);
 
     changes.length = 0;
     clipboard.mockRejectedValue(new Error('clipboard denied'));
     await act(async () => setRevealed(true));
+    for (const button of actions) expect(button.tabIndex).toBe(0);
     await act(async () => {
       getCopyButton().click();
       await copyFailed;

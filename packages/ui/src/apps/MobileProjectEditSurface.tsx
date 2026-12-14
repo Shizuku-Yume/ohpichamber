@@ -64,15 +64,17 @@ const WorktreeRow: React.FC<{
       )}
       <span className="block min-w-0 flex-1 truncate typography-ui-label text-foreground">{label}</span>
       {removing ? null : (
-        <button
+        <Button
           type="button"
-          className="flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"
+          variant="ghost"
+          size="icon"
+          className="size-9 rounded-xl text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"
           aria-label={t('mobile.projectEdit.deleteWorktreeAria', { label })}
           onClick={onDelete}
           style={{ touchAction: 'manipulation' }}
         >
           <Icon name="delete-bin" className="size-4" />
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -226,27 +228,31 @@ export const MobileProjectEditSurface: React.FC<MobileProjectEditSurfaceProps> =
                 {t('projectEditDialog.field.color')}
               </label>
               <div className="flex flex-wrap gap-2.5">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setColor(null)}
                   aria-label={t('projectEditDialog.option.none')}
                   className={cn(
-                    'flex size-9 items-center justify-center rounded-xl border-2 transition-[background-color,border-color,color] duration-150 ease-out motion-reduce:transition-none',
+                    'size-9 rounded-xl border-2 hover:bg-transparent motion-reduce:transition-none',
                     color === null ? 'border-foreground' : 'border-edge hover:border-edge',
                   )}
                   style={{ touchAction: 'manipulation' }}
                 >
                   <span className="h-0.5 w-4 rotate-45 rounded-full bg-muted-foreground/40" />
-                </button>
+                </Button>
                 {COLOR_PRESETS.map((preset) => (
-                  <button
+                  <Button
                     key={preset}
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => setColor(preset)}
                     aria-label={t('settings.projects.appearance.colorSwatchAria', { color: preset })}
                     title={preset}
                     className={cn(
-                      'size-9 rounded-xl border-2 transition-[background-color,border-color,color] duration-150 ease-out motion-reduce:transition-none',
+                      'size-9 rounded-xl border-2 hover:bg-transparent motion-reduce:transition-none',
                       color === preset ? 'border-foreground' : 'border-transparent hover:border-edge',
                     )}
                     style={{ backgroundColor: preset, touchAction: 'manipulation' }}
@@ -260,32 +266,36 @@ export const MobileProjectEditSurface: React.FC<MobileProjectEditSurfaceProps> =
                 {t('projectEditDialog.field.icon')}
               </label>
               <div className="flex flex-wrap gap-2.5">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setIcon(null)}
                   aria-label={t('projectEditDialog.option.none')}
                   className={cn(
-                    'flex size-9 items-center justify-center rounded-xl border-2 transition-[background-color,border-color,color] duration-150 ease-out motion-reduce:transition-none',
-                    icon === null ? 'border-foreground bg-[var(--surface-elevated)]' : 'border-edge hover:border-edge',
+                    'size-9 rounded-xl border-2 hover:bg-transparent motion-reduce:transition-none',
+                    icon === null ? 'border-foreground bg-[var(--surface-elevated)] hover:bg-[var(--surface-elevated)]' : 'border-edge hover:border-edge',
                   )}
                   style={{ touchAction: 'manipulation' }}
                 >
                   <span className="h-0.5 w-4 rotate-45 rounded-full bg-muted-foreground/40" />
-                </button>
+                </Button>
                 {PROJECT_ICONS.map((i) => (
-                  <button
+                  <Button
                     key={i.key}
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => setIcon(i.key)}
                     aria-label={i.label}
                     className={cn(
-                      'flex size-9 items-center justify-center rounded-xl border-2 transition-[background-color,border-color,color] duration-150 ease-out motion-reduce:transition-none',
-                      icon === i.key ? 'border-foreground bg-[var(--surface-elevated)]' : 'border-edge hover:border-edge',
+                      'size-9 rounded-xl border-2 hover:bg-transparent motion-reduce:transition-none',
+                      icon === i.key ? 'border-foreground bg-[var(--surface-elevated)] hover:bg-[var(--surface-elevated)]' : 'border-edge hover:border-edge',
                     )}
                     style={{ touchAction: 'manipulation' }}
                   >
                     <Icon name={i.Icon} className="size-4" style={currentColorVar ? { color: currentColorVar } : undefined} />
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-1">

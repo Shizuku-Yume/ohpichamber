@@ -1,9 +1,13 @@
 import React from 'react';
 import { toast } from 'sonner';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+const ROW_ACTION_CLASS = 'size-auto flex-1 rounded-none transition-colors hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+const MUTED_ROW_ACTION_CLASS = cn(ROW_ACTION_CLASS, 'text-muted-foreground hover:text-muted-foreground active:text-foreground');
 
 export const ROW_ACTION_SLOT_WIDTH = 48;
 
@@ -157,35 +161,41 @@ export const MobileSessionRowActions: React.FC<{
       <>
         {/* Icon-only actions on the row's own background — they read as the row
           extending to reveal extra controls, not a separate panel. */}
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           tabIndex={tabIndex}
-          className="flex flex-1 items-center justify-center text-muted-foreground transition-colors active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className={MUTED_ROW_ACTION_CLASS}
           aria-label={t('mobile.sessions.archiveSessionAria', { title })}
           onClick={onArchive}
           style={{ touchAction: 'manipulation' }}
         >
           <Icon name="archive" className="size-[18px]" />
-        </button>
+        </Button>
         {pin ? (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             tabIndex={tabIndex}
-            className="flex flex-1 items-center justify-center text-muted-foreground transition-colors active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className={MUTED_ROW_ACTION_CLASS}
             aria-label={pin.pinned ? t('sessions.sidebar.session.menu.unpin') : t('sessions.sidebar.session.menu.pin')}
             onClick={() => { pin.onToggle(); onRevealedChange?.(false); }}
             style={{ touchAction: 'manipulation' }}
           >
             <Icon name={pin.pinned ? 'unpin' : 'pushpin'} className="size-[18px]" />
-          </button>
+          </Button>
         ) : null}
         {work ? (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             tabIndex={tabIndex}
             className={cn(
-              'flex flex-1 items-center justify-center transition-colors active:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-              work.inWork ? 'text-status-success' : 'text-muted-foreground active:text-foreground',
+              work.inWork ? cn(ROW_ACTION_CLASS, 'text-status-success hover:text-status-success') : MUTED_ROW_ACTION_CLASS,
+              'active:opacity-80',
             )}
             aria-label={work.inWork ? t('sessions.sidebar.session.work.markDone') : t('sessions.sidebar.session.work.track')}
             onClick={() => { work.onToggle(); onRevealedChange?.(false); }}
@@ -193,16 +203,19 @@ export const MobileSessionRowActions: React.FC<{
           >
             {/* The check glyph draws smaller than the others at the same box. */}
             <Icon name={work.inWork ? 'check' : 'eye'} className={work.inWork ? 'size-5' : 'size-[18px]'} />
-          </button>
+          </Button>
         ) : null}
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           tabIndex={tabIndex}
           className={cn(
-            'flex flex-1 items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-destructive',
+            ROW_ACTION_CLASS,
+            'focus-visible:ring-destructive',
             confirmingDelete
-              ? 'rounded-lg bg-destructive text-destructive-foreground'
-              : 'text-[var(--status-error)] active:opacity-80',
+              ? 'rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive hover:text-destructive-foreground'
+              : 'text-[var(--status-error)] hover:text-[var(--status-error)] active:opacity-80',
           )}
           aria-label={confirmingDelete
             ? t('mobile.sessions.confirmDeleteSessionAria', { title })
@@ -211,27 +224,31 @@ export const MobileSessionRowActions: React.FC<{
           style={{ touchAction: 'manipulation' }}
         >
           <Icon name="delete-bin" className="size-[18px]" />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           tabIndex={tabIndex}
-          className="flex flex-1 items-center justify-center text-muted-foreground transition-colors active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className={MUTED_ROW_ACTION_CLASS}
           aria-label={t('mobile.sessions.renameSessionAria', { title })}
           onClick={onRequestRename}
           style={{ touchAction: 'manipulation' }}
         >
           <Icon name="edit-2" className="size-[18px]" />
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           tabIndex={tabIndex}
-          className="flex flex-1 items-center justify-center text-muted-foreground transition-colors active:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className={MUTED_ROW_ACTION_CLASS}
           aria-label={t('sessions.sidebar.session.menu.copyId')}
           onClick={() => { void handleCopySessionId(); }}
           style={{ touchAction: 'manipulation' }}
         >
           <Icon name="file-copy" className="size-[18px]" />
-        </button>
+        </Button>
       </>
     );
   };

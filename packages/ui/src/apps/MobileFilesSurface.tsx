@@ -234,15 +234,17 @@ const MobileFilesSurfaceForRoot: React.FC<MobileFilesSurfaceProps & { root: stri
     return (
       <div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
         <header className="flex h-[var(--oc-header-height,56px)] shrink-0 items-center gap-2 border-b border-border/70 px-3 text-foreground">
-          <button
+          <Button
             type="button"
-            className="-ml-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            variant="ghost"
+            size="icon"
+            className="-ml-1 size-10 rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t('header.actions.backAria')}
             onClick={returnToBrowser}
             style={{ touchAction: 'manipulation' }}
           >
             <Icon name="arrow-left" className="size-5" />
-          </button>
+          </Button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate typography-ui-header text-foreground">{getNameFromPath(route.path)}</h2>
           </div>
@@ -271,50 +273,58 @@ const MobileFilesSurfaceForRoot: React.FC<MobileFilesSurfaceProps & { root: stri
       {uploadElements}
       <header className="flex h-[var(--oc-header-height,56px)] shrink-0 items-center gap-2 px-3 text-foreground">
         {onClose ? (
-          <button
+          <Button
             type="button"
-            className="-ml-1 flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            variant="ghost"
+            size="icon"
+            className="-ml-1 size-10 rounded-full text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t('mobile.surface.closeAria')}
             onClick={onClose}
             style={{ touchAction: 'manipulation' }}
           >
             <Icon name="close" className="size-5" />
-          </button>
+          </Button>
         ) : null}
         {canGoBack && parentDirectory ? (
-          <button
+          <Button
             type="button"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            variant="ghost"
+            size="icon"
+            className="size-10 rounded-full text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t('mobile.files.backToParentAria', { name: getNameFromPath(parentDirectory) })}
             onClick={() => openDirectory(parentDirectory)}
             style={{ touchAction: 'manipulation' }}
           >
             <Icon name="arrow-left" className="size-5" />
-          </button>
+          </Button>
         ) : null}
         <div className="min-w-0 flex-1 px-1">
           <h2 className="truncate typography-ui-label text-foreground">{directoryLabel}</h2>
         </div>
-        <button
+        <Button
           type="button"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          variant="ghost"
+          size="icon"
+          className="size-10 rounded-full text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t('mobile.files.refreshAria')}
           onClick={() => void loadDirectory(route.directory)}
           style={{ touchAction: 'manipulation' }}
         >
           <Icon name="refresh" className={cn('size-5', isLoadingDirectory && 'animate-spin')} />
-        </button>
+        </Button>
         {canUpload ? (
-          <button
+          <Button
             type="button"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            variant="ghost"
+            size="icon"
+            className="size-10 rounded-full text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t('sidebarFilesTree.actions.uploadFilesTitle')}
             onClick={() => pickFiles(route.directory)}
             disabled={isUploading}
             style={{ touchAction: 'manipulation' }}
           >
             <Icon name={isUploading ? 'loader-4' : 'upload-2'} className={cn('size-5', isUploading && 'animate-spin')} />
-          </button>
+          </Button>
         ) : null}
       </header>
       <div className="shrink-0 px-4 pb-2 pt-1">
@@ -370,9 +380,11 @@ const MobileFileRow: React.FC<{
 }> = ({ name, path, directory, meta, onClick }) => {
   const { t } = useI18n();
   const row = (
-    <button
+    <Button
       type="button"
-      className="flex min-h-14 w-full items-center gap-3 border-b border-border/70 px-3 py-2.5 text-left transition-colors last:border-b-0 hover:bg-interactive-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      variant="ghost"
+      size="default"
+      className="flex h-auto min-h-14 w-full justify-start gap-3 rounded-none border-b border-border/70 px-3 py-2.5 text-left font-normal transition-colors last:border-b-0 has-[>svg]:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       onClick={onClick}
       style={{ touchAction: 'manipulation' }}
     >
@@ -384,7 +396,7 @@ const MobileFileRow: React.FC<{
       <span className="block min-w-0 flex-1 truncate typography-ui-label text-foreground">{name}</span>
       {meta ? <span className="shrink-0 typography-micro text-muted-foreground">{meta}</span> : null}
       {directory ? <Icon name="arrow-right-s" className="size-4 shrink-0 text-muted-foreground/60" /> : null}
-    </button>
+    </Button>
   );
   const copyPath = () => {
     void copyTextToClipboard(path).then((result) => {

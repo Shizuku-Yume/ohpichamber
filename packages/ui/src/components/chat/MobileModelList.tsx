@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Model } from '@ohpichamber/agent-contract';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { ProviderLogo } from '@/components/ui/ProviderLogo';
@@ -66,11 +67,13 @@ export const MobileModelList = ({ controls, openVariantOverflow }: MobileModelLi
                 )}
             >
                 <div className="flex items-center gap-2 px-2 py-1.5">
-                    <button
+                    <Button
                         type="button"
+                        variant="ghost"
+                        size="default"
                         onClick={() => pick(resolvedVariant)}
                         className={cn(
-                            'flex flex-1 min-w-0 items-start gap-2 text-start',
+                            'h-auto min-w-0 flex-1 shrink items-start justify-start whitespace-normal px-0 text-start font-normal text-inherit hover:bg-transparent hover:text-inherit',
                             'focus:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-lg'
                         )}
                     >
@@ -111,29 +114,33 @@ export const MobileModelList = ({ controls, openVariantOverflow }: MobileModelLi
                                 </div>
                             ) : null}
                         </div>
-                    </button>
+                    </Button>
                     {hasVariants ? (
-                        <button
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="xs"
                             onClick={() => setExpandedMobileModelKey((prev) => prev === rowKey ? null : rowKey)}
-                            className="flex items-center gap-0.5 typography-micro font-medium text-muted-foreground hover:text-foreground flex-shrink-0"
+                            className="h-auto gap-0.5 px-0 text-muted-foreground hover:bg-transparent has-[>svg]:px-0"
                             aria-expanded={isExpanded}
                             aria-label={t('chat.modelControls.routes')}
                         >
                             <span className="whitespace-nowrap">{t('chat.modelControls.routes')}: {variantLabel}</span>
                             {isExpanded ? <Icon name="arrow-down-s" className="size-3.5" /> : <Icon name="arrow-right-s" className="size-3.5" />}
-                        </button>
+                        </Button>
                     ) : null}
                     <div className="flex flex-shrink-0 items-center gap-1.5">
-                        <button
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={(event) => {
                                 event.preventDefault();
                                 event.stopPropagation();
                                 toggleFavoriteModel(providerId, modelId);
                             }}
                             className={cn(
-                                'model-favorite-button flex size-5 items-center justify-center hover:text-primary/80 flex-shrink-0',
+                                'model-favorite-button size-5 hover:bg-transparent hover:text-primary/80',
                                 isFavoriteModel(providerId, modelId) ? 'text-primary' : 'text-muted-foreground'
                             )}
                             aria-label={isFavoriteModel(providerId, modelId)
@@ -148,7 +155,7 @@ export const MobileModelList = ({ controls, openVariantOverflow }: MobileModelLi
                             ) : (
                                 <Icon name="star" className="size-4" />
                             )}
-                        </button>
+                        </Button>
                     </div>
                 </div>
                 {isExpanded && hasVariants ? (
@@ -157,31 +164,35 @@ export const MobileModelList = ({ controls, openVariantOverflow }: MobileModelLi
                             {inlineVariantOptions.map((variantOption) => {
                                 const isVariantSelected = variantOption === resolvedVariant || (!variantOption && !resolvedVariant);
                                 return (
-                                    <button
+                                    <Button
                                         key={`${rowKey}-variant-${variantOption ?? 'default'}`}
                                         type="button"
+                                        variant="ghost"
+                                        size="sm"
                                         onClick={() => pick(variantOption)}
                                         className={cn(
-                                            'inline-flex items-center rounded-full border px-2.5 py-1 typography-meta font-medium',
+                                            'h-auto shrink whitespace-normal rounded-full border px-2.5 py-1 typography-meta',
                                             isVariantSelected
-                                                ? 'border-border bg-interactive-selection text-interactive-selection-foreground'
-                                                : 'border-border/40 text-muted-foreground hover:bg-interactive-hover/50'
+                                                ? 'border-border bg-interactive-selection text-interactive-selection-foreground hover:bg-interactive-selection hover:text-interactive-selection-foreground'
+                                                : 'border-border/40 text-muted-foreground hover:bg-interactive-hover/50 hover:text-muted-foreground'
                                         )}
                                         aria-pressed={isVariantSelected}
                                     >
                                         {model.variants.find((route) => route.variant === variantOption)?.label ?? variantOption ?? t('chat.modelControls.default')}
-                                    </button>
+                                    </Button>
                                 );
                             })}
                             {hasVariantOverflow ? (
-                                <button
+                                <Button
                                     type="button"
+                                    variant="ghost"
+                                    size="sm"
                                     onClick={() => openVariantOverflow(providerId, modelId)}
-                                    className="inline-flex items-center rounded-full border border-border/40 px-2.5 py-1 typography-meta font-medium text-muted-foreground hover:bg-interactive-hover/50"
+                                    className="h-auto shrink whitespace-normal rounded-full border border-border/40 px-2.5 py-1 typography-meta text-muted-foreground hover:bg-interactive-hover/50 hover:text-muted-foreground"
                                     aria-label={t('chat.modelControls.routes')}
                                 >
                                     {t('inlineComment.actions.showMore')}
-                                </button>
+                                </Button>
                             ) : null}
                         </div>
                     </div>
@@ -212,17 +223,19 @@ export const MobileModelList = ({ controls, openVariantOverflow }: MobileModelLi
                             className="ps-7 h-9 rounded-xl border-border/40 bg-[var(--surface-elevated)] typography-meta"
                         />
                         {mobileModelQuery && (
-                            <button
+                            <Button
                                 type="button"
+                                variant="ghost"
+                                size="icon"
                                 onClick={() => {
                                     setMobileModelQuery('');
                                     setExpandedMobileModelKey(null);
                                 }}
-                                className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                className="absolute end-2 top-1/2 size-4 -translate-y-1/2 justify-start text-muted-foreground hover:bg-transparent"
                                 aria-label={t('chat.modelControls.clearSearch')}
                             >
                                 <Icon name="close-circle" className="size-4" />
-                            </button>
+                            </Button>
                         )}
                     </div>
                 </div>
@@ -261,15 +274,17 @@ export const MobileModelList = ({ controls, openVariantOverflow }: MobileModelLi
 
                     return (
                         <div key={provider.providerId} className="rounded-xl border border-border/40 bg-[var(--surface-elevated)] overflow-hidden">
-                            <button
+                            <Button
                                 type="button"
+                                variant="ghost"
+                                size="sm"
                                 onClick={() => {
                                     if (normalizedQuery.length > 0) {
                                         return;
                                     }
                                     toggleMobileProviderExpansion(provider.providerId);
                                 }}
-                                className="flex w-full items-center justify-between gap-1.5 px-2 py-1.5 text-start"
+                                className="flex h-auto w-full justify-between whitespace-normal rounded-none px-2 py-1.5 text-start font-normal hover:bg-transparent"
                                 aria-expanded={isExpanded}
                             >
                                 <div className="flex items-center gap-2">
@@ -289,7 +304,7 @@ export const MobileModelList = ({ controls, openVariantOverflow }: MobileModelLi
                                 ) : (
                                     <Icon name="arrow-right-s" className="size-3 text-muted-foreground" />
                                 )}
-                            </button>
+                            </Button>
 
                             {isExpanded && (
                                 <div className="flex flex-col border-t border-border/30">

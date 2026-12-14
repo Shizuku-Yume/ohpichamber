@@ -1,7 +1,5 @@
 import React from 'react';
-import { toast } from '@/components/ui';
 import { dispatchPageWaiting } from '@/components/chat/lib/scroll/timelineScrollIntent';
-import { useI18n } from '@/lib/i18n';
 import type { CanonicalToolView, RenderedPageAsk } from './toolView';
 
 import { answerRenderedPage } from '@/lib/renderPageAnswer';
@@ -20,25 +18,18 @@ import { PageAskStatus } from './PageAskStatus';
  * fields nobody can see.
  */
 export function UiPageFrame({ part, source, ask }: { part: CanonicalToolView; source: string; ask: RenderedPageAsk }) {
-    const { t } = useI18n();
     const UiBlock = useUiBlockComponent();
     const [sentSummary, setSentSummary] = React.useState<string | null>(null);
     const { sessionID, callID } = part;
-    // Shown until the call completes with the decline OpenCode stores.
-    const [decline, sendDecline] = usePageDecline(sessionID, callID);
-    const waiting = ask.kind === 'waiting' && sentSummary === null && decline !== 'declined';
+    const pageOpen = ask.kind === 'waiting' && sentSummary === null;
+    const { decline, sendDecline, dialog, submit: deliver, submitting } = usePageDecline(sessionID, callID, pageOpen);
+    const waiting = pageOpen && decline !== 'declined';
 
     const submit = React.useCallback(async (answer: UiBlockAnswer) => {
         const summary = pageAnswerSummary(answer.summary);
-        try {
-            await answerRenderedPage({ sessionId: sessionID, callId: callID, summary, data: answer.data });
-            setSentSummary(summary);
-        } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            toast.error(t('chat.htmlRender.answerFailed'), { description: message });
-            throw error;
-        }
-    }, [callID, sessionID, t]);
+        await deliver({ summary, data: answer.data });
+        setSentSummary(summary);
+    }, [deliver]);
 
     const host = React.useMemo<UiBlockHost>(() => {
         const answered = ask.kind === 'answered' ? uiBlockAnswerData.safeParse(ask.data) : null;
@@ -72,10 +63,13 @@ export function UiPageFrame({ part, source, ask }: { part: CanonicalToolView; so
                         complete
                         host={host}
                         onNotDrawn={reportNotDrawn}
-                        actions={waiting ? <DeclinePageButton onDecline={sendDecline} disabled={decline === 'sending'} /> : null}
+                        actions={waiting
+                            ? (note, field) => <DeclinePageButton onDecline={() => { void sendDecline(note, field.current); }} disabled={submitting || decline === 'sending'} />
+                            : undefined}
                     />
                 )
                 : <pre dir="ltr" data-chat-quote-pending="true"><code>{source}</code></pre>}
+            {dialog}
             <PageAskStatus
                 ask={decline === 'declined' && ask.kind === 'waiting' ? { kind: 'declined' } : ask}
                 answeredSummary={ask.kind === 'answered' ? ask.summary : sentSummary ?? undefined}

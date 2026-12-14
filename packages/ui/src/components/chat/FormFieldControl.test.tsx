@@ -9,6 +9,7 @@ Object.assign(globalThis, {
     HTMLElement: browser.HTMLElement,
     HTMLTextAreaElement: browser.HTMLTextAreaElement,
     Event: browser.Event,
+    KeyboardEvent: browser.KeyboardEvent,
     IS_REACT_ACT_ENVIRONMENT: true,
 });
 
@@ -18,6 +19,8 @@ const { act } = React;
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
 const { FormFieldControl } = await import('./FormFieldControl');
+const { Radio } = await import('@/components/ui/radio');
+const { initialAskAnswers, isAskQuestionAnswered } = await import('./questionRequest');
 import type { AskAnswerState, AskQuestion } from './questionRequest';
 
 const container = document.createElement('div');
@@ -93,6 +96,49 @@ async function mountField(custom: boolean) {
     if (!textarea) throw new Error('Answer textarea missing');
     return textarea;
 }
+
+describe('single choice cards', () => {
+    test('a recommendation can be cleared with the row or keyboard and answered with Other', async () => {
+        const question: AskQuestion = { id: 'target', multi: false, recommended: 0, options: [{ label: 'Web' }] };
+        function Card() {
+            const [answer, setAnswer] = React.useState(() => initialAskAnswers([question])[0]);
+            return <I18nProvider>
+                <FormFieldControl question={question} answer={answer} index={0} showErrors={false} isMissing={false}
+                    isResponding={false} onChange={setAnswer} onTextKeyDown={() => {}} />
+                <output>{String(isAskQuestionAnswered(question, answer))}</output>
+            </I18nProvider>;
+        }
+        await act(() => root.render(<Card />));
+        const control = container.querySelector<HTMLButtonElement>('[aria-label="Web"]');
+        if (!control) throw new Error('Missing option');
+        expect(control.getAttribute('aria-pressed')).toBe('true');
+        await act(() => [...container.querySelectorAll('span')].find((node) => node.textContent === 'Web')?.click());
+        expect(container.querySelector('output')?.textContent).toBe('false');
+        await act(() => control.click());
+        expect(control.getAttribute('aria-pressed')).toBe('true');
+        await act(() => { control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+        expect(control.getAttribute('aria-pressed')).toBe('false');
+        const other = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Other'));
+        await act(() => other?.click());
+        const field = container.querySelector('textarea');
+        if (!field) throw new Error('Missing custom answer');
+        await enterText(field, 'Mobile');
+        expect(container.querySelector('output')?.textContent).toBe('true');
+    });
+
+    test('ordinary shared radios still ignore a second click, Space and Enter', async () => {
+        let calls = 0;
+        await act(() => root.render(<Radio checked onChange={() => { calls++; }} />));
+        const radio = container.querySelector<HTMLButtonElement>('[role="radio"]');
+        expect(radio?.getAttribute('aria-checked')).toBe('true');
+        expect(radio?.hasAttribute('aria-pressed')).toBe(false);
+        await act(() => {
+            radio?.click();
+            for (const key of [' ', 'Enter']) radio?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        });
+        expect(calls).toBe(0);
+    });
+});
 
 describe('form answer textarea sizing', () => {
     test('renders native values as labels, disabled controls, checkbox markers and unmarked actions without Other', async () => {

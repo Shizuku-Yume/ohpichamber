@@ -6,7 +6,7 @@ import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { Theme } from '@/types/theme';
 import { KIT_SHARED_CSS, kitVariables } from '../lib/visualKit';
-import { BlockForm } from './BlockForm';
+import { BlockForm, type BlockActions } from './BlockForm';
 import { BlockNode } from './BlockTree';
 import { parseUiBlock } from './catalog';
 import { localizedProblem } from './strayQuote';
@@ -78,7 +78,7 @@ export function UiBlock({ source, complete, host = noHost, onNotDrawn, actions, 
  complete: boolean;
  host?: UiBlockHost;
  draft?: ReplyDraftStorage;
- actions?: React.ReactNode;
+ actions?: BlockActions;
  onNotDrawn?: (errors: string[]) => void;
  theme?: Theme;
  isImageExport?: boolean;

@@ -16,7 +16,7 @@ import {
 } from './questionRequest';
 
 /**
- * One native `omp.ask` question: its header/question, option rows as radios or
+ * One native `omp.ask` question: its header/question, option rows as toggles or
  * checkboxes, and a free-text answer. The card and the dock share this control
  * so both answer the request the same way.
  */
@@ -153,7 +153,7 @@ export function FormFieldControl({
    {question.context ? <FormMarkdown content={question.context} size="meta" className="mb-1" /> : null}
 
    {question.options.length === 0 ? customTextarea : (
-    <div className="space-y-0.5" role={question.multi ? 'group' : 'radiogroup'} aria-label={label}>
+    <div className="space-y-0.5" role="group" aria-label={label}>
      {question.options.map((option, optionIndex) => {
       const selected = answer.selected.includes(option.label);
       const recommended = question.recommended === optionIndex;
@@ -180,7 +180,7 @@ export function FormFieldControl({
          ) : question.multi ? (
           <Checkbox checked={selected} onChange={toggle} disabled={disabled} ariaLabel={displayLabel} />
          ) : (
-          <Radio checked={selected} onChange={toggle} disabled={disabled} ariaLabel={displayLabel} />
+          <Radio deselectable checked={selected} onChange={toggle} disabled={disabled} ariaLabel={displayLabel} />
          )}
          <span
           className={cn(

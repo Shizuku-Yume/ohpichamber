@@ -49,12 +49,14 @@ export const blockProps = {
     options: z.array(z.union([z.string(), choiceOptionObject])),
     label: z.string().optional(),
     multiple: z.boolean().optional(),
+    value: z.union([z.string(), z.array(z.string())]).optional(),
   }),
   Input: z.object({
     name: z.string(),
     label: z.string().optional(),
     placeholder: z.string().optional(),
     multiline: z.boolean().optional(),
+    value: z.string().optional(),
   }),
   DateInput: z.object({
     name: z.string(),
@@ -116,13 +118,13 @@ const LineChart = defineComponent({
 
 const Choice = defineComponent({
   name: 'Choice',
-  description: 'name keys the answer (the chosen labels); add a description where a label alone leaves its meaning unclear',
+  description: 'name keys the answer (the chosen labels); add a description where a label alone leaves its meaning unclear; value preselects: a label, with multiple a list of labels',
   props: blockProps.Choice,
   component: null,
 });
 const Input = defineComponent({
   name: 'Input',
-  description: 'name keys the answer',
+  description: 'name keys the answer; value prefills it',
   props: blockProps.Input,
   component: null,
 });
@@ -356,7 +358,7 @@ function soundNode(value: BlockValue, errors: string[]): BlockValue | null {
   return broken ? null : { ...node.data, props };
 }
 
-export type BlockField = { name: string; label: string; initial?: string };
+export type BlockField = { name: string; label: string; initial?: string | string[] };
 
 function eachNode(root: BlockValue, visit: (node: z.infer<typeof blockNode>, cardTitle: string) => void, cardTitle = ''): void {
   const node = blockNode.safeParse(root);
@@ -369,12 +371,12 @@ function eachNode(root: BlockValue, visit: (node: z.infer<typeof blockNode>, car
 }
 
 const fieldOf = (node: z.infer<typeof blockNode>): BlockField | null => {
-  const named = (data: { name: string; label?: string }, initial?: string): BlockField => (
+  const named = (data: { name: string; label?: string }, initial?: BlockField['initial']): BlockField => (
     initial === undefined ? { name: data.name, label: data.label || data.name } : { name: data.name, label: data.label || data.name, initial }
   );
   switch (node.typeName) {
-    case 'Choice': { const field = blockProps.Choice.safeParse(node.props); return field.success ? named(field.data) : null; }
-    case 'Input': { const field = blockProps.Input.safeParse(node.props); return field.success ? named(field.data) : null; }
+    case 'Choice': { const field = blockProps.Choice.safeParse(node.props); return field.success ? named(field.data, choiceStart(field.data)) : null; }
+    case 'Input': { const field = blockProps.Input.safeParse(node.props); return field.success ? named(field.data, field.data.value || undefined) : null; }
     case 'DateInput': { const field = blockProps.DateInput.safeParse(node.props); return field.success ? named(field.data, dateStart(field.data)) : null; }
     case 'Slider': {
       const field = blockProps.Slider.safeParse(node.props);
@@ -385,6 +387,15 @@ const fieldOf = (node: z.infer<typeof blockNode>): BlockField | null => {
 };
 
 export const DEFAULT_TIME = '09:00';
+
+const choiceStart = (field: z.infer<typeof blockProps.Choice>): BlockField['initial'] => {
+  if (!field.value) return undefined;
+  const labels = new Set(field.options.map((option) => choiceOption.parse(option).label));
+  const requested = Array.isArray(field.value) ? field.value : [field.value];
+  const known = [...new Set(requested)].filter((label) => labels.has(label));
+  if (!known.length) return undefined;
+  return field.multiple ? known : known[0];
+};
 
 const dateStart = (field: z.infer<typeof blockProps.DateInput>): string | undefined => {
   if (!field.value) return undefined;

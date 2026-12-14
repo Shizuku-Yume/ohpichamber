@@ -22,7 +22,7 @@ export function Choice({ props }: NodeProps) {
  const toggle = (option: string) => {
   if (form.disabled) return;
   if (!value.multiple) {
-   form.setValue(value.name, option);
+   form.setValue(value.name, chosen.includes(option) ? '' : option);
    return;
   }
   form.setValue(value.name, chosen.includes(option) ? chosen.filter((item) => item !== option) : [...chosen, option]);
@@ -30,7 +30,7 @@ export function Choice({ props }: NodeProps) {
  return (
   <div className="flex flex-col gap-0.5">
    {value.label && <span className="typography-meta font-medium text-foreground">{value.label}</span>}
-   <div className="flex flex-col" role={value.multiple ? 'group' : 'radiogroup'} aria-label={value.label || value.name}>
+   <div className="flex flex-col" role="group" aria-label={value.label || value.name}>
     {value.options.map((entry) => {
      const { label: option, description } = choiceOption.parse(entry);
      const selected = chosen.includes(option);
@@ -45,7 +45,7 @@ export function Choice({ props }: NodeProps) {
        <div className="flex items-center gap-2">
         {value.multiple
          ? <Checkbox checked={selected} onChange={() => toggle(option)} disabled={form.disabled} ariaLabel={option} />
-         : <Radio checked={selected} onChange={() => toggle(option)} disabled={form.disabled} ariaLabel={option} />}
+         : <Radio deselectable checked={selected} onChange={() => toggle(option)} disabled={form.disabled} ariaLabel={option} />}
         <span className={cn('typography-meta min-w-0', selected ? 'font-medium text-foreground' : 'text-foreground/80')}>{option}</span>
        </div>
        {/* Under the label, as the question tool hangs an option's description. */}
@@ -195,18 +195,22 @@ function NoteToggle({ onOpen }: { onOpen: () => void }) {
  );
 }
 
+export type BlockActions = (note: string, field: React.RefObject<HTMLTextAreaElement | null>) => React.ReactNode;
+
 export function BlockForm({ root, controller, actions, children }: {
  root: BlockValue;
  controller: ReturnType<typeof useBlockForm>;
- actions?: React.ReactNode;
+ actions?: BlockActions;
  children: React.ReactNode;
 }) {
  const { t } = useI18n();
  const { form, page, reply, sent, failed } = controller;
  const { disabled, chosen } = form;
  const note = page?.note;
+ const noteRef = React.useRef<HTMLTextAreaElement>(null);
  const noteElement = !note ? null : note.open ? (
   <ShortTextarea
+   ref={noteRef}
    value={note.text}
    placeholder={t('chat.uiBlock.note.placeholder')}
    aria-label={t('chat.uiBlock.note.label')}
@@ -234,7 +238,7 @@ export function BlockForm({ root, controller, actions, children }: {
    {sendBelow || actions ? (
     <div className="mt-2 flex flex-wrap items-center gap-2">
      {sendBelow ? <Button props={sendBelow} /> : null}
-     {actions ? <fieldset disabled={disabled} className="contents">{actions}</fieldset> : null}
+     {actions ? <fieldset disabled={disabled} className="contents">{actions(note?.text ?? '', noteRef)}</fieldset> : null}
     </div>
    ) : null}
    {reply?.fieldOnly && !sent ? (

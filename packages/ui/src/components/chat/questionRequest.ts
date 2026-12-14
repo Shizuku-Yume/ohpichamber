@@ -89,20 +89,22 @@ export const initialAskAnswers = (questions: readonly AskQuestion[]): AskAnswerS
 export const answerAt = (answers: readonly AskAnswerState[], index: number): AskAnswerState =>
   answers[index] ?? emptyState();
 
-/** A single choice replaces the selection; multi toggles one label. */
+/** A single choice can be taken back. Native checkbox markers and action rows select a command. */
 export function toggleAskOption(
   question: AskQuestion,
   state: AskAnswerState,
   label: string,
 ): AskAnswerState {
-  if (question.options.find(option => option.label === label)?.disabled) return state;
+  const index = question.options.findIndex(option => option.label === label);
+  if (index < 0 || question.options[index]?.disabled) return state;
   if (question.multi) {
     const selected = state.selected.includes(label)
       ? state.selected.filter((entry) => entry !== label)
       : [...state.selected, label];
     return { ...state, selected };
   }
-  return { ...state, selected: [label], custom: false };
+  const radio = question.selectionMarker !== 'checkbox' && index < (question.markableCount ?? question.options.length);
+  return { ...state, selected: radio && state.selected.includes(label) ? [] : [label], custom: false };
 }
 
 /** Choosing "Other" clears a single choice; multi answers may keep both. */

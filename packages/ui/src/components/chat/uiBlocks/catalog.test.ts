@@ -10,6 +10,25 @@ flow = Steps([{title: "App"}, {title: "TCP", status: "done"}], "row")
 const childrenOf = (root: BlockValue) => blockProps.Stack.parse(blockNode.parse(root).props).children.map((child) => blockNode.parse(child));
 
 describe('parseUiBlock', () => {
+  test('normalizes choice prefills to unique known labels and accepts old inputs without values', () => {
+    const parsed = parseUiBlock([
+      'root = Stack([one, many, ghost, mixed, text, blank, old])',
+      'one = Choice("one", ["A", {label: "B", description: "second"}], "", false, ["X", "B", "A"])',
+      'many = Choice("many", ["A", "B", "C"], "", true, ["C", "X", "A", "C"])',
+      'ghost = Choice("ghost", ["A"], "", false, "Z")',
+      'mixed = Choice("mixed", ["A", "B"], "", true, "B")',
+      'text = Input("text", "", "", false, "draft reply")',
+      'blank = Input("blank", "", "", false, "")',
+      'old = Input("old", "Old", "hint", true)',
+    ].join('\n'), true);
+    if (parsed.kind !== 'ready') throw new Error(JSON.stringify(parsed));
+    expect(blockFields(parsed.root).map((field) => field.initial)).toEqual([
+      'B', ['C', 'A'], undefined, ['B'], 'draft reply', undefined, undefined,
+    ]);
+    expect(parseUiBlock('root = Stack([Choice("n", ["A"], "", false, 3)])', true).kind).toBe('invalid');
+    expect(parseUiBlock('root = Stack([Input("n", "", "", false, ["a"])])', true).kind).toBe('invalid');
+  });
+
   test('a complete program yields its tree', () => {
     const parsed = parseUiBlock(program, true);
     if (parsed.kind !== 'ready') throw new Error(`expected ready, got ${parsed.kind}`);

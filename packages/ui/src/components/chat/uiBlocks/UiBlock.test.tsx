@@ -76,6 +76,72 @@ test('a waiting form without buttons gets one that sends its fields', async () =
   expect(answers[0].data.button).toBe('Send');
 });
 
+describe('prefilled fields', () => {
+  const source = [
+    'root = Stack([scope, checks, why])',
+    'scope = Choice("scope", ["API", "Links"], "Scope", false, "Links")',
+    'checks = Choice("checks", ["Lint", "Types"], "Checks", true, ["Types", "Docs"])',
+    'why = Input("why", "Why", "", true, "Flaky on CI")',
+  ].join('\n');
+  const selected = (label: string) => host.querySelector('button[aria-label="' + label + '"]')?.getAttribute('aria-pressed');
+
+  test('sends untouched defaults and only the options that were offered', async () => {
+    const answers: Answer[] = [];
+    await draw(source, async (answer) => { answers.push(answer); });
+    expect(selected('Links')).toBe('true');
+    expect(host.querySelector('[aria-label="Types"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(host.querySelector('textarea')?.value).toBe('Flaky on CI');
+    await press('Send');
+    expect(answers[0].data.values).toEqual({ scope: 'Links', checks: ['Types'], why: 'Flaky on CI' });
+  });
+
+  test('clearing defaults survives a draft remount and omits them from the answer', async () => {
+    const answers: ReplyAnswer[] = [];
+    let saved: UiBlockReplyDraft | undefined;
+    const draft = { load: () => saved, save: (value: UiBlockReplyDraft | null) => { saved = value ?? undefined; } };
+    const submit: ReplySubmit = async (answer) => { answers.push(answer); };
+    await render(source, { kind: 'reply', submit, answered: null }, { draft });
+    await act(() => option('Links')?.click());
+    await act(() => option('Types')?.click());
+    const reason = host.querySelector('textarea');
+    if (!reason) throw new Error('Missing input');
+    await act(() => {
+      Object.getOwnPropertyDescriptor(browser.HTMLTextAreaElement.prototype, 'value')?.set?.call(reason, '');
+      reason.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await render(source, { kind: 'reply', submit, answered: null }, { draft });
+    expect(selected('Links')).toBe('false');
+    expect(host.querySelector('textarea')?.value).toBe('');
+    expect(send()?.disabled).toBe(true);
+    await act(() => option('API')?.click());
+    await press('Send');
+    expect(answers[0].values).toEqual({ scope: 'API' });
+  });
+
+  test('recorded answers do not regain omitted prefills after a reload', async () => {
+    await render(source, { kind: 'page', submit: null, answered: { button: 'Send', values: { scope: 'API' } } });
+    expect(selected('API')).toBe('true');
+    expect(selected('Links')).toBe('false');
+    expect(host.querySelector('[aria-label="Types"]')?.getAttribute('aria-checked')).toBe('false');
+    expect(host.querySelector('textarea')?.value).toBe('');
+  });
+
+  for (const key of [' ', 'Enter']) {
+    test('a second keyboard press clears the option without submitting: ' + key, async () => {
+      await drawReply('root = Stack([Choice("scope", ["Links"])])', async () => {});
+      const control = host.querySelector<HTMLButtonElement>('[aria-label="Links"]');
+      if (!control) throw new Error('Missing choice');
+      control.focus();
+      for (const expected of ['true', 'false']) {
+        await act(() => { control.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+        expect(selected('Links')).toBe(expected);
+        expect(document.activeElement).toBe(control);
+      }
+      expect(send()?.disabled).toBe(true);
+    });
+  }
+});
+
 test('a form with its own button gets no second one', async () => {
   await draw('root = Stack([scope, go])\nscope = Choice("scope", ["API"])\ngo = Button("Go")', async () => { });
   expect(buttons()).toContain('Go');
@@ -97,7 +163,7 @@ describe('a form in a reply without buttons', () => {
     const answers: { answer: ReplyAnswer; text: string }[] = [];
     await drawReply(form, async (answer, text) => { answers.push({ answer, text }); });
     expect(buttonNamed('Send')?.disabled).toBe(true);
-    await act(async () => host.querySelector<HTMLElement>('[role="radio"], [role="checkbox"]')?.click());
+    await act(async () => host.querySelector<HTMLElement>('[aria-label="Yes"]')?.click());
     expect(buttonNamed('Send')?.disabled).toBe(false);
     await act(async () => buttonNamed('Send')?.click());
     expect(answers).toEqual([{
@@ -190,7 +256,7 @@ test('Next keeps the fields of earlier tabs and asks for the new tab to come int
   const stop = onTabStep(host, (tabs) => { steps.push(tabs); });
   await draw(tabbedForm, async (answer) => { answers.push(answer); });
   expect(steps).toHaveLength(0);
-  await act(async () => host.querySelector<HTMLElement>('[role="radio"]')?.click());
+  await act(async () => host.querySelector<HTMLElement>('[aria-label="Zed"]')?.click());
   await press('Next');
   stop();
   expect(steps).toHaveLength(1);
@@ -203,7 +269,7 @@ test('the host\'s controls stay under the block on every tab', async () => {
   await act(() => root.render(
     <I18nProvider>
       <ThemeSystemContext.Provider value={themeSystem}>
-        <UiBlock key={++drawn} source={tabbedForm} complete host={{ kind: 'page', submit: async () => { }, answered: null }} actions={<button type="button">Decline</button>} />
+        <UiBlock key={++drawn} source={tabbedForm} complete host={{ kind: 'page', submit: async () => { }, answered: null }} actions={() => <button type="button">Decline</button>} />
       </ThemeSystemContext.Provider>
     </I18nProvider>,
   ));
@@ -353,19 +419,19 @@ describe('a Steps block', () => {
   });
 });
 
-test('radio keys edit a choice without submitting and Send delivers the last selection', async () => {
+test('toggle keys edit a choice without submitting and Send delivers the last selection', async () => {
   const answers: ReplyAnswer[] = [];
   await drawReply('root = Stack([Choice("target", ["Desktop", "Mobile"])])', async (answer) => { answers.push(answer); });
-  const [desktop, mobile] = host.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+  const [desktop, mobile] = host.querySelectorAll<HTMLButtonElement>('[role="group"] button[aria-pressed]');
   for (const [control, key] of [[desktop, ' '], [mobile, 'Enter']] as const) {
     control.focus();
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
     await act(() => { control.dispatchEvent(event); });
     expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(control);
-    expect(control.getAttribute('aria-checked')).toBe('true');
+    expect(control.getAttribute('aria-pressed')).toBe('true');
   }
-  expect(desktop.getAttribute('aria-checked')).toBe('false');
+  expect(desktop.getAttribute('aria-pressed')).toBe('false');
   expect(answers).toHaveLength(0);
   await press('Send');
   expect(answers.map((answer) => answer.values)).toEqual([{ target: 'Mobile' }]);
@@ -431,7 +497,7 @@ test('a synchronized answer wins over a late rejection without offering a retry'
     kind: 'reply', submit: null, answered: { values: { target: 'Mobile' }, picks: [], skipped: [] },
   }, { key });
   await act(async () => pending.reject(new Error('Already answered elsewhere')));
-  expect(host.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('aria-label')).toBe('Mobile');
+  expect(host.querySelector('[role="group"] button[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('Mobile');
   expect(host.textContent).toContain('Sent');
   expect(host.textContent).not.toContain('Not sent');
   expect(send()).toBeUndefined();

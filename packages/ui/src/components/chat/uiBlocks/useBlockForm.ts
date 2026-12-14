@@ -89,11 +89,13 @@ export function useBlockForm(root: BlockValue, complete: boolean, host: UiBlockH
  const fields = React.useMemo(() => (root && complete ? blockFields(root) : []), [root, complete]);
  const decisions = React.useMemo(() => (root ? blockDecisions(root) : []), [root]);
  const titles = React.useMemo(() => (root ? decisionTitles(root) : new Set<string>()), [root]);
- // A field the agent prefilled (a date, a slider's start) answers with that until the user changes it.
- const answerValues = React.useMemo<Record<string, UiBlockFieldValue>>(() => ({
-  ...Object.fromEntries(fields.flatMap((field) => (field.initial === undefined ? [] : [[field.name, field.initial]]))),
-  ...values,
- }), [fields, values]);
+ const answerValues = React.useMemo<Record<string, UiBlockFieldValue>>(() => {
+  if (host.answered) return host.answered.values;
+  const initial = Object.fromEntries(fields.flatMap((field) => (
+   field.initial === undefined ? [] : [[field.name, field.initial] as const]
+  )));
+  return Object.fromEntries(Object.entries({ ...initial, ...values }).filter(([, value]) => value.length > 0));
+ }, [fields, values, host.answered]);
  const disabled = !host.submit || !complete || delivery === 'sending' || sent;
 
  // State arrives a render late, and a press can answer twice within one.
@@ -181,7 +183,7 @@ export function useBlockForm(root: BlockValue, complete: boolean, host: UiBlockH
   },
  }), [answerValues, disabled, chosen, titles, notes, host, fields, decisions, deliver, sendReply, note, t]);
 
- const showNote = host.kind === 'page' && Boolean(host.submit || note);
+ const showNote = host.kind === 'page' && Boolean(host.submit || (sent && note));
  const slotPlace = React.useMemo(() => (root && showNote ? noteSlot(root) : null), [root, showNote]);
  const waiting = host.kind === 'page' && Boolean(host.submit || sent);
  const page = host.kind === 'page' ? {

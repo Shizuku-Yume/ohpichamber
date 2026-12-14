@@ -7,9 +7,11 @@ import { useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { MultiFileDiffEntry } from '../diffView/MultiFileDiffEntry';
 import { GitDiffFindBar } from './GitDiffFindBar';
 import { useWorkingFocus } from './useWorkingFocus';
-import { toFileEntry, useWorkingDiffNavigation } from './useWorkingDiffNavigation';
+import { useStableHandler } from '@/components/chat/composer/input/useStableHandler';
+import { useIntersectionRows } from '@/hooks/useIntersectionRows';
+import { toFileEntry, useWorkingDiffNavigation, type WorkingEntryFindProps } from './useWorkingDiffNavigation';
 import type { WorkingFocusRequest } from './useUnifiedGitPanel';
-import type { DiffData } from '../diffView/types';
+import type { DiffData, FileEntry } from '../diffView/types';
 import type { GitStatus } from '@/lib/api/types';
 import { ChangesPanel, type ChangesGroupConfig } from './ChangesPanel';
 import { GitSidebarColumn } from './GitSidebarColumn';
@@ -78,6 +80,185 @@ interface UnifiedWorkingChangesBodyProps {
 }
 
 const makeEntryKey = (groupId: string, path: string): string => `${groupId}:${path}`;
+
+type WorkingGroupId = WorkingEntrySelection['groupId'];
+type WorkingRowActions = {
+  setExpanded: (groupId: WorkingGroupId, path: string, expanded: boolean) => void;
+  openInEditor: (path: string, diffData: DiffData | null, staged: boolean) => void;
+  applyFileAction: (groupId: WorkingGroupId, path: string) => void;
+  revertFile: (groupId: WorkingGroupId, path: string) => void;
+};
+
+type WorkingChangeRowProps = {
+  groupId: WorkingGroupId;
+  directory: string;
+  visible: boolean;
+  layout: 'inline' | 'side-by-side';
+  wrapLines: boolean;
+  hideWhitespace: boolean;
+  isExpanded: boolean;
+  isOpeningInEditor: boolean;
+  contentRevision: number;
+  actionSymbol: '+' | '-';
+  actionLabel: string;
+  showRevert: boolean;
+  isReverting: boolean;
+  registerSectionRef: (path: string, node: HTMLElement | null) => void;
+  observeRow: ReturnType<typeof useIntersectionRows>;
+  initiallyNear: boolean;
+  actions: WorkingRowActions;
+} & WorkingEntryFindProps & FileEntry;
+
+const noopSelect = () => {};
+const noopRegisterSection = () => {};
+
+const WorkingChangeRow = React.memo<WorkingChangeRowProps>(({
+  groupId, directory, visible, layout, wrapLines, hideWhitespace, isExpanded, isOpeningInEditor,
+  contentRevision, actionSymbol, actionLabel, showRevert, isReverting, registerSectionRef,
+  observeRow, initiallyNear, actions, registerViewerRef, onFindWordRequest, onFullContextChange, findReveal, ...file
+}) => {
+  const { t } = useI18n();
+  const staged = groupId === 'staged';
+  const path = file.path;
+  const [near, setNear] = React.useState(initiallyNear);
+  const [focused, setFocused] = React.useState(false);
+  const [keepEntry, setKeepEntry] = React.useState(false);
+  const [pressed, setPressed] = React.useState(false);
+  const [everExpanded, setEverExpanded] = React.useState(isExpanded);
+  if (isExpanded && !everExpanded) setEverExpanded(true);
+  const focusHeaderOnMount = React.useRef(false);
+  const retentionRef = React.useCallback((keep: boolean | null) => {
+    if (keep !== null) setKeepEntry(keep);
+  }, []);
+  const headerRef = React.useCallback((node: HTMLDivElement | null) => {
+    if (!node || !focusHeaderOnMount.current) return;
+    focusHeaderOnMount.current = false;
+    node.focus({ preventScroll: true });
+  }, []);
+  const setRow = React.useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    registerSectionRef(path, node);
+    const unobserve = observeRow(node, setNear);
+    return () => {
+      registerSectionRef(path, null);
+      unobserve();
+    };
+  }, [observeRow, path, registerSectionRef]);
+  const onExpandedChange = React.useCallback((_path: string, expanded: boolean) => actions.setExpanded(groupId, path, expanded), [actions, groupId, path]);
+  const onOpenInEditor = React.useCallback((filePath: string, data: DiffData | null) => actions.openInEditor(filePath, data, staged), [actions, staged]);
+  const live = !pressed && (everExpanded || near || focused || keepEntry);
+  const expandFromPlaceholder = () => {
+    focusHeaderOnMount.current = true;
+    actions.setExpanded(groupId, path, true);
+  };
+
+  return (
+    <div
+      ref={setRow}
+      className="scroll-mt-9"
+      data-working-path={path}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
+    >
+      {live ? (
+        <MultiFileDiffEntry
+          visible={visible}
+          directory={directory}
+          file={file}
+          layout={layout}
+          wrapLines={wrapLines}
+          hideWhitespace={hideWhitespace}
+          isSelected={false}
+          isExpanded={isExpanded}
+          isMounted={isExpanded}
+          onSelect={noopSelect}
+          onExpandedChange={onExpandedChange}
+          retentionRef={retentionRef}
+          headerRef={headerRef}
+          registerSectionRef={noopRegisterSection}
+          showOpenInEditorAction
+          isOpeningInEditor={isOpeningInEditor}
+          onOpenInEditor={onOpenInEditor}
+          staged={staged}
+          commentOrigin={staged ? STAGED_ORIGIN : WORKING_ORIGIN}
+          hunkActionsEnabled
+          contentRevision={contentRevision}
+          registerViewerRef={registerViewerRef}
+          onFindWordRequest={onFindWordRequest}
+          onFullContextChange={onFullContextChange}
+          findReveal={findReveal}
+          leadingAction={
+            <StageActionButton
+              symbol={actionSymbol}
+              label={actionLabel}
+              tooltip={t(actionSymbol === '+' ? 'contextTooltips.git.stageFile' : 'contextTooltips.git.unstageFile')}
+              onClick={() => actions.applyFileAction(groupId, path)}
+            />
+          }
+          extraFileActions={
+            showRevert ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    disabled={isReverting}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      actions.revertFile(groupId, path);
+                    }}
+                    aria-label={t('gitView.changes.revertFileAria', { path })}
+                    className="size-6 shrink-0 text-muted-foreground hover:bg-interactive-hover hover:text-[var(--status-error)]"
+                  >
+                    <Icon name={isReverting ? 'loader-4' : 'arrow-go-back'} className={cn('size-3.5', isReverting && 'animate-spin')} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={6}>{t('gitView.changes.revertFileConfirm')}</TooltipContent>
+              </Tooltip>
+            ) : null
+          }
+        />
+      ) : (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-expanded={false}
+          onFocus={() => { focusHeaderOnMount.current = true; }}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || !event.isPrimary) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setPressed(true);
+          }}
+          onPointerUp={(event) => {
+            if (event.button !== 0 || !event.isPrimary || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            setPressed(false);
+            const { top, right, bottom, left } = event.currentTarget.getBoundingClientRect();
+            if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) return;
+            expandFromPlaceholder();
+          }}
+          onPointerCancel={() => setPressed(false)}
+          onLostPointerCapture={() => setPressed(false)}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={(event) => {
+            if (event.detail === 0) expandFromPlaceholder();
+          }}
+          onKeyDown={(event) => {
+            if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+            event.preventDefault();
+            expandFromPlaceholder();
+          }}
+          className="flex min-h-8 w-full min-w-0 items-center gap-2 px-3 py-1.5 text-muted-foreground"
+        >
+          <span aria-hidden className="size-6 shrink-0" />
+          <span dir="auto" className="min-w-0 flex-1 truncate typography-ui-label">{path}</span>
+        </div>
+      )}
+    </div>
+  );
+});
 
 export const UnifiedWorkingChangesBody: React.FC<UnifiedWorkingChangesBodyProps> = ({
   directory,
@@ -204,6 +385,22 @@ export const UnifiedWorkingChangesBody: React.FC<UnifiedWorkingChangesBodyProps>
     rootRef: findRootRef,
   });
 
+  const narrowScroller = React.useRef<HTMLElement | null>(null);
+  const windowRows = !isWide && Boolean(globalThis.IntersectionObserver);
+  const observeRow = useIntersectionRows(narrowScroller, visible && windowRows, 400);
+  const latest = useStableHandler(() => ({ groups, onToggleExpandedKey, onSelectEntry, onOpenInEditor, requestRevertFile }));
+  const rowActions = React.useMemo<WorkingRowActions>(() => ({
+    setExpanded: (groupId, path, expanded) => {
+      latest().onToggleExpandedKey(makeEntryKey(groupId, path), expanded);
+      if (expanded) latest().onSelectEntry({ groupId, path });
+    },
+    openInEditor: (path, data, staged) => latest().onOpenInEditor(path, data, staged),
+    applyFileAction: (id, path) => latest().groups.find((group) => group.id === id)?.onActionFile(path),
+    revertFile: (id, path) => {
+      const group = latest().groups.find((item) => item.id === id);
+      if (group) void latest().requestRevertFile(group, path);
+    },
+  }), [latest]);
 
   const wideSettled = useSettledFlag(isWide);
   const wideDiffRef = React.useRef<HTMLDivElement | null>(null);
@@ -373,6 +570,7 @@ export const UnifiedWorkingChangesBody: React.FC<UnifiedWorkingChangesBodyProps>
     <div ref={narrowListRef} className="flex min-h-0 flex-1 flex-col overflow-hidden" aria-busy={hasPendingIndexMutation || undefined}>
       <DelegatedTooltip containerRef={narrowListRef} sideOffset={6} />
       <ScrollableOverlay
+        ref={narrowScroller}
         outerClassName="flex-1 min-h-0"
         className="pb-3"
         disableHorizontal
@@ -383,11 +581,11 @@ export const UnifiedWorkingChangesBody: React.FC<UnifiedWorkingChangesBodyProps>
           <div aria-hidden className="h-1" />
           <ProgressiveRows minimum={expandedRows}>{(limit) => {
             let rowBudget = limit;
+            let shownRows = 0;
             return visibleGroups.map((group) => {
               const isCollapsed = collapsedGroups.has(group.id);
               const shownEntries = isCollapsed ? [] : group.entries.slice(0, Math.max(0, rowBudget));
               rowBudget -= shownEntries.length;
-              const isStaged = group.statsScope === 'staged';
               const showRevert = group.showRevertActions !== false;
 
               return (
@@ -397,65 +595,29 @@ export const UnifiedWorkingChangesBody: React.FC<UnifiedWorkingChangesBodyProps>
                     <div className="flex flex-col">
                       {shownEntries.map((file) => {
                         const entryKey = makeEntryKey(group.id, file.path);
-                        const fileEntry = toFileEntry(file, group.statsScope, diffStats);
-                        const isExpanded = expandedKeys.has(entryKey);
-                        const isReverting = revertingPaths.has(file.path);
-
+                        shownRows += 1;
                         return (
-                          <MultiFileDiffEntry
+                          <WorkingChangeRow
                             key={entryKey}
+                            groupId={group.id}
                             visible={visible}
                             directory={directory}
-                            file={fileEntry}
+                            {...toFileEntry(file, group.statsScope, diffStats)}
                             layout={getLayoutForFile(file.path)}
                             wrapLines={diffWrapLines}
                             hideWhitespace={diffHideWhitespace}
-                            isSelected={false}
-                            isExpanded={isExpanded}
-                            isMounted={isExpanded}
-                            onSelect={() => { }}
-                            onExpandedChange={(_path, nextExpanded) => {
-                              onToggleExpandedKey(entryKey, nextExpanded);
-                              if (nextExpanded) onSelectEntry({ groupId: group.id, path: file.path });
-                            }}
-                            registerSectionRef={registerSectionRef[group.id === 'staged' ? 'staged' : 'unstaged']}
-                            showOpenInEditorAction
+                            isExpanded={expandedKeys.has(entryKey)}
                             isOpeningInEditor={openingEditorFilePath === file.path}
-                            onOpenInEditor={(path, data) => onOpenInEditor(path, data, isStaged)}
-                            staged={isStaged}
-                            commentOrigin={isStaged ? STAGED_ORIGIN : WORKING_ORIGIN}
-                            hunkActionsEnabled
                             contentRevision={contentRevisionOf(file.path)}
+                            actionSymbol={group.actionSymbol}
+                            actionLabel={group.getActionLabel(file.path)}
+                            showRevert={showRevert}
+                            isReverting={revertingPaths.has(file.path)}
+                            registerSectionRef={registerSectionRef[group.id]}
+                            observeRow={observeRow}
+                            initiallyNear={!windowRows || shownRows <= 40}
+                            actions={rowActions}
                             {...findPropsFor(group.id, file.path)}
-                            leadingAction={
-                              <StageActionButton
-                                symbol={group.actionSymbol}
-                                label={group.getActionLabel(file.path)}
-                                tooltip={t(group.actionSymbol === '+' ? 'contextTooltips.git.stageFile' : 'contextTooltips.git.unstageFile')}
-                                onClick={() => group.onActionFile(file.path)}
-                              />
-                            }
-                            extraFileActions={
-                              showRevert ? (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <button
-                                      type="button"
-                                      disabled={isReverting}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        void requestRevertFile(group, file.path);
-                                      }}
-                                      aria-label={t('gitView.changes.revertFileAria', { path: file.path })}
-                                      className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-interactive-hover hover:text-[var(--status-error)]"
-                                    >
-                                      <Icon name={isReverting ? 'loader-4' : 'arrow-go-back'} className={cn('size-3.5', isReverting && 'animate-spin')} />
-                                    </button>
-                                  </TooltipTrigger>
-                                  <TooltipContent side="top" sideOffset={6}>{t('gitView.changes.revertFileConfirm')}</TooltipContent>
-                                </Tooltip>
-                              ) : null
-                            }
                           />
                         );
                       })}

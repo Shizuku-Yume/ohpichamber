@@ -16,6 +16,7 @@ for (const [name, value] of Object.entries({
   Node: browser.Node,
   Element: browser.Element,
   HTMLElement: browser.HTMLElement,
+  ResizeObserver: browser.ResizeObserver,
   requestAnimationFrame: (callback: FrameRequestCallback) => { callback(0); return 1; },
   IS_REACT_ACT_ENVIRONMENT: true,
 })) {
@@ -28,6 +29,7 @@ class FakeFileDiff {
     instances.push(this);
   }
   cleanUp = mock(() => {});
+  setCodeScrollLeft = mock((_offset: number) => {});
   render = mock((_options: unknown) => {});
   rerender = mock(() => {});
   setLineAnnotations = mock((_annotations: unknown) => {});
@@ -63,7 +65,7 @@ mock.module('./diffDom', () => ({
   waitForDiffReady: (_container: HTMLElement, ready: () => void) => { ready(); return () => {}; },
 }));
 
-const { useDiffInstance } = await import('./useDiffInstance');
+const { useDiffInstance, DiffSuspendedContext } = await import('./useDiffInstance');
 const options: FileDiffOptions<DiffAnnotation, never> = { themeType: 'light' };
 const readyPool = {} as WorkerPoolManager;
 type HarnessProps = { status: WorkerPoolStatus; pool?: WorkerPoolManager; original?: string; modified?: string };
@@ -146,6 +148,7 @@ describe('useDiffInstance worker lifecycle', () => {
 
   test('virtualized fallback keeps the shared virtualizer and releases it once', async () => {
     const release = mock(() => {});
+    // SAFETY: The fake diff only observes the virtualizer identity, never its methods.
     shared = { virtualizer: {} as Virtualizer, root: document, release };
     await render({ status: 'failed' });
     const instance = instances[0];
@@ -154,6 +157,29 @@ describe('useDiffInstance worker lifecycle', () => {
     await act(async () => root.render(null));
     expect(instance.cleanUp).toHaveBeenCalledTimes(1);
     expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  test('a hidden Changes view releases rendered rows and resumes with the latest content', async () => {
+    const release = mock(() => {});
+    // SAFETY: The fake diff only observes the virtualizer identity, never its methods.
+    shared = { virtualizer: {} as Virtualizer, root: document, release };
+    const show = (hidden: boolean, modified: string) => act(async () => {
+      root.render(<DiffSuspendedContext.Provider value={hidden}>
+        <Harness status="ready" pool={readyPool} modified={modified} />
+      </DiffSuspendedContext.Provider>);
+    });
+    await show(false, 'one');
+    await show(true, 'one');
+    await show(true, 'two');
+    expect(instances).toHaveLength(1);
+    expect(instances[0].cleanUp).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(1);
+    await show(false, 'two');
+    expect(instances).toHaveLength(2);
+    expect(instances[1].render).toHaveBeenCalledWith(expect.objectContaining({
+      newFile: expect.objectContaining({ contents: 'two' }),
+    }));
+    expect(instances[1].setCodeScrollLeft).toHaveBeenCalledWith(0);
   });
 
   test('worker replacement cleans up the old instance without duplicating ownership', async () => {

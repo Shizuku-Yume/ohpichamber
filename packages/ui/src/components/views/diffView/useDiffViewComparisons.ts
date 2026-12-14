@@ -31,6 +31,17 @@ import type { useI18n } from '@/lib/i18n';
 
 const BRANCH_METADATA_MAX_ATTEMPTS = 3;
 
+export function hasComparisonBaseChoice(current: string | null, names: readonly string[], primaryRemote?: string | null): boolean {
+    if (!current || current === 'HEAD') return false;
+    const prefix = primaryRemote ? `remotes/${primaryRemote}/` : null;
+    return names.some((name) => {
+        if (!name.startsWith('remotes/')) return Boolean(name) && name !== 'HEAD' && name !== current;
+        if (!prefix || !name.startsWith(prefix)) return false;
+        const branch = name.slice(prefix.length);
+        return Boolean(branch) && branch !== 'HEAD' && branch !== current;
+    });
+}
+
 interface DiffViewComparisonsOptions {
     activeDiffScope: DiffScope;
     status: GitStatus | null;
@@ -151,18 +162,22 @@ export function useDiffViewComparisons({
         () => new Set(binding.read?.repository.remotes.map((remote) => remote.name) ?? []),
         [binding.read]
     );
+    const readContext = binding.contexts[0] ?? null;
+    const primaryRemote = readContext?.primaryRemote;
     const {
         base: qualifiedBranchBase, source: branchBaseSource, resolved: isBranchBaseResolved, revision: branchRevision, shownBaseMissing,
     } = useBranchComparisonBase(
         effectiveDirectory ?? null,
         currentBranch,
         visible && isGitRepo !== false,
-        { branches, remoteNames, primaryRemote: binding.contexts[0]?.primaryRemote, readContext: binding.contexts[0] ?? null },
+        { branches, remoteNames, primaryRemote, readContext },
         commentJump?.branchBase,
     );
     const asksBranchPullRequest = visible && isGitRepo !== false;
     useBranchPullRequestRequest(asksBranchPullRequest ? effectiveDirectory ?? null : null, asksBranchPullRequest ? currentBranch : null, binding);
-    const showBranchOption = isBranchScopeAvailable(currentBranch, qualifiedBranchBase);
+    const canChooseBase = diffScope === 'branch' && qualifiedBranchBase === null
+        && hasComparisonBaseChoice(currentBranch, branches?.all ?? [], primaryRemote);
+    const showBranchOption = isBranchScopeAvailable(currentBranch, qualifiedBranchBase) || canChooseBase;
     React.useEffect(() => {
         if (diffScope === null && showBranchOption) setActiveDiffScope('branch');
     }, [diffScope, setActiveDiffScope, showBranchOption]);
@@ -173,7 +188,7 @@ export function useDiffViewComparisons({
             currentBranch,
             qualifiedBranchBase,
             isBranchStatusResolved,
-            isBranchBaseResolved && binding.status === 'ready'
+            isBranchBaseResolved && binding.status === 'ready' && !canChooseBase
         );
     const [comparisonRetryRevision, setComparisonRetryRevision] = React.useState(0);
 

@@ -51,87 +51,83 @@ const GIT_DIRS_MAX_DIRS = 100;
 
 const GIT_DIRS_SKIP_LIST = new Set(['node_modules', 'dist', 'build', '.venv', 'target', '.next']);
 
-const findGitDirectories = async ({ rootPath, fsPromises, path: pathModule, maxDepth, maxDirs }: {
-  rootPath: string; fsPromises: typeof nodeFsPromises; path: typeof nodePath; maxDepth: number; maxDirs: number;
+const findGitDirectories = async ({ rootPath, root, fsPromises, path, os }: {
+  rootPath: string; root: string; fsPromises: typeof nodeFsPromises; path: typeof nodePath; os: FsRouteContext['dependencies']['os'];
 }) => {
-  const results: string[] = [];
+  const repositories: string[] = [];
+  const walked = new Set<string>();
+  let complete = true;
 
-  const walkedRealPaths = new Set<string>();
+  const commonDirectory = async (checkout: string) => {
+    const marker = await fsPromises.realpath(path.join(checkout, '.git'));
+    if (!isPathWithinRoot(marker, root, path, os)) return marker;
+    const stats = await fsPromises.stat(marker);
+    if (stats.isDirectory()) return marker;
+    if (!stats.isFile() || stats.size > 8192) return null;
+    const pointer = /^gitdir:\s*(.+?)\s*$/.exec(await fsPromises.readFile(marker, 'utf8'))?.[1];
+    if (!pointer) return null;
+    const gitDir = path.resolve(checkout, pointer);
+    const parent = path.dirname(gitDir);
+    return path.basename(parent) === 'worktrees' ? path.dirname(parent) : gitDir;
+  };
 
-  const queue = [{ dir: rootPath, depth: 0 }];
-
+  type Folder = { dir: string; depth: number; ancestors: string[] };
+  const queue: Folder[] = [{ dir: rootPath, depth: 0, ancestors: [] }];
+  const nested: Folder[] = [];
   let visited = 0;
-
-  const scanDirectory = async (dir: string, depth: number) => {
-    let realPath;
-    try {
-      realPath = await fsPromises.realpath(dir);
-    } catch (error) {
-      if (dir === rootPath) {
-        throw error;
-      }
-      return;
+  const scan = async ({ dir, depth, ancestors }: Folder) => {
+    const real = dir === rootPath ? root : await fsPromises.realpath(dir);
+    if (walked.has(real)) return;
+    if (ancestors.length && !isPathWithinRoot(real, root, path, os)) return;
+    walked.add(real);
+    const entries = await fsPromises.readdir(dir, { withFileTypes: true });
+    const marker = entries.find((entry) => entry.name === '.git');
+    if (marker) {
+      const common = marker.isDirectory() ? path.join(real, '.git') : await commonDirectory(real);
+      if (common && ancestors.includes(common)) return;
+      if (dir !== rootPath) repositories.push(dir);
+      if (!isPathWithinRoot(real, root, path, os)) return;
+      ancestors = [...ancestors, common ?? path.join(real, '.git')];
     }
-    if (walkedRealPaths.has(realPath)) {
-      return;
-    }
-    walkedRealPaths.add(realPath);
-
-    let dirents;
-    try {
-      dirents = await fsPromises.readdir(dir, { withFileTypes: true });
-    } catch (error) {
-      if (dir === rootPath) {
-        throw error;
-      }
-      return;
-    }
-    visited += 1;
-
-    let isRepoBoundary = false;
-    const subdirectories = [];
-    for (const dirent of dirents) {
-      if (dirent.name === '.git') {
-        isRepoBoundary = true;
-        continue;
-      }
-      if (!dirent.isDirectory() && !dirent.isSymbolicLink()) {
-        continue;
-      }
-      if (GIT_DIRS_SKIP_LIST.has(dirent.name)) {
-        continue;
-      }
-      if (depth >= maxDepth) {
-        continue;
-      }
-      if (dirent.isSymbolicLink()) {
-        const target = await fsPromises.stat(pathModule.join(dir, dirent.name)).catch(() => null);
-        if (!target?.isDirectory()) {
+    if (depth >= GIT_DIRS_MAX_DEPTH) return;
+    const names: string[] = [];
+    for (const entry of entries) {
+      if (entry === marker || GIT_DIRS_SKIP_LIST.has(entry.name)) continue;
+      if (entry.isSymbolicLink()) {
+        try {
+          const target = await fsPromises.realpath(path.join(dir, entry.name));
+          if (ancestors.length && !isPathWithinRoot(target, root, path, os)) continue;
+          if (!(await fsPromises.stat(path.join(dir, entry.name))).isDirectory()) continue;
+        } catch (error) {
+          const code = errorFields(error)?.code;
+          if (code !== 'ENOENT' && code !== 'ENOTDIR' && code !== 'ELOOP') complete = false;
           continue;
         }
-      }
-      subdirectories.push(dirent.name);
+      } else if (!entry.isDirectory()) continue;
+      names.push(entry.name);
     }
-
-    if (isRepoBoundary) {
-      if (dir !== rootPath) results.push(dir);
-      return;
-    }
-
-    subdirectories.sort();
-    for (const name of subdirectories) {
-      queue.push({ dir: pathModule.join(dir, name), depth: depth + 1 });
+    const next = ancestors.length > 0 && dir !== rootPath ? nested : queue;
+    for (const name of names.sort()) {
+      next.push({ dir: path.join(dir, name), depth: depth + 1, ancestors });
     }
   };
 
-  for (let index = 0; index < queue.length && visited < maxDirs; index += 1) {
-    const entry = queue[index];
-    if (!entry) break;
-    const { dir, depth } = entry;
-    await scanDirectory(dir, depth);
+  for (const folders of [queue, nested]) {
+    for (const folder of folders) {
+      if (visited >= GIT_DIRS_MAX_DIRS) {
+        complete = false;
+        break;
+      }
+      visited += 1;
+      try {
+        await scan(folder);
+      } catch (error) {
+        if (folder.dir === rootPath) throw error;
+        complete = false;
+      }
+    }
   }
-
-  return results;
+  return { repositories, complete };
 };
 
 export const registerSearchRoutes = (app: Application, context: FsRouteContext) => {
@@ -292,16 +288,13 @@ export const registerSearchRoutes = (app: Application, context: FsRouteContext) 
         return problem(res, 400, 'INVALID_REQUEST', 'Specified path is not a directory', { details: { reason: 'not-directory' } });
       }
 
-      const repositories = await findGitDirectories({
-        rootPath: resolved.resolved,
-        fsPromises,
-        path,
-        maxDepth: GIT_DIRS_MAX_DEPTH,
-        maxDirs: GIT_DIRS_MAX_DIRS,
-      });
+      const [root, base] = await Promise.all([fsPromises.realpath(resolved.resolved), fsPromises.realpath(resolved.base)]);
+      if (!isPathWithinRoot(root, base, path, os)) return problem(res, 400, 'INVALID_REQUEST', 'Path is outside of active workspace');
+      const { repositories, complete } = await findGitDirectories({ rootPath: resolved.resolved, root, fsPromises, path, os });
 
       return res.json({
         path: resolved.resolved,
+        complete,
         repositories: repositories.map((repoPath) => ({
           path: repoPath,
           name: path.basename(repoPath),

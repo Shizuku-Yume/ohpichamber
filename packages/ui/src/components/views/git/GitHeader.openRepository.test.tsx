@@ -12,7 +12,7 @@ test('the repository menu opens provider links and hides the entry elsewhere', a
   const originals = new Map<string, PropertyDescriptor | undefined>();
   for (const [name, value] of Object.entries({
     window: dom, document: dom.document, CustomEvent: dom.CustomEvent, navigator: dom.navigator,
-    Element: dom.Element, HTMLElement: dom.HTMLElement, Node: dom.Node,
+    Element: dom.Element, HTMLElement: dom.HTMLElement, Node: dom.Node, customElements: dom.customElements,
     Event: dom.Event, MouseEvent: dom.MouseEvent, KeyboardEvent: dom.KeyboardEvent,
     ResizeObserver: dom.ResizeObserver, getComputedStyle: dom.getComputedStyle.bind(dom),
     requestAnimationFrame: dom.requestAnimationFrame.bind(dom), cancelAnimationFrame: dom.cancelAnimationFrame.bind(dom),

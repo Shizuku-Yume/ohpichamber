@@ -518,21 +518,18 @@ export class GitDirectoriesUnsupportedError extends Error {
   }
 }
 
-export async function listGitDirectories(root: string): Promise<string[]> {
+export async function listGitDirectories(root: string, onIncomplete?: () => void): Promise<string[]> {
   const response = await runtimeFetch('/api/fs/git-dirs', { query: { path: root, directory: root } });
   if (response.status === 501) {
     throw new GitDirectoriesUnsupportedError();
   }
   if (!response.ok) await throwHostError(response);
-  // SAFETY: the route is ours (`GET /api/fs/git-dirs`) and answers this exact
-  // shape on every 2xx; a malformed body fails the array check below.
-  const data = await response.json() as { repositories?: Array<{ path?: string | null }> };
-  if (!Array.isArray(data?.repositories)) {
-    throw new Error('Unexpected git directories response');
-  }
-  return data.repositories
-    .map((entry) => normalizePath(entry?.path ?? null))
-    .filter((path): path is string => path !== null);
+  const data = z.object({
+    repositories: z.array(z.object({ path: z.string().trim().min(1) })),
+    complete: z.boolean().optional(),
+  }).parse(await response.json());
+  if (data.complete === false) onIncomplete?.();
+  return data.repositories.map(({ path }) => normalizePath(path)).filter((path): path is string => path !== null);
 }
 
 export async function getGitStatus(directory: string, options?: { mode?: 'light'; fresh?: boolean }): Promise<GitStatus> {

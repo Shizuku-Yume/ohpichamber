@@ -156,6 +156,9 @@ export async function applyHunk(directory: string, filePath: string, options: { 
     const fileContext = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot);
     validateRepositoryFilePaths(repoRoot, [fileContext.repoPath]);
 
+    if (await git.raw(['ls-files', '--unmerged', '-z', '--', `:(literal)${fileContext.repoPath}`])) {
+      throw new Error('Resolve the merge conflict before editing hunks.');
+    }
     const current = await getDiff(directory, { path: filePath, staged: action === 'unstage', contextLines: 3 });
     const starts = [...current.matchAll(/^@@\s/gm)].map((match) => match.index);
     const header = current.slice(0, starts[0] ?? 0);

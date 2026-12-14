@@ -1,5 +1,9 @@
+import { failedNestedDiscovery, useChangesRepositories } from '@/stores/gitStoreNestedRepos';
 import React from 'react';
 import { useFireworksCelebration } from '@/contexts/FireworksContext';
+import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
+import { useGitStore } from '@/stores/useGitStore';
+import { RepositoryChanges } from './git/NestedRepoPicker';
 import { NestedRepoResolutionStates } from './git/NestedRepoResolutionStates';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
@@ -52,11 +56,13 @@ const GitViewBody: React.FC<GitViewProps> = ({
 
  const view = useGitViewRepository(isActive);
  const {
-  currentSessionId, currentDirectory, panelDirectory, gitDirectory, repositoryOptions, rootIsGitRepo,
+  currentSessionId, currentDirectory, panelDirectory, gitDirectory, rootIsGitRepo,
   nestedRepos, isGitRepo, status, branches, isLoading, ensureNestedRepos, selectNestedRepo, repairActions,
   shouldHideGitState, postBootstrapRefreshFailed, retryBootstrapRefresh, worktreeMetadata, binding, repository,
   conflicts, bumpIndexRevision, refreshLog, refreshHistory, hintedWorkingRevision, fileRefreshNonce,
  } = view;
+ const { git } = useRuntimeAPIs();
+ const repositoryOptions = useChangesRepositories(currentDirectory, view.repositoryOptions);
  const { remotes, refreshStatusAndBranches } = repository;
  const {
   prChangeRequestTerm, prChipStatus, identityAttention, identityApplicabilityOf, handleApplyIdentity,
@@ -155,6 +161,30 @@ const GitViewBody: React.FC<GitViewProps> = ({
   );
  }
 
+ const selectRepository = (directory: string, file?: { path: string; staged: boolean }) => {
+  if (directory !== gitDirectory) {
+   panel.setExpandedWorkingKeys(new Set());
+   setSelectedWorkingEntry(null);
+   selectNestedRepo(currentDirectory, directory);
+  }
+  if (file) {
+   const groupId = file.staged ? 'staged' : 'unstaged';
+   setSelectedWorkingEntry({ groupId, path: file.path });
+   handleToggleWorkingEntryExpanded(`${groupId}:${file.path}`, true);
+  }
+ };
+ const repositories = (
+  <RepositoryChanges
+   root={currentDirectory}
+   repositories={repositoryOptions}
+   selected={isGitRepo ? gitDirectory : null}
+   visible={isActive}
+   failed={failedNestedDiscovery(nestedRepos)}
+   onRetry={() => void ensureNestedRepos(currentDirectory, { force: true })}
+   onSelect={selectRepository}
+  />
+ );
+
  if (isGitRepo === null || (isGitRepo === true && !status)) {
   return (
    <div className="flex h-full items-center justify-center">
@@ -165,6 +195,8 @@ const GitViewBody: React.FC<GitViewProps> = ({
    </div>
   );
  }
+
+ if (isGitRepo === false && repositoryOptions?.length) return repositories;
 
  if (isGitRepo === false) {
   // Nested repository discovery states (discovering, failed, unsupported,
@@ -297,13 +329,18 @@ const GitViewBody: React.FC<GitViewProps> = ({
       selectedRepository={repositoryOptions ? gitDirectory : null}
       onSelectRepository={
        repositoryOptions && currentDirectory
-        ? (repository) => selectNestedRepo(currentDirectory, repository)
+        ? selectRepository
         : undefined
       }
       repositoryRoot={repositoryOptions ? currentDirectory ?? undefined : undefined}
      />
 
-     <GitOperationStatus className="mx-4 mt-3" entry={operationRecovery.entry} onRefresh={() => void operationRecovery.refresh()} onCancel={() => void operationRecovery.cancel()} />
+     {repositories}
+     <GitOperationStatus className="mx-4 mt-3" entry={operationRecovery.entry}
+      onRefresh={() => void operationRecovery.refresh(async () => {
+       if (gitDirectory) await useGitStore.getState().fetchStatus(gitDirectory, git, { force: true });
+      })}
+      onCancel={() => void operationRecovery.cancel()} />
 
      {currentDirectory && (
       (status?.mergeInProgress?.head) ||
@@ -319,6 +356,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
 
      {hasWorkingChanges && gitDirectory ? (
       <UnifiedWorkingChangesBody
+       key={gitDirectory}
        directory={gitDirectory}
        visible={isActive}
        isWide={isWide}
@@ -359,7 +397,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
      selectedRepository={repositoryOptions ? gitDirectory : null}
      onSelectRepository={
       repositoryOptions && currentDirectory
-       ? (repository) => selectNestedRepo(currentDirectory, repository)
+       ? selectRepository
        : undefined
      }
      activeDiffScope={activeScope}

@@ -1,8 +1,50 @@
+import React from 'react';
+import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
+import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { getDeferredSafeStorage } from '@/stores/utils/safeStorage';
+import { isFilePathWithinDirectory, normalizeFilePath } from '@/lib/path-utils';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { GitDirectoriesUnsupportedError, listGitDirectories } from '@/lib/gitApiHttp';
-import type { NestedRepoDiscovery, GitStoreSlice } from './gitStoreModel';
+import type { GitStore, NestedRepoDiscovery, GitStoreSlice } from './gitStoreModel';
 import { inFlightNestedRepoDiscovery, gitRuntimeGeneration, runtimeDirectoryKey } from './gitStoreRequests';
+
+const partialListings = new WeakSet<string[]>();
+export const failedNestedDiscovery = (listing: NestedRepoDiscovery | undefined) =>
+  listing === null || (Array.isArray(listing) && partialListings.has(listing));
+
+export function useChangesRepositories(root: string | undefined, options: string[] | null) {
+  const worktrees = useSessionWorktreeStore((state) => state.availableWorktrees);
+  if (!root || !options) return null;
+  const project = normalizeFilePath(root);
+  const linked = worktrees.filter((entry) => normalizeFilePath(entry.projectDirectory) === project)
+    .map((entry) => normalizeFilePath(entry.path)).filter((path) => path && path !== project);
+  const repositories = [...new Set(options)].filter((directory) =>
+    isFilePathWithinDirectory(directory, project) && !normalizeFilePath(directory).split('/').includes('..')
+    && !linked.some((path) => isFilePathWithinDirectory(directory, path)));
+  return !repositories.length || (repositories.length === 1 && repositories[0] === root) ? null : repositories;
+}
+
+export function useRepositoryStatusRead(
+  directory: string, enabled: boolean, fetchStatus: GitStore['fetchStatus'], recheck: GitStore['recheckRepository'],
+) {
+  const { git } = useRuntimeAPIs();
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => {
+    if (!enabled) return;
+    let disposed = false;
+    setFailed(false);
+    void fetchStatus(directory, git, { mode: 'light', throwOnError: true }).catch(() => {
+      if (!disposed) setFailed(true);
+    });
+    return () => { disposed = true; };
+  }, [directory, enabled, fetchStatus, git]);
+
+  const retry = async () => {
+    const found = await recheck(directory, git);
+    setFailed(!found);
+  };
+  return { failed, retry };
+}
 
 const GIT_NESTED_REPO_SELECTION_KEY = 'oc.gitNestedRepoSelection.v1';
 const MAX_NESTED_REPO_RUNTIMES = 8;
@@ -75,7 +117,14 @@ export const createNestedRepoActions: GitStoreSlice<
       let repositories: string[] | null = null;
       let unsupported = false;
       try {
-        repositories = await listGitDirectories(root);
+        let partial = false;
+        const paths = new Set(await listGitDirectories(root, () => { partial = true; }));
+        repositories = [...paths].filter((path) =>
+          isFilePathWithinDirectory(path, root) && !normalizeFilePath(path).split('/').includes('..'));
+        if (partial || repositories.length !== paths.size) {
+          if (repositories.length) partialListings.add(repositories);
+          else repositories = null;
+        }
       } catch (error) {
         if (error instanceof GitDirectoriesUnsupportedError) {
           unsupported = true;
@@ -88,9 +137,11 @@ export const createNestedRepoActions: GitStoreSlice<
       if (runtimeKey !== getRuntimeKey() || runtimeGeneration !== gitRuntimeGeneration) return;
 
       const previous = get().nestedReposByRoot.get(root);
-      const nextValue: NestedRepoDiscovery = unsupported
-        ? (previous ?? 'unsupported')
-        : (repositories ?? previous ?? null);
+      if (!unsupported && !repositories && Array.isArray(previous) && previous.length) {
+        repositories = previous.slice();
+        partialListings.add(repositories);
+      }
+      const nextValue: NestedRepoDiscovery = unsupported ? (previous ?? 'unsupported') : repositories;
       const next = new Map(get().nestedReposByRoot);
       next.set(root, nextValue);
       set({ nestedReposByRoot: next });

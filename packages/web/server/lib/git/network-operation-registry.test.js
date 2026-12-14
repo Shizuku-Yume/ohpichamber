@@ -55,6 +55,30 @@ describe('Git network operation registry', () => {
     });
   });
 
+  it('returns an ambiguous push receipt on repeated reads and never executes the push twice', async () => {
+    const registry = createNetworkOperationRegistry();
+    const input = plans('git_interrupted');
+    input.internalPlan.target = { operation: 'push' };
+    input.publicPlan.target = { operation: 'push' };
+    registry.register(input);
+    const gate = deferred();
+    const execute = vi.fn(async (_plan, controls) => {
+      await controls.markTransferStarted('push');
+      await gate.promise;
+      throw new Error('lost receipt');
+    });
+    const pending = registry.start('git_interrupted', execute);
+    await Promise.resolve();
+    expect(registry.get('git_interrupted').state).toBe('running');
+    gate.resolve();
+    const receipt = await pending;
+    expect(receipt).toMatchObject({ state: 'outcome-unknown', error: { code: 'OUTCOME_UNKNOWN' } });
+    expect(registry.get('git_interrupted')).toEqual(receipt);
+    await expect(registry.start('git_interrupted', execute)).resolves.toEqual(receipt);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(receipt)).not.toContain('credential_one');
+  });
+
   it('carries cancellation across the spawn boundary and terminates an attached child', async () => {
     const cancelChild = vi.fn();
     const registry = createNetworkOperationRegistry({ cancelChild });

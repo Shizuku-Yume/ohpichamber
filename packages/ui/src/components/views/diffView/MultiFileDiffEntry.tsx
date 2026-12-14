@@ -14,7 +14,7 @@ import { type DiffViewMode } from '@/components/chat/message/types';
 import { type ContextExpansionRequest, type DiffFindWordRequest, type DiffHunkActions, type PierreDiffViewerHandle } from '../PierreDiffViewer';
 import { HunkActions, type HunkBusyState, type HunkDiffAction } from '../git/HunkActions';
 import { ChangedPathLabel } from '../git/ChangedPathLabel';
-import { describeChange } from '../git/changeStatus';
+import { describeChange, isConflictedStatusFile } from '../git/changeStatus';
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon';
 import { Icon } from '@/components/icon/Icon';
 import { ToolbarTooltipButton } from '@/components/ui/action-toolbar';
@@ -28,6 +28,7 @@ import { type DiffCommentOrigin } from '@/lib/diffCommentOrigin';
 import { useWholeFileComment, WholeFileCommentButton } from '@/components/comments';
 import type { FileEntry, DiffContextMode, DiffData, DiffLoadFailure, ComparisonDiffResult, DiffFindReveal } from './types';
 import { toAbsolutePath, refreshDiffData, comparisonResultDiffData, formatDiffTotals } from './diffData';
+import { DiffSuspendedContext } from '../pierreDiff/useDiffInstance';
 import { InlineDiffViewer } from './InlineDiffViewer';
 import { NestedRepositoryChanges } from './NestedRepositoryChanges';
 import { LARGE_DIFF_CHANGED_LINES, FULL_CONTEXT_DIFF_LINES, DEFAULT_CONTEXT_DIFF_LINES } from './diffContextLines';
@@ -202,7 +203,8 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
     const renderSideBySide = layout === 'side-by-side';
     const desiredContextMode: DiffContextMode = loadFullFiles ? 'full' : 'patch';
     const fileStatusKey = `${file.index}:${file.working_dir}:${file.previousPath ?? ''}:${file.insertions}:${file.deletions}`;
-    const hunkEligible = hunkActionsEnabled && !readOnlyActions && !initialDiffData && !comparisonDiff && !hasFileVersionsDiff(file.path);
+    const hunkEligible = hunkActionsEnabled && !readOnlyActions && !initialDiffData && !comparisonDiff && !hasFileVersionsDiff(file.path)
+        && !isConflictedStatusFile(file);
     const patchSide = JSON.stringify([getRuntimeKey(), directory, file.path, staged]);
     const patchScope = JSON.stringify([patchSide, fileStatusKey, diffRetryNonce, contentRevision]);
     const shownPatch = canonicalPatch?.side === patchSide ? canonicalPatch.patch : null;
@@ -657,7 +659,7 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
                         </div>
                     ) : null}
                     {isMounted && diffData && !renameOnlyDiff && (renderLarge || !isLargeDiff) ? (
-                        <>
+                        <DiffSuspendedContext.Provider value={!visible && !keepMounted}>
                             <InlineDiffViewer
                                 filePath={file.path}
                                 diff={diffData}
@@ -674,7 +676,7 @@ export const MultiFileDiffEntry = React.memo<MultiFileDiffEntryProps>(({
                                 onFindWordRequest={handleFindWordRequest}
                                 onUnsavedCommentChange={setHasUnsavedComment}
                             />
-                        </>
+                        </DiffSuspendedContext.Provider>
                     ) : null}
                 </div>
             )}

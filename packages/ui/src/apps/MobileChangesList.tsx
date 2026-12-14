@@ -19,6 +19,7 @@ import { RepositoryConfigurationDialog } from '@/components/sections/ohpichamber
 import { IdentityDropdown } from '@/components/views/git/GitHeader';
 import { InProgressOperationBanner } from '@/components/views/git/InProgressOperationBanner';
 import { hasUncommittedTrackedChanges } from '@/components/views/git/changeStatus';
+import { useGitStore } from '@/stores/useGitStore';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
 import { commitAndSwitchDirtyBranch } from '@/lib/source-control/dirty-branch-switch';
 import { PullRequestComparisonSelector } from '@/components/views/git/PullRequestComparisonSelector';
@@ -46,13 +47,15 @@ interface MobileChangesListProps {
  sourceLabel?: string | null;
  closeControl: React.ReactNode;
  networkDialogs: React.ReactNode;
+ repositoryPicker: React.ReactNode;
+ repositoryList: React.ReactNode;
  walkthroughTarget: WalkthroughTarget | null;
  onNavigatedToChat?: () => void;
 }
 
 export function MobileChangesList({
  repo, routing, review, turn, working, visible, modeLabel, sourceLabel, closeControl,
- networkDialogs, walkthroughTarget, onNavigatedToChat,
+ networkDialogs, repositoryPicker, repositoryList, walkthroughTarget, onNavigatedToChat,
 }: MobileChangesListProps) {
  const { git } = useRuntimeAPIs();
  const { t } = useI18n();
@@ -119,6 +122,7 @@ export function MobileChangesList({
    {networkDialogs}
    <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2">
     {closeControl}
+    {repositoryPicker}
     <DropdownMenu open={modeMenuOpen} onOpenChange={setModeMenuOpen}>
      <DropdownMenuTrigger asChild>
       <Button variant="outline" className={dropdownTriggerVariants({ size: 'default' })} data-mobile-comparison-trigger aria-label={t('diffView.scope.selectorAria')}>
@@ -158,6 +162,7 @@ export function MobileChangesList({
       onClick={() => void comparison.refresh()}><Icon name="refresh" className="size-4" /></Button>}
     </>}
    </header>
+   {repositoryList}
    {mode === 'working' && (
     <div className="flex shrink-0 items-center gap-2 px-3 py-2">
      <div className="min-w-0 flex-1">
@@ -228,7 +233,11 @@ export function MobileChangesList({
     onOpenChange={setRepositoryConfigurationOpen}
     directory={currentDirectory}
    />
-   <GitOperationStatus className="mx-3 mt-3" entry={operationRecovery.entry} onRefresh={() => void operationRecovery.refresh()} onCancel={() => void operationRecovery.cancel()} />
+   <GitOperationStatus className="mx-3 mt-3" entry={operationRecovery.entry}
+    onRefresh={() => void operationRecovery.refresh(async () => {
+     await useGitStore.getState().fetchStatus(currentDirectory, git, { force: true });
+    })}
+    onCancel={() => void operationRecovery.cancel()} />
    {mode === 'working' && (
     <InProgressOperationBanner
      mergeInProgress={status?.mergeInProgress}

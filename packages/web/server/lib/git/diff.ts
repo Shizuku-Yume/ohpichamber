@@ -80,11 +80,13 @@ async function readDiff({ repoRoot, git }: RepositoryGitContext, fileContext: Gi
       args.push('--cached');
     }
 
-    if (fileContext) {
-      args.push('--', ...[previousPath, fileContext.repoPath].filter(Boolean).map((value) => `:(literal)${value}`));
+    const paths = fileContext
+      ? ['--', ...[previousPath, fileContext.repoPath].filter(Boolean).map((value) => `:(literal)${value}`)]
+      : [];
+    const diff = await git.raw([...args, ...paths]);
+    if (fileContext && /^(?:diff --cc |diff --combined |\* Unmerged path )/m.test(diff)) {
+      return git.raw([...args.filter((arg) => arg !== '--cached'), 'HEAD', '--', `:(literal)${fileContext.repoPath}`]);
     }
-
-    const diff = await git.raw(args);
     if (diff && diff.trim().length > 0) {
       return diff;
     }

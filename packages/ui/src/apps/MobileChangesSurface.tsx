@@ -1,5 +1,6 @@
 import { LIST_ROUTE, type MobileChangesInitialDiff } from '@/hooks/useMobileChangesNavigation';
 import { type MobileChangesCommitRequest } from './mobileChangesCommitRequest';
+import { failedNestedDiscovery, useChangesRepositories } from '@/stores/gitStoreNestedRepos';
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
@@ -13,8 +14,9 @@ import { usePullRequestSelectionStore } from '@/stores/usePullRequestSelectionSt
 import { changeRequestCopy } from '@/lib/source-control/changeRequestCopy';
 import { useI18n } from '@/lib/i18n';
 import { NestedRepoResolutionStates } from '@/components/views/git/NestedRepoResolutionStates';
-import { NestedRepoPicker } from '@/components/views/git/NestedRepoPicker';
+import { NestedRepoPicker, RepositoryChanges } from '@/components/views/git/NestedRepoPicker';
 import { PublishDialog } from '@/components/views/git/PublishDialog';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 import { normalizePath } from '@/lib/pathNormalization';
 import { MobileChangesState } from './MobileChangesState';
 import { useMobileChangesRouting, useMobileCommitRepository } from './useMobileChangesRouting';
@@ -60,6 +62,7 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
 
  const repo = useMobileChangesRepository(rootDirectory, repository);
  const { rootIsGitRepo, gitDirectory, nestedRepos } = repository;
+ const repositoryOptions = useChangesRepositories(rootDirectory, repository.repositoryOptions);
  const { currentDirectory, status, requestedRepository, isGitRepo, isLoadingStatus, ensureNestedRepos, selectNestedRepo } = repo;
  const routing = useMobileChangesRouting({ rootDirectory, currentDirectory, visible, initialDiff, initialCommit });
  const { mode, route, navigation, setRoute, returnToList, goBack, registerWalkthroughBackHandler } = routing;
@@ -125,6 +128,40 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
   </Button>
  ) : null;
 
+ const selectRepository = (directory: string, file?: { path: string; staged: boolean }) => {
+  if (!rootDirectory) return;
+  usePullRequestSelectionStore.getState().clearChangesRepository(rootDirectory);
+  if (directory !== currentDirectory) {
+   working.setCommitMessage('');
+   working.setPendingDirtySwitchBranch(null);
+  }
+  selectNestedRepo(rootDirectory, directory);
+  if (file) {
+   routing.setNavigation({
+    ownerKey: JSON.stringify([getRuntimeKey(), directory]), mode: 'working', route: { type: 'diff', ...file },
+   });
+  }
+ };
+ const repositoryPicker = repositoryOptions?.length ? (
+  <NestedRepoPicker
+   repositories={repositoryOptions}
+   selectedRepository={requestedRepository ?? gitDirectory ?? null}
+   onSelectRepository={selectRepository}
+   repositoryRoot={rootDirectory}
+  />
+ ) : null;
+ const repositoryList = (
+  <RepositoryChanges
+   root={rootDirectory}
+   repositories={repositoryOptions}
+   selected={isGitRepo ? currentDirectory : null}
+   visible={visible}
+   failed={failedNestedDiscovery(nestedRepos)}
+   onRetry={() => void ensureNestedRepos(rootDirectory, { force: true })}
+   onSelect={selectRepository}
+  />
+ );
+
  const renderListState = (state: React.ReactNode) => (
   <div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
    {networkDialogs}
@@ -136,17 +173,7 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
       {status?.current || currentDirectory || ''}
      </p>
     </div>
-    {rootIsGitRepo === false && Array.isArray(nestedRepos) && nestedRepos.length > 0 ? (
-     <NestedRepoPicker
-      repositories={nestedRepos}
-      selectedRepository={requestedRepository ?? gitDirectory ?? null}
-      onSelectRepository={(repository) => {
-       usePullRequestSelectionStore.getState().clearChangesRepository(rootDirectory);
-       if (rootDirectory) selectNestedRepo(rootDirectory, repository);
-      }}
-      repositoryRoot={rootDirectory ?? undefined}
-     />
-    ) : null}
+    {repositoryPicker}
    </header>
    <div className="min-h-0 flex-1">{state}</div>
   </div>
@@ -160,6 +187,7 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
  // directory has not proven to be a repository (discovering, failed,
  // unsupported, none found, or settling on the auto-selected one).
  if (rootIsGitRepo === false && isGitRepo !== true) {
+  if (repositoryOptions?.length) return renderListState(repositoryList);
   return renderListState(
    <NestedRepoResolutionStates
     root={rootDirectory}
@@ -280,6 +308,8 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
    sourceLabel={sourceLabel}
    closeControl={closeControl}
    networkDialogs={networkDialogs}
+   repositoryPicker={repositoryPicker}
+   repositoryList={mode === 'working' ? repositoryList : null}
    walkthroughTarget={walkthroughTarget}
    onNavigatedToChat={onNavigatedToChat}
   />

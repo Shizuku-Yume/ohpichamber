@@ -140,9 +140,12 @@ export async function getFileDiff(directory: string, { path: filePath, staged = 
     };
   }
 
+  const conflicted = Boolean((await git.raw(['ls-files', '--unmerged', '-z', '--', `:(literal)${repoPath}`])).length);
+  const readIndex = staged && !conflicted;
+
   if (!isImage && !isSymbolicLink) {
     const isBinaryBySniff = await looksBinaryBySniff(absolutePath);
-    const isBinary = isBinaryBySniff || (await isBinaryDiff(repoRoot, repoPath, staged));
+    const isBinary = isBinaryBySniff || (await isBinaryDiff(repoRoot, repoPath, readIndex));
     if (isBinary) {
       return {
         original: '',
@@ -153,7 +156,7 @@ export async function getFileDiff(directory: string, { path: filePath, staged = 
     }
   }
 
-  const originalRevisions = staged
+  const originalRevisions = staged || conflicted
     ? [`HEAD:${originalRepoPath}`]
     : [...new Set([`:${repoPath}`, `:${originalRepoPath}`, `HEAD:${originalRepoPath}`])];
   let original = '';
@@ -183,7 +186,7 @@ export async function getFileDiff(directory: string, { path: filePath, staged = 
 
   let modified = '';
   try {
-    if (staged) {
+    if (readIndex) {
       if (isImage) {
         const { stdout } = await execFileAsync(getGitBinary(), ['show', `:${repoPath}`], {
           cwd: repoRoot,

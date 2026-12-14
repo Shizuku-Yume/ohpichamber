@@ -518,6 +518,24 @@ test('nested repository discovery scopes the workspace to the requested root', a
   }
 });
 
+test('partial directory discovery retains valid paths and signals incomplete results', async () => {
+  installWindowMock();
+  let incomplete = 0;
+  const read = () => listGitDirectories('/project', () => { incomplete += 1; });
+  try {
+    globalThis.fetch = Object.assign(async () => Response.json({ complete: false, repositories: [{ path: '/project/one' }] }), previousFetch);
+    expect(await read()).toEqual(['/project/one']);
+    expect(incomplete).toBe(1);
+    globalThis.fetch = Object.assign(async () => Response.json({ repositories: [] }), previousFetch);
+    expect(await read()).toEqual([]);
+    expect(incomplete).toBe(1);
+    globalThis.fetch = Object.assign(async () => Response.json({ repositories: [{ path: 7 }] }), previousFetch);
+    await expect(read()).rejects.toThrow();
+  } finally {
+    restoreMocks();
+  }
+});
+
 describe('gitApiHttp initialization', () => {
   test('posts the directory-scoped Host init route and invalidates failures', async () => {
     installWindowMock();

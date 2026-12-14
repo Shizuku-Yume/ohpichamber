@@ -2526,7 +2526,7 @@ describe('fs git-dirs', () => {
       path: path.posix,
       fsPromises: {
         realpath: realpath ?? (async (targetPath) => targetPath),
-        stat: stat ?? vi.fn(async (targetPath) => ({ isDirectory: () => Boolean(tree[targetPath]) })),
+        stat: stat ?? vi.fn(async (targetPath) => ({ isDirectory: () => Boolean(tree[targetPath]), isFile: () => false })),
         readdir,
       },
       spawn: vi.fn(),
@@ -2546,7 +2546,7 @@ describe('fs git-dirs', () => {
     return res;
   };
 
-  it('returns an empty list when the root itself is a repository', async () => {
+  it('lists a nested project when the root itself is a repository', async () => {
     const { handler, readdir } = registerGitDirs({
       '/workspace': [['.git', 'dir'], ['proj-a', 'dir']],
       '/workspace/proj-a': [['.git', 'dir']],
@@ -2555,8 +2555,8 @@ describe('fs git-dirs', () => {
     const res = await callGitDirs(handler, { path: '/workspace' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toEqual({ path: '/workspace', repositories: [] });
-    expect(readdir).toHaveBeenCalledTimes(1);
+    expect(res.body).toEqual({ path: '/workspace', complete: true, repositories: [{ path: '/workspace/proj-a', name: 'proj-a' }] });
+    expect(readdir).toHaveBeenCalledTimes(2);
   });
 
   it('finds nested repositories with a .git directory', async () => {
@@ -2588,7 +2588,7 @@ describe('fs git-dirs', () => {
     expect(res.body.repositories).toEqual([{ path: '/workspace/worktree', name: 'worktree' }]);
   });
 
-  it('stops descending at repository boundaries', async () => {
+  it('includes repositories below another repository', async () => {
     const { handler, readdir } = registerGitDirs({
       '/workspace': [['outer', 'dir']],
       '/workspace/outer': [['.git', 'dir'], ['inner', 'dir']],
@@ -2598,8 +2598,8 @@ describe('fs git-dirs', () => {
     const res = await callGitDirs(handler, { path: '/workspace' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body.repositories).toEqual([{ path: '/workspace/outer', name: 'outer' }]);
-    expect(readdir).not.toHaveBeenCalledWith('/workspace/outer/inner', { withFileTypes: true });
+    expect(res.body.repositories).toEqual([{ path: '/workspace/outer', name: 'outer' }, { path: '/workspace/outer/inner', name: 'inner' }]);
+    expect(readdir).toHaveBeenCalledWith('/workspace/outer/inner', { withFileTypes: true });
   });
 
   it('skips junk directories', async () => {
@@ -2666,6 +2666,62 @@ describe('fs git-dirs', () => {
     const res = await callGitDirs(handler, { path: '/workspace' });
 
     expect(res.body.repositories.map((repo) => repo.name)).toEqual(['alpha', 'zebra']);
+  });
+
+  it('never descends through an outside link inside a repository or accepts it as the scan root', async () => {
+    const { handler, readdir } = registerGitDirs({
+      '/workspace': [['.git', 'dir'], ['alias', 'symlink']],
+      '/workspace/alias': [['.git', 'dir']],
+    }, { realpath: async (dir) => dir === '/workspace/alias' ? '/outside' : dir });
+    expect((await callGitDirs(handler, { path: '/workspace' })).body.repositories).toEqual([]);
+    expect((await callGitDirs(handler, { path: '/workspace/alias' })).statusCode).toBe(400);
+    expect(readdir).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks a bounded scan as incomplete without losing repositories already found', async () => {
+    const { handler, readdir } = registerGitDirs({
+      '/workspace': [['a', 'dir'], ...Array.from({ length: 108 }, (_, i) => [`other${i}`, 'dir'])],
+      '/workspace/a': [['.git', 'dir']],
+    });
+    const result = await callGitDirs(handler, { path: '/workspace' });
+    expect(result.body.complete).toBe(false);
+    expect(result.body.repositories).toEqual([{ path: '/workspace/a', name: 'a' }]);
+    expect(readdir).toHaveBeenCalledTimes(100);
+  });
+
+  it('excludes sibling worktrees of the project, not nested checkouts or a different repository’s worktree', async () => {
+    const scratch = await mkdtemp(path.join(tmpdir(), 'git-directory-test-'));
+    const project = path.join(scratch, 'project');
+    const other = path.join(scratch, 'other');
+    const git = (dir, ...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', ...args], { cwd: dir, stdio: 'pipe' });
+    try {
+      for (const dir of [project, other]) {
+        await mkdir(dir);
+        git(dir, 'init', '-q');
+        git(dir, 'commit', '--allow-empty', '-qm', 'base');
+      }
+      const root = path.join(scratch, 'linked');
+      git(project, 'worktree', 'add', '-q', root);
+      git(project, 'worktree', 'add', '-q', path.join(root, 'ignored'));
+      git(other, 'worktree', 'add', '-q', path.join(root, 'external'));
+      git(root, 'init', '-q', 'nested');
+      git(root, 'init', '-q', 'ignored/subtree');
+      git(root, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', other, 'vendor/lib');
+      const { app, getRoute } = createRouteRegistry();
+      registerFsRoutes(app, {
+        os: { homedir: () => scratch }, path, fsPromises: nativeFs,
+        spawn: vi.fn(), crypto: { randomUUID: () => 'unused' },
+        normalizeDirectoryPath: (value) => value,
+        resolveProjectDirectory: async () => ({ directory: root }),
+        buildAugmentedPath: () => '', resolveGitBinaryForSpawn: () => 'git',
+        ohpichamberUserConfigRoot: scratch,
+      });
+      const result = await callGitDirs(getRoute('GET', '/api/fs/git-dirs'), { path: root });
+      expect(result.body.complete).toBe(true);
+      expect(result.body.repositories.map((repo) => path.relative(root, repo.path))).toEqual(['external', 'nested', path.join('vendor', 'lib')]);
+    } finally {
+      await rm(scratch, { recursive: true, force: true });
+    }
   });
 
   it('returns 400 when path is missing', async () => {
@@ -2736,6 +2792,7 @@ describe('fs git-dirs', () => {
     const res = await callGitDirs(handler, { path: '/workspace' });
 
     expect(res.statusCode).toBe(200);
+    expect(res.body.complete).toBe(false);
     expect(res.body.repositories).toEqual([{ path: '/workspace/open', name: 'open' }]);
   });
 });

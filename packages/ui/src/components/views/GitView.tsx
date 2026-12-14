@@ -11,6 +11,7 @@ import { useGitmojiList } from '@/hooks/useGitmojiList';
 import { readGitViewSnapshot, rememberGitViewSnapshot } from '@/components/views/gitViewSnapshots';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { getRuntimeKey } from '@/lib/runtime-switch';
+import { generateUuid } from '@/lib/uuid';
 import { normalizePath } from '@/lib/pathNormalization';
 import {
  useGitStore,
@@ -657,12 +658,11 @@ const GitViewBody: React.FC<GitViewProps> = ({
  const [removingRemoteName, setRemovingRemoteName] = React.useState<string | null>(null);
  const [branchOperation, setBranchOperation] = React.useState<BranchOperation>(null);
  const [operationLogs, setOperationLogs] = React.useState<OperationLogEntry[]>([]);
- const [stashDialogOpen, setStashDialogOpen] = React.useState(false);
  // Branch a dirty-tree switch is waiting on; null when no switch is blocked.
  const [pendingDirtySwitchBranch, setPendingDirtySwitchBranch] = React.useState<string | null>(null);
- const [stashDialogOperation, setStashDialogOperation] = React.useState<'merge' | 'rebase'>('merge');
- const [stashDialogBranch, setStashDialogBranch] = React.useState('');
- const [stashDialogBranchLabel, setStashDialogBranchLabel] = React.useState('');
+ const [stashRetry, setStashRetry] = React.useState<{
+  operation: NonNullable<BranchOperation>; branch: string; label: string; isCurrent: () => boolean;
+ } | null>(null);
 
  const handleCopyCommitHash = React.useCallback((hash: string) => {
   void copyTextToClipboard(hash).then((result) => {
@@ -771,7 +771,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
  const repository = useGitRepositoryRefresh({
   directory: gitDirectory, visible: isActive, readRemotes: isGitRepo === true, refreshLog,
  });
- const { remotes, refreshRemotes, refreshStatusAndBranches } = repository;
+ const { remotes, refreshRemotes, refreshStatusAndBranches, isCurrent } = repository;
  const conflicts = useGitConflictActions({ repository, status, sessionId: currentSessionId });
  const { openConflictDialog, clearConflictState } = conflicts;
 
@@ -1305,10 +1305,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
    } catch (err) {
     if (isUncommittedChangesError(err)) {
      updateLastLog('error', 'Uncommitted changes detected');
-     setStashDialogOperation(operation);
-     setStashDialogBranch(integrationRef);
-     setStashDialogBranchLabel(target.label);
-     setStashDialogOpen(true);
+     if (isCurrent()) setStashRetry({ operation, branch: integrationRef, label: target.label || integrationRef, isCurrent });
     } else {
      const message = err instanceof BoundGitNetworkOperationError
       ? t('gitView.toast.syncActionFailed', { action: t('gitView.sync.fetch') })
@@ -1323,7 +1320,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
     recovery?.finish();
    }
   },
-  [gitDirectory, git, sourceControl, status, operationRecovery, refreshStatusAndBranches, refreshLog, isUncommittedChangesError, openConflictDialog, clearConflictState, addOperationLog, updateLastLog, resetOperationLogs, t]
+  [gitDirectory, git, sourceControl, status, operationRecovery, refreshStatusAndBranches, refreshLog, isCurrent, isUncommittedChangesError, openConflictDialog, clearConflictState, addOperationLog, updateLastLog, resetOperationLogs, t]
  );
 
  const handleMerge = React.useCallback(
@@ -1342,84 +1339,83 @@ const GitViewBody: React.FC<GitViewProps> = ({
 
  const handleStashAndRetry = React.useCallback(
   async (restoreAfter: boolean) => {
-   if (!gitDirectory) return;
-
-   const currentBranch = status?.current;
-   const operation = stashDialogOperation;
-   const branch = stashDialogBranch;
-   const branchLabel = stashDialogBranchLabel || branch;
-   const hadStagedChanges = stagedCount > 0;
-
-   // Stash changes
+   if (!gitDirectory || !stashRetry?.isCurrent()) return;
+   const { operation, branch, label: branchLabel } = stashRetry;
+   const currentBranch = status?.current || '';
+   // Worktrees share a stash stack. Only a new OID bearing this retry's unique message belongs to us.
+   const message = `Auto-stash before ${operation} with ${branchLabel} [${generateUuid()}]`;
+   let before: Set<string> | undefined;
+   const findNewStashes = async () => {
+    const after = await git.listGitStashes(gitDirectory).catch(() => null);
+    return after?.stashes.filter((entry) => !before?.has(entry.hash) && entry.message.endsWith(`: ${message}`));
+   };
+   const manual = () => toast.info(t('gitView.toast.restoreStashManually'));
+   let restore: boolean;
    try {
-    await git.stash(gitDirectory, {
-     message: `Auto-stash before ${operation} with ${branchLabel}`,
-     includeUntracked: true,
-    });
-    if (hadStagedChanges) {
-     bumpIndexRevision(gitDirectory);
-    }
-   } catch (stashErr) {
-    const msg = stashErr instanceof Error ? stashErr.message : 'Failed to stash changes';
-    toast.error(msg);
+    before = new Set((await git.listGitStashes(gitDirectory)).stashes.map((entry) => entry.hash));
+    if (!isCurrent()) return;
+    const pushed = await git.stashGitChanges(gitDirectory, { message });
+    if (!pushed.success) throw new Error(t('gitView.stashes.toast.createFailed'));
+    restore = restoreAfter && pushed.created;
+    if (pushed.created && stagedCount > 0 && isCurrent()) bumpIndexRevision(gitDirectory);
+   } catch (error) {
+    toast.error(error instanceof Error ? error.message : t('gitView.stashes.toast.createFailed'));
+    // A lost push response can leave the changes in a stash even though the request failed.
+    if (before && (!isCurrent() || (await findNewStashes())?.length !== 0)) manual();
     return;
    }
 
-   let operationSucceeded = false;
-   let hasConflict = false;
-
+   const matches = restore && isCurrent() ? await findNewStashes() : undefined;
+   const hash = matches?.length === 1 ? matches[0].hash : undefined;
+   if (!isCurrent()) {
+    if (restore) manual();
+    return;
+   }
+   let result;
    try {
-    // Perform the operation
-    if (operation === 'merge') {
-     const result = await git.merge(gitDirectory, { branch });
-     if (result.conflict) {
-      hasConflict = true;
-      openConflictDialog(result.conflictFiles ?? [], 'merge', false);
-     } else {
-      operationSucceeded = true;
-      toast.success(t('gitView.toast.mergedIntoBranch', { branch: branchLabel, currentBranch: currentBranch || '' }));
-     }
-    } else {
-     const result = await git.rebase(gitDirectory, { onto: branch });
-     if (result.conflict) {
-      hasConflict = true;
-      openConflictDialog(result.conflictFiles ?? [], 'rebase', false);
-     } else {
-      operationSucceeded = true;
-      toast.success(t('gitView.toast.rebasedOntoBranch', { currentBranch: currentBranch || '', branch: branchLabel }));
-     }
+    result = operation === 'merge'
+     ? await git.merge(gitDirectory, { branch })
+     : await git.rebase(gitDirectory, { onto: branch });
+    if (!result.success && !result.conflict) {
+     const action = operation === 'merge' ? t('gitView.operation.merge') : t('gitView.operation.rebase');
+     throw new Error(t('gitView.toast.syncActionFailed', { action }));
     }
+   } catch (error) {
+    // A lost integration response does not establish a clean working tree.
+    if (restore) manual();
+    throw error;
+   }
+   if (!isCurrent()) {
+    if (restore) manual();
+    return;
+   }
+   if (result.conflict) {
+    openConflictDialog(result.conflictFiles ?? [], operation, false);
+   } else {
+    toast.success(operation === 'merge'
+     ? t('gitView.toast.mergedIntoBranch', { branch: branchLabel, currentBranch })
+     : t('gitView.toast.rebasedOntoBranch', { currentBranch, branch: branchLabel }));
+   }
 
-    // Restore stashed changes if requested and operation succeeded
-    if (restoreAfter && operationSucceeded) {
-     try {
-      await git.stashPop(gitDirectory);
+   if (restore && result.success && !result.conflict && hash && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(hash)) {
+    try {
+     const popped = await git.popGitStash(gitDirectory, { ref: hash });
+     if (!popped.success) throw new Error(t('gitView.toast.restoreStashFailed'));
+     if (isCurrent()) {
       bumpIndexRevision(gitDirectory);
       toast.success(t('gitView.toast.stashedRestored'));
-     } catch (popErr) {
-      const popMessage = popErr instanceof Error ? popErr.message : t('gitView.toast.restoreStashFailed');
-      toast.error(popMessage);
      }
-    } else if (restoreAfter && hasConflict) {
-     toast.info(t('gitView.toast.restoreStashManually'));
+    } catch (error) {
+     toast.error(error instanceof Error ? error.message : t('gitView.toast.restoreStashFailed'));
+     manual();
     }
-
-    await refreshStatusAndBranches();
-    await refreshLog();
-   } catch (err) {
-    // If the operation failed (not due to conflicts), try to restore stash
-    if (restoreAfter) {
-     try {
-      await git.stashPop(gitDirectory);
-      bumpIndexRevision(gitDirectory);
-     } catch {
-      // Ignore stash pop errors in this case
-     }
-    }
-    throw err;
+   } else if (restore) {
+    manual();
    }
+   await refreshStatusAndBranches();
+   if (isCurrent()) await refreshLog();
   },
-  [bumpIndexRevision, gitDirectory, git, status, stagedCount, openConflictDialog, stashDialogOperation, stashDialogBranch, stashDialogBranchLabel, refreshStatusAndBranches, refreshLog, t]
+  [bumpIndexRevision, gitDirectory, git, status, stagedCount, openConflictDialog, stashRetry, isCurrent, refreshStatusAndBranches, refreshLog, t]
  );
 
  const handleCommitActionSuccess = React.useCallback(() => {
@@ -1962,13 +1958,15 @@ const GitViewBody: React.FC<GitViewProps> = ({
     )}
    />
 
-   <StashDialog
-    open={stashDialogOpen}
-    onOpenChange={setStashDialogOpen}
-    operation={stashDialogOperation}
-    targetBranch={stashDialogBranchLabel || stashDialogBranch}
-    onConfirm={handleStashAndRetry}
-   />
+   {stashRetry?.isCurrent === isCurrent && (
+    <StashDialog
+     open
+     onOpenChange={(open) => { if (!open) setStashRetry((current) => current === stashRetry ? null : current); }}
+     operation={stashRetry.operation}
+     targetBranch={stashRetry.label}
+     onConfirm={handleStashAndRetry}
+    />
+   )}
 
   </div>
  );

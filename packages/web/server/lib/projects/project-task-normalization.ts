@@ -1,4 +1,5 @@
 import { DateTime, IANAZone } from 'luxon';
+import { z } from 'zod';
 import { CronExpressionParser } from 'cron-parser';
 import type { JsonValue } from '../magic-prompts/runtime.js';
 import { asNonEmptyString, isBoolean, isFiniteNumber, isNonNullObject } from '../shared/object-guards.js';
@@ -248,6 +249,15 @@ const normalizeExecution = (value: ScheduledTaskInput['execution'], targetSessio
   return execution;
 };
 
+const OnceDeliverySchema = z.strictObject({
+  scheduledFor: z.number().int().positive(),
+  sessionId: z.string().min(1),
+  triggeredAt: z.number().int().nonnegative(),
+  receiptId: z.uuid(),
+  attempt: z.number().int().positive(),
+  retryAt: z.number().int().positive().optional(),
+});
+
 export const normalizeState = (value: ScheduledTaskInput['state'], fallback: ScheduledTaskState | undefined): ScheduledTaskState => {
   const source = hasStateFields(value) ? value : fallback || {};
   const lastRunAt = isFiniteNumber(source.lastRunAt)
@@ -286,6 +296,13 @@ export const normalizeState = (value: ScheduledTaskInput['state'], fallback: Sch
   if (nextRunAt !== undefined) state.nextRunAt = nextRunAt;
   if (lastScheduledFor !== undefined) state.lastScheduledFor = lastScheduledFor;
   if (waitingForFolder !== undefined) state.waitingForFolder = waitingForFolder;
+  if (source.onceDelivery !== undefined) {
+    const parsed = OnceDeliverySchema.safeParse(source.onceDelivery);
+    if (parsed.success) {
+      const { retryAt, ...delivery } = parsed.data;
+      state.onceDelivery = retryAt === undefined ? delivery : { ...delivery, retryAt };
+    }
+  }
   if (lastSessionId) state.lastSessionId = lastSessionId;
   if (lastError) state.lastError = lastError;
   state.lastRunIsolated = lastRunIsolated || undefined;

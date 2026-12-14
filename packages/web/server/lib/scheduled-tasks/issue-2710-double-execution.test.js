@@ -140,6 +140,66 @@ describe('issue 2710: daily scheduled task double execution at the configured ti
   vi.restoreAllMocks();
  });
 
+ it('claims the original deadline once after two suspended instances wake', async () => {
+  vi.setSystemTime(UTC(2026, 0, 1, 8, 0));
+  const { runtimes, projectConfigRuntime } = await startInstances(2, makeTask({
+   kind: 'once', date: '2026-01-01', time: '12:00',
+  }));
+  try {
+   // Move wall time only, leaving the relative timeout where it was.
+   vi.setSystemTime(UTC(2026, 0, 1, 15, 0));
+   await vi.advanceTimersByTimeAsync(MINUTE);
+   expect(dispatches.sessionCreates).toHaveLength(1);
+   const [task] = await projectConfigRuntime.listScheduledTasks('p1');
+   expect(task.state.lastScheduledFor).toBe(UTC(2026, 0, 1, 12, 0));
+   await vi.advanceTimersByTimeAsync(5 * HOUR);
+   expect(dispatches.sessionCreates).toHaveLength(1);
+  } finally { runtimes.forEach(runtime => runtime.stop()); }
+ });
+
+ it('does not dispatch early after a backwards wall-clock correction', async () => {
+  vi.setSystemTime(UTC(2026, 0, 1, 14, 59, 30));
+  const { runtimes } = await startInstances(1, makeTask({ kind: 'daily', times: ['15:00'] }));
+  try {
+   vi.setSystemTime(UTC(2026, 0, 1, 13, 59, 30));
+   await vi.advanceTimersByTimeAsync(MINUTE);
+   expect(dispatches.sessionCreates).toHaveLength(0);
+   await vi.advanceTimersByTimeAsync(HOUR);
+   expect(dispatches.sessionCreates).toHaveLength(1);
+  } finally { runtimes.forEach(runtime => runtime.stop()); }
+ });
+
+ it.each(['refused', 'mismatched', 'timeout'])('does not consume or repeat a %s new-session send', async (kind) => {
+  vi.setSystemTime(UTC(2026, 0, 1, 8, 0));
+  const config = createSharedProjectConfigRuntime(makeTask({
+   kind: 'once', date: '2026-01-01', time: '09:00',
+  }));
+  const deps = createRuntimeDeps(config);
+  const gate = Promise.withResolvers();
+  deps.sessionService.send = vi.fn(async () => {
+   if (kind === 'refused') throw Object.assign(new Error('Rejected'), { refusalVerified: true });
+   if (kind === 'timeout') await gate.promise;
+   return { run: { runId: 'wrong', sessionId: 'other', status: 'running', createdAt: 2 } };
+  });
+  const runtime = createScheduledTasksRuntime({ ...deps, maxRunDurationMs: 100 });
+  try {
+   await runtime.start();
+   await vi.advanceTimersByTimeAsync(HOUR + 3_000);
+   const [task] = await config.listScheduledTasks('p1');
+   expect(task).toMatchObject({ enabled: true, state: { lastStatus: 'error', lastSessionId: 'sess-1' } });
+   expect(task.state.lastError).toMatch(kind === 'refused' ? /^Rejected$/ : /unconfirmed/);
+   gate.resolve();
+   await runtime.stop();
+   await runtime.start();
+   await vi.advanceTimersByTimeAsync(24 * HOUR);
+   expect(deps.sessionService.send).toHaveBeenCalledTimes(1);
+   expect(dispatches.sessionCreates).toHaveLength(1);
+  } finally {
+   gate.resolve();
+   await runtime.stop();
+  }
+ });
+
  it('drops queued occurrences on stop without interrupting or rearming the active dispatch', async () => {
   vi.setSystemTime(UTC(2026, 0, 1, 14, 0));
   const tasks = ['one', 'two'].map(id => ({ ...makeTask({ kind: 'daily', times: ['15:00'] }), id }));

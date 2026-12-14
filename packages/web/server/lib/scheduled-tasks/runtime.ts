@@ -179,8 +179,11 @@ export const createScheduledTasksRuntime = (deps: ScheduledTasksRuntimeDependenc
       existingSessionTasks.listEligibleTargets(projectID, candidates),
     beforeScheduledTaskSend: (scope: ScheduledTaskSessionScope, capture: { request?: PromptRequest }) =>
       existingSessionTasks.beforeSend(scope, capture),
-    onScheduledTaskResult: (provenance: ScheduledTaskProvenance, status: ScheduledTaskStatus, error?: string) =>
-      existingSessionTasks.result(provenance, status, error),
+    onScheduledTaskResult: async (provenance: ScheduledTaskProvenance, status: ScheduledTaskStatus | 'unknown', error?: string, receiptId?: string) => {
+      const task = await existingSessionTasks.result(provenance, status, error, receiptId);
+      if (task) store.updateInMemoryTask(provenance.projectId, task);
+      return task;
+    },
     cancelWaitingPrompt: (projectID: string, taskID: string) => existingSessionTasks.cancel(projectID, taskID),
   };
 };

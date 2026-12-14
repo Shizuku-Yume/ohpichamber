@@ -8,7 +8,7 @@ import type { TaskStore } from './task-store.js';
 const DEFAULT_GLOBAL_CONCURRENCY = 4;
 const DEFAULT_PROJECT_CONCURRENCY = 2;
 const JITTER_MAX_MS = 2_000;
-const MAX_TIMER_DELAY_MS = 2_147_483_647;
+const WALL_CLOCK_CHECK_MS = 60_000;
 
 const buildTaskKey = (projectID: string, taskID: string): string => `${projectID}:${taskID}`;
 
@@ -54,10 +54,11 @@ export const createTaskScheduler = (
     const delayBase = Math.max(0, Math.round(nextRunAt - Date.now()));
     const jitter = delayBase === 0 ? 0 : Math.floor(Math.random() * (JITTER_MAX_MS + 1));
     const delay = delayBase + jitter;
-    const boundedDelay = Math.min(delay, MAX_TIMER_DELAY_MS);
+    const boundedDelay = Math.min(delay, WALL_CLOCK_CHECK_MS);
 
     const timer = setTimeout(() => {
-      if (delay > MAX_TIMER_DELAY_MS) {
+      if (!started || timersByTaskKey.get(taskKey) !== timer) return;
+      if (Date.now() < nextRunAt) {
         scheduleTask(projectID, taskID, nextRunAt);
         return;
       }
@@ -65,7 +66,9 @@ export const createTaskScheduler = (
       clearTimerForKey(taskKey);
       const task = getTask(projectID, taskID);
       if (!task || !task.enabled) return;
-      queueTaskRun(projectID, taskID, 'scheduled', nextRunAt);
+      const retry = task.state.onceDelivery;
+      const scheduledFor = retry?.retryAt === nextRunAt ? retry.scheduledFor : nextRunAt;
+      queueTaskRun(projectID, taskID, 'scheduled', scheduledFor);
       pumpQueue();
     }, boundedDelay);
 

@@ -122,6 +122,15 @@ export type ScheduledTaskExecution = {
   permissionAutoAccept?: boolean;
 };
 
+export type ScheduledOnceDelivery = {
+  scheduledFor: number;
+  sessionId: string;
+  triggeredAt: number;
+  receiptId: string;
+  attempt: number;
+  retryAt?: number;
+};
+
 export type ScheduledTaskState = {
   createdAt: number;
   updatedAt: number;
@@ -131,6 +140,7 @@ export type ScheduledTaskState = {
   nextRunAt?: number | undefined;
   lastScheduledFor?: number | undefined;
   waitingForFolder?: number | undefined;
+  onceDelivery?: ScheduledOnceDelivery | undefined;
   lastSessionId?: string | undefined;
   lastError?: string | undefined;
   lastRunIsolated?: boolean | undefined;
@@ -208,6 +218,8 @@ export interface ScheduledTaskStatePatch {
   nextRunAt?: unknown;
   lastScheduledFor?: unknown;
   waitingForFolder?: unknown;
+  onceDelivery?: unknown;
+  completeOnce?: boolean;
   lastSessionId?: unknown;
   lastError?: unknown;
   lastRunIsolated?: unknown;

@@ -1,3 +1,4 @@
+import { controlErrorFields } from '../ohpichamber-control/error.js';
 import type { ScheduledTask, ScheduledTaskStatePatch, ScheduledTaskStateResult, ScheduledTaskStatus } from '../projects/contracts.js';
 import type { createExistingSessionTasks, ScheduledTaskRunEvent } from './existing-session.js';
 import { TASK_DUE_SLACK_MS, computeNextRunAt, sameSchedule } from './next-run.js';
@@ -12,6 +13,7 @@ interface IsolationRef {
 
 interface TaskStateHolder {
   task: ScheduledTask | null;
+  updated?: boolean;
 }
 
 interface TaskRunControls {
@@ -22,7 +24,7 @@ interface TaskRunControls {
 }
 
 interface TaskRunnerContext {
-  store: Pick<TaskStore, 'folderWait' | 'getTask' | 'updateInMemoryTask' | 'consumeOneTimeTask'>;
+  store: Pick<TaskStore, 'folderWait' | 'getTask' | 'updateInMemoryTask'>;
   dispatch: ReturnType<typeof createSessionDispatch>;
   runExisting: ReturnType<typeof createExistingSessionTasks>['run'];
   maxRunDurationMs: number;
@@ -49,7 +51,7 @@ const prepareOccurrenceClaim = (task: ScheduledTask, scheduledFor: number, runSt
 
   const canClaimOccurrence = (candidate: ScheduledTask): boolean => {
     if (!candidate?.enabled) return false;
-    if (task.schedule.kind === 'once' && !sameSchedule(candidate, task)) return false;
+    if (task.schedule.kind === 'once' && (!sameSchedule(candidate, task) || candidate.targetSessionId !== task.targetSessionId)) return false;
     return unclaimed(candidate);
   };
 
@@ -62,7 +64,7 @@ export const createTaskRunner = (
   >,
   { store, dispatch, runExisting, maxRunDurationMs }: TaskRunnerContext,
 ) => {
-  const { getTask, updateInMemoryTask, consumeOneTimeTask, folderWait } = store;
+  const { getTask, updateInMemoryTask, folderWait } = store;
 
   return async (
     { projectID, taskID, reason, scheduledFor }: QueuedTaskRunItem,
@@ -102,7 +104,7 @@ export const createTaskRunner = (
       if (await folderWait.offlineFolder(projectID)) {
         return waitForFolder(waitDue);
       }
-      if (pending !== null) {
+      if (pending !== null && reason === 'manual') {
         const cleared = await projectConfigRuntime.updateScheduledTaskState(projectID, taskID, {
           waitingForFolder: undefined,
           lastStatus: 'idle',
@@ -117,12 +119,12 @@ export const createTaskRunner = (
       const nextRunAt = computeNextRunAt(task, Math.max(Date.now(), (scheduledFor ?? 0) + 1));
       const result = await runExisting(projectID, task, reason, scheduledFor, nextRunAt);
       if (reason === 'scheduled') {
-        if (onceDue !== null && !result.ok && !result.skipped && !result.queued && await folderWait.offlineFolder(projectID)) {
-          return waitForFolder(onceDue, true);
-        }
-        if (task.schedule.kind === 'once' && result.task && !(result.ok === false && result.skipped)) {
-          await consumeOneTimeTask(projectID, result.task);
-        } else {
+        if (onceDue !== null && !result.ok && result.delivery === 'rejected') {
+          if (result.task) updateInMemoryTask(projectID, result.task);
+          if (!result.queued && await folderWait.offlineFolder(projectID)) return waitForFolder(onceDue, true);
+          const retryAt = result.task?.state.onceDelivery?.retryAt;
+          if (retryAt) scheduleFutureRun(projectID, taskID, retryAt, 0);
+        } else if (onceDue === null) {
           scheduleFutureRun(projectID, taskID, nextRunAt);
         }
       }
@@ -224,18 +226,27 @@ export const createTaskRunner = (
       let durationMs = 0;
       let errorMessage: string | undefined;
       let createdSessionID: string | undefined;
+      let timedOut = false;
+      let submitting = false;
+      let superseded = false;
+      const ownsDirectRun = (candidate: ScheduledTask): boolean => candidate.enabled && sameSchedule(task, candidate)
+        && !candidate.targetSessionId && candidate.state.lastScheduledFor === onceDue && candidate.state.lastRunAt === runStartedAt;
+      const writeRunState = (patch: ScheduledTaskStatePatch) => onceDue === null
+        ? projectConfigRuntime.updateScheduledTaskState(projectID, taskID, patch)
+        : projectConfigRuntime.updateScheduledTaskStateIf(projectID, taskID, ownsDirectRun, patch);
       const runIsolationRef: IsolationRef = { current: null };
       const recordCreatedSession = async (id: string, isolation: ScheduledWorktreeResult | null): Promise<void> => {
         createdSessionID = id;
         runIsolationRef.current = isolation ?? null;
         try {
-          const recorded = await projectConfigRuntime.updateScheduledTaskState(projectID, taskID, {
+          const recorded = await writeRunState({
             lastSessionId: id,
             lastRunIsolated: isolation ? true : undefined,
             lastRunBranch: isolation && task.cleanupWorktree === false && isolation.branch
               ? String(isolation.branch)
               : undefined,
           });
+          if (onceDue !== null && !recorded.updated) superseded = true;
           if (recorded.task) {
             updateInMemoryTask(projectID, recorded.task);
           }
@@ -249,10 +260,15 @@ export const createTaskRunner = (
       };
 
       try {
-        const runPromise = dispatch(projectID, task, recordCreatedSession);
+        const runPromise = dispatch(projectID, task, recordCreatedSession, () => {
+          if (superseded) throw new Error('Scheduled occurrence changed');
+          if (timedOut) throw new Error('scheduled task run timed out');
+          submitting = true;
+        });
         let timeoutID: ReturnType<typeof setTimeout> | undefined;
         const timeoutPromise = new Promise<never>((_resolve, reject) => {
           timeoutID = setTimeout(() => {
+            timedOut = true;
             reject(new Error('scheduled task run timed out'));
           }, maxRunDurationMs);
         });
@@ -269,11 +285,15 @@ export const createTaskRunner = (
           { projectID, taskID, status, reason, sessionID, durationMs },
         );
       } catch (error) {
-        if (onceDue !== null && !createdSessionID && await folderWait.offlineFolder(projectID)) {
+        if (onceDue !== null && !timedOut && !createdSessionID && await folderWait.offlineFolder(projectID)) {
           return await waitForFolder(onceDue, true);
         }
         status = 'error';
-        errorMessage = safeErrorMessage(error);
+        const refusal = controlErrorFields(error);
+        const rejected = refusal?.refusalVerified === true && refusal.code !== 'COMMAND_IN_FLIGHT';
+        errorMessage = onceDue !== null && submitting && !rejected
+          ? `Delivery unconfirmed: ${safeErrorMessage(error)}`
+          : safeErrorMessage(error);
         logger.warn?.('[ScheduledTasks] run failed', {
           projectID,
           taskID,
@@ -287,12 +307,7 @@ export const createTaskRunner = (
       if (!durationMs) {
         durationMs = Math.max(0, finishedAt - runStartedAt);
       }
-      let latestTask = getTask(projectID, taskID) || task;
-      const shouldConsumeOneTimeTask = latestTask?.schedule?.kind === 'once' && reason === 'scheduled';
-      if (shouldConsumeOneTimeTask && latestTask?.enabled) {
-        latestTask = await consumeOneTimeTask(projectID, latestTask);
-      }
-
+      const latestTask = getTask(projectID, taskID) || task;
       const nextRunAt = computeNextRunAt(latestTask, finishedAt);
 
       const statePatch: ScheduledTaskStatePatch = {
@@ -308,9 +323,10 @@ export const createTaskRunner = (
         updatedAt: finishedAt,
       };
 
+      if (onceDue !== null && status === 'success') statePatch.completeOnce = true;
       let stateResult: TaskStateHolder = { task: null };
       try {
-        stateResult = await projectConfigRuntime.updateScheduledTaskState(projectID, taskID, statePatch);
+        stateResult = await writeRunState(statePatch);
         if (stateResult.task) {
           updateInMemoryTask(projectID, stateResult.task);
           if (stateResult.task.enabled) {
@@ -346,7 +362,7 @@ export const createTaskRunner = (
         updateInMemoryTask(projectID, recoveredTask);
 
         try {
-          const retry = await projectConfigRuntime.updateScheduledTaskState(projectID, taskID, statePatch);
+          const retry = await writeRunState(statePatch);
           if (retry.task) {
             updateInMemoryTask(projectID, retry.task);
             stateResult = retry;
@@ -378,6 +394,9 @@ export const createTaskRunner = (
         return failedOutcome;
       }
 
+      if (onceDue !== null && stateResult.updated === false) {
+        return { ok: false, skipped: true, reason: 'occurrence-changed' };
+      }
       try {
         const event: ScheduledTaskRunEvent = {
           projectID,

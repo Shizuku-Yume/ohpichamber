@@ -17,6 +17,7 @@ interface StoredProjectTasks {
 interface StoredTaskSelection {
   replacedIDs?: Set<string>;
   stateUpdatedID?: string | null;
+  completeOnce?: boolean;
 }
 
 type ResolvedLoop = DiscoveredLoop & { definition: LoopDefinition };
@@ -87,12 +88,14 @@ export const createProjectScheduledTasks = (store: ProjectConfigStore, createTas
     };
   };
 
-  const toStoredTasks = (config: StoredProjectTasks, tasks: ScheduledTask[], { replacedIDs = new Set(), stateUpdatedID = null }: StoredTaskSelection = {}) => (
+  const toStoredTasks = (config: StoredProjectTasks, tasks: ScheduledTask[], { replacedIDs = new Set(), stateUpdatedID = null, completeOnce = false }: StoredTaskSelection = {}) => (
     tasks.map((task) => {
       if (replacedIDs.has(task.id)) return task;
       const stored = config.rawTasksByID.get(task.id);
       if (!isJsonObject(stored) && !isJsonArray(stored)) return task;
-      return task.id === stateUpdatedID ? { ...stored, state: task.state } : stored;
+      if (task.id !== stateUpdatedID) return stored;
+      if (completeOnce) return { ...stored, state: task.state, enabled: false };
+      return { ...stored, state: task.state };
     })
   );
 
@@ -126,6 +129,16 @@ export const createProjectScheduledTasks = (store: ProjectConfigStore, createTas
         existingTask,
         allowCreate: true,
       });
+      delete normalizedTask.state.onceDelivery;
+      if (existingTask?.state.onceDelivery && normalizedTask.enabled
+        && normalizedTask.targetSessionId === existingTask.targetSessionId
+        && JSON.stringify(normalizedTask.schedule) === JSON.stringify(existingTask.schedule)) {
+        normalizedTask.state = existingTask.state;
+      } else if (existingTask?.state.onceDelivery) {
+        normalizedTask.state.lastStatus = 'idle';
+        delete normalizedTask.state.lastError;
+        delete normalizedTask.state.nextRunAt;
+      }
       if (existingTask?.state.waitingForFolder !== undefined) {
         normalizedTask.state.waitingForFolder = existingTask.state.waitingForFolder;
       }
@@ -215,12 +228,21 @@ export const createProjectScheduledTasks = (store: ProjectConfigStore, createTas
         ),
       };
 
+      if (nextTask.state.onceDelivery && nextTask.enabled && nextTask.state.waitingForFolder === undefined) {
+        nextTask.state.nextRunAt = nextTask.state.onceDelivery.retryAt;
+      }
+      const completeOnce = patchObject.completeOnce === true && currentTask.schedule.kind === 'once'
+        && (patchObject.lastStatus === 'sent' || patchObject.lastStatus === 'success');
+      if (completeOnce) {
+        nextTask.enabled = false;
+        delete nextTask.state.nextRunAt;
+      }
       const nextTasks = current.scheduledTasks.slice();
       nextTasks[taskIndex] = nextTask;
 
       await writeProjectConfigToDisk(projectID, {
         version: PROJECT_CONFIG_VERSION,
-        scheduledTasks: toStoredTasks(current, nextTasks, { stateUpdatedID: nextTask.id }),
+        scheduledTasks: toStoredTasks(current, nextTasks, { stateUpdatedID: nextTask.id, completeOnce }),
       });
 
       return {

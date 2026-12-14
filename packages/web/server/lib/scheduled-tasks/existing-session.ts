@@ -4,11 +4,12 @@ import { z } from 'zod';
 import { EntityIdSchema, PromptRequestSchema, QueueAppendRequestSchema, SessionSnapshotSchema } from '@ohpichamber/agent-contract';
 import type { PromptRequest, QueueAppendRequest, QueueState, RuntimeSession, SessionSnapshot } from '@ohpichamber/agent-contract';
 import { OhPiChamberControlError } from '../ohpichamber-control/error.js';
-import { sameSchedule } from './next-run.js';
+import { computeNextRunAt, sameSchedule, TASK_DUE_SLACK_MS } from './next-run.js';
+import { PromptQueueError } from '../message-queue/sqlite-store.js';
 import { asNonEmptyString } from '../shared/guards.js';
 import { parseJsonObject } from '../shared/json-values.js';
 import type { JsonValue } from '../shared/json-values.js';
-import type { ScheduledTask, ScheduledTaskStatePatch, ScheduledTaskStateResult, ScheduledTaskStatus } from '../projects/contracts.js';
+import type { ScheduledOnceDelivery, ScheduledTask, ScheduledTaskStatePatch, ScheduledTaskStateResult, ScheduledTaskStatus } from '../projects/contracts.js';
 import { normalizeRetiredAutoSendOptions } from '../host/auto-sentinel.js';
 
 export interface ScheduledTaskProvenance {
@@ -75,7 +76,7 @@ export interface TargetCandidate {
 
 export type ExistingSessionRunResult =
   | { ok: true; task: ScheduledTask | null; sessionID: string; directory: string }
-  | { ok: false; queued?: boolean; skipped?: boolean; error?: string; statusCode?: number; task?: ScheduledTask | null };
+  | { ok: false; delivery?: 'rejected' | 'unknown'; queued?: boolean; skipped?: boolean; error?: string; statusCode?: number; task?: ScheduledTask | null };
 
 const ErrorMetaSchema = z.object({
   message: z.string().optional(),
@@ -83,14 +84,22 @@ const ErrorMetaSchema = z.object({
   statusCode: z.number().optional(),
 });
 
-export const createScheduledTaskContext = (provenance: ScheduledTaskProvenance) => ({
+export const createScheduledTaskContext = (provenance: ScheduledTaskProvenance, deliveryReceiptId: string = randomUUID()) => ({
   kind: 'context' as const,
   text: '',
   metadata: { scheduledTask: provenance },
-  deliveryReceiptId: randomUUID(),
+  deliveryReceiptId,
 });
 
 const TARGET_CANDIDATE_LIMIT = 500;
+const MAX_ATTEMPTS = 10;
+const PREPARE_LEASE_MS = 120_000;
+
+const ownsOccurrence = (task: ScheduledTask, delivery: ScheduledOnceDelivery): boolean =>
+  task.enabled && task.schedule.kind === 'once' && task.targetSessionId === delivery.sessionId
+  && task.state.onceDelivery?.receiptId === delivery.receiptId
+  && task.state.lastScheduledFor === delivery.scheduledFor
+  && computeNextRunAt(task, 0) === delivery.scheduledFor;
 
 const ProvenanceSchema = z.object({
   projectId: z.string(),
@@ -178,14 +187,20 @@ export const createExistingSessionTasks = ({
     status: ScheduledTaskStatus,
     error: string | undefined,
     lastRunAt?: number,
+    guard?: (task: ScheduledTask) => boolean,
+    extra?: ScheduledTaskStatePatch,
   ): Promise<ScheduledTask | null> => {
     const patch: ScheduledTaskStatePatch = {
+      ...extra,
       lastStatus: status,
       lastError: error || undefined,
       updatedAt: Date.now(),
     };
     if (lastRunAt !== undefined) patch.lastRunAt = lastRunAt;
-    const result = await projectConfigRuntime.updateScheduledTaskState(projectId, taskId, patch);
+    const result = guard
+      ? await projectConfigRuntime.updateScheduledTaskStateIf(projectId, taskId, guard, patch)
+      : await projectConfigRuntime.updateScheduledTaskState(projectId, taskId, patch);
+    if (guard && !result.updated) return null;
     const event: ScheduledTaskRunEvent = {
       projectID: projectId,
       taskID: taskId,
@@ -204,8 +219,17 @@ export const createExistingSessionTasks = ({
     scheduledFor: number | undefined,
     nextRunAt: number | null,
   ): Promise<ExistingSessionRunResult> => {
-    const triggeredAt = Date.now();
+    const triggeredAt = Math.max(Date.now(), (task.state.lastRunAt ?? 0) + 1);
+    const previous = task.state.onceDelivery;
+    const once: ScheduledOnceDelivery | null = reason === 'scheduled' && task.schedule.kind === 'once'
+      && scheduledFor !== undefined && task.targetSessionId
+      ? { scheduledFor, triggeredAt, sessionId: task.targetSessionId, receiptId: randomUUID(), attempt: (previous?.attempt ?? 0) + 1 }
+      : null;
+    let appending = false;
     const key = JSON.stringify([projectId, task.id]);
+    if ((previous && reason === 'manual') || (task.schedule.kind === 'once' && admissions.has(key))) {
+      return { ok: false, queued: true, error: 'task is already queued', statusCode: 409 };
+    }
     if (admissions.has(key)) {
       await record(projectId, task.id, 'skipped', 'task is already queued').catch(() => undefined);
       return { ok: false, queued: true, error: 'task is already queued', statusCode: 409 };
@@ -213,16 +237,24 @@ export const createExistingSessionTasks = ({
     admissions.add(key);
     try {
       if (reason === 'scheduled') {
+        const claimPatch: ScheduledTaskStatePatch = {
+          lastScheduledFor: scheduledFor, waitingForFolder: undefined, nextRunAt: nextRunAt ?? undefined,
+        };
+        if (once) claimPatch.onceDelivery = { ...once, retryAt: Date.now() + PREPARE_LEASE_MS };
         const claim = await projectConfigRuntime.updateScheduledTaskStateIf(
           projectId,
           task.id,
-          (candidate) => candidate.enabled && (task.schedule.kind !== 'once' || sameSchedule(candidate, task)) && (
-            scheduledFor === undefined
-            || candidate.state?.lastScheduledFor === undefined
-            || !Number.isFinite(candidate.state.lastScheduledFor)
-            || Math.abs(candidate.state.lastScheduledFor - scheduledFor) > 5_000
-          ),
-          { lastScheduledFor: scheduledFor, waitingForFolder: undefined, nextRunAt: nextRunAt ?? undefined },
+          (candidate) => {
+            if (!candidate.enabled || candidate.targetSessionId !== task.targetSessionId || !sameSchedule(candidate, task)) return false;
+            const pending = candidate.state.onceDelivery;
+            if (pending) {
+              return once !== null && pending.receiptId === previous?.receiptId && pending.scheduledFor === scheduledFor
+                && pending.retryAt !== undefined && pending.retryAt <= Date.now() && pending.attempt < MAX_ATTEMPTS;
+            }
+            return !previous && (scheduledFor === undefined || candidate.state.lastScheduledFor === undefined
+              || Math.abs(candidate.state.lastScheduledFor - scheduledFor) > TASK_DUE_SLACK_MS);
+          },
+          claimPatch,
         );
         if (!claim.updated) return { ok: false, skipped: true };
       }
@@ -257,40 +289,49 @@ export const createExistingSessionTasks = ({
         await expandPrompt(
           scope,
           PromptRequestSchema.parse({
-            input: { text: task.execution.prompt, attachments: [], context: [createScheduledTaskContext(scheduledTask)] },
+            input: { text: task.execution.prompt, attachments: [], context: [createScheduledTaskContext(scheduledTask, once?.receiptId)] },
             options,
           }),
         ),
       );
-      const result = await projectConfigRuntime.updateScheduledTaskState(projectId, task.id, {
-        lastRunAt: triggeredAt,
-        lastStatus: 'queued',
-        lastError: undefined,
-        lastSessionId: targetSessionId,
-        updatedAt: Date.now(),
-      });
-      emitTaskRunEvent?.({
-        projectID: projectId,
-        taskID: task.id,
-        status: 'queued',
-        ranAt: Date.now(),
-        sessionID: targetSessionId,
-      });
       const queue = await messageQueueRuntime.getState(scope);
-      await messageQueueRuntime.append(
-        scope,
-        randomUUID(),
-        QueueAppendRequestSchema.parse({ expectedRevision: queue.revision, content: task.execution.prompt, request }),
+      const append = QueueAppendRequestSchema.parse({ expectedRevision: queue.revision, content: task.execution.prompt, request });
+      const queuedTask = await record(
+        projectId, task.id, 'queued', undefined, triggeredAt,
+        (candidate) => once ? ownsOccurrence(candidate, once) : !candidate.state.onceDelivery,
+        once ? { lastSessionId: targetSessionId, onceDelivery: once, nextRunAt: undefined } : { lastSessionId: targetSessionId },
       );
-      return { ok: true, task: result.task, sessionID: targetSessionId, directory };
+      if (!queuedTask) return { ok: false, skipped: true };
+      appending = true;
+      await messageQueueRuntime.append(scope, once?.receiptId ?? randomUUID(), append);
+      return { ok: true, task: queuedTask, sessionID: targetSessionId, directory };
     } catch (error) {
       const parsedError = ErrorMetaSchema.safeParse(error);
       const message = parsedError.success && parsedError.data.message ? parsedError.data.message : 'Scheduled task failed';
       const statusCode = parsedError.success ? (parsedError.data.statusCode ?? parsedError.data.status) : undefined;
       const queued = statusCode === 409 && message === 'task is already queued';
+      if (once) {
+        const unknown = appending && !(error instanceof PromptQueueError && error.status >= 400 && error.status < 500);
+        const retry = !unknown && once.attempt < MAX_ATTEMPTS
+          && (statusCode === undefined || statusCode >= 500 || queued || (error instanceof PromptQueueError && error.code === 'QUEUE_CONFLICT'));
+        const retryAt = retry ? Date.now() + Math.min(60_000, 5_000 * 2 ** (once.attempt - 1)) : undefined;
+        const updated = await record(
+          projectId, task.id, unknown ? 'queued' : 'failed',
+          unknown ? `Queue admission unconfirmed: ${message}` : message, triggeredAt,
+          (candidate) => ownsOccurrence(candidate, once),
+          {
+            onceDelivery: unknown ? once : retryAt ? { ...once, retryAt } : undefined,
+            lastScheduledFor: retryAt ? undefined : once.scheduledFor,
+            nextRunAt: retryAt,
+          },
+        );
+        if (!updated) return { ok: false, skipped: true, error: message };
+        return { ok: false, queued, error: message, task: updated, delivery: unknown ? 'unknown' : 'rejected' };
+      }
       let updated: ScheduledTask | null = task;
       try {
-        updated = await record(projectId, task.id, queued ? 'skipped' : 'failed', message, triggeredAt);
+        updated = await record(projectId, task.id, queued ? 'skipped' : 'failed', message, triggeredAt,
+          (candidate) => !candidate.state.onceDelivery);
       } catch (persistError) {
         const parsedPersist = ErrorMetaSchema.safeParse(persistError);
         console.warn('[scheduled-tasks] admission failure state write failed:', parsedPersist.success ? parsedPersist.data.message : undefined);
@@ -319,10 +360,42 @@ export const createExistingSessionTasks = ({
       return;
     }
     if (task.targetSessionId !== scope.sessionId) throw new OhPiChamberControlError('Scheduled task target changed', 409);
+    const owner = task.state.onceDelivery;
+    if (!owner && task.schedule.kind === 'once' && (task.state.lastRunAt !== provenance.triggeredAt || task.state.lastStatus !== 'queued')) {
+      throw new OhPiChamberControlError('Scheduled occurrence changed', 409);
+    }
+    if (owner && (!ownsOccurrence(task, owner) || owner.triggeredAt !== provenance.triggeredAt
+      || !capture.request?.input.context.some((item) => item.kind === 'context' && item.deliveryReceiptId === owner.receiptId))) {
+      throw new OhPiChamberControlError('Scheduled occurrence changed', 409);
+    }
     const target = await validateTarget(projectId, scope.sessionId);
     if (target.scope.workspaceId !== scope.workspaceId || target.scope.cwd !== scope.cwd) {
       throw new OhPiChamberControlError('Scheduled target moved', 409);
     }
+  };
+
+  const result = async (
+    provenance: ScheduledTaskProvenance, status: ScheduledTaskStatus | 'unknown', error?: string, receiptId?: string,
+  ) => {
+    if (provenance.mode === 'new') return null;
+    const { projectId, taskId, triggeredAt, sessionId } = provenance;
+    const current = (await projectConfigRuntime.listScheduledTasks(projectId)).find((entry) => entry.id === taskId);
+    if (!current) return null;
+    const owner = current.state.onceDelivery;
+    const matches = (candidate: ScheduledTask) => candidate.state.lastRunAt === triggeredAt
+      && candidate.state.lastSessionId === sessionId && candidate.state.lastStatus === 'queued';
+    if (!owner) {
+      if (status === 'unknown') return null;
+      return record(projectId, taskId, status, error, undefined, (candidate) => !candidate.state.onceDelivery && matches(candidate));
+    }
+    if (owner.triggeredAt !== triggeredAt || owner.sessionId !== sessionId || owner.retryAt !== undefined
+      || (status !== 'cancelled' && receiptId !== owner.receiptId)) return null;
+    const pending = status === 'unknown';
+    return record(
+      projectId, taskId, pending ? 'queued' : status, error, undefined,
+      (candidate) => matches(candidate) && ownsOccurrence(candidate, owner) && (!pending || candidate.state.lastError !== error),
+      pending ? {} : { onceDelivery: undefined, nextRunAt: undefined, completeOnce: status === 'sent' },
+    );
   };
 
   return {
@@ -330,8 +403,7 @@ export const createExistingSessionTasks = ({
     listEligibleTargets,
     run,
     beforeSend,
-    result: (provenance: ScheduledTaskProvenance, status: ScheduledTaskStatus, error?: string) =>
-      provenance.mode === 'new' ? Promise.resolve(null) : record(provenance.projectId, provenance.taskId, status, error),
+    result,
     cancel: (projectId: string, taskId: string) => messageQueueRuntime?.cancelScheduledTask?.(projectId, taskId),
   };
 };

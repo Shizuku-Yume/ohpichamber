@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { DateTime } from 'luxon';
-import { CapturedSendOptionsSchema, PromptRequestSchema, SessionCreateAckSchema } from '@ohpichamber/agent-contract';
+import { CapturedSendOptionsSchema, PromptRequestSchema, RunSchema, SessionCreateAckSchema } from '@ohpichamber/agent-contract';
 import type { CapturedSendOptions, PromptRequest } from '@ohpichamber/agent-contract';
 import type { ScheduledTask, ScheduledWorktreeCleanup } from '../projects/contracts.js';
 import { createScheduledTaskContext, type ScheduledTaskSessionScope } from './existing-session.js';
@@ -102,6 +102,7 @@ export const createSessionDispatch = (
     projectID: string,
     task: ScheduledTask,
     onSessionCreated: (sessionID: string, isolation: ScheduledWorktreeResult | null) => Promise<void>,
+    beforeSubmit: () => void,
   ): Promise<{
     sessionID: string;
     directory: string;
@@ -226,6 +227,7 @@ export const createSessionDispatch = (
       }
       if (task.execution.goalEnabled && sessionService.control) {
         const tokenBudget = task.execution.goalTokenBudget ?? await readDefaultGoalTokenBudget(projectID);
+        beforeSubmit();
         const result = await sessionService.control(sessionID, {
           type: 'goal',
           op: 'create',
@@ -244,11 +246,11 @@ export const createSessionDispatch = (
           mode: 'new',
           triggeredAt: startedAt,
         })];
-        const result = await sessionService.send(
-          sessionID,
-          PromptRequestSchema.parse({ input: { ...prompt.input, context }, options: prompt.options }),
-        );
-        if (!result?.run || result.run.sessionId !== sessionID) {
+        const request = PromptRequestSchema.parse({ input: { ...prompt.input, context }, options: prompt.options });
+        beforeSubmit();
+        const result = await sessionService.send(sessionID, request);
+        const run = RunSchema.safeParse(result?.run);
+        if (!run.success || run.data.sessionId !== sessionID) {
           throw new Error('Scheduled prompt acknowledgement is invalid');
         }
       }

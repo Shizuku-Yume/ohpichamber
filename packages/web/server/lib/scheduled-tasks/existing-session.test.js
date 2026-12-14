@@ -1,3 +1,9 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createCanonicalQueueRuntime } from '../message-queue/canonical-runtime.js';
+import { createPromptQueueStore } from '../message-queue/sqlite-store.js';
+import { createProjectConfigRuntime } from '../projects/project-config.js';
 import { describe, expect, it, vi } from 'vitest';
 import { PromptRequestSchema } from '@ohpichamber/agent-contract';
 import { createExistingSessionTasks, createScheduledTaskContext } from './existing-session.js';
@@ -184,5 +190,166 @@ describe('eligible target discovery', () => {
       { sessionId: 'ses_root', directory: '/repo' },
       { sessionId: 'ses_wt', directory: '/repo/worktrees/feature' },
     ]);
+  });
+});
+
+// Exercise the real project lock, normalization, folder wait and SQLite
+// lease. Only the target and the service transport are inert fixtures.
+describe('one-shot delivery ownership', () => {
+  const due = Date.UTC(2026, 0, 2, 3, 4);
+  const schedule = { kind: 'once', date: '2026-01-02', time: '03:04', timezone: 'UTC' };
+  const fixture = async ({ onTestFinished }, options = {}) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'once-delivery-'));
+    const config = createProjectConfigRuntime({ fsPromises: fs, path, projectsDirPath: dir });
+    const host = scope.hostProjectId;
+    const owner = { projectId: scope.projectId, workspaceId: scope.workspaceId, sessionId: scope.sessionId };
+    const { task: item } = await config.upsertScheduledTask(host, { ...task, schedule });
+    await config.updateScheduledTaskState(host, item.id, { waitingForFolder: due, lastStatus: 'queued' });
+    const stored = async () => (await config.listScheduledTasks(host))[0];
+    const posts = [];
+    const view = snapshot();
+    const service = {
+      request: async (pathname, init) => {
+        if (pathname === '/api/agent/v1/sessions/target') return Response.json(view.session);
+        if (pathname === '/api/agent/v1/sessions/target/snapshot') return Response.json(view);
+        if (pathname !== '/internal/sessions/target/runs') throw new Error('unexpected path');
+        const { runId } = JSON.parse(init.body);
+        posts.push(runId);
+        if (options.lost) throw new Error('response lost');
+        if (options.rejected) return Response.json({
+          type: 'urn:ohpichamber:problem:INVALID_REQUEST', title: 'Invalid prompt', status: 400,
+          detail: 'Prompt rejected', code: 'INVALID_REQUEST', retryable: false,
+        }, { status: 400 });
+        return Response.json({ run: { runId, sessionId: 'target', status: 'pending', createdAt: 2 } }, { status: 202 });
+      },
+    };
+    let queue, store, scheduler;
+    const stop = async () => { await scheduler?.stop(); await queue?.stop(); };
+    onTestFinished(async () => {
+      await stop();
+      vi.useRealTimers();
+      await fs.rm(dir, { recursive: true, force: true });
+    });
+    const start = async () => {
+      store = createPromptQueueStore({ dataDir: dir });
+      queue = createCanonicalQueueRuntime({
+        store, service, resolveAttachments: async () => [], publishQueue() {}, reportFailure() {},
+        beforeDispatch: (_scope, capture) => scheduler.beforeScheduledTaskSend(scope, capture),
+        onScheduledTaskResult: (...args) => scheduler.onScheduledTaskResult(...args),
+      });
+      queue.setHold(scope, true);
+      scheduler = createScheduledTasksRuntime({
+        projectConfigRuntime: config, messageQueueRuntime: queue,
+        sessionService: { open: async () => {
+          if (options.unavailable) throw new Error('Temporarily unavailable');
+          return snapshot();
+        } },
+        listProjects: async () => [{ id: host, path: dir }],
+        isFolderUnreachable: async () => false,
+        resolveSessionScope: async () => scope, isSessionArchived: async () => false,
+      });
+      await scheduler.start();
+    };
+    await start();
+    return {
+      start, stop, posts, view, stored, item, config,
+      queued: () => expect.poll(async () => (await queue.getState(scope)).items.length, { timeout: 5000 }).toBe(1),
+      pending: () => store.pendingDeliveries(owner),
+      dispatch: () => { queue.setHold(scope, false); return queue.dispatch(scope); },
+      scheduler: () => scheduler,
+    };
+  };
+
+  it('keeps admission pending through a restart and consumes only the matching accepted run', async (ctx) => {
+    const h = await fixture(ctx);
+    await h.queued();
+    const waiting = await h.stored();
+    expect(waiting).toMatchObject({ enabled: true, state: { lastStatus: 'queued', lastScheduledFor: due } });
+    expect(waiting.state.onceDelivery.retryAt).toBeUndefined();
+    await h.stop();
+    await h.start();
+    await h.dispatch();
+    expect(h.posts).toHaveLength(1);
+    expect(await h.stored()).toMatchObject({ enabled: false, state: { lastStatus: 'sent' } });
+    expect((await h.stored()).state.onceDelivery).toBeUndefined();
+    expect(h.scheduler().getStatus().enabledScheduledTasksCount).toBe(0);
+  });
+
+  it('keeps a rejected delivery visible, without consuming it or fabricating a success', async (ctx) => {
+    const h = await fixture(ctx, { rejected: true });
+    await h.queued();
+    await h.dispatch();
+    expect(await h.stored()).toMatchObject({ enabled: true, state: { lastStatus: 'failed', lastError: 'Prompt rejected' } });
+    expect(await h.pending()).toHaveLength(0);
+    expect(h.posts).toHaveLength(1);
+  });
+
+  it('reconciles a missing acknowledgement after a bounce without a second POST, even across epochs', async (ctx) => {
+    const h = await fixture(ctx, { lost: true });
+    await h.queued();
+    await h.dispatch();
+    const [lease] = await h.pending();
+    expect(lease).toMatchObject({ phase: 'submitting', runId: h.posts[0] });
+    expect(await h.stored()).toMatchObject({ enabled: true, state: { lastStatus: 'queued', lastError: expect.stringContaining('unconfirmed') } });
+    await h.stop();
+    h.view.session.epoch = 'restored';
+    h.view.cursor = 'restored:0';
+    await h.start();
+    await expect(h.dispatch()).rejects.toMatchObject({ code: 'COMMAND_IN_FLIGHT' });
+    expect(await h.pending()).toEqual([lease]);
+    h.view.session.runtimeStatus = 'running';
+    h.view.session.activeRunId = lease.runId;
+    h.view.activeRun = { runId: lease.runId, sessionId: 'target', status: 'running', createdAt: 2 };
+    await h.dispatch();
+    expect(h.posts).toEqual([lease.runId]);
+    expect(await h.stored()).toMatchObject({ enabled: false, state: { lastStatus: 'sent' } });
+  });
+
+  it('re-arms a definite pre-append rejection on restart with the original occurrence', async (ctx) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const options = { unavailable: true };
+    const h = await fixture(ctx, options);
+    await expect.poll(async () => (await h.stored()).state.lastStatus).toBe('failed');
+    const first = (await h.stored()).state.onceDelivery;
+    expect(first).toMatchObject({ scheduledFor: due, attempt: 1 });
+    expect(first.retryAt - first.triggeredAt).toBeGreaterThanOrEqual(5_000);
+    await h.stop();
+    options.unavailable = false;
+    vi.setSystemTime(first.retryAt + 1);
+    await h.start();
+    await h.queued();
+    expect((await h.stored()).state.onceDelivery).toMatchObject({ scheduledFor: due, attempt: 2 });
+    await h.dispatch();
+    expect(h.posts).toHaveLength(1);
+    expect((await h.stored()).enabled).toBe(false);
+  });
+
+  it('does not treat cancellation as delivery or send after cancellation', async (ctx) => {
+    const h = await fixture(ctx);
+    await h.queued();
+    await h.scheduler().cancelWaitingPrompt(scope.hostProjectId, h.item.id);
+    await h.dispatch();
+    expect(h.posts).toEqual([]);
+    const cancelled = await h.stored();
+    expect(cancelled).toMatchObject({ enabled: true, state: { lastStatus: 'cancelled' } });
+    expect(cancelled.state.onceDelivery).toBeUndefined();
+  });
+
+  it('ignores forged and stale receipts when the task is rescheduled', async (ctx) => {
+    const h = await fixture(ctx);
+    await h.queued();
+    const waiting = await h.stored();
+    const owner = waiting.state.onceDelivery;
+    const provenance = { projectId: scope.hostProjectId, taskId: waiting.id, mode: 'existing',
+      sessionId: 'target', workspaceId: scope.workspaceId, triggeredAt: owner.triggeredAt };
+    await h.scheduler().onScheduledTaskResult(provenance, 'sent');
+    await h.scheduler().onScheduledTaskResult(provenance, 'sent', undefined, 'unrelated');
+    expect((await h.stored()).enabled).toBe(true);
+    await h.config.upsertScheduledTask(scope.hostProjectId, { ...waiting, schedule: { ...schedule, date: '2099-01-02' } });
+    const rescheduled = await h.stored();
+    await h.scheduler().onScheduledTaskResult(provenance, 'sent', undefined, owner.receiptId);
+    expect(await h.stored()).toEqual(rescheduled);
+    await h.dispatch();
+    expect(h.posts).toEqual([]);
   });
 });

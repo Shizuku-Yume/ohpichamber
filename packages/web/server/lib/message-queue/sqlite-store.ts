@@ -481,7 +481,7 @@ export function createPromptQueueStore({
         try { return QueueStateSchema.parse(JSON.parse(receipt.response)); } catch { throw corrupt(); }
       }
       const provenance = scheduledTaskProvenance(request.request);
-      if (provenance && matchingScheduledItems(provenance).length > 0) throw new PromptQueueError('QUEUE_CONFLICT', 409, 'task is already queued');
+      if (provenance && matchingScheduledItems({ projectId: provenance.projectId, taskId: provenance.taskId }).length > 0) throw new PromptQueueError('QUEUE_CONFLICT', 409, 'task is already queued');
       checkRevision(parsedScope, request.expectedRevision);
       owner(parsedScope, true);
       if (request.content.length > 200_000 || request.request.input.text.length > 200_000) throw new PromptQueueError('PAYLOAD_TOO_LARGE', 413, 'Queued text exceeds its limit');

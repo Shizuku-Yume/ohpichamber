@@ -55,8 +55,9 @@ export interface CanonicalQueueRuntimeDependencies {
   onPromptAccepted?: ((scope: CanonicalQueueScope, capture: PromptQueueCapture) => Promise<void | object>) | undefined;
   onScheduledTaskResult?: ((
     provenance: PromptQueueScheduledTaskProvenance,
-    status: 'sent' | 'failed' | 'cancelled',
+    status: 'sent' | 'failed' | 'cancelled' | 'unknown',
     error?: string,
+    receiptId?: string,
   ) => Promise<void | object | null>) | undefined;
   ensureSessionObserved?: ((scope: CanonicalQueueScope) => Promise<void>) | undefined;
   now?: (() => number) | undefined;
@@ -182,15 +183,17 @@ export function createCanonicalQueueRuntime({
     } while (cursor !== undefined);
     return undefined;
   };
-  const scheduledProvenance = (capture: PromptQueueCapture): PromptQueueScheduledTaskProvenance | null =>
+  const scheduledProvenance = (capture: Pick<PromptQueueCapture, 'request'>): PromptQueueScheduledTaskProvenance | null =>
     z.function().safeParse(store.scheduledTaskProvenance).success ? store.scheduledTaskProvenance(capture.request) : null;
   const scheduledResult = async (
-    capture: PromptQueueCapture,
-    status: 'sent' | 'failed' | 'cancelled',
+    capture: Pick<PromptQueueCapture, 'request'>,
+    status: 'sent' | 'failed' | 'cancelled' | 'unknown',
     error?: string,
   ): Promise<void> => {
     const provenance = scheduledProvenance(capture);
-    if (provenance) await onScheduledTaskResult(provenance, status, error);
+    if (!provenance) return;
+    const context = capture.request.input.context.find((part) => part.kind === 'context' && part.metadata.scheduledTask);
+    await onScheduledTaskResult(provenance, status, error, context?.kind === 'context' ? context.deliveryReceiptId : undefined);
   };
   const accepted = async (scope: CanonicalQueueScope, capture: PromptQueueCapture): Promise<void> => {
     await onPromptAccepted(scope, capture);
@@ -215,6 +218,11 @@ export function createCanonicalQueueRuntime({
         }
         if (snapshot.session.activeRunId !== delivery.runId) await store.settle(queueScope(scope), delivery.runId);
       } else if (delivery.phase === 'submitting' && delivery.epoch !== runtime.epoch) {
+        const capture = await recoveryCapture(scope, delivery);
+        if (scheduledProvenance(capture)) {
+          await scheduledResult(capture, 'unknown', 'Delivery unconfirmed after session restore');
+          throw new PromptQueueError('COMMAND_IN_FLIGHT', 409, 'Prompt admission is not yet reconciled');
+        }
         changed(scope, await store.fail(queueScope(scope), delivery.leaseId, 'SESSION_RESTORE_FAILED'));
         reportFailure({ sessionId: scope.sessionId, queueItemId: delivery.queueItemId, runId: delivery.runId, code: 'SESSION_RESTORE_FAILED' });
       } else if (delivery.phase === 'submitting') {
@@ -266,6 +274,10 @@ export function createCanonicalQueueRuntime({
       }
       if (stopped) return;
       await store.markSubmitting(ownerScope, capture.leaseId);
+      const unconfirmed = async () => {
+        schedule(scope, RETRY_MS);
+        await scheduledResult(capture, 'unknown', 'Delivery unconfirmed; awaiting canonical receipt');
+      };
       let response: globalThis.Response;
       try {
         response = await service.request(`/internal/sessions/${encodeURIComponent(scope.sessionId)}/runs`, {
@@ -274,15 +286,24 @@ export function createCanonicalQueueRuntime({
           signal: shutdown.signal,
         });
       } catch {
-        schedule(scope, RETRY_MS); return;
+        await unconfirmed(); return;
       }
       let body: unknown;
       try { body = await response.json(); }
-      catch { throw new PromptQueueError('SERVICE_UNAVAILABLE', 503, 'Agent Service returned an invalid response'); }
+      catch {
+        await unconfirmed();
+        throw new PromptQueueError('SERVICE_UNAVAILABLE', 503, 'Agent Service returned an invalid response');
+      }
       if (!response.ok) {
         const parsed = ProblemDetailsSchema.safeParse(body);
-        if (!parsed.success) throw new PromptQueueError('SERVICE_UNAVAILABLE', 503, 'Agent Service returned an invalid problem response');
+        if (!parsed.success || parsed.data.status !== response.status) {
+          await unconfirmed();
+          throw new PromptQueueError('SERVICE_UNAVAILABLE', 503, 'Agent Service returned an invalid problem response');
+        }
         const problem = parsed.data;
+        if (problem.code === 'COMMAND_IN_FLIGHT' || response.status === 408 || response.status >= 500) {
+          await unconfirmed(); return;
+        }
         if (problem.code === 'RUN_ACTIVE') changed(ownerScope, await store.retry(ownerScope, capture.leaseId, problem.code));
         else if (response.status >= 400 && response.status < 500) {
           changed(ownerScope, await store.fail(ownerScope, capture.leaseId, problem.code));
@@ -292,8 +313,12 @@ export function createCanonicalQueueRuntime({
         schedule(scope, RETRY_MS); return;
       }
       const admitted = AdmissionSchema.safeParse(body);
-      if (!admitted.success) throw new PromptQueueError('SERVICE_UNAVAILABLE', 503, 'Agent Service returned an invalid admission response');
+      if (!admitted.success) {
+        await unconfirmed();
+        throw new PromptQueueError('SERVICE_UNAVAILABLE', 503, 'Agent Service returned an invalid admission response');
+      }
       if (admitted.data.run.runId !== capture.runId || admitted.data.run.sessionId !== scope.sessionId) {
+        await unconfirmed();
         throw new PromptQueueError('INTERNAL_ERROR', 503, 'Execution acknowledgement identifies another delivery');
       }
       await accepted(scope, capture);

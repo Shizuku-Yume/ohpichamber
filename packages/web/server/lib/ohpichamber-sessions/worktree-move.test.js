@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createWorktree } from '../git/worktree-create.js';
+import { rollbackCreatedBranch } from '../git/service-contracts.js';
 import { removeWorktree } from '../git/worktree-removal.js';
 import { getPathsWithoutChanges } from '../git/status.js';
 import { listStashes, stashApply, stashDrop, stashPush } from '../git/stash.js';
@@ -22,7 +23,7 @@ const STASH = { ref: 'stash@{0}', message: 'On main: OhPiChamber: session ses_1 
  */
 const NO_SETUP = { startCommand: '', untrustedSkipped: [] };
 
-const createMover = ({ changes = true, applyFails = false, moveFails = false, restoreFails = false, removeFails = false, unchanged = [], start = null, setup = NO_SETUP, setupStillRunning = false, removal = null } = {}) => {
+const createMover = ({ createdBranch = false, changes = true, applyFails = false, moveFails = false, restoreFails = false, removeFails = false, unchanged = [], start = null, setup = NO_SETUP, setupStillRunning = false, removal = null } = {}) => {
   const stashes = [];
   const calls = [];
   const getPathsWithoutChanges = vi.fn(async () => unchanged);
@@ -32,7 +33,7 @@ const createMover = ({ changes = true, applyFails = false, moveFails = false, re
     createWorktree: vi.fn(async (directory, input, options) => {
       calls.push(['createWorktree', directory, input]);
       await options.hydrateCheckout({ directory: WORKTREE.path, parentRemoteName: '' });
-      return WORKTREE;
+      return createdBranch ? { ...WORKTREE, [rollbackCreatedBranch]: async () => { calls.push(['rollbackCreatedBranch']); } } : WORKTREE;
     }),
     removeWorktree: vi.fn(async (directory, input) => {
       calls.push(['removeWorktree', directory, input]);
@@ -209,12 +210,13 @@ describe('moving a session into a new worktree', () => {
   });
 
   it('checks out a remote branch and removes the local branch it made when the move fails', async () => {
-    const { mover, calls } = createMover({ moveFails: true });
+    const { mover, calls } = createMover({ moveFails: true, createdBranch: true });
 
     await expect(mover.move({ sessionId: 'ses_1', directory: SOURCE, name: 'review', existingBranch: 'origin/review' })).rejects.toThrow('session not found');
 
     expect(calls[0]).toEqual(['createWorktree', ROOT, { mode: 'existing', name: 'review', existingBranch: 'origin/review', setUpstream: true }]);
-    expect(calls).toContainEqual(['removeWorktree', ROOT, { directory: WORKTREE.path, deleteLocalBranch: true, cancelSetup: true }]);
+    expect(calls).toContainEqual(['removeWorktree', ROOT, { directory: WORKTREE.path, deleteLocalBranch: false, cancelSetup: true }]);
+    expect(calls.at(-1)).toEqual(['rollbackCreatedBranch']);
   });
 
   it('reports the branch it checked out', async () => {
@@ -236,7 +238,7 @@ describe('moving a session into a new worktree', () => {
   });
 
   it('removes the worktree and puts the changes back when they do not apply there', async () => {
-    const { mover, calls, stashes } = createMover({ applyFails: true });
+    const { mover, calls, stashes } = createMover({ applyFails: true, createdBranch: true });
 
     await expect(mover.move({ sessionId: 'ses_1', directory: SOURCE, name: 'fix-login', carry: ['src/a.ts'] })).rejects.toMatchObject({
       statusCode: 409,
@@ -244,7 +246,8 @@ describe('moving a session into a new worktree', () => {
     });
 
     expect(calls.filter(([step]) => step === 'moveSession')).toEqual([]);
-    expect(calls).toContainEqual(['removeWorktree', ROOT, { directory: WORKTREE.path, deleteLocalBranch: true, cancelSetup: true }]);
+    expect(calls).toContainEqual(['removeWorktree', ROOT, { directory: WORKTREE.path, deleteLocalBranch: false, cancelSetup: true }]);
+    expect(calls).toContainEqual(['rollbackCreatedBranch']);
     expect(calls).toContainEqual(['stashApply', SOURCE, STASH.hash]);
     expect(stashes).toEqual([]);
   });
@@ -352,10 +355,11 @@ describe('moving a session into a new worktree', () => {
   });
 
   it('still reports the move failure when the worktree cannot be removed', async () => {
-    const { mover, calls } = createMover({ changes: false, moveFails: true, removeFails: true });
+    const { mover, calls } = createMover({ createdBranch: true, changes: false, moveFails: true, removeFails: true });
 
     await expect(mover.move({ sessionId: 'ses_1', directory: SOURCE, name: 'fix-login' })).rejects.toMatchObject({ message: 'session not found' });
-    expect(calls).toContainEqual(['removeWorktree', ROOT, { directory: WORKTREE.path, deleteLocalBranch: true, cancelSetup: true }]);
+    expect(calls).toContainEqual(['removeWorktree', ROOT, { directory: WORKTREE.path, deleteLocalBranch: false, cancelSetup: true }]);
+    expect(calls).not.toContainEqual(['rollbackCreatedBranch']);
   });
 
   it('refuses a call without a session, a directory, or a worktree name before creating anything', async () => {
@@ -407,6 +411,40 @@ describe('a setup command that writes a carried file after the wait ended', () =
   };
 
   const git = (directory, ...args) => execFileSync('git', args, { cwd: directory, encoding: 'utf8' });
+
+  it.each(['existing', 'created', 'advanced'])('only rolls back the exact branch created for the move (%s)', async (scenario) => {
+    process.env.XDG_DATA_HOME = tempDir();
+    const repo = tempDir();
+    git(repo, 'init', '-b', 'main');
+    git(repo, 'config', 'user.email', 'test@example.com');
+    git(repo, 'config', 'user.name', 'Test User');
+    git(repo, 'commit', '--allow-empty', '-m', 'Initial commit');
+    git(repo, 'branch', 'valuable');
+    git(repo, 'branch', 'existing');
+    const bootstrapStore = { read: async () => null, write: async (_directory, state) => state, remove: async () => true };
+    const mover = createSessionWorktreeMover({
+      createWorktree,
+      removeWorktree,
+      bootstrapStore,
+      resolvePrimaryWorktreeRoot: async () => ({ root: repo }),
+      resolveWorktreeSetup: async () => NO_SETUP,
+      waitForWorktreeReady: async (directory) => {
+        await waitForActiveWorktreeBootstrap(directory);
+        if (scenario === 'advanced') git(directory, 'commit', '--allow-empty', '-m', 'Do not discard');
+        git(directory, 'switch', '--quiet', 'valuable');
+        throw new Error('move failed after checkout');
+      },
+      hydrateCheckout: async () => ({ status: 'not-needed', submodules: [], lfs: [] }),
+      getBranches: () => { throw new Error('Do not infer branch ownership from a listing'); },
+    });
+    const source = scenario === 'existing' ? { existingBranch: 'refs/heads/existing' } : { branchName: 'task', startRef: 'main' };
+    await expect(mover.move({ sessionId: 'ses_1', directory: repo, name: 'new-checkout', ...source })).rejects.toThrow('move failed after checkout');
+    expect(git(repo, 'worktree', 'list', '--porcelain').match(/^worktree /gm)).toHaveLength(1);
+    const branches = git(repo, 'branch', '--format=%(refname:short)').trim().split('\n');
+    expect(branches).toContain('valuable');
+    expect(branches).toContain('existing');
+    expect(branches.includes('task')).toBe(scenario === 'advanced');
+  });
 
   it('leaves the edit, its way back and the session where they were', async () => {
     process.env.XDG_DATA_HOME = tempDir();

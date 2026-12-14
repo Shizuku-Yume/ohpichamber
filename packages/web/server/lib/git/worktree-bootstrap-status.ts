@@ -47,7 +47,10 @@ const adoptPersistedBootstrapState = async (key: string, persisted: WorktreeBoot
   if (persisted.status === WORKTREE_BOOTSTRAP_FAILED && isRolledBackAttemptFailure(current)) {
     return current ?? persisted;
   }
-  if (persisted.status !== WORKTREE_BOOTSTRAP_PENDING || await hasActiveWorktreeBootstrap(key)) {
+  const active = persisted.status === WORKTREE_BOOTSTRAP_PENDING && await hasActiveWorktreeBootstrap(key);
+  const latest = worktreeBootstrapState.get(key);
+  if (latest && latest !== current) return latest;
+  if (persisted.status !== WORKTREE_BOOTSTRAP_PENDING || active) {
     worktreeBootstrapState.set(key, persisted);
     if (persisted.status === WORKTREE_BOOTSTRAP_FAILED && !await hasActiveWorktreeBootstrap(key)
       && await forgetMissingWorktreeFailure(key, bootstrapStore)) {
@@ -56,6 +59,8 @@ const adoptPersistedBootstrapState = async (key: string, persisted: WorktreeBoot
     return persisted;
   }
   const blocker = await inspectWorktreeBootstrapRecovery(key);
+  const afterInspection = worktreeBootstrapState.get(key);
+  if (afterInspection && afterInspection !== current) return afterInspection;
   worktreeBootstrapState.set(key, blocker);
   await bootstrapStore.write(key, blocker);
   return blocker;
@@ -68,8 +73,13 @@ export async function getWorktreeBootstrapStatus(directory: string, { bootstrapS
   }
 
   if (bootstrapStore) {
+    const beforeRead = worktreeBootstrapState.get(key);
     try {
       const persisted = await bootstrapStore.read(key);
+      const latest = worktreeBootstrapState.get(key);
+      if (latest && latest !== beforeRead) return latest;
+      if (latest?.status === WORKTREE_BOOTSTRAP_FAILED && persisted?.status === WORKTREE_BOOTSTRAP_PENDING
+        && latest.updatedAt >= persisted.updatedAt) return latest;
       if (!persisted) {
         if (isReclaimableFailure(worktreeBootstrapState.get(key)) && !await hasActiveWorktreeBootstrap(key)) {
           await forgetMissingWorktreeFailure(key, bootstrapStore);
@@ -79,7 +89,7 @@ export async function getWorktreeBootstrapStatus(directory: string, { bootstrapS
       return await adoptPersistedBootstrapState(key, persisted, bootstrapStore);
     } catch {
       const current = worktreeBootstrapState.get(key);
-      if (current && isRolledBackAttemptFailure(current)) return current;
+      if (current?.status === WORKTREE_BOOTSTRAP_FAILED) return current;
       const blocker = await inspectWorktreeBootstrapRecovery(key);
       worktreeBootstrapState.set(key, blocker);
       return blocker;

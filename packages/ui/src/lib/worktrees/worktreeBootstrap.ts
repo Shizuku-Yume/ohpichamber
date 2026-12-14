@@ -1,6 +1,7 @@
 import * as gitWorktrees from '@/lib/api/git-worktrees';
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
 import type { GitWorktreeBootstrapStatus } from '@/lib/api/types';
+import { captureRuntimeInstance, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { getRegisteredRuntimeAPIs } from '@/contexts/runtimeAPIRegistry';
 import { toast } from '@/components/ui';
 import { formatMessage, useI18nStore, type I18nKey, type I18nParams } from '@/lib/i18n';
@@ -18,6 +19,8 @@ const state = new Map<string, WorktreeBootstrapState>();
 type WorktreeBootstrapTarget = 'git-ready' | 'setup-ready';
 
 const waiters = new Map<string, Promise<void>>();
+type BootstrapProbe = { read: Promise<GitWorktreeBootstrapStatus>; subscribers: Set<() => boolean> };
+const probes = new Map<string, BootstrapProbe>();
 const lifecycleVersions = new Map<string, number>();
 let nextLifecycleVersion = 0;
 const watchers = new Map<string, { cancelled: boolean; lifecycleVersion: number }>();
@@ -41,6 +44,7 @@ export const subscribeWorktreeBootstrapState = (listener: () => void): (() => vo
 };
 
 const startLifecycle = (key: string): void => {
+  probes.delete(key);
   const watcher = watchers.get(key);
   if (watcher) {
     watcher.cancelled = true;
@@ -53,6 +57,16 @@ const startLifecycle = (key: string): void => {
   const version = ++nextLifecycleVersion;
   lifecycleVersions.set(key, version);
 };
+
+subscribeRuntimeEndpointChanged(() => {
+  for (const watcher of watchers.values()) watcher.cancelled = true;
+  watchers.clear();
+  waiters.clear();
+  probes.clear();
+  lifecycleVersions.clear();
+  state.clear();
+  notifyBootstrapListeners();
+});
 
 const isCurrentLifecycle = (key: string, version: number): boolean => lifecycleVersions.get(key) === version;
 
@@ -81,17 +95,20 @@ const storePolledState = (
   }
 
   const current = state.get(key);
-  const wouldRegressReadyState = current?.status === 'ready' && next.status === 'pending';
+  // A waiter and a watcher may poll concurrently. A late pending/ready
+  // response must not erase the failure that settled this attempt.
+  if (current?.status === 'failed' || current?.status === 'ready') return current;
   const wouldRegressPendingPhase = current?.status === 'pending'
     && next.status === 'pending'
     && phaseRank(next.phase) < phaseRank(current.phase);
 
-  if (wouldRegressReadyState || wouldRegressPendingPhase) {
+  if (wouldRegressPendingPhase) {
     return current;
   }
 
   state.set(key, next);
   notifyBootstrapListeners();
+  if (next.status === 'failed') reportFailure(next);
   return next;
 };
 
@@ -140,6 +157,7 @@ export const setWorktreeBootstrapState = (directory: string, next: WorktreeBoots
   startLifecycle(key);
   state.set(key, next);
   notifyBootstrapListeners();
+  if (next.status === 'failed') reportFailure(next);
 };
 
 export const getWorktreeBootstrapState = (directory: string): WorktreeBootstrapState | null => {
@@ -188,6 +206,35 @@ const bootstrapFailureDescription = (status: GitWorktreeBootstrapStatus): string
   }
 };
 
+function reportFailure(status: GitWorktreeBootstrapStatus): void {
+  toast.error(t('worktree.bootstrap.toast.failed'), { description: bootstrapFailureDescription(status) });
+}
+
+// On reload no local creation watcher exists. Probe known checkouts only;
+// a read failure is not itself proof that setup failed.
+export const adoptFailedWorktreeBootstrap = async (directory: string, isCurrent: () => boolean): Promise<boolean> => {
+  const key = getKey(directory);
+  if (!key || !isCurrent()) return false;
+  const known = state.get(key);
+  if (known) return known.status === 'failed';
+  const sameRuntime = captureRuntimeInstance();
+  const probe = probes.get(key) ?? { read: getGitWorktreeBootstrapStatus(directory), subscribers: new Set<() => boolean>() };
+  probes.set(key, probe);
+  probe.subscribers.add(isCurrent);
+  const result = await probe.read.catch(() => null);
+  if (probes.get(key) === probe) {
+    probes.delete(key);
+    if (result && sameRuntime() && Array.from(probe.subscribers).some((active) => active())) {
+      if (result.status === 'failed') setWorktreeBootstrapState(key, result);
+      if (result.status === 'pending') {
+        setWorktreeBootstrapState(key, result);
+        startWorktreeBootstrapWatcher(key);
+      }
+    }
+  }
+  return isCurrent() && sameRuntime() && state.get(key)?.status === 'failed';
+};
+
 const markBootstrapFailed = (
   directory: string,
   error: string,
@@ -205,6 +252,16 @@ const hasReachedTarget = (status: GitWorktreeBootstrapStatus, target: WorktreeBo
   return false;
 };
 
+const readPendingBootstrap = async (directory: string, key: string): Promise<WorktreeBootstrapState> => {
+  const known = state.get(key);
+  if (known && known.status !== 'pending') return known;
+  try {
+    return await getGitWorktreeBootstrapStatus(directory);
+  } catch (error) {
+    return createFailedStatus(error instanceof Error ? error.message : String(error));
+  }
+};
+
 const pollWorktreeBootstrapUntilSettled = async (
   directory: string,
   key: string,
@@ -213,8 +270,8 @@ const pollWorktreeBootstrapUntilSettled = async (
 ): Promise<void> => {
   const startedAt = Date.now();
 
-  while (isWithinCheckoutDeadline(key, startedAt, CHECKOUT_TIMEOUT_MS)) {
-    const result = await getGitWorktreeBootstrapStatus(directory);
+  while (isCurrentLifecycle(key, lifecycleVersion) && isWithinCheckoutDeadline(key, startedAt, CHECKOUT_TIMEOUT_MS)) {
+    const result = await readPendingBootstrap(directory, key);
     const current = storePolledState(key, result, lifecycleVersion);
     if (!current) {
       throw new Error('Worktree bootstrap wait was cancelled');
@@ -225,12 +282,13 @@ const pollWorktreeBootstrapUntilSettled = async (
     }
 
     if (current.status === 'failed') {
-      throw new Error(current.error || 'Worktree bootstrap failed');
+      throw new Error(bootstrapFailureDescription(current));
     }
 
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
 
+  if (!isCurrentLifecycle(key, lifecycleVersion)) throw new Error('Worktree bootstrap wait was cancelled');
   const failed = markBootstrapFailed(directory, t('worktree.bootstrap.toast.timeoutDescription'));
   throw new Error(failed.error || 'Timed out waiting for worktree bootstrap');
 };
@@ -247,7 +305,7 @@ const pollWorktreeBootstrapInBackground = async (
   const startedAt = Date.now();
 
   while (!watcher.cancelled && isWithinCheckoutDeadline(key, startedAt, checkoutTimeoutMs)) {
-    const result = await getGitWorktreeBootstrapStatus(directory);
+    const result = await readPendingBootstrap(directory, key);
     if (watcher.cancelled) {
       return;
     }
@@ -263,9 +321,6 @@ const pollWorktreeBootstrapInBackground = async (
 
     if (current.status === 'failed') {
       onFailed?.(current);
-      toast.error(t('worktree.bootstrap.toast.failed'), {
-        description: bootstrapFailureDescription(current),
-      });
       return;
     }
 
@@ -273,10 +328,7 @@ const pollWorktreeBootstrapInBackground = async (
   }
 
   if (!watcher.cancelled) {
-    const failed = markBootstrapFailed(directory, t('worktree.bootstrap.toast.timeoutDescription'), onFailed);
-    toast.error(t('worktree.bootstrap.toast.failed'), {
-      description: failed.error || t('worktree.bootstrap.toast.failedDescription'),
-    });
+    markBootstrapFailed(directory, t('worktree.bootstrap.toast.timeoutDescription'), onFailed);
   }
 };
 
@@ -319,14 +371,11 @@ export const startWorktreeBootstrapWatcher = (
     if (watcher.cancelled) {
       return;
     }
-    const failed = markBootstrapFailed(
+    markBootstrapFailed(
       directory,
       error instanceof Error ? error.message : String(error),
       options?.onFailed,
     );
-    toast.error(t('worktree.bootstrap.toast.failed'), {
-      description: failed.error || t('worktree.bootstrap.toast.failedDescription'),
-    });
   }).finally(() => {
     if (watchers.get(key) === watcher) {
       watchers.delete(key);
@@ -353,7 +402,7 @@ const waitForWorktreePhase = async (
     return;
   }
   if (current?.status === 'failed') {
-    throw new Error(current.error || 'Worktree bootstrap failed');
+    throw new Error(bootstrapFailureDescription(current));
   }
 
   const waiterKey = getWaiterKey(key, target);

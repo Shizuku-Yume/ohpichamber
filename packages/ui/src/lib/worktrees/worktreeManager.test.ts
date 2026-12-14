@@ -17,6 +17,7 @@ const listResolvers: Array<(value: WorktreeListEntry[]) => void> = [];
 const listRejecters: Array<(reason: Error) => void> = [];
 let listImplementation: ((directory: string) => Promise<WorktreeListEntry[]>) | undefined;
 let rootImplementation: ((directory: string) => Promise<string>) | undefined;
+let archiveImplementation: (() => Promise<void>) | undefined;
 let removeImplementation: (() => Promise<{ success: boolean }>) | undefined;
 const createPayloads: unknown[] = [];
 const validatePayloads: unknown[] = [];
@@ -204,6 +205,7 @@ mock.module('@/lib/gitApi', () => ({
         validatePayloads.push(payload);
         return Promise.resolve({ ok: true, errors: [] });
       }),
+      archive: () => archiveImplementation?.(),
       remove: mock((directory: string, payload: RemoveGitWorktreePayload) => {
         steps.push(`remove ${payload.teardownCommand ?? 'without teardown'}`);
         removeCalls.push({ directory, payload });
@@ -235,11 +237,12 @@ const {
   partitionWorktreesByRegisteredProject,
   preserveClientTrackedWorktreeStatus,
   replaceRepositoryWorktrees,
+  archiveProjectWorktree,
   removeProjectWorktree,
   validateWorktreeCreate,
   worktreeMapsEqual,
 } = await import('./worktreeManager');
-const { isWorktreeRemoving } = await import('./worktreeRemovalState');
+const { isWorktreeRemoving, markWorktreeRemoving, clearWorktreeRemoval } = await import('./worktreeRemovalState');
 
 const waitForListCallCount = async (count: number): Promise<void> => {
   for (let attempt = 0; attempt < 10; attempt += 1) {
@@ -716,6 +719,37 @@ describe('worktreeManager list invalidation', () => {
       sessionState.availableWorktrees = [target];
     });
 
+    test('switching away and back while resolving teardown cancels deletion', async () => {
+      switchRuntimeEndpoint({ apiBaseUrl: 'http://host-a.test', runtimeKey: 'host-a' });
+      const removal = removeProjectWorktree({ id: 'path:/repo', path: '/repo' }, target);
+      switchRuntimeEndpoint({ apiBaseUrl: 'http://host-b.test', runtimeKey: 'host-b' });
+      switchRuntimeEndpoint({ apiBaseUrl: 'http://host-a.test', runtimeKey: 'host-a' });
+      await expect(removal).rejects.toThrow('Runtime instance changed');
+      expect(removeCalls).toEqual([]);
+    });
+
+    test.each(['archive', 'remove'])('a stale %s reply does not clear the new Host row or removal marker', async (operation) => {
+      const project = { id: 'path:/repo', path: '/repo' };
+      const switchOnReply = async () => {
+        switchRuntimeEndpoint({ apiBaseUrl: `http://host-${operation}.test`, runtimeKey: `host-${operation}` });
+        sessionState.availableWorktrees = [target];
+        markWorktreeRemoving(target.path);
+        return { success: true };
+      };
+      archiveImplementation = async () => { await switchOnReply(); };
+      removeImplementation = switchOnReply;
+      try {
+        const removal = operation === 'archive' ? archiveProjectWorktree(project, target, { id: 'archive' }) : removeProjectWorktree(project, target);
+        await expect(removal).rejects.toThrow('Runtime instance changed');
+        expect(sessionState.availableWorktrees).toEqual([target]);
+        expect(isWorktreeRemoving(target.path)).toBe(true);
+      } finally {
+        archiveImplementation = undefined;
+        removeImplementation = undefined;
+        clearWorktreeRemoval(target.path);
+      }
+    });
+
     test('the row shows the removal until git answers, then leaves with it', async () => {
       // The removal resolves the project's teardown first, so git's call lands
       // a tick later; hold its answer where the test can reach it either way.
@@ -1172,6 +1206,25 @@ describe('worktreeManager remote deletion ordering', () => {
         getNetworkOperation: async (): Promise<GitNetworkOperation> => ({ ...plan, state: 'succeeded' }),
       },
     },
+  });
+
+  test('an instance round trip during the remote teardown stops the plan and local removal', async () => {
+    teardownCommands = ['stop'];
+    steps.length = 0;
+    switchRuntimeEndpoint({ apiBaseUrl: 'http://host-a.test', runtimeKey: 'host-a' });
+    teardownImplementation = async () => {
+      switchRuntimeEndpoint({ apiBaseUrl: 'http://host-b.test', runtimeKey: 'host-b' });
+      switchRuntimeEndpoint({ apiBaseUrl: 'http://host-a.test', runtimeKey: 'host-a' });
+      return { success: true };
+    };
+    try {
+      await expect(removeProjectWorktree({ id: 'project-one', path: '/repo' }, target, deleteRemoteOptions(() => steps.push('remote delete'))))
+        .rejects.toThrow('Runtime instance changed');
+      expect(steps).toEqual(['teardown stop']);
+    } finally {
+      teardownCommands = [];
+      teardownImplementation = undefined;
+    }
   });
 
   test('a delete with the remote branch runs the teardown alone first, then the remote delete, then the removal', async () => {

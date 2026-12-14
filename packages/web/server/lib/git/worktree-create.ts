@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { rollbackCreatedBranch } from './service-contracts.js';
 import type { BranchStart, WorktreeCandidate, WorktreeCreateInput, WorktreeCreateResult, WorktreeProjectContext, WorktreeServerOptions } from './service-contracts.js';
 import { bootstrapFailureCode } from './worktree-bootstrap-status.js';
 import { branchNameClashesWithExistingRef, prepareChangeRequestLocalBranch, prepareWorktreeCreateSource, readLocalBranchTip, resolveCheckoutRemoteName, resolveExistingWorktreeSource, resolveRemoteBranchRef, resumeFailedChangeRequestWorktree } from './worktree-source.js';
@@ -7,8 +8,8 @@ import { cleanBranchName } from './existing-branch-refs.js';
 import { cleanupFailedFastWorktreeCreate, startWorktreeBootstrap } from './worktree-bootstrap-run.js';
 import { contributorProvenanceResult } from './worktree-resume.js';
 import { createWorktreeWithCommand } from './worktree-start-command.js';
-import { errorField, gitMutationTimeoutMs, hasErrorFields, runGitCommand } from './git-exec.js';
-import { findBranchInUse, normalizeStartRef, resolveCandidateDirectory } from './worktree-naming.js';
+import { errorField, gitMutationTimeoutMs, hasErrorFields, runGitCommand, runGitCommandOrThrow } from './git-exec.js';
+import { findBranchInUse, isBranchKeptOnWorktreeRemoval, normalizeStartRef, resolveCandidateDirectory } from './worktree-naming.js';
 import { fingerprintRemoteUrl } from '../source-control/url-redaction.js';
 import { isBootstrapPersistenceFailure, setWorktreeBootstrapState, trackWorktreeBootstrapTask, WORKTREE_BOOTSTRAP_FAILED, WORKTREE_BOOTSTRAP_PENDING, WORKTREE_BOOTSTRAP_PHASE_DIRECTORY_CREATED } from './worktree-bootstrap-state.js';
 import { isFilenameTooLongError } from './worktree-populate.js';
@@ -292,6 +293,8 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
     ? String(input?.upstreamBranch || inferredUpstream?.branch || '').trim()
     : '';
 
+  const headResult = await runGitCommand(candidate.directory, ['rev-parse', 'HEAD']);
+  const head = String(headResult.stdout || '').trim();
   const bootstrapStatus = await startWorktreeBootstrap({
     directory: candidate.directory,
     projectDirectory: context.requestedDirectory,
@@ -311,10 +314,6 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
     disposeInstance: serverOptions.disposeInstance,
   });
 
-  const headResult = await runGitCommand(candidate.directory, ['rev-parse', 'HEAD']);
-
-  const head = String(headResult.stdout || '').trim();
-
   const result: WorktreeCreateResult = {
     head,
     name: candidate.name,
@@ -324,6 +323,13 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
     bootstrapStatus,
   };
 
+  if ((mode === 'new' || createdLocalBranch) && headResult.success && head) {
+    result[rollbackCreatedBranch] = () => withGitRepositoryMutationQueue(context.primaryWorktree, async () => {
+      if (await isBranchKeptOnWorktreeRemoval(context.primaryWorktree, localBranch)) return;
+      if (await readLocalBranchTip(context.primaryWorktree, localBranch) !== head) return;
+      await runGitCommandOrThrow(context.primaryWorktree, ['branch', '-D', '--', localBranch], `Failed to delete local branch ${localBranch}`);
+    });
+  }
   if (provenanceRecord) result.provenance = contributorProvenanceResult(provenanceRecord.revision);
 
   return result;

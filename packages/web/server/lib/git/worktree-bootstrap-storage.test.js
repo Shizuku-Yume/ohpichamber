@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { directoryReachability, directoryUnreachableError } from '../directory-reachability/index.js';
 import { completeWorktreeCheckoutHydration, getWorktreeBootstrapGateStatus, getWorktreeBootstrapStatus } from './worktree-bootstrap-status.js';
+import { setWorktreeBootstrapState } from './worktree-bootstrap-state.js';
 import { createWorktreeBootstrapStore } from './worktree-bootstrap-storage.js';
 
 const directories = [];
@@ -270,6 +271,20 @@ describe('worktree bootstrap storage', () => {
       status: 'failed', errorCode: 'CHECKOUT_TOO_LARGE', error: 'Worktree checkout has too many files to inspect',
       hydration: { lfs: [{ status: 'invalid', error: { code: 'CHECKOUT_TOO_LARGE' } }] },
     });
+  });
+
+  it('keeps a live setup failure when an earlier pending read arrives late or the store goes offline', async () => {
+    const checkout = await temporaryDirectory('worktree-bootstrap-failed-');
+    const failed = { status: 'failed', phase: 'git-ready', error: 'Source changed', errorCode: 'REMOTE_CHANGED' };
+    const bootstrapStore = {
+      read: async () => {
+        await setWorktreeBootstrapState(checkout, failed.status, failed.phase, failed.error, undefined, failed.errorCode);
+        return { status: 'pending', phase: 'directory-created', error: null, updatedAt: 1 };
+      },
+    };
+    await expect(getWorktreeBootstrapStatus(checkout, { bootstrapStore })).resolves.toMatchObject(failed);
+    bootstrapStore.read = async () => { throw new Error('storage unavailable'); };
+    await expect(getWorktreeBootstrapStatus(checkout, { bootstrapStore })).resolves.toMatchObject(failed);
   });
 
   it('turns a restarted pending bootstrap into a git-ready repair blocker without resuming it', async () => {

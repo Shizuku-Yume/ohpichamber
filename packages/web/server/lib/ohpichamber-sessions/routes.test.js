@@ -1971,7 +1971,7 @@ describe('session.moveToWorktree', () => {
     // The mover's own rollback removes the checkout it made.
     expect(removeCalls).toHaveLength(1);
     expect(removeCalls[0][0]).toBe('/repo/app');
-    expect(removeCalls[0][1]).toMatchObject({ directory: '/repo/app/worktrees/fix-login', deleteLocalBranch: true });
+    expect(removeCalls[0][1]).toMatchObject({ directory: '/repo/app/worktrees/fix-login', deleteLocalBranch: false });
   });
 
   it('relocates only after the destination scope proves same-project ownership', async () => {

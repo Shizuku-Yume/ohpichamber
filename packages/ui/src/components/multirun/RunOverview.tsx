@@ -33,6 +33,7 @@ import { LANE_STATUS_COUNT_KEYS, LANE_STATUS_ORDER, resolveLaneStatus, type Lane
 import { useGlobalBlockingRequestsStore } from '@/sync/global-blocking-requests';
 import { isSessionUnread } from '@/sync/session-unread';
 import { useGlobalSessionsStore, resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
+import { captureRuntimeInstance } from '@/lib/runtime-switch';
 import { problemMessage } from '@/lib/problemMessage';
 
 type BarMode =
@@ -237,10 +238,12 @@ function RunOverviewContent({ runKey }: { runKey: string }): React.ReactNode {
  };
 
  const handleKeep = async (sessionId: string) => {
+  const isCurrent = captureRuntimeInstance();
   setBusyAction('keep');
   try {
    const keptLabel = nameOf(sessionId);
    const result = await keepRunMember(run, sessionId, sessionById);
+   if (!isCurrent()) return;
    if (result.failures.length > 0) {
     toast.error(result.failures.length === 1
      ? t('multirun.overview.keep.partialSingle', { name: keptLabel, count: result.failures.length })
@@ -250,6 +253,7 @@ function RunOverviewContent({ runKey }: { runKey: string }): React.ReactNode {
    }
    openChat(sessionId);
   } catch (error) {
+   if (!isCurrent()) return;
    console.error('[MultiRun] Keep failed', error);
    toast.error(problemMessage(error, t('multirun.overview.keep.failed')));
   } finally {

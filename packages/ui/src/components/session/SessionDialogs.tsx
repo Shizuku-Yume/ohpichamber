@@ -16,8 +16,9 @@ import { DirectoryExplorerDialog } from './DirectoryExplorerDialog';
 import { cn, formatPathForDisplay } from '@/lib/utils';
 import type { Session } from '@ohpichamber/agent-contract';
 import type { WorktreeMetadata } from '@/types/worktree';
-import { canDeleteWorktreeBranch, canDeleteWorktreeWithoutConfirm, getWorktreeStatus } from '@/lib/worktrees/worktreeStatus';
+import { canDeleteWorktreeBranch, canDeleteWorktreeWithoutConfirm, getWorktreeStatus, useWorktreeDeletionCheck } from '@/lib/worktrees/worktreeStatus';
 import { getWorktreeDisplayName, removeProjectWorktree } from '@/lib/worktrees/worktreeManager';
+import { captureRuntimeInstance, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { leaveFinishedSessions } from '@/lib/sessionTabs';
 import { archiveSessionsThenRemoveWorktree, deleteWithoutTeardownToast } from '@/lib/worktrees/worktreeRemovalFlow';
 import { describeWorktreeKeepError, moveWorktreeSessionsThenRemove } from '@/lib/worktrees/sessionWorktreeMove';
@@ -63,13 +64,10 @@ export const SessionDialogs: React.FC = () => {
     const { childStores } = useSyncRuntime();
     const [isDirectoryDialogOpen, setIsDirectoryDialogOpen] = React.useState(false);
     const [deleteDialog, setDeleteDialog] = React.useState<DeleteDialogState | null>(null);
-    const [deleteDialogSummaries, setDeleteDialogSummaries] = React.useState<Array<{ session: Session; metadata: WorktreeMetadata }>>([]);
     const [deleteDialogShouldRemoveRemote, setDeleteDialogShouldRemoveRemote] = React.useState(false);
     const [deleteDialogShouldDeleteLocalBranch, setDeleteDialogShouldDeleteLocalBranch] = React.useState(false);
     const [deleteDialogShouldKeepSessions, setDeleteDialogShouldKeepSessions] = React.useState(false);
     const [isProcessingDelete, setIsProcessingDelete] = React.useState(false);
-    const [hasCompletedDirtyCheck, setHasCompletedDirtyCheck] = React.useState(false);
-    const [dirtyWorktreePaths, setDirtyWorktreePaths] = React.useState<Set<string>>(new Set());
 
     const getWorktreeMetadata = useSessionWorktreeStore((s) => s.getWorktreeMetadata);
     const showDeletionDialog = useUIStore((state) => state.showDeletionDialog);
@@ -96,12 +94,18 @@ export const SessionDialogs: React.FC = () => {
         return { id: match?.id ?? `path:${fallbackPath}`, path: fallbackPath };
     }, [projectDirectory, projects]);
 
-    const hasDirtyWorktrees = hasCompletedDirtyCheck && dirtyWorktreePaths.size > 0;
-
     const [canDeleteBranch, setCanDeleteBranch] = React.useState(false);
-    const branchCheckWorktree = deleteDialog?.mode === 'worktree'
-        ? deleteDialog.worktree ?? deleteDialogSummaries[0]?.metadata ?? null
-        : null;
+    const isWorktreeDelete = deleteDialog?.mode === 'worktree';
+    const dialogWorktrees = React.useMemo(() => {
+        if (deleteDialog?.mode !== 'worktree') return [];
+        const entries = deleteDialog.sessions.map((session) => getWorktreeMetadata(session.sessionId))
+            .filter((worktree): worktree is WorktreeMetadata => Boolean(worktree));
+        if (deleteDialog.worktree) entries.unshift(deleteDialog.worktree);
+        return entries;
+    }, [deleteDialog, getWorktreeMetadata]);
+    const paths = React.useMemo(() => dialogWorktrees.map((worktree) => worktree.path), [dialogWorktrees]);
+    const check = useWorktreeDeletionCheck(paths);
+    const branchCheckWorktree = dialogWorktrees[0];
     const branchCheckPath = branchCheckWorktree?.path;
     const branchCheckBranch = branchCheckWorktree?.branch;
     const branchCheckProjectDirectory = branchCheckWorktree ? getProjectRefForWorktree(branchCheckWorktree).path : null;
@@ -118,27 +122,8 @@ export const SessionDialogs: React.FC = () => {
         };
     }, [branchCheckBranch, branchCheckPath, branchCheckProjectDirectory]);
 
-    const canRemoveRemoteBranches = React.useMemo(
-        () => {
-            if (!canDeleteBranch) {
-                return false;
-            }
-            const targetWorktree = deleteDialog?.worktree;
-            if (targetWorktree && typeof targetWorktree.branch === 'string' && targetWorktree.branch.trim().length > 0) {
-                return Boolean(targetWorktree.status?.upstream?.split('/')[0]?.trim());
-            }
-            return (
-                deleteDialogSummaries.length > 0 &&
-                deleteDialogSummaries.every(({ metadata }) => (
-                    typeof metadata.branch === 'string'
-                    && metadata.branch.trim().length > 0
-                    && Boolean(metadata.status?.upstream?.split('/')[0]?.trim())
-                ))
-            );
-        },
-        [canDeleteBranch, deleteDialog?.worktree, deleteDialogSummaries],
-    );
-    const isWorktreeDelete = deleteDialog?.mode === 'worktree';
+    const targetStatus = branchCheckPath ? check?.statusByPath.get(normalizeProjectDirectory(branchCheckPath)) : undefined;
+    const canRemoveRemoteBranches = canDeleteBranch && Boolean(targetStatus?.upstream?.split('/')[0]?.trim());
     const removeRemoteOptionDisabled =
         isProcessingDelete || !isWorktreeDelete || !canRemoveRemoteBranches;
     const deleteLocalOptionDisabled = isProcessingDelete || !isWorktreeDelete;
@@ -154,6 +139,9 @@ export const SessionDialogs: React.FC = () => {
 
 
     const openDeleteDialog = React.useCallback((payload: { sessions: Session[]; dateLabel?: string; mode?: 'session' | 'worktree'; worktree?: WorktreeMetadata | null }) => {
+        setDeleteDialogShouldRemoveRemote(false);
+        setDeleteDialogShouldDeleteLocalBranch(false);
+        setDeleteDialogShouldKeepSessions(false);
         setDeleteDialog({
             sessions: payload.sessions,
             dateLabel: payload.dateLabel,
@@ -164,13 +152,10 @@ export const SessionDialogs: React.FC = () => {
 
     const closeDeleteDialog = React.useCallback(() => {
         setDeleteDialog(null);
-        setDeleteDialogSummaries([]);
         setDeleteDialogShouldRemoveRemote(false);
         setDeleteDialogShouldDeleteLocalBranch(false);
         setDeleteDialogShouldKeepSessions(false);
         setIsProcessingDelete(false);
-        setHasCompletedDirtyCheck(false);
-        setDirtyWorktreePaths(new Set());
     }, []);
 
     const deleteSessionsWithoutDialog = React.useCallback(async (payload: { sessions: Session[]; dateLabel?: string }) => {
@@ -222,124 +207,7 @@ export const SessionDialogs: React.FC = () => {
         });
     }, []);
 
-    React.useEffect(() => {
-        if (!deleteDialog) {
-            setDeleteDialogSummaries([]);
-            setDeleteDialogShouldRemoveRemote(false);
-            setDeleteDialogShouldDeleteLocalBranch(false);
-            setDeleteDialogShouldKeepSessions(false);
-            setHasCompletedDirtyCheck(false);
-            setDirtyWorktreePaths(new Set());
-            return;
-        }
-
-        const summaries = deleteDialog.sessions
-            .map((session) => {
-                const metadata = getWorktreeMetadata(session.sessionId);
-                return metadata ? { session, metadata } : null;
-            })
-            .filter((entry): entry is { session: Session; metadata: WorktreeMetadata } => Boolean(entry));
-
-        setDeleteDialogSummaries(summaries);
-        setDeleteDialogShouldRemoveRemote(false);
-        setHasCompletedDirtyCheck(false);
-        setDirtyWorktreePaths(new Set());
-
-        const metadataByPath = new Map<string, WorktreeMetadata>();
-        if (deleteDialog.worktree?.path) {
-            metadataByPath.set(normalizeProjectDirectory(deleteDialog.worktree.path), deleteDialog.worktree);
-        }
-        summaries.forEach(({ metadata }) => {
-            if (metadata.path) {
-                metadataByPath.set(normalizeProjectDirectory(metadata.path), metadata);
-            }
-        });
-
-        if (metadataByPath.size === 0) {
-            setHasCompletedDirtyCheck(true);
-            return;
-        }
-
-        let cancelled = false;
-
-        (async () => {
-            const statusByPath = new Map<string, WorktreeMetadata['status']>();
-            const nextDirtyPaths = new Set<string>();
-
-            await Promise.all(
-                Array.from(metadataByPath.entries()).map(async ([pathKey, metadata]) => {
-                    try {
-                        const status = await getWorktreeStatus(metadata.path);
-                        statusByPath.set(pathKey, status);
-                        if (status?.isDirty) {
-                            nextDirtyPaths.add(pathKey);
-                        }
-                    } catch {
-                        if (metadata.status) {
-                            statusByPath.set(pathKey, metadata.status);
-                            if (metadata.status.isDirty) {
-                                nextDirtyPaths.add(pathKey);
-                            }
-                        }
-                    }
-                })
-            ).catch((error) => {
-                console.warn('Failed to inspect worktree status before deletion:', error);
-            });
-
-            if (cancelled) {
-                return;
-            }
-
-            setDirtyWorktreePaths(nextDirtyPaths);
-            setHasCompletedDirtyCheck(true);
-
-            setDeleteDialog((prev) => {
-                if (!prev?.worktree?.path) {
-                    return prev;
-                }
-                const pathKey = normalizeProjectDirectory(prev.worktree.path);
-                const nextStatus = statusByPath.get(pathKey);
-                if (!nextStatus) {
-                    return prev;
-                }
-                const prevStatus = prev.worktree.status;
-                if (
-                    prevStatus?.isDirty === nextStatus.isDirty &&
-                    prevStatus?.ahead === nextStatus.ahead &&
-                    prevStatus?.behind === nextStatus.behind &&
-                    prevStatus?.upstream === nextStatus.upstream
-                ) {
-                    return prev;
-                }
-                return {
-                    ...prev,
-                    worktree: {
-                        ...prev.worktree,
-                        status: nextStatus,
-                    },
-                };
-            });
-
-            setDeleteDialogSummaries((prev) =>
-                prev.map((entry) => {
-                    const pathKey = normalizeProjectDirectory(entry.metadata.path);
-                    const nextStatus = statusByPath.get(pathKey);
-                    if (!nextStatus) {
-                        return entry;
-                    }
-                    return {
-                        session: entry.session,
-                        metadata: { ...entry.metadata, status: nextStatus },
-                    };
-                })
-            );
-        })();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [deleteDialog, getWorktreeMetadata]);
+    React.useEffect(() => subscribeRuntimeEndpointChanged(closeDeleteDialog), [closeDeleteDialog]);
 
     React.useEffect(() => {
         if (!canRemoveRemoteBranches) {
@@ -374,7 +242,9 @@ export const SessionDialogs: React.FC = () => {
         keepSessionsInProject: boolean,
     ): Promise<void> => {
         const shouldRemoveRemote = deleteDialogShouldRemoveRemote && canRemoveRemoteBranches;
+        const isCurrent = captureRuntimeInstance();
         const run = async (skipTeardown: boolean, attemptSessionIds: string[]): Promise<void> => {
+            if (!isCurrent()) return;
             const toastId = toast.loading(t('sessions.sidebar.sessionDialogs.worktree.removingTitle', { name: getWorktreeDisplayName(worktree) }));
             markWorktreeRemoving(worktree.path);
             try {
@@ -385,9 +255,9 @@ export const SessionDialogs: React.FC = () => {
                         worktreePath: worktree.path,
                         projectDirectory: getProjectRefForWorktree(worktree).path,
                         readSessions,
-                        removeWorktree: () => removeSelectedWorktree(worktree, deleteLocalBranch, skipTeardown),
+                        removeWorktree: () => isCurrent() ? removeSelectedWorktree(worktree, deleteLocalBranch, skipTeardown) : Promise.resolve(false),
                     });
-                    if (!kept.removed) return;
+                    if (!isCurrent() || !kept.removed) return;
                     leaveFinishedSessions(keptIds, { projectId: getProjectRefForWorktree(worktree).id });
                     toast.success(shouldRemoveRemote
                         ? t('sessions.sidebar.sessionDialogs.worktree.removedWithRemote')
@@ -399,8 +269,8 @@ export const SessionDialogs: React.FC = () => {
                 }
                 const result = await archiveSessionsThenRemoveWorktree({
                     sessionIds: attemptSessionIds,
-                    removeWorktree: () => removeSelectedWorktree(worktree, deleteLocalBranch, skipTeardown),
-                    restoreSessions: (ids) => unarchiveSessions(ids, { undo: true }),
+                    removeWorktree: () => isCurrent() ? removeSelectedWorktree(worktree, deleteLocalBranch, skipTeardown) : Promise.resolve(false),
+                    restoreSessions: (ids) => isCurrent() ? unarchiveSessions(ids, { undo: true }) : Promise.resolve({ failedIds: [] }),
                     archiveSessions: async (ids) => {
                         if (ids.length === 1) {
                             const success = await archiveSession(ids[0]);
@@ -411,7 +281,7 @@ export const SessionDialogs: React.FC = () => {
                         return archiveSessions(ids);
                     },
                 });
-                if (!result.removed) return;
+                if (!isCurrent() || !result.removed) return;
                 leaveFinishedSessions(attemptSessionIds, { projectId: getProjectRefForWorktree(worktree).id });
 
                 toast.success(shouldRemoveRemote
@@ -430,6 +300,7 @@ export const SessionDialogs: React.FC = () => {
                     });
                 }
             } catch (error) {
+                if (!isCurrent()) return;
                 toast.error(t('sessions.sidebar.sessionDialogs.worktree.errorRemoveTitle'), {
                     id: toastId,
                     description: renderToastDescription(error instanceof Error
@@ -437,12 +308,13 @@ export const SessionDialogs: React.FC = () => {
                         : t('sessions.sidebar.dialogs.deleteResult.tryAgain')),
                     ...(error instanceof Error
                         ? deleteWithoutTeardownToast(error, t('sessions.sidebar.sessionDialogs.worktree.deleteWithoutTeardown'), () => {
-                            void run(true, withSessionsNowInWorktree(attemptSessionIds, worktree.path));
+                            if (isCurrent()) void run(true, withSessionsNowInWorktree(attemptSessionIds, worktree.path));
                         })
                         : undefined),
                 });
             } finally {
-                clearWorktreeRemoval(worktree.path);
+                if (isCurrent()) clearWorktreeRemoval(worktree.path);
+                else toast.dismiss(toastId);
             }
         };
         return run(false, sessionIds);
@@ -454,13 +326,15 @@ export const SessionDialogs: React.FC = () => {
         worktree: WorktreeMetadata,
         sessions: Session[],
     ): Promise<void> => {
+        const isCurrent = captureRuntimeInstance();
         const pathKey = normalizeProjectDirectory(worktree.path);
         if (quickDeletePathsRef.current.has(pathKey)) {
             return;
         }
         quickDeletePathsRef.current.add(pathKey);
         try {
-            const status = await getWorktreeStatus(worktree.path).catch(() => undefined);
+            const status = await getWorktreeStatus(worktree.path, { fresh: true }).catch(() => undefined);
+            if (!isCurrent()) return;
             if (!canDeleteWorktreeWithoutConfirm(status)) {
                 openDeleteDialog({ sessions, mode: 'worktree', worktree });
                 return;
@@ -486,14 +360,14 @@ export const SessionDialogs: React.FC = () => {
     }, [openDeleteDialog, showDeletionDialog, deleteSessionsWithoutDialog, deleteWorktreeWithoutDialogIfSafe]);
 
     const handleConfirmDelete = React.useCallback(async () => {
-        if (!deleteDialog) {
+        if (!deleteDialog || isProcessingDelete || (isWorktreeDelete && !check?.isCurrent())) {
             return;
         }
         setIsProcessingDelete(true);
 
         try {
             if (isWorktreeDelete) {
-                const selectedWorktree = deleteDialog.worktree ?? deleteDialogSummaries[0]?.metadata;
+                const selectedWorktree = branchCheckWorktree;
                 if (!selectedWorktree) {
                     toast.error(t('sessions.sidebar.sessionDialogs.worktree.errorRemoveTitle'), {
                         description: renderToastDescription(t('sessions.sidebar.dialogs.deleteResult.tryAgain')),
@@ -502,7 +376,7 @@ export const SessionDialogs: React.FC = () => {
                     return;
                 }
                 void removeSelectedWorktreeInBackground(
-                    selectedWorktree,
+                    { ...selectedWorktree, status: targetStatus },
                     deleteDialog.sessions.map((session) => session.sessionId),
                     deleteDialogShouldDeleteLocalBranch && canDeleteBranch,
                     keepSessions,
@@ -569,7 +443,10 @@ export const SessionDialogs: React.FC = () => {
     }, [
         canDeleteBranch,
         deleteDialog,
-        deleteDialogSummaries,
+        branchCheckWorktree,
+        check,
+        isProcessingDelete,
+        targetStatus,
         deleteDialogShouldDeleteLocalBranch,
         closeDeleteDialog,
         isWorktreeDelete,
@@ -578,7 +455,7 @@ export const SessionDialogs: React.FC = () => {
         t,
     ]);
 
-    const targetWorktree = deleteDialog?.worktree ?? deleteDialogSummaries[0]?.metadata ?? null;
+    const targetWorktree = branchCheckWorktree;
     let deleteDialogDescription = '';
     if (deleteDialog?.mode === 'worktree') {
         const sessionCount = deleteDialog.sessions.length;
@@ -674,7 +551,10 @@ export const SessionDialogs: React.FC = () => {
                             ? formatPathForDisplay(targetWorktree.path, homeDirectory)
                             : t('sessions.sidebar.sessionDialogs.worktree.pathUnavailable')}
                     </p>
-                    {hasDirtyWorktrees && (
+                    {check?.outcome === 'failed' && (
+                        <p className="typography-micro text-status-warning">{t('diffView.nestedRepository.loadFailed')}</p>
+                    )}
+                    {(check?.outcome === 'dirty' || check?.outcome === 'failed') && (
                         <p className="typography-micro text-status-warning">{t('sessions.sidebar.sessionDialogs.worktree.uncommittedWarning')}</p>
                     )}
 
@@ -780,7 +660,7 @@ export const SessionDialogs: React.FC = () => {
                 <Button variant="ghost" size="sm" onClick={closeDeleteDialog} disabled={isProcessingDelete}>
                     {t('sessions.sidebar.dialogs.cancel')}
                 </Button>
-                <Button variant="destructive" size="sm" onClick={handleConfirmDelete} disabled={isProcessingDelete}>
+                <Button variant="destructive" size="sm" onClick={handleConfirmDelete} disabled={isProcessingDelete || (isWorktreeDelete && !check)}>
                     {isProcessingDelete ? t('sessions.sidebar.sessionDialogs.actions.deleting') : deleteDialogTitle}
                 </Button>
             </div>

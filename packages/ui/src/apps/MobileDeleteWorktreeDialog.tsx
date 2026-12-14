@@ -8,7 +8,8 @@ import { toast } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
-import { canDeleteWorktreeBranch, getWorktreeStatus } from '@/lib/worktrees/worktreeStatus';
+import { canDeleteWorktreeBranch, useWorktreeDeletionCheck } from '@/lib/worktrees/worktreeStatus';
+import { captureRuntimeInstance, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { getWorktreeDisplayName, removeProjectWorktree, type ProjectRef } from '@/lib/worktrees/worktreeManager';
 import { archiveSessionsThenRemoveWorktree, deleteWithoutTeardownToast } from '@/lib/worktrees/worktreeRemovalFlow';
 import { describeWorktreeKeepError, moveWorktreeSessionsThenRemove } from '@/lib/worktrees/sessionWorktreeMove';
@@ -51,13 +52,15 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
   const [deleteLocalBranch, setDeleteLocalBranch] = React.useState(false);
   const [deleteRemoteBranch, setDeleteRemoteBranch] = React.useState(false);
   const [keepSessions, setKeepSessions] = React.useState(false);
-  const [isDirty, setIsDirty] = React.useState(false);
-  const [remoteName, setRemoteName] = React.useState<string | null>(null);
   const [isProcessing, setIsProcessing] = React.useState(false);
 
   const worktreePath = normalizePath(worktree?.path);
   const [canDeleteBranch, setCanDeleteBranch] = React.useState(false);
   const worktreeBranch = worktree?.branch ?? '';
+  const paths = React.useMemo(() => open && worktreePath ? [worktreePath] : [], [open, worktreePath]);
+  const check = useWorktreeDeletionCheck(paths);
+  const remoteName = check?.statusByPath.get(worktreePath)?.upstream?.split('/')[0]?.trim();
+  React.useEffect(() => open ? subscribeRuntimeEndpointChanged(onClose) : undefined, [open, onClose]);
   React.useEffect(() => {
     setCanDeleteBranch(false);
     if (!open || !worktreePath) return;
@@ -83,35 +86,15 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
   const readSessionsNowInWorktree = React.useCallback((path: string): Session[] => readSessionsInWorktree(childStores, path), [childStores]);
 
   React.useEffect(() => {
-    if (!open) {
-      setDeleteLocalBranch(false);
-      setDeleteRemoteBranch(false);
-      setKeepSessions(false);
-      setIsDirty(false);
-      setRemoteName(null);
-      setIsProcessing(false);
-      return;
-    }
-    if (!worktree?.path) return;
-    let cancelled = false;
-    void getWorktreeStatus(worktree.path)
-      .then((status) => {
-        if (!cancelled) {
-          setIsDirty(Boolean(status?.isDirty));
-          setRemoteName(status?.upstream?.split('/')[0]?.trim() || null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setIsDirty(Boolean(worktree.status?.isDirty));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, worktree?.path, worktree?.status?.isDirty]);
+    setDeleteLocalBranch(false);
+    setDeleteRemoteBranch(false);
+    setKeepSessions(false);
+    setIsProcessing(false);
+  }, [open, worktreePath]);
 
   const removeWorktree = React.useCallback(async (target: WorktreeMetadata, skipTeardown: boolean): Promise<boolean> => {
     await removeProjectWorktree(project, target, {
-      deleteRemoteBranch: canDeleteBranch && deleteRemoteBranch,
+      deleteRemoteBranch: canDeleteBranch && Boolean(remoteName) && deleteRemoteBranch,
       deleteLocalBranch: canDeleteBranch && deleteLocalBranch,
       remoteName: remoteName ?? undefined,
       network: {
@@ -125,7 +108,9 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
   }, [deleteLocalBranch, deleteRemoteBranch, git, canDeleteBranch, project, remoteName, sourceControl]);
   const removeWorktreeInBackground = React.useCallback((target: WorktreeMetadata, sessionIds: string[], keepInProject: boolean) => {
     const name = getWorktreeDisplayName(target);
+    const isCurrent = captureRuntimeInstance();
     const run = async (skipTeardown: boolean, attemptSessionIds: string[]): Promise<void> => {
+      if (!isCurrent()) return;
       const toastId = toast.loading(t('sessions.sidebar.sessionDialogs.worktree.removingTitle', { name }));
       markWorktreeRemoving(target.path);
       try {
@@ -134,9 +119,9 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
             worktreePath: target.path,
             projectDirectory: project.path,
             readSessions: () => readSessionsNowInWorktree(target.path),
-            removeWorktree: () => removeWorktree(target, skipTeardown),
+            removeWorktree: () => isCurrent() ? removeWorktree(target, skipTeardown) : Promise.resolve(false),
           });
-          if (!kept.removed) {
+          if (!isCurrent() || !kept.removed) {
             toast.dismiss(toastId);
             return;
           }
@@ -148,11 +133,11 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
         }
         const result = await archiveSessionsThenRemoveWorktree({
           sessionIds: attemptSessionIds,
-          removeWorktree: () => removeWorktree(target, skipTeardown),
+          removeWorktree: () => isCurrent() ? removeWorktree(target, skipTeardown) : Promise.resolve(false),
           archiveSessions,
-          restoreSessions: (ids) => unarchiveSessions(ids, { undo: true }),
+          restoreSessions: (ids) => isCurrent() ? unarchiveSessions(ids, { undo: true }) : Promise.resolve({ failedIds: [] }),
         });
-        if (!result.removed) {
+        if (!isCurrent() || !result.removed) {
           toast.dismiss(toastId);
           return;
         }
@@ -172,6 +157,7 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
           : t('sessions.sidebar.sessionDialogs.worktree.removed'), { id: toastId, description: name });
         onDeleted?.();
       } catch (error) {
+        if (!isCurrent()) return;
         const description = (error instanceof Error ? describeWorktreeKeepError(error, t) : null) ?? (error instanceof GitOperationResultError
           ? error.message || t('sessions.sidebar.dialogs.deleteResult.tryAgain')
           : error instanceof PendingGitOperationError || (error instanceof BoundGitNetworkOperationError && !error.message.includes(' '))
@@ -182,19 +168,20 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
           description,
           ...(error instanceof Error
             ? deleteWithoutTeardownToast(error, t('sessions.sidebar.sessionDialogs.worktree.deleteWithoutTeardown'), () => {
-              void run(true, withSessionsNowInWorktree(attemptSessionIds, target.path));
+              if (isCurrent()) void run(true, withSessionsNowInWorktree(attemptSessionIds, target.path));
             })
             : undefined),
         });
       } finally {
-        clearWorktreeRemoval(target.path);
+        if (isCurrent()) clearWorktreeRemoval(target.path);
+        else toast.dismiss(toastId);
       }
     };
     void run(false, sessionIds);
   }, [canDeleteBranch, deleteRemoteBranch, onDeleted, project.path, readSessionsNowInWorktree, removeWorktree, t]);
 
   const handleConfirm = () => {
-    if (!worktree || isProcessing) return;
+    if (!worktree || isProcessing || !check?.isCurrent()) return;
     removeWorktreeInBackground(worktree, linkedSessions.map((session) => session.sessionId), keepSessions && linkedSessions.length > 0);
     onClose();
   };
@@ -224,7 +211,7 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
             variant="destructive"
             className="flex-1"
             onClick={() => void handleConfirm()}
-            disabled={isProcessing}
+            disabled={isProcessing || !check}
           >
             {t('mobile.projectEdit.deleteWorktreeConfirmButton')}
           </Button>
@@ -236,9 +223,11 @@ export const MobileDeleteWorktreeDialog: React.FC<MobileDeleteWorktreeDialogProp
           {t('mobile.projectEdit.deleteWorktreeConfirm', { name: worktreeName })}
         </p>
 
-        {isDirty ? (
+        {check?.outcome === 'dirty' || check?.outcome === 'failed' ? (
           <p className="rounded-lg bg-[var(--status-warning-background)] px-3 py-2.5 typography-meta text-foreground">
-            {t('mobile.projectEdit.deleteWorktreeDirty')}
+            {check.outcome === 'failed' ? (
+              <>{t('diffView.nestedRepository.loadFailed')} {t('sessions.sidebar.sessionDialogs.worktree.uncommittedWarning')}</>
+            ) : t('mobile.projectEdit.deleteWorktreeDirty')}
           </p>
         ) : null}
 

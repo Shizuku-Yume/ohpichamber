@@ -146,7 +146,9 @@ export interface WorktreeProjectContext {
   defaultWorktreeRoot: string;
   legacyWorktreeRoot?: string | undefined;
 }
+export const rollbackCreatedBranch = Symbol('rollbackCreatedBranch');
 export type WorktreeCreateResult = Omit<HostGitWorktreeCreateResult, 'bootstrapStatus'> & {
+  [rollbackCreatedBranch]?: () => Promise<void>;
   bootstrapStatus: WorktreeBootstrapState;
 };
 export interface UpstreamConfiguration {

@@ -5,7 +5,8 @@ import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 // tsconfig does not load bun-test's mock matcher types, so existing tests track
 // calls via plain arrays rather than `toHaveBeenCalled*`).
 let resolveRootImpl: (directory: string) => string | Promise<string> = (directory) => directory;
-let statusImpl: (directory: string) => { current: string } = () => ({ current: 'HEAD' });
+type TestStatus = { current: string; isClean?: boolean };
+let statusImpl: (directory: string) => TestStatus | Promise<TestStatus> = () => ({ current: 'HEAD' });
 let checkoutsImpl: () => Array<{ path: string; branch: string }> = () => [];
 let defaultBranchesImpl: () => Record<string, string> | undefined = () => undefined;
 
@@ -25,7 +26,38 @@ mock.module('@/lib/gitApi', () => ({
   git: { worktree: { list: () => Promise.resolve(checkoutsImpl()) } },
 }));
 
-const { canDeleteWorktreeBranch, canDeleteWorktreeWithoutConfirm, getRootBranch, invalidateResolvedProjectRootCache } = await import('./worktreeStatus');
+const { canDeleteWorktreeBranch, canDeleteWorktreeWithoutConfirm, checkUncommittedChanges, getRootBranch, invalidateResolvedProjectRootCache } = await import('./worktreeStatus');
+
+describe('worktreeStatus.checkUncommittedChanges', () => {
+  test('waits for every path even when another read already failed', async () => {
+    let finish!: (status: TestStatus) => void;
+    statusImpl = (directory) => {
+      if (directory === '/unreadable') throw new Error('offline');
+      return new Promise((resolve) => { finish = resolve; });
+    };
+    let complete = false;
+    const checking = checkUncommittedChanges(['/unreadable', '/dirty']).then((result) => { complete = true; return result; });
+    await Promise.resolve();
+    expect(complete).toBe(false);
+    finish({ isClean: false, current: 'lane' });
+    const result = await checking;
+    expect(result.outcome).toBe('failed');
+    expect(result.statusByPath.get('/dirty')?.isDirty).toBe(true);
+    expect(result.statusByPath.has('/unreadable')).toBe(false);
+  });
+
+  test('an instance round trip invalidates a clean answer and its confirmation', async () => {
+    statusImpl = () => ({ isClean: true, current: 'lane' });
+    switchRuntimeEndpoint({ apiBaseUrl: 'http://host-a.test', runtimeKey: 'host-a' });
+    const first = await checkUncommittedChanges(['/worktree']);
+    const pending = checkUncommittedChanges(['/worktree']);
+    expect(first.outcome).toBe('clean');
+    switchRuntimeEndpoint({ apiBaseUrl: 'http://host-b.test', runtimeKey: 'host-b' });
+    switchRuntimeEndpoint({ apiBaseUrl: 'http://host-a.test', runtimeKey: 'host-a' });
+    expect(first.isCurrent()).toBe(false);
+    expect((await pending).isCurrent()).toBe(false);
+  });
+});
 
 describe('worktreeStatus.canDeleteWorktreeBranch', () => {
   const worktree = { path: '/repo-wt', branch: 'main' };

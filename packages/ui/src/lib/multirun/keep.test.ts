@@ -2,6 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import type { Session } from '@ohpichamber/agent-contract';
 import { canonicalClient } from '@/api/canonicalClient';
 import * as runtime from '@/lib/runtime-switch';
+import * as archives from '@/lib/worktrees/worktreeArchive';
 import * as worktrees from '@/lib/worktrees/worktreeManager';
 import * as git from '@/lib/gitApi';
 import { registerWorkspaceDirectory, resetWorkspaceDirectories } from '@/stores/globalSessions';
@@ -52,8 +53,40 @@ describe('canonical keep member cleanup', () => {
     expect(api.archive.mock.calls.length).toBe(0);
     expect(api.remove.mock.calls.length).toBe(0);
   });
+  test.each(['ok', 'failed', 'shared', 'changed'])('Host capture owns the losing checkout and never force-deletes it (%s)', async (outcome) => {
+    const api = fixture();
+    const member = api.sessions[1];
+    member.workspaceId = 'worktree-workspace';
+    registerWorkspaceDirectory(member.workspaceId, '/worktree');
+    const worktree = { path: '/worktree', projectDirectory: '/repo', branch: 'lane', label: 'lane' };
+    spies.push(spyOn(useSessionWorktreeStore.getState(), 'getWorktreeMetadata').mockImplementation((id) => id === 'b' ? worktree : undefined));
+    const snapshot = spyOn(git, 'snapshotGitWorktree');
+    const capture = spyOn(archives, 'archiveWorktreeWork').mockImplementation(async () => {
+      if (outcome === 'failed') throw new Error('Host capture refused');
+    });
+    spies.push(snapshot, capture, spyOn(git, 'canArchiveWorktrees').mockReturnValue(true));
+    spies.push(spyOn(canonicalClient, 'resolveWorkspace').mockResolvedValue({ projectId: 'project', workspaceId: member.workspaceId, name: 'lane' }));
+    let reads = 0;
+    spies.push(spyOn(canonicalClient, 'listSessions').mockImplementation(async (workspaceId) => {
+      if (workspaceId !== member.workspaceId) return { items: api.sessions.filter((s) => s.workspaceId === workspaceId), errors: {} };
+      const items = [++reads > 1 && outcome === 'changed' ? { ...member, metadata: null } : member];
+      if (outcome === 'shared') items.push({ ...member, sessionId: 'another-chat' });
+      return { items, errors: {} };
+    }));
+    const result = await keepRunMember(api.run, 'a', api.sessionById);
+    expect(result.archivedIds).toEqual(['failed', 'changed'].includes(outcome) ? ['c'] : ['b', 'c']);
+    expect(result.failures.map((failure) => failure.reason)).toEqual(
+      outcome === 'ok' ? [] : [outcome === 'shared' ? 'worktree-in-use' : outcome === 'changed' ? 'membership-changed' : 'archive-failed'],
+    );
+    expect(api.archive.mock.calls.map(([ids]) => ids)).toEqual(outcome === 'shared' ? [['b'], ['c']] : [['c']]);
+    expect(capture.mock.calls.map(([request]) => request.sessions)).toEqual(['shared', 'changed'].includes(outcome) ? [] : [[member]]);
+    expect(snapshot.mock.calls).toHaveLength(0);
+    expect(api.remove.mock.calls).toHaveLength(0);
+  });
+
   test('changed archived membership retains its worktree and still cleans a sibling', async () => {
     const api = fixture();
+    spies.push(spyOn(git, 'canArchiveWorktrees').mockReturnValue(false));
     const member = api.sessions[1];
     member.workspaceId = 'worktree-workspace';
     registerWorkspaceDirectory(member.workspaceId, '/worktree');

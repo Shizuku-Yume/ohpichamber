@@ -1,3 +1,4 @@
+import React from 'react';
 import { getGitBranches, getGitStatus, git, resolveGitPrimaryRoot } from '@/lib/gitApi';
 import { normalizePath as normalizePathImpl } from '@/lib/pathNormalization';
 import type { WorktreeMetadata } from '@/types/worktree';
@@ -5,9 +6,9 @@ import { captureRuntimeInstance } from '@/lib/runtime-switch';
 
 const normalizePath = (value: string | null | undefined): string => normalizePathImpl(value) ?? '';
 
-export async function getWorktreeStatus(worktreePath: string): Promise<WorktreeMetadata['status']> {
+export async function getWorktreeStatus(worktreePath: string, options?: { fresh: boolean }): Promise<WorktreeMetadata['status']> {
   const normalizedPath = normalizePath(worktreePath);
-  const status = await getGitStatus(normalizedPath);
+  const status = await getGitStatus(normalizedPath, options);
   return {
     isDirty: !status.isClean,
     ahead: status.ahead,
@@ -15,6 +16,34 @@ export async function getWorktreeStatus(worktreePath: string): Promise<WorktreeM
     upstream: status.tracking,
     aheadBase: status.aheadBase ?? null,
   };
+}
+
+export async function checkUncommittedChanges(paths: readonly string[]) {
+  const isCurrent = captureRuntimeInstance();
+  const statusByPath = new Map<string, WorktreeMetadata['status']>();
+  const targets = new Set(paths.map(normalizePath).filter(Boolean));
+  await Promise.all(Array.from(targets, async (path) => {
+    const status = await getWorktreeStatus(path, { fresh: true }).catch(() => undefined);
+    if (status && isCurrent()) statusByPath.set(path, status);
+  }));
+  const outcome = !targets.size || statusByPath.size !== targets.size
+    ? 'failed' : Array.from(statusByPath.values()).some((status) => status?.isDirty) ? 'dirty' : 'clean';
+  return { paths, statusByPath, outcome, isCurrent } as const;
+}
+
+// The path array identifies a single dialog opening. A new target must not
+// inherit the previous result for even one render before the effect runs.
+export function useWorktreeDeletionCheck(paths: readonly string[]) {
+  const [check, setCheck] = React.useState<Awaited<ReturnType<typeof checkUncommittedChanges>> | null>(null);
+  React.useEffect(() => {
+    if (!paths.length) return;
+    let cancelled = false;
+    void checkUncommittedChanges(paths).then((result) => {
+      if (!cancelled && result.isCurrent()) setCheck(result);
+    });
+    return () => { cancelled = true; };
+  }, [paths]);
+  return check?.paths === paths && check.isCurrent() ? check : null;
 }
 
 export function canDeleteWorktreeWithoutConfirm(status: WorktreeMetadata['status']): boolean {

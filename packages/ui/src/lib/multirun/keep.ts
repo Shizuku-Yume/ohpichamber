@@ -2,8 +2,9 @@ import { checkoutHoldsDirectory } from '@/lib/worktrees/worktreePaths';
 import { canonicalClient } from '@/api/canonicalClient';
 import type { Session } from '@ohpichamber/agent-contract';
 import { normalizePath } from '@/lib/pathNormalization';
-import { snapshotGitWorktree } from '@/lib/gitApi';
-import { getRuntimeKey } from '@/lib/runtime-switch';
+import { canArchiveWorktrees, snapshotGitWorktree } from '@/lib/gitApi';
+import { archiveWorktreeWork } from '@/lib/worktrees/worktreeArchive';
+import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { listProjectWorktrees, removeProjectWorktree, type ProjectRef } from '@/lib/worktrees/worktreeManager';
 import { resolveWorkspaceDirectory } from '@/stores/globalSessions';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
@@ -37,7 +38,8 @@ const projectRefFor = (path: string): ProjectRef => {
 
 export async function resolveRunMemberLocation(session: Session, run: MultiRunSummary): Promise<RunMemberLocation | null> {
   const runtimeKey = getRuntimeKey();
-  const assertCurrent = () => { if (getRuntimeKey() !== runtimeKey) throw new Error('Runtime changed'); };
+  const isCurrent = captureRuntimeInstance();
+  const assertCurrent = () => { if (!isCurrent() || getRuntimeKey() !== runtimeKey) throw new Error('Runtime changed'); };
   const directory = normalizePath(resolveWorkspaceDirectory(session.workspaceId));
   if (!directory) return null;
   const known = useSessionWorktreeStore.getState().getWorktreeMetadata(session.sessionId);
@@ -71,10 +73,12 @@ export async function keepRunMember(
   sessionById: ReadonlyMap<string, Session>,
 ): Promise<KeepRunResult> {
   const runtimeKey = getRuntimeKey();
+  const isCurrent = captureRuntimeInstance();
   const assertCurrent = () => {
-    if (getRuntimeKey() !== runtimeKey) throw new Error('Runtime changed');
+    if (!isCurrent() || getRuntimeKey() !== runtimeKey) throw new Error('Runtime changed');
   };
   const result: KeepRunResult = { keptSessionId, archivedIds: [], failures: [] };
+  const archivesWorktrees = canArchiveWorktrees();
   const others = run.memberIds.filter((id) => id !== keptSessionId);
 
   for (const sessionId of others) {
@@ -105,7 +109,7 @@ export async function keepRunMember(
     }
 
     const worktree = location?.worktree ?? null;
-    if (worktree) {
+    if (worktree && !archivesWorktrees) {
       try {
         await snapshotGitWorktree(worktree.path, { ref: runSnapshotRef(run, sessionId) });
       } catch {
@@ -116,13 +120,19 @@ export async function keepRunMember(
       assertCurrent();
     }
 
-    const archived = await archiveSessions([sessionId], { expectedRuntimeKey: runtimeKey });
-    assertCurrent();
-    if (!archived.archivedIds.includes(sessionId)) {
-      result.failures.push({ sessionId, reason: 'archive-failed' });
-      continue;
-    }
-    result.archivedIds.push(sessionId);
+    // Host capture archives active sessions and snapshots the checkout in one
+    // operation. Pre-archiving the lane loses its rollback/restore identity.
+    const archiveMember = async () => {
+      const archived = await archiveSessions([sessionId], { expectedRuntimeKey: runtimeKey });
+      assertCurrent();
+      if (!archived.archivedIds.includes(sessionId)) {
+        result.failures.push({ sessionId, reason: 'archive-failed' });
+        return false;
+      }
+      result.archivedIds.push(sessionId);
+      return true;
+    };
+    if ((!worktree || !location || !archivesWorktrees) && !await archiveMember()) continue;
     if (!worktree || !location) continue;
 
     try {
@@ -133,16 +143,23 @@ export async function keepRunMember(
       const remaining = await canonicalClient.listSessions(workspace.workspaceId);
       assertCurrent();
       if (Object.keys(remaining.errors).length > 0) throw new Error('Worktree session discovery is incomplete');
-      const archivedMember = remaining.items.find((session) => session.sessionId === sessionId);
-      if (!archivedMember || archivedMember.archivedAt === undefined || getMultiRunIdentity(archivedMember, archivedMember.projectId)?.key !== run.key) {
+      const member = remaining.items.find((session) => session.sessionId === sessionId);
+      if (!member || member.workspaceId !== current.workspaceId || (member.archivedAt === undefined) !== archivesWorktrees
+        || getMultiRunIdentity(member, member.projectId)?.key !== run.key) {
         result.failures.push({ sessionId, reason: 'membership-changed' });
         continue;
       }
       if (remaining.items.some((session) => session.sessionId !== sessionId && session.archivedAt === undefined)) {
+        if (archivesWorktrees && !await archiveMember()) continue;
         result.failures.push({ sessionId, reason: 'worktree-in-use' });
         continue;
       }
-      await removeProjectWorktree(location.project, worktree, { deleteLocalBranch: true });
+      if (archivesWorktrees) {
+        await archiveWorktreeWork({ project: location.project, worktree, sessions: [member], title: member.title });
+        result.archivedIds.push(sessionId);
+      } else {
+        await removeProjectWorktree(location.project, worktree, { deleteLocalBranch: true });
+      }
       assertCurrent();
       const directoryStore = useDirectoryStore.getState();
       const currentDirectory = normalizePath(directoryStore.currentDirectory);
@@ -152,7 +169,7 @@ export async function keepRunMember(
       }
     } catch {
       assertCurrent();
-      result.failures.push({ sessionId, reason: 'worktree-removal-failed' });
+      result.failures.push({ sessionId, reason: archivesWorktrees ? 'archive-failed' : 'worktree-removal-failed' });
     }
   }
   return result;

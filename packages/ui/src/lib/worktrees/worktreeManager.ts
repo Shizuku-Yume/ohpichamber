@@ -713,14 +713,16 @@ export async function archiveProjectWorktree(
   worktree: WorktreeMetadata,
   input: { id: string; sessionIds?: string[]; title?: string },
 ): Promise<GitWorktreeArchive> {
+  const isCurrent = captureRuntimeInstance();
   markWorktreeRemoving(worktree.path);
   let archive: GitWorktreeArchive;
   try {
     archive = await git.worktree.archive(normalizePath(project.path), { directory: worktree.path, ...input });
   } catch (error) {
-    clearWorktreeRemoval(worktree.path);
+    if (isCurrent()) clearWorktreeRemoval(worktree.path);
     throw error;
   }
+  if (!isCurrent()) throw new Error('Runtime instance changed');
   forgetRemovedWorktree(project, worktree);
   return archive;
 }
@@ -744,12 +746,18 @@ export async function removeProjectWorktree(project: ProjectRef, worktree: Workt
   if (deleteRemote && (!branchName || !remoteName || !options?.network)) {
     throw new Error('Remote branch deletion requires an exact tracked remote and runtime authority');
   }
+  const isCurrent = captureRuntimeInstance();
   markWorktreeRemoving(worktree.path);
   try {
     let teardownCommand = options?.skipTeardown === true ? undefined : await resolveWorktreeTeardownCommand(project, worktree);
+    if (!isCurrent()) throw new Error('Runtime instance changed');
     if (deleteRemote && branchName && remoteName && options?.network) {
       const teardownFirst = teardownCommand;
       await runBoundRemoteBranchDelete({
+        runtimeKey: () => {
+          if (!isCurrent()) throw new Error('Runtime instance changed');
+          return getRuntimeKey();
+        },
         beforePlan: teardownFirst
           ? async () => { await git.worktree.teardown(projectDirectory, { directory: worktree.path, teardownCommand: teardownFirst }); }
           : undefined,
@@ -761,6 +769,7 @@ export async function removeProjectWorktree(project: ProjectRef, worktree: Workt
       });
       teardownCommand = undefined;
     }
+    if (!isCurrent()) throw new Error('Runtime instance changed');
     const raw = await git.worktree.remove(projectDirectory, {
       directory: worktree.path,
       deleteLocalBranch,
@@ -770,6 +779,7 @@ export async function removeProjectWorktree(project: ProjectRef, worktree: Workt
       throw new Error('Worktree removal failed');
     }
   } catch (error) {
+    if (!isCurrent()) throw error;
     if (error instanceof GitWorktreeRequestError && error.code === 'WORKTREE_UNREGISTERED') {
       forgetRemovedWorktree(project, worktree);
     } else {
@@ -778,5 +788,6 @@ export async function removeProjectWorktree(project: ProjectRef, worktree: Workt
     throw error;
   }
 
+  if (!isCurrent()) throw new Error('Runtime instance changed');
   forgetRemovedWorktree(project, worktree);
 }

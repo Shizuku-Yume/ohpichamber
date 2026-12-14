@@ -46,6 +46,7 @@ mock.module('@/lib/api/git-worktrees', () => ({
 }));
 
 const {
+  adoptFailedWorktreeBootstrap,
   clearWorktreeBootstrapState,
   getWorktreeBootstrapState,
   markWorktreeBootstrapPending,
@@ -78,6 +79,55 @@ describe('worktreeBootstrap.waitForWorktreeBootstrap', () => {
     await waitForWorktreeBootstrap('/repo');
 
     expect(bootstrapStatusCalls).toEqual([]);
+  });
+
+  test('recovers a persisted setup failure after reload with one read and a localized reason', async () => {
+    bootstrapStatusResult = { status: 'failed', phase: 'git-ready', error: 'server text', errorCode: 'TIMEOUT', updatedAt: 2 };
+    let active = true;
+    const first = adoptFailedWorktreeBootstrap('/repo-wt', () => active);
+    const second = adoptFailedWorktreeBootstrap('/repo-wt', () => true);
+    active = false;
+    expect(await Promise.all([first, second])).toEqual([false, true]);
+    expect(bootstrapStatusCalls).toEqual(['/repo-wt']);
+    expect(toastErrors).toEqual([{ title: 'worktree.bootstrap.toast.failed', description: 'worktree.bootstrap.toast.timeoutDescription' }]);
+    await expect(waitForWorktreeBootstrap('/repo-wt')).rejects.toThrow('worktree.bootstrap.toast.timeoutDescription');
+    expect(getWorktreeBootstrapState('/repo-wt')).toEqual(bootstrapStatusResult);
+  });
+
+  test('a discarded load or replaced checkout cannot adopt an older failure', async () => {
+    bootstrapStatusResult = { status: 'failed', error: 'old failure', updatedAt: 1 };
+    let active = true;
+    const stale = adoptFailedWorktreeBootstrap('/repo-wt', () => active);
+    active = false;
+    expect(await stale).toBe(false);
+    const replaced = adoptFailedWorktreeBootstrap('/repo-wt', () => true);
+    markWorktreeBootstrapPending('/repo-wt');
+    expect(await replaced).toBe(false);
+    expect(getWorktreeBootstrapState('/repo-wt')?.status).toBe('pending');
+    expect(toastErrors).toEqual([]);
+  });
+
+  test('a failed status read settles an explicit wait and clears the loading state', async () => {
+    markWorktreeBootstrapPending('/repo-wt');
+    getBootstrapStatus = async () => { throw new Error('Host unavailable'); };
+    await expect(waitForWorktreeBootstrap('/repo-wt')).rejects.toThrow('Host unavailable');
+    expect(getWorktreeBootstrapState('/repo-wt')).toMatchObject({ status: 'failed', error: 'Host unavailable' });
+    expect(toastErrors).toHaveLength(1);
+  });
+
+  test('a late pending response cannot mask an already reported failure', async () => {
+    const replies: Array<(result: GitWorktreeBootstrapStatus) => void> = [];
+    getBootstrapStatus = () => new Promise((resolve) => { replies.push(resolve); });
+    markWorktreeBootstrapPending('/repo-wt');
+    const wait = waitForWorktreeBootstrap('/repo-wt');
+    const failures: GitWorktreeBootstrapStatus[] = [];
+    startWorktreeBootstrapWatcher('/repo-wt', { onFailed: (result) => failures.push(result) });
+    replies[1]({ status: 'failed', phase: 'git-ready', error: 'setup aborted', updatedAt: 3 });
+    await waitFor(() => failures.length === 1);
+    replies[0]({ status: 'pending', phase: 'git-ready', error: null, updatedAt: 2 });
+    await expect(wait).rejects.toThrow('setup aborted');
+    expect(toastErrors).toHaveLength(1);
+    expect(getWorktreeBootstrapState('/repo-wt')?.status).toBe('failed');
   });
 
   test('polls when the directory was explicitly marked pending', async () => {

@@ -3,9 +3,9 @@ import { asNonEmptyString } from '../shared/guards.js';
 import type { JsonValue } from '../shared/json-values.js';
 import { OhPiChamberControlError, asControlError } from '../ohpichamber-control/error.js';
 import type { ControlErrorStash } from '../ohpichamber-control/error.js';
-import type { BootstrapStore, CheckoutHydration } from '../git/service-contracts.js';
+import { rollbackCreatedBranch, type BootstrapStore, type CheckoutHydration, type WorktreeCreateResult } from '../git/service-contracts.js';
 
-export interface WorktreeCreatedInfo {
+export interface WorktreeCreatedInfo extends Pick<WorktreeCreateResult, typeof rollbackCreatedBranch> {
   name: string;
   branch: string;
   path: string;
@@ -126,7 +126,7 @@ export const createSessionWorktreeMover = (dependencies: WorktreeMoverDependenci
     return 'HEAD';
   };
 
-  const waitingWorktrees = new Map<string, { worktree: WorktreeCreatedInfo; ownsBranch: boolean }>();
+  const waitingWorktrees = new Map<string, WorktreeCreatedInfo>();
 
   const findStash = async (directory: string, predicate: (entry: ControlErrorStash) => boolean): Promise<ControlErrorStash | null> =>
     (await listStashes(directory)).find(predicate) ?? null;
@@ -179,15 +179,16 @@ export const createSessionWorktreeMover = (dependencies: WorktreeMoverDependenci
     await dropStash(source, stash);
   };
 
-  const removeCreatedWorktree = (root: string, worktree: WorktreeCreatedInfo, deleteLocalBranch: boolean): Promise<void> =>
+  const removeCreatedWorktree = (root: string, worktree: WorktreeCreatedInfo): Promise<void> =>
     removeWorktree(root, {
       directory: worktree.path,
-      deleteLocalBranch,
+      deleteLocalBranch: false,
       cancelSetup: true,
-    }, { bootstrapStore }).then(
-      () => undefined,
-      (error) => { warn(`Failed to remove worktree ${worktree.path} after a failed session move:`, error); },
-    );
+    }, { bootstrapStore }).then(async (removed) => {
+      if (removed !== false) await worktree[rollbackCreatedBranch]?.();
+    }).catch((error) => {
+      warn(`Failed to roll back worktree ${worktree.path} after a failed session move:`, error);
+    });
 
   const move = async (input: MoveWorktreeInput): Promise<MoveWorktreeResult> => {
     const sessionId = asNonEmptyString(input?.sessionId);
@@ -216,9 +217,7 @@ export const createSessionWorktreeMover = (dependencies: WorktreeMoverDependenci
     const { root } = await resolvePrimaryWorktreeRoot(source);
     let startRef: string | null = null;
     let worktreeInput: WorktreeCreateInput;
-    let ownsBranch = true;
     if (existingBranch) {
-      ownsBranch = !(await getBranches(root, { remote: 'local' })).all.includes(existingBranch);
       worktreeInput = { mode: 'existing', name, existingBranch, setUpstream: true };
     } else {
       startRef = asNonEmptyString(input?.startRef) || await resolveDefaultStartRef(root);
@@ -232,10 +231,10 @@ export const createSessionWorktreeMover = (dependencies: WorktreeMoverDependenci
     const waitingKey = JSON.stringify([sessionId, source, root, worktreeInput]);
     const waiting = waitingWorktrees.get(waitingKey);
     waitingWorktrees.delete(waitingKey);
-    const retained = waiting && await resolvePrimaryWorktreeRoot(waiting.worktree.path)
+    const retained = waiting && await resolvePrimaryWorktreeRoot(waiting.path)
       .then((found) => found?.root === root, () => false);
     if (retained) {
-      ({ worktree, ownsBranch } = waiting);
+      worktree = waiting;
     } else {
       try {
         worktree = await createWorktree(root, worktreeInput, {
@@ -263,7 +262,7 @@ export const createSessionWorktreeMover = (dependencies: WorktreeMoverDependenci
         movedSessions = await relocate(sessionId, start.directory, { worktreeRoot: worktree.path, worktree }) ?? null;
       }
     } catch (error) {
-      const removal = retained ? Promise.resolve() : removeCreatedWorktree(root, worktree, ownsBranch);
+      const removal = retained ? Promise.resolve() : removeCreatedWorktree(root, worktree);
       const failure = asControlError(error, 'Failed to move the session into the worktree');
       const pending = stash ?? failure.stash ?? null;
       if (pending) {
@@ -281,7 +280,7 @@ export const createSessionWorktreeMover = (dependencies: WorktreeMoverDependenci
     }
 
     if (setupStillRunning) {
-      waitingWorktrees.set(waitingKey, { worktree, ownsBranch });
+      waitingWorktrees.set(waitingKey, worktree);
       throw new OhPiChamberControlError(
         `The project's setup commands are still running in ${worktree.path}, so session ${sessionId} stayed in ${source} and no files were carried. Call session.moveToWorktree again with the same worktree to move in once they finish`,
         503,

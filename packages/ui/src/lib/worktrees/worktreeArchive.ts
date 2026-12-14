@@ -1,10 +1,11 @@
 import React from 'react';
 import { create } from 'zustand';
 import { GitWorktreeRequestError, type GitWorktreeArchive } from '@/lib/api/types';
-import { canArchiveWorktrees, git } from '@/lib/gitApi';
+import { isConflictedStatusFile } from '@/components/views/git/changeStatus';
+import { canArchiveWorktrees, getGitStatus, git } from '@/lib/gitApi';
 import type { Session } from '@ohpichamber/agent-contract';
 import { normalizePath } from '@/lib/pathNormalization';
-import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
+import { captureRuntimeInstance, getRuntimeKey, getRuntimeSwitchRevision, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 import { resolveWorktreeSetupCommandsOrCancel } from '@/lib/sharedTrustConfirmation';
 import {
   archiveProjectWorktree,
@@ -86,24 +87,28 @@ export async function archiveWorktreeWork(input: {
   title?: string;
   askForTrust?: boolean;
 }): Promise<void> {
-  const runtimeKey = getRuntimeKey();
+  const isCurrent = captureRuntimeInstance();
   const sessionIds = input.sessions.map((session) => session.sessionId);
   let sessionsChanged = false;
   markWorktreeRemoving(input.worktree.path);
   try {
     const teardownCommand = await resolveWorktreeTeardownCommand(input.project, input.worktree, { ask: input.askForTrust });
+    if (!isCurrent()) throw new Error('Runtime changed');
     if (teardownCommand) {
       await git.worktree.teardown(normalizePath(input.project.path) ?? input.project.path, { directory: input.worktree.path, teardownCommand });
     }
+    if (!isCurrent()) throw new Error('Runtime changed');
     await archiveProjectWorktree(input.project, input.worktree, { id: newArchiveId(), sessionIds, title: input.title });
     sessionsChanged = true;
   } catch (error) {
     sessionsChanged = error instanceof GitWorktreeRequestError && error.code === 'WORKTREE_ARCHIVE_PARTIAL';
     throw error;
   } finally {
-    clearWorktreeRemoval(input.worktree.path);
-    void loadWorktreeArchives(input.project.path).catch(() => undefined);
-    if (sessionsChanged && getRuntimeKey() === runtimeKey) await refreshGlobalSessions();
+    if (isCurrent()) {
+      clearWorktreeRemoval(input.worktree.path);
+      void loadWorktreeArchives(input.project.path).catch(() => undefined);
+      if (sessionsChanged) await refreshGlobalSessions();
+    }
   }
 }
 
@@ -125,10 +130,11 @@ export function restoreArchivedWorktree(input: {
   /** Set when an earlier restore was ambiguous: the Host resumes that attempt. */
   recovery?: { head: string; revision: number };
 }): Promise<WorktreeArchiveRestore> {
-  const running = restoresInFlight.get(input.archive.id);
+  const key = JSON.stringify([getRuntimeKey(), getRuntimeSwitchRevision(), normalizePath(input.project.path), input.archive.id]);
+  const running = restoresInFlight.get(key);
   if (running) return running;
-  const restore = restoreArchivedWorktreeOnce(input).finally(() => restoresInFlight.delete(input.archive.id));
-  restoresInFlight.set(input.archive.id, restore);
+  const restore = restoreArchivedWorktreeOnce(input).finally(() => restoresInFlight.delete(key));
+  restoresInFlight.set(key, restore);
   return restore;
 }
 
@@ -137,10 +143,10 @@ async function restoreArchivedWorktreeOnce(input: {
   archive: GitWorktreeArchive;
   recovery?: { head: string; revision: number };
 }): Promise<WorktreeArchiveRestore> {
-  const runtimeKey = getRuntimeKey();
+  const isCurrent = captureRuntimeInstance();
   const { project, archive } = input;
   const setupCommands = await resolveWorktreeSetupCommandsOrCancel(project);
-  if (setupCommands === null) return { outcome: 'cancelled' };
+  if (setupCommands === null || !isCurrent()) return { outcome: 'cancelled' };
 
   const worktreeName = lastSegment(archive.path);
   const worktree = archive.branchExists
@@ -152,6 +158,7 @@ async function restoreArchivedWorktreeOnce(input: {
       worktreeName,
       setupCommands,
     });
+  if (!isCurrent()) return { outcome: 'cancelled' };
   let conflicts: boolean;
   try {
     const { recovery } = input;
@@ -159,10 +166,35 @@ async function restoreArchivedWorktreeOnce(input: {
       ? { mode: 'same_target', revision: recovery.revision }
       : undefined));
   } catch (error) {
-    await removeProjectWorktree(project, worktree, { deleteLocalBranch: !archive.branchExists }).catch(() => undefined);
-    if (getRuntimeKey() === runtimeKey) await refreshGlobalSessions();
-    throw error;
+    if (!isCurrent()) throw error;
+    // A dropped reply can mean the Host already consumed the archive. Only
+    // a refusal before application permits deleting a fresh checkout. A
+    // recovery can target an earlier attempt, so never clean it up here.
+    const refused = !input.recovery && error instanceof GitWorktreeRequestError
+      && (error.code === 'WORKTREE_ARCHIVE_NOT_APPLIED' || error.code === 'WORKTREE_ARCHIVE_NOT_FOUND'
+        || error.code === 'WORKTREE_BOOTSTRAP_FAILED');
+    try {
+      if (refused) {
+        await removeProjectWorktree(project, worktree, { deleteLocalBranch: !archive.branchExists });
+        if (isCurrent()) void loadWorktreeArchives(project.path).catch(() => undefined);
+        throw error;
+      }
+      if (!canArchiveWorktrees() || !normalizePath(project.path)) throw error;
+      const listing = await loadWorktreeArchives(project.path).catch(() => null);
+      if (!isCurrent() || !listing || listing.some((entry) => entry.id === archive.id)) throw error;
+      const status = await getGitStatus(worktree.path, { fresh: true });
+      conflicts = status.files.some(isConflictedStatusFile);
+    } finally {
+      if (isCurrent()) await refreshGlobalSessions();
+    }
+    if (!isCurrent()) return { outcome: 'cancelled' };
+    // Host restore finalizes session moves before consuming the ref. Do not
+    // replay writes from the pre-restore client snapshot after a lost reply.
+    noteRestoredWorktree(worktree.path);
+    void listProjectWorktrees(project, { force: true }).catch(() => undefined);
+    return { outcome: 'restored', worktree, conflicts, sessionsFailed: 0 };
   }
+  if (!isCurrent()) return { outcome: 'cancelled' };
   noteRestoredWorktree(worktree.path);
 
   const from = normalizePath(archive.path);
@@ -175,20 +207,24 @@ async function restoreArchivedWorktreeOnce(input: {
   let sessionsFailed = 0;
   if (from && to && from !== to) {
     for (const session of sessions) {
+      if (!isCurrent()) return { outcome: 'cancelled' };
       const directory = normalizePath(session.displayPath);
       if (!directory || (directory !== from && !directory.startsWith(`${from}/`))) continue;
       await moveSessionToDirectory(session, directory, `${to}${directory.slice(from.length)}`).catch(() => { sessionsFailed += 1; });
     }
   }
+  if (!isCurrent()) return { outcome: 'cancelled' };
   const archived = sessions.filter((session) => session.archivedAt !== undefined).map((session) => session.sessionId);
   if (archived.length > 0) {
     const { failedIds } = await unarchiveSessions(archived, { undo: true });
     sessionsFailed += failedIds.length;
   }
 
-  void listProjectWorktrees(project, { force: true }).catch(() => undefined);
-  void loadWorktreeArchives(project.path).catch(() => undefined);
-  if (getRuntimeKey() === runtimeKey) await refreshGlobalSessions();
+  if (isCurrent()) {
+    void listProjectWorktrees(project, { force: true }).catch(() => undefined);
+    void loadWorktreeArchives(project.path).catch(() => undefined);
+    await refreshGlobalSessions();
+  }
   return { outcome: 'restored', worktree, conflicts, sessionsFailed };
 }
 

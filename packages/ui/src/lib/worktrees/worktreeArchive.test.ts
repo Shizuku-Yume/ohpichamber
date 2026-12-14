@@ -15,6 +15,9 @@ const teardownAsks: Array<boolean | undefined> = [];
 let resolveTeardown: () => Promise<string | undefined> = async () => undefined;
 let runArchive: () => Promise<void> = async () => undefined;
 let runRestore: () => Promise<{ id: string; conflicts: boolean }> = async () => ({ id: 'a1', conflicts: false });
+let supportsArchives = true;
+let listArchives: () => Promise<GitWorktreeArchive[]> = async () => [];
+const getStatus = mock(async (_path: string, _options: { fresh?: boolean }) => ({ files: [{ index: 'U', working_dir: 'U' }] }));
 let setupCommands: string[] | null = [];
 let restoreFailedIds: string[] = [];
 const createRestoreWorktree = mock(async () => worktree);
@@ -56,9 +59,11 @@ mock.module('@/sync/session-archive', () => ({
 }));
 
 mock.module('@/lib/gitApi', () => ({
-  canArchiveWorktrees: () => false,
+  canArchiveWorktrees: () => supportsArchives,
+  getGitStatus: getStatus,
   git: {
     worktree: {
+      listArchives: () => listArchives(),
       restoreArchive: async () => runRestore(),
       teardown: async (projectDirectory: string, payload: { directory: string; teardownCommand: string }) => {
         teardowns.push({ projectDirectory, ...payload });
@@ -245,6 +250,9 @@ describe('restoreArchivedWorktree reconciliation', () => {
     setupCommands = [];
     createRestoreWorktree.mockClear();
     removeRestoreWorktree.mockClear();
+    supportsArchives = true;
+    listArchives = async () => [archive];
+    getStatus.mockClear();
     runRestore = async () => ({ id: 'a1', conflicts: false });
   });
 
@@ -285,8 +293,40 @@ describe('restoreArchivedWorktree reconciliation', () => {
     await expect(restoreArchivedWorktree({ project, archive })).rejects.toThrow('Archive finalization failed');
     expect(useGlobalSessionsStore.getState().archivedSessions).toEqual([]);
     expect(useGlobalSessionsStore.getState().activeSessions.map((entry) => entry.sessionId)).toEqual(['ses_1']);
-    expect(removeRestoreWorktree).toHaveBeenCalledTimes(1);
+    expect(removeRestoreWorktree).not.toHaveBeenCalled();
     expect(discoverSessions).toHaveBeenCalledTimes(1);
+  });
+
+  test('a lost reply after Host consumption keeps the checkout, reads conflicts and never replays session writes', async () => {
+    listArchives = async () => [];
+    runRestore = async () => { throw new Error('timeout'); };
+    await expect(restoreArchivedWorktree({ project, archive })).resolves.toMatchObject({ outcome: 'restored', conflicts: true });
+    expect(getStatus).toHaveBeenCalledWith(worktree.path, { fresh: true });
+    expect(removeRestoreWorktree).not.toHaveBeenCalled();
+    expect(discoverSessions).toHaveBeenCalledTimes(1);
+    expect(restoredSessionIds).toEqual([]);
+  });
+
+  test.each(['unsupported', 'failed read', 'still archived'])('an uncertain restore preserves the checkout (%s)', async (reason) => {
+    supportsArchives = reason !== 'unsupported';
+    if (reason === 'failed read') listArchives = async () => { throw new Error('offline'); };
+    runRestore = async () => { throw new Error('lost reply'); };
+    await expect(restoreArchivedWorktree({ project, archive })).rejects.toThrow('lost reply');
+    expect(removeRestoreWorktree).not.toHaveBeenCalled();
+    expect(getStatus).not.toHaveBeenCalled();
+    expect(discoverSessions).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([true, false])('explicit refusal removes the new checkout only (branch existed: %s)', async (branchExists) => {
+    runRestore = async () => { throw new GitWorktreeRequestError('WORKTREE_ARCHIVE_NOT_FOUND', 'Missing archive', 404); };
+    await expect(restoreArchivedWorktree({ project, archive: { ...archive, branchExists } })).rejects.toThrow('Missing archive');
+    expect(removeRestoreWorktree).toHaveBeenCalledWith(project, worktree, { deleteLocalBranch: !branchExists });
+  });
+
+  test('the target of a recovery is not disposable even if the archive is gone', async () => {
+    runRestore = async () => { throw new GitWorktreeRequestError('WORKTREE_ARCHIVE_NOT_FOUND', 'Missing archive', 404); };
+    await expect(restoreArchivedWorktree({ project, archive, recovery: { revision: 1, head: archive.head } })).rejects.toThrow('Missing archive');
+    expect(removeRestoreWorktree).not.toHaveBeenCalled();
   });
 
   test('cancellation does not create a checkout or refresh sessions', async () => {

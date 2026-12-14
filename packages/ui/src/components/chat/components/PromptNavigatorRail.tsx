@@ -2,6 +2,9 @@ import React from 'react';
 import type { Part } from '@ohpichamber/agent-contract';
 
 import { Icon } from '@/components/icon/Icon';
+import { handleDropdownNavigationKey } from '@/components/ui/dropdown-navigation';
+import { Input } from '@/components/ui/input';
+import { isIMECompositionEvent } from '@/lib/ime';
 import { useI18n } from '@/lib/i18n';
 import { useUIStore } from '@/stores/useUIStore';
 import { cn } from '@/lib/utils';
@@ -23,6 +26,7 @@ type PromptNavigatorRailProps = {
 };
 
 const PREVIEW_MAX_CHARS = 160;
+const SEARCH_THRESHOLD = 20;
 // The whole gutter is one hover/click target: the cursor's vertical position
 // maps to the nearest tick, so tick density never demands pointer precision.
 // When the centered message column extends under the full-width gutter (narrow
@@ -55,6 +59,8 @@ const PANEL_MAX_ROWS = 8;
 const PANEL_SCROLL_MARGIN_ROWS = 2;
 const PANEL_HIDE_DELAY_MS = 160;
 
+const promptText = (parts: Part[]) => parts.filter((part) => part.type === 'text').map((part) => part.content).join('\n');
+
 const buildPromptEntries = (
     turnIds: string[],
     previewsByTurnId: Map<string, Part[]>,
@@ -63,7 +69,7 @@ const buildPromptEntries = (
         const parts = previewsByTurnId.get(turnId) ?? [];
         return {
             turnId,
-            preview: parts.filter((part) => part.type === 'text').map((part) => part.content).join('\n').slice(0, PREVIEW_MAX_CHARS),
+            preview: promptText(parts).slice(0, PREVIEW_MAX_CHARS),
         };
     });
 };
@@ -100,6 +106,11 @@ export function PromptNavigatorRail({
     const { pinned } = useChatColumnActions();
     const isKeyboardNavOpen = useUIStore((state) => (pinned ? false : state.isPromptNavigatorPanelOpen));
     const setPromptNavigatorPanelOpen = useUIStore((state) => state.setPromptNavigatorPanelOpen);
+    const listboxId = React.useId();
+    const searchRef = React.useRef<HTMLInputElement | null>(null);
+    const [query, setQuery] = React.useState('');
+    const showSearch = turnIds.length > SEARCH_THRESHOLD;
+    const filter = showSearch ? query.trim().toLowerCase() : '';
     const gutterRef = React.useRef<HTMLDivElement | null>(null);
     const navRef = React.useRef<HTMLElement | null>(null);
     const [highlightedIndex, setHighlightedIndex] = React.useState<number | null>(null);
@@ -130,10 +141,14 @@ export function PromptNavigatorRail({
         return () => observer.disconnect();
     }, []);
 
-    const prompts = React.useMemo(
+    const allPrompts = React.useMemo(
         () => buildPromptEntries(turnIds, previewsByTurnId),
         [previewsByTurnId, turnIds],
     );
+
+    const prompts = React.useMemo(() => filter
+        ? allPrompts.filter(({ turnId }) => promptText(previewsByTurnId.get(turnId) ?? []).toLowerCase().includes(filter))
+        : allPrompts, [allPrompts, filter, previewsByTurnId]);
 
     const visibleCount = Math.min(prompts.length, MAX_VISIBLE_TICKS);
     const maxWindowStart = Math.max(0, prompts.length - visibleCount);
@@ -178,21 +193,19 @@ export function PromptNavigatorRail({
         });
     }, []);
 
-    // Load-earlier prepends shift every index; move the window with them so
-    // the visible ticks (and the active one) don't jump around.
-    const firstTurnIdRef = React.useRef<string | undefined>(prompts[0]?.turnId);
-    const prevLengthRef = React.useRef(prompts.length);
+    // Preserve the same match when history prepends or a result disappears.
+    const previousList = React.useRef({ prompts, filter });
     React.useLayoutEffect(() => {
-        const prevFirst = firstTurnIdRef.current;
-        const prevLength = prevLengthRef.current;
-        const added = prompts.length - prevLength;
-        if (added > 0 && prevLength > 0 && prevFirst && prompts[0]?.turnId !== prevFirst) {
-            setWindowStart((start) => start + added);
-            setHighlightedIndex((index) => (index === null ? null : index + added));
+        const previous = previousList.current;
+        previousList.current = { prompts, filter };
+        if (highlightedIndex === null || previous.prompts === prompts || previous.filter !== filter) return;
+        const id = previous.prompts[highlightedIndex]?.turnId;
+        const next = Math.max(0, prompts.findIndex((prompt) => prompt.turnId === id));
+        if (next !== highlightedIndex) {
+            setWindowStart((start) => Math.max(0, start + next - highlightedIndex));
+            setHighlightedIndex(next);
         }
-        firstTurnIdRef.current = prompts[0]?.turnId;
-        prevLengthRef.current = prompts.length;
-    }, [prompts]);
+    }, [filter, highlightedIndex, prompts]);
 
     // While the user isn't interacting with the rail, the tape glides so the
     // active prompt stays centered — the scale moves, not the marker.
@@ -297,11 +310,13 @@ export function PromptNavigatorRail({
     }, []);
     const scheduleHide = React.useCallback(() => {
         cancelScheduledHide();
+        if (isKeyboardNavOpen || searchRef.current === document.activeElement) return;
         hideTimerRef.current = window.setTimeout(() => {
             hideTimerRef.current = null;
             setHighlightedIndex(null);
+            setQuery('');
         }, PANEL_HIDE_DELAY_MS);
-    }, [cancelScheduledHide]);
+    }, [cancelScheduledHide, isKeyboardNavOpen]);
     React.useEffect(() => () => {
         if (hideTimerRef.current !== null) {
             window.clearTimeout(hideTimerRef.current);
@@ -326,9 +341,14 @@ export function PromptNavigatorRail({
         scheduleHide();
     }, [scheduleHide, stopCarousel]);
 
-    const closeKeyboardNav = React.useCallback(() => {
+    const close = React.useCallback(() => {
+        cancelScheduledHide();
+        stopCarousel();
+        setHighlightedIndex(null);
+        setQuery('');
         if (!pinned) setPromptNavigatorPanelOpen(false);
-    }, [pinned, setPromptNavigatorPanelOpen]);
+        gutterRef.current?.blur();
+    }, [cancelScheduledHide, pinned, setPromptNavigatorPanelOpen, stopCarousel]);
 
     const handleSelect = React.useCallback((index: number | null) => {
         if (index === null) {
@@ -339,11 +359,8 @@ export function PromptNavigatorRail({
             return;
         }
         onSelectTurn(prompt.turnId);
-        stopCarousel();
-        setHighlightedIndex(null);
-        closeKeyboardNav();
-        gutterRef.current?.blur();
-    }, [closeKeyboardNav, onSelectTurn, prompts, stopCarousel]);
+        close();
+    }, [close, onSelectTurn, prompts]);
 
     const handleGutterClick = React.useCallback((event: React.MouseEvent<HTMLDivElement>) => {
         const relative = relativeIndexFromPointer(event.clientY);
@@ -353,83 +370,67 @@ export function PromptNavigatorRail({
         handleSelect(Math.min(prompts.length - 1, windowStartRef.current + relative));
     }, [handleSelect, prompts.length, relativeIndexFromPointer]);
 
-    // Keyboard shortcut flips the store flag; entering keyboard mode focuses
-    // the gutter and highlights the active (or last) prompt.
-    React.useEffect(() => {
+    const isPanelVisible = highlightedIndex !== null;
+    const wasKeyboardOpen = React.useRef(false);
+    React.useLayoutEffect(() => {
+        if (!showSearch) setQuery('');
+        const wasOpen = wasKeyboardOpen.current;
+        wasKeyboardOpen.current = isKeyboardNavOpen;
         if (!isKeyboardNavOpen) {
+            if (wasOpen) close();
             return;
         }
-        const gutter = gutterRef.current;
-        if (!gutter || gutter === document.activeElement) {
-            return;
-        }
-        gutter.focus();
-        setHighlightedIndex((current) => {
-            if (current !== null) {
-                return current;
-            }
+        cancelScheduledHide();
+        if (!isPanelVisible) {
             const target = activeIndex >= 0 ? activeIndex : prompts.length - 1;
             ensureWindowContains(target);
-            return target;
-        });
-    }, [activeIndex, ensureWindowContains, isKeyboardNavOpen, prompts.length]);
+            setHighlightedIndex(target);
+        } else {
+            (showSearch ? searchRef : gutterRef).current?.focus({ preventScroll: true });
+        }
+    }, [activeIndex, cancelScheduledHide, close, ensureWindowContains, isKeyboardNavOpen, isPanelVisible, prompts.length, showSearch]);
 
     React.useEffect(() => () => {
         if (!pinned) setPromptNavigatorPanelOpen(false);
     }, [pinned, setPromptNavigatorPanelOpen]);
 
     const handleKeyDown = React.useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-        if (prompts.length === 0) {
+        if (event.defaultPrevented || isIMECompositionEvent(event)) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
             return;
         }
+        if (!prompts.length) return;
         const current = highlightedIndex ?? (activeIndex >= 0 ? activeIndex : prompts.length - 1);
-
         const moveTo = (index: number) => {
             const next = Math.max(0, Math.min(prompts.length - 1, index));
             ensureWindowContains(next);
             setHighlightedIndex(next);
         };
-
+        const step = (key: 'ArrowUp' | 'ArrowDown') => moveTo(current + (key === 'ArrowUp' ? -1 : 1));
+        if (handleDropdownNavigationKey(event, step)) return;
+        if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        const inSearch = event.target === searchRef.current;
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-            event.preventDefault();
-            moveTo(current + (event.key === 'ArrowUp' ? -1 : 1));
-            return;
-        }
-        if (event.key === 'Home') {
-            event.preventDefault();
-            moveTo(0);
-            return;
-        }
-        if (event.key === 'End') {
-            event.preventDefault();
-            moveTo(prompts.length - 1);
-            return;
-        }
-        if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
+            step(event.key);
+        } else if (!inSearch && (event.key === 'Home' || event.key === 'End')) {
+            moveTo(event.key === 'Home' ? 0 : prompts.length - 1);
+        } else if (event.key === 'Enter' || (!inSearch && event.key === ' ')) {
             handleSelect(current);
+        } else {
             return;
         }
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            setHighlightedIndex(null);
-            closeKeyboardNav();
-            gutterRef.current?.blur();
-        }
-    }, [activeIndex, closeKeyboardNav, ensureWindowContains, handleSelect, highlightedIndex, prompts.length]);
-
-    const handleBlur = React.useCallback(() => {
-        stopCarousel();
-        setHighlightedIndex(null);
-        closeKeyboardNav();
-    }, [closeKeyboardNav, stopCarousel]);
+        event.preventDefault();
+        event.stopPropagation();
+    }, [activeIndex, close, ensureWindowContains, handleSelect, highlightedIndex, prompts.length]);
 
     // Wheel over the panel steps the highlight instead of scrolling the chat
     // underneath; a native non-passive listener is required for preventDefault.
     const panelRef = React.useRef<HTMLDivElement | null>(null);
     const highlightedIndexRef = React.useRef(highlightedIndex);
     highlightedIndexRef.current = highlightedIndex;
-    const isPanelVisible = highlightedIndex !== null;
     const wheelRemainderRef = React.useRef(0);
     React.useEffect(() => {
         const panel = panelRef.current;
@@ -446,7 +447,7 @@ export function PromptNavigatorRail({
             }
             wheelRemainderRef.current -= steps * PANEL_ROW_HEIGHT_PX;
             const current = highlightedIndexRef.current;
-            if (current === null) {
+            if (current === null || promptsLengthRef.current === 0) {
                 return;
             }
             const next = Math.max(0, Math.min(promptsLengthRef.current - 1, current + steps));
@@ -460,6 +461,7 @@ export function PromptNavigatorRail({
     }, [ensureWindowContains, isPanelVisible]);
 
     const highlightedPrompt = highlightedIndex !== null ? prompts[highlightedIndex] : undefined;
+    const activeOptionId = highlightedPrompt ? `${listboxId}-${highlightedPrompt.turnId}` : undefined;
     // Panel list geometry: centered on the highlight when the panel opens,
     // then a dead zone — the list only glides when the highlighted row gets
     // within one row of the window edge, so small pointer moves don't scroll.
@@ -512,7 +514,7 @@ export function PromptNavigatorRail({
         ? `linear-gradient(to bottom, ${hasMoreAbove ? 'transparent, black 14%' : 'black'}, ${hasMoreBelow ? 'black 86%, transparent' : 'black'})`
         : undefined;
 
-    if (prompts.length === 0) {
+    if (allPrompts.length === 0) {
         return null;
     }
 
@@ -537,6 +539,7 @@ export function PromptNavigatorRail({
                         )}
                         aria-label={loadMoreLabel}
                         title={loadMoreLabel}
+                        onMouseDown={(event) => event.preventDefault()}
                         disabled={isLoadingOlder}
                         onClick={(event) => {
                             event.stopPropagation();
@@ -553,25 +556,27 @@ export function PromptNavigatorRail({
                     </button>
                 ) : null}
                 <div
-                    ref={gutterRef}
-                    role="listbox"
-                    tabIndex={-1}
-                    aria-activedescendant={
-                        highlightedPrompt ? `prompt-rail-tick-${highlightedPrompt.turnId}` : undefined
-                    }
-                    className="relative cursor-pointer outline-none"
+                    className="relative"
                     style={{
                         width: `${isNarrowGutter ? GUTTER_NARROW_WIDTH_PX : GUTTER_WIDTH_PX}px`,
-                        height: `${visibleCount * TICK_PITCH_PX}px`,
+                        height: `${Math.max(1, visibleCount) * TICK_PITCH_PX}px`,
                     }}
-                    onMouseMove={handlePointerMove}
-                    onMouseLeave={handlePointerLeave}
-                    onClick={handleGutterClick}
                     onKeyDown={handleKeyDown}
-                    onBlur={handleBlur}
+                    onBlur={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) close();
+                    }}
                 >
                     <div
-                        className="absolute inset-0 overflow-hidden"
+                        ref={gutterRef}
+                        id={listboxId}
+                        role="listbox"
+                        tabIndex={-1}
+                        aria-label={t('chat.promptNavigator.aria')}
+                        aria-activedescendant={activeOptionId}
+                        onMouseMove={handlePointerMove}
+                        onMouseLeave={handlePointerLeave}
+                        onClick={handleGutterClick}
+                        className="absolute inset-0 cursor-pointer overflow-hidden outline-none"
                         style={gutterMask ? { maskImage: gutterMask, WebkitMaskImage: gutterMask } : undefined}
                     >
                         {/* The tape: ticks keep their absolute position on the
@@ -592,7 +597,7 @@ export function PromptNavigatorRail({
                                 return (
                                     <div
                                         key={prompt.turnId}
-                                        id={`prompt-rail-tick-${prompt.turnId}`}
+                                        id={`${listboxId}-${prompt.turnId}`}
                                         role="option"
                                         aria-selected={isHighlighted}
                                         aria-current={isActive ? 'true' : undefined}
@@ -617,7 +622,7 @@ export function PromptNavigatorRail({
                             })}
                         </div>
                     </div>
-                    {highlightedPrompt && highlightedIndex !== null ? (
+                    {isPanelVisible ? (
                         <div
                             ref={panelRef}
                             className={cn(
@@ -630,7 +635,35 @@ export function PromptNavigatorRail({
                             onMouseMove={(event) => event.stopPropagation()}
                             onClick={(event) => event.stopPropagation()}
                         >
+                            {showSearch ? (
+                                <div className="px-1.5 py-1">
+                                    <Input
+                                        ref={searchRef}
+                                        inputSize="compact"
+                                        role="combobox"
+                                        aria-expanded
+                                        aria-controls={listboxId}
+                                        aria-activedescendant={activeOptionId}
+                                        aria-label={t('chat.promptHistorySearch.title')}
+                                        placeholder={t('chat.promptHistorySearch.title')}
+                                        value={query}
+                                        onInput={(event) => {
+                                            const value = event.currentTarget.value;
+                                            const target = value.trim() ? 0 : Math.max(0, turnIds.indexOf(activeTurnId ?? ''));
+                                            setQuery(value);
+                                            setHighlightedIndex(target);
+                                            setWindowStart(Math.max(0, target - Math.floor(MAX_VISIBLE_TICKS / 2)));
+                                        }}
+                                    />
+                                </div>
+                            ) : null}
+                            {prompts.length === 0 ? (
+                                <div role="status" className="px-3 py-2 typography-meta text-muted-foreground">
+                                    {t('chat.promptHistorySearch.noMatches')}
+                                </div>
+                            ) : null}
                             <div
+                                aria-hidden="true"
                                 className="relative overflow-hidden"
                                 style={{
                                     height: `${panelVisibleRows * PANEL_ROW_HEIGHT_PX}px`,
@@ -654,9 +687,6 @@ export function PromptNavigatorRail({
                                         return (
                                             <div
                                                 key={prompt.turnId}
-                                                role="option"
-                                                aria-selected={isHighlighted}
-                                                aria-current={isActive ? 'true' : undefined}
                                                 title={isActive ? currentPromptLabel : undefined}
                                                 className="absolute inset-x-0 cursor-pointer px-1.5"
                                                 style={{
@@ -670,6 +700,7 @@ export function PromptNavigatorRail({
                                                         setHighlightedIndex(index);
                                                     }
                                                 }}
+                                                onMouseDown={(event) => event.preventDefault()}
                                                 onClick={() => handleSelect(index)}
                                             >
                                                 <div

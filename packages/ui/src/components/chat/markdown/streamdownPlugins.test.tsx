@@ -158,6 +158,16 @@ describe('Streamdown processing policy', () => {
     expect(hostile.querySelector('img')?.hasAttribute('srcset')).toBe(false);
     expect(hostile.querySelector('source')?.hasAttribute('srcset')).toBe(false);
   });
+  test('default GFM and CJK policies agree on literal single tildes, even around prices', () => {
+    expect(getMarkdownProcessingOptions(false)).toBe(getMarkdownProcessingOptions(false, false));
+    expect(getMarkdownCjk()).toBe(getMarkdownCjk(false));
+    for (const streaming of [false, true]) {
+      const result = render('约 ~HK$158~，~~旧价~~ $20。', false, false, streaming);
+      expect(result.textContent).toContain('~HK$158~');
+      expect(result.querySelector('del')?.textContent).toBe('旧价');
+    }
+  });
+
   test('keeps single tildes as written and strikes only on a double tilde', () => {
     const ranges = render('**ETA**：前 4 步稳定在 4m50s~5m02s 每个目标，第 5 步大约 **6~7 分钟**后完成；随后是组装（秒级）和 6 个包逐个 `npm publish`（每个 5~20s），整体 **约 8~10 分钟**收敛。');
     expect(ranges.querySelector('del')).toBeNull();
@@ -287,6 +297,44 @@ describe('Streamdown math and CJK compatibility', () => {
     expect(result.textContent).toContain('$100$');
     expect(result.textContent).toContain('$5 and $10');
     expect(result.textContent).toContain('$50M to $72M');
+  });
+
+  test('keeps currency-prefixed prices literal without breaking real formulas (#8357)', () => {
+    const cases = [
+      'HK$158 это примерно **$20,3 в месяц**, и НДС в этой цене нет. Гонконгский доллар привязан к американскому, курс держится около 7,8 HK$ за $1, поэтому пересчёт почти не меняется:',
+      '**Американская цена без налога.** $19,99 и $99,99 указаны до налога с продаж, в некоторых штатах это до 10%. В Гонконге налога нет, и 158 HK$ это окончательная сумма.',
+      'HK$158 is about **$20.3 a month**, about 7.8 HK$ to $1.',
+      'It costs $20, or US$ 20 in total, or HK$ 158, or R$ 100, or C$ 27, or A$ 30.',
+      'It costs $20, or **HK$ 158** a month, or *US$ 20* total.',
+      'Price is $50 (HK$ 390) or about 30 AU$ / 33 NZ$ / 158 HKD$.',
+      '价格是 $20，约158 HK$。',
+      '价格是 $20（HK$ 158）。',
+    ];
+    for (const source of cases) {
+      const result = render(source);
+      expect(result.querySelectorAll('.katex')).toHaveLength(0);
+    }
+    const first = render(cases[0]);
+    expect(first.querySelector('strong')?.textContent).toBe('$20,3 в месяц');
+    expect(first.textContent).toContain('7,8 HK$ за $1');
+    const second = render(cases[1]);
+    expect(second.textContent).toContain('10%. В Гонконге налога нет, и 158 HK$ это окончательная сумма.');
+    const english = render(cases[2]);
+    expect(english.querySelector('strong')?.textContent).toBe('$20.3 a month');
+    expect(english.textContent).toContain('7.8 HK$ to $1.');
+
+    const mixed = render('HK$158($x$) and $20 (about 158 HK$) with $a$, $x^2$, $P = NP$, $x \\in HK$, $10 R$, and For $R$ 2-tuples.');
+    expect(Array.from(mixed.querySelectorAll('.katex annotation')).map(node => node.textContent)).toEqual([
+      'x',
+      'a',
+      'x^2',
+      'P = NP',
+      'x \\in HK',
+      '10 R',
+      'R',
+    ]);
+    expect(mixed.textContent).toContain('HK$158(');
+    expect(mixed.textContent).toContain('$20 (about 158 HK$)');
   });
 
   test('bracket display math may own a line inside a list item or a quote', () => {

@@ -151,7 +151,7 @@ const policies = {
 
 export function getMarkdownProcessingOptions(
   allowRawHtml: boolean,
-  singleTildeStrikethrough = true,
+  singleTildeStrikethrough = false,
   lineBreaks = false,
 ): Pick<StreamdownProps, 'remarkPlugins' | 'rehypePlugins'> {
   return policies[singleTildeStrikethrough ? 'gfm' : 'strict'][allowRawHtml ? 'raw' : 'text'][lineBreaks ? 'breaks' : 'plain'];

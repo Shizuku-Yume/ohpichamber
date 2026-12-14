@@ -82,6 +82,7 @@ describe('native approval presentation', () => {
   test('renders safe approval details without exposing raw input at the browser boundary', async () => {
     const happyWindow = new Window({ url: 'http://localhost' });
     const globals = {
+      IS_REACT_ACT_ENVIRONMENT: true,
       window: happyWindow,
       document: happyWindow.document,
       HTMLElement: happyWindow.HTMLElement,
@@ -112,7 +113,7 @@ describe('native approval presentation', () => {
           input: { token: 'raw-secret-never-shown', content: 'sensitive-file-body' },
         },
       });
-      await act(async () => {
+      const render = (permission: ApprovalRequest) => act(async () => {
         root.render(
           React.createElement(
             I18nProvider,
@@ -120,11 +121,12 @@ describe('native approval presentation', () => {
             React.createElement(
               ThemeSystemContext.Provider,
               { value: themeContext },
-              React.createElement(PermissionRequestContent, { permission: req }),
+              React.createElement(PermissionRequestContent, { permission }),
             ),
           ),
         );
       });
+      await render(req);
       const pre = container.querySelector('details pre');
       expect(pre).not.toBeNull();
       expect(pre?.textContent).toContain('Update target');
@@ -132,6 +134,22 @@ describe('native approval presentation', () => {
       expect(pre?.textContent).not.toContain('raw-secret-never-shown');
       expect(pre?.textContent).not.toContain('sensitive-file-body');
       expect(pre?.textContent).not.toContain('"input"');
+
+      const command = Array.from({ length: 40 }, (_, index) => `example line ${index + 1}`).join('\n');
+      const input = { command: 'raw-only' };
+      for (const request of [
+        approval({ commandSummary: 'Short summary', details: { command, input } }),
+        approval({ commandSummary: command, details: { input } }),
+      ]) {
+        await render(request);
+        const preview = container.querySelector('[role="region"]');
+        expect(preview?.textContent).toContain(command);
+        expect(preview?.closest('.max-h-48')).not.toBeNull();
+        expect(preview?.classList.contains('overflow-y-auto')).toBe(true);
+        expect(preview?.getAttribute('tabindex')).toBe('0');
+        expect(preview?.classList.contains('overscroll-contain')).toBe(true);
+        expect(container.textContent).not.toContain('raw-only');
+      }
     } finally {
       await act(async () => { root.unmount(); });
       await happyWindow.happyDOM.abort();

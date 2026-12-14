@@ -45,8 +45,9 @@ export const PermissionRequestContent: React.FC<{ permission: ApprovalRequest }>
     const details = ApprovalDetailsSchema.safeParse(permission.details);
     const reason = details.success ? details.data.reason : undefined;
     const command = details.success ? details.data.command : undefined;
+    const shownCommand = command || (permission.actionType === 'bash_command' ? permission.commandSummary : undefined);
     const path = details.success ? details.data.path : undefined;
-    const preview = command ?? path;
+    const preview = shownCommand || path;
     const summaryTitle = presentation.titleKey === 'chat.permissionCard.summary.tool'
         ? t(presentation.titleKey, { tool: permission.toolName })
         : t(presentation.titleKey);
@@ -74,7 +75,7 @@ export const PermissionRequestContent: React.FC<{ permission: ApprovalRequest }>
 
             <div className="mb-2">
                 <div className="typography-meta font-medium text-foreground">{summaryTitle}</div>
-                {permission.commandSummary ? (
+                {permission.commandSummary && permission.commandSummary !== shownCommand ? (
                     <div className="typography-meta mt-1 whitespace-pre-wrap break-words text-muted-foreground">
                         {permission.commandSummary}
                     </div>
@@ -92,9 +93,21 @@ export const PermissionRequestContent: React.FC<{ permission: ApprovalRequest }>
 
             {preview ? (
                 <div className="mb-2">
-                    <ScrollableOverlay outerClassName="max-h-[60vh]" className="p-1 rounded-xl border border-edge-muted bg-transparent">
+                    <ScrollableOverlay
+                        outerClassName={shownCommand ? 'max-h-48' : 'max-h-[60vh]'}
+                        className="overscroll-contain p-1 rounded-xl border border-edge-muted bg-transparent"
+                        role="region"
+                        aria-label={summaryTitle}
+                        tabIndex={0}
+                        onKeyDown={(event) => {
+                            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') event.stopPropagation();
+                        }}
+                        disableHorizontal
+                        useScrollShadow
+                        scrollShadowSize={16}
+                    >
                         <HighlightedCode
-                            language={command ? 'bash' : 'json'}
+                            language={shownCommand ? 'bash' : 'json'}
                             code={preview}
                             style={PERMISSION_CODE_STYLE}
                             codeStyle={CODE_TAG_STYLE}

@@ -5,7 +5,7 @@ import UserTextPart from '../parts/UserTextPart';
 import { MessageFilesDisplay } from '../../FileAttachment';
 import type { ToolPopupContent, AgentMentionInfo } from '../types';
 import { cn } from '@/lib/utils';
-import { contextPartsPastCollapse, isEmptyTextPart, extractTextContent } from '../partUtils';
+import { getCollapsedContext, isEmptyTextPart, extractTextContent } from '../partUtils';
 import { attachmentBasename } from '@/lib/attachmentIdentity';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -141,14 +141,14 @@ export const UserMessageBody = React.memo(({
         });
     }, [parts]);
 
-    const contextPartsToHide = React.useMemo(() => {
+    const { hidden: contextPartsToHide, clipsContextCard } = React.useMemo(() => {
         let textLines = 0;
         for (const lines of textLinesByPartIndex.values()) textLines += lines;
-        return contextPartsPastCollapse(userContentParts, textLines);
+        return getCollapsedContext(userContentParts, textLines);
     }, [textLinesByPartIndex, userContentParts]);
 
     const hidesContextParts = collapsibleUserMessages && !messageExpanded && contextPartsToHide.size > 0;
-    const showMessageExpandToggle = collapsibleUserMessages && (messageExpanded || truncatedPartIndexes.size > 0 || hidesContextParts);
+    const showMessageExpandToggle = collapsibleUserMessages && (messageExpanded || truncatedPartIndexes.size > 0 || hidesContextParts || clipsContextCard);
 
     const sessionMentionChips = React.useMemo(() => sessionMentionChipsOf(parts), [parts]);
     const attachmentFilenames = React.useMemo(() => parts.flatMap((part) => (
@@ -512,6 +512,7 @@ export const UserMessageBody = React.memo(({
                         style={INLINE_TEXT_LINK_STYLE}
                         aria-expanded={messageExpanded}
                     >
+                        {hidesContextParts ? `${t('chat.chatInput.context.more', { count: contextPartsToHide.size })} · ` : null}
                         {t(messageExpanded ? 'chat.message.userText.showLess' : 'chat.message.userText.showMore')}
                     </button>
                 </div>

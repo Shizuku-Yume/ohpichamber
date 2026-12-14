@@ -197,3 +197,44 @@ for (const stuck of [false, true]) {
     },
   );
 }
+
+const fileQuote = (name: string): Part => ({
+  type: 'text',
+  partId: name,
+  content: 'Selected text',
+  metadata: { ohpichamberContext: { kind: 'file-quote', fileLabel: name, quote: 'Quoted body', text: '' } },
+});
+
+test('counts only hidden references, then restores that count on collapse', async () => {
+  await renderPrompt([fileQuote('one.ts'), fileQuote('two.ts'), fileQuote('three.ts'), fileQuote('four.ts')]);
+  expect(link()?.textContent).toBe('+2 more · Show more');
+  expect(container.textContent).toContain('two.ts');
+  expect(container.textContent).not.toContain('three.ts');
+  await clickLink();
+  expect(container.textContent).toContain('four.ts');
+  expect(link()?.textContent).toBe('Show less');
+  await clickLink();
+  expect(link()?.textContent).toBe('+2 more · Show more');
+});
+
+test('a single caption-only card can expand without claiming a hidden reference', async () => {
+  await renderPrompt([fileQuote('only.ts')]);
+  expect(container.textContent).toContain('only.ts');
+  expect(container.textContent).not.toContain('Quoted body');
+  expect(link()?.textContent).toBe('Show more');
+  await clickLink();
+  expect(container.textContent).toContain('Quoted body');
+});
+
+test('only a clipped chat quote needs a toggle', async () => {
+  const quote = (text: string): Part => ({
+    type: 'text', partId: 'quote', content: 'Quoted text',
+    metadata: { ohpichamberContext: { kind: 'chat-quote', quote: text, text: '' } },
+  });
+  await renderPrompt([quote('first')]);
+  expect(link()).toBeUndefined();
+  await renderPrompt([quote('first\nsecond')]);
+  expect(link()?.textContent).toBe('Show more');
+  await clickLink();
+  expect(container.textContent).toContain('second');
+});

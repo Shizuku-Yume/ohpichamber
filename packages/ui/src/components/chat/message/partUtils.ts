@@ -41,21 +41,27 @@ export const filterVisibleParts = (parts: Part[], options: VisibleFilterOptions 
 
 const COLLAPSED_LINES = 2;
 
-export const contextPartsPastCollapse = (parts: Part[], textLines: number): ReadonlySet<Part> => {
+export const getCollapsedContext = (parts: Part[], textLines: number) => {
+    let clipsContextCard = false;
     const hidden = new Set<Part>();
     let linesLeft = COLLAPSED_LINES - textLines;
     for (const part of parts) {
         const context = readContextPart(part);
-        if (context === null || context.kind === 'session' || context.kind === 'session-message') continue;
+        if (!context || context.kind === 'session' || context.kind === 'session-message'
+            || context.kind === 'repository-issue' || context.kind === 'repository-discussion'
+            || context.kind === 'change-request') continue;
         const comment = context.kind === 'browser-annotation'
             ? context.text || readBrowserAnnotationPrompt(context.prompt).comment || ''
             : 'text' in context ? context.text : '';
         const lines = comment.trim().length > 0 ? 2 : 1;
         if (hidden.size === 0 && lines <= linesLeft) {
             linesLeft -= lines;
+            clipsContextCard ||= context.kind === 'chat-quote'
+                ? context.quote.trim().includes('\n') || comment.trim() !== ''
+                : context.kind !== 'shared-page';
         } else {
             hidden.add(part);
         }
     }
-    return hidden;
+    return { hidden, clipsContextCard };
 };

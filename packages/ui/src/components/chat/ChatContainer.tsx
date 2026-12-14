@@ -256,7 +256,14 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         checkLinkedMessage,
         handleLinkedMessageMissing,
     });
-    const { navigation, handlePromptNavigatorSelect, canLoadEarlierPrompts, showPromptNavigator } = useColumnTurnNavigation({
+    const {
+        navigation,
+        promptTurnIds,
+        railActiveTurnId,
+        handlePromptNavigatorSelect,
+        canLoadEarlierPrompts,
+        showPromptNavigator,
+    } = useColumnTurnNavigation({
         pinned,
         isMobile,
         chatSurfaceMode,
@@ -360,8 +367,8 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
             isProgrammaticFollowActive={isFollowingProgrammatically}
             showLoadOlderButton={showLoadOlderButton}
             onLoadOlder={handleLoadOlderClick}
-            turnIds={timelineController.turnIds}
-            activeTurnId={timelineController.activeTurnId}
+            turnIds={promptTurnIds}
+            activeTurnId={railActiveTurnId}
             onSelectTurn={handlePromptNavigatorSelect}
             showPromptNavigator={showPromptNavigator}
             canLoadEarlierPrompts={canLoadEarlierPrompts}

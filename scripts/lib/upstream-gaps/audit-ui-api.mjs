@@ -94,7 +94,7 @@ function resolveLocalImport(fromFile, spec) {
 function collectReachableServerFiles(entryFile) {
   const visited = new Set();
   const queue = [path.resolve(REPO_ROOT, entryFile)];
-  const importRe = /(?:import\s+(?:[\s\S]*?\s+from\s+)?|import\s*\(\s*)['"]([^'"]+)['"]/g;
+  const importRe = /(?:(?:import|export)\s+(?:[\s\S]*?\s+from\s+)?|import\s*\(\s*)['"]([^'"]+)['"]/g;
   while (queue.length > 0) {
     const file = queue.shift();
     if (visited.has(file)) continue;

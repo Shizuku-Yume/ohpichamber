@@ -45,6 +45,23 @@ const createHarness = async (files = fsPromises) => {
 };
 
 describe('settings file state legacy value tolerance', () => {
+  it.each([true, false, 'false'])('validates legacy queueModeEnabled=%j independently in both files', async (value) => {
+    const { state, settingsFilePath, preferencesFilePath, cleanup } = await createHarness();
+    try {
+      const fields = { queueModeEnabled: { value, updatedAt: 12 }, inputHistoryLimit: { value: 40, updatedAt: 7 } };
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify({ queueModeEnabled: value, inputHistoryLimit: 40 }));
+      await fsPromises.writeFile(preferencesFilePath, serializePreferencesDocument(fields));
+      const instance = await state.readForWrite('settings');
+      const profile = await state.readForWrite('preferences');
+      expect(instance.status).toBe('ok');
+      expect(profile.status).toBe('ok');
+      expect(instance.document.inputHistoryLimit).toBe(40);
+      expect(profile.document.inputHistoryLimit).toEqual(fields.inputHistoryLimit);
+      expect(instance.document.queueModeEnabled).toBe(typeof value === 'boolean' ? value : undefined);
+      expect(profile.document.queueModeEnabled).toEqual(typeof value === 'boolean' ? fields.queueModeEnabled : undefined);
+    } finally { await cleanup(); }
+  });
+
   it('reads settings.json holding a removed locale enum value, dropping only that key and keeping the file writable', async () => {
     const { state, settingsFilePath, cleanup } = await createHarness();
     try {

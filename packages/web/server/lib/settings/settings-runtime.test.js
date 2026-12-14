@@ -965,6 +965,122 @@ describe('settings runtime', () => {
 describe('settings runtime: preferences.json split', () => {
   const readJson = async (filePath) => JSON.parse(await fsPromises.readFile(filePath, 'utf8'));
 
+  it.each([[true, 'queue'], [false, 'steer']])('migrates legacy queueModeEnabled=%j without losing unrelated fields', async (value, expected) => {
+    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime(createSettingsHelpers({}));
+    const preferences = path.join(tempRoot, 'preferences.json');
+    try {
+      const original = { queueModeEnabled: value, inputHistoryLimit: 40, customKey: 'keep' };
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify(original));
+      expect(await runtime.readSettingsFromDisk()).toMatchObject({ followUpBehavior: expected, inputHistoryLimit: 40 });
+      expect(await readJson(settingsFilePath)).toEqual(original);
+      expect(runtime.readValidSettingsSnapshot().settings.followUpBehavior).toBe(expected);
+      const migrated = await runtime.readSettingsFromDiskMigrated();
+      expect(migrated).not.toHaveProperty('queueModeEnabled');
+      expect(await readJson(settingsFilePath)).toMatchObject({ followUpBehavior: expected, customKey: 'keep' });
+      expect(await readJson(settingsFilePath)).not.toHaveProperty('queueModeEnabled');
+      const { fields } = await readJson(preferences);
+      expect(fields.followUpBehavior.value).toBe(expected);
+      expect(fields.inputHistoryLimit.value).toBe(40);
+      expect(fields).not.toHaveProperty('queueModeEnabled');
+      await runtime.readSettingsFromDiskMigrated();
+      expect((await readJson(preferences)).fields).toEqual(fields);
+      await expect(fsPromises.stat(path.join(tempRoot, 'settings.legacy-profile.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally { await cleanup(); }
+  });
+
+  it.each([
+    [{ queueModeEnabled: { value: false, updatedAt: 10 } }, 'steer'],
+    [{ queueModeEnabled: { value: false, updatedAt: 10 }, followUpBehavior: { value: 'queue', updatedAt: 20 } }, 'queue'],
+  ])('prefers the profile over the mirror, then modern over legacy within it (%j)', async (fields, expected) => {
+    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime(createSettingsHelpers({}));
+    const preferences = path.join(tempRoot, 'preferences.json');
+    try {
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify({ followUpBehavior: 'queue' }));
+      await fsPromises.writeFile(preferences, JSON.stringify({ version: 1, fields }));
+      expect((await runtime.readSettingsFromDisk()).followUpBehavior).toBe(expected);
+      await runtime.persistSettings({ inputHistoryLimit: 19 });
+      const saved = (await readJson(preferences)).fields;
+      expect(saved.followUpBehavior.value).toBe(expected);
+      expect(saved).not.toHaveProperty('queueModeEnabled');
+      expect(await readJson(settingsFilePath)).toMatchObject({ followUpBehavior: expected, inputHistoryLimit: 19 });
+    } finally { await cleanup(); }
+  });
+
+  it('backs up only displaced profile bases, never overwrites an earlier value and keeps the file private', async () => {
+    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime();
+    const backup = path.join(tempRoot, 'settings.legacy-profile.json');
+    const fields = {
+      fontSize: { updatedAt: 1, surfaces: { mobile: { value: 130, updatedAt: 1 } } },
+      inputHistoryLimit: { value: 30, updatedAt: 2 },
+    };
+    try {
+      const original = {
+        fontSize: 120, inputHistoryLimit: 20, lightThemeId: 'legacy', darkThemeId: 'same',
+        projects: [], mobileKeyboardMode: 'native', arbitrary: 'ignored', managedRemoteTunnelPresetTokens: { demo: 'not-for-backup' },
+      };
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify(original));
+      await fsPromises.writeFile(path.join(tempRoot, 'preferences.json'), JSON.stringify({ version: 1, fields }));
+      await fsPromises.writeFile(backup, JSON.stringify({ lightThemeId: 'first' }));
+      await runtime.writeSettingsToDisk({ fontSize: 100, darkThemeId: 'same' });
+      expect(await readJson(backup)).toEqual({ fontSize: 120, lightThemeId: 'first' });
+      if (process.platform !== 'win32') expect((await fsPromises.stat(backup)).mode & 0o777).toBe(0o600);
+      expect((await runtime.readSettingsFromDisk({ surface: 'mobile' })).fontSize).toBe(130);
+    } finally { await cleanup(); }
+  });
+
+  it('preserves the legacy boolean before the modern preference displaces it', async () => {
+    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime(createSettingsHelpers({}));
+    try {
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify({ queueModeEnabled: false }));
+      const fields = { followUpBehavior: { value: 'queue', updatedAt: 20 } };
+      await fsPromises.writeFile(path.join(tempRoot, 'preferences.json'), JSON.stringify({ version: 1, fields }));
+      expect((await runtime.readSettingsFromDiskMigrated()).followUpBehavior).toBe('queue');
+      expect(await readJson(path.join(tempRoot, 'settings.legacy-profile.json'))).toEqual({ queueModeEnabled: false });
+    } finally { await cleanup(); }
+  });
+
+  it('does not overwrite a corrupt backup or displace legacy keys if publishing the backup fails', async () => {
+    const fs = {
+      ...fsPromises,
+      rename: async (source, target) => {
+        if (target.endsWith('settings.legacy-profile.json')) throw new Error('backup write failed');
+        await fsPromises.rename(source, target);
+      },
+    };
+    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime({ fs });
+    const backup = path.join(tempRoot, 'settings.legacy-profile.json');
+    const preferences = path.join(tempRoot, 'preferences.json');
+    try {
+      const original = { fontSize: 120 };
+      const profile = { version: 1, fields: {} };
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify(original));
+      await fsPromises.writeFile(preferences, JSON.stringify(profile));
+      for (const [text, message] of [['{torn', 'malformed JSON'], ['[]', 'expected an object'], ['{"darkThemeId":"first"}', 'backup write failed']]) {
+        await fsPromises.writeFile(backup, text);
+        await expect(runtime.writeSettingsToDisk({ fontSize: 110 })).rejects.toThrow(message);
+        expect(await fsPromises.readFile(backup, 'utf8')).toBe(text);
+        expect(await readJson(settingsFilePath)).toEqual(original);
+        expect(await readJson(preferences)).toEqual(profile);
+        expect((await fsPromises.readdir(tempRoot)).filter((name) => name.includes('.tmp-'))).toEqual([]);
+      }
+    } finally { await cleanup(); }
+  });
+
+  it('does not seed a preferences file from a torn legacy document and retries after repair', async () => {
+    const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime(createSettingsHelpers({}));
+    const preferences = path.join(tempRoot, 'preferences.json');
+    try {
+      await fsPromises.writeFile(settingsFilePath, '{"queueModeEnabled":');
+      await runtime.readSettingsFromDiskMigrated();
+      expect(runtime.readValidSettingsSnapshot().unreadable).toBe(true);
+      await expect(fsPromises.stat(preferences)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(await fsPromises.readFile(settingsFilePath, 'utf8')).toBe('{"queueModeEnabled":');
+      await fsPromises.writeFile(settingsFilePath, JSON.stringify({ queueModeEnabled: false, fontSize: 110 }));
+      await runtime.readSettingsFromDiskMigrated();
+      expect((await readJson(preferences)).fields).toMatchObject({ followUpBehavior: { value: 'steer' }, fontSize: { value: 110 } });
+    } finally { await cleanup(); }
+  });
+
   it('seeds preferences.json from the profile keys of an existing settings.json and leaves that file intact', async () => {
     const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime();
     try {

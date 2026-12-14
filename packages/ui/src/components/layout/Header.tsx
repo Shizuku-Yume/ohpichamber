@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import {
@@ -6,52 +6,18 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-
 import { useUIStore } from '@/stores/useUIStore';
-import { useSessionUIStore } from '@/sync/session-ui-store';
-import { archiveSessions } from '@/sync/session-archive';
-import { deleteSessions } from '@/sync/session-lifecycle';
-import { updateSessionTitle } from '@/sync/session-metadata-actions';
-import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
-import { formatSessionWorktreeBadge } from '@/sync/session-worktree-contract';
-import { useDirectoryStore as useAppDirectoryStore } from '@/stores/useDirectoryStore';
-import { isChatDirectoryForHome } from '@/lib/chatDirectories';
 import { useProjectsStore } from '@/stores/useProjectsStore';
-import { useGitBranchLabel } from '@/stores/useGitStore';
-import { useGlobalSessionsStore, resolveGlobalSessionDirectory } from '@/stores/useGlobalSessionsStore';
-import { archiveUndoToastOptions, collectSessionSubtreeIds } from '@/components/session/sidebar/sessions/sessionSubtreeActions';
 import { streamPerfCount } from '@/stores/utils/streamDebug';
-
-import { useDesktopWindowControlsLayout } from '@/hooks/useDesktopWindowControlsLayout';
 import { WindowsWindowControls } from '@/components/desktop/WindowsWindowControls';
-import { useDeviceInfo, useTabletStandalonePwaRuntime } from '@/lib/device';
 import { cn } from '@/lib/utils';
-import { useKeybinds } from '@/hooks/useKeybind';
-
 import { SessionSwitcherDropdown } from '@/components/session/SessionSwitcherDropdown';
-import { SessionTabsStrip, type SessionTabMenuArgs } from './SessionTabsStrip';
-import { SessionMenuItemHint } from '@/components/session/SessionMenuItemHint';
-import { MoveSessionDialog } from '@/components/session/MoveSessionDialog';
-import { HeaderSessionActionsMenuItems } from './HeaderSessionActionsMenuItems';
-import { dropdownSessionMenuSlots } from '@/components/session/sidebar/sessions/sessionMenuSlots';
-import { useSessionMarkdownExport } from '@/components/session/sidebar/sessions/useSessionMarkdownExport';
+import { SessionTabsStrip } from './SessionTabsStrip';
 import { HeaderContextUsage } from './HeaderContextUsage';
 import { HeaderProjectControls } from './HeaderProjectControls';
 import { HeaderTerminalAction } from './HeaderTerminalAction';
-import { canUseElectronDesktopIPC, getDesktopMacosMajorVersion, getMiniChatRuntimeArgs, invokeDesktop, isDesktopShell, startDesktopWindowDrag } from '@/lib/desktop';
 import { Icon } from "@/components/icon/Icon";
 import { useI18n } from '@/lib/i18n';
-import { useShallow } from 'zustand/react/shallow';
-import { toast } from '@/components/ui';
-import { handleSessionRenameKeyDown } from '@/components/session/sessionRenameKeyboard';
-import { useIsSessionAiRenamePending } from '@/sync/use-session-ai-rename';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { dropdownTriggerVariants } from '@/components/ui/dropdown-trigger';
@@ -59,25 +25,11 @@ import { useMultiRunTitle } from '@/lib/multirun/useMultiRuns';
 import { titlebarControlsWidthReaderRef } from './titlebarControlsWidth';
 import { useLayoutAnimationMs } from '@/hooks/useLayoutAnimationMs';
 import { LAYOUT_ANIMATION_EASING } from '@/lib/layoutAnimation';
-import { findWorktreeHoldingDirectory } from '@/lib/worktrees/worktreePaths';
+import { useHeaderChrome } from './useHeaderChrome';
+import { useHeaderSession } from './useHeaderSession';
+import { HEADER_ACTION_CLASS, useHeaderSessionActions } from './useHeaderSessionActions';
 
-const HEADER_ACTION_CLASS = 'app-region-no-drag text-muted-foreground data-[popup-open]:text-foreground';
 const DESKTOP_HEADER_ICON_BUTTON_CLASS = cn(buttonVariants({ variant: 'ghost', size: 'xs' }), HEADER_ACTION_CLASS);
-
-const normalize = (value: string): string => {
-  if (!value) return '';
-  const replaced = value.replace(/\\/g, '/');
-  return replaced === '/' ? '/' : replaced.replace(/\/+$/, '');
-};
-
-
-
-type HeaderSessionSnapshot = {
-  title: string | null;
-  directory: string | null;
-  created: number | null;
-  slug: string | null;
-};
 
 export const Header: React.FC = () => {
   streamPerfCount('ui.header.render');
@@ -86,101 +38,34 @@ export const Header: React.FC = () => {
   const layoutAnimationMs = useLayoutAnimationMs();
   const sessionTabsEnabled = useUIStore((state) => state.sessionTabsEnabled);
 
-  const isNewSessionDraftOpen = useSessionUIStore((state) => Boolean(state.newSessionDraft?.open));
-  const currentSessionId = useSessionUIStore((state) => state.currentSessionId);
-  const currentGlobalSession = useGlobalSessionsStore(useShallow(React.useCallback(
-    (state): HeaderSessionSnapshot | null => {
-      if (!currentSessionId) return null;
-      const session = [...state.activeSessions, ...state.archivedSessions]
-        .find((candidate) => candidate.sessionId === currentSessionId);
-      if (!session) return null;
-      return {
-        title: session.title ?? null,
-        directory: resolveGlobalSessionDirectory(session) || null,
-        created: session.createdAt ?? null,
-        slug: null,
-      };
-    },
-    [currentSessionId],
-  )));
-  const activeProject = useProjectsStore(useShallow((state) => {
-    if (!state.activeProjectId) {
-      return null;
-    }
-    const project = state.projects.find((candidate) => candidate.id === state.activeProjectId);
-    return project ? { id: project.id, path: project.path, label: project.label } : null;
-  }));
-  const activeProjectLabel = React.useMemo(() => {
-    if (!activeProject) {
-      return null;
-    }
-
-    const trimmedLabel = activeProject.label?.trim();
-    if (trimmedLabel) {
-      return trimmedLabel;
-    }
-
-    const pathSegments = activeProject.path.split(/[\\/]/).filter(Boolean);
-    return pathSegments[pathSegments.length - 1] ?? null;
-  }, [activeProject]);
-
-  const { isMobile } = useDeviceInfo();
-  const headerRef = React.useRef<HTMLElement | null>(null);
-
-  const [isDesktopApp, setIsDesktopApp] = React.useState<boolean>(() => {
-    if (typeof window === 'undefined') {
-      return false;
-    }
-    return isDesktopShell();
-  });
-  const hasElectronDesktopIPC = React.useMemo(() => canUseElectronDesktopIPC(), []);
-  const isTabletStandalonePwa = useTabletStandalonePwaRuntime();
-  const [isDesktopWindowFullscreen, setIsDesktopWindowFullscreen] = React.useState(false);
-
-  const isMacPlatform = React.useMemo(() => {
-    if (typeof navigator === 'undefined') {
-      return false;
-    }
-    return /Macintosh|Mac OS X/.test(navigator.userAgent || '');
-  }, []);
-
-  const { usesFramelessChrome, side: windowControlsSide } = useDesktopWindowControlsLayout();
-
-  const macosMajorVersion = React.useMemo(() => {
-    if (typeof window === 'undefined') {
-      return null;
-    }
-
-    const injected = getDesktopMacosMajorVersion();
-    if (injected > 0) {
-      return injected;
-    }
-
-    // external: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/User-Agent Safari can report the legacy Mac OS X 10_15_7 platform version.
-    if (typeof navigator === 'undefined') {
-      return null;
-    }
-    const match = (navigator.userAgent || '').match(/Mac OS X (\d+)[._](\d+)/);
-    if (!match) {
-      return null;
-    }
-    const first = Number.parseInt(match[1], 10);
-    const second = Number.parseInt(match[2], 10);
-    if (Number.isNaN(first)) {
-      return null;
-    }
-    return first === 10 ? second : first;
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    setIsDesktopApp(isDesktopShell());
-  }, []);
+  const session = useHeaderSession(t);
+  const {
+    currentSessionId,
+    currentSessionTitle,
+    isNewSessionDraftOpen,
+    activeProjectLabel,
+    currentBranchLabel,
+    isCurrentSessionAiRenaming,
+    worktreeBadgeKind,
+    worktreeBadge,
+    showHeaderMetaRow,
+    openDirectory,
+    handleOpenCurrentMiniChat,
+  } = session;
+  const {
+    isMobile,
+    headerRef,
+    hasElectronDesktopIPC,
+    windowControlsSide,
+    endEdgeOwnedByInWindowControls,
+    headerInsetSpacerWidth,
+    headerControlsSpacerWidth,
+    macosHeaderSizeClass,
+    headerChromeStyle,
+    handleDragStart,
+  } = useHeaderChrome(isSidebarOpen);
 
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
-  const workStatusPanelVisible = useUIStore((state) => state.workStatusPanelVisible);
   const workStatusPanelEnabled = useUIStore((state) => state.workStatusPanelEnabled);
   const setWorkStatusPanelEnabled = useUIStore((state) => state.setWorkStatusPanelEnabled);
   const workStatusPanelFits = useUIStore((state) => state.workStatusPanelFits);
@@ -197,255 +82,17 @@ export const Header: React.FC = () => {
     setWorkStatusPanelEnabled(!workStatusPanelEnabled);
   }, [setWorkStatusOverlayOpen, setWorkStatusPanelEnabled, workStatusOverlayOpen, workStatusPanelEnabled, workStatusPanelFits]);
 
-
-
-  const currentSessionSnapshot = currentSessionId
-    ? currentGlobalSession ?? null
-    : null;
-
-  const lastResolvedSessionRef = React.useRef<{
-    sessionId: string;
-    session: HeaderSessionSnapshot;
-    expiresAt: number;
-  } | null>(null);
-  const [sessionFallbackVersion, setSessionFallbackVersion] = React.useState(0);
-
-  React.useEffect(() => {
-    if (!currentSessionId) {
-      if (lastResolvedSessionRef.current) {
-        lastResolvedSessionRef.current = null;
-        setSessionFallbackVersion((value) => value + 1);
-      }
-      return;
-    }
-
-    if (currentSessionSnapshot) {
-      lastResolvedSessionRef.current = {
-        sessionId: currentSessionId,
-        session: currentSessionSnapshot,
-        expiresAt: Date.now() + 2000,
-      };
-      return;
-    }
-
-    const cached = lastResolvedSessionRef.current;
-    if (!cached || cached.sessionId !== currentSessionId) {
-      return;
-    }
-
-    const remainingMs = cached.expiresAt - Date.now();
-    if (remainingMs <= 0) {
-      lastResolvedSessionRef.current = null;
-      setSessionFallbackVersion((value) => value + 1);
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      if (lastResolvedSessionRef.current?.sessionId === currentSessionId) {
-        lastResolvedSessionRef.current = null;
-      }
-      setSessionFallbackVersion((value) => value + 1);
-    }, remainingMs);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [currentSessionId, currentSessionSnapshot]);
-
-  void sessionFallbackVersion;
-  const currentSession = (() => {
-    if (currentSessionSnapshot) {
-      return currentSessionSnapshot;
-    }
-
-    if (!currentSessionId) {
-      return null;
-    }
-
-    const cached = lastResolvedSessionRef.current;
-    if (cached && cached.sessionId === currentSessionId && cached.expiresAt > Date.now()) {
-      return cached.session;
-    }
-
-    return null;
-  })();
-
-  const worktreePath = useSessionWorktreeStore((state) => {
-    if (!currentSessionId) return '';
-    return state.worktreeMetadata.get(currentSessionId)?.path ?? '';
-  });
-  const currentSessionWorktreeBranch = useSessionWorktreeStore((state) => {
-    if (!currentSessionId) return null;
-    return state.worktreeMetadata.get(currentSessionId)?.branch?.trim() ?? null;
-  });
-
-  const worktreeAttachment = useSessionWorktreeStore((state) =>
-    currentSessionId ? state.getAttachment(currentSessionId) : undefined
-  );
-
-  const worktreeBadge = React.useMemo(() => {
-    if (!worktreeAttachment) return null;
-    return formatSessionWorktreeBadge(worktreeAttachment, {
-      pending: t('gitView.empty.worktreeSetupInProgress'),
-      missing: t('sessions.sidebar.group.worktreeMissing'),
-    });
-  }, [t, worktreeAttachment]);
-
-  const worktreeBadgeKind = React.useMemo(() => {
-    if (!worktreeAttachment) return null;
-    if (worktreeAttachment.legacy) return 'legacy';
-    if (worktreeAttachment.degraded) return 'degraded';
-    if (worktreeAttachment.worktreeStatus === 'pending') return 'pending';
-    if (worktreeAttachment.worktreeStatus === 'missing') return 'missing';
-    if (worktreeAttachment.worktreeStatus === 'invalid') return 'invalid';
-    if (worktreeAttachment.attentionReason) return 'attention';
-    return null;
-  }, [worktreeAttachment]);
-  const worktreeDirectory = React.useMemo(() => {
-    return normalize(worktreePath || '');
-  }, [worktreePath]);
-
-  const sessionDirectory = React.useMemo(() => {
-    return normalize(currentSession?.directory || '');
-  }, [currentSession]);
-  const isCurrentSessionAiRenaming = useIsSessionAiRenamePending(currentSessionId ?? '', sessionDirectory);
-
-  const draftDirectory = useSessionUIStore((state) => {
-    if (!state.newSessionDraft?.open) {
-      return '';
-    }
-    return normalize(state.newSessionDraft.bootstrapPendingDirectory ?? state.newSessionDraft.directoryOverride ?? '');
-  });
-  const draftTarget = useSessionUIStore((state) => state.newSessionDraft.target);
-  const draftProjectId = useSessionUIStore((state) => state.newSessionDraft.selectedProjectId);
-  const selectedSessionDirectory = useSessionUIStore((state) => state.currentSessionDirectory);
-  const homeDirectory = useAppDirectoryStore((state) => state.homeDirectory);
-
-  const openDirectory = React.useMemo(() => {
-    return worktreeDirectory || sessionDirectory || draftDirectory;
-  }, [draftDirectory, sessionDirectory, worktreeDirectory]);
-
-  const catalogWorktreeBranch = useSessionWorktreeStore((state) => {
-    const candidateDirectory = normalize(worktreeDirectory || sessionDirectory || '');
-    if (!candidateDirectory) {
-      return null;
-    }
-
-    for (const worktrees of state.availableWorktreesByProject.values()) {
-      const match = findWorktreeHoldingDirectory(worktrees, candidateDirectory);
-      const branch = match?.branch?.trim();
-      if (branch) {
-        return branch;
-      }
-    }
-
-    return null;
-  });
-
-  const gitBranchForDirectory = useGitBranchLabel(openDirectory || null);
-  const currentBranchLabel = gitBranchForDirectory || currentSessionWorktreeBranch || catalogWorktreeBranch;
-  const isChatContext = isNewSessionDraftOpen
-    ? draftTarget === 'chat'
-    : isChatDirectoryForHome(sessionDirectory || selectedSessionDirectory, homeDirectory);
-
-  const showHeaderMetaRow = !isChatContext && !workStatusPanelVisible
-    && Boolean(activeProjectLabel || currentBranchLabel || (!isNewSessionDraftOpen && worktreeBadgeKind));
-
-
-
-  const currentSessionTitle = React.useMemo(() => {
-    if (!currentSessionId) {
-      return activeProjectLabel ?? 'OhPiChamber';
-    }
-    const trimmedTitle = currentSession?.title?.trim();
-    return trimmedTitle && trimmedTitle.length > 0 ? trimmedTitle : 'Untitled Session';
-  }, [activeProjectLabel, currentSession?.title, currentSessionId]);
-  const [isRenamingHeaderSession, setIsRenamingHeaderSession] = React.useState(false);
-  const [isHeaderSessionMenuOpen, setIsHeaderSessionMenuOpen] = React.useState(false);
-  const pendingHeaderRenameRef = React.useRef<string | null>(null);
-  const [headerSessionTitleDraft, setHeaderSessionTitleDraft] = React.useState('');
-  const [moveSessionTarget, setMoveSessionTarget] = React.useState<{ sessionId: string; directory: string } | null>(null);
-  const sessionExport = useSessionMarkdownExport();
-  const [pendingDeleteSessionId, setPendingDeleteSessionId] = React.useState<string | null>(null);
-  const pendingDeleteSessionTitle = useGlobalSessionsStore((state) => (pendingDeleteSessionId
-    ? state.entityById.get(pendingDeleteSessionId)?.title?.trim() || null
-    : null)) ?? t('sessions.sidebar.session.untitled');
-  const headerRenameFormRef = React.useRef<HTMLFormElement | null>(null);
-  const headerRenameOpenRef = React.useRef(false);
-  headerRenameOpenRef.current = isRenamingHeaderSession;
-
-
-  const beginHeaderSessionRename = React.useCallback(() => {
-    if (!currentSessionId) return;
-    headerRenameOpenRef.current = true;
-    setHeaderSessionTitleDraft(currentSession?.title?.trim() || currentSessionTitle);
-    setIsRenamingHeaderSession(true);
-  }, [currentSession?.title, currentSessionId, currentSessionTitle]);
-
-  const beginHeaderSessionRenameRef = React.useRef(beginHeaderSessionRename);
-  beginHeaderSessionRenameRef.current = beginHeaderSessionRename;
-
-  const focusHeaderRenameInput = React.useCallback((node: HTMLInputElement | null) => {
-    if (!node) return;
-    node.focus();
-    node.select();
-  }, []);
-
-  React.useEffect(() => {
-    setIsHeaderSessionMenuOpen(false);
-    setPendingDeleteSessionId(null);
-    if (currentSessionId && pendingHeaderRenameRef.current === currentSessionId) {
-      pendingHeaderRenameRef.current = null;
-      beginHeaderSessionRenameRef.current();
-      return;
-    }
-    setIsRenamingHeaderSession(false);
-    setHeaderSessionTitleDraft('');
-  }, [currentSessionId]);
-
-  const saveHeaderSessionRename = React.useCallback(async () => {
-    if (!currentSessionId) return;
-    const title = headerSessionTitleDraft.trim();
-    if (title && title !== currentSession?.title?.trim()) {
-      await updateSessionTitle(currentSessionId, title);
-    }
-    setIsRenamingHeaderSession(false);
-  }, [currentSession?.title, currentSessionId, headerSessionTitleDraft]);
-
-  React.useEffect(() => {
-    if (!isRenamingHeaderSession) return;
-    const handleDocumentMouseDown = (event: MouseEvent) => {
-      const target = event.target as Node | null;
-      if (!target || !headerRenameFormRef.current?.contains(target)) {
-        void saveHeaderSessionRename();
-      }
-    };
-    document.addEventListener('mousedown', handleDocumentMouseDown);
-    return () => document.removeEventListener('mousedown', handleDocumentMouseDown);
-  }, [isRenamingHeaderSession, saveHeaderSessionRename]);
-
-  const runHeaderRetentionAction = React.useCallback(async (action: 'archive' | 'delete', sessionId: string) => {
-    const ids = [sessionId, ...collectSessionSubtreeIds(sessionId, [], action === 'delete')];
-    const reopenId = useSessionUIStore.getState().currentSessionId === sessionId ? sessionId : null;
-    if (action === 'delete') {
-      const { failedIds } = await deleteSessions(ids);
-      if (failedIds.length > 0) toast.error(t('sessions.sidebar.session.delete.error'));
-      else toast.success(t('sessions.sidebar.session.delete.success'));
-      return;
-    }
-    const { archivedIds, failedIds } = await archiveSessions(ids);
-    if (failedIds.length > 0) {
-      toast.error(t('sessions.sidebar.session.archive.error'));
-      return;
-    }
-    toast.success(t('sessions.sidebar.session.archive.success'), archiveUndoToastOptions(archivedIds, reopenId, t));
-  }, [t]);
-
-  const confirmHeaderDelete = React.useCallback(async () => {
-    if (!pendingDeleteSessionId) return;
-    setPendingDeleteSessionId(null);
-    await runHeaderRetentionAction('delete', pendingDeleteSessionId);
-  }, [pendingDeleteSessionId, runHeaderRetentionAction]);
+  const {
+    headerRenameForm,
+    renderHeaderSessionMenu,
+    isRenamingHeaderSession,
+    menuReturnsFocus,
+    onMenuOpenChangeComplete,
+    renderSessionTabMenu,
+    moveDialog,
+    exportDialog,
+    deleteDialog,
+  } = useHeaderSessionActions({ session, isMobile, sessionTabsEnabled, t });
 
   const isScheduledSurfaceOpen = useUIStore((state) => state.isScheduledTasksDialogOpen);
   const isArchiveSurfaceOpen = useUIStore((state) => state.isArchivePageOpen);
@@ -492,299 +139,7 @@ export const Header: React.FC = () => {
     return null;
   }, [isArchiveSurfaceOpen, isIntegrationsCatalogSurfaceOpen, overviewRunTitle, runOverviewKey, isScheduledSurfaceOpen, isSourceBoardSurfaceOpen, isOverviewSurfaceOpen, isUsageStatsSurfaceOpen, surfaceProjectLabel, t, worktreesSurfaceProjectId]);
 
-
-  const handleOpenDraftMiniChat = React.useCallback(() => {
-    void invokeDesktop('desktop_open_draft_mini_chat_window', {
-      directory: isChatContext ? '' : draftDirectory,
-      projectId: isChatContext ? null : draftProjectId,
-      ...getMiniChatRuntimeArgs(),
-    }).catch((error) => {
-      console.warn('[header] failed to open draft mini chat window', error);
-    });
-  }, [draftDirectory, draftProjectId, isChatContext]);
-
-  const handleOpenCurrentMiniChat = React.useCallback(() => {
-    if (isNewSessionDraftOpen) {
-      handleOpenDraftMiniChat();
-      return;
-    }
-    if (!currentSessionId) {
-      return;
-    }
-    void invokeDesktop('desktop_open_session_mini_chat_window', {
-      sessionId: currentSessionId,
-      directory: sessionDirectory || normalize(selectedSessionDirectory || '') || worktreeDirectory,
-      ...getMiniChatRuntimeArgs(),
-    }).catch((error) => {
-      console.warn('[header] failed to open session mini chat window', error);
-    });
-  }, [currentSessionId, handleOpenDraftMiniChat, isNewSessionDraftOpen, selectedSessionDirectory, sessionDirectory, worktreeDirectory]);
   const showMiniChatHeaderAction = hasElectronDesktopIPC && (isNewSessionDraftOpen || Boolean(currentSessionId));
-
-  const titlebarLeftInset = React.useMemo(() => {
-    if (isDesktopApp && isMacPlatform && !isDesktopWindowFullscreen) {
-      return '88px';
-    }
-    if (isTabletStandalonePwa) {
-      return 'max(calc(0.75rem + var(--oc-wco-left-inset, 0px)), 5.5rem)';
-    }
-    if (!isDesktopApp || usesFramelessChrome) {
-      return 'calc(0.75rem + var(--oc-wco-left-inset, 0px))';
-    }
-    return '0.75rem';
-  }, [isDesktopApp, isDesktopWindowFullscreen, isMacPlatform, isTabletStandalonePwa, usesFramelessChrome]);
-  const titlebarRightInset = (!isDesktopApp || usesFramelessChrome)
-    ? 'calc(0.625rem + var(--oc-wco-right-inset, 0px))'
-    : '0.625rem';
-  const endEdgeOwnedByInWindowControls = usesFramelessChrome && windowControlsSide !== 'left';
-
-  useEffect(() => {
-    if (typeof document === 'undefined') {
-      return;
-    }
-    document.documentElement.style.setProperty('--oc-titlebar-start-inset', titlebarLeftInset);
-    document.documentElement.style.setProperty('--oc-titlebar-left-inset', titlebarLeftInset);
-  }, [titlebarLeftInset]);
-
-  const headerInsetSpacerWidth = isSidebarOpen ? '0.75rem' : 'var(--oc-titlebar-start-inset, 0.75rem)';
-  const headerControlsSpacerWidth = isSidebarOpen
-    ? '0px'
-    : 'calc(var(--oc-titlebar-controls-width, 5.5rem) + 0.5rem)';
-
-  useEffect(() => {
-    if (!isDesktopApp || !isMacPlatform) {
-      setIsDesktopWindowFullscreen(false);
-      return;
-    }
-
-    let disposed = false;
-
-    const syncFullscreenState = async () => {
-      try {
-        const fullscreen = await invokeDesktop<boolean>('desktop_is_window_fullscreen');
-        if (!disposed) {
-          setIsDesktopWindowFullscreen(fullscreen === true);
-        }
-      } catch {
-        if (!disposed) {
-          setIsDesktopWindowFullscreen(false);
-        }
-      }
-    };
-
-    const onResize = () => {
-      void syncFullscreenState();
-    };
-
-    void syncFullscreenState();
-    window.addEventListener('ohpichamber:window-resized', onResize);
-
-    return () => {
-      disposed = true;
-      window.removeEventListener('ohpichamber:window-resized', onResize);
-    };
-  }, [isDesktopApp, isMacPlatform]);
-
-  const macosHeaderSizeClass = React.useMemo(() => {
-    if (!isDesktopApp || !isMacPlatform || macosMajorVersion === null) {
-      return '';
-    }
-    if (macosMajorVersion >= 26) {
-      return 'h-11';
-    }
-    if (macosMajorVersion <= 15) {
-      return 'h-14';
-    }
-    return '';
-  }, [isDesktopApp, isMacPlatform, macosMajorVersion]);
-
-  const titlebarMinHeight = React.useMemo(() => {
-    if (isDesktopApp && isMacPlatform && !isDesktopWindowFullscreen) {
-      return macosMajorVersion !== null && macosMajorVersion <= 15 ? '56px' : '44px';
-    }
-    return '0px';
-  }, [isDesktopApp, isDesktopWindowFullscreen, isMacPlatform, macosMajorVersion]);
-
-  const headerChromeStyle = React.useMemo<React.CSSProperties>(() => {
-    const remFloor = isDesktopApp && isMacPlatform ? '2.75rem' : '3rem';
-    const height = `max(${remFloor}, ${titlebarMinHeight}, var(--oc-wco-titlebar-height, 0px))`;
-
-    const sizesItsOwnHeader = isDesktopApp && !usesFramelessChrome;
-
-    if (sizesItsOwnHeader && titlebarMinHeight === '0px') {
-      return {};
-    }
-
-    const style: React.CSSProperties = { minHeight: height, height };
-    if (!endEdgeOwnedByInWindowControls && !sizesItsOwnHeader) {
-      style.paddingInlineEnd = titlebarRightInset;
-    }
-    return style;
-  }, [endEdgeOwnedByInWindowControls, isDesktopApp, isMacPlatform, titlebarRightInset, titlebarMinHeight, usesFramelessChrome]);
-
-  const publishedHeaderHeightRef = React.useRef<number | null>(null);
-  const publishHeaderHeight = React.useCallback((height: number | undefined) => {
-    if (!height || height === publishedHeaderHeightRef.current) {
-      return;
-    }
-    publishedHeaderHeightRef.current = height;
-    document.documentElement.style.setProperty('--oc-header-height', `${height}px`);
-  }, []);
-  const updateHeaderHeight = React.useCallback(() => {
-    if (typeof document === 'undefined') {
-      return;
-    }
-    publishHeaderHeight(headerRef.current?.getBoundingClientRect().height);
-  }, [publishHeaderHeight]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    updateHeaderHeight();
-
-    const node = headerRef.current;
-    if (!node || typeof ResizeObserver === 'undefined') {
-      return () => { };
-    }
-
-    let rafId = 0;
-    const scheduleUpdate = () => {
-      if (rafId) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = 0;
-        updateHeaderHeight();
-      });
-    };
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[entries.length - 1];
-      publishHeaderHeight(entry?.borderBoxSize?.[0]?.blockSize ?? entry?.target.getBoundingClientRect().height);
-    });
-
-    observer.observe(node);
-    window.addEventListener('resize', scheduleUpdate);
-    window.addEventListener('orientationchange', scheduleUpdate);
-
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      observer.disconnect();
-      window.removeEventListener('resize', scheduleUpdate);
-      window.removeEventListener('orientationchange', scheduleUpdate);
-    };
-  }, [publishHeaderHeight, updateHeaderHeight]);
-
-  useEffect(() => {
-    updateHeaderHeight();
-  }, [updateHeaderHeight, isMobile, macosHeaderSizeClass]);
-
-  const handleDragStart = React.useCallback(async (e: React.MouseEvent) => {
-    const target = e.target as HTMLElement;
-    if (target.closest('.app-region-no-drag')) {
-      return;
-    }
-    if (target.closest('button, a, input, select, textarea')) {
-      return;
-    }
-    if (e.button !== 0) {
-      return;
-    }
-    if (isDesktopApp) {
-      await startDesktopWindowDrag();
-    }
-  }, [isDesktopApp]);
-
-
-
-
-  useKeybinds({
-    rename_current_session: () => {
-      if (!currentSessionId || isMobile) return false;
-      beginHeaderSessionRename();
-    },
-    archive_current_session: () => {
-      if (!currentSessionId || isMobile) return false;
-      if (useGlobalSessionsStore.getState().entityById.get(currentSessionId)?.archivedAt !== undefined) return false;
-      void runHeaderRetentionAction('archive', currentSessionId);
-    },
-  });
-
-
-  const requestSessionMove = React.useCallback((sessionId: string, directory: string) => {
-    setMoveSessionTarget({ sessionId, directory });
-  }, []);
-  const exportSession = sessionExport.requestExport;
-
-  const renderSessionTabMenu = React.useCallback(({ session, open, isActive, select, closeOtherTabs, components }: SessionTabMenuArgs) => {
-    const { Item, Separator } = components;
-    return (
-      <>
-        <SessionMenuItemHint hint={t('sessions.sidebar.session.menuHint.closeOtherTabs')}>
-          <Item onClick={closeOtherTabs} className="[&>svg]:me-1">
-            <Icon name="close-circle" className="me-1 h-4 w-4" />{t('header.sessionTabs.closeOtherTabs')}
-          </Item>
-        </SessionMenuItemHint>
-        <Separator />
-        <HeaderSessionActionsMenuItems
-          sessionId={session.sessionId}
-          open={open}
-          slots={components}
-          onRename={() => { if (!isActive) select(); pendingHeaderRenameRef.current = session.sessionId; }}
-          onExport={exportSession}
-          onMoveSession={requestSessionMove}
-          onArchive={() => void runHeaderRetentionAction('archive', session.sessionId)}
-          onDelete={() => setPendingDeleteSessionId(session.sessionId)}
-        />
-      </>
-    );
-  }, [exportSession, requestSessionMove, runHeaderRetentionAction, t]);
-
-  const headerRenameForm = isRenamingHeaderSession ? (
-    <form
-      ref={headerRenameFormRef}
-      data-session-rename-form="header"
-      className="flex w-full min-w-0 items-center gap-2 leading-tight"
-      onPointerDown={(event) => event.stopPropagation()}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void saveHeaderSessionRename();
-      }}
-    >
-      <input
-        ref={focusHeaderRenameInput}
-        value={headerSessionTitleDraft}
-        onChange={(event) => setHeaderSessionTitleDraft(event.target.value)}
-        onKeyDown={(event) => handleSessionRenameKeyDown(event, () => setIsRenamingHeaderSession(false))}
-        placeholder={t('sessions.sidebar.session.menu.rename')}
-        className={cn(
-          'min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground',
-          sessionTabsEnabled ? 'text-[0.8125rem] font-medium leading-4' : 'typography-ui-label text-[0.875rem] font-normal leading-tight',
-        )}
-      />
-      <Button
-        variant="ghost"
-        size="xs"
-        type="submit"
-        aria-label={t('sessions.sidebar.session.rename.save')}
-        title={t('sessions.sidebar.session.rename.save')}
-        className={HEADER_ACTION_CLASS}
-      >
-        <Icon name="check" className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="xs"
-        type="button"
-        onClick={() => setIsRenamingHeaderSession(false)}
-        aria-label={t('sessions.sidebar.session.rename.cancel')}
-        title={t('sessions.sidebar.session.rename.cancel')}
-        className={HEADER_ACTION_CLASS}
-      >
-        <Icon name="close" className="size-4" />
-      </Button>
-    </form>
-  ) : null;
 
   const renderDesktop = () => (
     <div
@@ -890,36 +245,7 @@ export const Header: React.FC = () => {
               ) : null}
             </div>
             <div className="shrink-0">
-              {currentSessionId && !isNewSessionDraftOpen && !isRenamingHeaderSession ? (
-                <DropdownMenu
-                  open={isHeaderSessionMenuOpen}
-                  onOpenChange={setIsHeaderSessionMenuOpen}
-                  onOpenChangeComplete={(open) => {
-                    if (!open && pendingHeaderRenameRef.current && pendingHeaderRenameRef.current === currentSessionId) {
-                      pendingHeaderRenameRef.current = null;
-                      beginHeaderSessionRename();
-                    }
-                  }}
-                >
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className={dropdownTriggerVariants()} aria-label={t('header.sessionActions.openAria')}>
-                      <Icon name="more" className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-[190px]">
-                    <HeaderSessionActionsMenuItems
-                      sessionId={currentSessionId}
-                      open={isHeaderSessionMenuOpen}
-                      slots={dropdownSessionMenuSlots}
-                      onRename={() => { pendingHeaderRenameRef.current = currentSessionId; }}
-                      onExport={exportSession}
-                      onMoveSession={requestSessionMove}
-                      onArchive={() => void runHeaderRetentionAction('archive', currentSessionId)}
-                      onDelete={() => setPendingDeleteSessionId(currentSessionId)}
-                    />
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
+              {renderHeaderSessionMenu()}
             </div>
           </div>
         ) : (
@@ -927,13 +253,8 @@ export const Header: React.FC = () => {
             <SessionTabsStrip
               renderMenu={renderSessionTabMenu}
               suppressActiveTabControls={isRenamingHeaderSession}
-              menuReturnsFocus={() => !headerRenameOpenRef.current}
-              onMenuOpenChangeComplete={(open) => {
-                if (!open && pendingHeaderRenameRef.current && pendingHeaderRenameRef.current === currentSessionId) {
-                  pendingHeaderRenameRef.current = null;
-                  beginHeaderSessionRename();
-                }
-              }}
+              menuReturnsFocus={menuReturnsFocus}
+              onMenuOpenChangeComplete={onMenuOpenChangeComplete}
             >
               <div className="flex min-w-0 flex-col justify-center">
                 {headerRenameForm ?? (
@@ -1019,31 +340,9 @@ export const Header: React.FC = () => {
       >
         {renderDesktop()}
       </header>
-      {moveSessionTarget ? (
-        <MoveSessionDialog
-          open
-          onOpenChange={(open) => { if (!open) setMoveSessionTarget(null); }}
-          sessionId={moveSessionTarget.sessionId}
-          sourceDirectory={moveSessionTarget.directory}
-        />
-      ) : null}
-      {sessionExport.dialog}
-      <Dialog open={pendingDeleteSessionId !== null} onOpenChange={(open) => { if (!open) setPendingDeleteSessionId(null); }}>
-        <DialogContent showCloseButton={false} className="max-w-sm gap-5">
-          <DialogHeader>
-            <DialogTitle>{t('sessions.sidebar.dialogs.deleteSession.title')}</DialogTitle>
-            <DialogDescription>{t('sessions.sidebar.dialogs.deleteSession.single', { sessionTitle: pendingDeleteSessionTitle })}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setPendingDeleteSessionId(null)}>
-              {t('sessions.sidebar.dialogs.cancel')}
-            </Button>
-            <Button variant="destructive" size="sm" onClick={() => void confirmHeaderDelete()}>
-              {t('sessions.sidebar.bulkActions.delete')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {moveDialog}
+      {exportDialog}
+      {deleteDialog}
     </>
   );
 };

@@ -160,7 +160,7 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
         referenceDrafts, editorActions, preferences, largePasteScope, fileIntake, mobileShell,
     });
     const completions = useComposerCompletions({
-        editorState, autocompleteState, draftText, mentionPaths, language, editorActions,
+        editorState, autocompleteState, draftText, mentionPaths, language,
         sessionScope, sendHandlers: sending,
     });
     useComposerFocus({ props, sessionScope, preferences, column, editorState, mobilePanels });
@@ -184,7 +184,7 @@ const ChatInputComponent: React.FC<ChatInputProps> = ({
     const rows = useComposerRows({
         props, draftText, editorState, i18n, preferences, mobileShell, inlineContext, referenceActions,
         sendAvailability, sessionScope, queueState, draftTarget, queueActions: sending,
-        sessionLifecycle, editorActions, footerModes,
+        sessionLifecycle, editorActions, footerModes, sendActions, selection,
     });
     const controls = useComposerControls({
         editorState, mobilePanels, draftText, i18n, preferences, expansion, permissionSettings,

@@ -4,13 +4,8 @@ import React from 'react';
 import type { OmpSettingsState } from '@ohpichamber/agent-contract';
 import { CanonicalApiError, canonicalClient } from '@/api/canonicalClient';
 import { useSettingsDirectory } from '@/hooks/useSettingsDirectory';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useSnippetPickerPreference } from '@/components/comments/snippetInlinePicker';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui';
 import { NumberInput } from '@/components/ui/number-input';
@@ -399,6 +394,7 @@ const MessagesTab: React.FC = () => {
 
 const ComposerTab: React.FC = () => {
   const { form: ompForm, updateSetting: updateOmpSetting, getSectionSettings, loading: ompLoading } = useOmpPageSettings('chat');
+  const { enabled: snippetPickerEnabled, setEnabled: setSnippetPickerEnabled } = useSnippetPickerPreference();
   const composerSettings = getSectionSettings('composer');
   const btwSettings = getSectionSettings('btw');
   const { t } = useI18n();
@@ -433,6 +429,7 @@ const ComposerTab: React.FC = () => {
   const questionsPlacementOptions = useChipOptions(QUESTIONS_PLACEMENT_OPTIONS);
   const historyScopeOptions = useChipOptions(INPUT_HISTORY_SCOPE_OPTIONS);
   const enterSendSelected = enterToSendConfigured ? enterToSend : !isMobile;
+  const snippetPickerName = `${t('settings.page.promptTemplates.title')} · ${t('references.picker.preview.comments')} (/)`;
 
   const handleEnterToSendChange = (enabled: boolean) => {
     setEnterToSend(enabled);
@@ -440,12 +437,9 @@ const ComposerTab: React.FC = () => {
     void updateDesktopSettings({ enterToSend: enabled, enterToSendConfigured: true });
   };
 
-
   const handleInputHistoryLimitChange = (value: number) => {
     const nextLimit = Math.round(value);
-    if (!isInputHistoryLimit(nextLimit)) {
-      return;
-    }
+    if (!isInputHistoryLimit(nextLimit)) return;
     applyInputHistoryLimit(nextLimit);
     void updateDesktopSettings({ inputHistoryLimit: nextLimit });
   };
@@ -541,6 +535,12 @@ const ComposerTab: React.FC = () => {
           </SettingsRadioGroup>
         </SettingsControlGroup>
         <div className={SETTINGS_SPACE_CHECKBOX_CLASS}>
+          <SettingsCheckboxRow
+            checked={snippetPickerEnabled} onChange={setSnippetPickerEnabled}
+            label={t('sessions.sidebar.sections.show', { name: snippetPickerName })}
+            ariaLabel={t('sessions.sidebar.sections.show', { name: snippetPickerName })}
+            settingsItem="chat.snippet-picker"
+          />
           <SettingsCheckboxRow
             checked={allowPromptingSubagentSessions}
             onChange={setAllowPromptingSubagentSessions}

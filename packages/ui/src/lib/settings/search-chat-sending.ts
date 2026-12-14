@@ -8,6 +8,13 @@ export const CHAT_SENDING_SEARCH_ITEMS: readonly SettingsSearchItem[] = [
     keywords: ['composer', 'input', 'send', 'paste', 'follow-up'],
   },
   {
+    id: 'chat.snippet-picker',
+    page: 'chat',
+    titleKey: 'settings.page.promptTemplates.title',
+    descriptionKey: 'references.picker.preview.comments',
+    keywords: ['suggest snippets', 'snippet picker', 'prompt templates', 'autocomplete', 'comments', 'composer', 'slash', '/', '#'],
+  },
+  {
     id: 'chat.spellcheck',
     page: 'chat',
     titleKey: 'settings.ohpichamber.visual.field.enableSpellcheckInTextInputs',

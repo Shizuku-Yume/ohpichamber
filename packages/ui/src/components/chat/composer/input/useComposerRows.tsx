@@ -1,6 +1,8 @@
 import type { useI18n } from '@/lib/i18n';
 import type { useComposerSessionScope } from './useComposerSessionScope';
 import type { useComposerSessionLifecycle } from './useComposerSessionLifecycle';
+import type { useComposerSendActions } from './useComposerSendActions';
+import type { useComposerSelection } from './useComposerSelection';
 import type { useComposerSendAvailability } from './useComposerSendAvailability';
 import type { useComposerReferenceActions } from './useComposerReferenceActions';
 import type { useComposerQueueState } from './useComposerQueueState';
@@ -46,6 +48,8 @@ type Dependencies = {
     mobileShell: Pick<ReturnType<typeof useComposerMobileShell>, 'mobileComposerExpanded' | 'mobileShell'>;
     inlineContext: Pick<ReturnType<typeof useComposerInlineContext>, 'hasDrafts' | 'inlineDraftTarget'>;
     referenceActions: Pick<ReturnType<typeof useComposerReferenceActions>, 'openAttachmentByName'>;
+    sendActions: Pick<ReturnType<typeof useComposerSendActions>, 'willQueue' | 'sendAgentId'>;
+    selection: Pick<ReturnType<typeof useComposerSelection>, 'agents'>;
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'hasContent' | 'pendingFirstSend'>;
     sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'newSessionDraftOpen' | 'isBtwActive' | 'isBtwPanelVisible' | 'hasPendingForm' | 'currentSessionId' | 'currentSessionDirectoryForSync' | 'currentDirectory' | 'setReviewDialogOpen' | 'sessionFolder' | 'btwComposerSessionId'>;
     queueState: Pick<ReturnType<typeof useComposerQueueState>, 'queuedMessages' | 'parentMessageQueueTarget'>;
@@ -59,7 +63,7 @@ type Dependencies = {
 export function useComposerRows({
     props, draftText, editorState, i18n, preferences, mobileShell: mobile, inlineContext, referenceActions,
     sendAvailability, sessionScope, queueState, draftTarget, queueActions, sessionLifecycle,
-    editorActions, footerModes,
+    editorActions, footerModes, sendActions, selection,
 }: Dependencies) {
     const { setMessage } = draftText;
     const { composerRef } = editorState;
@@ -182,6 +186,11 @@ export function useComposerRows({
         ? <ComposerStatusStrip icon="loader-4" spin text={t(footerModes.runOrigin === 'plan' ? 'chat.run.origin.plan' : 'chat.run.origin.goal')} />
         : null;
 
+    const agent = sendActions.sendAgentId ? selection.agents.find(entry => entry.agentId === sendActions.sendAgentId) : null;
+    const nextSendRow = sendActions.willQueue
+        ? <ComposerStatusStrip icon="time" text={t('chat.chatInput.actions.queueMessageAria')} />
+        : agent ? <ComposerStatusStrip icon="robot-2" text={t('chat.queuedMessage.sendsAsAgent', { agent: agent.name })} /> : null;
+
     const hasTopRows = folderMissingRow || worktreeSetupRow || creatingSessionRow || worktreeWaitRow
         || liveSessionId || goalRow || autoReviewRow || prWatchRow || extensionWaitRow || backgroundShellsRow
         || revertRow || queueRow || doneHintRow || reviewHintRow || suggestionRow;
@@ -201,6 +210,7 @@ export function useComposerRows({
             {backgroundShellsRow}
             {revertRow}
             {queueRow}
+            {nextSendRow}
             {doneHintRow}
             {reviewHintRow}
             {suggestionRow}

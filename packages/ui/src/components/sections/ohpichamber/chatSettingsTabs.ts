@@ -49,6 +49,7 @@ const SEARCH_TARGET_TABS = new Map<string, ChatSettingsTab>([
   ['chat.document-attach', 'composer'],
   ['chat.save-pasted-images', 'composer'],
   ['chat.subagent-read-only-banner', 'composer'],
+  ['chat.snippet-picker', 'composer'],
   ['chat.spellcheck', 'composer'],
   ['chat.input-history-scope', 'composer'],
   ['chat.input-history-limit', 'composer'],

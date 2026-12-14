@@ -87,27 +87,50 @@ const rowLabels = () => Array.from(host.querySelectorAll<HTMLElement>('.cursor-p
 async function mountPicker(searchQuery: string) {
   const handle = React.createRef<SnippetAutocompleteHandle>();
   const selected: string[] = [];
+  let closed = 0;
   await act(async () => root.render(
     <SyncProvider directory="/test">
       <I18nProvider>
         <SnippetAutocomplete
           ref={handle}
           searchQuery={searchQuery}
-          onClose={() => undefined}
+          onClose={() => { closed++; }}
           onSnippetSelect={(_snippet, trigger) => { selected.push(trigger); }}
         />
       </I18nProvider>
     </SyncProvider>,
   ));
-  const press = (key: string) => act(async () => handle.current?.handleKeyDown(key));
-  return { press, selected };
+  const press = async (key: string) => {
+    let consumed = false;
+    await act(async () => { consumed = handle.current?.handleKeyDown(key) === true; });
+    return consumed;
+  };
+  return { press, selected, closed: () => closed };
 }
 
-test('pressing Enter on the add row opens snippet settings', async () => {
+test.each(['Enter', 'Tab'])('%s on an unmatched name closes the picker and leaves the key to the field', async key => {
+  const { press, closed, selected } = await mountPicker('3');
+  expect(host.querySelector('.bg-interactive-selection')).toBeNull();
+  expect(await press(key)).toBe(false);
+  expect(closed()).toBe(1);
+  expect(selected).toEqual([]);
+  expect(useSnippetsStore.getState().snippetDraft).toBeNull();
+});
+
+test('hovering over Add does not make Enter create a template', async () => {
+  const { press, closed } = await mountPicker('3');
+  await act(async () => { host.querySelector('.cursor-pointer')?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })); });
+  expect(await press('Enter')).toBe(false);
+  expect(closed()).toBe(1);
+  expect(useSnippetsStore.getState().snippetDraft).toBeNull();
+});
+
+test('pressing Enter on the explicitly selected add row opens snippet settings', async () => {
   const { press } = await mountPicker('ship-it');
   expect(rowLabels()[0]).toBe('Add new snippet');
 
-  await press('Enter'); // selectedIndex is 0 when no matches
+  await press('ArrowDown');
+  expect(await press('Enter')).toBe(true);
   const { useUIStore } = await import('@/stores/useUIStore');
   expect(useUIStore.getState().settingsPage).toBe('snippets');
   expect(useUIStore.getState().isSettingsDialogOpen).toBe(true);
@@ -126,4 +149,47 @@ test('ArrowDown navigates to the next snippet', async () => {
   await press('ArrowDown');
   await press('Enter');
   expect(selected).toEqual(['fix-pr']);
+});
+
+test('the comment picker keeps unmatched keys in the field and inserts a matched native slash template', async () => {
+  const { useCommentFieldPicker } = await import('@/components/comments/useCommentFieldPicker');
+  const written: string[] = [];
+  const Field = () => {
+    const [text, setText] = React.useState('');
+    const picker = useCommentFieldPicker({
+      text, getCaret: () => text.length, replaceRange: (_from, _to, insert) => written.push(insert),
+      caretCoords: () => ({ top: 50, bottom: 70, left: 40 }),
+    });
+    return <div>
+      <input onInput={event => {
+        const value = event.currentTarget.value;
+        setText(value);
+        picker.sync(value, value.length);
+      }} onKeyDown={event => picker.handleKeyDown(event.nativeEvent)} />
+      {picker.picker}
+    </div>;
+  };
+  await act(async () => root.render(<SyncProvider directory="/test"><I18nProvider><Field /></I18nProvider></SyncProvider>));
+  const field = host.querySelector('input');
+  if (!field) throw new Error('Expected the comment field');
+  const type = async (text: string) => {
+    field.value = text;
+    await act(async () => { field.dispatchEvent(new Event('input', { bubbles: true })); });
+  };
+  const key = async (key: string) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    await act(async () => { field.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  await type('#3');
+  expect(document.querySelector('.oc-inline-picker')).toBeNull();
+  for (const action of ['Enter', 'Tab']) {
+    await type('/3');
+    expect(document.querySelector('.oc-inline-picker')).not.toBeNull();
+    expect(await key(action)).toBe(false);
+    expect(document.querySelector('.oc-inline-picker')).toBeNull();
+  }
+  await type('/depl');
+  expect(await key('Enter')).toBe(true);
+  expect(written).toEqual(['/deploy ']);
 });

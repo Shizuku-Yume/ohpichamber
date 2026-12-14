@@ -112,6 +112,34 @@ describe('ChatSettings', () => {
     expect(fourth.getAttribute('aria-checked')).toBe('true');
   });
 
+  test('snippet search opens Composer and its switch controls the native comment picker', async () => {
+    const { getSafeStorage } = await import('@/stores/utils/safeStorage');
+    const { snippetInlinePicker, useSnippetPickerPreference } = await import('@/components/comments/snippetInlinePicker');
+    const results = buildSettingsSearchResults({ query: 'snippet picker', runtimeCtx, t: key => key, getPageTitle: page => page });
+    const entry = results.find(result => result.id === 'chat.snippet-picker');
+    if (!entry) throw new Error('Missing snippet setting');
+    expect(entry.page).toBe('chat');
+    const tab = chatSettingsTabForSearchTarget(entry.id);
+    if (tab !== 'composer') throw new Error('Expected the Composer tab');
+    useChatSettingsTabStore.setState({ tab });
+    try {
+      await act(async () => root.render(<I18nProvider><ChatSettings /></I18nProvider>));
+      const control = host.querySelector<HTMLElement>('[data-settings-item="chat.snippet-picker"] [role="checkbox"]');
+      if (!control) throw new Error('Expected the snippet picker switch');
+      expect(control.getAttribute('aria-checked')).toBe('true');
+      expect(snippetInlinePicker.match('/build', 6)?.query).toBe('build');
+      await act(async () => control.click());
+      expect(control.getAttribute('aria-checked')).toBe('false');
+      expect(snippetInlinePicker.match('/build', 6)).toBeNull();
+      expect(getSafeStorage().getItem('ohpichamber.snippetPickerEnabled')).toBe('false');
+      await act(async () => control.click());
+      expect(snippetInlinePicker.match('/build', 6)?.query).toBe('build');
+    } finally {
+      await act(async () => useSnippetPickerPreference.getState().setEnabled(true));
+      getSafeStorage().removeItem('ohpichamber.snippetPickerEnabled');
+    }
+  });
+
   test('search reaches the office document radios and each choice persists', async () => {
     const result = buildSettingsSearchResults({ query: 'docx', runtimeCtx, t: (key) => key, getPageTitle: (page) => page })
       .find((item) => item.id === 'chat.document-attach');

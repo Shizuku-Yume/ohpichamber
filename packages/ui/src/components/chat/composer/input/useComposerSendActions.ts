@@ -9,12 +9,16 @@ import type { useComposerDraftText } from './useComposerDraftText';
 import type { ComposerSendHandlers } from './composerSendHandlers';
 import React from 'react';
 import type { ResolvedStarter } from '../../useDraftStarters';
+import { selectBuiltinCommandsForDirectory, selectCommandsForDirectory, useCommandsStore } from '@/stores/useCommandsStore';
+import { selectSnippetsForDirectory, useSnippetsStore } from '@/stores/useSnippetsStore';
+import { useComposerTextValue } from '../state/composerText';
+import { planLocalSlashCommand } from '../submit/slashCommands';
 
 type Dependencies = {
-    inlineContext: Pick<ReturnType<typeof useComposerInlineContext>, 'isMobileCommentOpen'>;
-    sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'pendingFirstSend' | 'getCurrentInputSnapshot' | 'isAwaitingInput'>;
+    inlineContext: Pick<ReturnType<typeof useComposerInlineContext>, 'isMobileCommentOpen' | 'hasDrafts'>;
+    sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'pendingFirstSend' | 'getCurrentInputSnapshot' | 'isAwaitingInput' | 'canSend'>;
     sendHandlers: Pick<ComposerSendHandlers, 'handleSubmitRef'>;
-    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'isBtwActive' | 'inputMode' | 'currentSessionId'>;
+    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'isBtwActive' | 'inputMode' | 'currentSessionId' | 'currentDirectory' | 'newSessionDraftOpen' | 'hasPendingForm'>;
     sessionLifecycle: Pick<ReturnType<typeof useComposerSessionLifecycle>, 'currentSessionPhase' | 'autoReviewRunning'>;
     queueState: Pick<ReturnType<typeof useComposerQueueState>, 'followUpBehavior'>;
     queueActions: Pick<ReturnType<typeof useComposerQueueActions>, 'handleQueueMessage'>;
@@ -29,18 +33,35 @@ export function useComposerSendActions({
     const { isMobileCommentOpen } = inlineContext;
     const { pendingFirstSend, getCurrentInputSnapshot, isAwaitingInput } = sendAvailability;
     const { handleSubmitRef } = sendHandlers;
-    const { isBtwActive, inputMode, currentSessionId } = sessionScope;
+    const { isBtwActive, inputMode, currentSessionId, currentDirectory } = sessionScope;
     const { currentSessionPhase, autoReviewRunning } = sessionLifecycle;
     const { followUpBehavior } = queueState;
     const { handleQueueMessage } = queueActions;
     const { composerRef } = editorState;
     const { composerText } = draftText;
 
+    const canFollowUp = Boolean(currentSessionId && !isBtwActive && !isAwaitingInput
+        && inputMode === 'normal' && (currentSessionPhase !== 'idle' || autoReviewRunning));
+    const preview = currentSessionId && !sessionScope.newSessionDraftOpen && !isBtwActive
+        && inputMode === 'normal' && sendAvailability.canSend;
+    const slash = useComposerTextValue(composerText, text => preview ? /^\s*\/\S+/.exec(text)?.[0] : undefined);
+    const local = useCommandsStore(state => Boolean(slash && planLocalSlashCommand(
+        slash, inputMode, inlineContext.hasDrafts, Boolean(currentSessionId), selectBuiltinCommandsForDirectory(state, currentDirectory),
+    )));
+    const willQueue = Boolean(preview && !local && (autoReviewRunning || (canFollowUp && followUpBehavior === 'queue')));
+
+    const directInvocation = !willQueue && !local && !sessionScope.hasPendingForm && !isAwaitingInput && slash?.startsWith('/')
+        ? slash.slice(1) : null;
+    const command = useCommandsStore(state => directInvocation
+        ? selectCommandsForDirectory(state, currentDirectory).find(entry => entry.name === directInvocation) : undefined);
+    const templateAgent = useSnippetsStore(state => directInvocation && !command
+        ? selectSnippetsForDirectory(state, currentDirectory).find(entry => entry.name === directInvocation)?.agentId : undefined);
+    const sendAgentId = command?.agentId ?? templateAgent;
+
     const handlePrimaryAction = React.useCallback(() => {
         if (isMobileCommentOpen()) return;
         if (pendingFirstSend) return;
-        const inputSnapshot = getCurrentInputSnapshot();
-        const canQueue = !isBtwActive && !isAwaitingInput && inputMode === 'normal' && inputSnapshot.hasContent && currentSessionId && (currentSessionPhase !== 'idle' || autoReviewRunning);
+        const canQueue = canFollowUp && getCurrentInputSnapshot().hasContent;
         if (followUpBehavior === 'queue' && canQueue) {
             void handleQueueMessage();
         } else if (followUpBehavior === 'steer' && canQueue) {
@@ -48,7 +69,7 @@ export function useComposerSendActions({
         } else {
             void handleSubmitRef.current();
         }
-    }, [inputMode, getCurrentInputSnapshot, currentSessionId, currentSessionPhase, autoReviewRunning, followUpBehavior, handleQueueMessage, isBtwActive, isAwaitingInput, isMobileCommentOpen, pendingFirstSend, handleSubmitRef]);
+    }, [canFollowUp, getCurrentInputSnapshot, followUpBehavior, handleQueueMessage, isMobileCommentOpen, pendingFirstSend, handleSubmitRef]);
 
     const submitPresetPrompt = React.useCallback((text: string, type: 'command' | 'skill') => {
         const draft = (composerRef.current?.getValue() ?? composerText.get()).trim();
@@ -61,6 +82,6 @@ export function useComposerSendActions({
     }, [submitPresetPrompt]);
 
     return {
-        submitPresetPrompt, handlePrimaryAction, handlePresetChipSubmit,
+        submitPresetPrompt, handlePrimaryAction, handlePresetChipSubmit, willQueue, sendAgentId,
     };
 }

@@ -6,12 +6,11 @@ import { useUIStore } from '@/stores/useUIStore';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { Icon } from '@/components/icon/Icon';
 import { useI18n } from '@/lib/i18n';
+import type { InlinePickerHandle } from '@/components/inline-picker/useInlinePicker';
 import type { Snippet } from '@/types/snippet';
 import { useMobileAutocompleteMaxHeight } from './useMobileAutocompleteMaxHeight';
 
-export interface SnippetAutocompleteHandle {
-  handleKeyDown: (key: string) => void;
-}
+export type SnippetAutocompleteHandle = InlinePickerHandle;
 
 interface SnippetAutocompleteProps {
   searchQuery: string;
@@ -34,9 +33,7 @@ export const SnippetAutocomplete = React.forwardRef<SnippetAutocompleteHandle, S
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const isMobile = useUIStore((state) => state.isMobile);
   const mobileMaxHeight = useMobileAutocompleteMaxHeight(containerRef, true, 240);
-  const [selectedIndex, setSelectedIndex] = React.useState(0);
-  const selectedIndexRef = React.useRef(0);
-  const [filteredSnippets, setFilteredSnippets] = React.useState<Snippet[]>([]);
+  const [selection, setSelection] = React.useState<{ rows: Snippet[]; index: number; keyboard: boolean } | null>(null);
   const itemRefs = React.useRef<(HTMLDivElement | null)[]>([]);
   const directory = useEffectiveDirectory();
   const snippets = useSnippetsStore((state) => selectSnippetsForDirectory(state, directory));
@@ -50,22 +47,25 @@ export const SnippetAutocomplete = React.forwardRef<SnippetAutocompleteHandle, S
     void loadSnippets(directory);
   }, [directory, loadSnippets]);
 
-  React.useEffect(() => {
+  const filteredSnippets = React.useMemo(() => {
     const query = searchQuery.trim();
     const matches = query.length
       ? snippets.filter((snippet) => fuzzyMatch(snippet.name, query))
       : snippets;
-    const sortedMatches = [...matches].sort((a, b) => {
+    return [...matches].sort((a, b) => {
       if (a.scope === 'workspace' && b.scope !== 'workspace') return -1;
       if (a.scope !== 'workspace' && b.scope === 'workspace') return 1;
       return a.name.localeCompare(b.name);
     });
-    setFilteredSnippets(sortedMatches);
-    setSelectedIndex(sortedMatches.length ? 1 : 0);
   }, [searchQuery, snippets]);
 
+  const current = selection?.rows === filteredSnippets ? selection : null;
+  const selectedIndex = current?.index ?? (filteredSnippets.length ? 1 : -1);
+  const pointAt = (index: number) => {
+    if (!current || current.index !== index || current.keyboard) setSelection({ rows: filteredSnippets, index, keyboard: false });
+  };
+
   React.useEffect(() => {
-    selectedIndexRef.current = selectedIndex;
     itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
   }, [selectedIndex]);
 
@@ -100,27 +100,29 @@ export const SnippetAutocomplete = React.forwardRef<SnippetAutocompleteHandle, S
     handleKeyDown: (key: string) => {
       if (key === 'Escape') {
         onClose();
-        return;
+        return true;
       }
       const itemCount = filteredSnippets.length + 1;
-      if (key === 'ArrowDown') {
-        setSelectedIndex((prev) => (prev + 1) % itemCount);
-        return;
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        const index = key === 'ArrowDown' ? (selectedIndex + 1) % itemCount
+          : selectedIndex <= 0 ? itemCount - 1 : selectedIndex - 1;
+        setSelection({ rows: filteredSnippets, index, keyboard: true });
+        return true;
       }
-      if (key === 'ArrowUp') {
-        setSelectedIndex((prev) => (prev - 1 + itemCount) % itemCount);
-        return;
+      if (key !== 'Enter' && key !== 'Tab') return false;
+      const snippet = filteredSnippets[selectedIndex - 1];
+      if (snippet) {
+        chooseSnippet(snippet);
+        return true;
       }
-      if (key === 'Enter' || key === 'Tab') {
-        if (selectedIndexRef.current === 0) {
-          openNewSnippetSettings();
-          return;
-        }
-        const snippet = filteredSnippets[selectedIndexRef.current - 1];
-        if (snippet) chooseSnippet(snippet);
+      if (selectedIndex === 0 && current?.keyboard) {
+        openNewSnippetSettings();
+        return true;
       }
+      onClose();
+      return false;
     },
-  }), [chooseSnippet, filteredSnippets, onClose, openNewSnippetSettings]);
+  }), [chooseSnippet, current, filteredSnippets, onClose, openNewSnippetSettings, selectedIndex]);
 
   return (
     <div ref={containerRef} className="absolute z-[100] min-w-0 w-full max-w-[450px] max-h-60 oc-glass-popover border-2 border-border/60 rounded-xl shadow-none bottom-full mb-2 left-0 flex flex-col" style={mobileMaxHeight !== undefined ? { ...style, maxHeight: mobileMaxHeight } : style}>
@@ -129,7 +131,7 @@ export const SnippetAutocomplete = React.forwardRef<SnippetAutocompleteHandle, S
           ref={(el) => { itemRefs.current[0] = el; }}
           className={cn('flex items-center gap-2 px-3 py-1.5 cursor-pointer rounded-lg typography-ui-label', selectedIndex === 0 && 'bg-interactive-selection')}
           onClick={openNewSnippetSettings}
-          onMouseMove={() => setSelectedIndex(0)}
+          onMouseMove={() => pointAt(0)}
         >
           <Icon name="add" className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="font-medium text-foreground">{t('chat.snippetAutocomplete.action.addNew')}</span>
@@ -140,7 +142,7 @@ export const SnippetAutocomplete = React.forwardRef<SnippetAutocompleteHandle, S
             ref={(el) => { itemRefs.current[index + 1] = el; }}
             className={cn('flex gap-2 px-3 py-1.5 cursor-pointer rounded-lg typography-ui-label', isMobile ? 'items-center' : 'items-start', index + 1 === selectedIndex && 'bg-interactive-selection')}
             onClick={() => chooseSnippet(snippet)}
-            onMouseMove={() => setSelectedIndex(index + 1)}
+            onMouseMove={() => pointAt(index + 1)}
           >
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">

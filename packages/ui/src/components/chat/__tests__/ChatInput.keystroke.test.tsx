@@ -445,33 +445,125 @@ const typeKeys = (view: InstanceType<typeof EditorView>, text: string) => {
   }
 };
 
-test('Enter pressed right after the last key sends the whole text', async () => {
+const mountSessionComposer = async (sessionId: string) => {
+  useDirectoryStore.setState({ currentDirectory: '/workspace' });
+  useSessionUIStore.setState({ currentSessionId: sessionId, currentSessionDirectory: '/workspace',
+    newSessionDraft: { ...useSessionUIStore.getState().newSessionDraft, open: false } });
+  const { container, root } = await mountComposer();
+  const content = container.querySelector<HTMLElement>('.cm-content');
+  const view = content ? EditorView.findFromDOM(content) : null;
+  if (!view) throw new Error('Expected composer editor');
+  const unmount = async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  };
+  return { container, view, unmount };
+};
+
+test('typing @ immediately after Tab on a skill preserves the caret and the OMP resource picker', async () => {
+  const { useSkillsStore } = await import('@/stores/useSkillsStore');
+  const skills = useSkillsStore.getState();
+  const { container, view, unmount } = await mountSessionComposer('ses_skill_pick');
+  try {
+    await act(async () => useSkillsStore.setState({
+      skillsByDirectory: { '/workspace': [{
+        skillId: 'root', name: 'root-skill', scope: 'workspace', description: '', source: 'project', content: '', readOnly: false,
+      }] },
+      loadSkills: async () => true,
+    }));
+    await act(async () => typeKeys(view, '$root'));
+    await act(async () => {
+      view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      expect(view.state.doc.toString()).toBe('$root-skill ');
+      typeKeys(view, '@');
+    });
+    await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); });
+    expect(view.state.doc.toString()).toBe('$root-skill @');
+    expect(view.state.selection.main.head).toBe(view.state.doc.length);
+    expect(container.textContent).toContain('agent://');
+  } finally {
+    await unmount();
+    useSkillsStore.setState(skills);
+  }
+});
+
+test('the next send previews a native profile only for a direct invocation and a clock only when queueing', async () => {
+  const { getSyncChildStores } = await import('@/sync/sync-refs');
+  const { useCommandsStore } = await import('@/stores/useCommandsStore');
+  const { useAgentsStore } = await import('@/stores/useAgentsStore');
+  const { useSnippetsStore } = await import('@/stores/useSnippetsStore');
+  const { useMessageQueueStore } = await import('@/stores/messageQueueStore');
+  const commands = useCommandsStore.getState();
+  const agents = useAgentsStore.getState();
+  const templates = useSnippetsStore.getState();
+  const followUpBehavior = useMessageQueueStore.getState().followUpBehavior;
+  const id = 'ses_send_preview';
+  const { container, view, unmount } = await mountSessionComposer(id);
+  const store = getSyncChildStores().ensureChild('/workspace', { bootstrap: false });
+  const status = store.getState().session_status;
+  const notices = () => [...container.querySelectorAll('[role="status"]')].map(row => row.textContent);
+  const enter = async (text: string) => act(async () => view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length }, userEvent: 'input.type',
+  }));
+  try {
+    await act(async () => {
+      const profile = { agentId: 'profile-1', name: 'Builder', description: '', model: null, allowedTools: null };
+      const resource = { name: 'build', description: '', content: 'Build', source: 'project', scope: 'workspace' as const, editable: true, agentId: profile.agentId };
+      useAgentsStore.setState({ agentsByDirectory: { '/workspace': [profile] } });
+      useCommandsStore.setState({ commandsByDirectory: { '/workspace': [{ ...resource, commandId: 'cmd-build' }] } });
+      useSnippetsStore.setState({ catalogsByDirectory: new Map([['/workspace', { workspaceId: 'workspace', revision: '1',
+        templates: [{ ...resource, name: 'build-template', templateId: 'tpl-build' }] }]]) });
+      useMessageQueueStore.setState({ followUpBehavior: 'queue' });
+    });
+    await enter('/build here');
+    expect(notices()).toContain('Sends as Builder.');
+    await enter('/build-template here');
+    expect(notices()).toContain('Sends as Builder.');
+    await act(async () => store.setState({ session_status: { [id]: 'running' } }));
+    expect(notices()).not.toContain('Sends as Builder.');
+    expect(notices()).toContain('Queue message');
+    await enter('/compact now');
+    expect(notices()).not.toContain('Queue message');
+    await enter('give me #3');
+    expect(notices()).toContain('Queue message');
+    await act(async () => useMessageQueueStore.setState({ followUpBehavior: 'steer' }));
+    expect(notices()).not.toContain('Queue message');
+    await act(async () => {
+      useMessageQueueStore.setState({ followUpBehavior: 'queue' });
+      store.setState({ session_status: { [id]: 'awaiting_input' } });
+    });
+    expect(notices()).not.toContain('Queue message');
+    await act(async () => store.setState({ session_status: { [id]: 'idle' } }));
+    expect(notices()).not.toContain('Queue message');
+    expect(notices()).not.toContain('Sends as Builder.');
+  } finally {
+    await unmount();
+    store.setState({ session_status: status });
+    useCommandsStore.setState(commands);
+    useAgentsStore.setState(agents);
+    useSnippetsStore.setState(templates);
+    useMessageQueueStore.setState({ followUpBehavior });
+  }
+});
+
+test.each(['hello', 'give me #3'])('Enter pressed right after the last key sends the whole text: %s', async (text) => {
   const sent: string[] = [];
   const config = useConfigStore.getState();
   // The composer's send ref rebinds through the draft-submit namespace, so
   // spying on the export intercepts the production call.
   const sendSpy = spyOn(draftSubmit, 'submitSessionMessage').mockImplementation(async (content: string) => { sent.push(content); });
   useConfigStore.setState({ currentProviderId: 'fixture', currentModelId: 'fixture-model' });
-  const container = document.createElement('div');
-  document.body.appendChild(container);
-  const root = createRoot(container);
+  const { view, unmount } = await mountSessionComposer('ses_enter');
   try {
-    await act(async () => root.render(
-      <RuntimeAPIContext.Provider value={runtimeAPIs}><ThemeSystemProvider><I18nProvider><SyncProvider directory="/workspace"><ChatInput /></SyncProvider></I18nProvider></ThemeSystemProvider></RuntimeAPIContext.Provider>,
-    ));
-    const content = container.querySelector<HTMLElement>('.cm-content');
-    const view = content ? EditorView.findFromDOM(content) : null;
-    if (!view) throw new Error('Expected composer editor');
     // One synchronous turn: the keys and Enter all land before React renders.
     await act(async () => {
-      typeKeys(view, 'hello');
+      typeKeys(view, text);
       view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
     });
-    expect(sent).toEqual(['hello']);
+    expect(sent).toEqual([text]);
     expect(view.state.doc.toString()).toBe('');
   } finally {
-    await act(async () => root.unmount());
-    container.remove();
+    await unmount();
     sendSpy.mockRestore();
     useConfigStore.setState({ currentProviderId: config.currentProviderId, currentModelId: config.currentModelId });
   }

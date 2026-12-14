@@ -32,7 +32,7 @@ describe('local diagnostic runtime', () => {
     }
   });
 
-  test('exports the remote server health and probes without local events, paths or hosts', async () => {
+  test('exports only the remote server health without local events, paths or hosts', async () => {
     const originalWindow = globalThis.window;
     const originalResolver = getRuntimeUrlResolver();
     const originalFetch = globalThis.fetch;
@@ -53,7 +53,6 @@ describe('local diagnostic runtime', () => {
           status: 'ok', timestamp: new Date().toISOString(), ohpichamberVersion: '3.0.0', runtime: 'web',
           agentService: { phase: 'ready' },
         });
-        if (url.pathname === '/api/info') return Response.json({ version: '2.0.31', paths: { home: '/home/private-user' } });
         return new Response('upstream secret-123', { status: 503 });
       };
       clearDiagnosticEvents();
@@ -63,18 +62,21 @@ describe('local diagnostic runtime', () => {
       const output = await buildDiagnosticLog();
       expect(output).toContain('Agent service: ready');
       expect(output).toContain('Current health: HTTP 200, status=ok, agent service=ready');
-      expect(output).toContain('[OpenCode API] info probe method=GET route=/api/info function=probeOpenCode http=200 content=json');
-      expect(output).toContain('[OpenCode API] provider probe method=GET route=/api/provider function=probeOpenCode http=503');
       expect(output).toContain('- Local log files, server journal and SSH manager: skipped on a remote runtime');
       expect(output).toContain('- UI/renderer buffer, turn errors and rejected sends: skipped on a remote runtime');
-      expect(requested).not.toContain('/api/diagnostics/local-files');
+      expect(requested).toEqual(['/health']);
+      expect(output).not.toContain('[OpenCode API]');
       expect(/private|secret|devbox|ses_|Bearer/.test(output)).toBe(false);
 
-      globalThis.fetch = async () => { throw new TypeError('Failed to fetch https://devbox.private-host.example'); };
+      requested.length = 0;
+      globalThis.fetch = async (input) => {
+        requested.push(new URL(input instanceof Request ? input.url : input.toString()).pathname);
+        throw new TypeError('Failed to fetch https://devbox.private-host.example');
+      };
       const failed = await buildDiagnosticLog();
       expect(failed).toContain('Current health: unavailable (health request failed or response invalid)');
+      expect(requested).toEqual(['/health']);
       expect(failed).toContain('[server] health probe failed');
-      expect(failed).toContain('[OpenCode API] info probe failed method=GET route=/api/info function=probeOpenCode reason=transport');
       expect(failed).toContain('Agent service: unknown');
       expect(/private|devbox/.test(failed)).toBe(false);
 
@@ -412,10 +414,11 @@ describe('local diagnostic runtime', () => {
     expect(JSON.stringify(result).includes('secret')).toBe(false);
   });
 
-  test('exports a current health snapshot and timed probes without copying health bodies', async () => {
+  test('exports current health and local diagnostics without copying health bodies', async () => {
     const originalWindow = globalThis.window;
     const originalResolver = getRuntimeUrlResolver();
     const originalFetch = globalThis.fetch;
+    const requested: string[] = [];
     try {
       Object.defineProperty(globalThis, 'window', {
         configurable: true,
@@ -427,11 +430,12 @@ describe('local diagnostic runtime', () => {
       setRuntimeUrlResolver(createRuntimeUrlResolver({ apiBaseUrl: 'http://127.0.0.1:3000' }));
       globalThis.fetch = async (input) => {
         const url = new URL(input instanceof Request ? input.url : input.toString());
+        requested.push(url.pathname);
         if (url.pathname === '/health') return Response.json({
+          paths: { home: '/private/file' },
           status: 'ok', timestamp: new Date().toISOString(), ohpichamberVersion: '3.0.0', runtime: 'web',
           agentService: { phase: 'ready', pid: 1234, port: 45207 },
         });
-        if (url.pathname === '/api/info') return Response.json({ version: '2.0.31', paths: { home: '/private/file' } });
         if (url.pathname === '/api/diagnostics/local-files') return Response.json({
           events: [{ at: Date.now(), source: 'proxy', action: 'error: api proxy failed', detail: 'method=GET route=/api/info function=onApiProxyError class=connection_refused message="connect ECONNREFUSED [address]"' }],
           coverage: [],
@@ -441,9 +445,10 @@ describe('local diagnostic runtime', () => {
       clearDiagnosticEvents();
       const output = await buildDiagnosticLog();
       expect(output).toContain('Current health: HTTP 200, status=ok, agent service=ready');
+      expect(requested).toEqual(['/health', '/api/diagnostics/local-files']);
+      expect(output).not.toContain('[OpenCode API]');
       expect(output).toContain('Agent service: ready');
       expect(output).toContain('[server] health probe http=200 timeMs=');
-      expect(output).toContain('[OpenCode API] info probe method=GET route=/api/info function=probeOpenCode http=200 content=json timeMs=');
       expect(output).toContain('[proxy] error: api proxy failed method=GET route=/api/info function=onApiProxyError class=connection_refused message="connect ECONNREFUSED [address]"');
       expect(output.split('[server] health probe').length - 1).toBe(1);
       expect(output).not.toContain('secret');
@@ -465,12 +470,12 @@ describe('local diagnostic runtime', () => {
         const url = new URL(input instanceof Request ? input.url : input.toString());
         if (url.pathname === '/health') return Response.json({ privateValue: 'secret-999' });
         if (url.pathname === '/api/diagnostics/local-files') return Response.json({ events: [], coverage: [] });
-        return new Response('<html>wrong service</html>', { headers: { 'content-type': 'text/html' } });
+        throw new Error('Unexpected diagnostics request');
       };
       const invalid = await buildDiagnosticLog();
       expect(invalid).toContain('Current health: unavailable (health request failed or response invalid)');
       expect(invalid).toContain('[server] health response invalid');
-      expect(invalid).toContain('[OpenCode API] info probe method=GET route=/api/info function=probeOpenCode http=200 content=html timeMs=');
+      expect(invalid).not.toContain('[OpenCode API]');
       expect(invalid).not.toContain('secret-999');
     } finally {
       clearDiagnosticEvents();

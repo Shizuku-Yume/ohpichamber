@@ -70,9 +70,8 @@ export const projectBrowsePlaces = (
 
 type BrowseListMemory = { key: string | null; ready: boolean };
 
-export const browseListMemory = ({ runtimeKey, openCodeView, browseDirectory, filter = '', showHidden = false, listedDirectory, loading, failed }: {
+export const browseListMemory = ({ runtimeKey, browseDirectory, filter = '', showHidden = false, listedDirectory, loading, failed }: {
   runtimeKey: string;
-  openCodeView: boolean;
   browseDirectory: string;
   filter?: string;
   showHidden?: boolean;
@@ -80,7 +79,6 @@ export const browseListMemory = ({ runtimeKey, openCodeView, browseDirectory, fi
   loading: boolean;
   failed: boolean;
 }): BrowseListMemory => {
-  if (openCodeView) return { key: `explorer:${runtimeKey}:opencode`, ready: true };
   const folder = trimTrailingSeparators(browseDirectory.trim().replace(/\\/g, '/'));
   if (!folder) return { key: null, ready: false };
   const listed = trimTrailingSeparators(listedDirectory.trim().replace(/\\/g, '/'));

@@ -389,6 +389,50 @@ function exposedOmpSettingIds(ref) {
   return exposed;
 }
 
+// Resolve only the value arms of a rendered local const. Strings used as
+// conditions (e.g. file.kind === 'legacy.key') aren't anchors.
+function conditionalAnchors(src, name, useIndex) {
+  if (!/^[A-Za-z_]\w*$/.test(name)) return [];
+  const declarations = [...src.matchAll(new RegExp(`\\bconst\\s+${name}\\s*=\\s*([^;]+);`, 'g'))];
+  if (declarations.length !== 1) return [];
+  const [decl] = declarations;
+  if (decl.index > useIndex || !decl[1].includes('?')) return [];
+  // Don't follow a same-named binding out of a sibling block.
+  let depth = 0;
+  for (const brace of stripModuleSyntax(src.slice(decl.index + decl[0].length, useIndex)).match(/[{}]/g) ?? []) {
+    depth += brace === '{' ? 1 : -1;
+    if (depth < 0) return [];
+  }
+  const parts = splitTopLevel(decl[1], ['?', ':']);
+  return parts.flatMap(({ text, offset }) => {
+    if (decl[1][offset + text.length] === '?') return [];
+    const literal = /^(['"])([\w.-]+\.[\w.-]+)\1$/.exec(text.trim());
+    return literal ? [literal[2]] : [];
+  });
+}
+
+// A search action can open a draft, then focus a field rather than an
+// anchor named after the action. Count only concrete, one-hop redirects
+// in the function whose result is handed to the pending-item selector.
+function includeSearchRedirects(ref, items, search) {
+  const file = 'packages/ui/src/components/views/useSettingsSearch.ts';
+  const src = stripComments(readFileAt(ref, file) ?? '');
+  const fn = /\bfunction\s+prepareSettingsSearchTarget\s*\(\s*result\b[^)]*\)\s*(?::\s*string\s*)?\{/.exec(src);
+  if (!fn) return;
+  const start = fn.index + fn[0].length - 1;
+  const end = findMatching(src, start, '{', '}');
+  if (end < 0 || !/\bconst\s+(\w+)\s*=\s*prepareSettingsSearchTarget\(result\);\s*setPendingSearchItemId\(\1\)/.test(stripModuleSyntax(src.slice(end + 1)))) return;
+  const body = src.slice(start + 1, end);
+  const direct = /\bif\s*\(\s*result\.id\s*===\s*['"]([\w.-]+)['"]\s*\)\s*\{\s*return\s+['"]([\w.-]+)['"]\s*;?\s*\}/g;
+  const conditional = /\breturn\s+result\.id\s*===\s*['"]([\w.-]+)['"]\s*\?\s*['"]([\w.-]+)['"]\s*:\s*result\.id\s*;/g;
+  const anchors = new Set(items.keys());
+  for (const [, action, target] of [...body.matchAll(direct), ...body.matchAll(conditional)]) {
+    if (!search.has(action) || !anchors.has(target) || items.has(action)) continue;
+    if (search.get(action).page !== search.get(target)?.page) continue;
+    items.set(action, items.get(target));
+  }
+}
+
 function extractSettingsItems(ref) {
   const files = listTreeFiles(ref, 'packages/ui/src').filter(
     (f) => /\.(ts|tsx)$/.test(f) && !/\.(test|spec)\.(ts|tsx)$/.test(f),
@@ -483,7 +527,9 @@ function extractSettingsItems(ref) {
               }
             } else {
               // Conditional expression or ternary with literals containing `.`
-              const lits = extractQuotedLiterals(expr).filter((s) => s.includes('.'));
+              const lits = /^[A-Za-z_]\w*$/.test(expr)
+                ? conditionalAnchors(src, expr, m.index)
+                : extractQuotedLiterals(expr).filter((s) => s.includes('.'));
               for (const lit of lits) {
                 addItem(lit, { file, line: ln, attr, kind: 'conditional', expr });
               }
@@ -1213,6 +1259,7 @@ function runInventory(opts) {
 
   const upSearch = extractSettingsSearch(upRef);
   const fkSearch = extractSettingsSearch(fkRef);
+  includeSearchRedirects(fkRef, fkItems, fkSearch);
 
   const fkConsumers = scanNonPlumbingIdentifiers(fkRef);
 

@@ -155,32 +155,6 @@ const collectFiles = async (): Promise<FileDiagnostics | null> => {
   }
 };
 
-const infoVersionSchema = z.object({ version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]{1,40})?$/) });
-type OpenCodeProbe = { event: DiagnosticEvent; version?: string };
-
-const probeOpenCode = async (): Promise<OpenCodeProbe[]> => {
-  const endpoints = ['/api/info', '/api/provider', '/api/session/active'];
-  return Promise.all(endpoints.map(async (route): Promise<OpenCodeProbe> => {
-    const startedAt = Date.now();
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6_000);
-    try {
-      const response = await runtimeFetch(getRuntimeUrlResolver().api(route), { signal: controller.signal });
-      const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
-      const content = contentType.includes('html') ? 'html' : contentType.includes('json') ? 'json' : contentType ? 'other' : 'none';
-      const event = { at: Date.now(), source: 'OpenCode API', action: `${route.slice(5)} probe`, detail: `method=GET route=${route} function=probeOpenCode http=${response.status} content=${content} timeMs=${Date.now() - startedAt}` };
-      if (route !== '/api/info' || !response.ok || content !== 'json') return { event };
-      const info = infoVersionSchema.safeParse(await response.json().catch(() => null));
-      return info.success ? { event, version: info.data.version } : { event };
-    } catch {
-      return { event: { at: Date.now(), source: 'OpenCode API', action: `${route.slice(5)} probe failed`, detail: `method=GET route=${route} function=probeOpenCode reason=${controller.signal.aborted ? 'timeout' : 'transport'} timeMs=${Date.now() - startedAt}` } };
-    } finally {
-      clearTimeout(timeout);
-    }
-  }));
-};
-
-
 declare const __APP_VERSION__: string | undefined;
 
 const formatEnvironment = (health: DiagnosticHealthSample | null): string[] => [
@@ -202,28 +176,22 @@ const runtimeChanged = () => `OhPiChamber diagnostic timeline\nGenerated: ${new 
 const buildRemoteDiagnosticLog = async (): Promise<string> => {
   const scope = getRuntimeKey();
   const events: DiagnosticEvent[] = [];
-  const [health, probes] = await Promise.all([
-    readServerHealth((event) => events.push(event)),
-    probeOpenCode(),
-  ]);
+  const health = await readServerHealth((event) => events.push(event));
   if (getRuntimeKey() !== scope) return runtimeChanged();
   const coverage = [
-    'Active runtime: remote; only its health and the OpenCode API probes were read',
+    'Active runtime: remote; only server health was requested',
     'Local log files, server journal and SSH manager: skipped on a remote runtime',
     'UI/renderer buffer, turn errors and rejected sends: skipped on a remote runtime',
     'Remote host logs and containers: not read',
-    'OpenCode log files and output: not read; the startup screen shows the last start error in full',
   ];
-  const at = Date.now();
-  return formatLog(at, health, coverage,
-    mergeDiagnosticEvents(events, probes.map((probe) => probe.event)));
+  return formatLog(Date.now(), health, coverage, events);
 };
 
 export async function buildDiagnosticLog(): Promise<string> {
   if (!isLocalDiagnosticRuntime()) return buildRemoteDiagnosticLog();
   const scope = getRuntimeKey();
   recordDiagnosticEvent({ at: Date.now(), source: 'ui', action: 'diagnostic export requested' });
-  const [health, probes] = await Promise.all([sampleServerHealth(), probeOpenCode()]);
+  const health = await sampleServerHealth();
   const at = Date.now();
   let files: FileDiagnostics | null = null;
   try { files = await collectFiles(); } catch { /* Include all other sources and mark files unavailable. */ }
@@ -247,14 +215,13 @@ export async function buildDiagnosticLog(): Promise<string> {
   ) ?? ['Local file/SSH diagnostics: unavailable (route or IPC failed)'];
   if (!canUseElectronDesktopIPC()) coverage.push('Local SSH manager: unavailable outside desktop');
   coverage.push('Remote SSH host logs and containers: not read');
-  coverage.push('OpenCode log files and output: not read; the startup screen shows the last start error in full');
   coverage.push('Renderer console and errors: captured after app mount; raw arguments are discarded, known error messages use fixed templates');
   coverage.push('Session, directory and message labels: local to this runtime and reset on a runtime switch; names, IDs and paths are not exported');
   coverage.push('Dedicated mobile debug buffer and VS Code output: separate app processes, not in this export');
   coverage.push('File lines: known diagnostic categories and vetted error-message templates only; unknown lines and private identifiers omitted');
   coverage.push(`UI/renderer buffer: 1,500 events or 24 hours; ${getDiagnosticOmittedCount()} older events omitted`);
-  coverage.push('Server journal: bounded history of OpenCode lifecycle transitions and failed HTTP responses');
-  const events = mergeDiagnosticEvents(files?.events ?? [], getDiagnosticEvents(), buffered, probes.map((probe) => probe.event));
+  coverage.push('Server journal: bounded history of server lifecycle transitions and failed HTTP responses');
+  const events = mergeDiagnosticEvents(files?.events ?? [], getDiagnosticEvents(), buffered);
   return formatLog(at, health, coverage, events);
 }
 

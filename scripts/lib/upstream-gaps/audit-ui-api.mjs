@@ -472,22 +472,116 @@ if (INCLUDE_WEB_SRC) uiRoots.push('packages/web/src');
 
 const callerFiles = uiRoots.flatMap((r) => walkFiles(path.join(REPO_ROOT, r), ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'], true));
 
-const apiCalls = [];
+// A closed vocabulary that is only queried via Set.has does not issue
+// requests. Keep any other use (iteration, passing it on, etc.) auditable.
+function membershipTables(src) {
+  const ranges = [];
+  if (!src.includes('/api/')) return ranges;
+  for (const match of src.matchAll(/^[ \t]*const\s+([A-Za-z_]\w*)\s*=\s*new\s+Set\(\s*\[([^\]]*)\]\s*\)\s*;/gm)) {
+    if (!match[2].includes('/api/') || !match[2].split(',').every((v) => /^\s*(?:'[^']*'|"[^"]*")?\s*$/.test(v))) continue;
+    const rest = src.slice(0, match.index) + src.slice(match.index + match[0].length);
+    const refs = [...rest.matchAll(new RegExp(`\\b${match[1]}\\b\\s*(\\.has\\s*\\()?`, 'g'))];
+    if (refs.length && refs.every((ref) => ref[1])) ranges.push([match.index, match.index + match[0].length]);
+  }
+  return ranges;
+}
+
+// Track simple path builders across relative named imports. A builder's
+// bare URL remains a candidate unless every reference was resolved to an
+// audited child path. Check each child at its own call site, not just its
+// parent's prefix.
+const moduleKey = (file) => file.replace(/\.[cm]?[jt]sx?$/, '');
+const pathBuilders = new Map();
+for (const file of callerFiles) {
+  const src = fs.readFileSync(file, 'utf8');
+  for (const match of src.matchAll(/^\s*(?:export\s+)?const\s+([A-Za-z_]\w*)\s*=\s*\([^()\n]*\)\s*(?::\s*string\s*)?=>\s*(?=`\/api\/)/gm)) {
+    const start = match.index + match[0].length;
+    const [literal] = readTemplate(src, start).literals;
+    if (!/^\s*;/.test(src.slice(literal.end)) || literal.value.includes('?')) continue;
+    const key = moduleKey(file);
+    if (!pathBuilders.has(key)) pathBuilders.set(key, new Map());
+    pathBuilders.get(key).set(match[1], { file, start, base: literal.value, uses: 0, children: 0 });
+  }
+}
+
+function buildersIn(file, src) {
+  const builders = new Map(pathBuilders.get(moduleKey(file)));
+  for (const [, names, from] of src.matchAll(/^\s*import\s*\{([^}]+)\}\s*from\s*['"](\.[^'"]+)['"]/gm)) {
+    const imported = pathBuilders.get(moduleKey(path.resolve(path.dirname(file), from)));
+    if (!imported) continue;
+    for (const entry of names.split(',')) {
+      const [name, alias = name] = entry.trim().split(/\s+as\s+/);
+      if (imported.has(name) && /^\w+$/.test(alias)) builders.set(alias, imported.get(name));
+    }
+  }
+  if (builders.size) {
+    const code = stripModuleSyntax(src);
+    for (const [name, builder] of builders) {
+      const references = code.match(new RegExp(`\\b${name}\\b`, 'g')) ?? [];
+      builder.uses += references.length - (builder.file === file ? 1 : 0);
+    }
+  }
+  return builders;
+}
+
+// Resolve file-local URL constants at point of use. Only the declaration
+// is a non-call; a second literal on that line may be a real request.
+function localPaths(src, literals) {
+  if (!src.includes('/api/')) return literals;
+  const paths = new Map();
+  const definitions = new Set();
+  for (const lit of literals) {
+    if (!lit.value.startsWith('/api/') || lit.quote === '`') continue;
+    const decl = /\bconst\s+(\w+)\s*=\s*$/.exec(src.slice(Math.max(0, lit.start - 100), lit.start));
+    if (!decl || !/^\s*;/.test(src.slice(lit.end))) continue;
+    paths.set(decl[1], lit.value);
+    definitions.add(lit);
+  }
+  if (!paths.size) return literals;
+  const uses = [];
+  for (const lit of literals) {
+    if (definitions.has(lit)) continue;
+    const name = /^`\$\{\s*(\w+)\s*\}\//.exec(src.slice(lit.start, lit.end))?.[1];
+    const joined = lit.value.startsWith('/') && /(\w+)\s*\+\s*$/.exec(src.slice(Math.max(0, lit.start - 100), lit.start))?.[1];
+    if (paths.has(name)) uses.push({ ...lit, value: paths.get(name) + lit.value.slice('${EXPR}'.length) });
+    else if (paths.has(joined)) uses.push({ ...lit, value: paths.get(joined) + lit.value });
+    else uses.push(lit);
+  }
+  for (const match of src.matchAll(/\b(?:fetch|runtimeFetch)\s*\(\s*(\w+)(?=\s*[,)])/g)) {
+    if (!paths.has(match[1])) continue;
+    const end = match.index + match[0].length;
+    uses.push({ start: end - match[1].length, end, value: paths.get(match[1]) });
+  }
+  return uses;
+}
+
+const candidates = [];
+const definitions = new Map();
 for (const file of callerFiles) {
   const rel = path.relative(REPO_ROOT, file);
   const src = fs.readFileSync(file, 'utf8');
   const lines = src.split('\n');
-  const lits = extractStringAndTemplateLiterals(src);
+  const lits = localPaths(src, extractStringAndTemplateLiterals(src));
+  const tables = membershipTables(src);
+  const builders = buildersIn(file, src);
+  const definitionsHere = new Map([...builders.values()].filter((b) => b.file === file).map((b) => [b.start, b]));
   for (const lit of lits) {
-    if (!lit.value.includes('/api/')) continue;
+    let { value } = lit;
+    let parent;
+    if (value.startsWith('${EXPR}/') && builders.size) {
+      const call = /^`\$\{\s*(\w+)\([^{}]*?\)\s*\}\//.exec(src.slice(lit.start, lit.end));
+      parent = call && builders.get(call[1]);
+      if (parent) value = parent.base + value.slice('${EXPR}'.length);
+    }
+    if (!value.includes('/api/') || tables.some(([start, end]) => lit.start >= start && lit.end <= end)) continue;
     const line = lineOf(src, lit.start);
     const lineText = lines[line - 1]?.trim() ?? '';
     if (/^(import|export)\b/.test(lineText) && lineText.includes('from')) continue;
-    if (lit.value.startsWith('@/lib/api/') || lit.value.startsWith('@ohpichamber/') || lit.value.startsWith('./') || lit.value.startsWith('../')) continue;
-    if (/^https?:\/\//.test(lit.value) && !/^https?:\/\/(localhost|127\.0\.0\.1|\$\{)/.test(lit.value)) continue;
+    if (value.startsWith('@/lib/api/') || value.startsWith('@ohpichamber/') || value.startsWith('./') || value.startsWith('../')) continue;
+    if (/^https?:\/\//.test(value) && !/^https?:\/\/(localhost|127\.0\.0\.1|\$\{)/.test(value)) continue;
 
-    const apiIdx = lit.value.indexOf('/api/');
-    let apiSub = lit.value.slice(apiIdx);
+    const apiIdx = value.indexOf('/api/');
+    let apiSub = value.slice(apiIdx);
     const endMatch = apiSub.search(/[\s"'`;|)>]/);
     if (endMatch !== -1) apiSub = apiSub.slice(0, endMatch);
     if (apiSub === '/api/' || apiSub === '/api') continue;
@@ -501,20 +595,24 @@ for (const file of callerFiles) {
     norm = norm.replace(/:param$/, (m, offset, full) => (full[offset - 1] === '/' ? ':param' : ''));
     if (!norm || norm === '/api') continue;
 
-    // A base prefix constant (`const API_BASE = '/api/git'`) is not a request: its callers
-    // append the rest of the path in a template this audit does not follow.
-    if (/^(export\s+)?const\s+[\w$]+\s*=\s*\[?\s*['"]\/api\/[^'"]*['"]/.test(lineText)) continue;
-    apiCalls.push({
+    const call = {
       file: rel,
       line,
       raw: apiSub,
       normalized: norm,
       lineText,
       method: inferMethod(src, lit),
-    });
+    };
+    if (parent) parent.children++;
+    if (definitionsHere.has(lit.start)) definitions.set(call, definitionsHere.get(lit.start));
+    candidates.push(call);
   }
 }
 
+const apiCalls = candidates.filter((call) => {
+  const builder = definitions.get(call);
+  return !builder || builder.children === 0 || builder.children !== builder.uses;
+});
 const unmatched = [];
 for (const call of apiCalls) {
   const probe = call.normalized.replace(/:param/g, 'PARAM_SEGMENT');

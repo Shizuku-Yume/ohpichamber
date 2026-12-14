@@ -123,7 +123,7 @@ test('walks up home-relative and Unix paths as before', () => {
 
 describe('browseListMemory', () => {
   const at = (browseDirectory: string, listedDirectory: string, state: { loading?: boolean; failed?: boolean } = {}) => browseListMemory({
-    runtimeKey: 'local', openCodeView: false, browseDirectory, listedDirectory, loading: state.loading ?? false, failed: state.failed ?? false,
+    runtimeKey: 'local', browseDirectory, listedDirectory, loading: state.loading ?? false, failed: state.failed ?? false,
   });
 
   test('returning to a parent through a slow read waits for the parent\'s rows', () => {
@@ -146,17 +146,15 @@ describe('browseListMemory', () => {
 
   test('a filtered folder is its own list, so clearing the filter returns to the full folder\'s offset', () => {
     const view = (filter: string, showHidden = false) => browseListMemory({
-      runtimeKey: 'local', openCodeView: false, browseDirectory: '/work/', filter, showHidden, listedDirectory: '/work', loading: false, failed: false,
+      runtimeKey: 'local', browseDirectory: '/work/', filter, showHidden, listedDirectory: '/work', loading: false, failed: false,
     });
     expect(view('').key).toBe('explorer:local:/work');
     expect(view('ap')).toEqual({ key: 'explorer:local:/work:filter:ap', ready: true });
     expect(view('', true).key).toBe('explorer:local:/work:hidden');
   });
 
-  test('the OpenCode project list and another runtime keep their own offsets', () => {
-    expect(browseListMemory({ runtimeKey: 'remote', openCodeView: true, browseDirectory: '/work', listedDirectory: '', loading: true, failed: false }))
-      .toEqual({ key: 'explorer:remote:opencode', ready: true });
-    expect(browseListMemory({ runtimeKey: 'remote', openCodeView: false, browseDirectory: '/work', listedDirectory: '/work', loading: false, failed: false }).key)
+  test('the same folder in another runtime keeps its own offset', () => {
+    expect(browseListMemory({ runtimeKey: 'remote', browseDirectory: '/work', listedDirectory: '/work', loading: false, failed: false }).key)
       .toBe('explorer:remote:/work');
   });
 });

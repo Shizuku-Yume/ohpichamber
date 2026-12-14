@@ -817,7 +817,7 @@ export const DirectoryExplorerDialog: React.FC<DirectoryExplorerDialogProps> = (
   );
 
   const browseMemory = browseListMemory({
-    runtimeKey, openCodeView: false, browseDirectory: browseDirectoryAbsolutePath,
+    runtimeKey, browseDirectory: browseDirectoryAbsolutePath,
     filter: browseFilterQuery, showHidden, listedDirectory: listing.directory, loading: isLoading, failed: Boolean(browseErrorReason)
   });
   const resultsSection = (

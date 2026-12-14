@@ -229,6 +229,64 @@ test('typed Express calls and converted canonical router owners retain route cov
   assert.match(missing.output, /\[ui-call-no-route\] \/api\/agent\/v1\/sessions\/session\/queue/);
 });
 
+test('a membership vocabulary is not a request, even when a real caller uses the same literal', () => {
+  const file = 'packages/ui/src/api/vocabulary.ts';
+  const vocabulary = `const routes = new Set(['/api/tracker/history']);
+export const known = (route) => routes.has(route);\n`;
+  const fixture = makeFixture({ ...baseFiles(), [file]: vocabulary });
+  const catalog = runGuardrail(fixture);
+  assert.equal(catalog.status, 0, catalog.output);
+  for (const use of [
+    "fetch('/api/tracker/history');",
+    'for (const route of routes) fetch(route);',
+    'dispatchRequests(routes);',
+    "const urls = ['/api/tracker/history']; urls.map((url) => fetch(url));",
+  ]) {
+    fixture.fork(file, vocabulary + use);
+    const result = runGuardrail(fixture);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /\[ui-call-no-route\] \/api\/tracker\/history/);
+  }
+});
+
+test('a constant path is audited at fetch and concatenation sites, not as a bare declaration', () => {
+  const file = 'packages/ui/src/api/uses.ts';
+  const code = "const prefix = '/api/tracker';\nfetch(prefix + '/things');\n";
+  const fixture = makeFixture({ ...baseFiles(), [file]: code });
+  const covered = runGuardrail(fixture);
+  assert.equal(covered.status, 0, covered.output);
+  fixture.fork(file, code + "fetch(`${prefix}/missing`);\nfetch(prefix);\n");
+  const missing = runGuardrail(fixture);
+  assert.equal(missing.status, 1, missing.output);
+  assert.match(missing.output, /\[ui-call-no-route\] \/api\/tracker\/missing/);
+  assert.match(missing.output, /\[ui-call-no-route\] \/api\/tracker\s/);
+});
+
+test('a relative path builder is checked at each child, and bare or unresolved uses still count', () => {
+  const file = 'packages/ui/src/api/load.ts';
+  const client = "import { itemPath as base } from './paths';\n"
+    + 'export const read = (id) => fetch(`${base(id)}/notes`);\n';
+  const fixture = makeFixture({
+    ...baseFiles(),
+    'packages/web/server/lib/trackers/routes.js': TRACKER_ROUTES.replace('app.use(',
+      "app.get('/api/tracker/:id/notes', (_req, res) => res.json([]));\n  app.use("),
+    'packages/ui/src/api/paths.ts': 'export const itemPath = (id: string) => `/api/tracker/${encodeURIComponent(id)}`;\n',
+    [file]: client,
+  });
+  const covered = runGuardrail(fixture);
+  assert.equal(covered.status, 0, covered.output);
+  fixture.fork(file, client + 'export const other = (id) => fetch(`${base(id)}/missing`);');
+  const sibling = runGuardrail(fixture);
+  assert.equal(sibling.status, 1, sibling.output);
+  assert.match(sibling.output, /\[ui-call-no-route\] \/api\/tracker\/:param\/missing/);
+  for (const use of ['fetch(base(id));', 'dispatchRequests(base);']) {
+    fixture.fork(file, client + use);
+    const result = runGuardrail(fixture);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /\[ui-call-no-route\] \/api\/tracker\/:param\b/);
+  }
+});
+
 test('request method inference stops at its own options instead of the next request', () => {
   const files = baseFiles();
   files['packages/ui/src/api/tracker.ts'] = `
@@ -449,6 +507,64 @@ const GUI_WRITTEN_PAGES: Readonly<Record<string, true>> = {
   sessions: true,
 };
 `;
+
+test('conditional const anchors count rendered value arms, not comparison strings or unused locals', () => {
+  const search = 'packages/ui/src/lib/settings/search.ts';
+  const fixture = makeFixture({
+    ...baseFiles(),
+    [search]: "export const SETTINGS_SEARCH_ITEMS = [{ id: 'docs.a', page: 'docs' }, { id: 'docs.b', page: 'docs' }];",
+    'packages/ui/src/components/Docs.tsx': `export function Docs({ scope, kind }) {
+      const unused = flag ? 'docs.unused' : undefined;
+      const anchor = scope === 'global'
+        ? kind === 'docs.condition' ? 'docs.a' : 'docs.b'
+        : undefined;
+      return <div data-settings-item={anchor} />;
+    }`,
+  });
+  const visible = runGuardrail(fixture);
+  assert.equal(visible.status, 0, visible.output);
+  fixture.fork(search, "export const SETTINGS_SEARCH_ITEMS = [{ id: 'docs.condition', page: 'docs' }, { id: 'docs.unused', page: 'docs' }];");
+  const result = runGuardrail(fixture);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /\[settings-search\] docs\.condition/);
+  assert.match(result.output, /\[settings-search\] docs\.unused/);
+});
+
+test('a search redirect must reach a rendered field on the same page via the active selection handler', () => {
+  const page = 'packages/ui/src/components/Notes.tsx';
+  const hook = 'packages/ui/src/components/views/useSettingsSearch.ts';
+  const search = 'packages/ui/src/lib/settings/search.ts';
+  const items = "export const SETTINGS_SEARCH_ITEMS = [{ id: 'notes.create', page: 'notes' }, { id: 'notes.name', page: 'notes' }];";
+  const field = 'export const Field = () => <Row settingsItem="notes.name" />;\n';
+  const handler = `function prepareSettingsSearchTarget(result: SettingsSearchResult): string {
+    if (result.id === 'notes.create') { return 'notes.name'; }
+    return result.id;
+  }
+  const targetId = prepareSettingsSearchTarget(result);
+  setPendingSearchItemId(targetId);`;
+  const fixture = makeFixture({
+    ...baseFiles(),
+    [search]: items,
+    [page]: field + 'export const Add = () => <Button settingsItem="notes.create" />;',
+  });
+  fixture.fork(page, field);
+  fixture.fork(hook, handler);
+  const covered = runGuardrail(fixture);
+  assert.equal(covered.status, 0, covered.output);
+  for (const [file, changed, original] of [
+    [page, 'export const Field = () => <Row />;', field],
+    [hook, handler.replace('setPendingSearchItemId(targetId)', 'log(targetId)'), handler],
+    [hook, handler.replace("return 'notes.name';", "return 'notes.unknown';"), handler],
+    [search, items.replace("id: 'notes.name', page: 'notes'", "id: 'notes.name', page: 'elsewhere'"), items],
+  ]) {
+    fixture.fork(file, changed);
+    const missing = runGuardrail(fixture);
+    assert.equal(missing.status, 1, missing.output);
+    assert.match(missing.output, /\[settings-search\] notes\.create/);
+    assert.match(missing.output, /\[settings-item\] notes\.create/);
+    fixture.fork(file, original);
+  }
+});
 
 test("a row component's anchor template counts for the settings it renders", () => {
   const fixture = makeFixture({

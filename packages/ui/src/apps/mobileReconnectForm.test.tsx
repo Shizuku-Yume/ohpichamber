@@ -17,6 +17,7 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
   const pairingRequests: string[] = [];
   let healthRequests = 0;
   let allowPairing = false;
+  let dropPairing = false;
   let pairingStatus = 400;
   let pairingBody: unknown = {
     type: 'urn:ohpichamber:problem:INVALID_REQUEST',
@@ -34,6 +35,11 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
   const server = await serveTestHttp((request, response) => {
     if (request.url === '/api/client-auth/pairing/redeem') {
       pairingRequests.push(request.method ?? '');
+      if (dropPairing) {
+        response.destroy();
+        return;
+      }
+      if (pairingStatus === 429) response.setHeader('Retry-After', '21');
       response.writeHead(allowPairing ? 200 : pairingStatus, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify(allowPairing
         ? { clientToken: 'synthetic-paired-token' }
@@ -73,7 +79,7 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
         }
         if (plugin === 'CapacitorHttp') {
           const response = await fetch(options.url, { method: options.method, body: options.data === undefined ? undefined : JSON.stringify(options.data), headers: options.headers, redirect: 'manual' });
-          return { status: response.status, data: await response.text(), headers: {}, url: response.url };
+          return { status: response.status, data: await response.text(), headers: Object.fromEntries(response.headers.entries()), url: response.url };
         }
         if (method === blockedTokenOperation && options.prefixedKey.startsWith('ohpichamber.mobile.token.')) {
           blockedAttempts += 1;
@@ -153,14 +159,14 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     expect(await loadMobileConnectionHeaders(saved.id)).toEqual(config);
     expect([...secrets.values()]).toContain('signed-passwordless-session');
     const secretSnapshot = [...secrets.entries()];
-    const expectStorageFailure = async (method: 'internalGetItem' | 'internalSetItem') => {
+    const expectStorageFailure = async (method: 'internalGetItem' | 'internalSetItem', message = 'Could not access secure storage. Try again.') => {
       const before = await loadMobileConnections();
       const revision = getRuntimeSwitchRevision();
       const attempts = blockedAttempts;
       blockedTokenOperation = method;
       await click('form button[type="submit"]');
       await settle(() => blockedAttempts > attempts
-        && document.querySelector('form')?.textContent?.includes('Could not access secure storage. Try again.') === true);
+        && document.querySelector('form')?.textContent?.includes(message) === true);
       blockedTokenOperation = undefined;
       expect(getRuntimeSwitchRevision()).toBe(revision);
       expect(connected).toBe(1);
@@ -173,8 +179,9 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     received.length = 0;
     await act(async () => document.querySelector('input[type="url"]')!.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
     await settle(() => Boolean(document.querySelector('input[type="password"]')));
+    expect(document.body.textContent).toContain('Enter the password set on the host computer.');
     await input('input[type="password"]', 'synthetic-password');
-    await expectStorageFailure('internalSetItem');
+    await expectStorageFailure('internalSetItem', 'Could not save the sign-in credentials to secure storage.');
     await clickText('Use another server');
     expect(await loadMobileConnectionHeaders(saved.id)).toEqual(config);
     expect([...secrets.entries()]).toEqual(secretSnapshot);
@@ -187,6 +194,23 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     await click('[aria-label="Actions for Protected"]');
     await clickText('Edit');
     await settle(() => Boolean(document.querySelector('input[value="synthetic-secret"]')));
+    const headerInputs = [...document.querySelectorAll<HTMLInputElement>('fieldset input')];
+    expect(headerInputs).toHaveLength(2);
+    for (const field of headerInputs) {
+      expect(field.dataset.slot).toBe('input');
+      expect(field.getAttribute('autocomplete')).toBe('off');
+      expect(field.getAttribute('autocorrect')).toBe('off');
+      expect(field.getAttribute('autocapitalize')).toBe('none');
+      expect(field.getAttribute('spellcheck')).toBe('false');
+      expect(field.dir).toBe('ltr');
+      expect(field.required).toBe(true);
+      expect(field.pattern).not.toBe('');
+    }
+    expect(headerInputs[1].type).toBe('password');
+    await input('fieldset input[type="password"]', '');
+    expect(headerInputs[0].required).toBe(false);
+    expect(headerInputs[1].required).toBe(true);
+    expect(document.querySelector('form')!.checkValidity()).toBe(false);
     await click('[aria-label="Remove header"]');
     expect(document.querySelector('form')!.checkValidity()).toBe(true);
     await input('input[placeholder="Paste access token"]', 'synthetic-replacement');
@@ -247,7 +271,7 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
 
     pairingStatus = 429;
     await input('input[type="url"]', pairingLink);
-    await settle(() => document.body.textContent!.includes('Pairing failed (HTTP 429).'));
+    await settle(() => document.body.textContent!.includes('Too many attempts. Try again in 21 s.'));
     expect(pairingRequests).toEqual(['POST', 'POST']);
 
     pairingStatus = 200;
@@ -259,8 +283,25 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     }
     expect(pairingRequests).toHaveLength(4);
 
-    allowPairing = true;
+    const connectionsBeforeFailure = await loadMobileConnections();
+    const revisionBeforeFailure = getRuntimeSwitchRevision();
+    const secretsBeforeFailure = [...secrets.entries()];
     const connectedBeforeLink = connected;
+    dropPairing = true;
+    await input('input[type="url"]', pairingLink);
+    await settle(() => document.body.textContent!.includes('No response from the host. Check the network, then generate a new pairing link.'));
+    expect(pairingRequests).toHaveLength(5);
+    dropPairing = false;
+    allowPairing = true;
+    blockedTokenOperation = 'internalSetItem';
+    await input('input[type="url"]', pairingLink);
+    await settle(() => document.body.textContent!.includes('Could not save the pairing credentials to secure storage.'));
+    blockedTokenOperation = undefined;
+    expect(pairingRequests).toHaveLength(6);
+    expect(connected).toBe(connectedBeforeLink);
+    expect(getRuntimeSwitchRevision()).toBe(revisionBeforeFailure);
+    expect(await loadMobileConnections()).toEqual(connectionsBeforeFailure);
+    expect([...secrets.entries()]).toEqual(secretsBeforeFailure);
     await act(async () => root.render(<I18nProvider><PairingLinkReceiver welcome /></I18nProvider>));
     await settle(() => Boolean(onAppUrlOpen) && launchRequested);
     await clickText('Connect by address');
@@ -280,13 +321,13 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     expect(document.querySelector('[data-slot="dialog-content"]')?.textContent).toContain(url);
     expect(document.querySelector('[data-slot="dialog-content"]')?.textContent).not.toContain('synthetic-fixture');
     expect(healthRequests).toBe(probesBeforeLink);
-    expect(pairingRequests).toHaveLength(4);
+    expect(pairingRequests).toHaveLength(6);
     await clickText('Cancel');
     expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull();
     expect(document.querySelector<HTMLInputElement>('input[type="url"]')?.value).toBe('http://draft.example');
     await click('#mobile-overlay-root [aria-label="Close"]');
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(pairingRequests).toHaveLength(4);
+    expect(pairingRequests).toHaveLength(6);
     expect(connected).toBe(connectedBeforeLink);
 
     if (delivery !== 'getLaunchUrl only') {
@@ -295,14 +336,14 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     expect(confirmations).toBe(1);
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(healthRequests).toBe(probesBeforeLink);
-    expect(pairingRequests).toHaveLength(4);
+    expect(pairingRequests).toHaveLength(6);
     expect(connected).toBe(connectedBeforeLink);
 
     await act(async () => onAppUrlOpen?.({ url: pairingLink }));
     expect(confirmations).toBe(2);
     await clickText('Connect', '[data-slot="dialog-content"] button');
     await settle(() => connected === connectedBeforeLink + 1);
-    expect(pairingRequests).toEqual(['POST', 'POST', 'POST', 'POST', 'POST']);
+    expect(pairingRequests).toEqual(Array(7).fill('POST'));
     expect([...secrets.values()]).toContain('synthetic-paired-token');
 
     // The connected Host may still be processing background requests from the successful pairing.
@@ -338,7 +379,7 @@ test.each(['appUrlOpen', 'getLaunchUrl only', 'appUrlOpen before getLaunchUrl'] 
     await settle(() => toast.getHistory().length === toastsBeforeExpired + 1);
     expect(toast.getHistory().at(-1)).toMatchObject({ title: 'Pairing link is invalid or expired. Generate a new one.' });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(pairingRequests).toHaveLength(5);
+    expect(pairingRequests).toHaveLength(7);
     expect(expiredCandidateRequests).toEqual([]);
     expect(connected).toBe(connectedBeforeExpired);
     expect(getRuntimeApiBaseUrl()).toBe(endpointBeforeExpired);

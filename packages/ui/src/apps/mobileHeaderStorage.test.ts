@@ -85,6 +85,15 @@ test('native header values stay out of metadata and survive reload, edit and rem
   expect(secrets.size).toBe(0);
 });
 
+test('a rejected secure token write does not publish a saved token flag', async () => {
+  failWrite = true;
+  await expect(upsertMobileConnection({
+    label: 'Protected', candidates: [{ kind: 'direct', url }], clientToken: 'synthetic-token',
+  })).rejects.toThrow('Mobile token storage unavailable');
+  expect(await loadMobileConnections()).toEqual([]);
+  expect(secrets.size).toBe(0);
+});
+
 test('failed secret and metadata writes preserve the previous saved headers', async () => {
   const saved = await upsertMobileConnection(connection);
   const edit = { ...connection, id: saved[0].id, requestHeaders: { url, values: { 'X-Proxy': 'replacement' } } };
@@ -149,13 +158,20 @@ test('a failed unregister keeps the durable token for the next launch', async ()
     label: 'Unreadable', serverId: 'srv-unreadable',
     candidates: [{ kind: 'direct', url: 'https://unreadable.example' }], clientToken: 'token-unreadable',
   });
+  const requests: string[] = [];
+  const fetchSpy = spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    requests.push(String(input));
+    return new Response(null, { status: 401 });
+  });
   switchRuntimeEndpoint({ apiBaseUrl: 'https://unreadable.example', runtimeKey: 'server:srv-unreadable', clientToken: 'token-unreadable' });
   secrets.clear();
   try {
     await syncPushTokenToSavedConnections({ token: 'device-token' }, 'register');
     await syncPushTokenToSavedConnections({ token: 'device-token' }, 'unregister');
     expect(await loadStoredPushToken()).toMatchObject({ token: 'device-token' });
+    expect(requests.every((url) => url === 'https://unreadable.example/auth/url-token')).toBe(true);
   } finally {
     switchRuntimeEndpoint({ apiBaseUrl: '', clientToken: null });
+    fetchSpy.mockRestore();
   }
 });

@@ -18,6 +18,7 @@ test('native connection checks disable redirects and keep the browser fallback c
     response.setHeader('Content-Type', 'application/json');
     response.end(JSON.stringify({ authenticated: true }));
   });
+  const passwordlessUrl = `${target.url.origin}/passwordless`;
   const source = await serveTestHttp((_request, response) => {
     response.writeHead(302, { Location: target.url.toString() });
     response.end();
@@ -35,7 +36,7 @@ test('native connection checks disable redirects and keep the browser fallback c
         else secrets.delete(options.prefixedKey);
         return { success: true };
       }
-      if (options.url.startsWith('https://passwordless.example')) {
+      if (options.url.startsWith(passwordlessUrl)) {
         if (options.method === 'POST') {
           expect(options.data).toEqual({ issueSessionToken: true, trustDevice: true });
           return { status: bootstrapStatus, data: bootstrap };
@@ -71,7 +72,7 @@ test('native connection checks disable redirects and keep the browser fallback c
     const { autoConnectLastInstance, upsertMobileConnection, loadMobileConnections, reprobeActiveConnection } = await import('./mobileConnections');
     const { getRuntimeBearerTokenSync } = await import('@/lib/runtime-auth');
     const { switchRuntimeEndpoint } = await import('@/lib/runtime-switch');
-    await upsertMobileConnection({ label: 'Passwordless', candidates: [{ kind: 'direct', url: 'https://passwordless.example' }] });
+    await upsertMobileConnection({ label: 'Passwordless', candidates: [{ kind: 'direct', url: passwordlessUrl }] });
     expect(await autoConnectLastInstance({ fast: false })).toEqual({ status: 'connected' });
     expect(getRuntimeBearerTokenSync()).toBe('signed-passwordless-session');
     expect((await loadMobileConnections())[0].hasToken).toBe(true);
@@ -90,7 +91,7 @@ test('native connection checks disable redirects and keep the browser fallback c
       bootstrap = result;
       metadata.clear();
       secrets.clear();
-      await upsertMobileConnection({ label: 'Passwordless', candidates: [{ kind: 'direct', url: 'https://passwordless.example' }] });
+      await upsertMobileConnection({ label: 'Passwordless', candidates: [{ kind: 'direct', url: passwordlessUrl }] });
       expect(await autoConnectLastInstance({ fast: false })).toEqual({ status: 'unreachable', label: 'Passwordless' });
       expect(getRuntimeBearerTokenSync()).toBe('');
     }

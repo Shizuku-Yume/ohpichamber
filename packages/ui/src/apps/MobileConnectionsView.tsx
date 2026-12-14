@@ -2,6 +2,7 @@ import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import { MobileSheetRow, MobileSheetSection } from '@/components/ui/MobileSheetList';
 import { OhPiChamberLogo } from '@/components/ui/OhPiChamberLogo';
@@ -45,13 +46,58 @@ const isRelayOnly = (connection: { candidates: ReadonlyArray<{ kind: string }> }
 const hasAnyHeader = (headers: MobileHeaderDraft[]): boolean =>
   headers.some(({ name, value }) => name.trim() || value.trim());
 
+type ConnectionController = ReturnType<typeof useMobileConnection>;
+
+const MobilePasswordForm = ({
+  pendingConnection, isPasswordBusy, error, submitPassword, cancelPassword,
+}: Pick<ConnectionController, 'isPasswordBusy' | 'error' | 'submitPassword' | 'cancelPassword'> & {
+  pendingConnection: NonNullable<ConnectionController['pendingConnection']>;
+}) => {
+  const { t } = useI18n();
+  const [password, setPassword] = React.useState('');
+  return (
+    <form className="flex w-full flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void submitPassword(password); }}>
+      <div className="oc-tile rounded-xl p-4">
+        <p dir="auto" className="oc-ui-start-align truncate typography-ui-header font-semibold text-foreground">{pendingConnection.label}</p>
+        <p className="truncate typography-meta text-muted-foreground">
+          {isRelayOnly(pendingConnection) ? t('mobile.connect.relay.badge') : connectionDisplayUrl(pendingConnection)}
+        </p>
+      </div>
+      <p id="mobile-host-password-hint" className="px-1 typography-meta text-muted-foreground">
+        {t('mobile.connect.password.required')}
+      </p>
+      <Input
+        {...mobileInputKeyboardProps}
+        aria-describedby="mobile-host-password-hint"
+        required
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        placeholder={t('mobile.connect.password.placeholder')}
+        aria-label={t('mobile.connect.password.label')}
+        type="password"
+        autoFocus
+        className={mobileConnectionInputClass}
+      />
+      {error ? <p role="alert" className="px-1 typography-meta text-[var(--status-error-text)]">{error}</p> : null}
+      <div className="flex items-center justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={cancelPassword}>
+          {t('mobile.connect.cancelPassword')}
+        </Button>
+        <Button type="submit" disabled={isPasswordBusy || !password.trim()}>
+          {isPasswordBusy ? t('mobile.connect.connecting') : t('mobile.connect.unlockButton')}
+        </Button>
+      </div>
+    </form>
+  );
+};
+
 export const MobileConnectionsView: React.FC<Props> = (props) => {
   const { mode, onConnected } = props;
   const { t } = useI18n();
   const conn = useMobileConnection(onConnected);
   const {
-    connections, isBusy, isPasswordBusy, error, pendingConnection,
-    connect, submitPassword, cancelPassword, saveConnection, removeConnection, setError,
+    connections, isBusy, error, pendingConnection,
+    connect, saveConnection, removeConnection, setError,
   } = conn;
 
   const [formTarget, setFormTarget] = React.useState<FormTarget | null>(null);
@@ -72,7 +118,6 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
   const editingRelayOnly = editingConnection ? isRelayOnly(editingConnection) : false;
 
   const [connectingId, setConnectingId] = React.useState<string | null>(null);
-  const [password, setPassword] = React.useState('');
 
   const [isScanning, setIsScanning] = React.useState(false);
   const scanBlink = useWaitingBlink(isScanning);
@@ -266,7 +311,7 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
   ) : null;
 
   const errorLine = error && !formTarget
-    ? <p className="px-1 text-center typography-meta text-[var(--status-error-text)]">{error}</p>
+    ? <p role="alert" className="px-1 text-center typography-meta text-[var(--status-error-text)]">{error}</p>
     : null;
 
   const logo = (size: number) => (
@@ -401,33 +446,14 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
   );
 
   const passwordPrompt = pendingConnection ? (
-    <form className="flex w-full flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void submitPassword(password); }}>
-      <div className="oc-tile rounded-xl p-4">
-        <p dir="auto" className="oc-ui-start-align truncate typography-ui-header font-semibold text-foreground">{pendingConnection.label}</p>
-        <p className="truncate typography-meta text-muted-foreground">
-          {isRelayOnly(pendingConnection) ? t('mobile.connect.relay.badge') : connectionDisplayUrl(pendingConnection)}
-        </p>
-      </div>
-      <input
-        {...mobileInputKeyboardProps}
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        placeholder={t('mobile.connect.password.placeholder')}
-        aria-label={t('mobile.connect.password.label')}
-        type="password"
-        autoFocus
-        className={mobileConnectionInputClass}
-      />
-      {error ? <p className="px-1 typography-meta text-[var(--status-error-text)]">{error}</p> : null}
-      <div className="flex items-center justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={() => { setPassword(''); cancelPassword(); }}>
-          {t('mobile.connect.cancelPassword')}
-        </Button>
-        <Button type="submit" disabled={isPasswordBusy || !password.trim()}>
-          {isPasswordBusy ? t('mobile.connect.connecting') : t('mobile.connect.unlockButton')}
-        </Button>
-      </div>
-    </form>
+    <MobilePasswordForm
+      key={pendingConnection.id}
+      pendingConnection={pendingConnection}
+      isPasswordBusy={conn.isPasswordBusy}
+      error={error}
+      submitPassword={conn.submitPassword}
+      cancelPassword={conn.cancelPassword}
+    />
   ) : null;
 
   const body = passwordPrompt ?? (leadConnection ? (
@@ -478,7 +504,7 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
           {editingRelayOnly ? null : (
             <label className="flex flex-col gap-1.5">
               <span className="px-1 typography-meta text-muted-foreground">{t('mobile.connect.url.label')}</span>
-              <input
+              <Input
                 {...mobileInputKeyboardProps}
                 value={url}
                 onChange={(event) => handleUrlChange(event.target.value)}
@@ -494,7 +520,7 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
           )}
           <label className="flex flex-col gap-1.5">
             <span className="px-1 typography-meta text-muted-foreground">{t('mobile.instances.label.label')}</span>
-            <input
+            <Input
               value={label}
               onChange={(event) => setLabel(event.target.value)}
               placeholder={t('mobile.instances.label.placeholder')}
@@ -508,7 +534,7 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
           {editingRelayOnly ? null : (
             <label className="flex flex-col gap-1.5">
               <span className="px-1 typography-meta text-muted-foreground">{t('mobile.connect.token.label')}</span>
-              <input
+              <Input
                 {...mobileInputKeyboardProps}
                 value={clientToken}
                 onChange={(event) => setClientToken(event.target.value)}
@@ -524,7 +550,7 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
             <p id="mobile-connection-pairing-error" role="alert" className="px-1 typography-meta text-[var(--status-error-text)]">
               {t('desktopHostSwitcher.error.pairingRejected')}
             </p>
-          ) : error ? <p className="px-1 typography-meta text-[var(--status-error-text)]">{error}</p> : null}
+          ) : error ? <p role="alert" className="px-1 typography-meta text-[var(--status-error-text)]">{error}</p> : null}
           <div className="flex justify-end">
             {mode === 'welcome' && formTarget?.kind === 'add' ? (
               <Button type="submit" disabled={isBusy || isScanning || invalidPairingLink || !url.trim()}>

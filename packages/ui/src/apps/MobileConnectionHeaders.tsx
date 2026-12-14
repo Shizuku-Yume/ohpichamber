@@ -2,6 +2,7 @@ import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useI18n } from '@/lib/i18n';
 
 import { type MobileHeaderDraft } from './mobileRequestHeaders';
@@ -20,7 +21,7 @@ export const MobileConnectionHeaders: React.FC<{
       {value.map((header) => (
         <div key={header.id} className="flex items-start gap-2">
           <div className="min-w-0 flex-1 space-y-2">
-            <input
+            <Input
               {...mobileInputKeyboardProps}
               dir="ltr"
               autoCapitalize="none"
@@ -32,7 +33,7 @@ export const MobileConnectionHeaders: React.FC<{
               pattern="[!#$%&'*+.^_`\|~0-9A-Za-z\-]+"
               required={Boolean(header.value)}
             />
-            <input
+            <Input
               {...mobileInputKeyboardProps}
               dir="ltr"
               autoCapitalize="none"

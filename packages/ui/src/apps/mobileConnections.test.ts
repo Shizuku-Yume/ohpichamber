@@ -750,6 +750,35 @@ describe('relay probe while the runtime is on the relay', () => {
     }
   });
 
+  test('pairing never replays a lost response or closes the shared runtime tunnel', async () => {
+    try {
+      installRelayWindow();
+      const runtime = connectThroughRuntimeTunnel(async (path) => {
+        if (path === '/api/client-auth/pairing/redeem') throw new Error('Response lost');
+        return Response.json({ status: 'ok' });
+      });
+      const connected = mock(() => undefined);
+      let controller: ReturnType<typeof useMobileConnection> | undefined;
+      const Harness = () => {
+        controller = useMobileConnection(connected);
+        return null;
+      };
+      renderToStaticMarkup(createElement(I18nProvider, { children: createElement(Harness) }));
+      if (!controller) throw new Error('Connection controller not mounted');
+      const before = await loadMobileConnections();
+      await controller.redeemPairingConnection({
+        v: 2, pairingId: 'pair_fixture', secret: 'synthetic-only', candidates: [{ type: 'relay', ...liveRelay }],
+      });
+      expect(runtime.requests.filter((path) => path !== '/auth/url-token')).toEqual(['/health', '/api/client-auth/pairing/redeem']);
+      expect(runtime.closedCount()).toBe(0);
+      expect(dials).toHaveLength(0);
+      expect(connected).not.toHaveBeenCalled();
+      expect(await loadMobileConnections()).toEqual(before);
+    } finally {
+      restoreRelayGlobals();
+    }
+  });
+
   test('a probe dials its own tunnel only when the live one gives no answer', async () => {
     try {
       installRelayWindow();
@@ -868,13 +897,14 @@ describe('push notifications across saved instances', () => {
   });
 
   test('a home-network-only active server stops push only when no other saved server can deliver', async () => {
+    const home = await serveTestHttp((_request, response) => { response.writeHead(404).end(); });
     try {
       installTestWindow();
       await upsertMobileConnection({
         label: 'Home', serverId: 'srv-home',
-        candidates: [{ kind: 'direct', url: 'https://home.example' }], clientToken: 'token-home',
+        candidates: [{ kind: 'direct', url: home.url.origin }], clientToken: 'token-home',
       });
-      switchRuntimeEndpoint({ apiBaseUrl: 'https://home.example', runtimeKey: 'server:srv-home', clientToken: 'token-home' });
+      switchRuntimeEndpoint({ apiBaseUrl: home.url.origin, runtimeKey: 'server:srv-home', clientToken: 'token-home' });
       expect(nativePushHasTarget({ localOnly: true })).toBe(false);
       expect(nativePushHasTarget({ localOnly: false })).toBe(true);
 
@@ -884,6 +914,7 @@ describe('push notifications across saved instances', () => {
       });
       expect(nativePushHasTarget({ localOnly: true })).toBe(true);
     } finally {
+      home.close();
       switchRuntimeEndpoint({ apiBaseUrl: '', clientToken: null, runtimeKey: '' });
       restoreGlobals();
     }

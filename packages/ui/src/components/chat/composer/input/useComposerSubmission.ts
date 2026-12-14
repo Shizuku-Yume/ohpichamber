@@ -761,6 +761,7 @@ export function useComposerSubmission({
             const referenceOwner = admittedTarget ? createChatDraftIdentity(submitRuntimeKey, admittedTarget.directory ?? currentDirectory ?? '', admittedTarget.sessionId) : chatDraftIdentity;
             updateLinkedReferencesFor(referenceOwner, (current) => current.filter((reference) => !sentKeys.has(composerReferenceKey(reference))));
         }, (error: unknown) => {
+            transferDraftReferences();
             const adopted = error instanceof AmbiguousSendAdoptedError;
             handleComposerSendFailure(error, {
                 allAttachments: attachedFiles, chatDraftIdentity, restoreConsumedDrafts, restoreComposerText, t,

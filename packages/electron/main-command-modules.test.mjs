@@ -38,9 +38,79 @@ test('extracted commands still go through the main IPC origin and schema checks'
   remote.url = 'https://nonlocal.invalid/';
   const run = (window, command, args = {}) => invoke({ sender: window.webContents }, command, args);
 
+  await t.test('external links reach the OS only through the local window and URL policy', async () => {
+    const opened = [];
+    electron.shell.openExternal = async (url) => { opened.push(url); };
+    const editor = 'vscode://file/tmp/project/index.ts:10';
+    const mail = 'mailto:user@example.test?subject=Hi';
+    const command = 'desktop_open_external_url';
+    await assert.rejects(run(remote, command, { url: editor }), /IPC not available for this origin/);
+    await assert.rejects(run(local, command, { url: 42 }), /Invalid arguments/);
+    assert.equal(await run(local, command, { url: editor }), null);
+    await assert.rejects(run(local, command, { url: 'file:///tmp/project/index.ts' }), /scheme/);
+    await assert.rejects(run(local, command, { url: 'mailto:user@example.test?attach=/etc/passwd' }), /scheme/);
+    assert.equal(await run(local, command, { url: mail }), null);
+    assert.deepEqual(opened, [editor, mail]);
+  });
+
+  await t.test('window actions target the sender and retain the system theme preference', async () => {
+    const actions = [];
+    let minimized = false;
+    remote.setTitle = (title) => actions.push(title);
+    remote.minimize = () => { minimized = true; };
+    remote.isMinimized = () => minimized;
+    await run(remote, 'desktop_set_window_title', { title: 'secondary' });
+    await run(remote, 'desktop_minimize_current_window');
+    assert.deepEqual(actions, ['secondary']);
+    assert.deepEqual(await run(remote, 'desktop_get_current_window_state'), { maximized: false, visible: false });
+    assert.deepEqual(await run(local, 'desktop_get_current_window_state'), { maximized: false, visible: true });
+    await run(local, 'desktop_set_window_theme', { themeMode: 'system', themeVariant: 'dark' });
+    assert.equal(electron.nativeTheme.themeSource, 'system');
+    await assert.rejects(run(local, 'desktop_new_window_for_host', { hostId: 'missing' }), /Host not found/);
+    await assert.rejects(run(local, 'desktop_new_window_at_url', { url: '' }), /Invalid URL/);
+  });
+
+  await t.test('keep-awake changes persist and own at most one power blocker', async () => {
+    const blockers = new Set();
+    let starts = 0;
+    electron.powerSaveBlocker.start = (kind) => {
+      assert.equal(kind, 'prevent-app-suspension');
+      blockers.add(++starts);
+      return starts;
+    };
+    electron.powerSaveBlocker.stop = (id) => blockers.delete(id);
+    electron.powerSaveBlocker.isStarted = (id) => blockers.has(id);
+    const command = 'desktop_set_keep_awake';
+    await assert.rejects(run(remote, command, { enabled: true }), /IPC not available for this origin/);
+    await assert.rejects(run(local, command, { enabled: 1 }), /Invalid arguments/);
+    assert.equal(starts, 0);
+    for (const enabled of [true, true, false]) {
+      const status = { supported: true, enabled, active: enabled };
+      assert.deepEqual(await run(local, command, { enabled }), status);
+      assert.deepEqual(await run(local, 'desktop_get_keep_awake'), status);
+    }
+    assert.equal(starts, 1);
+    assert.equal(blockers.size, 0);
+  });
+
   const save = handlers.get('ohpichamber:file:download');
   const localFrame = local.webContents.mainFrame = { url: local.url, origin: 'ohpichamber-ui://app', parent: null };
   const remoteFrame = remote.webContents.mainFrame = { url: remote.url, parent: null };
+  await t.test('only a packaged top frame receives its own window runtime headers', () => {
+    const readConfig = (window, senderFrame) => {
+      const event = { sender: window.webContents, senderFrame };
+      electron.ipcMain.emit('ohpichamber:read-runtime-config', event);
+      return event.returnValue;
+    };
+    local.__ocRuntimeConfig = { requestHeaders: { 'X-Window': 'primary' } };
+    remote.__ocRuntimeConfig = { requestHeaders: { 'X-Window': 'secondary' } };
+    assert.deepEqual(readConfig(local, localFrame).requestHeaders, { 'X-Window': 'primary' });
+    assert.equal(readConfig(local, { ...localFrame, parent: localFrame }), null);
+    assert.equal(readConfig(remote, remoteFrame), null);
+    delete local.__ocRuntimeConfig;
+    delete remote.__ocRuntimeConfig;
+  });
+
   const open = { op: 'open', name: '../report.bin' };
   const selected = path.join(directory, 'test-report');
   let prompts = 0;
@@ -86,6 +156,8 @@ test('extracted commands still go through the main IPC origin and schema checks'
   for (const command of [
     'desktop_notify', 'desktop_focus_window',
     'desktop_get_quake_mode', 'desktop_get_auto_update',
+    'desktop_dev_tunnel_open', 'desktop_dev_tunnel_close', 'desktop_relay_dev_tunnel_close_all',
+    'desktop_pick_theme_file', 'desktop_set_launch_at_login', 'desktop_clipboard_read_selection',
     'desktop_filter_installed_apps', 'desktop_clear_session_notifications',
   ]) {
     await assert.rejects(run(remote, command), /IPC not available for this origin/);

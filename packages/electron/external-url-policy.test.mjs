@@ -1,34 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseAutoOpenableExternalUrl, parseExternalUrl, tryParseExternalUrl } from './external-url-policy.mjs';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-
-test('the native external URL command opens a confirmed application link', async () => {
-  const main = readFileSync(new URL('./main.mjs', import.meta.url), 'utf8');
-  const handlerMatch = main.match(/'desktop_open_external_url': async \((?:_?browserWindow, )?args\) => \{/);
-  const handlerStart = handlerMatch ? handlerMatch.index : -1;
-  assert.notEqual(handlerStart, -1);
-  const bodyStart = main.indexOf('\n', handlerStart) + 1;
-  const end = main.indexOf('\n  },', bodyStart);
-  const body = main.slice(bodyStart, end);
-  const opened = [];
-  const invoke = vm.runInNewContext(`(async (browserWindow, args) => {\n${body}\n  })`, {
-    tryParseExternalUrl,
-    findConfiguredHostForUrl: () => null,
-    sessionRouteFromUrl: () => null,
-    openHostWindow: async () => null,
-    shell: { openExternal: async (url) => { opened.push(url); } },
-  });
-  const url = 'vscode://file/tmp/project/index.ts:10';
-  await invoke(null, { url });
-  assert.deepEqual(opened, [url]);
-  await assert.rejects(invoke(null, { url: 'file:///tmp/project/index.ts' }), /scheme/);
-  assert.deepEqual(opened, [url]);
-  await assert.rejects(invoke(null, { url: 'mailto:user@example.test?attach=/etc/passwd' }), /scheme/);
-  await invoke(null, { url: 'mailto:user@example.test?subject=Hi' });
-  assert.deepEqual(opened, [url, 'mailto:user@example.test?subject=Hi']);
-});
 
 test('preserves editor file paths, safe mail links, lines and columns for the OS handler', () => {
   for (const url of [

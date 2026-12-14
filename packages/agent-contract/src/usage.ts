@@ -137,6 +137,7 @@ export const UsageStatsSchema = z.strictObject({
   tokens: UsageTokensSchema, cost: AmountSchema, tools: UsageToolsSchema,
   activeDays: CountSchema, streak: CountSchema,
   activity: z.array(z.strictObject({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), steps: CountSchema })),
+  dailyTokens: z.array(z.strictObject({ date: z.iso.date(), total: CountSchema.nullable() })).optional(),
   providers: z.array(UsageProviderSchema).default([]),
   models: z.array(UsageModelSchema),
   avgTtft: AmountSchema.nullable().optional(),

@@ -8,7 +8,7 @@ import { ProviderLogo } from '@/components/ui/ProviderLogo';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { getCurrentIntlLocale, useI18n } from '@/lib/i18n';
+import { getIntlLocale, useI18n } from '@/lib/i18n';
 import type { I18nKey } from '@/lib/i18n';
 import type { UsageAccounts, UsageModel, UsageProvider, UsageStats } from '@ohpichamber/agent-contract';
 import { formatDateTimeForPreference, formatTimeForPreference } from '@/lib/timeFormat';
@@ -20,7 +20,6 @@ const useProjectsInSidebarOrder = <T,>(list: T[]): T[] => list;
 import { useUIStore, type TimeFormatPreference } from '@/stores/useUIStore';
 
 import {
-  USAGE_RANGES,
   averagePer,
   buildActivitySeries,
   cacheHitRate,
@@ -35,7 +34,9 @@ import {
   type TokenSegmentKey,
   type UsageRange,
 } from './usageStatsModel';
-import { selectUsageStatsEntry, selectUsageToolsEntry, useTodayRollover, useUsageStatsStore, type UsageToolsEntry } from './usageStatsStore';
+import { DailyTokenChart } from './DailyTokenChart';
+import { UsageDateRange } from './UsageDateRange';
+import { viewerTimeZone, selectUsageStatsEntry, selectUsageToolsEntry, useTodayRollover, useUsageStatsStore, type UsageToolsEntry } from './usageStatsStore';
 
 const ALL_PROJECTS = '__all__';
 
@@ -53,28 +54,24 @@ const TOKEN_SEGMENT_LABEL_KEYS = {
   cacheWrite: 'usageStats.tokens.cacheWrite',
 } as const satisfies Record<TokenSegmentKey, I18nKey>;
 
-const RANGE_LABEL_KEYS = {
-  '1d': 'usageStats.range.1d',
-  '7d': 'usageStats.range.7d',
-  '30d': 'usageStats.range.30d',
-  '90d': 'usageStats.range.90d',
-  all: 'usageStats.range.all',
-} as const satisfies Record<UsageRange, I18nKey>;
-
 function useUsageStats(range: UsageRange, projectDirectory: string | null, settingsReport: boolean) {
   const selectedProvider = useUsageStatsStore((store) => store.selectedProvider);
   const request = React.useMemo(() => ({ range, projectDirectory, providerId: selectedProvider ?? undefined }), [range, projectDirectory, selectedProvider]);
-  const entry = useUsageStatsStore((store) => selectUsageStatsEntry(store, request));
+  const [timezone, setTimezone] = React.useState(viewerTimeZone);
+  const entry = useUsageStatsStore((store) => selectUsageStatsEntry(store, request, timezone));
   const load = useUsageStatsStore((store) => store.load);
 
-  React.useLayoutEffect(() => {
+  const reload = React.useCallback(() => {
+    setTimezone(viewerTimeZone());
     void load(request);
-  }, [load, request, entry]);
+  }, [load, request]);
+  React.useLayoutEffect(reload, [reload, entry]);
+  useTodayRollover(true, reload);
 
-  const reload = React.useCallback(() => void load(request), [load, request]);
-  useTodayRollover(range === '1d', reload);
-
-  const refresh = React.useCallback(() => void load(request, { force: true }), [load, request]);
+  const refresh = React.useCallback(() => {
+    setTimezone(viewerTimeZone());
+    void load(request, { force: true });
+  }, [load, request]);
   React.useLayoutEffect(() => {
     if (!settingsReport) return;
     return useUsageStatsStore.subscribe((state, previous) => {
@@ -82,7 +79,7 @@ function useUsageStats(range: UsageRange, projectDirectory: string | null, setti
     });
   }, [refresh, settingsReport]);
 
-  const toolsEntry = useUsageStatsStore((store) => selectUsageToolsEntry(store, request));
+  const toolsEntry = useUsageStatsStore((store) => selectUsageToolsEntry(store, request, timezone));
   const toolsRequested = useUsageStatsStore((store) => store.toolsRequested);
   const loadTools = useUsageStatsStore((store) => store.loadTools);
   const hasReport = Boolean(entry?.stats);
@@ -109,10 +106,12 @@ export function UsageStatsView({ className }: { className?: string }): React.Rea
 export function UsageStatsReport({ renderReport }: {
   renderReport?: (report: React.ReactNode, accounts: UsageAccounts | undefined) => React.ReactNode;
 } = {}): React.ReactNode {
-  const { t } = useI18n();
-  const intlLocale = getCurrentIntlLocale();
+  const { t, locale } = useI18n();
+  const intlLocale = getIntlLocale(locale);
   const projects = useProjectsInSidebarOrder(useProjectsStore((store) => store.projects));
-  const [range, setRange] = React.useState<UsageRange>('30d');
+  const range = useUsageStatsStore((store) => store.range);
+  const provider = useUsageStatsStore((store) => store.selectedProvider);
+  const setProvider = useUsageStatsStore((store) => store.setSelectedProvider);
   const [projectChoice, setProjectChoice] = React.useState<string>(ALL_PROJECTS);
   const selectedProject = projects.find((project) => project.id === projectChoice) ?? null;
   const { entry, refresh, tools } = useUsageStats(range, selectedProject?.path ?? null, Boolean(renderReport));
@@ -127,7 +126,7 @@ export function UsageStatsReport({ renderReport }: {
       decimal: new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 }),
       percent: new Intl.NumberFormat(intlLocale, { style: 'percent', maximumFractionDigits: 1 }),
       cost: new Intl.NumberFormat(intlLocale, { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }),
-      day: new Intl.DateTimeFormat(intlLocale, { month: 'short', day: 'numeric', year: 'numeric' }),
+      day: new Intl.DateTimeFormat(intlLocale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
       milliseconds: new Intl.NumberFormat(intlLocale, { style: 'unit', unit: 'millisecond', unitDisplay: 'short', maximumFractionDigits: 0 }),
       seconds: new Intl.NumberFormat(intlLocale, { style: 'unit', unit: 'second', unitDisplay: 'short', maximumFractionDigits: 1 }),
       wholeSeconds: new Intl.NumberFormat(intlLocale, { style: 'unit', unit: 'second', unitDisplay: 'short', maximumFractionDigits: 0 }),
@@ -139,12 +138,12 @@ export function UsageStatsReport({ renderReport }: {
     <div className="@container">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-4 @xl:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <SettingsChipGroup
-            value={range}
-            onChange={setRange}
-            aria-label={t('usageStats.range.label')}
-            options={USAGE_RANGES.map((option) => ({ value: option, label: t(RANGE_LABEL_KEYS[option]) }))}
-          />
+          <UsageDateRange format={formats.day} />
+          {provider && !renderReport ? (
+            <Button type="button" size="sm" variant="outline" onClick={() => setProvider(null)}>
+              {provider} · {t('usageStats.providers.allProviders')}
+            </Button>
+          ) : null}
           <Select value={selectedProject ? selectedProject.id : ALL_PROJECTS} onValueChange={setProjectChoice}>
             <SelectTrigger className={SETTINGS_WIDTH_SELECT_CLASS} aria-label={t('usageStats.scope.label')}>
               <SelectValue>
@@ -312,6 +311,8 @@ function UsageReport({ stats, range, formats, tools }: { stats: UsageStats; rang
 
       {today ? null : <ActivityChart stats={stats} formats={formats} />}
 
+      {stats.dailyTokens ? <DailyTokenChart stats={stats} formats={formats} /> : null}
+
       <TokenComposition stats={stats} formats={formats} />
 
       <EfficiencyTiles stats={stats} formats={formats} isFullyUnpriced={isScopeFullyUnpriced} />
@@ -355,10 +356,7 @@ function Section({
   );
 }
 
-const parseDay = (key: string): Date => {
-  const [year, month, day] = key.split('-').map(Number);
-  return new Date(year, month - 1, day);
-};
+const parseDay = (key: string): Date => new Date(key);
 
 function ActivityChart({ stats, formats }: { stats: UsageStats; formats: Formats }): React.ReactNode {
   const { t } = useI18n();

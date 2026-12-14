@@ -5,12 +5,16 @@ import { Window } from 'happy-dom';
 
 const browser = new Window({ url: 'http://localhost/' });
 Object.assign(globalThis, {
-  window: browser, document: browser.document, navigator: browser.navigator, localStorage: browser.localStorage,
+  window: browser, Event: browser.Event, KeyboardEvent: browser.KeyboardEvent, document: browser.document, navigator: browser.navigator, localStorage: browser.localStorage,
   Node: browser.Node, Element: browser.Element, HTMLElement: browser.HTMLElement,
   ResizeObserver: browser.ResizeObserver, IntersectionObserver: browser.IntersectionObserver, IS_REACT_ACT_ENVIRONMENT: true,
   requestAnimationFrame: browser.requestAnimationFrame.bind(browser), cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
 });
 // React DOM and the i18n store read the DOM when imported, so it goes in first.
+Object.defineProperties(browser.HTMLElement.prototype, {
+  clientWidth: { configurable: true, get: () => 416 },
+  clientHeight: { configurable: true, get: () => 400 },
+});
 const { createRoot } = await import('react-dom/client');
 const { I18nProvider } = await import('@/lib/i18n');
 const { PdfArtifact } = await import('./PdfArtifact');
@@ -69,6 +73,64 @@ describe('PdfArtifact', () => {
     await act(async () => reactRoot?.unmount());
     reactRoot = null;
     expect(destroyed).toBe(1);
+  });
+
+  test('zoom steps, actual width, wheel and fit preserve the page point without reopening the PDF', async () => {
+    setPdfViewer(false);
+    let opened = 0;
+    await render(async () => {
+      opened++;
+      return { promise: Promise.resolve(fakeDocument(5)), destroy: async () => {} };
+    });
+    const scroller = container?.querySelector<HTMLElement>('.overlay-scrollbar-target');
+    const page = container?.querySelector<HTMLElement>('[data-pdf-page="2"]');
+    const zoomIn = container?.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]');
+    const zoomOut = container?.querySelector<HTMLButtonElement>('button[aria-label="Zoom out"]');
+    const actual = container?.querySelector<HTMLButtonElement>('button[aria-label="100%"]');
+    const fit = container?.querySelector<HTMLButtonElement>('button[aria-pressed]');
+    if (!scroller || !page || !zoomIn || !zoomOut || !fit || !actual) throw new Error('Missing viewer controls');
+    expect(page.style.width).toBe('400px');
+    expect(zoomOut.disabled).toBe(true);
+    expect(actual.textContent).toBe('49%');
+    // Page 2 starts after padding, a 518px page and the 8px gutter.
+    scroller.scrollTop = 8 + 518 + 8 + 259 - 200;
+    await act(async () => zoomIn.click());
+    expect(page.style.width).toBe('500px');
+    expect(scroller.scrollTop).toBeCloseTo(8 + 647 + 8 + 647 / 2 - 200, 0);
+    expect(scroller.scrollLeft).toBe(50);
+    await act(async () => actual.click());
+    expect(page.style.width).toBe('816px');
+    expect(actual.textContent).toBe('100%');
+    const wheel = Object.assign(new Event('wheel', { cancelable: true }), { ctrlKey: true, clientX: 208, clientY: 200, deltaY: -25, deltaMode: 0 });
+    await act(async () => { scroller.dispatchEvent(wheel); });
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(parseInt(page.style.width, 10)).toBeGreaterThan(816);
+    await act(async () => fit.click());
+    expect(page.style.width).toBe('400px');
+    expect(scroller.scrollTop).toBeCloseTo(8 + 518 + 8 + 259 - 200, 0);
+    expect(opened).toBe(1);
+  });
+
+  test('pinch scales from the first span and stops at six times fit', async () => {
+    setPdfViewer(false);
+    await render(async () => ({ promise: Promise.resolve(fakeDocument(2)), destroy: async () => {} }));
+    const scroller = container?.querySelector<HTMLElement>('.overlay-scrollbar-target');
+    const page = container?.querySelector<HTMLElement>('[data-pdf-page="1"]');
+    if (!scroller || !page) throw new Error('Missing PDF');
+    const gesture = (name: string, span: number) => {
+      const event = new Event(name, { cancelable: true });
+      Object.assign(event, { touches: [{ clientX: 200 - span / 2, clientY: 150 }, { clientX: 200 + span / 2, clientY: 150 }] });
+      scroller.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await act(async () => { gesture('touchstart', 20); });
+    await act(async () => { expect(gesture('touchmove', 40)).toBe(true); });
+    expect(page.style.width).toBe('800px');
+    await act(async () => { gesture('touchmove', 60); });
+    expect(page.style.width).toBe('1200px');
+    await act(async () => { gesture('touchmove', 160); });
+    expect(page.style.width).toBe('2400px');
+    expect(container?.querySelector<HTMLButtonElement>('button[aria-label="Zoom in"]')?.disabled).toBe(true);
   });
 
   test('a PDF pdf.js cannot read says so and offers the download', async () => {

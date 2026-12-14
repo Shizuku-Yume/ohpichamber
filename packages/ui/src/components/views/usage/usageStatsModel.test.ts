@@ -5,10 +5,12 @@ import {
   buildActivitySeries,
   cacheHitRate,
   costPerMillionTokens,
+  dailyTokenSeries,
   isEmptyReport,
   isSameLocalDay,
   projectDisplayName,
   rangeStart,
+  rangeWindow,
   reasoningShare,
   tokenSegments,
   toolSuccessRate,
@@ -134,5 +136,48 @@ describe('tokenSegments', () => {
   });
   test('unknown reasoning does not fabricate output tokens', () => {
     expect(tokenSegments({ input: 1, output: 2, reasoning: null, cacheRead: 0, cacheWrite: 0, total: 3 })[1].value).toBe(2);
+  });
+});
+
+describe('calendar spending', () => {
+  const now = new Date(2026, 11, 20);
+  test('custom end is inclusive in local time across DST and zero days stay between data points', () => {
+    const zone = process.env.TZ;
+    try {
+      process.env.TZ = 'America/Los_Angeles';
+      const range = rangeWindow({ start: '2026-03-08', end: '2026-03-08' }, now);
+      expect(range).toEqual({ from: Date.UTC(2026, 2, 8, 8), to: Date.UTC(2026, 2, 9, 7) });
+      expect(rangeWindow({ start: '2026-11-01', end: '2026-11-01' }, now)).toEqual({
+        from: Date.UTC(2026, 10, 1, 7), to: Date.UTC(2026, 10, 2, 8),
+      });
+      process.env.TZ = 'Asia/Shanghai';
+      const days = rangeWindow({ start: '2026-12-14', end: '2026-12-15' }, now);
+      expect(days).toEqual({ from: Date.UTC(2026, 11, 13, 16), to: Date.UTC(2026, 11, 15, 16) });
+      expect(dailyTokenSeries({
+        range: { from: Date.UTC(2026, 11, 13, 16), to: days.to },
+        dailyTokens: [{ date: '2026-12-14', total: 20 }],
+      })).toEqual([{ date: '2026-12-14', total: 20 }, { date: '2026-12-15', total: 0 }]);
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+  test('rejects incomplete dates, invalid dates, inverted ranges and dates after today', () => {
+    for (const start of ['', '2026-02-30', '2026-05-30']) {
+      expect(() => rangeWindow({ start, end: '2026-05-29' }, now)).toThrow();
+    }
+    expect(() => rangeWindow({ start: '2026-12-12', end: '2026-12-21' }, now)).toThrow();
+    const boundary = new Date(2026, 11, 20);
+    expect(rangeWindow('1d', boundary)).toEqual({ from: boundary.getTime(), to: boundary.getTime() + 1 });
+  });
+  test('does not infer an unknown value or manufacture daily zeros from legacy totals', () => {
+    const range = { from: local(2026, 1, 1), to: local(2026, 5, 1) };
+    expect(dailyTokenSeries({ range })).toEqual([]);
+    const days = dailyTokenSeries({ range, dailyTokens: [{ date: '2026-01-02', total: null }] });
+    expect(days).toHaveLength(120);
+    expect(days[0]).toEqual({ date: '2026-01-01', total: 0 });
+    expect(days[1]).toEqual({ date: '2026-01-02', total: null });
+    expect(days.at(-1)?.date).toBe('2026-04-30');
+    expect(isEmptyReport({ prompts: 0, steps: 0, tokens: { total: 3, input: 2, output: 1, cacheRead: 0, cacheWrite: 0, reasoning: null } })).toBe(false);
   });
 });

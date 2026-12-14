@@ -294,3 +294,69 @@ test('failed directory resolution never falls back to unfiltered usage', async (
     useUsageStatsStore.getState().reset();
   }
 });
+
+test('keys separate both custom dates, preset, zone and provider, including delimiter-like identities', () => {
+  const range = { start: '2025-03-01', end: '2025-03-05' };
+  const current = { ...B, range, providerId: 'one' };
+  const key = usageStatsKey('r', current, 'UTC');
+  expect(usageStatsKey('r', current, 'Asia/Shanghai')).not.toBe(key);
+  expect(usageStatsKey('r', { ...current, range: { end: range.end, start: range.start } }, 'UTC')).toBe(key);
+  for (const other of [
+    { ...current, range: { ...range, start: '2025-02-28' } },
+    { ...current, range: { ...range, end: '2025-03-06' } },
+    { ...current, range: B.range },
+    { ...current, providerId: 'two' },
+    { ...current, projectDirectory: '/elsewhere' },
+  ]) expect(usageStatsKey('r', other, 'UTC')).not.toBe(key);
+  expect(usageStatsKey('r', A)).not.toBe(usageStatsKey('r', { ...A, providerId: '__all__' }));
+});
+
+test('a pending project lookup captures the zone, custom bounds and provider before awaiting resolution', async () => {
+  const previous = process.env.TZ;
+  const workspace = { workspaceId: 'w', projectId: 'p', name: 'Usage', displayPath: '.' };
+  const resolve = spyOn(canonicalClient, 'resolveWorkspace').mockResolvedValue(workspace);
+  const stats = spyOn(canonicalClient, 'getUsageStats').mockResolvedValue(report(3));
+  const request = { ...B, range: { start: '2025-03-09', end: '2025-03-09' }, providerId: 'p-one' };
+  const store = useUsageStatsStore;
+  try {
+    store.getState().reset();
+    process.env.TZ = 'America/Los_Angeles';
+    const first = store.getState().load(request);
+    process.env.TZ = 'Asia/Shanghai';
+    const second = store.getState().load(request);
+    await Promise.all([first, second]);
+    expect(stats.mock.calls[0][0]).toEqual({
+      timezone: 'America/Los_Angeles', from: Date.UTC(2025, 2, 9, 8), to: Date.UTC(2025, 2, 10, 7),
+      workspaceId: 'w', projectId: 'p', providerId: 'p-one',
+    });
+    expect(stats.mock.calls[1][0]).toMatchObject({
+      timezone: 'Asia/Shanghai', from: Date.UTC(2025, 2, 8, 16), to: Date.UTC(2025, 2, 9, 16),
+    });
+    expect(Object.keys(store.getState().entries)).toHaveLength(2);
+    await store.getState().load(request);
+    expect(stats).toHaveBeenCalledTimes(2);
+    store.getState().setRange(request.range);
+    store.getState().setRange('7d');
+    expect(store.getState().lastCustom).toEqual(request.range);
+  } finally {
+    resolve.mockRestore(); stats.mockRestore(); store.getState().reset();
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
+
+test('the tools request uses exactly the selected provider, zone and report window', async () => {
+  const stats = spyOn(canonicalClient, 'getUsageStats').mockResolvedValue({ ...report(2), range: { from: 25, to: 50 } });
+  const tools = spyOn(canonicalClient, 'getUsageTools').mockResolvedValue(toolCalls(1));
+  const scoped = { ...A, providerId: 'provider-one' };
+  try {
+    useUsageStatsStore.getState().reset();
+    await useUsageStatsStore.getState().load(scoped);
+    await useUsageStatsStore.getState().loadTools(scoped);
+    expect(tools.mock.calls[0][0]).toMatchObject({
+      from: 25, to: 50, providerId: scoped.providerId, timezone: stats.mock.calls[0][0].timezone,
+    });
+  } finally {
+    stats.mockRestore(); tools.mockRestore(); useUsageStatsStore.getState().reset();
+  }
+});

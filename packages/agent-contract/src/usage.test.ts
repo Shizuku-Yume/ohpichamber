@@ -58,6 +58,16 @@ describe('historical usage wire boundaries', () => {
   });
 });
 
+it('accepts older reports but keeps daily spend numeric, calendar-valid and identity free', () => {
+  expect(UsageStatsSchema.parse(report).dailyTokens).toBeUndefined();
+  const day = { date: '2026-10-18', total: 6 };
+  const dailyTokens = [day, { date: '2026-10-19', total: null }];
+  expect(UsageStatsSchema.parse({ ...report, dailyTokens }).dailyTokens).toEqual(dailyTokens);
+  for (const bad of [{ total: -1 }, { date: '2026-02-30' }, { accountId: 'private' }, { session_file: 'file' }]) {
+    expect(UsageStatsSchema.safeParse({ ...report, dailyTokens: [{ ...day, ...bad }] }).success).toBe(false);
+  }
+});
+
 describe('native AuthStorage accounts are projected, never copied', () => {
   const limit = {
     id: '5h', label: '5 Hour', scope: { provider: 'zai', tier: 'pro' },

@@ -100,6 +100,33 @@ test('a project scope constrains every aggregate, and an empty scope matches not
   expect(await getUsageStats(query, [])).toMatchObject({ steps: 0, sessions: 0, prompts: 0, partial: false, models: [] });
 });
 
+test('daily spend uses scoped totals, not just root turns, across the New York DST boundary', async () => {
+  const file = await tuiSession('--p', 'root', [
+    assistant('before', null, start - 1),
+    assistant('r', 'before', start, { amount: 14, reasoning: 2 }),
+    assistant('other', 'r', start + 1, { provider: 'other' }),
+    assistant('atEnd', 'other', end),
+  ]);
+  const child = await tuiSession('--p', 'child', [
+    assistant('c', null, end - 1, { amount: 24 }),
+    assistant('c2', 'c', end - 2),
+  ]);
+  await tuiSession('--p', 'outside', [assistant('x', null, start + 20)]);
+  const scope = [
+    { file, sessionId: 'root', role: 'root' as const },
+    { file: child, sessionId: 'child', role: 'subagent' as const },
+  ];
+  const report = UsageStatsSchema.parse(await getUsageStats({ ...query, timezone: 'America/New_York', providerId: 'provider-a' }, scope));
+  expect(report.dailyTokens).toEqual([{ date: '2026-03-07', total: 20 }, { date: '2026-03-09', total: 46 }]);
+  expect(report.tokens.total).toBe(66);
+  expect(report.activity).toEqual([{ date: '2026-03-07', steps: 1 }]);
+  expect(report.steps).toBe(1);
+  const onlyChild = await getUsageStats({ to: end, timezone: 'UTC' }, [scope[1]!]);
+  expect(onlyChild.range.from).toBe(end - 2);
+  expect(onlyChild.dailyTokens).toEqual([{ date: '2026-03-10', total: 46 }]);
+  expect(onlyChild.steps).toBe(0);
+});
+
 test('reasoning is counted once across assistant turns and model_usage auxiliary calls, and output stays inclusive', async () => {
   const auxiliary: SessionEntry = {
     type: 'model_usage', id: 'aux', parentId: null, timestamp: new Date(start + 2).toISOString(), purpose: 'summary',
@@ -216,6 +243,8 @@ test('tool calls retain successful, failed, synthetic, interrupted, missing and 
   expect(report.totals).toEqual({ calls: 7, succeeded: 1, failed: 1, unfinished: 5 });
   expect(report.usage.every(row => row.durationP50 === null)).toBe(true);
   expect(report.usage.find(row => row.name === 'bash')).toMatchObject({ calls: 1, failed: 1 });
+  expect((await getUsageTools({ ...query, providerId: 'provider-a' }, [source])).totals).toEqual(report.totals);
+  expect((await getUsageTools({ ...query, providerId: 'provider-b' }, [source])).totals.calls).toBe(0);
   const later = await getUsageTools({ ...query, to: end + 1 }, [source]);
   expect(later.totals).toEqual({ calls: 7, succeeded: 2, failed: 1, unfinished: 4 });
 });

@@ -5,11 +5,11 @@ import type { UsageStats, UsageToolsResponse } from '@ohpichamber/agent-contract
 import { canonicalClient } from '@/api/canonicalClient';
 import { getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
 
-import { isSameLocalDay, rangeStart, type UsageRange } from './usageStatsModel';
+import { isPreset, isSameLocalDay, rangeWindow, type CustomRange, type UsageRange } from './usageStatsModel';
 
 /**
  * In-memory cache of Stats page reports for the app session, one entry per
- * (runtime, range, project). Reopening the page or going back to a filter
+ * (runtime, time zone, range, project, provider). Reopening the page or going back to a filter
  * shows the cached report without refetching; only a key with nothing cached
  * loads on its own, and the refresh button forces a new read. A runtime
  * switch drops every entry and ignores answers still in flight.
@@ -29,7 +29,8 @@ export type UsageStatsEntry = {
   error: string | null;
 };
 
-export type UsageStatsFetcher = (request: UsageStatsRequest, signal: AbortSignal) => Promise<UsageStats>;
+type ReportWindow = ReturnType<typeof rangeWindow> & { timezone: string };
+export type UsageStatsFetcher = (request: UsageStatsRequest, signal: AbortSignal, window: ReportWindow) => Promise<UsageStats>;
 
 export type UsageToolsEntry = {
   tools: UsageToolsResponse | null;
@@ -41,12 +42,21 @@ export type UsageToolsFetcher = (
   request: UsageStatsRequest,
   range: UsageStats['range'],
   signal: AbortSignal,
+  timezone: string,
 ) => Promise<UsageToolsResponse>;
 
-export const usageStatsKey = (runtimeKey: string, request: UsageStatsRequest): string =>
-  `${runtimeKey}::${request.range}::${request.projectDirectory ?? '__all__'}::${request.providerId ?? '__all__'}`;
+export const viewerTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+export const usageStatsKey = (runtimeKey: string, request: UsageStatsRequest, timezone = viewerTimeZone()): string => {
+  const { range, providerId, projectDirectory } = request;
+  return JSON.stringify([runtimeKey, timezone, isPreset(range) ? range : [range.start, range.end], projectDirectory, providerId ?? null]);
+};
+
 type UsageStatsStore = {
   entries: Record<string, UsageStatsEntry>;
+  range: UsageRange;
+  lastCustom: CustomRange | null;
+  setRange: (range: UsageRange) => void;
   selectedProvider: string | null;
   setSelectedProvider: (provider: string | null) => void;
   settingsRefreshRequest: number;
@@ -59,27 +69,25 @@ type UsageStatsStore = {
   load: (request: UsageStatsRequest, options?: { force?: boolean }) => Promise<void>;
   toolEntries: Record<string, UsageToolsEntry>;
   toolsRequested: boolean;
-  loadTools: (request: UsageStatsRequest, options?: { force?: boolean }) => Promise<void>;
+  loadTools: (request: UsageStatsRequest, options?: { force?: boolean; timezone?: string }) => Promise<void>;
   reset: () => void;
 };
 
-const viewerTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-
-const fetchFromCanonical: UsageStatsFetcher = async ({ range, projectDirectory, providerId }, signal) => {
+const fetchFromCanonical: UsageStatsFetcher = async ({ projectDirectory, providerId }, signal, window) => {
   const workspace = projectDirectory ? await canonicalClient.resolveWorkspace(projectDirectory, { signal }) : undefined;
   signal.throwIfAborted();
-  const to = Date.now();
   return canonicalClient.getUsageStats({
-    from: rangeStart(range, new Date(to)), to, timezone: viewerTimeZone(),
+    ...window,
     workspaceId: workspace?.workspaceId, projectId: workspace?.projectId,
     providerId: providerId ?? undefined,
   }, { signal });
 };
 
-const fetchToolsFromCanonical: UsageToolsFetcher = async ({ projectDirectory }, window, signal) => {
+const fetchToolsFromCanonical: UsageToolsFetcher = async ({ projectDirectory, providerId }, window, signal, timezone) => {
   const workspace = projectDirectory ? await canonicalClient.resolveWorkspace(projectDirectory, { signal }) : undefined;
+  signal.throwIfAborted();
   return canonicalClient.getUsageTools({
-    from: window.from, to: window.to, timezone: viewerTimeZone(),
+    from: window.from, to: window.to, timezone, providerId: providerId ?? undefined,
     workspaceId: workspace?.workspaceId, projectId: workspace?.projectId
   }, { signal });
 };
@@ -113,13 +121,17 @@ export function createUsageStatsStore(
       entries: {},
       toolEntries: {},
       toolsRequested: false,
+      range: '30d',
+      lastCustom: null,
+      setRange: (range) => set(isPreset(range) ? { range } : { range, lastCustom: range }),
       selectedProvider: null,
       setSelectedProvider: (provider) => set({ selectedProvider: provider }),
       settingsRefreshRequest: 0,
       refreshSettingsReport: () => set((state) => ({ settingsRefreshRequest: state.settingsRefreshRequest + 1 })),
       load: async (request, options) => {
         const runtime = runtimeKey();
-        const key = usageStatsKey(runtime, request);
+        const timezone = viewerTimeZone();
+        const key = usageStatsKey(runtime, request, timezone);
         const entry = get().entries[key];
         if (entry?.loading) return;
         const startedAt = now();
@@ -138,7 +150,7 @@ export function createUsageStatsStore(
           patch(key, { loading: true });
         }
         try {
-          const stats = await fetcher(request, signal);
+          const stats = await fetcher(request, signal, { ...rangeWindow(request.range, new Date(startedAt)), timezone });
           if (signal.aborted || runtimeKey() !== runtime) return;
           // Written under the key the read started for: switching filters
           // while it runs never lets it land on another filter.
@@ -149,7 +161,7 @@ export function createUsageStatsStore(
           if (get().toolsRequested) {
             currentToolReads.delete(key);
             if (get().toolEntries[key]) patchTools(key, { loading: false });
-            void get().loadTools(request, { force: true });
+            void get().loadTools(request, { force: true, timezone });
           }
         } catch (error) {
           if (signal.aborted || runtimeKey() !== runtime) return;
@@ -160,7 +172,8 @@ export function createUsageStatsStore(
 
       loadTools: async (request, options) => {
         const runtime = runtimeKey();
-        const key = usageStatsKey(runtime, request);
+        const timezone = options?.timezone ?? viewerTimeZone();
+        const key = usageStatsKey(runtime, request, timezone);
         const window = get().entries[key]?.stats?.range;
         if (!window) return;
         set({ toolsRequested: true });
@@ -177,11 +190,11 @@ export function createUsageStatsStore(
         const windowMoved = () => get().entries[key]?.stats?.range !== window;
         patchTools(key, { loading: true });
         try {
-          const tools = await toolsFetcher(request, window, signal);
+          const tools = await toolsFetcher(request, window, signal, timezone);
           if (isDropped()) return;
           if (windowMoved()) {
             patchTools(key, { loading: false });
-            void get().loadTools(request, { force: true });
+            void get().loadTools(request, { force: true, timezone });
             return;
           }
           patchTools(key, { tools, loading: false, error: null });
@@ -189,7 +202,7 @@ export function createUsageStatsStore(
           if (isDropped()) return;
           if (windowMoved()) {
             patchTools(key, { loading: false });
-            void get().loadTools(request, { force: true });
+            void get().loadTools(request, { force: true, timezone });
             return;
           }
           patchTools(key, { loading: false, error: error instanceof Error ? error.message : String(error) });
@@ -227,11 +240,13 @@ export function useTodayRollover(enabled: boolean, load: () => void): void {
 export const selectUsageToolsEntry = (
   state: Pick<UsageStatsStore, 'toolEntries'>,
   request: UsageStatsRequest,
-): UsageToolsEntry | undefined => state.toolEntries[usageStatsKey(getRuntimeKey(), request)];
+  timezone = viewerTimeZone(),
+): UsageToolsEntry | undefined => state.toolEntries[usageStatsKey(getRuntimeKey(), request, timezone)];
 
 export const selectUsageStatsEntry = (
   state: Pick<UsageStatsStore, 'entries'>,
   request: UsageStatsRequest,
-): UsageStatsEntry | undefined => state.entries[usageStatsKey(getRuntimeKey(), request)];
+  timezone = viewerTimeZone(),
+): UsageStatsEntry | undefined => state.entries[usageStatsKey(getRuntimeKey(), request, timezone)];
 
 subscribeRuntimeEndpointChanged(() => useUsageStatsStore.getState().reset());

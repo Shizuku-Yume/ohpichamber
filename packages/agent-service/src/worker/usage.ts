@@ -290,7 +290,7 @@ const ModelRow = z.object({
 });
 const SummaryRow = z.object({ sessions: Count, subagents: Count });
 const RequestRow = z.object({
-  session_file: z.string().min(1), entry_id: z.string().min(1), provider: z.string(), model: z.string(), timestamp: Count,
+  session_file: z.string().min(1), entry_id: z.string().min(1), provider: z.string(), model: z.string(), timestamp: Count, total_tokens: Count,
 });
 
 /**
@@ -469,15 +469,12 @@ export async function getUsageStats(input: UsageQuery, scopeFiles?: readonly Usa
     // tokens, cost and per-model usage cover the whole authorized scope.
     const turnFilter = windowFilter(query, scopeFiles, 'root');
     const requests = z.array(RequestRow).parse(db.query(`
-      SELECT session_file, entry_id, provider, model, timestamp FROM messages ${turnFilter.where}
-    `).all(...turnFilter.params));
+      SELECT session_file, entry_id, provider, model, timestamp, total_tokens FROM messages ${filter.where}
+    `).all(...filter.params));
     const prompts = z.object({ prompts: Count }).parse(db.query(`
       SELECT COUNT(*) AS prompts FROM user_messages ${turnFilter.where}
     `).get(...turnFilter.params));
-    const reasoning = await readReasoning(
-      z.array(RequestRow).parse(db.query(`
-        SELECT session_file, entry_id, provider, model, timestamp FROM messages ${filter.where}
-      `).all(...filter.params)));
+    const reasoning = await readReasoning(requests);
 
     const samples = new Map<string, Sample>();
     const modelsByProvider = new Map<string, Sample[]>();
@@ -517,11 +514,18 @@ export async function getUsageStats(input: UsageQuery, scopeFiles?: readonly Usa
     const total = combine([...samples.values()]);
     const format = new Intl.DateTimeFormat('en-US', { timeZone: query.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
     const days = new Map<string, number>();
+    const spend = new Map<string, number>();
+    let steps = 0;
     let minTimestamp: number | null = null;
     for (const request of requests) {
-      days.set(dateKey(format, request.timestamp), (days.get(dateKey(format, request.timestamp)) ?? 0) + 1);
+      const day = dateKey(format, request.timestamp);
+      spend.set(day, (spend.get(day) ?? 0) + request.total_tokens);
       minTimestamp = minTimestamp === null ? request.timestamp : Math.min(minTimestamp, request.timestamp);
+      if (scopeRoles?.get(request.session_file) === 'subagent') continue;
+      days.set(day, (days.get(day) ?? 0) + 1);
+      steps++;
     }
+    const dailyTokens = [...spend].sort(([a], [b]) => a.localeCompare(b)).map(([date, total]) => ({ date, total }));
     const activity = [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, steps]) => ({ date, steps }));
     let previous: number | undefined, streak = 0, longest = 0;
     for (const { date } of activity) {
@@ -543,9 +547,9 @@ export async function getUsageStats(input: UsageQuery, scopeFiles?: readonly Usa
     const partial = Object.keys(reasoning.errors).length > 0 || Object.keys(sourceErrors).length > 0;
     const report: UsageStats = {
       range: { from: query.from ?? minTimestamp ?? query.to - 1, to: query.to },
-      sessions: summary.sessions, subagents: summary.subagents, prompts: prompts.prompts, steps: requests.length,
+      sessions: summary.sessions, subagents: summary.subagents, prompts: prompts.prompts, steps,
       tokens: tokensOf(total), cost: total.cost, tools: { mode: 'none' },
-      activeDays: days.size, streak: longest, activity, providers, models,
+      activeDays: days.size, streak: longest, activity, dailyTokens, providers, models,
       avgTtft: averageTtft(total), avgTokensPerSecond: tokensPerSecond(total), errorRate: errorRate(total),
       pricing: allUnpriced ? null : (models.length === 1 ? models[0]!.pricing : null),
       partial,
@@ -656,6 +660,7 @@ export async function getUsageTools(input: UsageQuery, references: readonly Usag
           if (block.type !== 'toolCall') continue;
           const identity = JSON.stringify([batch.families.get(source), entry.id, block.id]);
           pending.set(block.id, identity);
+          if (query.providerId !== undefined && message.provider !== query.providerId) continue;
           if (message.timestamp >= (query.from ?? 0) && message.timestamp < query.to && !calls.has(identity)) calls.set(identity, { name: block.name, outcome: 'unfinished' });
         }
       } else if (message.role === 'toolResult' && message.timestamp < query.to) {

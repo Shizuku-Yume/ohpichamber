@@ -12,10 +12,19 @@ the Canonical API (`canonicalClient.resolveWorkspace`, `canonicalClient.getUsage
 - Range boundaries and chart buckets use the viewer's local calendar and the
   time zone sent with the request. A 7-day range includes today and the preceding
   6 days. The report's `to` boundary is exclusive; `all` leaves `from` unset
-  so the usage endpoint starts from the oldest message.
+  so the usage endpoint starts from the oldest message. Custom dates include both
+  selected days, through local midnight after the last one. Applying is explicit:
+  an incomplete or reversed draft never replaces the active query. The selected
+  range and last applied dates live in memory for this app session.
 - The activity series fills inactive calendar days with zero steps because
   the usage report supplies only active days. Missing days remain visible as gaps.
-- Cached reports belong to their runtime, range, project directory and selected
+- The daily token curve uses the Canonical report's sparse `dailyTokens` from
+  the same scoped OMP rows as the summary, including subagents, not root-only
+  activity. It adds zero for idle dates, leaves gaps for unknown totals, and
+  omits the curve for older reports without daily measurements. No per-day
+  requests or additional data store are involved.
+- Cached reports belong to their runtime, viewer time zone, range (both custom
+  dates when selected), project directory and selected
   provider. A result commits only to the key it starts under. Runtime reset
   clears entries and aborts outstanding reads so a previous runtime cannot
   repopulate the cache.
@@ -31,7 +40,7 @@ the Canonical API (`canonicalClient.resolveWorkspace`, `canonicalClient.getUsage
   Its entry dependency also reloads the selection after a runtime reset.
 - Once tool calls are requested, subsequent loaded reports and revisited cached
   reports load their tools for the rest of the app session. Tool requests use the
-  loaded report's exact window so their counts match its totals.
+  loaded report's exact window, time zone, provider and project scope.
 - Token composition retains zero-valued segments to keep legend order stable;
   only the rendered bar omits them. Output includes reasoning as model production.
 - Activity time runs left to right in every language because tooltip placement

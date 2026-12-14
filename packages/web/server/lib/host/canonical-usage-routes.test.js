@@ -114,10 +114,11 @@ describe('canonical historical usage Host authorization', () => {
       authorizedScopes: [{ workspaceId: selectedScope.workspaceId, projectId: selectedScope.projectId }],
     });
 
-    const tools = await request(app).get(`/api/agent/v1/usage/tools?${windowQuery}&projectId=${selectedScope.projectId}`)
+    const tools = await request(app).get(`/api/agent/v1/usage/tools?${windowQuery}&projectId=${selectedScope.projectId}&providerId=provider-a`)
       .set('Authorization', `Bearer ${token}`).expect(200);
     expect(tools.body).toMatchObject({ totals: { calls: 0 }, usage: [], partial: false });
     expect(requests[1].url).toBe('/internal/usage/tools');
+    expect(JSON.parse(String(requests[1].init.body)).query).toMatchObject({ providerId: 'provider-a', projectId: selectedScope.projectId });
     expect(JSON.parse(String(requests[1].init.body)).authorizedScopes).toEqual([{ workspaceId: selectedScope.workspaceId, projectId: selectedScope.projectId }]);
     expect(workspaceQueries).toEqual([selectedScope.projectId]);
   });

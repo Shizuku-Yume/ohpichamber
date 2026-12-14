@@ -195,27 +195,33 @@ const resolveBranchCheckoutTarget = async (git: SimpleGit, branchName: string) =
     throw new Error('Branch name is required');
   }
 
-  const asRequested = { branch: requested, remoteRef: null };
-
-  if (await gitRefExists(git, `refs/heads/${requested}`)) {
-    return asRequested;
+  const explicitLocal = requested.startsWith('refs/heads/');
+  const explicitRemote = requested.startsWith('refs/remotes/');
+  const branch = explicitLocal ? cleanBranchName(requested) : requested;
+  if (!branch || branch.startsWith('-') || (requested.startsWith('refs/') && !explicitLocal && !explicitRemote)) {
+    throw new Error(`Invalid branch name: ${requested}`);
+  }
+  await git.raw(['check-ref-format', `refs/heads/${branch}`]);
+  if (explicitLocal || (!explicitRemote && await gitRefExists(git, `refs/heads/${branch}`))) {
+    return { branch, remoteRef: null, guess: false };
   }
 
-  const remoteRef = requested.replace(/^remotes\//, '');
+  const remoteRef = requested.replace(/^(?:refs\/)?remotes\//, '');
   const remotes = await git.getRemotes();
   const remote = remotes.find((entry) => entry?.name && remoteRef.startsWith(`${entry.name}/`));
   if (!remote) {
-    return asRequested;
+    if (explicitRemote || requested.startsWith('remotes/')) throw new Error(`Unknown remote branch: ${requested}`);
+    return { branch, remoteRef: null, guess: true };
   }
 
   const localBranch = remoteRef.slice(remote.name.length + 1);
-  if (!localBranch || localBranch === 'HEAD') {
-    return asRequested;
+  if (!localBranch || localBranch === 'HEAD' || localBranch.startsWith('-') || remote.name.startsWith('-')) {
+    throw new Error(`Invalid branch name: ${requested}`);
   }
 
   if (!(await gitRefExists(git, `refs/remotes/${remoteRef}`))) {
     try {
-      await git.fetch(remote.name, localBranch);
+      await git.fetch(remote.name, `refs/heads/${localBranch}`);
     } catch (error) {
       throw new Error(`Failed to fetch ${localBranch} from ${remote.name}: ${errorField(error, 'message') || error}`);
     }
@@ -225,7 +231,7 @@ const resolveBranchCheckoutTarget = async (git: SimpleGit, branchName: string) =
   }
 
   const localExists = await gitRefExists(git, `refs/heads/${localBranch}`);
-  return { branch: localBranch, remoteRef: localExists ? null : remoteRef };
+  return { branch: localBranch, remoteRef: localExists ? null : `refs/remotes/${remoteRef}`, guess: false };
 };
 
 export async function checkoutBranch(directory: string, branchName: string) {
@@ -235,9 +241,9 @@ export async function checkoutBranch(directory: string, branchName: string) {
     try {
       const target = await resolveBranchCheckoutTarget(git, branchName);
       if (target.remoteRef) {
-        await git.raw(['checkout', '-b', target.branch, '--track', target.remoteRef]);
+        await git.raw(['switch', '-c', target.branch, '--track', '--', target.remoteRef]);
       } else {
-        await git.checkout(target.branch);
+        await git.raw(['switch', ...(target.guess ? [] : ['--no-guess']), '--', target.branch]);
       }
       return { success: true, branch: target.branch };
     } catch (error) {

@@ -16,7 +16,7 @@ import {
   setGitHubAuthForHost,
 } from './auth.js';
 import { exchangeDeviceCode, startDeviceFlow } from './device-flow.js';
-import { getGhCliToken } from './gh-cli-credential.js';
+import { getGhCliToken, readGhCliToken } from './gh-cli-credential.js';
 import { findGhCliLogin, readGhCliLogins } from './gh-cli-logins.js';
 import { hasStoredGhLogin, isTrustedGitHubHostOrStored, storedGhLoginUser } from './host-trust.js';
 import { isProviderString, mapAccount, mapUser } from './mappers.js';
@@ -99,6 +99,8 @@ const requiredEvents = (events: AccountsOptions['events']) => {
   return events;
 };
 
+const ghIdentityUnavailable = () => Object.assign(new Error('GitHub CLI account could not be verified'), { kind: 'temporarily-unavailable' });
+
 const hostCliAccount = (host: string, user: AuthUser, current: boolean, usable: boolean): AccountRow & { current: boolean } => ({
   id: `${host}#cli:${user.id}`,
   credentialId: `${host}#cli:${user.id}`,
@@ -174,7 +176,10 @@ export function createGitHubAccounts({ createOctokit, events, fetch: fetchImpl, 
     let accounts: AccountRow[] = await getGitHubAuthAccountsForHost(GITHUB_COM);
     const cliDisabled = await isGhCliDisabledForHost(GITHUB_COM);
     const cliActive = await isGhCliActiveForHost(GITHUB_COM);
-    const ghToken = cliDisabled ? null : await getGhCliToken(GITHUB_COM, await getGhCliLoginForHost(GITHUB_COM));
+    const cliLogin = cliDisabled ? null : await getGhCliLoginForHost(GITHUB_COM);
+    const ghToken = cliDisabled ? null : cliActive
+      ? await getGhCliToken(GITHUB_COM, cliLogin)
+      : (await readGhCliToken(GITHUB_COM, cliLogin)).token;
     const ownToken = Boolean(auth?.accessToken);
     const selectedPersisted = accounts.some((account) => account.current);
     let cliUser = null;
@@ -184,6 +189,7 @@ export function createGitHubAccounts({ createOctokit, events, fetch: fetchImpl, 
         cliUser = await userSummary(await clientFor(ghToken, '', GITHUB_COM));
       } catch (error) {
         cliRejected = statusOf(error) === 401;
+        if (cliActive && !cliRejected) throw ghIdentityUnavailable();
       }
     }
     if (cliActive && (ghToken === null || cliDisabled || cliRejected)) await setGhCliActiveForHost(GITHUB_COM, false);
@@ -209,23 +215,24 @@ export function createGitHubAccounts({ createOctokit, events, fetch: fetchImpl, 
       user: !cliDisabled ? activeUser || cliUser : null,
     });
     if (selectedPersisted && !ownToken && !cliCurrent) return statusBody(GITHUB_COM, { accounts, cli: cli() });
-    const token = cliCurrent ? ghToken : auth?.accessToken;
+    if (currentCliUser) return statusBody(GITHUB_COM, { user: currentCliUser, accounts, cli: cli(currentCliUser) });
+    const token = auth?.accessToken;
     if (!token) return statusBody(GITHUB_COM, { accounts, cli: cli() });
     let user = null;
     try {
-      user = await userSummary(await clientFor(token, cliCurrent ? '' : hasAuth(auth).accountId, GITHUB_COM));
+      user = await userSummary(await clientFor(token, hasAuth(auth).accountId, GITHUB_COM));
     } catch (error) {
       if (statusOf(error) === 401) {
-        if (!cliCurrent && ownToken) await invalidateStored(GITHUB_COM, hasAuth(auth).accountId);
+        if (ownToken) await invalidateStored(GITHUB_COM, hasAuth(auth).accountId);
         return statusBody(GITHUB_COM, { accounts: await getGitHubAuthAccountsForHost(GITHUB_COM), cli: cli() });
       }
     }
     const merged = user || (ownToken ? hasAuth(auth).user : null);
     return statusBody(GITHUB_COM, {
       user: merged,
-      scope: cliCurrent ? undefined : auth?.scope,
+      scope: auth?.scope,
       accounts,
-      cli: cli(cliCurrent ? merged : null),
+      cli: cli(),
     });
   };
 
@@ -247,6 +254,7 @@ export function createGitHubAccounts({ createOctokit, events, fetch: fetchImpl, 
           cliUser = await userSummary(await clientFor(token, '', host));
         } catch (error) {
           rejected = statusOf(error) === 401;
+          if (!rejected) throw ghIdentityUnavailable();
         }
       }
       if (!cliUser && (token === null || rejected)) {

@@ -10,6 +10,7 @@ import { directoryReachability } from '../directory-reachability/index.js';
 
 const createRuntime = async ({
   mergePersistedSettings = (_current, changes) => changes,
+  sanitizeSettingsUpdate = (settings) => settings,
   existingRoot,
   fs = fsPromises,
   refreshCanonicalPaths,
@@ -23,7 +24,7 @@ const createRuntime = async ({
     crypto,
     SETTINGS_FILE_PATH: settingsFilePath,
     sanitizeProjects: (projects) => Array.isArray(projects) ? projects : [],
-    sanitizeSettingsUpdate: (settings) => settings,
+    sanitizeSettingsUpdate,
     mergePersistedSettings,
     normalizeSettingsPaths: (settings) => ({ settings, changed: false }),
     normalizeStringArray: (values) => Array.isArray(values) ? values.filter((value) => typeof value === 'string') : [],
@@ -201,6 +202,39 @@ describe('settings runtime', () => {
         const fields = (await readJson(preferencesFile)).fields;
         expect(fields.lightThemeId.value).toBe('kept');
         expect(fields.darkThemeId.value).toBe('mine');
+      } finally { await cleanup(); }
+    });
+
+    it('keeps explicit usage and effort resets across a save, mirror edit and reload', async () => {
+      const { mergePersistedSettings, sanitizeSettingsUpdate } = createSettingsHelpers({});
+      const { runtime, settingsFilePath, tempRoot, cleanup } = await createRuntime({ mergePersistedSettings, sanitizeSettingsUpdate });
+      const original = {
+        recentEfforts: { model: ['high'] }, lastUsedEfforts: { model: null },
+        usageSelectedModels: { github: ['model'] }, usageExpandedFamilies: { github: ['family'] },
+      };
+      const keys = Object.keys(original);
+      const cleared = Object.fromEntries(keys.map((key) => [key, {}]));
+      const readProfile = async () => {
+        const { fields } = await readJson(path.join(tempRoot, 'preferences.json'));
+        return Object.fromEntries(keys.map((key) => [key, fields[key]?.value]));
+      };
+      try {
+        await runtime.persistSettings(original);
+        for (const bad of [null, [], { model: 42 }, { model: [false] }]) {
+          await runtime.persistSettings(Object.fromEntries(keys.map((key) => [key, bad])));
+          expect(await readProfile()).toEqual(original);
+        }
+        await runtime.persistSettings({ recentEfforts: {}, usageSelectedModels: { github: [] } });
+        expect(await readProfile()).toEqual({ ...original, recentEfforts: {}, usageSelectedModels: {} });
+        await fsPromises.writeFile(settingsFilePath, JSON.stringify({ ...await readJson(settingsFilePath), ...cleared }));
+        await runtime.reconcileExternalSettings({ source: 'settings', changedKeys: keys });
+        await runtime.persistSettings({ fontSize: 120 });
+        expect(await readProfile()).toEqual(cleared);
+        const mirror = await readJson(settingsFilePath);
+        expect(Object.fromEntries(keys.map((key) => [key, mirror[key]]))).toEqual(cleared);
+        const reloaded = await createRuntime({ existingRoot: tempRoot, mergePersistedSettings, sanitizeSettingsUpdate });
+        const settings = await reloaded.runtime.readSettingsFromDisk();
+        expect(Object.fromEntries(keys.map((key) => [key, settings[key]]))).toEqual(cleared);
       } finally { await cleanup(); }
     });
 

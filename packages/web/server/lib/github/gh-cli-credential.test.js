@@ -168,12 +168,14 @@ describe('gh CLI credential lookup', () => {
     execFileMock
       .mockImplementationOnce(failWith({ code: 'ENOENT' }))
       .mockImplementationOnce(failWith({ code: null, killed: true, signal: 'SIGTERM' }))
+      .mockImplementationOnce(failWith({ code: 1, killed: true }))
       .mockImplementationOnce(answerWith('token\n'));
 
     expect(await getGhCliToken()).toBeNull();
-    expect(await getGhCliToken()).toBeNull();
+    await expect(getGhCliToken()).rejects.toMatchObject({ kind: 'temporarily-unavailable' });
+    await expect(getGhCliToken()).rejects.toMatchObject({ kind: 'temporarily-unavailable' });
     expect(await getGhCliToken()).toBe('token');
     expect(await getGhCliToken()).toBe('token');
-    expect(execFileMock).toHaveBeenCalledTimes(3);
+    expect(execFileMock).toHaveBeenCalledTimes(4);
   });
 });

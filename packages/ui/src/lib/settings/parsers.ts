@@ -100,16 +100,15 @@ export const parseStringList = fromSchema(stringEntries.transform((entries) => e
 const stringListRecord = looseObject.transform((record) => {
   const result: Record<string, string[]> = {};
   for (const [key, entries] of Object.entries(record)) {
-    const parsed = z.array(z.unknown()).safeParse(entries);
-    if (parsed.success) {
-      result[key] = parsed.data.filter((entry) => z.string().safeParse(entry).success).map(String);
-    }
+    const parsed = stringEntries.safeParse(entries);
+    if (parsed.success && parsed.data.length > 0) result[key] = parsed.data.map(String);
   }
-  return result;
+  if (Object.keys(result).length > 0 || Object.values(record).every((list) => Array.isArray(list) && list.length === 0)) return result;
+  return null;
 });
 
 export const parseStringRecordOfStringLists = fromSchema(
-  stringListRecord.pipe(z.record(z.string(), z.array(z.string())).refine((record) => Object.keys(record).length > 0)),
+  stringListRecord.pipe(z.record(z.string(), z.array(z.string()))),
 );
 
 export const parseCustomProviderIcons: SettingsParser<Record<string, CustomProviderIcon>> = (value) => {
@@ -167,8 +166,8 @@ export const parseLastUsedEfforts = fromSchema(
       const parsed = nonEmptyTrimmed.safeParse(effort);
       if (parsed.success) result[normalizedKey] = parsed.data;
     }
-    return result;
-  }).refine((record) => Object.keys(record).length > 0),
+    return Object.keys(result).length > 0 || Object.keys(record).length === 0 ? result : null;
+  }).pipe(z.record(z.string(), z.string().nullable())),
 );
 
 export const parseShortcutOverrides = fromSchema(

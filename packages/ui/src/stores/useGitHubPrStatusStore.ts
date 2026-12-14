@@ -1471,6 +1471,8 @@ const canonicalChangeRequestUrl = (link: LinkedChangeRequest, instance: string):
   return `${getSourceControlBaseUrl({ instance }).toLowerCase()}/${path.join('/')}`;
 };
 
+const linkedSummaries = new WeakMap<ChangeRequestLiveSummary, Map<string, PrVisualSummary>>();
+
 export const getLinkedChangeRequestVisualSummary = (
   cacheKey: string,
   link: LinkedChangeRequest,
@@ -1478,11 +1480,21 @@ export const getLinkedChangeRequestVisualSummary = (
   identity: { provider: string; instance: string },
 ): PrVisualSummary | null => {
   const folded = { ...link, owner: link.owner.toLowerCase(), repo: link.repo.toLowerCase() };
-  return getCachedPrSummary(
-    `linked:${cacheKey}`,
+  const derived = deriveSummary(
     linkedPrStatus({ ...folded, url: canonicalChangeRequestUrl(folded, identity.instance) }, summary),
     identity.provider,
   );
+  if (!derived) return null;
+  let variants = linkedSummaries.get(summary);
+  if (!variants) {
+    variants = new Map();
+    linkedSummaries.set(summary, variants);
+  }
+  const key = JSON.stringify([cacheKey, derived]);
+  const existing = variants.get(key);
+  if (existing) return existing;
+  variants.set(key, derived);
+  return derived;
 };
 
 

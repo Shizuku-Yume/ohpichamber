@@ -5699,6 +5699,57 @@ describe('checkoutBranch', () => {
   await expect(checkoutBranch(repository, 'does-not-exist')).rejects.toThrow();
  });
 
+ it('does not restore a tracked path, detach at a tag or accept revision syntax', async () => {
+  const { repository } = createRepositoryWithRemote();
+  const file = path.join(repository, 'README.md');
+  fs.writeFileSync(file, 'unstaged edit\n');
+  runGit(repository, ['tag', 'v1']);
+  const hash = runGit(repository, ['rev-parse', 'HEAD']).trim();
+  for (const name of ['README.md', 'v1', 'refs/tags/v1', hash, '--', 'origin/--help', 'HEAD', '@{-1}']) {
+   await expect(checkoutBranch(repository, name)).rejects.toThrow();
+   expect(runGit(repository, ['symbolic-ref', 'HEAD']).trim()).toBe('refs/heads/next');
+   expect(fs.readFileSync(file, 'utf8')).toBe('unstaged edit\n');
+  }
+ });
+
+ it.skipIf(process.platform === 'win32')('cannot restore a folder or guess a remote when a resolved local branch vanishes', async () => {
+  const { repository } = createRepositoryWithRemote({ defaultBranch: 'docs' });
+  const guide = path.join(repository, 'docs', 'guide.md');
+  fs.mkdirSync(path.dirname(guide));
+  fs.writeFileSync(guide, 'committed\n');
+  runGit(repository, ['add', 'docs']);
+  runGit(repository, ['commit', '-m', 'docs']);
+  runGit(repository, ['branch', 'docs']);
+  fs.writeFileSync(guide, 'unstaged edit\n');
+  const wrapper = path.join(createTempDir(), 'git-wrapper');
+  fs.writeFileSync(wrapper, [
+   '#!/bin/sh',
+   'if [ "$3" = switch ] || [ "$3" = checkout ]; then git -C "$2" update-ref -d refs/heads/docs || exit 1; fi',
+   'exec git "$@"',
+  ].join('\n'), { mode: 0o755 });
+  vi.stubEnv('GIT_BINARY', wrapper);
+  try {
+   await expect(checkoutBranch(repository, 'docs')).rejects.toThrow();
+   expect(runGit(repository, ['branch', '--list', 'docs'])).toBe('');
+   expect(runGit(repository, ['symbolic-ref', 'HEAD']).trim()).toBe('refs/heads/next');
+   expect(fs.readFileSync(guide, 'utf8')).toBe('unstaged edit\n');
+  } finally {
+   vi.unstubAllEnvs();
+  }
+ });
+
+ it('accepts explicit local and remote refs, and still tracks a unique remote-only short name', async () => {
+  const { repository } = createRepositoryWithRemote({ defaultBranch: 'react' });
+  const file = path.join(repository, 'react');
+  fs.writeFileSync(file, 'untracked\n');
+  await expect(checkoutBranch(repository, 'refs/heads/react')).rejects.toThrow();
+  await expect(checkoutBranch(repository, 'react')).resolves.toEqual({ success: true, branch: 'react' });
+  expect(runGit(repository, ['rev-parse', '--abbrev-ref', 'react@{upstream}']).trim()).toBe('origin/react');
+  await expect(checkoutBranch(repository, 'refs/heads/next')).resolves.toEqual({ success: true, branch: 'next' });
+  await expect(checkoutBranch(repository, 'refs/remotes/origin/react')).resolves.toEqual({ success: true, branch: 'react' });
+  expect(fs.readFileSync(file, 'utf8')).toBe('untracked\n');
+ });
+
  it('fetches a remote-only branch that was never fetched locally (#2735)', async () => {
   const { repository, remote } = createRepositoryWithRemote({ defaultBranch: 'react' });
   // A collaborator pushes straight to the remote; this repository never
@@ -8651,7 +8702,7 @@ describe('per-repository mutation queue', () => {
  for (const [label, firstCommand, launch] of [
   ['branch deletion', 'branch', (repo) => deleteBranch(repo, 'bystander', { force: true })],
   ['branch creation', 'checkout', (repo) => createBranch(repo, 'mid-rebase-branch')],
-  ['checkout', 'checkout', (repo) => checkoutBranch(repo, 'main')],
+  ['checkout', 'switch', (repo) => checkoutBranch(repo, 'main')],
   ['reset', 'reset', (repo) => resetToCommit(repo, runGit(repo, ['rev-parse', 'HEAD']).trim(), 'hard', true)],
   ['cherry-pick', 'cherry-pick', (repo) => cherryPick(repo, runGit(repo, ['rev-parse', 'HEAD']).trim())],
   ['stash push', 'stash', (repo) => stashPush(repo, { message: 'racing stash' })],

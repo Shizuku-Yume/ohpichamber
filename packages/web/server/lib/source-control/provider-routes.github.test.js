@@ -1590,9 +1590,13 @@ describe('POST /api/source-control/github/auth/token (GitHub Enterprise PAT)', (
   });
 
   it('answers removed:false, not 500, when a revoked gh token for a host is disconnected', async () => {
-    // The 401 travels the whole branch that used to answer 500: the route takes
-    // hosts.yml's oauth_token, verifies it against the host, and the rejection
-    // means that account is really gone.
+    // hosts.yml establishes trust, not a token. Supply the token at the CLI
+    // boundary so this exercises a real provider 401 even on CI without gh.
+    const { getGitHubAuthForHost } = await import('../github/auth.js');
+    const before = await getGitHubAuthForHost('github.example.com');
+    const credentials = await import('../github/gh-cli-credential.js');
+    const lookup = vi.spyOn(credentials, 'getGhCliToken').mockImplementation(async (host, login) =>
+      host === 'github.example.com' && login === 'ghe-user' ? 'revoked-cli-token' : null);
     const fetch = vi.fn(async () => response({ message: 'Bad credentials' }, 401));
     vi.stubGlobal('fetch', fetch);
 
@@ -1601,7 +1605,11 @@ describe('POST /api/source-control/github/auth/token (GitHub Enterprise PAT)', (
       .expect(200);
 
     expect(res.body).toEqual({ removed: false });
+    expect(await getGitHubAuthForHost('github.example.com')).toEqual(before);
+    expect(lookup).toHaveBeenCalledWith('github.example.com', 'ghe-user');
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith('https://github.example.com/api/v3/user', expect.anything());
+    expect(new Headers(fetch.mock.calls[0][1].headers).get('authorization')).toBe('token revoked-cli-token');
   });
 });
 

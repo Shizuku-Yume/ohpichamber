@@ -231,6 +231,28 @@ describe('settings registry', () => {
     expect(parseSettingsDocument({ locale: 3 })).toEqual({});
   });
 
+  test('clears usage and effort maps without interpreting malformed or absent values as clears', () => {
+    const { recentEfforts, lastUsedEfforts } = useUIStore.getState();
+    try {
+      useUIStore.setState({ recentEfforts: { model: ['high'] }, lastUsedEfforts: { model: 'high' } });
+      const cleared = { recentEfforts: {}, lastUsedEfforts: {}, usageSelectedModels: {}, usageExpandedFamilies: {} };
+      for (const key of Object.keys(cleared)) {
+        for (const bad of [null, [], { model: 4 }, { model: [1] }]) {
+          expect(parseSettingsDocument({ [key]: bad })).toEqual({});
+        }
+      }
+      expect(parseSettingsDocument({})).toEqual({});
+      const parsed = parseSettingsDocument(cleared);
+      expect(parsed).toEqual(cleared);
+      if (!parsed) throw new Error('Expected explicit resets');
+      applySettingsToStores(parsed);
+      expect(useUIStore.getState().recentEfforts).toEqual({});
+      expect(useUIStore.getState().lastUsedEfforts).toEqual({});
+    } finally {
+      useUIStore.setState({ recentEfforts, lastUsedEfforts });
+    }
+  });
+
   test('round-trips last-used efforts with an explicit Default', () => {
     const original = useUIStore.getState().lastUsedEfforts;
     try {
@@ -583,7 +605,7 @@ describe('settings registry effects', () => {
     // words inside CSS or copy (idle-update-locales carries `padding` as a CSS
     // property in its <style> block); they consume no setting.
     || relativePath === 'packages/electron/idle-update-locales.mjs'
-    || /\.(test|spec)\.(ts|tsx|js|jsx)$/.test(relativePath)
+    || /\.(test|spec)\.(ts|tsx|js|jsx|mjs|cjs)$/.test(relativePath)
     || relativePath.endsWith('settings-registry.json');
 
   const sourceFiles = (): string[] => {

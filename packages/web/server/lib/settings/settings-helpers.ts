@@ -6,7 +6,7 @@ import { isOverviewFeatureAvailable } from '../overview/feature-flag.js';
 
 const isWorkflowFeatureAvailable = () => true;
 
-import { isBoolean, isString } from '../shared/object-guards.js';
+import { isBoolean, isPlainOrNullPrototypeObject, isString } from '../shared/object-guards.js';
 
 import type { JsonValue } from '../shared/json-values.js';
 
@@ -120,6 +120,15 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
             result: SanitizedSettings,
       ) => {
             const value = candidate[key];
+            const usageMap = key === 'usageSelectedModels' || key === 'usageExpandedFamilies';
+            if (usageMap || key === 'recentEfforts' || key === 'lastUsedEfforts') {
+                  if (!isPlainOrNullPrototypeObject(value)) return;
+                  const entries = Object.values(value);
+                  if (entries.length === 0 || (usageMap && entries.every((list) => Array.isArray(list) && list.length === 0))) {
+                        result[key] = {};
+                        return;
+                  }
+            }
             if (handler) {
                   const outcome = handler(value, { candidate, result });
                   if (!outcome.handled) return;

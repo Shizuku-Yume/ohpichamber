@@ -1449,7 +1449,15 @@ describe('gh CLI account consent', () => {
       return Response.json({ message: 'Bad credentials' }, { status: 401 });
     }));
     try {
-      await request(makeApp()).get('/api/source-control/github/auth/status?instance=github.example.com').expect(200);
+      const gh = path.join(directory, 'bin', 'gh');
+      const signedIn = await fs.readFile(gh);
+      await fs.writeFile(gh, '#!/bin/sh\nkill -TERM $$\n');
+      const status = async () => (await request(makeApp()).get('/api/source-control/github/auth/status?instance=github.example.com').expect(200)).body;
+      expect(await status()).toMatchObject({ status: 'temporarily-unavailable', connected: false });
+      expect(await auth.isGhCliActiveForHost('github.example.com')).toBe(true);
+      expect(fetch).not.toHaveBeenCalled();
+      await fs.writeFile(gh, signedIn);
+      expect(await status()).toMatchObject({ status: 'temporarily-unavailable', connected: false });
       expect(await auth.isGhCliActiveForHost('github.example.com')).toBe(true);
 
       answer = 'rejected';
@@ -1538,6 +1546,29 @@ describe('gh CLI account consent', () => {
     answer = 'rejected';
     await request(makeApp()).get('/api/source-control/github/auth/status').expect(200);
     expect(await auth.isGhCliActiveForHost('github.com')).toBe(false);
+  });
+
+  it('never falls through to a saved account while the pinned CLI lookup is interrupted', async () => {
+    const fetch = stubGitHubUsers();
+    await auth.setGitHubAuth({ accessToken: 'token-a', user: { id: 7, login: 'saved-user' } });
+    auth.setGhCliActive(true, 'cli-user');
+    // Only the fixture is reachable. A signal gives no exit status, like a timeout.
+    const bin = path.join(directory, 'bin');
+    const gh = path.join(bin, 'gh');
+    process.env.PATH = bin;
+    await fs.writeFile(gh, '#!/bin/sh\nkill -TERM $$\n');
+    const app = makeApp();
+    const status = async () => (await request(app).get('/api/source-control/github/auth/status').expect(200)).body;
+    expect(await status()).toMatchObject({ status: 'temporarily-unavailable', connected: false });
+    expect(await auth.isGhCliActiveForHost('github.com')).toBe(true);
+    expect(await auth.getGhCliLoginForHost('github.com')).toBe('cli-user');
+    const { getOctokitOrNull } = await import('../github/octokit.js');
+    await expect(getOctokitOrNull()).rejects.toMatchObject({ kind: 'temporarily-unavailable' });
+    expect(fetch).not.toHaveBeenCalled();
+
+    await fs.writeFile(gh, '#!/bin/sh\necho cli-token\n');
+    expect(await status()).toMatchObject({ connected: true, user: { username: 'cli-user' }, cli: { active: true } });
+    expect(fetch.mock.calls.every(([, init]) => new Headers(init.headers).get('authorization') === 'token cli-token')).toBe(true);
   });
 
   it('reports an active CLI account as connected when the saved current account is invalid', async () => {

@@ -224,13 +224,77 @@ test('many values are asked in batches, skipping fresh and in-flight keys', asyn
     expect(cache.read('b')).toEqual({ status: 'ready', value: null });
     expect(cache.read('c')).toEqual({ status: 'error', error: 'Not in the answer' });
 
-    // Only the failed key is asked again while the rest are fresh; all once stale.
+    // A failed key waits out its pause while the rest are fresh; all are asked once stale.
     cache.ensureMany(['a', 'b', 'c'], answer, 2);
+    expect(batches).toHaveLength(2);
     clock = 60_000;
-    await flush();
     cache.ensureMany(['a', 'b', 'c', 'd'], answer, 2);
-    expect(batches.slice(2)).toEqual([['c'], ['a', 'b'], ['c', 'd']]);
+    expect(batches.slice(2)).toEqual([['a', 'b'], ['c', 'd']]);
+    await flush();
     expect(cache.read('a')).toEqual({ status: 'ready', value: 'A' });
+});
+
+test('check failures back off per key, cap at five minutes, and reset on a successful answer', async () => {
+    let clock = 0;
+    const wakes: { delay: number; wake: () => void }[] = [];
+    const cache = createValueCache<string>(40, () => clock, (delay, wake) => wakes.push({ delay, wake }));
+    let failing = true;
+    let asked = 0;
+    const ask = () => cache.ensureMany(['a'], async () => {
+        asked += 1;
+        if (failing) throw new Error('502');
+        return new Map([['a', 'A']]);
+    }, 10);
+    const readOnce = async () => {
+        const settled = deferred<void>();
+        const stop = cache.subscribe('a', () => {
+            if (cache.read('a')?.status !== 'loading') settled.resolve();
+        });
+        ask();
+        await settled.promise;
+        stop();
+    };
+
+    for (const delay of [5_000, 10_000, 20_000, 40_000, 80_000, 160_000, 300_000, 300_000]) {
+        await readOnce();
+        expect(cache.read('a')).toEqual({ status: 'error', error: '502' });
+        const scheduled = wakes[wakes.length - 1];
+        expect(scheduled.delay).toBe(delay);
+        clock += delay - 1;
+        ask();
+        expect(asked).toBe(wakes.length);
+        const before = cache.version();
+        scheduled.wake();
+        expect(cache.version()).toBe(before + 1);
+    }
+
+    failing = false;
+    await readOnce();
+    expect(cache.read('a')).toEqual({ status: 'ready', value: 'A' });
+    failing = true;
+    clock += 60_000;
+    await readOnce();
+    const last = wakes[wakes.length - 1];
+    expect(last.delay).toBe(5_000);
+    cache.forget(() => true);
+    await readOnce();
+    const afterRefresh = cache.version();
+    last.wake();
+    expect(cache.version()).toBe(afterRefresh);
+});
+
+test('a forgotten batch cannot replace a refreshed result or start another pause', async () => {
+    const old = deferred<ReadonlyMap<string, string>>();
+    const wakes: number[] = [];
+    const cache = createValueCache<string>(40, Date.now, (delay) => wakes.push(delay));
+    cache.ensureMany(['a'], () => old.promise, 10);
+    const pending = cache.ensure('a', async () => 'unused');
+    cache.clear();
+    await cache.ensure('a', async () => 'refreshed');
+    old.reject(new Error('stale'));
+    await expect(pending).rejects.toThrow('stale');
+    expect(cache.read('a')).toEqual({ status: 'ready', value: 'refreshed' });
+    expect(wakes).toEqual([]);
 });
 
 test('a failed batch fails each of its keys', async () => {

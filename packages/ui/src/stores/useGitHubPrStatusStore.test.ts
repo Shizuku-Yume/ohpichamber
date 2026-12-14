@@ -8,6 +8,7 @@ import type {
   SourceControlIdentity,
   SourceControlReadContext,
 } from "@/lib/api/types"
+import { createListCache } from "@/components/references/referenceCache"
 import { getBoundSourceControlReadContexts } from "@/lib/source-control/identity"
 import type { SourceControlStatus } from "./useGitHubPrStatusStore"
 
@@ -1455,6 +1456,47 @@ describe("linked change request summary URL canonicalization (#4541)", () => {
     mergeableState: "clean",
     checks: { state: "success", total: 2, success: 2, failure: 0, pending: 0 },
   }
+
+  test("appending 10 pages of linked PRs does not evict still-rendered rows or reuse a changed state", async () => {
+    const pages = createListCache<ChangeRequestLiveSummary>((live) => String(live.number))
+    await pages.ensure("linked", async (cursor) => {
+      const offset = Number(cursor)
+      const items = Array.from({ length: 100 }, (_, i) => ({ ...state, number: offset + i + 1 }))
+      const hasMore = offset < 900
+      return { kind: "page", items, hasMore, cursor: hasMore ? String(offset + 100) : null }
+    })
+    const read = (live: ChangeRequestLiveSummary) => getLinkedChangeRequestVisualSummary(
+      `runtime-a|github|pull|acme/app#${live.number}`,
+      { ...link, number: live.number, url: `https://github.com/acme/app/pull/${live.number}` },
+      live,
+      identity,
+    )
+    const snapshots: ReturnType<typeof read>[] = []
+    for (let page = 1; page <= 10; page += 1) {
+      if (page > 1) {
+        await new Promise<void>((resolve) => {
+          const stop = pages.subscribe("linked", () => {
+            if (pages.read("linked")?.loadingMore) return
+            stop()
+            resolve()
+          })
+          pages.loadMore("linked")
+        })
+      }
+      const rows = pages.read("linked")?.items ?? []
+      expect(rows).toHaveLength(page * 100)
+      snapshots.push(...rows.slice(-100).map(read))
+      expect(rows.every((live, i) => read(live) === snapshots[i])).toBe(true)
+    }
+    expect(pages.read("linked")?.hasMore).toBe(false)
+    expect(snapshots[999]?.number).toBe(1000)
+    const merged: ChangeRequestLiveSummary = { ...state, number: 1, state: "merged" }
+    expect(read(merged)?.visualState).toBe("merged")
+    expect(read(merged)).not.toBe(snapshots[0])
+    expect(read(merged)).toBe(read(merged))
+    const original = pages.read("linked")?.items[0]
+    expect(original && read(original)).toBe(snapshots[0])
+  })
 
   test("fragment and query spellings of one PR share a stable summary reference", () => {
     const key = "runtime-a|github|pull|acme/app#7"

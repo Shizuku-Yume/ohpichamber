@@ -14,6 +14,7 @@ interface GhTokenOptions extends ExecFileOptionsWithStringEncoding {
 interface TokenAnswer {
   token: string | null;
   answered: boolean;
+  missing: boolean;
 }
 
 interface CachedAnswer {
@@ -24,7 +25,7 @@ interface CachedAnswer {
 
 interface RunningLookup {
   stamp: string;
-  promise: Promise<string | null>;
+  promise: Promise<TokenAnswer>;
 }
 
 const execFileAsync = promisify(execFile);
@@ -66,34 +67,47 @@ async function fetchGhCliToken(hostKey: string, login: string): Promise<TokenAns
       env,
     };
     const { stdout } = await execFileAsync('gh', args, options);
-    return { token: stdout.trim() || null, answered: true };
+    return { token: stdout.trim() || null, answered: true, missing: false };
   } catch (error) {
-    return { token: null, answered: Number.isInteger(hasProperty(error, 'code') ? error.code : undefined) };
+    const code = hasProperty(error, 'code') ? error.code : undefined;
+    const interrupted = error instanceof Error && (
+      ('killed' in error && error.killed === true) || ('signal' in error && Boolean(error.signal))
+    );
+    return { token: null, answered: !interrupted && Number.isInteger(code), missing: code === 'ENOENT' };
   }
 }
 
 const answers = new Map<string, CachedAnswer>();
 const lookups = new Map<string, RunningLookup>();
 
-export async function getGhCliToken(host?: string | null, login?: string | null) {
+export async function readGhCliToken(host?: string | null, login?: string | null): Promise<TokenAnswer> {
   const hostKey = hostKeyFor(host);
   const key = `${hostKey}\n${loginKeyFor(login)}`;
   const stamp = await ghStateStamp();
   const answer = answers.get(key);
   const ttl = answer?.token === null ? NO_TOKEN_TTL_MS : TOKEN_TTL_MS;
-  if (answer && answer.stamp === stamp && Date.now() - answer.at < ttl) return answer.token;
+  if (answer && answer.stamp === stamp && Date.now() - answer.at < ttl) return { token: answer.token, answered: true, missing: false };
   const running = lookups.get(key);
   if (running && running.stamp === stamp) return running.promise;
   const at = Date.now();
-  const promise = fetchGhCliToken(hostKey, loginArgumentFor(login)).then(({ token, answered }) => {
-    if (answered) answers.set(key, { stamp, at, token });
+  const promise = fetchGhCliToken(hostKey, loginArgumentFor(login)).then((result) => {
+    if (lookups.get(key)?.promise !== promise) return result;
+    if (result.answered) answers.set(key, { stamp, at, token: result.token });
     else answers.delete(key);
-    return token;
+    return result;
   }).finally(() => {
     if (lookups.get(key)?.promise === promise) lookups.delete(key);
   });
   lookups.set(key, { stamp, promise });
   return promise;
+}
+
+export async function getGhCliToken(host?: string | null, login?: string | null) {
+  const { token, answered, missing } = await readGhCliToken(host, login);
+  if (!answered && !missing) {
+    throw Object.assign(new Error('GitHub CLI did not answer'), { kind: 'temporarily-unavailable' });
+  }
+  return token;
 }
 
 export function forgetGhCliToken<Token>(host: string | null | undefined, token: Token) {

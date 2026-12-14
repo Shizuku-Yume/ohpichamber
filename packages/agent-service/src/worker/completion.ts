@@ -42,6 +42,7 @@ async function executeCompletion(request: CompletionRequest, registry: Completio
     if (signal.aborted) return cancelled('requested');
     const model = resolved.nativeModel;
     const effort = resolved.reasoningEffort;
+    if (effort === 'persistent') return failed('UNSUPPORTED_CAPABILITY', 'Persistent reasoning requires an agent session');
     const contextWindow = model.contextWindow;
     const modelOutputLimit = model.maxTokens;
     if (contextWindow === null || modelOutputLimit === null || contextWindow <= 0 || modelOutputLimit <= 0) return failed('MODEL_UNAVAILABLE', 'Selected model has no usable token limits');

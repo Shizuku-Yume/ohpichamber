@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { AUTHENTICATED_SENTINEL, getEnvApiKey, getEnvApiKeyName, listProvidersWithEnvKey, oauthAccountKey, type AuthApiKeyOptions, type ResolvedApiKey } from '@oh-my-pi/pi-ai';
 import { generateImage } from '@oh-my-pi/pi-ai/images';
 import { getModelPricingStatus, IMAGE_GENERATION_APIS, isGeneratedProvider, modelKind, PROVIDER_DESCRIPTORS } from '@oh-my-pi/pi-catalog';
+import { getSupportedEfforts } from '@oh-my-pi/pi-catalog/model-thinking';
 import { authPolicyFor } from '@oh-my-pi/pi-catalog/compat/auth';
 import { providerEntry } from '@oh-my-pi/pi-catalog/compat/providers';
 import type { CreateAgentSessionOptions } from '@oh-my-pi/pi-coding-agent/sdk';
@@ -18,6 +19,7 @@ import { getModelsConfigSchemaBundle } from '@oh-my-pi/pi-coding-agent/config/mo
 import { cfgDisabledProviders, cfgEnabledModels } from '@oh-my-pi/pi-coding-agent/config/model-settings';
 import { filterAvailableModelsByEnabledPatterns, getModelMatchPreferences, pickDefaultAvailableModel, resolveAllowedModels, resolveModelRoleValue } from '@oh-my-pi/pi-coding-agent/config/model-resolver';
 import { cfgDefaultThinkingLevel } from '@oh-my-pi/pi-coding-agent/session/settings';
+import { newSessionThinkingLevel } from '@oh-my-pi/pi-coding-agent/thinking/levels';
 import { resolveRoleModelFull } from '@oh-my-pi/pi-coding-agent/session/role-models';
 import { cfgCompactionModelThresholds, cfgCompactionModelThresholdsEnabled, cfgExtendedContext } from '@oh-my-pi/pi-coding-agent/session/context-settings';
 import { invalidateCommandConfig, resolveConfigHeaders, resolveConfigValue } from '@oh-my-pi/pi-coding-agent/config/resolve-config-value';
@@ -51,7 +53,7 @@ import {
  formatModelRef,
 } from '@ohpichamber/agent-contract';
 import { ProjectionError } from '../projection/journal.ts';
-import { catalogModelInfo } from './catalog-model-info.ts';
+import { catalogModelInfo, writableEffortMap } from './catalog-model-info.ts';
 
 export type NativeCatalogModel = NonNullable<CreateAgentSessionOptions['model']>;
 export type NativeReasoningEffort = NonNullable<NativeCatalogModel['thinking']>['efforts'][number];
@@ -243,7 +245,7 @@ function nativeProviderApi(api: string): NonNullable<NativeProviderConfig['api']
 
 function nativeThinkingEffort(effort: string): NativeThinkingEffort {
  switch (effort) {
-  case 'minimal': case 'low': case 'medium': case 'high': case 'xhigh': case 'max':
+  case 'minimal': case 'low': case 'medium': case 'high': case 'xhigh': case 'max': case 'persistent':
    return effort;
   default:
    throw new ProjectionError(422, 'INVALID_REQUEST', 'Native model or provider configuration is invalid');
@@ -281,7 +283,8 @@ function toThinkingRead(thinking: NonNullable<NonNullable<ModelsConfig['provider
  if (thinking === undefined) return undefined;
  const candidate: OmpThinkingConfig = { mode: thinking.mode, efforts: [...thinking.efforts] };
  if (thinking.defaultLevel !== undefined) candidate.defaultLevel = thinking.defaultLevel;
- if (thinking.effortMap !== undefined) candidate.effortMap = { ...thinking.effortMap };
+ const effortMap = writableEffortMap(thinking.effortMap);
+ if (effortMap) candidate.effortMap = effortMap;
  if (thinking.supportsDisplay !== undefined) candidate.supportsDisplay = thinking.supportsDisplay;
  if (thinking.requiresEffort !== undefined) candidate.requiresEffort = thinking.requiresEffort;
  return OmpThinkingConfigSchema.parse(candidate);
@@ -478,6 +481,22 @@ function hasUsableTokenLimits(native: NativeCatalogModel): native is NativeCatal
  return native.contextWindow !== null && native.maxTokens !== null && native.contextWindow > 0 && native.maxTokens > 0;
 }
 
+function reasoningOptions(native: NativeCatalogModel, configured?: Model): Model['reasoningOptions'] {
+ const efforts = getSupportedEfforts(native);
+ const options: Model['reasoningOptions'] = configured?.reasoningOptions.length
+  ? configured.reasoningOptions.filter(option => option.reasoningEffort !== 'persistent'
+    && efforts.some(effort => effort === option.reasoningEffort))
+  : efforts.filter(effort => effort !== 'persistent').map(reasoningEffort => ({
+    reasoningEffort, label: reasoningEffort, budgetTokens: native.thinking?.effortBudgets?.[reasoningEffort] ?? null,
+   }));
+ if (native.api === 'openai-codex-responses' && native.supportsPersistentThinking !== false
+  && native.thinking?.effortMap?.persistent === 'disabled' && efforts.some(effort => effort === 'persistent')) {
+  const saved = configured?.reasoningOptions.find(option => option.reasoningEffort === 'persistent');
+  options.push({ reasoningEffort: 'persistent', label: saved?.label ?? 'persistent', budgetTokens: null });
+ }
+ return options;
+}
+
 export function publicModel(native: NativeCatalogModel, configured?: Model, enabled?: boolean): Model {
  if (!hasUsableTokenLimits(native)) {
   throw new ProjectionError(422, 'MODEL_UNAVAILABLE', 'Native model has no published usable token limits');
@@ -485,9 +504,10 @@ export function publicModel(native: NativeCatalogModel, configured?: Model, enab
  const modalities: Model['modalities'] = [...native.input];
  if (native.kind === 'tts' || native.kind === 'stt') modalities.push('audio');
  if (native.kind === 'embedding') modalities.push('embedding');
- const efforts = native.thinking?.efforts ?? [];
+ const options = reasoningOptions(native, configured);
  const variants: Model['variants'] = [];
- for (const effort of efforts) {
+ for (const effort of getSupportedEfforts(native)) {
+  if (effort === 'persistent') continue;
   const route = native.thinking?.effortRouting?.[effort];
   if (route && !variants.some(variant => variant.variant === route)) {
    variants.push({ variant: route, label: route, reasoningEffort: effort });
@@ -503,11 +523,11 @@ export function publicModel(native: NativeCatalogModel, configured?: Model, enab
   modelId: native.id, provider: native.provider, name: configured?.name ?? native.name,
   modalities: [...new Set(modalities)], contextWindow: native.contextWindow,
   maxOutputTokens: Math.min(native.contextWindow, native.maxTokens),
-  reasoningEffortSupported: native.reasoning || efforts.length > 0,
-  reasoningOptions: configured?.reasoningOptions.length ? configured.reasoningOptions : efforts.map(reasoningEffort => ({
-   reasoningEffort, label: reasoningEffort, budgetTokens: native.thinking?.effortBudgets?.[reasoningEffort] ?? null,
-  })),
-  variants: configured?.variants ?? variants,
+  reasoningEffortSupported: native.reasoning,
+  reasoningOptions: options,
+  variants: (configured?.variants ?? variants).filter(variant => variant.variant !== 'persistent'
+   && variant.reasoningEffort !== 'persistent'
+   && (variant.reasoningEffort === null || options.some(option => option.reasoningEffort === variant.reasoningEffort))),
   pricing: configured ? configured.pricing : hasPublishedRates ? {
    inputPerMillionTokens: cost.input, outputPerMillionTokens: cost.output,
    cacheReadPerMillionTokens: cost.cacheRead, cacheWritePerMillionTokens: cost.cacheWrite,
@@ -537,13 +557,14 @@ function resolveModelSelection(registry: ModelRegistry, input: ModelSelection, c
   const effortBudgets = { ...original.thinking.effortBudgets };
   const effortRouting = { ...original.thinking.effortRouting };
   for (const effort of original.thinking.efforts) {
+   if (effort === 'persistent') continue;
    const option = configured.reasoningOptions.find(option => option.reasoningEffort === effort);
    if (option?.budgetTokens !== null && option?.budgetTokens !== undefined) effortBudgets[effort] = option.budgetTokens;
    const variant = configured.variants.find(variant => variant.reasoningEffort === effort);
-   if (variant) effortRouting[effort] = variant.variant;
+   if (variant && variant.variant !== 'persistent') effortRouting[effort] = variant.variant;
   }
   const off = configured.variants.find(variant => variant.reasoningEffort === null);
-  if (off) effortRouting.off = off.variant;
+  if (off && off.variant !== 'persistent') effortRouting.off = off.variant;
   nativeModel = { ...original, thinking: { ...original.thinking, effortBudgets, effortRouting } };
  }
  const projected = publicModel(nativeModel, configured);
@@ -602,7 +623,7 @@ export class NativeModels {
   * default thinking level, default and plan roles, match preferences), the
   * credential generation (auth writes), and the native models file.
   */
- private readonly catalogCache = new Map<'models' | 'providers', { key: string; catalog: ModelCatalog | ProviderCatalog }>();
+ private readonly catalogCache = new Map<'models' | 'providers', { key: string; catalog: ModelCatalog | ProviderCatalog; snapshot?: ModelRegistry['catalogRevision'] }>();
  /** The native configuration `load()` last read, so a cached read needs no second file pass. */
  private currentConfig: ConfigState['config'] = {};
  private readonly modelsFile;
@@ -736,7 +757,7 @@ export class NativeModels {
   const state = await this.catalogState();
   const cacheKey = `models|${workspaceId}|${revision}|${state}`;
   const cached = this.catalogCache.get('models');
-  if (cached?.key === cacheKey) return structuredClone(cached.catalog as ModelCatalog);
+  if (cached?.key === cacheKey && cached.snapshot === this.context.modelRegistry.catalogRevision) return structuredClone(cached.catalog as ModelCatalog);
   await this.syncModelPolicies();
   // A model is listed only when its provider can execute: configured
   // models.yml entries (including keyless endpoints), stored/environment/
@@ -749,6 +770,7 @@ export class NativeModels {
   // for by kind instead of being filtered out of that pool by token limits.
   const chatModels = this.context.modelRegistry.getAvailable()
    .filter(model => !Object.hasOwn(RETIRED_PROVIDER_IDS, model.provider) && hasUsableTokenLimits(model));
+  const snapshot = this.context.modelRegistry.catalogRevision;
   const allowedChat = new Set(filterAvailableModelsByEnabledPatterns(chatModels, cfgEnabledModels.get(this.context.settings), this.context.settings).map(model => modelKey({ providerId: model.provider, modelId: model.id })));
   const disabledProviders = new Set(cfgDisabledProviders.get(this.context.settings));
   const models = chatModels
@@ -778,7 +800,7 @@ export class NativeModels {
    workspaceId, revision, models, imageModels,
    defaults: await this.readDefaults(), planRoleAvailable: planRole.model !== undefined
   });
-  this.catalogCache.set('models', { key: cacheKey, catalog });
+  this.catalogCache.set('models', { key: cacheKey, catalog, snapshot });
   return catalog;
  }
 
@@ -797,9 +819,8 @@ export class NativeModels {
    provider => this.context.modelRegistry.hasConcreteAuth(provider),
   );
   if (!model) return { model: null, thinkingLevel: null };
-  const thinkingLevel = role.explicitThinkingLevel
-   ? role.thinkingLevel ?? null
-   : model.thinking?.defaultLevel ?? cfgDefaultThinkingLevel.get(settings);
+  const thinkingLevel = newSessionThinkingLevel(model,
+   role.explicitThinkingLevel ? role.thinkingLevel : undefined, cfgDefaultThinkingLevel.get(settings)) ?? null;
   return { model: { providerId: model.provider, modelId: model.id }, thinkingLevel };
  }
 
@@ -1711,6 +1732,10 @@ export class NativeModels {
   }
   const nativeInput = model.modalities.filter((modality): modality is 'text' | 'image' => modality === 'text' || modality === 'image');
   if (nativeInput.length === 0) throw new ProjectionError(422, 'INVALID_REQUEST', 'Native model requires a supported input modality');
+  if (model.reasoningOptions.some(option => option.reasoningEffort === 'persistent' && option.budgetTokens !== null)
+   || model.variants.some(variant => variant.reasoningEffort === 'persistent' || variant.variant === 'persistent')) {
+   throw new ProjectionError(422, 'INVALID_REQUEST', 'Persistent reasoning cannot use a token budget or a custom variant');
+  }
   const reasoning: NativeModelDefinition['thinking'] = model.reasoningOptions.length > 0
    ? { mode: existing?.thinking?.mode ?? 'effort', efforts: model.reasoningOptions.map(option => nativeThinkingEffort(option.reasoningEffort)) }
    : undefined;
@@ -1735,6 +1760,9 @@ export class NativeModels {
     throw new ProjectionError(422, 'INVALID_REQUEST', 'Native model or provider configuration is invalid');
    }
    raw.kind = existing.kind;
+  }
+  if (reasoning?.efforts.includes('persistent') && (raw.api ?? api) !== 'openai-codex-responses') {
+   throw new ProjectionError(422, 'UNSUPPORTED_CAPABILITY', 'Selected model transport does not support persistent reasoning');
   }
   if (reasoning) raw.thinking = reasoning;
   if (cost) raw.cost = cost;

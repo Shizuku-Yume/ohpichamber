@@ -21,7 +21,14 @@ import type { MCPConnectionTestResult } from '@ohpichamber/agent-contract';
 import { parseCallbackInput } from '@oh-my-pi/pi-ai/oauth/callback-server';
 import type { AgentSession } from '@oh-my-pi/pi-coding-agent';
 import { readMCPConfigFile, writeMCPConfigFile } from '@oh-my-pi/pi-coding-agent/mcp/config-writer';
-import { MCPManager, type MCPAuthHandler, type MCPLoadResult } from '@oh-my-pi/pi-coding-agent/mcp/manager';
+import {
+  MCPManager, type MCPAuthHandler, type MCPLoadResult, type MCPServerDetail,
+  type MCPServerSummary, type MCPToolGrant, type MCPToolScope,
+} from '@oh-my-pi/pi-coding-agent/mcp/manager';
+import { cfgMcpAllowedServers } from '@oh-my-pi/pi-coding-agent/mcp/settings';
+import { createLegacyMCPToolName, createMCPToolName } from '@oh-my-pi/pi-coding-agent/mcp/tool-bridge';
+import { resolveApproval, resolveApprovalFromContext } from '@oh-my-pi/pi-coding-agent/tools/approval';
+import { cfgToolsApproval } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { LocalMcpHost } from '@oh-my-pi/pi-coding-agent/mcp/host/local';
 import { mcpUpstreams } from '@oh-my-pi/pi-coding-agent/mcp/host/peers';
 import { McpStore } from '@oh-my-pi/pi-coding-agent/mcp/host/store';
@@ -49,6 +56,8 @@ export { NativeMcpError } from './mcp-errors.ts';
 
 type OAuthController = ConstructorParameters<typeof MCPOAuthFlow>[1];
 type NativeTools = MCPLoadResult['tools'];
+type McpSession = Pick<AgentSession, 'isDisposed' | 'settings' | 'refreshMCPTools' | 'refreshBaseSystemPrompt'>;
+type TrackedCall = { scope: MCPToolScope; releases: Map<MCPManager, () => void> };
 type ManagedFile = MCPConfigFile & { ohpichamber: MCPConfigurationState };
 type RemoteServerConfig = MCPServerConfig & { transport: Exclude<MCPServerConfig['transport'], { type: 'stdio' }> };
 
@@ -316,7 +325,13 @@ export interface NativeMcpDependencies {
 export class WorkerMcp extends MCPManager {
   #active = new Map<string, MCPManager>();
   #owned = new Map<MCPManager, LocalMcpHost>();
-  #session: AgentSession | undefined;
+  #session: McpSession | undefined;
+  #stopPolicyWatch: (() => void) | undefined;
+  #scopes = new Map<MCPToolScope, MCPToolScope | null | undefined>();
+  #scopeManagers = new Set<MCPManager>();
+  #promptManagers: Map<string, MCPManager> | undefined;
+  #calls = new Map<string, TrackedCall>();
+  #viewsRevision = 1;
   #closed = false;
   #tail: Promise<void> = Promise.resolve();
   #catalog: MCPCatalogState;
@@ -361,10 +376,21 @@ export class WorkerMcp extends MCPManager {
   }
 
   /** Pass this manager with enableMCP:true, then attach the factory's real session. */
-  attachSession(session: AgentSession): void {
+  attachSession(session: McpSession): void {
     this.#assertCurrent();
     if (this.#session && this.#session !== session) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP session is already attached.', false);
+    if (this.#session === session) return;
     this.#session = session;
+    this.#stopPolicyWatch = session.settings.onEffectiveChange([cfgToolsApproval, cfgMcpAllowedServers], () => {
+      this.#notifyViews();
+      void this.#serialize(async () => {
+        if (!this.#configuration) return;
+        const permitted = new Map([...this.#active].filter(([name]) => this.#allowsServer(name)));
+        await this.#publish(permitted, this.#configuration, this.#catalog.appliedRevision);
+      }).catch(() => {
+        if (!this.#closed) this.deps.onRuntimeFailure({ code: 'MCP_APPLY_FAILED', detail: 'MCP policy refresh failed.', retryable: true });
+      });
+    });
   }
 
   read(captured: MCPConfigurationState): MCPCatalogRead {
@@ -406,7 +432,7 @@ export class WorkerMcp extends MCPManager {
   discover(captured: MCPConfigurationState): Promise<MCPToolDiscovery> {
     return this.#serialize(async () => {
       const configuration = this.#capture(captured);
-      const enabled = configuration.config.servers.filter(server => server.enabled);
+      const enabled = configuration.config.servers.filter(server => server.enabled && this.#allowsServer(server.serverId));
       const staged = await Promise.allSettled(enabled.map(async server => ({ server, manager: await this.#stage(server) })));
       const tools: MCPDiscoveredTool[] = [];
       const managers: MCPManager[] = [];
@@ -462,7 +488,7 @@ export class WorkerMcp extends MCPManager {
       }
       await this.#retireIncompatibleOAuth(configuration);
       const next = new Map<string, MCPManager>();
-      const attempts = await Promise.allSettled(configuration.config.servers.filter(server => server.enabled).map(async server => {
+      const attempts = await Promise.allSettled(configuration.config.servers.filter(server => server.enabled && this.#allowsServer(server.serverId)).map(async server => {
         const manager = await this.#stage(server);
         next.set(server.serverId, manager);
       }));
@@ -908,8 +934,10 @@ export class WorkerMcp extends MCPManager {
     if (!server.enabled) {
       throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is disabled in the persisted configuration.', false);
     }
+    if (!this.#allowsServer(server.serverId)) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is outside the session policy.', false);
     const config = await this.#nativeConfig(server);
     this.#assertCurrent();
+    if (!this.#allowsServer(server.serverId)) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is outside the session policy.', false);
     const host = new LocalMcpHost({ store: McpStore.memory(), upstreams: mcpUpstreams });
     const manager = new MCPManager(this.deps.cwd, async () => ({
       configs: { [server.serverId]: config }, sources: {}, exaApiKeys: [],
@@ -941,13 +969,15 @@ export class WorkerMcp extends MCPManager {
   }
 
   #wire(name: string, manager: MCPManager): void {
-    const current = () => !this.#closed && this.deps.isCurrent() && this.#active.get(name) === manager;
+    const current = () => this.#visibleManager(name) === manager;
+    // The SDK emits a child-only grant without notifying the owner's prompt handler.
+    manager.addToolsChangedListener(() => { if (current()) this.#notifyViews(); });
     manager.setOnToolsChanged(async () => {
       if (!current()) return;
       await this.#serialize(async () => {
         if (!current() || !this.#configuration || manager.getConnection(name)?.tools === undefined) return;
         try { await this.#publish(new Map(this.#active), this.#configuration, this.#catalog.appliedRevision); }
-        catch { this.deps.onRuntimeFailure({ code: 'MCP_APPLY_FAILED', detail: 'MCP tool schema rebuild failed.', retryable: true }); }
+        catch { if (current()) this.deps.onRuntimeFailure({ code: 'MCP_APPLY_FAILED', detail: 'MCP tool schema rebuild failed.', retryable: true }); }
       });
     });
     manager.addConnectionStatusListener(event => {
@@ -972,27 +1002,31 @@ export class WorkerMcp extends MCPManager {
     this.#assertCurrent();
     const session = this.#session;
     if (!session || session.isDisposed) throw new NativeMcpError('MCP_APPLY_FAILED', 'The MCP session is not available.', true);
-    const nativeTools = [...next.values()].flatMap(manager => manager.getTools()).sort((a, b) => a.name.localeCompare(b.name));
+    const nativeTools = this.#tools(next);
     const tools = nativeTools.map(tool => MCPToolSchema.parse(this.deps.sanitizeTool(MCPToolSchema.parse({
       serverId: tool.mcpServerName, toolId: tool.name, name: tool.name,
       description: tool.description ?? '', inputSchema: JsonObjectSchema.parse(tool.parameters),
     }))));
-    if ([...next].some(([name, manager]) => manager.getConnectionStatus(name) !== 'connected')) throw new Error('MCP connection lost');
+    if ([...next].some(([name, manager]) => !this.#allowsServer(name) || manager.getConnectionStatus(name) !== 'connected')) throw new Error('MCP connection lost');
     const catalog = MCPCatalogStateSchema.parse({
       worker: this.worker, runtimeStatus: 'ready', appliedRevision,
       catalogRevision: CounterSchema.parse((BigInt(this.#catalog.catalogRevision) + 1n).toString()),
       activeServers: [...next.keys()].sort(), tools,
     });
     const previous = this.#active;
-    this.#active = next;
+    // Only the prompt builder needs the candidate before commit. Calls, grants and
+    // followers keep the previous issuer until the whole publication succeeds.
+    this.#promptManagers = next;
     try {
       await session.refreshMCPTools(nativeTools);
       await session.refreshBaseSystemPrompt();
       await this.#toolsHandler?.(nativeTools);
       this.#assertCurrent();
-      if (session.isDisposed || [...next].some(([name, manager]) => manager.getConnectionStatus(name) !== 'connected')) throw new Error('MCP runtime retired');
+      if (session.isDisposed || [...next].some(([name, manager]) => !this.#allowsServer(name) || manager.getConnectionStatus(name) !== 'connected')) throw new Error('MCP runtime retired');
+      for (const manager of next.values()) this.#mirrorScopes(manager);
     } catch (error) {
-      this.#active = previous;
+      this.#promptManagers = undefined;
+      if (this.#closed || session.isDisposed) throw error;
       try {
         await session.refreshMCPTools(this.getTools());
         await session.refreshBaseSystemPrompt();
@@ -1003,13 +1037,12 @@ export class WorkerMcp extends MCPManager {
       }
       throw error;
     }
+    this.#promptManagers = undefined;
+    this.#active = next;
     this.#catalog = catalog;
     this.#configuration = configuration;
     this.deps.onCatalog(catalog);
-    for (const listener of this.#toolListeners) {
-      try { listener(); }
-      catch { this.deps.onRuntimeFailure({ code: 'MCP_OBSERVER_FAILED', detail: 'An MCP catalog observer failed.', retryable: false }); }
-    }
+    this.#notifyViews();
     try {
       await this.#release([...previous.values()].filter(manager => ![...next.values()].includes(manager)));
     } catch {
@@ -1296,6 +1329,13 @@ export class WorkerMcp extends MCPManager {
   }
   async #release(managers: Iterable<MCPManager>): Promise<void> {
     const results = await Promise.allSettled([...managers].map(async manager => {
+      if (this.#scopeManagers.delete(manager)) {
+        for (const call of this.#calls.values()) {
+          call.releases.get(manager)?.();
+          call.releases.delete(manager);
+        }
+        for (const scope of this.#scopes.keys()) manager.closeToolScope(scope);
+      }
       try { await manager.disconnectAll(); }
       finally { await this.#owned.get(manager)?.dispose(); }
       this.#owned.delete(manager);
@@ -1308,29 +1348,182 @@ export class WorkerMcp extends MCPManager {
     if (!server || server.transport.type === 'stdio') throw new NativeMcpError('MCP_OAUTH_FAILED', 'OAuth requires a configured HTTP or SSE server.', false);
     return { ...server, transport: server.transport };
   }
-  override getTools(): NativeTools { return [...this.#active.values()].flatMap(manager => manager.getTools()).sort((a, b) => a.name.localeCompare(b.name)); }
-  override getConnectedServers(): string[] { return [...this.#active].filter(([name, manager]) => manager.getConnectionStatus(name) === 'connected').map(([name]) => name); }
-  override getAllServerNames(): string[] { return [...this.#active.keys()]; }
-  override getConnection(name: string) { return this.#active.get(name)?.getConnection(name); }
-  override getConnectionStatus(name: string) { return this.#active.get(name)?.getConnectionStatus(name) ?? 'disconnected'; }
-  override getServerConfig(name: string) { return this.#active.get(name)?.getServerConfig(name); }
-  override getSource(name: string) { return this.#active.get(name)?.getSource(name); }
-  override getServerResources(name: string) { return this.#active.get(name)?.getServerResources(name); }
-  override getServerPrompts(name: string) { return this.#active.get(name)?.getServerPrompts(name); }
-  override getServerInstructions(): Map<string, string> { return new Map([...this.#active.values()].flatMap(manager => [...manager.getServerInstructions()])); }
-  override async waitForConnection(name: string) { const manager = this.#active.get(name); if (!manager) throw new NativeMcpError('MCP_RECONNECT_FAILED', 'MCP server is not active.', true); return manager.waitForConnection(name); }
-  override async ensureServerResources(name: string): Promise<void> { const manager = this.#active.get(name); if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true); await manager.ensureServerResources(name); }
-  override async readServerResource(...args: Parameters<MCPManager['readServerResource']>) { return this.#active.get(args[0])?.readServerResource(...args); }
-  override async executePrompt(...args: Parameters<MCPManager['executePrompt']>) { return this.#active.get(args[0])?.executePrompt(...args); }
-  override async refreshServerTools(name: string): Promise<void> { const manager = this.#active.get(name); if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true); await manager.refreshServerTools(name); }
+  #visibleManager(name: string): MCPManager | undefined {
+    return !this.#closed && this.deps.isCurrent() && this.#allowsServer(name) ? this.#active.get(name) : undefined;
+  }
+
+  #allowsServer(name: string): boolean {
+    const allowed = this.#session && cfgMcpAllowedServers.get(this.#session.settings);
+    return !allowed?.length || allowed.includes(name);
+  }
+
+  // A view can only narrow native visibility. Prompt/allow decisions still belong to OMP at execution.
+  #toolPolicy(): (tool: Pick<NativeTools[number], 'name' | 'legacyName'>) => boolean {
+    const { approvalMode, userPolicies } = resolveApprovalFromContext({ settings: this.#session?.settings });
+    return tool => resolveApproval({ name: tool.name, legacyName: tool.legacyName }, undefined, approvalMode, userPolicies).policy !== 'deny';
+  }
+
+  #tools(managers: Map<string, MCPManager>, scope?: MCPToolScope): NativeTools {
+    const permits = this.#toolPolicy();
+    return [...managers].flatMap(([name, manager]) => this.#allowsServer(name)
+      ? manager.getTools(scope).filter(tool => tool.mcpServerName === name && permits(tool)) : []
+    ).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  override getTools(scope?: MCPToolScope): NativeTools {
+    if (this.#closed || !this.deps.isCurrent() || (scope !== undefined && !this.#scopes.has(scope))) return [];
+    return this.#tools(this.#active, scope);
+  }
+
+  override get toolViewsRevision(): number { return this.#viewsRevision; }
+
+  #notifyViews(): void {
+    this.#viewsRevision++;
+    for (const listener of this.#toolListeners) {
+      try { listener(); }
+      catch { this.deps.onRuntimeFailure({ code: 'MCP_OBSERVER_FAILED', detail: 'An MCP catalog observer failed.', retryable: false }); }
+    }
+  }
+
+  #mirrorScopes(manager: MCPManager): void {
+    if (this.#scopeManagers.has(manager)) return;
+    const opened: MCPToolScope[] = [];
+    try {
+      for (const [scope, seed] of this.#scopes) {
+        if (!manager.openToolScope(scope, seed)) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP tool view is already owned.', false);
+        opened.push(scope);
+      }
+      this.#scopeManagers.add(manager);
+    } catch (error) {
+      for (const scope of opened) manager.closeToolScope(scope);
+      throw error;
+    }
+  }
+
+  override openToolScope(scope: MCPToolScope, seed?: MCPToolScope | null): boolean {
+    this.#assertCurrent();
+    // "owner" is the SDK's implicit root, never a child view we may open or dispose.
+    if (!scope || scope === 'owner' || this.#scopes.has(scope)) return false;
+    if (seed != null && seed !== 'owner' && !this.#scopes.has(seed)) return false;
+    const opened: MCPManager[] = [];
+    try {
+      for (const manager of this.#scopeManagers) {
+        if (!manager.openToolScope(scope, seed)) return false;
+        opened.push(manager);
+      }
+      this.#scopes.set(scope, seed);
+      this.#viewsRevision++;
+      return true;
+    } finally {
+      if (!this.#scopes.has(scope)) for (const manager of opened) manager.closeToolScope(scope);
+    }
+  }
+
+  override closeToolScope(scope: MCPToolScope): MCPToolGrant[] {
+    if (!this.#scopes.delete(scope)) return [];
+    for (const [id, call] of this.#calls) if (call.scope === scope) this.#releaseCall(id, call);
+    const grants: MCPToolGrant[] = [];
+    for (const manager of this.#scopeManagers) {
+      for (const grant of manager.closeToolScope(scope)) {
+        if (this.#visibleManager(grant.server) === manager && this.#allowsGrant(grant)) grants.push(grant);
+      }
+    }
+    this.#viewsRevision++;
+    return grants;
+  }
+
+  #allowsGrant(grant: MCPToolGrant): boolean {
+    return typeof grant.tool === 'string' && this.#toolPolicy()({
+      name: createMCPToolName(grant.server, grant.tool), legacyName: createLegacyMCPToolName(grant.server, grant.tool),
+    });
+  }
+
+  override grantToolScope(scope: MCPToolScope, tools: readonly MCPToolGrant[]): void {
+    if (this.#closed || !this.deps.isCurrent() || !this.#scopes.has(scope)) return;
+    for (const grant of tools) {
+      const manager = this.#visibleManager(grant.server);
+      // Only the current server manager can validate its issuer and the live entry id.
+      if (manager && this.#allowsGrant(grant)) manager.grantToolScope(scope, [grant]);
+    }
+    this.#viewsRevision++;
+  }
+
+  override trackToolCall(scope: MCPToolScope, toolCallId: string): () => void {
+    this.#assertCurrent();
+    if (!this.#scopes.has(scope) || !toolCallId || this.#calls.has(toolCallId)) {
+      throw new NativeMcpError('CATALOG_CONFLICT', 'MCP tool call has no unique live view.', false);
+    }
+    const call: TrackedCall = { scope, releases: new Map() };
+    this.#calls.set(toolCallId, call);
+    try {
+      for (const manager of this.#active.values()) call.releases.set(manager, manager.trackToolCall(scope, toolCallId));
+      return () => this.#releaseCall(toolCallId, call);
+    } catch (error) {
+      this.#releaseCall(toolCallId, call);
+      throw error;
+    }
+  }
+
+  #releaseCall(id: string, call: TrackedCall): void {
+    if (this.#calls.get(id) !== call) return;
+    this.#calls.delete(id);
+    for (const release of call.releases.values()) release();
+    call.releases.clear();
+  }
+
+  override listServers(): MCPServerSummary[] {
+    return [...this.#active.keys()].sort().flatMap(name => {
+      const detail = this.describeServer(name);
+      return detail ? [{ name, origin: detail.origin, transport: detail.transport, status: detail.status, tools: detail.tools }] : [];
+    });
+  }
+
+  override describeServer(name: string): MCPServerDetail | undefined {
+    const manager = this.#visibleManager(name);
+    const detail = manager?.describeServer(name);
+    if (!manager || !detail) return undefined;
+    return {
+      name, origin: 'config', transport: detail.transport, status: detail.status,
+      tools: manager.getTools().filter(this.#toolPolicy()).map(tool => tool.name),
+      resources: detail.resources, resourceTemplates: detail.resourceTemplates, prompts: detail.prompts,
+    };
+  }
+
+  override async mountServer(..._args: Parameters<MCPManager['mountServer']>): Promise<never> {
+    throw new NativeMcpError('UNSUPPORTED_CAPABILITY', 'MCP mounts require Host configuration.', false);
+  }
+  override async unmountServer(_name: string): Promise<never> {
+    throw new NativeMcpError('UNSUPPORTED_CAPABILITY', 'MCP removal requires Host configuration.', false);
+  }
+  override async restartServer(_name: string): Promise<never> {
+    throw new NativeMcpError('UNSUPPORTED_CAPABILITY', 'MCP restart requires a revision-checked Host reconnect.', false);
+  }
+  override getConnectedServers(): string[] { return this.getAllServerNames().filter(name => this.getConnectionStatus(name) === 'connected'); }
+  override getAllServerNames(): string[] { return [...this.#active.keys()].filter(name => this.#visibleManager(name)); }
+  override getConnection(name: string) { return this.#visibleManager(name)?.getConnection(name); }
+  override getConnectionStatus(name: string) { return this.#visibleManager(name)?.getConnectionStatus(name) ?? 'disconnected'; }
+  override getServerConfig(name: string) { return this.#visibleManager(name)?.getServerConfig(name); }
+  override getSource(name: string) { return this.#visibleManager(name)?.getSource(name); }
+  override getServerResources(name: string) { return this.#visibleManager(name)?.getServerResources(name); }
+  override getServerPrompts(name: string) { return this.#visibleManager(name)?.getServerPrompts(name); }
+  override getServerInstructions(): Map<string, string> {
+    if (this.#closed || !this.deps.isCurrent()) return new Map();
+    return new Map([...(this.#promptManagers ?? this.#active)].flatMap(([name, manager]) =>
+      this.#allowsServer(name) ? [...manager.getServerInstructions()] : []));
+  }
+  override async waitForConnection(name: string) { const manager = this.#visibleManager(name); if (!manager) throw new NativeMcpError('MCP_RECONNECT_FAILED', 'MCP server is not active.', true); return manager.waitForConnection(name); }
+  override async ensureServerResources(name: string): Promise<void> { const manager = this.#visibleManager(name); if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true); await manager.ensureServerResources(name); }
+  override async readServerResource(...args: Parameters<MCPManager['readServerResource']>) { return this.#visibleManager(args[0])?.readServerResource(...args); }
+  override async executePrompt(...args: Parameters<MCPManager['executePrompt']>) { return this.#visibleManager(args[0])?.executePrompt(...args); }
+  override async refreshServerTools(name: string): Promise<void> { const manager = this.#visibleManager(name); if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true); await manager.refreshServerTools(name); }
   override async refreshAllTools(): Promise<void> { await Promise.all([...this.#active.values()].map(manager => manager.refreshAllTools())); }
   override async refreshServerResources(name: string): Promise<void> {
-    const manager = this.#active.get(name);
+    const manager = this.#visibleManager(name);
     if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true);
     await manager.refreshServerResources(name);
   }
   override async refreshServerPrompts(name: string): Promise<void> {
-    const manager = this.#active.get(name);
+    const manager = this.#visibleManager(name);
     if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true);
     await manager.refreshServerPrompts(name);
   }
@@ -1374,13 +1567,19 @@ export class WorkerMcp extends MCPManager {
     this.deps.onCatalog(this.#catalog);
   }
   override async reconnectServer(name: string, options?: Parameters<MCPManager['reconnectServer']>[1]) {
-    const manager = this.#active.get(name);
+    this.#assertCurrent();
+    const manager = this.#visibleManager(name);
     if (!manager) throw new NativeMcpError('MCP_RECONNECT_FAILED', 'MCP server is not active.', true);
     return manager.reconnectServer(name, options);
   }
   override async disconnectAll(): Promise<void> { await this.close(); }
   async close(): Promise<void> {
     this.#closed = true;
+    this.#stopPolicyWatch?.();
+    this.#stopPolicyWatch = undefined;
+    for (const scope of this.#scopes.keys()) this.closeToolScope(scope);
+    this.#viewsRevision++;
+    this.#toolListeners.clear();
     const pending = [...this.#oauth.values()];
     this.#oauth.clear();
     for (const flow of pending) flow.abort.abort();

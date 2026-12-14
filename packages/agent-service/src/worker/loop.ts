@@ -32,6 +32,7 @@ const publishLoopFailedNotice = (
   sanitizeProviderError: (text: string) => string,
   publishNotice: (notice: LoopNoticeInput, timestamp: number) => void,
   emit: Emit,
+  title = 'Loop stopped: iteration prompt failed',
 ): void => {
   const iteration = loop.state.iteration;
   loop.state = { ...loop.state, active: false };
@@ -43,7 +44,7 @@ const publishLoopFailedNotice = (
     type: 'notice',
     noticeType: 'loop_failed',
     level: 'error',
-    title: 'Loop stopped: iteration prompt failed',
+    title,
     message,
     details: { iteration, error: message },
   }, timestamp);
@@ -52,6 +53,9 @@ const publishLoopFailedNotice = (
 export class WorkerLoopController {
   private readonly runtime: LoopRuntimeState = { state: { active: false, iteration: 0 }, generation: 0 };
 
+  private timer?: ReturnType<typeof setTimeout>;
+  private evaluation?: AbortController;
+
   constructor(
     private readonly hooks: {
       emit: Emit;
@@ -59,6 +63,7 @@ export class WorkerLoopController {
       cwd: () => string;
       sessionId: () => string;
       prompt: (text: string) => Promise<boolean>;
+      evaluateCondition?: typeof evaluateLoopCondition;
       publishNotice: (notice: LoopNoticeInput, timestamp: number) => void;
       sanitizeProviderError: (text: string) => string;
     },
@@ -70,18 +75,35 @@ export class WorkerLoopController {
     return this.runtime.state.active ? { ...this.runtime.state } : undefined;
   }
 
-  private scheduleIterationPrompt(text: string, generation: number, delayMs: number): void {
-    setTimeout(() => {
-      void this.hooks.prompt(text).catch(error => this.failPrompt(error, generation));
-    }, delayMs);
+  private current(generation: number, iteration: number): boolean {
+    return !this.hooks.closed() && this.active && this.runtime.generation === generation && this.runtime.state.iteration === iteration;
   }
 
-  private failPrompt(cause: unknown, generation: number): void {
-    if (this.hooks.closed() || !this.runtime.state.active || generation !== this.runtime.generation) return;
-    publishLoopFailedNotice(this.runtime, cause, this.hooks.sanitizeProviderError, this.hooks.publishNotice, this.hooks.emit);
+  private cancelPending(): void {
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+    this.evaluation?.abort();
+    this.evaluation = undefined;
+  }
+
+  private scheduleIterationPrompt(text: string, generation: number, delayMs: number): void {
+    const iteration = this.runtime.state.iteration;
+    if (!this.current(generation, iteration) || this.timer !== undefined) return;
+    const timer = setTimeout(async () => {
+      if (this.timer !== timer) return;
+      this.timer = undefined;
+      if (!this.current(generation, iteration)) return;
+      try { await this.hooks.prompt(text); }
+      catch (error) {
+        if (!this.current(generation, iteration)) return;
+        publishLoopFailedNotice(this.runtime, error, this.hooks.sanitizeProviderError, this.hooks.publishNotice, this.hooks.emit);
+      }
+    }, delayMs);
+    this.timer = timer;
   }
 
   stop(): void {
+    this.cancelPending();
     this.runtime.state = { active: false, iteration: 0 };
     disarmLoop(this.runtime);
     this.runtime.generation += 1;
@@ -97,6 +119,7 @@ export class WorkerLoopController {
     if (typeof loopArgs === 'string') throw new Error(loopArgs);
     const maxIterations = loopArgs.limit?.kind === 'iterations' ? loopArgs.limit.iterations : undefined;
     const durationMs = loopArgs.limit?.kind === 'duration' ? loopArgs.limit.durationMs : undefined;
+    this.cancelPending();
     this.runtime.condition = loopArgs.condition;
     this.runtime.durationMs = durationMs;
     this.runtime.startedAtMs = Date.now();
@@ -120,14 +143,15 @@ export class WorkerLoopController {
   }
 
   private endLoop(): void {
+    this.cancelPending();
     this.runtime.state = { ...this.runtime.state, active: false };
     disarmLoop(this.runtime);
     emitLoopState(this.runtime, this.hooks.emit);
   }
 
   async handleTurnEnd(): Promise<void> {
-    if (!this.runtime.state.active) return;
-    const generation = this.runtime.generation;
+    const { generation, state: { iteration } } = this.runtime;
+    if (!this.current(generation, iteration) || this.timer !== undefined || this.evaluation) return;
     if (this.runtime.state.maxIterations && this.runtime.state.iteration >= this.runtime.state.maxIterations) {
       this.endLoop();
       return;
@@ -137,18 +161,31 @@ export class WorkerLoopController {
       return;
     }
     if (this.runtime.condition) {
-      const verdict = await evaluateLoopCondition(this.runtime.condition, {
-        cwd: this.hooks.cwd(),
-        timeoutMs: 30000,
-        sessionId: this.hooks.sessionId(),
-      });
-      if (!this.runtime.state.active || generation !== this.runtime.generation) return;
-      if (verdict.kind === 'halt' || verdict.kind === 'error') {
-        this.endLoop();
+      const evaluation = new AbortController();
+      this.evaluation = evaluation;
+      try {
+        const verdict = await (this.hooks.evaluateCondition ?? evaluateLoopCondition)(this.runtime.condition, {
+          cwd: this.hooks.cwd(),
+          timeoutMs: 30000,
+          sessionId: this.hooks.sessionId(),
+          signal: evaluation.signal,
+        });
+        if (!this.current(generation, iteration)) return;
+        if (verdict.kind === 'error') throw new Error(verdict.message);
+        if (verdict.kind !== 'continue') {
+          this.endLoop();
+          return;
+        }
+      } catch (error) {
+        if (this.current(generation, iteration)) {
+          publishLoopFailedNotice(this.runtime, error, this.hooks.sanitizeProviderError, this.hooks.publishNotice, this.hooks.emit, 'Loop stopped: condition failed');
+        }
         return;
+      } finally {
+        if (this.evaluation === evaluation) this.evaluation = undefined;
       }
     }
-    if (!this.runtime.state.active || generation !== this.runtime.generation) return;
+    if (!this.current(generation, iteration)) return;
     this.runtime.state = { ...this.runtime.state, iteration: this.runtime.state.iteration + 1 };
     emitLoopState(this.runtime, this.hooks.emit);
     if (this.runtime.state.prompt) this.scheduleIterationPrompt(this.runtime.state.prompt, generation, 50);

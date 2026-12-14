@@ -1682,3 +1682,67 @@ test('two sequential user prompts open exactly two canonical turns, live and col
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('parallel tool results close once, retain their author and ignore late or unowned frames', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'canonical-parallel-tools-'));
+  const manager = SessionManager.create(root, root);
+  const projection = new WorkerProjection(manager, 'session');
+  const journal = new SessionJournal({ sessionId: 'session', rootSessionId: 'session', projectId: 'project', workspaceId: 'workspace', displayPath: '.' }, projection.seed());
+  try {
+    await manager.ensureOnDisk();
+    journal.append(projection.beginRun('parallel', 1));
+    const message = assistant(['a', 'b'].map(id => ({ type: 'toolCall', id, name: 'edit', arguments: { path: id } })), 'toolUse', 2);
+    const completed: string[] = [];
+    const deliver = (event: AgentSessionEvent) => {
+      const frames = projection.consume(event);
+      for (const { event: frame } of frames) if (frame.type === 'tool.completed') completed.push(frame.toolCallId);
+      journal.append(frames);
+      return frames;
+    };
+    const outcome = (text: string) => ({ content: [{ type: 'text' as const, text }], details: {} });
+    const end = (toolCallId: string, text: string, isError = false) => deliver({
+      type: 'tool_execution_end', toolCallId, toolName: 'edit', result: outcome(text), isError,
+    });
+    const partial = (toolCallId: string, toolName = 'edit') => deliver({
+      type: 'tool_execution_update', toolCallId, toolName, partialResult: outcome('partial'), args: {},
+    });
+    deliver({ type: 'message_start', message });
+    expect(partial('unknown')).toEqual([]);
+    expect(end('unknown', 'orphan')).toEqual([]);
+    expect(partial('a', 'wrong-name')).toEqual([]);
+    expect(partial('a').map(input => input.event.type)).toEqual(['part.started', 'part.updated']);
+    end('b', 'failed b', true);
+    expect(end('b', 'conflicting success')).toEqual([]);
+    expect(partial('b')).toEqual([]);
+    expect(deliver({ type: 'tool_execution_start', toolCallId: 'b', toolName: 'edit', args: {} })).toEqual([]);
+    expect(deliver({ type: 'tool_stream_update', toolCallId: 'b', toolName: 'edit', update: { files: [{ path: 'b', diff: 'stale' }] } })).toEqual([]);
+    expect(deliver({ type: 'message_update', message, assistantMessageEvent: { type: 'toolcall_delta', contentIndex: 1, delta: 'late', partial: message } })).toEqual([]);
+    manager.appendMessage(message);
+    deliver({ type: 'message_end', message });
+    const native = { role: 'toolResult' as const, toolCallId: 'a', toolName: 'edit', ...outcome('done a'), isError: false, timestamp: 3 };
+    deliver({ type: 'message_start', message: native });
+    expect(deliver({ type: 'message_end', message: native })).toEqual([]);
+    expect(end('a', 'late failure', true)).toEqual([]);
+    expect(partial('a')).toEqual([]);
+    expect(completed).toEqual(['b', 'a']);
+    const author = journal.snapshot().messages.find(row => row.role === 'assistant');
+    expect(author?.parts.filter(part => part.type === 'tool_call')).toMatchObject([
+      { toolCallId: 'a', status: 'completed' }, { toolCallId: 'b', status: 'failed' },
+    ]);
+    expect(author?.parts.filter(part => part.type === 'tool_result')).toMatchObject([
+      { partId: `${author?.messageId}:0:result`, toolCallId: 'a', output: outcome('done a') },
+      { partId: `${author?.messageId}:1:result`, toolCallId: 'b', output: outcome('failed b'), isError: true },
+    ]);
+    deliver({ type: 'agent_end', messages: [] });
+    journal.append(projection.beginRun('next', 10));
+    expect(partial('a')).toEqual([]);
+    deliver({ type: 'message_start', message });
+    deliver({ type: 'message_end', message });
+    end('a', 'new run');
+    expect(completed).toEqual(['b', 'a', 'a']);
+  } finally {
+    journal.close();
+    await manager.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

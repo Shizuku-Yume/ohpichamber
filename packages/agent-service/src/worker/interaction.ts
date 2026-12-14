@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { getExtensionUISelectOptionLabel, type ExtensionTheme } from '@oh-my-pi/pi-coding-agent/extensibility/extensions';
+import { getExtensionUISelectOptionLabel, type ExtensionTheme, type ExtensionContext } from '@oh-my-pi/pi-coding-agent/extensibility/extensions';
 import type { ClientBridgePermissionOption, ClientBridgePermissionToolCall } from '@oh-my-pi/pi-coding-agent/session/client-bridge';
 import type {
   ExtensionApprovalAnswer,
@@ -27,9 +27,12 @@ import { approvalInputSummary, oneLineApprovalText } from '../interaction/approv
 import { NativeFormDialog } from './form-dialog.ts';
 import { ProjectionError } from '../projection/journal.ts';
 
-type PendingApproval = { toolCallId: string; resolve: (choice: string | undefined) => void; approve: string; reject: string };
+type ApprovalDecision = 'approve' | 'approve-always' | 'reject';
+type PendingApproval = { settle: (decision?: ApprovalDecision) => boolean };
+type ApprovalCard = Extract<WorkerInteractionMessage, { kind: 'approval' }>;
+type ApprovalContext = Pick<ExtensionContext, 'resolveToolApproval' | 'getPendingToolApprovals'>;
 export type NativePermissionChoice = 'once' | 'always' | 'reject';
-type PendingPermission = { toolCallId: string; resolve: (choice: NativePermissionChoice | undefined) => void };
+const ToolCallId = z.string().refine(id => id.trim().length > 0);
 type PendingQuestion = { questions: ExtensionAskDialogQuestion[]; resolve: (result: ExtensionAskDialogResult | undefined) => void };
 
 export interface WorkerInteractionCallbacks {
@@ -74,9 +77,10 @@ function toExtensionTheme(base: Theme): ExtensionTheme {
 /** Bridges native Promise-based UI calls to JSON IPC while retaining native handles in the worker. */
 export class WorkerInteraction {
   private readonly observed = new Map<string, ToolApprovalRequestedEvent>();
-  private readonly inputs = new Map<string, JsonObject>();
+  private readonly inputs = new Map<string, { toolName: string; input: JsonObject } | null>();
   private readonly approvalHandles = new Map<string, PendingApproval>();
-  private readonly permissionHandles = new Map<string, PendingPermission>();
+  private readonly pendingByCall = new Map<string, string>();
+  private readonly brokerDialogs = new Set<Promise<void>>();
   private readonly questionHandles = new Map<string, PendingQuestion>();
   private readonly formHandles = new Map<string, { form: NativeFormDialog; resolve: (result: ExtensionFormDialogResult | undefined) => void; options?: ExtensionUIDialogOptions }>();
   private readonly planHandles = new Map<string, (response: PlanReviewResponse | undefined) => void>();
@@ -87,21 +91,73 @@ export class WorkerInteraction {
   }
 
   observeToolCall(event: ToolCallEvent): void {
-    if (!this.closed) this.inputs.set(event.toolCallId, JsonObjectSchema.parse(JSON.parse(JSON.stringify(event.input))));
+    const { toolCallId, toolName } = event;
+    if (this.closed || !ToolCallId.safeParse(toolCallId).success) return;
+    if (this.inputs.has(toolCallId) || this.pendingByCall.has(toolCallId)) {
+      this.invalidateCall(toolCallId);
+      return;
+    }
+    this.inputs.set(toolCallId, { toolName, input: JsonObjectSchema.parse(JSON.parse(JSON.stringify(event.input))) });
   }
 
-  observeApproval(event: ToolApprovalRequestedEvent): void {
-    if (!this.closed) this.observed.set(event.toolCallId, event);
+  observeApproval(event: ToolApprovalRequestedEvent, ctx?: ApprovalContext): void {
+    const { toolCallId, toolName, approvalId, signal } = event;
+    if (this.closed || signal?.aborted || !ToolCallId.safeParse(toolCallId).success) return;
+    const captured = this.inputs.get(toolCallId);
+    if (this.observed.has(toolCallId) || captured === null || (captured && captured.toolName !== toolName)) {
+      this.invalidateCall(toolCallId);
+      return;
+    }
+    this.observed.set(toolCallId, event);
+    if (!ctx || !event.answerable) return;
+    if (!captured || !approvalId || event.safetyChecks) {
+      this.invalidateCall(toolCallId);
+      return;
+    }
+    const isCurrent = () => {
+      const matches = ctx.getPendingToolApprovals().filter(open => open.toolCallId === toolCallId);
+      const open = matches[0];
+      return matches.length === 1 && open?.approvalId === approvalId && open.sessionId === event.sessionId
+        && open.toolName === toolName && open.answerable && !open.safetyChecks && !open.signal?.aborted;
+    };
+    if (!isCurrent()) {
+      this.invalidateCall(toolCallId);
+      return;
+    }
+    this.inputs.set(toolCallId, null);
+    const card = this.approvalCard(toolCallId, toolName, captured.input, event.reason ?? event.prompt.compact, ['Approve', 'Reject']);
+    const dialog = Promise.withResolvers<void>();
+    this.brokerDialogs.add(dialog.promise);
+    const release = () => { this.brokerDialogs.delete(dialog.promise); dialog.resolve(); };
+    try {
+      this.offerApproval(card, decision => {
+        try {
+          if (decision && !isCurrent()) return false;
+          return ctx.resolveToolApproval(approvalId, decision === 'approve' || decision === 'approve-always' ? 'once' : 'deny');
+        } finally { release(); }
+      }, signal);
+    } catch (error) {
+      release();
+      throw error;
+    }
   }
+
+  private invalidateCall(toolCallId: string): void {
+    this.forgetToolCall(toolCallId);
+    this.inputs.set(toolCallId, null);
+  }
+
   forgetToolCall(toolCallId: string): void {
     this.inputs.delete(toolCallId);
     this.observed.delete(toolCallId);
+    const pending = this.pendingByCall.get(toolCallId);
+    if (pending) this.approvalHandles.get(pending)?.settle();
   }
 
   async approveSecretCommand(toolCallId: string, command: JsonObject, signal?: AbortSignal): Promise<boolean> {
-    if (this.closed || signal?.aborted) return false;
+    if (this.closed || signal?.aborted || this.inputs.get(toolCallId) === null) return false;
     const choice = await this.requestApproval(
-      this.callbacks.currentTurn() ?? 'turn-0', toolCallId, 'bash', command,
+      toolCallId, 'bash', command,
       'Approve this exact command before supplying secrets', ['Approve', 'Reject'], signal,
     );
     return choice === 'Approve';
@@ -145,67 +201,44 @@ export class WorkerInteraction {
     setToolsExpanded: () => { },
   };
 
-  private async handleApprove(prompt: ExtensionApprovalPrompt, dialogOptions?: { signal?: AbortSignal }): Promise<ExtensionApprovalAnswer> {
-    if (this.closed) return 'deny';
-    const turnId = this.callbacks.currentTurn() ?? 'turn-0';
-    const callId = (dialogOptions as { toolCallId?: string } | undefined)?.toolCallId
-      ?? (prompt as { toolCallId?: string } | undefined)?.toolCallId;
-    let observer: ToolApprovalRequestedEvent | undefined;
-    if (callId && this.observed.has(callId)) {
-      observer = this.observed.get(callId);
-    } else {
-      for (const candidate of this.observed.values()) {
-        const input = this.inputs.get(candidate.toolCallId);
-        const nameMatches = prompt.full.toLowerCase().includes(candidate.toolName.toLowerCase())
-          || prompt.compact.toLowerCase().includes(candidate.toolName.toLowerCase());
-        const inputValues = input ? Object.values(input).map(String) : [];
-        const inputMatches = inputValues.some(val => val.length > 2 && (prompt.full.includes(val) || prompt.compact.includes(val)));
-        if (nameMatches && inputMatches) {
-          observer = candidate;
-          break;
-        }
+  private takeApproval(toolCallId: string) {
+    const observer = this.observed.get(toolCallId);
+    if (!observer || !observer.answerable || observer.safetyChecks || observer.signal?.aborted || this.pendingByCall.has(toolCallId)) return;
+    const captured = this.inputs.get(toolCallId);
+    if (!captured || captured.toolName !== observer.toolName) return;
+    this.observed.delete(toolCallId);
+    this.inputs.delete(toolCallId);
+    return { observer, input: captured.input };
+  }
+
+  private async handleApprove(prompt: ExtensionApprovalPrompt, dialogOptions?: ExtensionUIDialogOptions): Promise<ExtensionApprovalAnswer> {
+    const signal = dialogOptions?.signal;
+    if (this.closed || signal?.aborted) return 'deny';
+    const optionId = dialogOptions && 'toolCallId' in dialogOptions ? dialogOptions.toolCallId : undefined;
+    const promptId = 'toolCallId' in prompt ? prompt.toolCallId : undefined;
+    if (optionId !== undefined && promptId !== undefined && optionId !== promptId) return 'deny';
+    const id = ToolCallId.safeParse(optionId === undefined ? promptId : optionId);
+    if (!id.success) {
+      // OMP opens a signal-only dialog after notifying extensions; only the broker can answer it.
+      if (optionId === undefined && promptId === undefined && signal && this.brokerDialogs.size > 0) {
+        const aborted = Promise.withResolvers<void>();
+        const onAbort = () => aborted.resolve();
+        signal.addEventListener('abort', onAbort, { once: true });
+        try { await Promise.race([aborted.promise, Promise.all(this.brokerDialogs)]); }
+        finally { signal.removeEventListener('abort', onAbort); }
       }
-      if (!observer) {
-        for (const candidate of this.observed.values()) {
-          if (prompt.full.toLowerCase().includes(candidate.toolName.toLowerCase())
-            || prompt.compact.toLowerCase().includes(candidate.toolName.toLowerCase())) {
-            observer = candidate;
-            break;
-          }
-        }
-      }
-      observer ??= [...this.observed.values()][0];
+      return 'deny';
     }
-    if (!observer) return 'deny';
-    this.observed.delete(observer.toolCallId);
-    const input = this.inputs.get(observer.toolCallId);
-    if (!input) throw new Error('Native approval has no captured execution input');
-    this.inputs.delete(observer.toolCallId);
-    const reason = observer.reason ?? prompt.compact ?? prompt.full;
-    const choices: [string, string] = ['Approve', 'Reject'];
-    const choice = await this.requestApproval(turnId, observer.toolCallId, observer.toolName, input, reason, choices, dialogOptions?.signal);
-    if (choice === 'Approve') return 'once';
-    return 'deny';
+    const call = this.takeApproval(id.data);
+    if (!call) return 'deny';
+    const reason = call.observer.reason ?? prompt.compact ?? prompt.full;
+    const choice = await this.requestApproval(id.data, call.observer.toolName, call.input, reason, ['Approve', 'Reject'], signal);
+    return choice === 'Approve' ? 'once' : 'deny';
   }
 
   private async select(title: string, options: ExtensionUISelectItem[], dialogOptions?: ExtensionUIDialogOptions): Promise<string | undefined> {
-    if (options.length === 0 || dialogOptions?.signal?.aborted) return undefined;
-    if (this.closed) return undefined;
-    const turnId = this.callbacks.currentTurn() ?? 'turn-0';
-    const callId = (dialogOptions as { toolCallId?: string } | undefined)?.toolCallId;
-    let observer: ToolApprovalRequestedEvent | undefined;
-    if (callId && this.observed.has(callId)) {
-      observer = this.observed.get(callId);
-    } else {
-      for (const candidate of this.observed.values()) {
-        if (title.toLowerCase().includes(candidate.toolName.toLowerCase())) {
-          observer = candidate;
-          break;
-        }
-      }
-      observer ??= [...this.observed.values()][0];
-    }
-    if (!observer) {
+    if (options.length === 0 || dialogOptions?.signal?.aborted || this.closed) return undefined;
+    if (!dialogOptions?.approval) {
       const result = await this.askDialog([{
         id: 'select',
         question: title,
@@ -219,55 +252,65 @@ export class WorkerInteraction {
       });
       return result?.kind === 'submit' ? result.results[0]?.selectedOptions[0] : undefined;
     }
-    this.observed.delete(observer.toolCallId);
-    const input = this.inputs.get(observer.toolCallId);
-    if (!input) throw new Error('Native approval has no captured execution input');
-    this.inputs.delete(observer.toolCallId);
+    const id = ToolCallId.safeParse('toolCallId' in dialogOptions ? dialogOptions.toolCallId : undefined);
+    if (!id.success) return undefined;
     const labels = options.map(getExtensionUISelectOptionLabel);
-    const approve = labels.find(l => l.startsWith('Approve Once') || l === 'Approve') ?? labels[0];
-    const reject = labels.find(l => l === 'Deny' || l === 'Reject') ?? labels[labels.length - 1];
-    if (approve === undefined || reject === undefined) throw new Error('Native approval choices are invalid');
-    const choices: [string, string] = [approve, reject];
-    return this.requestApproval(turnId, observer.toolCallId, observer.toolName, input, observer.reason ?? '', choices, dialogOptions?.signal);
+    const approve = labels.filter(label => label === 'Approve Once' || label === 'Approve');
+    const reject = labels.filter(label => label === 'Deny' || label === 'Reject');
+    if (approve.length !== 1 || reject.length !== 1) return undefined;
+    const call = this.takeApproval(id.data);
+    if (!call) return undefined;
+    return this.requestApproval(id.data, call.observer.toolName, call.input, call.observer.reason ?? '', [approve[0]!, reject[0]!], dialogOptions.signal);
   }
 
-  /**
-   * The one path that asks the user to approve a *tool execution*
-   * `ui.approve` and an observed `ui.select` all land here, whether the request
-   * came from the ACP bridge (`requestPermission`) or the native approval
-   * extension. Every one of them is automatable; `ui.select` without an observed
-   * tool and `confirm`/`input`/`askDialog` stay questions, because they are
-   * dialogs rather than an execution gate. Provider and Host authorization do
-   * not pass through this method at all.
-   */
-  private async requestApproval(turnId: string, toolCallId: string, toolName: string, input: JsonObject, reason: string, choices: [string, string], signal?: AbortSignal): Promise<string | undefined> {
-    if (this.closed || signal?.aborted) return undefined;
-    const approvalId = randomUUID();
-    const [approve, reject] = choices;
+  private approvalCard(toolCallId: string, toolName: string, input: JsonObject, reason: string, choices: [string, string]): ApprovalCard {
     const action = actionType(toolName);
-    const summary = approvalInputSummary(action, input);
     const subagent = this.callbacks.subagentForToolCall?.(toolCallId);
-    const interaction: WorkerInteractionMessage = {
-      kind: 'approval', approvalId, toolCallId, toolName, actionType: action,
-      commandSummary: summary, details: JsonObjectSchema.parse({ reason: oneLineApprovalText(reason), options: choices, input }),
-      policyTarget: { toolName, pattern: JSON.stringify(input) }, turnId, permissionRequest: true,
+    return {
+      kind: 'approval', approvalId: randomUUID(), toolCallId, toolName, actionType: action,
+      commandSummary: approvalInputSummary(action, input),
+      details: JsonObjectSchema.parse({ reason: oneLineApprovalText(reason), options: choices, input }),
+      policyTarget: { toolName, pattern: JSON.stringify(input) }, turnId: this.callbacks.currentTurn() ?? 'turn-0', permissionRequest: true,
       ...(subagent === undefined ? {} : { subagentId: subagent.subagentId, ...(subagent.childSessionId === undefined ? {} : { childSessionId: subagent.childSessionId }) }),
     };
-    const { promise, resolve } = Promise.withResolvers<string | undefined>();
-    this.approvalHandles.set(approvalId, { toolCallId, resolve, approve, reject });
-    const abort = () => {
-      if (!this.approvalHandles.delete(approvalId)) return;
-      this.callbacks.request({ kind: 'cancel', approvalId });
-      resolve(undefined);
-    };
-    signal?.addEventListener('abort', abort, { once: true });
-    try {
-      this.callbacks.request(interaction);
-      return await promise;
-    } finally {
+  }
+
+  private offerApproval(card: ApprovalCard, answer: (decision?: ApprovalDecision) => boolean, signal?: AbortSignal): void {
+    const { approvalId, toolCallId } = card;
+    if (this.closed || signal?.aborted || !ToolCallId.safeParse(toolCallId).success || this.pendingByCall.has(toolCallId)) {
+      if (this.pendingByCall.has(toolCallId)) this.invalidateCall(toolCallId);
+      answer();
+      return;
+    }
+    const settle = (decision?: ApprovalDecision) => {
+      if (this.pendingByCall.get(toolCallId) !== approvalId) return false;
+      this.pendingByCall.delete(toolCallId);
       this.approvalHandles.delete(approvalId);
       signal?.removeEventListener('abort', abort);
+      const accepted = answer(decision);
+      if (!decision || !accepted) this.callbacks.request({ kind: 'cancel', approvalId });
+      return accepted;
+    };
+    const abort = () => { settle(); };
+    this.pendingByCall.set(toolCallId, approvalId);
+    this.approvalHandles.set(approvalId, { settle });
+    signal?.addEventListener('abort', abort, { once: true });
+    try { this.callbacks.request(card); }
+    catch (error) {
+      this.pendingByCall.delete(toolCallId);
+      this.approvalHandles.delete(approvalId);
+      signal?.removeEventListener('abort', abort);
+      throw error;
     }
+  }
+
+  private async requestApproval(toolCallId: string, toolName: string, input: JsonObject, reason: string, choices: [string, string], signal?: AbortSignal): Promise<string | undefined> {
+    const { promise, resolve } = Promise.withResolvers<string | undefined>();
+    this.offerApproval(this.approvalCard(toolCallId, toolName, input, reason, choices), decision => {
+      resolve(decision === 'approve' || decision === 'approve-always' ? choices[0] : decision === 'reject' ? choices[1] : undefined);
+      return true;
+    }, signal);
+    return promise;
   }
 
   private approvalInput(toolCall: ClientBridgePermissionToolCall): JsonObject {
@@ -285,42 +328,30 @@ export class WorkerInteraction {
   ): Promise<NativePermissionChoice | undefined> {
     const turnId = this.callbacks.currentTurn() ?? 'turn-0';
     if (this.closed || signal?.aborted || steeringSignal?.aborted) return undefined;
+    if (!ToolCallId.safeParse(toolCall.toolCallId).success || (toolCall.status && toolCall.status !== 'pending')) return undefined;
+    const observed = this.observed.get(toolCall.toolCallId);
+    const captured = this.inputs.get(toolCall.toolCallId);
+    if (captured === null || (captured && captured.toolName !== toolCall.toolName)
+      || (observed && (observed.toolName !== toolCall.toolName || observed.answerable || observed.signal?.aborted))) return undefined;
     const approvalId = randomUUID();
     const input = this.approvalInput(toolCall);
     const action = actionType(toolCall.toolName);
     const names = options.map(option => option.name);
     const subagent = this.callbacks.subagentForToolCall?.(toolCall.toolCallId);
-    this.callbacks.request({
+    const card: ApprovalCard = {
       kind: 'approval', approvalId, toolCallId: toolCall.toolCallId, toolName: toolCall.toolName, actionType: action,
       commandSummary: approvalInputSummary(action, input),
       details: JsonObjectSchema.parse({ options: names }),
       policyTarget: { toolName: toolCall.toolName, pattern: JSON.stringify(input) }, turnId, sessionRuleKey,
       permissionRequest: true,
       ...(subagent === undefined ? {} : { subagentId: subagent.subagentId, ...(subagent.childSessionId === undefined ? {} : { childSessionId: subagent.childSessionId }) }),
-    });
+    };
     const { promise, resolve } = Promise.withResolvers<NativePermissionChoice | undefined>();
-    this.permissionHandles.set(approvalId, { toolCallId: toolCall.toolCallId, resolve });
-    const abort = () => {
-      if (!this.permissionHandles.delete(approvalId)) return;
-      this.callbacks.request({ kind: 'cancel', approvalId });
-      resolve(undefined);
-    };
-    const steerAbort = () => {
-      if (!this.permissionHandles.has(approvalId)) return;
-      this.permissionHandles.delete(approvalId);
-      this.callbacks.request({ kind: 'cancel', approvalId });
-      resolve(undefined);
-    };
-    signal?.addEventListener('abort', abort, { once: true });
-    steeringSignal?.addEventListener('abort', steerAbort, { once: true });
-    try {
-      if (steeringSignal?.aborted) steerAbort();
-      else if (signal?.aborted) abort();
-      return await promise;
-    } finally {
-      signal?.removeEventListener('abort', abort);
-      steeringSignal?.removeEventListener('abort', steerAbort);
-    }
+    this.offerApproval(card, decision => {
+      resolve(decision === 'approve-always' ? 'always' : decision === 'approve' ? 'once' : decision);
+      return true;
+    }, signal && steeringSignal ? AbortSignal.any([signal, steeringSignal]) : signal ?? steeringSignal);
+    return promise;
   }
 
   private async askDialog(questions: ExtensionAskDialogQuestion[], dialogOptions?: ExtensionUIDialogOptions, presentation?: JsonObject): Promise<ExtensionAskDialogResult | undefined> {
@@ -402,18 +433,8 @@ export class WorkerInteraction {
     }
   }
 
-  resolveApproval(approvalId: string, decision: 'approve' | 'approve-always' | 'reject'): boolean {
-    const permission = this.permissionHandles.get(approvalId);
-    if (permission) {
-      this.permissionHandles.delete(approvalId);
-      permission.resolve(decision === 'approve-always' ? 'always' : decision === 'approve' ? 'once' : 'reject');
-      return true;
-    }
-    const pending = this.approvalHandles.get(approvalId);
-    if (!pending) return false;
-    this.approvalHandles.delete(approvalId);
-    pending.resolve(decision === 'reject' ? pending.reject : pending.approve);
-    return true;
+  resolveApproval(approvalId: string, decision: ApprovalDecision): boolean {
+    return this.approvalHandles.get(approvalId)?.settle(decision) ?? false;
   }
 
   requestPlanReview(review: PlanReview, resolved: (response: PlanReviewResponse | undefined) => void): void {
@@ -491,13 +512,12 @@ export class WorkerInteraction {
   cancelAll(): void {
     for (const pending of this.formHandles.values()) pending.resolve(undefined);
     this.formHandles.clear();
-    for (const pending of this.approvalHandles.values()) pending.resolve(undefined);
-    for (const pending of this.permissionHandles.values()) pending.resolve(undefined);
+    for (const pending of this.approvalHandles.values()) pending.settle();
     for (const pending of this.questionHandles.values()) pending.resolve(undefined);
     for (const resolve of this.planHandles.values()) resolve(undefined);
     this.planHandles.clear();
     this.approvalHandles.clear();
-    this.permissionHandles.clear();
+    this.pendingByCall.clear();
     this.questionHandles.clear();
     this.observed.clear();
     this.inputs.clear();

@@ -2599,3 +2599,45 @@ test('pristine cleanse runtime builds its own discovery session for the workspac
   }
  } finally { await harness.close(); }
 }, 30000);
+
+test('cached persistent selection is rechecked against live session selectors and the current model', async () => {
+ const root = await mkdtemp(join(tmpdir(), 'native-persistent-'));
+ const agentDirectory = join(root, 'agent');
+ const selected = { ...options, providerId: 'openai-codex', modelId: 'gpt-6.3-astra', reasoningEffort: 'persistent' };
+ const request = { ...prompt('Do not send a downgraded request.'), options: selected };
+ const events: ProjectionInput[] = [];
+ let worker: WorkerSession | undefined;
+ const provider = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch() { return new Response(null, { status: 400 }); } });
+ try {
+  await mkdir(agentDirectory);
+  await writeFile(join(agentDirectory, 'models.yml'), [
+   'providers:', '  openai-codex:', '    auth: none', '    api: openai-codex-responses',
+   `    baseUrl: http://127.0.0.1:${provider.port}/v1`,
+   '  ordinary:', '    auth: none', '    api: openai-completions',
+   `    baseUrl: http://127.0.0.1:${provider.port}/v1`,
+   '    models:', '      - id: gpt-6.3-astra', '        reasoning: true', '        contextWindow: 65536',
+   '        maxTokens: 128', '        thinking: { mode: effort, efforts: [high, max, persistent], defaultLevel: high }',
+  ].join('\n'));
+  worker = await WorkerSession.open({
+   type: 'bootstrap', rootSessionId, workerGeneration: generation, projectId: 'project', workspaceId: 'workspace',
+   cwd: root, agentDirectory, options: selected, sessionsDirectory: join(root, 'sessions'),
+  }, updates => events.push(...updates), () => {}, () => {}, async () => { throw new Error('No Host action expected'); }, () => {});
+  expect(worker.session.configuredThinkingLevel()).toBe('persistent');
+  const available = worker.session.getAvailableEffortSelectors();
+  expect(available).toContain('persistent');
+  const ceiling = spyOn(worker.session, 'getAvailableEffortSelectors').mockReturnValue(available.filter(value => value !== 'persistent'));
+  try {
+   await expect(worker.operation({ type: 'prompt', runId: 'ceiling', request }))
+    .rejects.toMatchObject({ status: 422, code: 'UNSUPPORTED_CAPABILITY' });
+  } finally { ceiling.mockRestore(); }
+  await expect(worker.operation({ type: 'prompt', runId: 'unsupported', request: {
+   ...request, options: { ...selected, providerId: 'ordinary' },
+  } })).rejects.toMatchObject({ status: 422, code: 'UNSUPPORTED_CAPABILITY' });
+  expect(worker.session.configuredThinkingLevel()).toBe('persistent');
+  expect(events.some(input => input.event.type === 'run.started')).toBe(false);
+ } finally {
+  await worker?.close();
+  provider.stop(true);
+  await rm(root, { recursive: true, force: true });
+ }
+}, 30000);

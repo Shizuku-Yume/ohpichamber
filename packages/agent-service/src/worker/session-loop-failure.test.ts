@@ -245,7 +245,7 @@ test('loop continuation prompt rejection ends the loop visibly with a session up
     expect(loopRes.type).toBe('command');
     expect(harness.worker.seed().loop).toMatchObject({ active: true, iteration: 1, maxIterations: 5 });
 
-    await pollEvents(() => harness.worker.session.isStreaming, 'the first iteration to stream');
+    await pollEvents(() => requestCount === 1, 'the first iteration to reach the gated provider');
     clearSessionModel(harness.worker);
     gate.resolve();
 

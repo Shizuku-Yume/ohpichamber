@@ -134,7 +134,7 @@ const HistoryCursorSchema = z.tuple([EntityIdSchema, CounterSchema, EntityIdSche
 interface LiveMessage {
   messageId: string; turnId: string; runId: string; userMessageId: string;
   nativeMessage: VisibleMessage;
-  attachments: PromptAttachment[]; sessionMentions: SessionMention[]; contextEntries: PromptContextEntry[]; started: Set<number>; startedPartIds: Set<string>; toolCallIndexById: Map<string, number>; lastEmittedToolInputByCallId: Map<string, string>; editPreviewsByToolCallId: Map<string, EditPreview>; providerId?: string; modelId?: string; usage?: TokenUsage; timing?: StepTiming;
+  attachments: PromptAttachment[]; sessionMentions: SessionMention[]; contextEntries: PromptContextEntry[]; started: Set<number>; startedPartIds: Set<string>; lastEmittedToolInputByCallId: Map<string, string>; editPreviewsByToolCallId: Map<string, EditPreview>; providerId?: string; modelId?: string; usage?: TokenUsage; timing?: StepTiming;
 }
 
 type NativeAssistantMessage = Extract<VisibleMessage, { role: 'assistant' }>;
@@ -548,39 +548,48 @@ export class WorkerProjection {
   private compactingState: SessionCompacting | null = null;
   private lastProjectedTodosJson = '[]';
   private readonly deferredNotices: NoticePart[] = [];
-  /**
-   * Which message owns each live tool call, and the part its result attaches
-   * to. A result is a part of the message that made the call, so the owner is
-   * recorded when the call is authored and never guessed from a later message.
-   */
-  private readonly liveToolCallOwners = new Map<string, { messageId: string; callPartId: string }>();
+  private readonly liveToolCallOwners = new Map<string, { messageId: string; callPartId: string; toolName: string; index: number }>();
+  private readonly startedTools = new Map<string, string>();
   private readonly publishedResultParts = new Set<string>();
-  private readonly completedResultParts = new Set<string>();
+  private readonly completedTools = new Map<string, 'completed' | 'failed'>();
   private readonly toolCallPreviews = new Map<string, EditPreview>();
 
-  private ownToolCall(toolCallId: string, messageId: string | undefined, contentIndex: number | undefined): void {
-    if (!messageId || contentIndex === undefined) return;
-    this.liveToolCallOwners.set(toolCallId, { messageId, callPartId: partId(messageId, contentIndex) });
+  private ownToolCall(toolCallId: string, toolName: string, current: LiveMessage, index: number): void {
+    this.liveToolCallOwners.set(toolCallId, { messageId: current.messageId, callPartId: partId(current.messageId, index), toolName, index });
   }
 
-  /** The result part a call's outcome belongs to, published on the call's message. */
+  private clearLiveTools(): void {
+    this.liveToolCallOwners.clear();
+    this.startedTools.clear();
+    this.publishedResultParts.clear();
+    this.completedTools.clear();
+    this.toolCallPreviews.clear();
+  }
+
+  /** A native result and an execution end report one outcome, in either order. */
   private publishToolResult(payload: ToolResultPayload, terminal: boolean, emit: (event: ProjectionEvent) => void): void {
-    const toolCallId = payload.toolCallId;
-    const toolName = payload.toolName;
-    if (!toolCallId || !toolName) return;
+    const { toolCallId, toolName } = payload;
+    if (!toolCallId || !toolName || this.completedTools.has(toolCallId)) return;
     const owner = this.liveToolCallOwners.get(toolCallId);
-    if (!owner) return;
-    const part = toolResultPart(`${owner.callPartId}:result`, toolCallId, toolName, payload);
-    if (!this.publishedResultParts.has(part.partId)) {
-      this.publishedResultParts.add(part.partId);
-      emit({ type: 'part.started', messageId: owner.messageId, part });
+    // Direct executions may have a bridge start but no transcript part.
+    if ((owner?.toolName ?? this.startedTools.get(toolCallId)) !== toolName || (!owner && !terminal)) return;
+    const part = toolResultPart(owner ? `${owner.callPartId}:result` : `bridge:${toolCallId}`, toolCallId, toolName, payload);
+    if (owner) {
+      if (!this.publishedResultParts.has(part.partId)) {
+        this.publishedResultParts.add(part.partId);
+        emit({ type: 'part.started', messageId: owner.messageId, part });
+      }
+      emit(terminal ? { type: 'part.completed', part } : { type: 'part.updated', part });
     }
-    // A partial frame is a live update; the terminal frame closes the part once
-    // so a restored transcript and the stream end on the same value. The native
-    // result message that follows the terminal frame repeats that same outcome.
-    if (terminal && this.completedResultParts.has(part.partId)) return;
-    if (terminal) this.completedResultParts.add(part.partId);
-    emit(terminal ? { type: 'part.completed', part } : { type: 'part.updated', part });
+    if (!terminal || part.type !== 'tool_result') return;
+    const status = part.isError ? 'failed' : 'completed';
+    this.completedTools.set(toolCallId, status);
+    this.toolCallPreviews.delete(toolCallId);
+    emit({
+      type: 'tool.completed', toolCallId, status, isError: part.isError, output: part.output,
+      ...(part.error !== undefined ? { error: part.error } : {}),
+      ...(part.errorKind !== undefined ? { errorKind: part.errorKind } : {}),
+    });
   }
 
   private persistAndPublishNotice(
@@ -877,10 +886,7 @@ export class WorkerProjection {
     this.message = undefined;
     this.stopReason = undefined;
     this.providerError = undefined;
-    this.liveToolCallOwners.clear();
-    this.publishedResultParts.clear();
-    this.completedResultParts.clear();
-    this.toolCallPreviews.clear();
+    this.clearLiveTools();
     this.attachments = attachments;
     this.sessionMentions = sessionMentions(context);
     this.contextEntries = promptContextEntries(context);
@@ -1036,9 +1042,6 @@ export class WorkerProjection {
         if (!visible(event.message)) break;
         const native = event.message;
         if (native.role === 'toolResult') {
-          // A native result message is the same outcome `tool_execution_end`
-          // already published as a part of the message that made the call; the
-          // native message itself is never a row of its own.
           this.publishToolResult(resultPayload(native), true, emit);
           break;
         }
@@ -1060,7 +1063,6 @@ export class WorkerProjection {
           sessionMentions: native.role === 'user' ? queued?.sessionMentions ?? this.sessionMentions : [],
           contextEntries: native.role === 'user' ? queued?.contextEntries ?? this.contextEntries : [],
           startedPartIds: new Set(),
-          toolCallIndexById: new Map(),
           lastEmittedToolInputByCallId: new Map(),
           editPreviewsByToolCallId: new Map(),
         };
@@ -1079,7 +1081,10 @@ export class WorkerProjection {
           current.startedPartIds.add(part.partId);
           const index = native.content instanceof Array
             ? native.content.findIndex((item, index) => part.partId === partId(messageId, index)) : 0;
-          if (index >= 0) current.started.add(index);
+          if (index >= 0) {
+            current.started.add(index);
+            if (part.type === 'tool_call') this.ownToolCall(part.toolCallId, part.toolName, current, index);
+          }
         }
         if (this.deferredNotices.length > 0) {
           const deferred = this.deferredNotices.splice(0, this.deferredNotices.length);
@@ -1114,7 +1119,7 @@ export class WorkerProjection {
           case 'toolcall_start': {
             if (current.started.has(update.contentIndex)) break;
             const src = update.partial.content[update.contentIndex];
-            if (src?.type !== 'toolCall' || !src.id || !src.name) break;
+            if (src?.type !== 'toolCall' || !src.id || !src.name || this.completedTools.has(src.id)) break;
             const id = partId(current.messageId, update.contentIndex);
             const input = this.publicJsonObject(toolInput(JSON.parse(JSON.stringify(src.arguments))));
             current.lastEmittedToolInputByCallId.set(src.id, JSON.stringify(input));
@@ -1126,17 +1131,16 @@ export class WorkerProjection {
               input,
               status: 'running',
             };
-            current.toolCallIndexById.set(src.id, update.contentIndex);
-            this.ownToolCall(src.id, current.messageId, update.contentIndex);
+            this.ownToolCall(src.id, src.name, current, update.contentIndex);
             current.started.add(update.contentIndex);
             emit({ type: 'part.started', messageId: current.messageId, part });
             break;
           }
           case 'toolcall_delta': {
             const src = update.partial.content[update.contentIndex];
-            if (src?.type !== 'toolCall' || !src.id || !src.name) break;
+            if (src?.type !== 'toolCall' || !src.id || !src.name || this.completedTools.has(src.id)) break;
             const id = partId(current.messageId, update.contentIndex);
-            this.ownToolCall(src.id, current.messageId, update.contentIndex);
+            this.ownToolCall(src.id, src.name, current, update.contentIndex);
             const input = this.publicJsonObject(toolInput(JSON.parse(JSON.stringify(src.arguments))));
             const serializedInput = JSON.stringify(input);
             const editPreview = current.editPreviewsByToolCallId.get(src.id) ?? this.toolCallPreviews.get(src.id);
@@ -1166,7 +1170,7 @@ export class WorkerProjection {
           }
           case 'toolcall_end': {
             const call = update.toolCall;
-            if (!call.id || !call.name) break;
+            if (!call.id || !call.name || this.completedTools.has(call.id)) break;
             const id = partId(current.messageId, update.contentIndex);
             const input = this.publicJsonObject(toolInput(JSON.parse(JSON.stringify(call.arguments))));
             const editPreview = current.editPreviewsByToolCallId.get(call.id) ?? this.toolCallPreviews.get(call.id);
@@ -1179,8 +1183,7 @@ export class WorkerProjection {
               status: 'running',
               ...(editPreview ? { editPreview } : {}),
             };
-            current.toolCallIndexById.set(call.id, update.contentIndex);
-            this.ownToolCall(call.id, current.messageId, update.contentIndex);
+            this.ownToolCall(call.id, call.name, current, update.contentIndex);
             if (!current.started.has(update.contentIndex)) {
               current.started.add(update.contentIndex);
               emit({ type: 'part.started', messageId: current.messageId, part });
@@ -1202,8 +1205,6 @@ export class WorkerProjection {
           break;
         }
         if (!visible(event.message)) break;
-        // A result message ends after its call's message already closed; the
-        // outcome is published on the call's message either way.
         if (event.message.role === 'toolResult') {
           this.publishToolResult(resultPayload(event.message), true, emit);
           break;
@@ -1215,7 +1216,8 @@ export class WorkerProjection {
           const index = Number(part.partId.slice(current.messageId.length + 1));
           this.textSuffixes.delete(part.partId);
           if (part.type === 'tool_call') {
-            this.ownToolCall(part.toolCallId, current.messageId, index);
+            this.ownToolCall(part.toolCallId, part.toolName, current, index);
+            part.status = this.completedTools.get(part.toolCallId) ?? part.status;
             const preview = this.toolCallPreviews.get(part.toolCallId) ?? current.editPreviewsByToolCallId.get(part.toolCallId);
             if (preview) part.editPreview = preview;
           }
@@ -1275,30 +1277,25 @@ export class WorkerProjection {
         break;
       }
       case 'tool_execution_start':
-        this.ownToolCall(event.toolCallId, this.message?.messageId, this.message?.toolCallIndexById.get(event.toolCallId));
+        if (!event.toolCallId || !event.toolName || this.completedTools.has(event.toolCallId)) break;
+        if (this.liveToolCallOwners.has(event.toolCallId) && this.liveToolCallOwners.get(event.toolCallId)?.toolName !== event.toolName) break;
+        this.startedTools.set(event.toolCallId, event.toolName);
         emit({ type: 'tool.started', toolCallId: event.toolCallId, toolName: event.toolName, input: toolInput(JSON.parse(JSON.stringify(event.args))) });
         break;
       case 'tool_execution_update': {
         // A long tool reports what it has produced so far. The live row reads
         // it from the result part, so a running call shows output instead of
         // waiting for its end.
+        if (this.completedTools.has(event.toolCallId) || !this.liveToolCallOwners.has(event.toolCallId)) break;
         const payload = resultPayload(event.partialResult);
         this.publishToolResult({ ...payload, toolCallId: event.toolCallId, toolName: event.toolName }, false, emit);
         break;
       }
       case 'tool_execution_end': {
+        if (!event.toolCallId || !event.toolName || this.completedTools.has(event.toolCallId)) break;
         const payload = resultPayload(event.result);
         const outcome = { ...payload, toolCallId: event.toolCallId, toolName: event.toolName, isError: event.isError === true || payload.isError === true };
         this.publishToolResult(outcome, true, emit);
-        const part = toolResultPart(`bridge:${event.toolCallId}`, event.toolCallId, event.toolName, outcome);
-        emit({
-          type: 'tool.completed', toolCallId: event.toolCallId, status: outcome.isError ? 'failed' : 'completed',
-          isError: outcome.isError === true,
-          output: part.type === 'tool_result' ? part.output : undefined,
-          ...(part.type === 'tool_result' && part.error !== undefined ? { error: part.error } : {}),
-          ...(part.type === 'tool_result' && part.errorKind !== undefined ? { errorKind: part.errorKind } : {}),
-        });
-        this.toolCallPreviews.delete(event.toolCallId);
         if (event.toolName === 'todo' && !outcome.isError) {
           const details = TodoToolResultDetailsSchema.safeParse(outcome.details);
           if (!details.success || details.data.op !== 'view') {
@@ -1321,26 +1318,23 @@ export class WorkerProjection {
         break;
       }
       case 'tool_stream_update': {
-        if (!event.toolCallId || !event.toolName) break;
+        if (!event.toolCallId || !event.toolName || this.completedTools.has(event.toolCallId)) break;
+        const owner = this.liveToolCallOwners.get(event.toolCallId);
+        if (!owner || owner.toolName !== event.toolName) break;
+        const current = this.message?.messageId === owner.messageId ? this.message : undefined;
         const editPreview = this.parseEditPreview(event.update);
         if (editPreview) {
           this.toolCallPreviews.set(event.toolCallId, editPreview);
-          if (this.message) this.message.editPreviewsByToolCallId.set(event.toolCallId, editPreview);
+          current?.editPreviewsByToolCallId.set(event.toolCallId, editPreview);
         }
         const effectivePreview = editPreview ?? this.toolCallPreviews.get(event.toolCallId);
-        const owner = this.liveToolCallOwners.get(event.toolCallId);
-        const current = this.message;
-        const contentIndex = current?.toolCallIndexById.get(event.toolCallId);
-        const id = owner ? owner.callPartId : (current && contentIndex !== undefined ? partId(current.messageId, contentIndex) : undefined);
-        if (!id) break;
-        const src = current && current.nativeMessage.role === 'assistant' && Array.isArray(current.nativeMessage.content) && contentIndex !== undefined
-          ? current.nativeMessage.content[contentIndex] : undefined;
-        const rawArgs = src && src.type === 'toolCall' ? src.arguments : {};
+        const src = current?.nativeMessage.role === 'assistant' ? current.nativeMessage.content[owner.index] : undefined;
+        const rawArgs = src?.type === 'toolCall' && src.id === event.toolCallId ? src.arguments : {};
         const input = this.publicJsonObject(toolInput(JSON.parse(JSON.stringify(rawArgs))));
         if (current) current.lastEmittedToolInputByCallId.set(event.toolCallId, JSON.stringify(input));
         const part: Part = {
           type: 'tool_call',
-          partId: id,
+          partId: owner.callPartId,
           toolCallId: this.publicText(event.toolCallId),
           toolName: this.publicText(event.toolName),
           input,
@@ -1400,6 +1394,7 @@ export class WorkerProjection {
     if (error !== undefined) run.error = error;
     this.manager.appendCustomEntry(RUN_TYPE, { runId: run.runId, status: settled, origin: run.origin, finishedAt: timestamp, error });
     this.run = null;
+    this.clearLiveTools();
     return result;
   }
 

@@ -335,7 +335,7 @@ test('settings writes change native discovery without changing the resource resp
   expect(FileResourceSkillCatalogSchema.parse(skillsAfter.catalog).skills).toEqual([]);
 }, 60000);
 
-test('foreign user discovery opt-ins can load resources independently of capability switches', async () => {
+test('retired foreign user discovery sources stay ignored while project sources remain governed by settings', async () => {
   const h = await fixture();
   for (const [source, name] of [['.claude', 'claude-example'], ['.config/opencode', 'opencode-example']]) {
     const directory = join(h.root, source, 'commands');
@@ -347,29 +347,24 @@ test('foreign user discovery opt-ins can load resources independently of capabil
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, 'SKILL.md'), `---\nname: ${name}\ndescription: A hello example\n---\nSay hello.\n`);
   }
+  const projectCmdDir = join(h.cwd, '.claude', 'commands');
+  await mkdir(projectCmdDir, { recursive: true });
+  await writeFile(join(projectCmdDir, 'project-claude-example.md'), 'Say project hello.');
+
   const config = join(h.agentDirectory, 'config.yml');
-  const capabilitySwitches = 'commands:\n  enableClaudeUser: false\n  enableOpencodeUser: false\nskills:\n  enableClaudeUser: false\n  enableCodexUser: false\n';
-  await writeFile(config, capabilitySwitches);
-  const discover = async () => {
-    const result = await h.extensions();
-    if (result.type !== 'extensions.inventory') throw new Error('Expected extension inventory');
-    const items = result.state.extensions.items.filter(item => item.enabled && item.name.endsWith('-example'));
-    return {
-      commands: items.filter(item => item.kind === 'slash-command').map(item => item.name).sort(),
-      skills: items.filter(item => item.kind === 'skill').map(item => item.name).sort(),
-    };
-  };
-  expect(await discover()).toEqual({ commands: [], skills: [] });
-  await writeFile(config, capabilitySwitches.replace('enableOpencodeUser: false', 'enableOpencodeUser: true'));
+  await writeFile(config, 'commands:\n  enableClaudeProject: true\n  enableOpencodeUser: true\nenabledProviders: [claude, opencode, codex]\n');
+  const result = await h.extensions();
+  if (result.type !== 'extensions.inventory') throw new Error('Expected extension inventory');
+  const names = result.state.extensions.items.filter(item => item.enabled && item.name.endsWith('-example')).map(item => item.name);
+  expect(names).not.toContain('claude-example');
+  expect(names).not.toContain('opencode-example');
+  expect(names).not.toContain('codex-example');
+
   const commands = await h.operation({ action: 'commands.read' });
   if (commands.kind !== 'commands') throw new Error('Expected native command catalog');
-  expect(commands.catalog.commands.some(command => command.name === 'opencode-example')).toBe(true);
-  await writeFile(config, capabilitySwitches + 'enabledProviders: [claude, opencode, codex]\n');
-  await h.settings();
-  expect(await discover()).toEqual({
-    commands: ['claude-example', 'opencode-example'],
-    skills: ['claude-example', 'codex-example'],
-  });
+  expect(commands.catalog.commands.some(command => command.name === 'opencode-example')).toBe(false);
+  expect(commands.catalog.commands.some(command => command.name === 'project-claude-example')).toBe(true);
+
   const settings = await h.settings();
   if (settings.type !== 'catalog.settings') throw new Error('Expected OMP settings');
   const exposed = settings.state.settings.filter(({ id }) => [

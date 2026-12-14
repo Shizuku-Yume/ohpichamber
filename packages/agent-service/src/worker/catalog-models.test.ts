@@ -17,12 +17,20 @@ import { cfgCompactionModelThresholds, cfgCompactionModelThresholdsEnabled, cfgE
 import { cfgDefaultThinkingLevel } from '@oh-my-pi/pi-coding-agent/session/settings';
 import { NativeModels, credentialReference, publicModel, resolveProviderDisplayName, type NativeCatalogModel } from './catalog-models.ts';
 import { openNativeRuntime, syncNativeConfigPair } from './native-runtime.ts';
-import { getActiveProfile, getAgentDir, setProfile } from '@oh-my-pi/pi-utils';
+import { getActiveProfile, getAgentDir, setAgentDir, setProfile } from '@oh-my-pi/pi-utils';
 
 const routed = getBundledModel('openrouter', 'openrouter/auto');
 
-beforeEach(() => { delete process.env.OMP_PROFILE; delete process.env.PI_PROFILE; setProfile(''); resetSettingsForTest(); });
-afterEach(() => { delete process.env.OMP_PROFILE; delete process.env.PI_PROFILE; setProfile(''); resetSettingsForTest(); });
+let baselineAgentDirectory = getAgentDir();
+beforeEach(() => {
+  baselineAgentDirectory = getAgentDir();
+  delete process.env.OMP_PROFILE; delete process.env.PI_PROFILE; setProfile(''); resetSettingsForTest();
+});
+afterEach(() => {
+  delete process.env.OMP_PROFILE; delete process.env.PI_PROFILE; setProfile('');
+  setAgentDir(baselineAgentDirectory);
+  resetSettingsForTest();
+});
 
 async function openCatalogFixture() {
   const root = await mkdtemp(join(tmpdir(), 'catalog-models-'));
@@ -914,6 +922,7 @@ test('syncNativeConfigPair migrates root models.json into canonical agent models
 });
 
 test('openNativeRuntime validates profile agentDirectory and activates requested profile', async () => {
+  const previousAgentDirectory = getAgentDir();
   const root = await mkdtemp(join(tmpdir(), 'omp-profile-runtime-'));
   const cwd = join(root, 'workspace');
   await mkdir(cwd, { recursive: true });
@@ -948,6 +957,8 @@ test('openNativeRuntime validates profile agentDirectory and activates requested
     else delete process.env.OMP_PROFILE;
     delete process.env.PI_PROFILE;
     setProfile('');
+    setAgentDir(previousAgentDirectory);
+    resetSettingsForTest();
     await rm(root, { recursive: true, force: true });
     await rm(dirname(expectedDerived), { recursive: true, force: true }).catch(() => { });
   }
@@ -1621,4 +1632,92 @@ test('model listing skips bundled fireworks and openrouter models without usable
   } finally {
     await fixture.close();
   }
+});
+
+test('persistent follows resolved metadata, not cached budgets, aliases or model names', () => {
+  const bundled = getBundledModel('openai-codex', 'gpt-6.3-astra');
+  const saved = {
+    ...configuredModel, reasoningEffortSupported: true,
+    reasoningOptions: [
+      { reasoningEffort: 'high', label: 'Careful', budgetTokens: 2048 },
+      { reasoningEffort: 'persistent', label: 'Sustained', budgetTokens: 8192 },
+    ],
+    variants: [
+      { variant: 'fake-route', label: 'Fake', reasoningEffort: 'persistent' },
+      { variant: 'persistent', label: 'Fake', reasoningEffort: 'high' },
+    ],
+  };
+  const active = publicModel(bundled, saved);
+  expect(active.reasoningOptions).toEqual([
+    saved.reasoningOptions[0], { reasoningEffort: 'persistent', label: 'Sustained', budgetTokens: null },
+  ]);
+  expect(active.variants).toEqual([]);
+  const revoked = buildModel({ ...bundled, supportsPersistentThinking: false });
+  const incompatible = buildModel({ ...bundled, api: 'openai-completions', supportsPersistentThinking: true });
+  for (const native of [revoked, incompatible]) {
+    const published = publicModel(native, saved);
+    expect(published.reasoningOptions).toEqual([saved.reasoningOptions[0]]);
+    expect(published.variants).toEqual([]);
+  }
+  const recovered = buildModel({ ...revoked, supportsPersistentThinking: true });
+  expect(publicModel(recovered, publicModel(revoked)).reasoningOptions.at(-1)).toEqual({
+    reasoningEffort: 'persistent', label: 'persistent', budgetTokens: null,
+  });
+});
+
+test('persistent native selection uses the resolved transport and OMP new-session defaults', async () => {
+  const fixture = await openCatalogFixture();
+  const selection = { providerId: 'openai-codex', modelId: 'gpt-6.3-astra' };
+  const model = {
+    id: selection.modelId, reasoning: true, contextWindow: 65536, maxTokens: 256,
+    thinking: { mode: 'effort', efforts: ['high', 'max', 'persistent'], defaultLevel: 'high' },
+  };
+  const provider = { baseUrl: configuration.endpoint, auth: 'none', models: [model] };
+  try {
+    await writeFile(fixture.writer.modelsPath, YAML.stringify({ providers: {
+      'openai-codex': { ...provider, api: 'openai-codex-responses' },
+      'other': { ...provider, api: 'openai-completions' },
+    } }));
+    const { models, settings } = fixture.reader;
+    const defaults = async () => (await models.readModels('workspace_1', '1')).defaults.thinkingLevel;
+    settings.overrideModelRoles({ default: 'openai-codex/gpt-6.3-astra' });
+    cfgDefaultThinkingLevel.override(settings, 'auto');
+    expect(await defaults()).toBe('auto');
+    cfgDefaultThinkingLevel.override(settings, 'persistent');
+    expect(await defaults()).toBe('persistent');
+    settings.overrideModelRoles({ default: 'openai-codex/gpt-6.3-astra:max' });
+    expect(await defaults()).toBe('max');
+    settings.overrideModelRoles({ default: 'other/gpt-6.3-astra' });
+    expect(await defaults()).toBe('high');
+    for (const controls of [{ variant: null, reasoningEffort: 'persistent' }, { variant: 'persistent', reasoningEffort: null }]) {
+      const selected = await models.selection(selection, controls);
+      expect(selected.reasoningEffort).toBe('persistent');
+      expect(selected.nativeModel.thinking?.effortBudgets?.persistent).toBeUndefined();
+      expect(selected.nativeModel.thinking?.effortRouting?.persistent).toBeUndefined();
+      await expect(models.selection({ ...selection, providerId: 'other' }, controls))
+        .rejects.toMatchObject({ status: 422, code: 'UNSUPPORTED_CAPABILITY' });
+    }
+    await expect(models.selection(selection, { variant: 'persistent', reasoningEffort: 'high' }))
+      .rejects.toMatchObject({ status: 422, code: 'UNSUPPORTED_CAPABILITY' });
+  } finally { await fixture.close(); }
+}, 30000);
+
+test('persistent cannot be configured with a numeric token budget or a custom variant', async () => {
+  const fixture = await openCatalogFixture();
+  try {
+    const model = {
+      ...configuredModel, provider: 'openai-codex', modelId: 'gpt-6.3-astra', reasoningEffortSupported: true,
+    };
+    for (const budgetTokens of [0, 8192, null]) {
+      await expect(fixture.writer.models.configureModel({ expectedRevision: '0', model: {
+        ...model, reasoningOptions: [{ reasoningEffort: 'persistent', label: 'Persistent', budgetTokens }],
+        variants: budgetTokens === null ? [{ variant: 'fake', label: 'Fake', reasoningEffort: 'persistent' }] : [],
+      } }, '1')).rejects.toMatchObject({ status: 422, code: 'INVALID_REQUEST' });
+    }
+    await expect(fixture.writer.models.configureModel({ expectedRevision: '0', model: {
+      ...model, provider: 'openai', modelId: 'gpt-5.6',
+      reasoningOptions: [{ reasoningEffort: 'persistent', label: 'Persistent', budgetTokens: null }],
+    } }, '1')).rejects.toMatchObject({ status: 422, code: 'UNSUPPORTED_CAPABILITY' });
+    await expect(stat(fixture.writer.modelsPath)).rejects.toMatchObject({ code: 'ENOENT' });
+  } finally { await fixture.close(); }
 });

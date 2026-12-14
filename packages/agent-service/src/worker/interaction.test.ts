@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { ApprovalBroker } from '@oh-my-pi/pi-coding-agent/tools/approval';
 import type {
   ExtensionApprovalPrompt,
   ToolApprovalRequestedEvent,
@@ -37,6 +38,10 @@ function createApprovalRequested(toolName: string, toolCallId: string, reason?: 
   return {
     type: 'tool_approval_requested',
     sessionId,
+    approvalId: `native-${toolCallId}`,
+    prompt: { full: 'Review fixture', compact: 'Review fixture' },
+    safetyChecks: false,
+    answerable: true,
     toolCallId,
     toolName,
     reason,
@@ -81,14 +86,11 @@ test('native approval names the tool and projects a redacted one-line input summ
   const interaction = new WorkerInteraction({ request: request => requests.push(request), currentTurn: () => 'turn' });
   const command = `GITHUB_TOKEN=ghp_private_bash bun test --token cli-private-token ${'echo '.repeat(60)}`;
   const toolCall: ToolCallEvent = { type: 'tool_call', toolName: 'bash', toolCallId: 'call-bash', input: { command } };
-  const approvalEvent: ToolApprovalRequestedEvent = {
-    type: 'tool_approval_requested', sessionId: 'session', toolName: 'bash', toolCallId: 'call-bash',
-    reason: 'Prompt required by bash pattern: test', approvalMode: 'always-ask',
-  };
+  const approvalEvent = createApprovalRequested('bash', 'call-bash', 'Prompt required by bash pattern: test');
   try {
     interaction.observeToolCall(toolCall);
     interaction.observeApproval(approvalEvent);
-    const selection = interaction.ui.select('Allow tool: bash', ['Approve', 'Deny']);
+    const selection = interaction.ui.select('Allow tool: bash', ['Approve', 'Deny'], { approval: true, toolCallId: 'call-bash' });
     expect(requests).toHaveLength(1);
     const request = requests[0];
     if (request?.kind !== 'approval') throw new Error('Expected canonical approval request');
@@ -250,26 +252,22 @@ test('an already-aborted steering signal publishes no approval card', async () =
   } finally { interaction.close(); }
 });
 
-test('provider safety prompts never offer a session allowance', async () => {
+test('a host-only safety gate cannot be answered by the extension or by an untagged dialog', async () => {
   const requests: WorkerInteractionMessage[] = [];
-  const interaction = new WorkerInteraction({ request: request => requests.push(request), currentTurn: () => 'turn' });
-  const toolCall: ToolCallEvent = { type: 'tool_call', toolName: 'bash', toolCallId: 'call-safety', input: { command: 'printf safe' } };
-  const approvalEvent: ToolApprovalRequestedEvent = {
-    type: 'tool_approval_requested', sessionId: 'session', toolName: 'bash', toolCallId: 'call-safety', approvalMode: 'always-ask',
-  };
-  try {
-    interaction.observeToolCall(toolCall);
-    interaction.observeApproval(approvalEvent);
-    const selection = interaction.ui.select('Allow tool: bash\nProvider safety checks:\nDestructive command', ['Approve', 'Deny']);
-    const request = requests[0];
-    if (request?.kind !== 'approval') throw new Error('Expected canonical approval request');
-    expect(request.sessionRuleKey).toBeUndefined();
-    expect(interaction.resolveApproval(request.approvalId, 'approve')).toBe(true);
-    await expect(selection).resolves.toBe('Approve');
-  } finally { interaction.close(); }
+  const worker = new WorkerInteraction({ request: request => requests.push(request), currentTurn: () => 'turn' });
+  const event = { ...createApprovalRequested('bash', 'safety'), safetyChecks: true, answerable: false };
+  worker.observeToolCall(createToolCall('bash', 'safety', { command: 'printf safe' }));
+  worker.observeApproval(event, {
+    resolveToolApproval: () => { throw new Error('Host-only gate must not be answered'); },
+    getPendingToolApprovals: () => [],
+  });
+  await expect(worker.ui.approve!(event.prompt, { signal: new AbortController().signal })).resolves.toBe('deny');
+  await expect(worker.ui.select('Safety', ['Approve', 'Deny'], { approval: true, toolCallId: 'safety' })).resolves.toBeUndefined();
+  expect(requests).toHaveLength(0);
+  worker.close();
 });
 
-describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
+describe('WorkerInteraction tool approval bridge', () => {
   test('authorized Host approve resolves SDK answer to "once" and records execution receipt', async () => {
     const requests: WorkerInteractionMessage[] = [];
     const interaction = new WorkerInteraction({
@@ -287,7 +285,7 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
       session: 'Approve bash for this session',
     };
 
-    const approvePromise = interaction.ui.approve!(prompt);
+    const approvePromise = interaction.ui.approve!(prompt, { toolCallId });
     expect(requests).toHaveLength(1);
     const request = requests[0];
     if (request?.kind !== 'approval') throw new Error('Expected canonical approval request');
@@ -328,7 +326,7 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
       session: 'Approve bash for this session',
     };
 
-    const approvePromise = interaction.ui.approve!(prompt);
+    const approvePromise = interaction.ui.approve!(prompt, { toolCallId });
     expect(requests).toHaveLength(1);
     const request = requests[0];
     if (request?.kind !== 'approval') throw new Error('Expected canonical approval request');
@@ -356,7 +354,7 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
       compact: '/tmp/test.txt',
     };
 
-    const approvePromise = interaction.ui.approve!(prompt, { signal: controller.signal });
+    const approvePromise = interaction.ui.approve!(prompt, { toolCallId, signal: controller.signal });
     expect(requests).toHaveLength(1);
 
     controller.abort();
@@ -364,7 +362,7 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
     expect(answer).toBe('deny');
   });
 
-  test('select fallback accepts 3-choice OMP 18.16 prompts without throwing invalid choices error', async () => {
+  test('an explicitly tagged approval selection only picks the one-shot label', async () => {
     const requests: WorkerInteractionMessage[] = [];
     const interaction = new WorkerInteraction({
       request: item => requests.push(item),
@@ -375,10 +373,10 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
     interaction.observeToolCall(createToolCall('bash', toolCallId, { command: 'git status' }));
     interaction.observeApproval(createApprovalRequested('bash', toolCallId));
 
-    // OMP 18.16 select fallback supplies at least 3 choices: ['Approve Once', 'Approve bash for this session', 'Deny']
     const selectPromise = interaction.ui.select(
       'Execute bash command',
       ['Approve Once', 'Approve bash for this session', 'Deny'],
+      { approval: true, toolCallId },
     );
 
     expect(requests).toHaveLength(1);
@@ -389,7 +387,7 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
     expect(selected).toBe('Approve Once');
   });
 
-  test('throws if native approval has no captured execution input', async () => {
+  test('denies if native approval has no captured execution input', async () => {
     const interaction = new WorkerInteraction({
       request: () => { },
       currentTurn: () => 'turn-1',
@@ -402,7 +400,7 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
       compact: 'command',
     };
 
-    await expect(interaction.ui.approve!(prompt)).rejects.toThrow('Native approval has no captured execution input');
+    await expect(interaction.ui.approve!(prompt, { toolCallId: 'missing-input-call' })).resolves.toBe('deny');
   });
 
   test('handleApprove and requestPermission succeed when currentTurn is undefined', async () => {
@@ -421,7 +419,7 @@ describe('WorkerInteraction OMP 18.16 ui.approve bridge', () => {
       compact: 'echo fallback',
     };
 
-    const approvePromise = interaction.ui.approve!(prompt);
+    const approvePromise = interaction.ui.approve!(prompt, { toolCallId });
     expect(requests).toHaveLength(1);
     expect(requests[0]?.turnId).toBe('turn-0');
     interaction.resolveApproval(requests[0]!.approvalId, 'approve');
@@ -571,4 +569,163 @@ test('aborting a blocked subagent tool approval or question emits cancel and det
     await expect(pendingForm).resolves.toBeUndefined();
     expect(requests[5]).toEqual({ kind: 'cancel', questionId: formReq.questionId });
   } finally { interaction.close(); }
+});
+
+test('only the exact call can consume its approval; ordinary selects remain questions', async () => {
+  const requests: WorkerInteractionMessage[] = [];
+  const worker = new WorkerInteraction({ request: item => requests.push(item), currentTurn: () => 'turn' });
+  const prompt = { full: 'write report', compact: 'write report' };
+  for (const id of ['A', 'B']) {
+    worker.observeToolCall(createToolCall('write', id, { path: `report-${id}` }));
+    worker.observeApproval(createApprovalRequested('write', id));
+  }
+  try {
+    await expect(worker.ui.approve!(prompt)).resolves.toBe('deny');
+    await expect(worker.ui.approve!(prompt, { toolCallId: 'stale' })).resolves.toBe('deny');
+    await expect(worker.ui.approve!({ ...prompt, toolCallId: 'A' }, { toolCallId: 'B' })).resolves.toBe('deny');
+    await expect(worker.ui.select(prompt.full, ['Approve', 'Deny'], { approval: true })).resolves.toBeUndefined();
+    await expect(worker.ui.select(prompt.full, ['Approve', 'Deny'], { approval: true, toolCallId: 'stale' })).resolves.toBeUndefined();
+    await expect(worker.ui.select(prompt.full, ['Approve', 'Reject', 'Deny'], { approval: true, toolCallId: 'A' })).resolves.toBeUndefined();
+    expect(requests).toHaveLength(0);
+    const select = worker.ui.select(prompt.full, ['Approve', 'Deny'], { toolCallId: 'A' });
+    const question = requests[0];
+    if (question?.kind !== 'question') throw new Error('Expected ordinary selection');
+    worker.resolveQuestion(question.questionId, 'answer', { results: [{ id: 'select', selectedOptions: ['Approve'] }] });
+    await expect(select).resolves.toBe('Approve');
+    const b = worker.ui.approve!(prompt, { toolCallId: 'B' });
+    const a = worker.ui.approve!({ ...prompt, toolCallId: 'A' });
+    const [second, first] = requests.slice(1);
+    if (second?.kind !== 'approval' || first?.kind !== 'approval') throw new Error('Missing parallel approvals');
+    expect(second).toMatchObject({ toolCallId: 'B', details: { input: { path: 'report-B' } } });
+    expect(first).toMatchObject({ toolCallId: 'A', details: { input: { path: 'report-A' } } });
+    expect(worker.resolveApproval(second.approvalId, 'approve')).toBe(true);
+    expect(worker.resolveApproval(second.approvalId, 'approve')).toBe(false);
+    expect(worker.resolveApproval(first.approvalId, 'reject')).toBe(true);
+    await expect(Promise.all([a, b])).resolves.toEqual(['deny', 'once']);
+    await expect(worker.ui.approve!(prompt, { toolCallId: 'B' })).resolves.toBe('deny');
+    worker.observeToolCall(createToolCall('write', 'dup', { path: 'first' }));
+    worker.observeToolCall(createToolCall('write', 'dup', { path: 'other' }));
+    worker.observeApproval(createApprovalRequested('write', 'dup'));
+    await expect(worker.ui.approve!(prompt, { toolCallId: 'dup' })).resolves.toBe('deny');
+    expect(requests).toHaveLength(3);
+  } finally { worker.close(); }
+});
+
+test('native ACP responses use exact handles even when two same-tool calls settle in reverse', async () => {
+  const requests: WorkerInteractionMessage[] = [];
+  const worker = new WorkerInteraction({ request: item => requests.push(item), currentTurn: () => 'turn' });
+  const call = (toolCallId: string) => ({ toolName: 'edit', title: 'Edit report', toolCallId, rawInput: { path: `report-${toolCallId}` } });
+  const options = [{ optionId: 'once', name: 'Allow once', kind: 'allow_once' as const }, { optionId: 'reject', name: 'Reject', kind: 'reject_once' as const }];
+  try {
+    await expect(worker.requestPermission(call(' '), options, undefined)).resolves.toBeUndefined();
+    await expect(worker.requestPermission({ ...call('stale'), status: 'completed' }, options, undefined)).resolves.toBeUndefined();
+    const a = worker.requestPermission(call('a'), options, undefined);
+    const b = worker.requestPermission(call('b'), options, undefined);
+    const [first, second] = requests;
+    if (first?.kind !== 'approval' || second?.kind !== 'approval') throw new Error('Missing parallel ACP cards');
+    expect(first).toMatchObject({ toolCallId: 'a', commandSummary: 'report-a' });
+    expect(second).toMatchObject({ toolCallId: 'b', commandSummary: 'report-b' });
+    expect(worker.resolveApproval(second.approvalId, 'reject')).toBe(true);
+    expect(worker.resolveApproval(first.approvalId, 'approve')).toBe(true);
+    await expect(Promise.all([a, b])).resolves.toEqual(['once', 'reject']);
+    const pending = worker.requestPermission(call('c'), options, undefined);
+    const duplicate = worker.requestPermission(call('c'), options, undefined);
+    await expect(Promise.all([pending, duplicate])).resolves.toEqual([undefined, undefined]);
+    const stale = requests[2];
+    if (stale?.kind !== 'approval') throw new Error('Missing original ACP card');
+    expect(worker.resolveApproval(stale.approvalId, 'approve')).toBe(false);
+    expect(requests.at(-1)).toEqual({ kind: 'cancel', approvalId: stale.approvalId });
+  } finally { worker.close(); }
+});
+
+test('the SDK broker, not its signal-only UI, routes parallel one-shot answers and aborts', async () => {
+  const requests: WorkerInteractionMessage[] = [];
+  const pair = Promise.withResolvers<void>();
+  const third = Promise.withResolvers<void>();
+  const worker = new WorkerInteraction({
+    request: item => {
+      requests.push(item);
+      if (requests.length === 2) pair.resolve();
+      if (requests.length === 3) third.resolve();
+    },
+    currentTurn: () => 'turn',
+  });
+  const broker = new ApprovalBroker({
+    hasHandlers: () => true,
+    records: () => ({ ensureOnDisk: async () => {}, flush: async () => {}, appendCustomEntry: () => 'entry' }),
+    emit: async event => {
+      if (event.type === 'tool_approval_resolved') worker.forgetToolCall(event.toolCallId);
+      else worker.observeApproval(event, {
+        getPendingToolApprovals: () => broker.list(),
+        resolveToolApproval: (id, answer) => broker.resolve(id, answer),
+      });
+    },
+  });
+  const request = (toolCallId: string, signal?: AbortSignal) => {
+    worker.observeToolCall(createToolCall('write', toolCallId, { path: `report-${toolCallId}` }));
+    return broker.request(worker.ui, async () => ({ full: 'write report', compact: 'write report' }), {
+      subject: { toolCallId, toolName: 'write', sessionId: 'session', approvalId: `native-${toolCallId}`, approvalMode: 'always-ask', safetyChecks: false },
+      signal, answerable: true,
+    });
+  };
+  try {
+    const a = request('a');
+    const b = request('b');
+    await pair.promise;
+    const [first, second] = requests;
+    if (first?.kind !== 'approval' || second?.kind !== 'approval') throw new Error('Missing parallel SDK cards');
+    expect(first.toolCallId).toBe('a');
+    expect(second.toolCallId).toBe('b');
+    expect(worker.resolveApproval(second.approvalId, 'approve-always')).toBe(true);
+    await expect(b).resolves.toEqual({ answer: 'once', by: 'extension' });
+    expect(broker.list().map(item => item.toolCallId)).toEqual(['a']);
+    expect(worker.resolveApproval(first.approvalId, 'reject')).toBe(true);
+    await expect(a).resolves.toEqual({ answer: 'deny', by: 'extension' });
+    const controller = new AbortController();
+    const aborted = request('c', controller.signal);
+    await third.promise;
+    controller.abort();
+    await expect(aborted).rejects.toThrow();
+    const card = requests[2];
+    if (card?.kind !== 'approval') throw new Error('Missing aborted card');
+    expect(requests.at(-1)).toEqual({ kind: 'cancel', approvalId: card.approvalId });
+    expect(worker.resolveApproval(card.approvalId, 'approve')).toBe(false);
+    expect(broker.list()).toHaveLength(0);
+  } finally { worker.close(); }
+});
+
+test('a retired native broker handle rejects the response and releases the untagged dialog', async () => {
+  const requests: WorkerInteractionMessage[] = [];
+  const worker = new WorkerInteraction({ request: item => requests.push(item), currentTurn: () => 'turn' });
+  const event = createApprovalRequested('write', 'call');
+  worker.observeToolCall(createToolCall('write', 'call', { path: 'report' }));
+  worker.observeApproval(event, {
+    getPendingToolApprovals: () => [event],
+    resolveToolApproval: () => false,
+  });
+  const dialog = worker.ui.approve!(event.prompt, { signal: new AbortController().signal });
+  const card = requests[0];
+  if (card?.kind !== 'approval') throw new Error('Missing broker card');
+  expect(worker.resolveApproval(card.approvalId, 'approve')).toBe(false);
+  await expect(dialog).resolves.toBe('deny');
+  expect(requests.at(-1)).toEqual({ kind: 'cancel', approvalId: card.approvalId });
+  worker.close();
+});
+
+test('a broker call that becomes ambiguous while pending is never approved', async () => {
+  const requests: WorkerInteractionMessage[] = [];
+  const worker = new WorkerInteraction({ request: item => requests.push(item), currentTurn: () => 'turn' });
+  const event = createApprovalRequested('write', 'same-id');
+  const pending = [event];
+  worker.observeToolCall(createToolCall('write', 'same-id', { path: 'report' }));
+  worker.observeApproval(event, {
+    getPendingToolApprovals: () => pending,
+    resolveToolApproval: () => { throw new Error('Ambiguous handle must not be used'); },
+  });
+  const card = requests[0];
+  if (card?.kind !== 'approval') throw new Error('Missing broker card');
+  pending.push({ ...event, approvalId: 'different-approval' });
+  expect(worker.resolveApproval(card.approvalId, 'approve')).toBe(false);
+  expect(requests.at(-1)).toEqual({ kind: 'cancel', approvalId: card.approvalId });
+  worker.close();
 });

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { catalogModelInfo } from './catalog-model-info.ts';
+import { catalogModelInfo, writableEffortMap } from './catalog-model-info.ts';
 
 test('a bundled provider row resolves from that provider list', () => {
   expect(catalogModelInfo('gpt-5.6', 'openai')).toMatchObject({
@@ -18,4 +18,12 @@ test('a reseller-affixed id falls back to proxy reference matching', () => {
 test('an unknown id resolves to nothing rather than an invented row', () => {
   expect(catalogModelInfo('not-a-catalogued-model')).toBeUndefined();
   expect(catalogModelInfo('not-a-catalogued-model', 'openai')).toBeUndefined();
+});
+
+test('catalog auto-fill retains persistent but never writes runtime-only effort mappings', () => {
+  const thinking = catalogModelInfo('gpt-6.3-astra', 'openai-codex')?.thinking;
+  expect(thinking?.efforts).toContain('persistent');
+  expect(thinking?.effortMap).toBeUndefined();
+  const mixed = { high: 'high', max: 'xhigh', persistent: 'disabled', other: 'not-writable' };
+  expect(writableEffortMap(mixed)).toEqual({ high: 'high', max: 'xhigh' });
 });

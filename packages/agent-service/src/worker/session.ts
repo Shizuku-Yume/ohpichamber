@@ -35,7 +35,8 @@ import { RpcBtwController } from '@oh-my-pi/pi-coding-agent/modes/rpc/rpc-btw';
 import { MAGIC_KEYWORDS, type MagicKeywordContext } from '@oh-my-pi/pi-coding-agent/modes/magic-keywords';
 import { containsMagicKeyword } from '@oh-my-pi/pi-coding-agent/session/magic-keywords';
 import { parseTurnBudget } from '@oh-my-pi/pi-coding-agent/modes/turn-budget';
-import { parseConfiguredThinkingLevel } from '@oh-my-pi/pi-coding-agent/thinking/levels';
+import { cfgDefaultThinkingLevel } from '@oh-my-pi/pi-coding-agent/session/settings';
+import { newSessionThinkingLevel, parseConfiguredThinkingLevel } from '@oh-my-pi/pi-coding-agent/thinking/levels';
 import { SessionBranchRequestSchema, type AdvisorNote, type Agent, type CapturedSendOptions, type Run, type RunOrigin, type SessionBranchRequest, type Subagent } from '@ohpichamber/agent-contract';
 import { WorkerLoopController } from './loop.ts';
 import { parseGeneratedRule, sanitizeRuleName } from '@oh-my-pi/pi-coding-agent/modes/controllers/omfg-rule';
@@ -516,7 +517,7 @@ export class WorkerSession {
         if ((!ctx?.agent || ctx.agent.kind === 'main') && admission.profile && admission.profile.allowedTools !== null && !admission.profile.allowedTools.includes(event.toolName)) return { block: true, reason: 'Selected agent profile does not permit this tool' };
       });
       api.on('before_agent_start', () => undefined);
-      api.on('tool_approval_requested', event => { interaction.observeApproval(event); });
+      api.on('tool_approval_requested', (event, ctx) => { interaction.observeApproval(event, ctx); });
       api.on('tool_result', event => { interaction.forgetToolCall(event.toolCallId); });
       api.on('tool_approval_resolved', event => { interaction.forgetToolCall(event.toolCallId); });
     };
@@ -697,7 +698,7 @@ export class WorkerSession {
       // Skill publications are generation-local; an untouched configuration still has CAS revision zero.
       const postInitTasks: Promise<unknown>[] = [];
       if (input.skillSources) postInitTasks.push(catalogs.skills.apply(input.skillSources, '1'));
-      if (input.options) postInitTasks.push(owned.selectOptions(input.options));
+      if (input.options) postInitTasks.push(owned.selectOptions(input.options, !input.sessionFile));
       postInitTasks.push(initializeExtensions(nativeSession, {
         mode: 'rpc', uiContext: interaction.ui,
         reportSendError: () => owned?.fail(), reportRuntimeError: () => owned?.fail(), onShutdown: onFatal,
@@ -726,28 +727,47 @@ export class WorkerSession {
     }
   }
 
-  private lastSelectedOptions?: { key: string; modelsFileStamp: string };
+  private lastSelectedOptions?: { key: string; modelsFileStamp: string; snapshot: AgentSession['modelRegistry']['catalogRevision'] };
 
-  private async selectOptions(options: CapturedSendOptions): Promise<void> {
+  private async selectOptions(options: CapturedSendOptions, fresh = false): Promise<void> {
     // Root options select only the model and thinking effort; OMP owns root tools.
     const mode = this.modeController.mode();
-    if (mode.kind === 'plan' && mode.status === 'active') return;
+    const persistent = options.reasoningEffort === 'persistent' || options.variant === 'persistent';
+    const persistentActive = () => this.session.configuredThinkingLevel() === 'persistent'
+      && this.session.getAvailableEffortSelectors().some(level => level === 'persistent');
+    if (mode.kind === 'plan' && mode.status === 'active') {
+      if (persistent && !persistentActive()) throw new ProjectionError(422, 'UNSUPPORTED_CAPABILITY', 'Persistent reasoning is unavailable for the active plan');
+      return;
+    }
     const fallback = this.session.model ? { providerId: this.session.model.provider, modelId: this.session.model.id } : null;
     const providerId = options.providerId ?? fallback?.providerId;
     const modelId = options.modelId ?? fallback?.modelId;
     if (!providerId || !modelId) throw new ProjectionError(422, 'MODEL_UNAVAILABLE', 'Selected model is unavailable');
     const optionsKey = JSON.stringify({ providerId, modelId, variant: options.variant, reasoningEffort: options.reasoningEffort, agentId: options.agentId });
     const previous = this.lastSelectedOptions;
-    if (previous?.key === optionsKey && this.session.isStreaming) return;
+    if (previous?.key === optionsKey && this.session.isStreaming) {
+      if (persistent && !persistentActive()) throw new ProjectionError(422, 'UNSUPPORTED_CAPABILITY', 'Persistent reasoning is unavailable for the active turn');
+      return;
+    }
     const modelsFileStamp = this.catalogs.models.modelsFileStamp();
-    if (previous?.key === optionsKey && previous.modelsFileStamp === modelsFileStamp) return;
+    if (previous?.key === optionsKey && previous.modelsFileStamp === modelsFileStamp
+      && (!persistent || (previous.snapshot === this.session.modelRegistry.catalogRevision
+        && providerId === fallback?.providerId && modelId === fallback.modelId && persistentActive()))) return;
     const selected = await this.catalogs.resolveSelection({ providerId, modelId }, { variant: options.variant, reasoningEffort: options.reasoningEffort });
+    const snapshot = this.session.modelRegistry.catalogRevision;
     await this.session.setModelTemporary(selected.nativeModel);
     if (selected.reasoningEffort !== null || options.variant !== null || options.reasoningEffort !== null) {
       const effort = this.session.getAvailableEffortSelectors().find(selector => selector === (selected.reasoningEffort ?? 'off'));
-      if (effort === undefined && selected.nativeModel.reasoning) throw new ProjectionError(422, 'MODEL_UNAVAILABLE', 'Selected model effort is unavailable');
+      if (effort === undefined && selected.nativeModel.reasoning) {
+        throw new ProjectionError(422, persistent ? 'UNSUPPORTED_CAPABILITY' : 'MODEL_UNAVAILABLE', 'Selected model effort is unavailable');
+      }
       if (effort !== undefined) this.session.setThinkingLevel(effort);
+    } else if (fresh && (providerId !== fallback?.providerId || modelId !== fallback.modelId)) {
+      const initialLevel = newSessionThinkingLevel(this.session.model, undefined, cfgDefaultThinkingLevel.get(this.session.settings));
+      this.session.setThinkingLevel(initialLevel);
+      if (initialLevel === 'persistent' && !persistentActive()) throw new ProjectionError(422, 'UNSUPPORTED_CAPABILITY', 'Persistent reasoning is unavailable for this session');
     }
+    if (persistent && !persistentActive()) throw new ProjectionError(422, 'UNSUPPORTED_CAPABILITY', 'Persistent reasoning could not be applied');
     const profile = options.agentId ? await this.catalogs.agents.profile(options.agentId) : null;
     if (profile && profile.allowedTools !== null) {
       const available = this.session.getAllToolInfos();
@@ -757,7 +777,7 @@ export class WorkerSession {
       await this.session.restoreNonMCPToolPresentation(this.defaultToolNames, this.defaultMountedNames, this.defaultRegisteredNames);
     }
     this.admission.profile = profile;
-    this.lastSelectedOptions = { key: optionsKey, modelsFileStamp };
+    this.lastSelectedOptions = { key: optionsKey, modelsFileStamp, snapshot };
   }
 
   seed(): ProjectionSeed {
@@ -1014,7 +1034,7 @@ export class WorkerSession {
     this.session.sessionManager.beginTurnBudget(turnBudget?.total ?? null, turnBudget?.hard ?? false);
     for (const keyword of MAGIC_KEYWORDS) {
       if (!containsMagicKeyword(text, keyword.word)) continue;
-      if (keyword.id === 'ultrathink') {
+      if (keyword.id === 'ultrathink' && this.session.configuredThinkingLevel() !== 'persistent') {
         const targetLevel = parseConfiguredThinkingLevel('xhigh');
         if (targetLevel) await this.session.setThinkingLevel(targetLevel);
       }

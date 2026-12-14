@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { resetSettingsForTest } from '@oh-my-pi/pi-coding-agent/config/settings';
+import { getAgentDir, setAgentDir } from '@oh-my-pi/pi-utils';
 import type { NoticePart } from '@ohpichamber/agent-contract';
 import type { ProjectionInput } from '../projection/protocol.ts';
 import { WorkerLoopController } from './loop.ts';
@@ -36,13 +41,14 @@ type Harness = {
   notices: { notice: LoopFailedNotice; timestamp: number }[];
 };
 
-function harness(): Harness {
+function harness(hooks: Pick<ConstructorParameters<typeof WorkerLoopController>[0], 'evaluateCondition'> & { closed?: () => boolean } = {}): Harness {
   const events: ProjectionInput[] = [];
   const prompts: Harness['prompts'] = [];
   const notices: Harness['notices'] = [];
   const controller = new WorkerLoopController({
     emit: inputs => { events.push(...inputs); },
-    closed: () => false,
+    closed: hooks.closed ?? (() => false),
+    evaluateCondition: hooks.evaluateCondition,
     cwd: () => '/tmp',
     sessionId: () => 'loop-quiescent-test',
     prompt: () => {
@@ -60,12 +66,25 @@ function harness(): Harness {
 // `setSystemTime` pins the clock `applyCommand` reads into `startedAtMs`, and
 // `advanceTimersByTime` fires scheduled prompts synchronously, so no test ever
 // waits on the wall clock.
+let previousAgentDirectory: string | undefined;
+let tempAgentDirectory: string | undefined;
+
 beforeEach(() => {
+  previousAgentDirectory = getAgentDir();
+  tempAgentDirectory = mkdtempSync(join(tmpdir(), 'loop-quiescent-agent-'));
+  setAgentDir(tempAgentDirectory);
+  resetSettingsForTest();
   jest.useFakeTimers();
   jest.setSystemTime(1_000_000);
 });
 afterEach(() => {
   jest.useRealTimers();
+  resetSettingsForTest();
+  if (previousAgentDirectory !== undefined) setAgentDir(previousAgentDirectory);
+  if (tempAgentDirectory) {
+    rmSync(tempAgentDirectory, { recursive: true, force: true });
+    tempAgentDirectory = undefined;
+  }
 });
 
 async function flushMicrotasks(rounds = 20): Promise<void> {
@@ -100,8 +119,10 @@ test('iteration budget exit leaves the controller quiescent', async () => {
   const h = harness();
   h.controller.applyCommand("2 --while 'true' iterate the fixture work");
   expectArmed(h.controller);
+  fireIterationPrompts(h, 1);
   await h.controller.handleTurnEnd();
   expect(h.controller.active).toBe(true);
+  fireIterationPrompts(h, 1);
   await h.controller.handleTurnEnd();
   expect(h.controller.active).toBe(false);
   expectQuiescent(h.controller);
@@ -123,6 +144,7 @@ test('condition halt exit leaves the controller quiescent', async () => {
   const h = harness();
   h.controller.applyCommand("3 --while 'false' iterate the fixture work");
   expectArmed(h.controller);
+  fireIterationPrompts(h, 1);
   await h.controller.handleTurnEnd();
   expect(h.controller.active).toBe(false);
   expectQuiescent(h.controller);
@@ -192,4 +214,92 @@ test('the loop_failed notice fires for a failure while the loop is active', asyn
   const update = h.events.find(input => input.event.type === 'session.updated' && input.event.loop?.active === false);
   expect(update).toBeDefined();
   expectQuiescent(h.controller);
+});
+
+test('stop, replacement and close never submit a delayed prompt from an old round', async () => {
+  let closed = false;
+  const h = harness({ closed: () => closed });
+  h.controller.applyCommand('3 first');
+  h.controller.stop();
+  expect(jest.getTimerCount()).toBe(0);
+  jest.advanceTimersByTime(50);
+  expect(h.prompts).toHaveLength(0);
+  h.controller.applyCommand('3 second');
+  h.controller.applyCommand('3 replacement');
+  fireIterationPrompts(h, 1);
+  expect(h.prompts).toHaveLength(1);
+  await h.controller.handleTurnEnd();
+  h.controller.stop();
+  expect(jest.getTimerCount()).toBe(0);
+  h.controller.applyCommand('3 closing');
+  closed = true;
+  jest.advanceTimersByTime(50);
+  expect(h.prompts).toHaveLength(1);
+  expect(h.notices).toHaveLength(0);
+});
+
+test('concurrent or repeated turn ends evaluate and schedule only once per iteration', async () => {
+  const gate = Promise.withResolvers<{ kind: 'continue' }>();
+  let checks = 0;
+  const h = harness({ evaluateCondition: () => { checks++; return gate.promise; } });
+  h.controller.applyCommand("4 --while 'true' repeat");
+  fireIterationPrompts(h, 1);
+  const first = h.controller.handleTurnEnd();
+  const duplicate = h.controller.handleTurnEnd();
+  gate.resolve({ kind: 'continue' });
+  await Promise.all([first, duplicate]);
+  await h.controller.handleTurnEnd();
+  expect(checks).toBe(1);
+  expect(h.controller.state()?.iteration).toBe(2);
+  fireIterationPrompts(h, 1);
+  expect(h.prompts).toHaveLength(2);
+  h.prompts[0]!.reject(new Error('late failure from iteration 1'));
+  await flushMicrotasks();
+  expect(h.controller.active).toBe(true);
+  expect(h.notices).toHaveLength(0);
+  h.controller.stop();
+});
+
+test('a condition returning after close, stop or restart cannot change the loop', async () => {
+  for (const action of ['close', 'stop', 'restart']) {
+    let closed = false;
+    const gate = Promise.withResolvers<{ kind: 'continue' }>();
+    let signal: AbortSignal | undefined;
+    const h = harness({
+      closed: () => closed,
+      evaluateCondition: (_condition, options) => { signal = options.signal; return gate.promise; },
+    });
+    h.controller.applyCommand("4 --while 'true' original");
+    fireIterationPrompts(h, 1);
+    const pending = h.controller.handleTurnEnd();
+    if (action === 'close') closed = true;
+    else if (action === 'stop') h.controller.stop();
+    else h.controller.applyCommand('4 replacement');
+    if (!closed) expect(signal?.aborted).toBe(true);
+    const before = h.events.length;
+    gate.resolve({ kind: 'continue' });
+    await pending;
+    jest.advanceTimersByTime(100);
+    expect(h.events).toHaveLength(before);
+    expect(h.prompts).toHaveLength(action === 'restart' ? 2 : 1);
+    expect(h.notices).toHaveLength(0);
+    h.controller.stop();
+  }
+});
+
+test('an error verdict or exception ends the loop with a visible failure, not a silent halt', async () => {
+  for (const throws of [true, false]) {
+    const h = harness({ evaluateCondition: async () => {
+      if (throws) throw new Error('condition failed');
+      return { kind: 'error', message: 'condition failed' };
+    } });
+    h.controller.applyCommand("3 --while 'true' repeat");
+    fireIterationPrompts(h, 1);
+    await h.controller.handleTurnEnd();
+    jest.advanceTimersByTime(100);
+    expect(h.prompts).toHaveLength(1);
+    expect(h.controller.active).toBe(false);
+    expectQuiescent(h.controller);
+    expect(h.notices.map(item => item.notice)).toMatchObject([{ noticeType: 'loop_failed', details: { iteration: 1, error: 'condition failed' } }]);
+  }
 });

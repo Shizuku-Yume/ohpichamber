@@ -9,6 +9,12 @@ import {
   WorkerMcp,
 } from './mcp.ts';
 import { discoverAuthStorage } from '@oh-my-pi/pi-coding-agent/sdk';
+import { Settings } from '@oh-my-pi/pi-coding-agent/config/settings';
+import { ModelRegistry } from '@oh-my-pi/pi-coding-agent/config/model-registry';
+import { SessionManager } from '@oh-my-pi/pi-coding-agent/session/session-manager';
+import { cfgMcpAllowedServers } from '@oh-my-pi/pi-coding-agent/mcp/settings';
+import { createMCPProxyTools } from '@oh-my-pi/pi-coding-agent/task/executor';
+import { cfgToolsApproval } from '@oh-my-pi/pi-coding-agent/tools/settings';
 import { MCP_OAUTH_LOOPBACK_CALLBACK_PORT, MCP_OAUTH_LOOPBACK_REDIRECT_URI, ProblemCodeSchema } from '@ohpichamber/agent-contract';
 import type { MCPConfigurationState, MCPServerConfig } from '@ohpichamber/agent-contract';
 import { operationErrorDetail, WorkerReplySchema } from '../protocol.ts';
@@ -1028,5 +1034,263 @@ describe('MCP catalog integrity: disabled servers never connect', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  }, 30_000);
+});
+
+describe('session-owned MCP tool views', () => {
+  // Solicit a real SDK refresh during the call. Complete only after tools/list so
+  // the test controls the race without waiting for a timer or an external server.
+  const child = String.raw`
+    import { createInterface } from 'node:readline';
+    const send = frame => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...frame }) + '\n');
+    const tool = name => ({ name, inputSchema: { type: 'object', properties: {} } });
+    let extra = false, pending;
+    for await (const line of createInterface({ input: process.stdin })) {
+      const { id, method, params } = JSON.parse(line);
+      if (id === undefined) continue;
+      if (method === 'initialize') {
+        send({ id, result: { protocolVersion: params.protocolVersion, serverInfo: { name: 'fixture', version: '1' }, capabilities: { tools: { listChanged: true } } } });
+      } else if (method === 'tools/list') {
+        send({ id, result: { tools: [tool('show'), tool('hide'), ...(extra ? [tool('extra')] : [])] } });
+        if (pending !== undefined) {
+          send({ id: pending, result: { content: [{ type: 'text', text: 'ok' }] } });
+          pending = undefined;
+        }
+      } else if (method === 'tools/call') {
+        extra = params.name === 'show';
+        pending = id;
+        send({ method: 'notifications/tools/list_changed', params: {} });
+      } else send({ id, error: { code: -32601, message: 'Unknown method' } });
+    }`;
+
+  async function fixture() {
+    const cwd = await mkdtemp(join(tmpdir(), 'worker-mcp-views-'));
+    const agentDirectory = join(cwd, 'agent');
+    await mkdir(agentDirectory);
+    const script = join(cwd, 'server.mjs');
+    await writeFile(script, child);
+    const authStorage = await discoverAuthStorage(agentDirectory, { cwd });
+    const settings = Settings.isolated({ 'mcp.shared': false });
+    const sessionManager = SessionManager.inMemory(cwd);
+    const modelRegistry = new ModelRegistry(authStorage, join(agentDirectory, 'models.yml'), { settings });
+    const prompts: string[][] = [];
+    const failures: string[] = [];
+    const configuration: MCPConfigurationState = {
+      workspaceId: 'workspace', persistedRevision: '1',
+      config: { servers: ['alpha', 'beta'].map(serverId => ({
+        serverId, label: serverId, enabled: true, scope: 'project' as const, transport: { type: 'stdio', command: 'bun', args: [script] },
+      })) },
+    };
+    const mcp = new WorkerMcp({
+      cwd, configPath: join(cwd, 'mcp.json'), authStorage,
+      worker: { rootSessionId: 'root', workspaceId: 'workspace', workerGeneration: 'gen' },
+      resolveCredentialRef: async () => { throw new Error('No credentials expected'); },
+      resolveCommand: async transport => transport.command,
+      sanitizeTool: tool => tool, isCurrent: () => true,
+      onCatalog: () => {}, onRuntimeFailure: error => { failures.push(error.code); },
+    });
+    let beforeCommit: (() => void) | undefined;
+    mcp.attachSession({
+      settings, isDisposed: false,
+      refreshMCPTools: async tools => { prompts.push(tools.map(tool => tool.name)); },
+      refreshBaseSystemPrompt: async () => {
+        const check = beforeCommit;
+        beforeCommit = undefined;
+        check?.();
+      },
+    });
+    const names = (scope?: string) => mcp.getTools(scope).map(tool => tool.name);
+    const catalog = () => mcp.read(configuration).workerCatalog;
+    return {
+      mcp, settings, names, catalog, prompts,
+      async apply() {
+        expect((await mcp.apply({ persistedRevision: '1' }, configuration)).outcome).toBe('applied');
+      },
+      reconnect(check?: () => void) {
+        beforeCommit = check;
+        return mcp.reconnect('alpha', {
+          persistedRevision: '1', workerGeneration: 'gen', expectedCatalogRevision: catalog().catalogRevision,
+        }, configuration);
+      },
+      async call(scope: string | undefined, server: string, action = 'show') {
+        const tools = scope === undefined ? mcp.getTools() : createMCPProxyTools(mcp, scope);
+        const tool = tools.find(entry => entry.mcpServerName === server && entry.mcpToolName === action);
+        if (!tool?.execute) throw new Error('Missing test tool');
+        const result = await tool.execute('same-provider-id', {}, undefined, {
+          settings, sessionManager, modelRegistry, model: undefined,
+          isIdle: () => true, hasQueuedMessages: () => false, abort: () => {},
+        });
+        expect(result.content).toEqual([{ type: 'text', text: 'ok' }]);
+      },
+      async close() {
+        try { await mcp.close(); }
+        finally {
+          await sessionManager.close();
+          authStorage.close();
+          await rm(cwd, { recursive: true, force: true });
+        }
+        expect(failures).toEqual([]);
+      },
+    };
+  }
+
+  test('live SDK followers isolate two servers, inherit only the seed and revive current grants', async () => {
+    const f = await fixture();
+    const { mcp, names } = f;
+    try {
+      expect(mcp.openToolScope('one')).toBe(true);
+      expect(mcp.openToolScope('two', null)).toBe(true);
+      expect(mcp.openToolScope('owner')).toBe(false);
+      expect(mcp.openToolScope('one', null)).toBe(false);
+      expect(mcp.openToolScope('orphan', 'missing')).toBe(false);
+      await f.apply();
+      const revision = mcp.toolViewsRevision;
+      const updates: string[][] = [];
+      const unsubscribe = mcp.addToolsChangedListener(() => { updates.push(names('one')); });
+      await Promise.all([f.call('one', 'alpha'), f.call('two', 'beta')]);
+      unsubscribe();
+      expect(mcp.toolViewsRevision).toBeGreaterThan(revision);
+      expect(updates.some(tools => tools.includes('mcp__alpha_extra'))).toBe(true);
+      expect(names('one')).toContain('mcp__alpha_extra');
+      expect(names('one')).not.toContain('mcp__beta_extra');
+      expect(names('two')).toContain('mcp__beta_extra');
+      expect(names('two')).not.toContain('mcp__alpha_extra');
+      expect(names().some(name => name.endsWith('_extra'))).toBe(false);
+      expect(f.prompts.flat().some(name => name.endsWith('_extra'))).toBe(false);
+      expect(f.catalog().tools.map(tool => tool.name)).toEqual(names());
+      expect(mcp.describeServer('alpha')?.tools).not.toContain('mcp__alpha_extra');
+      expect(mcp.openToolScope('nested', 'one')).toBe(true);
+      expect(names('nested')).toEqual(names('one'));
+      const grants = mcp.closeToolScope('one');
+      expect(grants).toHaveLength(1);
+      expect(mcp.closeToolScope('one')).toEqual([]);
+      expect(names('one')).toEqual([]);
+      expect(mcp.openToolScope('one', null)).toBe(true);
+      const grant = grants[0]!;
+      mcp.grantToolScope('one', [{ ...grant, server: 'beta' }, { ...grant, entry: grant.entry + 1 }, { ...grant, issuer: 'foreign' }]);
+      expect(names('one')).toEqual(names());
+      mcp.grantToolScope('one', grants);
+      expect(names('one')).toEqual(names('nested'));
+      await f.call('one', 'alpha', 'hide');
+      await f.call('two', 'alpha');
+      mcp.grantToolScope('one', grants);
+      expect(names('one')).not.toContain('mcp__alpha_extra');
+      await f.call(undefined, 'alpha');
+      expect(names()).toContain('mcp__alpha_extra');
+      expect(mcp.openToolScope('inherited')).toBe(true);
+      expect(names('inherited')).toEqual(names());
+      expect(names('one')).not.toContain('mcp__alpha_extra');
+    } finally { await f.close(); }
+  }, 30_000);
+
+  test('failed replacement preserves grants; a new issuer recreates live scopes but not parked grants', async () => {
+    const f = await fixture();
+    const { mcp, names } = f;
+    try {
+      await f.apply();
+      mcp.openToolScope('one');
+      mcp.openToolScope('two');
+      await f.call('one', 'alpha');
+      await f.call('one', 'beta');
+      let whilePending: string[] = [];
+      await expect(f.reconnect(() => {
+        whilePending = names('one');
+        mcp.openToolScope('during', 'one');
+        throw new Error('Prompt refresh refused');
+      })).rejects.toMatchObject({ code: 'MCP_RECONNECT_FAILED' });
+      expect(whilePending).toContain('mcp__alpha_extra');
+      expect(names('during')).toEqual(names('one'));
+      expect(names('one')).toContain('mcp__alpha_extra');
+      const parked = mcp.closeToolScope('one');
+      expect(parked).toHaveLength(2);
+      await f.reconnect();
+      await f.call('two', 'alpha');
+      expect(names('two')).toContain('mcp__alpha_extra');
+      mcp.openToolScope('one', null);
+      mcp.grantToolScope('one', parked);
+      expect(names('one')).not.toContain('mcp__alpha_extra');
+      expect(names('one')).toContain('mcp__beta_extra');
+      expect(names()).not.toContain('mcp__alpha_extra');
+    } finally { await f.close(); }
+  }, 30_000);
+
+  test('separate workers cannot exchange grants even for matching scope, server and entry ids', async () => {
+    const first = await fixture();
+    const second = await fixture();
+    try {
+      await Promise.all([first.apply(), second.apply()]);
+      for (const { mcp } of [first, second]) mcp.openToolScope('same');
+      second.mcp.openToolScope('other');
+      await Promise.all([first.call('same', 'alpha'), second.call('other', 'alpha')]);
+      const foreign = first.mcp.closeToolScope('same');
+      expect(foreign).toHaveLength(1);
+      second.mcp.grantToolScope('same', foreign);
+      expect(second.names('same')).not.toContain('mcp__alpha_extra');
+      expect(second.names('other')).toContain('mcp__alpha_extra');
+    } finally { await Promise.all([first.close(), second.close()]); }
+  }, 30_000);
+
+  test('closing and reopening during a call cannot grant the revived view or leave call tracking behind', async () => {
+    const f = await fixture();
+    const { mcp, names } = f;
+    try {
+      await f.apply();
+      mcp.openToolScope('one');
+      const unsubscribe = mcp.addToolsChangedListener(() => {
+        unsubscribe();
+        mcp.closeToolScope('one');
+        mcp.openToolScope('one', null);
+      });
+      await f.call('one', 'alpha');
+      expect(names('one')).not.toContain('mcp__alpha_extra');
+      expect(names()).not.toContain('mcp__alpha_extra');
+      const release = mcp.trackToolCall('one', 'id');
+      mcp.closeToolScope('one');
+      expect(() => mcp.trackToolCall('one', 'stale')).toThrow(NativeMcpError);
+      mcp.openToolScope('one', null);
+      const current = mcp.trackToolCall('one', 'id');
+      release();
+      expect(() => mcp.trackToolCall('one', 'id')).toThrow(NativeMcpError);
+      current();
+      await mcp.close();
+      expect(names()).toEqual([]);
+      expect(mcp.closeToolScope('one')).toEqual([]);
+      expect(() => mcp.openToolScope('new')).toThrow(NativeMcpError);
+    } finally { await f.close(); }
+  }, 30_000);
+
+  test('server and tool policies narrow every view and Host-only actions cannot change the runtime', async () => {
+    const f = await fixture();
+    const { mcp, settings, names } = f;
+    try {
+      cfgMcpAllowedServers.override(settings, ['alpha']);
+      cfgToolsApproval.override(settings, { mcp__alpha_hide: ' DENY ', mcp__alpha_show: 'prompt' });
+      await f.apply();
+      mcp.openToolScope('one');
+      expect(mcp.listServers().map(server => server.name)).toEqual(['alpha']);
+      expect(names()).toEqual(['mcp__alpha_show']);
+      expect(names('one')).toEqual(names());
+      await f.call('one', 'alpha');
+      const grants = mcp.closeToolScope('one');
+      expect(grants).toHaveLength(1);
+      cfgToolsApproval.override(settings, { mcp__alpha_extra: 'deny' });
+      mcp.openToolScope('one', null);
+      mcp.grantToolScope('one', grants);
+      expect(names('one')).not.toContain('mcp__alpha_extra');
+      cfgToolsApproval.override(settings, {});
+      expect(names('one')).not.toContain('mcp__alpha_extra');
+      cfgMcpAllowedServers.override(settings, ['beta']);
+      expect(names('one')).toEqual([]);
+      expect(mcp.getConnectedServers()).toEqual([]);
+      expect(mcp.getConnection('alpha')).toBeUndefined();
+      expect(mcp.describeServer('alpha')).toBeUndefined();
+      await expect(mcp.reconnectServer('alpha')).rejects.toThrow(NativeMcpError);
+      await expect(mcp.mountServer('unmanaged', undefined)).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
+      await expect(mcp.unmountServer('alpha')).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
+      await expect(mcp.restartServer('alpha')).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
+      cfgMcpAllowedServers.override(settings, []);
+      await f.apply();
+      expect(mcp.listServers().map(server => server.name)).toEqual(['alpha', 'beta']);
+    } finally { await f.close(); }
   }, 30_000);
 });

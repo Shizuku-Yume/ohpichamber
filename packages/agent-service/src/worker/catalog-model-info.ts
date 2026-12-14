@@ -11,7 +11,7 @@ import {
   getBundledModelReferenceIndex, getBundledModels, isGeneratedProvider, resolveModelReference,
   type Model as CatalogModel,
 } from '@oh-my-pi/pi-catalog';
-import { ModelCatalogInfoSchema, OmpThinkingConfigSchema, type ModelCatalogInfo } from '@ohpichamber/agent-contract';
+import { ModelCatalogInfoSchema, OMP_STANDARD_THINKING_EFFORTS, OmpThinkingConfigSchema, type ModelCatalogInfo, type OmpThinkingConfig } from '@ohpichamber/agent-contract';
 
 // Keyed by provider id: a provider's bundled rows change only with the pinned
 // package, so one lowercase lookup per provider is built and reused.
@@ -26,6 +26,15 @@ function bundledModel(providerId: string, modelId: string): CatalogModel | undef
     providerLookups.set(providerId, lookup);
   }
   return lookup.get(modelId.toLowerCase());
+}
+
+export function writableEffortMap(map: OmpThinkingConfig['effortMap']): OmpThinkingConfig['effortMap'] {
+  if (!map) return undefined;
+  const writable: NonNullable<OmpThinkingConfig['effortMap']> = {};
+  for (const effort of OMP_STANDARD_THINKING_EFFORTS) {
+    if (map[effort] !== undefined) writable[effort] = map[effort];
+  }
+  return Object.keys(writable).length ? writable : undefined;
 }
 
 function toCatalogInfo(model: CatalogModel): ModelCatalogInfo | undefined {
@@ -60,7 +69,8 @@ function toCatalogInfo(model: CatalogModel): ModelCatalogInfo | undefined {
       efforts: [...model.thinking.efforts],
     };
     if (model.thinking.defaultLevel !== undefined) thinkingCandidate.defaultLevel = model.thinking.defaultLevel;
-    if (model.thinking.effortMap !== undefined) thinkingCandidate.effortMap = { ...model.thinking.effortMap };
+    const effortMap = writableEffortMap(model.thinking.effortMap);
+    if (effortMap) thinkingCandidate.effortMap = effortMap;
     if (model.thinking.supportsDisplay !== undefined) thinkingCandidate.supportsDisplay = model.thinking.supportsDisplay;
     if (model.thinking.requiresEffort !== undefined) thinkingCandidate.requiresEffort = model.thinking.requiresEffort;
     const parsedThinking = OmpThinkingConfigSchema.safeParse(thinkingCandidate);

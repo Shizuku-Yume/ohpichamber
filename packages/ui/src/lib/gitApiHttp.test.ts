@@ -60,6 +60,7 @@ import {
   validateWorktreeDirectory,
   addChangeIdToHead,
   revertCommit,
+  revertGitFile,
   stageGitFile,
   stageGitFiles,
   stashGitChanges,
@@ -543,6 +544,23 @@ describe('gitApiHttp initialization', () => {
 });
 
 describe('gitApiHttp index mutations', () => {
+  test('preserves literal names and sends explicit discard scope over HTTP', async () => {
+    installWindowMock();
+    const calls = installFetchMock();
+    try {
+      const paths = [' --name ', 'page[1].ts', 'a*', ':name'];
+      await stageGitFiles('/repo', paths);
+      await unstageGitFiles('/repo', paths);
+      await revertGitFile('/repo', paths[0], { scope: 'working' });
+      await revertGitFile('/repo', paths[0], { scope: 'all' });
+      expect(calls.map((call) => JSON.parse(String(call.init?.body)))).toEqual([
+        { paths }, { paths }, { path: paths[0], scope: 'working' }, { path: paths[0], scope: 'all' },
+      ]);
+    } finally {
+      restoreMocks();
+    }
+  });
+
   test('sends bulk stage payloads as paths', async () => {
     installWindowMock();
     const calls = installFetchMock();

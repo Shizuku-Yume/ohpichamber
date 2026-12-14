@@ -2,73 +2,76 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-import { createGit, errorField, gitMutationTimeoutMs } from './git-exec.js';
+import { GIT_PATH_NOT_FOUND, mutationPaths } from './directory-entry.js';
+import { errorField, gitMutationTimeoutMs } from './git-exec.js';
 import { normalizeDirectoryPath } from './mutation-queue.js';
-import { createRepositoryGitContext, normalizeFilePathList, resolveGitFileContext, validateRepositoryFilePaths, withGitRepositoryMutationQueue } from './repository-context.js';
-import { resolveGitRepositoryRoot } from './repository-root.js';
+import { createRepositoryGitContext, isInsideOrSameDirectory, resolveGitFileContext, validateRepositoryFilePaths, withGitRepositoryMutationQueue } from './repository-context.js';
 import { parseGitErrorText } from '../shared/git-error-text.js';
-import { isNonNullObject, isString } from '../shared/guards.js';
+import { isString } from '../shared/guards.js';
 import { getDiff } from './diff.js';
 
 import type { HunkAction } from './service-contracts.js';
 
 const fsp = fs.promises;
 
+type MutationContext = Awaited<ReturnType<typeof createRepositoryGitContext>>;
+
+export async function resolveMutationPath(context: MutationContext, filePath: string, acceptUntrackedDirectory = false) {
+  if (filePath.includes('\0') || filePath.includes('\uFFFD')) throw new Error('A Git path could not be read as UTF-8.');
+  const { directoryPath, directoryGit, repoRoot, git } = context;
+  const relative = (absolute: string) => path.relative(repoRoot, absolute).split(path.sep).join('/');
+  try {
+    const file = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot, { acceptUntrackedDirectory });
+    return relative(file.absolutePath) + (file.repoPath.endsWith('/') ? '/' : '');
+  } catch (error) {
+    if (errorField(error, 'code') !== GIT_PATH_NOT_FOUND) throw error;
+    const head = (await git.raw(['rev-parse', '--verify', '--quiet', 'HEAD'])).trim();
+    if (head) {
+      for (const base of new Set([repoRoot, directoryPath])) {
+        const absolute = path.resolve(base, filePath);
+        if (!isInsideOrSameDirectory(repoRoot, absolute)) continue;
+        const name = relative(absolute);
+        const entry = await git.raw(['--literal-pathspecs', 'ls-tree', '-z', '--name-only', head, '--', name]);
+        if (entry === name + '\0') return name;
+      }
+    }
+    throw error;
+  }
+}
+
 export async function revertFile(directory: string, filePath: string, options: { scope?: unknown } = {}) {
   return withGitRepositoryMutationQueue(directory, async () => {
-    const scope = options?.scope === 'working' ? 'working' : 'all';
-    const directoryPath = normalizeDirectoryPath(directory);
-    const directoryGit = await createGit(directoryPath, { stallTimeoutMs: gitMutationTimeoutMs() });
-    const repoRoot = await resolveGitRepositoryRoot(directoryPath, directoryGit);
-    const { absolutePath, repoPath } = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot);
-    const git = await createGit(repoRoot, { stallTimeoutMs: gitMutationTimeoutMs() });
-
-    const listing = await git.raw(['ls-files', '-z', '--', repoPath]).catch((error) => {
+    const context = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
+    const { git } = context;
+    const repoPath = await resolveMutationPath(context, filePath);
+    const listing = await git.raw(['--literal-pathspecs', 'ls-files', '-z', '--', repoPath]).catch((error) => {
       throw new Error('Failed to inspect the index before reverting', { cause: error });
     });
-    const isTracked = String(listing || '').split('\0').some((entry) => entry.trim().length > 0);
+    const tracked = listing.split('\0').includes(repoPath);
+    const workingOnly = options?.scope === 'working';
+    if (listing && !tracked) throw new Error('Expected a single file to revert.');
 
-    if (!isTracked) {
-      try {
-        await git.raw(['clean', '-f', '-d', '--', repoPath]);
+    if (workingOnly && tracked) {
+      await git.raw(['--literal-pathspecs', 'restore', '--worktree', '--', repoPath]);
+      return;
+    }
+    if (!workingOnly) {
+      const head = (await git.raw(['rev-parse', '--verify', '--quiet', 'HEAD'])).trim();
+      const deleted = !tracked && head && await git.raw([
+        '--literal-pathspecs', 'diff', '--cached', '--no-renames', '--name-only', '-z', '--', repoPath,
+      ]);
+      if (deleted && deleted !== repoPath + '\0') throw new Error('Expected a single file to revert.');
+      if (tracked || deleted) {
+        if (head) {
+          await git.raw(['--literal-pathspecs', 'restore', '--source=' + head, '--staged', '--worktree', '--', repoPath]);
+        } else {
+          await git.raw(['--literal-pathspecs', 'rm', '-f', '--', repoPath]);
+        }
         return;
-      } catch {
-        try {
-          await fsp.rm(absolutePath, { recursive: true, force: true });
-          return;
-        } catch (fsError) {
-          if (fsError && isNonNullObject(fsError) && errorField(fsError, 'code') === 'ENOENT') {
-            return;
-          }
-          console.error('Failed to remove untracked file during revert:', fsError);
-          throw fsError;
-        }
       }
     }
 
-    if (scope === 'all') {
-      try {
-        await git.raw(['restore', '--staged', '--', repoPath]);
-      } catch {
-        try {
-          await git.raw(['reset', 'HEAD', '--', repoPath]);
-        } catch (resetError) {
-          console.error('Failed to unstage during revert fallback; the working tree is reverted but the index still has the file staged:', resetError);
-          throw resetError;
-        }
-      }
-    }
-
-    try {
-      await git.raw(['restore', '--', repoPath]);
-    } catch {
-      try {
-        await git.raw(['checkout', '--', repoPath]);
-      } catch (fallbackError) {
-        console.error('Failed to revert git file:', fallbackError);
-        throw fallbackError;
-      }
-    }
+    await git.raw(['--literal-pathspecs', 'clean', '-f', '--', repoPath]);
   });
 }
 
@@ -216,37 +219,17 @@ export async function stageFiles<Paths>(directory: string, paths: Paths) {
     throw new Error('directory and path are required for stageFile');
   }
 
-  const filePaths = normalizeFilePathList(paths);
+  const filePaths = mutationPaths(paths);
   if (filePaths.length === 0) {
     throw new Error('directory and path are required for stageFile');
   }
   validateRepositoryFilePaths(normalizeDirectoryPath(directory), filePaths);
 
   await withGitRepositoryMutationQueue(directory, async () => {
-    const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
-    const repoPaths = Array.from(new Set(await Promise.all(filePaths.map(async (filePath) => {
-      const fileContext = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot, { acceptUntrackedDirectory: true });
-      return fileContext.repoPath;
-    }))));
-    validateRepositoryFilePaths(repoRoot, repoPaths);
-    await git.raw(['add', '--', ...repoPaths]).catch(async (error) => {
-      const gitErrorText = parseGitErrorText(error) ?? '';
-      const isPathspecError = gitErrorText.includes('pathspec') && gitErrorText.includes('did not match any files');
-      if (!isPathspecError) {
-        throw error;
-      }
-
-      for (const repoPath of repoPaths) {
-        await git.raw(['add', '--', repoPath]).catch((perPathError) => {
-          const perPathText = parseGitErrorText(perPathError) ?? '';
-          const perPathIsPathspecError =
-            perPathText.includes('pathspec') && perPathText.includes('did not match any files');
-          if (!perPathIsPathspecError) {
-            throw perPathError;
-          }
-        });
-      }
-    });
+    const context = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
+    const repoPaths = await Promise.all(filePaths.map((filePath) => resolveMutationPath(context, filePath, true)));
+    validateRepositoryFilePaths(context.repoRoot, repoPaths);
+    await context.git.raw(['--literal-pathspecs', 'add', '--', ...repoPaths]);
   });
 }
 
@@ -259,21 +242,16 @@ export async function unstageFiles<Paths>(directory: string, paths: Paths) {
     throw new Error('directory and path are required for unstageFile');
   }
 
-  const filePaths = normalizeFilePathList(paths);
+  const filePaths = mutationPaths(paths);
   if (filePaths.length === 0) {
     throw new Error('directory and path are required for unstageFile');
   }
   validateRepositoryFilePaths(normalizeDirectoryPath(directory), filePaths);
 
   await withGitRepositoryMutationQueue(directory, async () => {
-    const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
-    const repoPaths = Array.from(new Set(await Promise.all(filePaths.map(async (filePath) => {
-      const fileContext = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot);
-      return fileContext.repoPath;
-    }))));
-    validateRepositoryFilePaths(repoRoot, repoPaths);
-    await git.raw(['restore', '--staged', '--', ...repoPaths]).catch(async () => {
-      await git.raw(['reset', 'HEAD', '--', ...repoPaths]);
-    });
+    const context = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
+    const repoPaths = await Promise.all(filePaths.map((filePath) => resolveMutationPath(context, filePath)));
+    validateRepositoryFilePaths(context.repoRoot, repoPaths);
+    await context.git.raw(['--literal-pathspecs', 'reset', '-q', '--', ...repoPaths]);
   });
 }

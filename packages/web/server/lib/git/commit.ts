@@ -1,11 +1,14 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import type { HostGitCommitResult } from '@ohpichamber/agent-contract';
 
-import { expandDirectoryEntries } from './directory-entry.js';
-import { parseGitErrorText } from '../shared/git-error-text.js';
+import { expandDirectoryEntries, mutationPaths } from './directory-entry.js';
+import { resolveMutationPath } from './file-mutations.js';
 import { addChangeIdToHead, readCommitChangeId } from '../source-control/change-id.js';
 import { isString } from '../shared/guards.js';
-import { errorField, gitMutationTimeoutMs } from './git-exec.js';
-import { createRepositoryGitContext, resolveGitFileContext, withGitRepositoryMutationQueue } from './repository-context.js';
+import { createGit, errorField, gitMutationTimeoutMs } from './git-exec.js';
+import { createRepositoryGitContext, withGitRepositoryMutationQueue } from './repository-context.js';
 
 import type { SimpleGit } from 'simple-git';
 
@@ -84,9 +87,89 @@ export interface CommitOptions {
   notesMessage?: unknown;
 }
 
+async function readCommitPaths(git: SimpleGit) {
+  const raw = await git.raw(['status', '--porcelain=v1', '-z', '--untracked-files=all']);
+  if (raw.includes('\uFFFD')) throw new Error('A Git path could not be read as UTF-8.');
+  const records = raw.split('\0');
+  const changed = new Set<string>();
+  const working = new Set<string>();
+  const renamed = new Map<string, string>();
+  for (let i = 0; i < records.length; i++) {
+    const record = records[i];
+    if (!record) continue;
+    const name = record.slice(3);
+    changed.add(name);
+    if (record[1] !== ' ') working.add(name);
+    if (/^[RC]|^.[RC]/.test(record)) {
+      const from = records[++i];
+      if (!from) throw new Error('Incomplete Git rename record.');
+      if (record[0] === 'R') renamed.set(name, from);
+    }
+  }
+  return { changed: [...changed], working, renamed };
+}
+
+async function pathspecFile(directory: string, filename: string, paths: string[]) {
+  const file = path.join(directory, filename);
+  await fs.writeFile(file, paths.join('\0') + '\0');
+  return ['--pathspec-from-file=' + file, '--pathspec-file-nul'];
+}
+
+async function commitSelection(
+  context: Awaited<ReturnType<typeof createRepositoryGitContext>>,
+  message: string,
+  files: string[],
+  stageFiles: string[] | null,
+) {
+  const { git, repoRoot } = context;
+  const resolve = (paths: string[]) => Promise.all(paths.map((file) => resolveMutationPath(context, file, true)));
+  const requested = await resolve(files);
+  const stage = stageFiles ? await resolve(stageFiles) : null;
+  const { changed, working, renamed } = await readCommitPaths(git);
+  const selected = new Set(expandDirectoryEntries(requested, changed));
+  if (!selected.size) throw new Error('No selected files are available to commit. Refresh git status and try again.');
+  const add = stage ? expandDirectoryEntries(stage, changed) : [...selected].filter((name) => working.has(name));
+  if (add.some((name) => !selected.has(name))) throw new Error('Cannot stage files outside the commit selection.');
+  for (const name of selected) {
+    const from = renamed.get(name);
+    if (from) selected.add(from);
+  }
+
+  const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'ohpichamber-commit-'));
+  try {
+    const snapshot = (await git.raw(['write-tree'])).trim();
+    const head = (await git.raw(['rev-parse', '--verify', '--quiet', 'HEAD'])).trim();
+    const isolated = await createGit(repoRoot, {
+      stallTimeoutMs: gitMutationTimeoutMs(),
+      extraEnv: { GIT_INDEX_FILE: path.join(temporary, 'index') },
+    });
+    await isolated.raw(['read-tree', head || '--empty']);
+    const paths = await pathspecFile(temporary, 'selected', [...selected]);
+    await isolated.raw(['--literal-pathspecs', 'reset', '-q', snapshot, ...paths]);
+    const toAdd = add.length ? await pathspecFile(temporary, 'working', add) : null;
+    if (toAdd) await isolated.raw(['--literal-pathspecs', 'add', ...toAdd]);
+    const staged = await isolated.raw(['diff', '--cached', '--no-renames', '--name-only', '-z']);
+    if (!staged || staged.split('\0').some((name) => name && !selected.has(name))) {
+      throw new Error('Git index did not match the selected paths. Refresh git status and try again.');
+    }
+    const result = await isolated.commit(message);
+    if (toAdd) {
+      try {
+        await git.raw(['--literal-pathspecs', 'reset', '-q', result.commit, ...toAdd]);
+      } catch (error) {
+        throw new Error('Commit ' + result.commit + ' was created but its files could not be updated in the index.', { cause: error });
+      }
+    }
+    return result;
+  } finally {
+    await fs.rm(temporary, { recursive: true, force: true });
+  }
+}
+
 export async function commit(directory: string, message: string, options: CommitOptions = {}) {
   return withGitRepositoryMutationQueue(directory, async () => {
-    const { directoryPath, directoryGit, repoRoot, git } = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
+    const context = await createRepositoryGitContext(directory, { stallTimeoutMs: gitMutationTimeoutMs() });
+    const { directoryPath, git } = context;
     const [localUserName, localUserEmail] = await Promise.all([
       git.getConfig('user.name', 'local').catch(() => null),
       git.getConfig('user.email', 'local').catch(() => null),
@@ -100,100 +183,13 @@ export async function commit(directory: string, message: string, options: Commit
         throw new Error('No Git author is configured. Choose an identity for this repository, or set user.name and user.email on this computer.');
       }
     }
-    let temporarilyUnstagedFiles: string[] = [];
-
     try {
-      const requestedFiles = Array.isArray(options.files)
-        ? options.files
-          .map((value) => String(value || '').trim())
-          .filter(Boolean)
-        : [];
-      const requestedStageFiles = Array.isArray(options.stageFiles)
-        ? options.stageFiles
-          .map((value) => String(value || '').trim())
-          .filter(Boolean)
-        : null;
-      let filesToCommit: string[] = [];
-      let commitFromIndexOnly = false;
-
-      if (options.addAll) {
-        await git.add('.');
-      } else if (requestedFiles.length > 0) {
-        filesToCommit = Array.from(new Set(await Promise.all(requestedFiles.map(async (filePath) => {
-          const fileContext = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot, { acceptUntrackedDirectory: true });
-          return fileContext.repoPath;
-        }))));
-
-        const stageFilesToCommit = requestedStageFiles
-          ? Array.from(new Set(await Promise.all(requestedStageFiles.map(async (filePath) => {
-            const fileContext = await resolveGitFileContext(directoryPath, directoryGit, filePath, repoRoot);
-            return fileContext.repoPath;
-          }))))
-          : null;
-
-        const status = await git.status();
-        const fileStatusByPath = new Map(status.files.map((file) => [file.path, file]));
-        filesToCommit = expandDirectoryEntries(filesToCommit, status.files.map((file) => file.path));
-
-        if (filesToCommit.length === 0) {
-          throw new Error('No selected files are available to commit. Refresh git status and try again.');
-        }
-
-        if (requestedStageFiles) {
-          commitFromIndexOnly = true;
-          const selectedFileSet = new Set(filesToCommit);
-          temporarilyUnstagedFiles = status.files
-            .filter((file) => {
-              const indexStatus = (file.index || '').trim();
-              return indexStatus && indexStatus !== '?' && !selectedFileSet.has(file.path);
-            })
-            .map((file) => file.path);
-
-          if (temporarilyUnstagedFiles.length > 0) {
-            await git.raw(['restore', '--staged', '--', ...temporarilyUnstagedFiles]);
-          }
-        }
-
-        const filesNeedingAdd = requestedStageFiles
-          ? (stageFilesToCommit || []).filter((filePath) => fileStatusByPath.has(filePath))
-          : filesToCommit.filter((filePath) => {
-            const fileStatus = fileStatusByPath.get(filePath);
-            if (!fileStatus) {
-              return false;
-            }
-
-            const alreadyFullyStaged = fileStatus.index !== ' ' && fileStatus.working_dir === ' ';
-            return !alreadyFullyStaged;
-          });
-
-        if (filesNeedingAdd.length > 0) {
-          await git.raw(['add', '--', ...filesNeedingAdd]);
-        }
-      }
-
-      const commitArgs =
-        !commitFromIndexOnly && !options.addAll && filesToCommit.length > 0
-          ? filesToCommit
-          : undefined;
-
-      let result;
-      try {
-        result = await git.commit(message, commitArgs);
-      } catch (error) {
-        const gitErrorText = parseGitErrorText(error) ?? '';
-        const isPathspecError = gitErrorText.includes('pathspec') && gitErrorText.includes('did not match any files');
-        if (!isPathspecError || !commitArgs || commitArgs.length === 0) {
-          throw error;
-        }
-
-        result = await git.commit(message);
-      }
-
-      if (temporarilyUnstagedFiles.length > 0) {
-        await git.raw(['add', '--', ...temporarilyUnstagedFiles]).catch((restoreError) => {
-          console.error('Failed to restore temporarily unstaged files:', restoreError);
-        });
-      }
+      const files = Array.isArray(options.files) && options.files.length ? mutationPaths(options.files) : null;
+      const stageFiles = Array.isArray(options.stageFiles) ? mutationPaths(options.stageFiles) : null;
+      if (options.addAll) await git.add('.');
+      const result = !options.addAll && files
+        ? await commitSelection(context, message, files, stageFiles)
+        : await git.commit(message);
 
       const extras: CommitExtrasResult = options.changeId === true || options.notes === true
         ? await applyCommitExtras(git, directoryPath, result.commit, {
@@ -225,11 +221,6 @@ export async function commit(directory: string, message: string, options: Commit
       if (extras.notes) commitResult.notes = true;
       return commitResult;
     } catch (error) {
-      if (temporarilyUnstagedFiles.length > 0) {
-        await git.raw(['add', '--', ...temporarilyUnstagedFiles]).catch((restoreError) => {
-          console.error('Failed to restore temporarily unstaged files after commit failure:', restoreError);
-        });
-      }
       console.error('Failed to commit:', error);
       throw error;
     }

@@ -112,6 +112,29 @@ async function mount(surface: 'desktop' | 'mobile') {
 }
 
 for (const surface of ['desktop', 'mobile'] as const) {
+  test(`${surface} discards only working changes unless Revert All was requested`, async () => {
+    const { git, state, revision } = await mount(surface);
+    const calls: Parameters<GitAPI['revertGitFile']>[] = [];
+    git.revertGitFile = async (...args) => { calls.push(args); };
+    const before = revision();
+    await act(async () => {
+      state().working.changeGroups.find((group) => group.id === 'unstaged')?.onRevertFile('z.ts');
+    });
+    await act(async () => state().working.handleRevertDirectory(['draft.ts', 'z.ts']));
+    expect(calls).toEqual([
+      [directory, 'z.ts', { scope: 'working' }],
+      [directory, 'draft.ts', { scope: 'working' }],
+      [directory, 'z.ts', { scope: 'working' }],
+    ]);
+    expect(revision()).toBe(before);
+    await act(async () => state().working.handleRevertAll(['z.ts', 'a.ts']));
+    expect(calls.slice(3)).toEqual([
+      [directory, 'z.ts', { scope: 'all' }],
+      [directory, 'a.ts', { scope: 'all' }],
+    ]);
+    expect(revision()).toBe(before + 1);
+  });
+
   test(`${surface} commits a double submit once, with only the staged files, then refreshes`, async () => {
     const { git, state, reads, revision } = await mount(surface);
     const calls: Parameters<GitAPI['createGitCommit']>[] = [];

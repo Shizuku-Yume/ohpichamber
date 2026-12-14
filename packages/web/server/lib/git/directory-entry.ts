@@ -1,3 +1,5 @@
+import { isString } from '../shared/guards.js';
+
 export const GIT_PATH_NOT_FOUND = 'path_not_found';
 export const GIT_PATH_IS_NESTED_REPOSITORY = 'nested_repository';
 export const GIT_PATH_IS_UNTRACKED_DIRECTORY = 'untracked_directory';
@@ -16,7 +18,7 @@ const LISTING_TIMEOUT_MS = 60_000;
 
 export const resolveDirectoryEntry = async (runGitCommand: ListFiles, repoRoot: string, repoPath: string, absolutePath: string) => {
   const entry = `${repoPath}/`;
-  const listing = await runGitCommand(repoRoot, ['ls-files', '-o', '--exclude-standard', '-z', '--', `:(literal)${entry}`], { timeoutMs: LISTING_TIMEOUT_MS });
+  const listing = await runGitCommand(repoRoot, ['--literal-pathspecs', 'ls-files', '-o', '--exclude-standard', '-z', '--', entry], { timeoutMs: LISTING_TIMEOUT_MS });
   if (!listing.success) throw new Error(listing.message || `Failed to list ${entry}`);
   if (listing.stdout.split('\0').some((file) => file.endsWith('/'))) return null;
   return { absolutePath, repoPath: entry, repoRoot, isSymbolicLink: false, isSubmodule: false };
@@ -25,3 +27,7 @@ export const resolveDirectoryEntry = async (runGitCommand: ListFiles, repoRoot: 
 export const expandDirectoryEntries = (selected: string[], changed: string[]) => changed.filter((file) => selected.some((entry) => (
   entry.endsWith('/') ? file.startsWith(entry) : file === entry
 )));
+
+export const mutationPaths = <Paths>(paths: Paths) => Array.from(new Set<string>(
+  (Array.isArray(paths) ? paths : [paths]).filter((value): value is string => isString(value) && value.length > 0)
+));

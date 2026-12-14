@@ -109,7 +109,7 @@ function useIndexMutations({ repository, surface }: WorkingChangesOptions) {
 }
 
 export function useGitWorkingChanges(options: WorkingChangesOptions) {
-  const { repository, status, visible, visiblePaths = NO_VISIBLE_PATHS, surface, onViewDiff } = options;
+  const { repository, status, visible, visiblePaths = NO_VISIBLE_PATHS, onViewDiff } = options;
   const { directory, isCurrent, refreshStatusAndBranches } = repository;
   const { git } = useRuntimeAPIs();
   const { t } = useI18n();
@@ -146,14 +146,13 @@ export function useGitWorkingChanges(options: WorkingChangesOptions) {
     try {
       const result = await settleGitFileReverts(paths, async (path) => {
         if (!isCurrent()) return;
-        if (surface === 'mobile') await git.revertGitFile(directory, path);
-        else await git.revertGitFile(directory, path, { scope: all ? 'all' : 'working' });
+        await git.revertGitFile(directory, path, { scope: all ? 'all' : 'working' });
       }, REVERT_CONCURRENCY);
       if (!isCurrent()) return;
       const count = result.paths.length;
       const failed = result.failures.length;
       const success = count - failed;
-      if (all && success && surface === 'desktop') {
+      if (all && success) {
         const reverted = new Set(result.paths);
         for (const failure of result.failures) reverted.delete(failure.path);
         if (stagedChangeEntries.some((file) => reverted.has(file.path))) useGitStore.getState().bumpIndexRevision(directory);
@@ -177,7 +176,7 @@ export function useGitWorkingChanges(options: WorkingChangesOptions) {
       });
       if (all) setIsRevertingAll(false);
     }
-  }, [directory, git, isCurrent, isRevertingAll, refreshStatusAndBranches, revertingPaths, stagedChangeEntries, surface, t]);
+  }, [directory, git, isCurrent, isRevertingAll, refreshStatusAndBranches, revertingPaths, stagedChangeEntries, t]);
 
   const handleRevertAll = React.useCallback((paths: string[]) => revert(paths, 'all'), [revert]);
   const handleRevertDirectory = React.useCallback((paths: string[]) => revert(paths, 'directory'), [revert]);

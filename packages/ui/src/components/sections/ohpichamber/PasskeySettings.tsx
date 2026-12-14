@@ -5,7 +5,6 @@ import { Input } from '@/components/ui/input';
 import { Icon } from '@/components/icon/Icon';
 import {
   cancelPasskeyCeremony,
-  defaultPasskeyStatus,
   fetchPasskeyStatus,
   fetchStoredPasskeys,
   getPasskeySupportState,
@@ -36,7 +35,6 @@ const formatTimestamp = (timestamp: number | null, neverUsedText: string, timeFo
 export const PasskeySettings: React.FC = () => {
   const { t } = useI18n();
   const timeFormatPreference = useUIStore((state) => state.timeFormatPreference);
-  const [supportsPasskeys, setSupportsPasskeys] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(true);
   const [isRegistering, setIsRegistering] = React.useState(false);
   const [revokingId, setRevokingId] = React.useState<string | null>(null);
@@ -47,78 +45,39 @@ export const PasskeySettings: React.FC = () => {
   const renameCancelledRef = React.useRef(false);
   const renameSubmittingRef = React.useRef(false);
   const [passkeys, setPasskeys] = React.useState<StoredPasskey[]>([]);
-  const [status, setStatus] = React.useState<PasskeyStatus>(defaultPasskeyStatus);
+  const [status, setStatus] = React.useState<PasskeyStatus | null>(null);
   const [errorMessage, setErrorMessage] = React.useState('');
-  const supportState = React.useMemo(() => getPasskeySupportState(), []);
+  const { supported } = React.useMemo(() => getPasskeySupportState(), []);
+  const [loadFailed, setLoadFailed] = React.useState(false);
 
-  const loadPasskeys = React.useCallback(async () => {
+  const loadPasskeys = React.useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
-    setErrorMessage('');
+    setLoadFailed(false);
 
     try {
-      const nextPasskeys = await fetchStoredPasskeys();
+      const nextStatus = await fetchPasskeyStatus(signal);
+      const nextPasskeys = nextStatus.enabled && supported ? await fetchStoredPasskeys(signal) : [];
+      if (signal?.aborted) return;
+      setStatus(nextStatus);
       setPasskeys(nextPasskeys);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : t('settings.ohpichamber.passkeys.toast.loadFailed');
-      setErrorMessage(message);
+    } catch {
+      if (signal?.aborted) return;
+      setLoadFailed(true);
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) setIsLoading(false);
     }
-  }, [t]);
+  }, [supported]);
 
   React.useEffect(() => {
-    let cancelled = false;
-
-    void (async () => {
-      try {
-        if (!supportState.supported) {
-          if (!cancelled) {
-            setSupportsPasskeys(false);
-            setIsLoading(false);
-          }
-          return;
-        }
-        if (!cancelled) {
-          setSupportsPasskeys(true);
-        }
-      } catch {
-        if (!cancelled) {
-          setSupportsPasskeys(false);
-        }
-      }
-
-      if (!cancelled) {
-        const nextStatus = await fetchPasskeyStatus();
-        setStatus(nextStatus);
-        if (!nextStatus.enabled) {
-          setPasskeys([]);
-          setIsLoading(false);
-          return;
-        }
-        await loadPasskeys();
-      }
-    })();
-
+    const controller = new AbortController();
+    void loadPasskeys(controller.signal);
     return () => {
-      cancelled = true;
+      controller.abort();
       cancelPasskeyCeremony();
     };
-  }, [loadPasskeys, supportState.supported]);
+  }, [loadPasskeys]);
 
   const handleRegisterPasskey = React.useCallback(async () => {
-    if (!status.enabled) {
-      const message = t('settings.ohpichamber.passkeys.toast.enableUiPasswordFirst');
-      setErrorMessage(message);
-      toast.message(message);
-      return;
-    }
-
-    if (!supportsPasskeys) {
-      setErrorMessage(supportState.reason);
-      toast.message(supportState.reason);
-      return;
-    }
-
     if (isRegistering) {
       cancelPasskeyCeremony();
       setIsRegistering(false);
@@ -130,7 +89,6 @@ export const PasskeySettings: React.FC = () => {
 
     try {
       await registerCurrentDevicePasskey();
-      setStatus(await fetchPasskeyStatus());
       await loadPasskeys();
       toast.success(t('settings.ohpichamber.passkeys.toast.added'));
     } catch (error) {
@@ -145,7 +103,7 @@ export const PasskeySettings: React.FC = () => {
     } finally {
       setIsRegistering(false);
     }
-  }, [isRegistering, loadPasskeys, status.enabled, supportState.reason, supportsPasskeys, t]);
+  }, [isRegistering, loadPasskeys, t]);
 
   const handleRevokePasskey = React.useCallback(async (id: string) => {
     setRevokingId(id);
@@ -153,7 +111,6 @@ export const PasskeySettings: React.FC = () => {
 
     try {
       await revokeStoredPasskey(id);
-      setStatus(await fetchPasskeyStatus());
       await loadPasskeys();
       toast.success(t('settings.ohpichamber.passkeys.toast.removed'));
     } catch (error) {
@@ -237,7 +194,7 @@ export const PasskeySettings: React.FC = () => {
             variant={isRegistering ? 'secondary' : 'outline'}
             size="xs"
             onClick={() => void handleRegisterPasskey()}
-            disabled={isLoading || isResetting}
+            disabled={isResetting || (!isRegistering && (isLoading || loadFailed || !supported || !status?.enabled || status.tunnelLocked))}
             className="!font-normal"
           >
             {isRegistering ? t('settings.ohpichamber.passkeys.actions.cancelSetup') : t('settings.ohpichamber.passkeys.actions.add')}
@@ -254,21 +211,29 @@ export const PasskeySettings: React.FC = () => {
           </Button>
         </SettingsFieldRow>
 
-        {!status.enabled && (
+        {loadFailed ? (
+          <SettingsFieldRow label={t('settings.ohpichamber.passkeys.toast.loadFailed')}>
+            <Button type="button" variant="outline" size="xs" onClick={() => void loadPasskeys()}>
+              {t('settings.ohpichamber.passkeys.actions.retry')}
+            </Button>
+          </SettingsFieldRow>
+        ) : status?.tunnelLocked ? (
+          <p className="typography-meta text-muted-foreground">
+            {t('settings.ohpichamber.passkeys.state.tunnelLocked')}
+          </p>
+        ) : !supported ? (
+          <p className="typography-meta text-muted-foreground">
+            {t('settings.ohpichamber.passkeys.state.secureContextRequired')}
+          </p>
+        ) : status?.enabled === false ? (
           <p className="typography-meta text-muted-foreground">
             {t('settings.ohpichamber.passkeys.state.uiPasswordRequired')}
           </p>
-        )}
-
-        {status.enabled && !supportsPasskeys && (
-          <p className="typography-meta text-muted-foreground">
-            {supportState.reason}
-          </p>
-        )}
+        ) : null}
 
         {isLoading ? (
           <p className="typography-meta text-muted-foreground">{t('settings.ohpichamber.passkeys.state.loading')}</p>
-        ) : passkeys.length === 0 ? (
+        ) : loadFailed || !supported || !status?.enabled || status.tunnelLocked ? null : passkeys.length === 0 ? (
           <p className="typography-meta text-muted-foreground">{t('settings.ohpichamber.passkeys.state.noneSaved')}</p>
         ) : (
           <div>

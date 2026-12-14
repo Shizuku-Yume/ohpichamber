@@ -63,7 +63,7 @@ export const OhPiChamberPage: React.FC<OhPiChamberPageProps> = ({ section }) => 
             case 'voice':
                 return <VoiceSectionContent />;
             case 'tunnel':
-                return <TunnelSectionContent />;
+                return <TunnelSectionContent key={runtimeEndpointEpoch} />;
             default:
                 return null;
         }
@@ -121,8 +121,8 @@ const GeneralSectionContent: React.FC = () => {
             {isDesktopShell() && <DesktopAppSettings />}
             <MobileAppSettings />
             <OhPiChamberToolsSettings />
-            {isLocalDesktop && <DesktopNetworkSettings />}
-            {showPasskeySettings && <PasskeySettings />}
+            <DesktopNetworkSettings key={`network-${runtimeEndpointEpoch}`} />
+            {showPasskeySettings && <PasskeySettings key={`passkeys-${runtimeEndpointEpoch}`} />}
             <GeneralInterfaceSettings />
             <GeneralPowerSettings />
             {isLocalDesktop && <DesktopQuickAccessSettings />}

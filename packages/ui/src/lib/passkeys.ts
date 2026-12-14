@@ -4,6 +4,7 @@ import {
   WebAuthnAbortService,
   WebAuthnError,
 } from '@simplewebauthn/browser';
+import { z } from 'zod';
 import { runtimeFetch } from './runtime-fetch';
 import { readHostProblem } from './hostProblem';
 
@@ -15,12 +16,15 @@ const PASSKEY_LIST_ENDPOINT = '/api/passkeys';
 const PASSKEY_STATUS_ENDPOINT = '/auth/passkey/status';
 const AUTH_RESET_ENDPOINT = '/api/auth/reset';
 
-export type PasskeyStatus = {
-  enabled: boolean;
-  hasPasskeys: boolean;
-  passkeyCount: number;
-  rpID: string | null;
-};
+const PasskeyStatusSchema = z.object({
+  enabled: z.boolean(),
+  hasPasskeys: z.boolean(),
+  passkeyCount: z.number(),
+  rpID: z.string().nullable(),
+  tunnelLocked: z.boolean().optional(),
+});
+
+export type PasskeyStatus = z.infer<typeof PasskeyStatusSchema>;
 
 export type StoredPasskey = {
   id: string;
@@ -140,32 +144,28 @@ export const authenticateWithPasskey = async (trustDevice: boolean, options: Pas
   return verifyResponse.json().catch(() => null);
 };
 
-export const fetchPasskeyStatus = async (): Promise<PasskeyStatus> => {
+export const fetchPasskeyStatus = async (signal?: AbortSignal): Promise<PasskeyStatus> => {
   const response = await runtimeFetch(PASSKEY_STATUS_ENDPOINT, {
     method: 'GET',
     credentials: 'include',
+    signal,
     headers: {
       Accept: 'application/json',
     },
   });
 
   if (!response.ok) {
-    return defaultPasskeyStatus;
+    throw new Error(await getPasskeyErrorMessage(response, 'Could not load passkey status.'));
   }
 
-  const payload = await response.json().catch(() => null);
-  return {
-    enabled: payload?.enabled === true,
-    hasPasskeys: payload?.hasPasskeys === true,
-    passkeyCount: typeof payload?.passkeyCount === 'number' ? payload.passkeyCount : 0,
-    rpID: typeof payload?.rpID === 'string' && payload.rpID ? payload.rpID : null,
-  };
+  return PasskeyStatusSchema.parse(await response.json());
 };
 
-export const fetchStoredPasskeys = async (): Promise<StoredPasskey[]> => {
+export const fetchStoredPasskeys = async (signal?: AbortSignal): Promise<StoredPasskey[]> => {
   const response = await runtimeFetch(PASSKEY_LIST_ENDPOINT, {
     method: 'GET',
     credentials: 'include',
+    signal,
     headers: {
       Accept: 'application/json',
     },
@@ -175,7 +175,7 @@ export const fetchStoredPasskeys = async (): Promise<StoredPasskey[]> => {
     throw new Error(await getPasskeyErrorMessage(response, 'Could not load passkeys.'));
   }
 
-  const payload = await response.json().catch(() => null);
+  const payload = await response.json();
   return Array.isArray(payload?.passkeys) ? payload.passkeys : [];
 };
 

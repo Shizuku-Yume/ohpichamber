@@ -31,22 +31,24 @@ const WORKER_POOL_STYLES: readonly WorkerPoolStyle[] = ['unified', 'split'];
 
 const MAIN_THREAD_MAX_CHARACTERS = 64 * 1024;
 
+const LINE_DIFF_OPTIONS = {
+  lineDiffType: 'word-line',
+  maxLineDiffLength: 1000,
+} as const;
+
 interface WorkerPoolConfigEntry {
   poolSize: number;
   totalASTLRUCacheSize: number;
-  lineDiffType: 'none' | 'word-line';
 }
 
 const WORKER_POOL_CONFIG = {
   unified: {
     poolSize: 1,
     totalASTLRUCacheSize: 24,
-    lineDiffType: 'none',
   },
   split: {
     poolSize: 2,
     totalASTLRUCacheSize: 56,
-    lineDiffType: 'word-line',
   },
 } satisfies Record<WorkerPoolStyle, WorkerPoolConfigEntry>;
 
@@ -166,7 +168,7 @@ const applyRenderOptions = (style: WorkerPoolStyle, pool: WorkerPoolManager): Pr
   return pool
     .setRenderOptions({
       theme: currentRenderTheme,
-      lineDiffType: WORKER_POOL_CONFIG[style].lineDiffType,
+      ...LINE_DIFF_OPTIONS,
     })
     .then(() => {
       if (generation !== poolLifecycleGeneration) return;
@@ -209,7 +211,7 @@ const ensurePool = (style: WorkerPoolStyle): void => {
             dark: 'pierre-dark',
           },
           langs: PRELOAD_LANGS,
-          lineDiffType: config.lineDiffType,
+          ...LINE_DIFF_OPTIONS,
           preferredHighlighter: modules.highlighter,
         }
       );
@@ -227,7 +229,7 @@ const ensurePool = (style: WorkerPoolStyle): void => {
         }
         await pool.setRenderOptions({
           theme: currentRenderTheme,
-          lineDiffType: config.lineDiffType,
+          ...LINE_DIFF_OPTIONS,
         });
         if (generation !== poolLifecycleGeneration) {
           terminatePoolSafely(pool);

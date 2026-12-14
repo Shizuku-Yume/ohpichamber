@@ -44,7 +44,10 @@ async function createSurface(userAgent: string, platform?: string) {
   });
   const sent: string[] = [];
   const replies: string[] = [];
-  surface = await GhosttyTerminalSurface.create(document.createElement('div'), {
+  const mount = document.createElement('div');
+  Object.defineProperty(mount, 'clientWidth', { value: 800 });
+  Object.defineProperty(mount, 'clientHeight', { value: 200 });
+  surface = await GhosttyTerminalSurface.create(mount, {
     visible: false,
     labels: { input: 'Terminal input', scrollbar: 'Terminal scrollback' },
     theme: {
@@ -303,7 +306,11 @@ describe('text being composed', () => {
     composition('compositionstart', '');
     composition('compositionupdate', 'ni');
     edited('ni', { inputType: 'insertCompositionText', data: 'ni', isComposing: true });
-    terminal['primeCopy']('selected text');
+    terminal.write('selected');
+    expect(terminal.selectWordAt(4, 4)).toBe(true);
+    const data = new window.DataTransfer();
+    field.dispatchEvent(new window.ClipboardEvent('copy', { clipboardData: data, cancelable: true }));
+    expect(data.getData('text/plain')).toBe('selected');
     expect(field.value).toBe('ni');
   });
 

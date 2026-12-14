@@ -32,6 +32,7 @@ const NativeErrorEvent = globalThis.ErrorEvent;
 
 class ControllableWorker extends NativeEventTarget {
   terminated = false;
+  readonly inlineDiffSettings: Array<{ lineDiffType: string; maxLineDiffLength: number }> = [];
 
   constructor() {
     super();
@@ -60,7 +61,9 @@ class ControllableWorker extends NativeEventTarget {
     }
 
     if (data.type === 'initialize' || data.type === 'set-render-options') {
-      const { type, id } = data;
+      const { type, id, renderOptions } = data;
+      const { lineDiffType, maxLineDiffLength } = renderOptions;
+      this.inlineDiffSettings.push({ lineDiffType, maxLineDiffLength });
       queueMicrotask(() => {
         if (this.terminated) return;
         const isRenderOptionsError =
@@ -214,10 +217,12 @@ describe('DiffWorkerProvider & useWorkerPool', () => {
     currentWorkerMode = 'success';
 
     let capturedPool: WorkerPoolManager | undefined;
+    let splitPool: WorkerPoolManager | undefined;
     let capturedState: WorkerPoolState | undefined;
     const seenStatuses: WorkerPoolState['status'][] = [];
     function Probe() {
       capturedPool = useWorkerPool('unified');
+      splitPool = useWorkerPool('split');
       capturedState = useWorkerPoolState('unified');
       if (seenStatuses[seenStatuses.length - 1] !== capturedState.status) {
         seenStatuses.push(capturedState.status);
@@ -238,12 +243,20 @@ describe('DiffWorkerProvider & useWorkerPool', () => {
     });
 
     const start = Date.now();
-    while (!capturedPool && Date.now() - start < 3000) {
+    while ((!capturedPool || !splitPool) && Date.now() - start < 3000) {
       await act(async () => {
         await sleep(25);
       });
     }
 
+    expect(splitPool?.isWorkingPool()).toBe(true);
+    expect(createdWorkers.length).toBeGreaterThan(0);
+    for (const worker of createdWorkers) {
+      expect(worker.inlineDiffSettings.length).toBeGreaterThan(0);
+      for (const settings of worker.inlineDiffSettings) {
+        expect(settings).toEqual({ lineDiffType: 'word-line', maxLineDiffLength: 1000 });
+      }
+    }
     expect(capturedPool).toBeDefined();
     expect(capturedPool?.isWorkingPool()).toBe(true);
     expect(capturedState).toEqual({ status: 'ready', pool: capturedPool });

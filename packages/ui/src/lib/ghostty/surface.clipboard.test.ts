@@ -26,6 +26,7 @@ afterEach(async () => {
 const createSurface = async (options: {
   middleClickPaste?: boolean;
   platform?: string;
+  visible?: boolean;
 } = {}) => {
   const happyWindow = new Window({ url: 'http://localhost/' });
   dom = happyWindow;
@@ -33,12 +34,18 @@ const createSurface = async (options: {
     configurable: true,
     value: options.platform ?? 'Linux x86_64',
   });
+  const painted: string[] = [];
   Object.defineProperty(happyWindow.HTMLCanvasElement.prototype, 'getContext', {
     configurable: true,
-    value: () => ({
-      fillRect() {},
-      measureText: () => ({ width: 8, actualBoundingBoxAscent: 12, actualBoundingBoxDescent: 3 }),
-    }),
+    value(this: HTMLCanvasElement) {
+      return {
+        canvas: this,
+        save() {}, restore() {}, setTransform() {}, resetTransform() {},
+        fillRect() {}, strokeRect() {}, beginPath() {}, rect() {}, clip() {},
+        fillText(text: string) { painted.push(text); },
+        measureText: () => ({ width: 8, actualBoundingBoxAscent: 12, actualBoundingBoxDescent: 3 }),
+      };
+    },
   });
   Object.defineProperty(happyWindow.HTMLCanvasElement.prototype, 'getBoundingClientRect', {
     configurable: true,
@@ -80,7 +87,7 @@ const createSurface = async (options: {
   const mouseData: string[] = [];
   const primaryWrites: string[] = [];
   surface = await GhosttyTerminalSurface.create(mount, {
-    visible: false,
+    visible: options.visible ?? false,
     labels: { input: 'Terminal input', scrollbar: 'Terminal scrollback' },
     theme: {
       foreground: { r: 255, g: 255, b: 255 },
@@ -97,7 +104,7 @@ const createSurface = async (options: {
     onMiddleClickPaste: options.middleClickPaste === false ? undefined : () => { pastes += 1; },
   });
   surface.write('hello world');
-  return { surface, pastes: () => pastes, mouseData, primaryWrites };
+  return { surface, mount, painted, pastes: () => pastes, mouseData, primaryWrites };
 };
 
 const middleClick = (
@@ -128,6 +135,57 @@ const nativePaste = (target: GhosttyTerminalSurface, text: string, timeStamp?: n
   target.input.dispatchEvent(paste);
   return paste;
 };
+
+const afterFrame = () => new Promise<void>((resolve) => {
+  window.requestAnimationFrame(() => resolve());
+});
+
+describe('terminal viewport backing store', () => {
+  test('releases only the bitmap and repaints the same selection and hidden output on reveal', async () => {
+    const { surface: terminal, mount, painted } = await createSurface({ visible: true });
+    const { width, height } = terminal.canvas;
+    expect(width).toBeGreaterThan(0);
+    expect(terminal.selectWordAt(8, 8)).toBe(true);
+    let paints = true;
+    Object.defineProperty(mount, 'checkVisibility', { value: () => paints });
+    terminal.setVisible(false);
+    await afterFrame();
+    expect(terminal.canvas.width).toBe(width);
+    terminal.setVisible(true);
+    paints = false;
+    terminal.setVisible(false);
+    await afterFrame();
+    expect(terminal.canvas.width).toBe(0);
+    painted.length = 0;
+    terminal.write(' hidden output');
+    expect(terminal.fit()).toBe(false);
+    expect(terminal.canvas.width).toBe(0);
+    expect(painted).toHaveLength(0);
+    paints = true;
+    terminal.setVisible(true);
+    expect(terminal.canvas.width).toBe(width);
+    expect(terminal.canvas.height).toBe(height);
+    expect(terminal.getSelection()).toBe('hello');
+    expect(painted.join('')).toContain('hidden output');
+  });
+
+  test('starts without a bitmap and cancels stale release work on reveal and disposal', async () => {
+    const { surface: terminal, mount } = await createSurface();
+    expect(terminal.canvas.width).toBe(0);
+    Object.defineProperty(mount, 'checkVisibility', { value: () => false });
+    terminal.setVisible(true);
+    const width = terminal.canvas.width;
+    expect(width).toBeGreaterThan(0);
+    terminal.setVisible(false);
+    terminal.setVisible(true);
+    await afterFrame();
+    expect(terminal.canvas.width).toBe(width);
+    terminal.setVisible(false);
+    terminal.dispose();
+    await afterFrame();
+    expect(terminal.canvas.width).toBe(width);
+  });
+});
 
 describe('Linux selection clipboard wiring', () => {
   test('middle-click motion preserves the selection and PRIMARY while still suppressing release paste', async () => {
@@ -295,6 +353,35 @@ describe('Linux selection clipboard wiring', () => {
     expect(mouseData).toEqual(['browser paste']);
   });
 
+  test('a middle mousedown on Linux keeps the browser from moving focus off the terminal', async () => {
+    const cases: Array<{ platform: string; modifiers: { ctrlKey?: boolean; metaKey?: boolean }; prevented: boolean }> = [
+      { platform: 'Linux x86_64', modifiers: {}, prevented: true },
+      { platform: 'Linux x86_64', modifiers: { ctrlKey: true }, prevented: true },
+      { platform: 'Linux x86_64', modifiers: { metaKey: true }, prevented: true },
+      { platform: 'Win32', modifiers: {}, prevented: false },
+      { platform: 'MacIntel', modifiers: {}, prevented: false },
+    ];
+    for (const { platform, modifiers, prevented } of cases) {
+      const { surface: terminal } = await createSurface({ middleClickPaste: false, platform, visible: true });
+      const press = new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 1, clientX: 8, clientY: 8, ...modifiers,
+      });
+      terminal.canvas.dispatchEvent(press);
+      expect(press.defaultPrevented).toBe(prevented);
+      expect(document.activeElement).toBe(terminal.input);
+      const leftPress = new MouseEvent('mousedown', {
+        bubbles: true, cancelable: true, button: 0, clientX: 8, clientY: 8,
+      });
+      terminal.canvas.dispatchEvent(leftPress);
+      expect(leftPress.defaultPrevented).toBe(true);
+      terminal.dispose();
+      surface = null;
+      await dom?.happyDOM.close();
+      dom = null;
+      restoreGlobals();
+    }
+  });
+
   test('a browser TUI leaves a native middle-click paste alone', async () => {
     const { surface: terminal, mouseData } = await createSurface({ middleClickPaste: false });
     terminal.write('\x1b[?1000h');
@@ -313,7 +400,7 @@ describe('Linux selection clipboard wiring', () => {
 
   test('Windows and macOS keep middle-click paste in a mouse-reporting terminal', async () => {
     for (const platform of ['Win32', 'MacIntel']) {
-      const { surface: terminal, mouseData } = await createSurface({ middleClickPaste: false, platform });
+      const { surface: terminal, mouseData } = await createSurface({ middleClickPaste: false, platform, visible: true });
       terminal.write('\x1b[?1000h');
       middleClick(terminal);
       const mouseReportCount = mouseData.length;

@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, mock, test } from 'bun:test';
+import type { UiBlockReplyDraft } from './answer';
 import { Window } from 'happy-dom';
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
 
 // A block reads the directory itself, so a block's text needs the sync
 // runtime; these tests are about the block's structure, not where it lives.
@@ -15,12 +15,14 @@ browser.document.write('<!doctype html><html><head></head><body></body></html>')
 Object.assign(globalThis, {
   window: browser, document: browser.document, navigator: browser.navigator,
   localStorage: browser.localStorage, sessionStorage: browser.sessionStorage, HTMLElement: browser.HTMLElement,
+  KeyboardEvent: browser.KeyboardEvent, Event: browser.Event, HTMLInputElement: browser.HTMLInputElement,
   Element: browser.Element, Node: browser.Node, Text: browser.Text, SVGElement: browser.SVGElement,
   customElements: browser.customElements, MutationObserver: browser.MutationObserver, DOMParser: browser.DOMParser, CustomEvent: browser.CustomEvent,
   ResizeObserver: browser.ResizeObserver, IntersectionObserver: browser.IntersectionObserver,
   requestAnimationFrame: browser.requestAnimationFrame, cancelAnimationFrame: browser.cancelAnimationFrame
 });
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
+const { createRoot } = await import('react-dom/client');
 const { UiBlock } = await import('./UiBlock');
 const { STRAY_QUOTE_ERROR } = await import('./strayQuote');
 const { onTabStep } = await import('../lib/scroll/timelineScrollIntent');
@@ -39,12 +41,14 @@ afterAll(async () => { await act(() => root.unmount()); browser.happyDOM.abort()
 const themeSystem = { currentTheme: getDefaultTheme(false) } as React.ContextType<typeof ThemeSystemContext>;
 // A key per draw: a reused instance would keep the previous block's sent state.
 let drawn = 0;
-const render = (source: string, blockHost: React.ComponentProps<typeof UiBlock>['host']) => {
-  const key = ++drawn;
+type BlockProps = React.ComponentProps<typeof UiBlock>;
+const render = (source: string, blockHost: BlockProps['host'], { key = ++drawn, draft }: {
+  key?: number; draft?: BlockProps['draft'];
+} = {}) => {
   return act(() => root.render(
     <I18nProvider>
       <ThemeSystemContext.Provider value={themeSystem}>
-        <UiBlock key={key} source={source} complete host={blockHost} />
+        <UiBlock key={key} source={source} complete host={blockHost} draft={draft} />
       </ThemeSystemContext.Provider>
     </I18nProvider>,
   ));
@@ -347,4 +351,124 @@ describe('a Steps block', () => {
     expect(classOf(titleOf('Router'))).toContain('text-muted-foreground');
     expect(classOf(markOf(2))).toContain('text-muted-foreground');
   });
+});
+
+test('radio keys edit a choice without submitting and Send delivers the last selection', async () => {
+  const answers: ReplyAnswer[] = [];
+  await drawReply('root = Stack([Choice("target", ["Desktop", "Mobile"])])', async (answer) => { answers.push(answer); });
+  const [desktop, mobile] = host.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+  for (const [control, key] of [[desktop, ' '], [mobile, 'Enter']] as const) {
+    control.focus();
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    await act(() => { control.dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(control);
+    expect(control.getAttribute('aria-checked')).toBe('true');
+  }
+  expect(desktop.getAttribute('aria-checked')).toBe('false');
+  expect(answers).toHaveLength(0);
+  await press('Send');
+  expect(answers.map((answer) => answer.values)).toEqual([{ target: 'Mobile' }]);
+});
+
+test('a partial reply survives a card remount and a recorded answer overrides the draft', async () => {
+  const source = [
+    'root = Stack([platform, build])',
+    'platform = Card("Platform", [Button("Desktop"), Button("Mobile")])',
+    'build = Card("Build", [Button("Debug"), Button("Release")])',
+  ].join('\n');
+  const answers: ReplyAnswer[] = [];
+  let saved: UiBlockReplyDraft | undefined;
+  const draft = {
+    load: () => saved,
+    save: (value: UiBlockReplyDraft | null) => { saved = value ?? undefined; },
+  };
+  const submit: ReplySubmit = async (answer) => { answers.push(answer); };
+  await render(source, { kind: 'reply', submit, answered: null }, { draft });
+  await press('Mobile');
+  expect(answers).toHaveLength(0);
+  await render(source, { kind: 'reply', submit, answered: null }, { draft });
+  expect(buttons()).toContain('Change');
+  expect(buttons()).not.toContain('Desktop');
+  await press('Release');
+  expect(answers).toEqual([{
+    picks: [{ value: 'Platform', button: 'Mobile' }, { value: 'Build', button: 'Release' }],
+    values: {}, skipped: [],
+  }]);
+  await render(source, { kind: 'reply', submit: null, answered: answers[0] }, { draft });
+  expect(buttons()).not.toContain('Change');
+  expect(buttons()).not.toContain('Debug');
+  expect(host.textContent).toContain('Sent');
+  expect(saved).toBeUndefined();
+});
+
+test('a waiting page claims its first press synchronously and blocks repeat sends', async () => {
+  const pending = Promise.withResolvers<void>();
+  const answers: Answer[] = [];
+  await draw('root = Stack([Button("Approve"), Button("Reject")])', (answer) => {
+    answers.push(answer);
+    return pending.promise;
+  });
+  const [approve, reject] = host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
+  await act(() => { approve.click(); reject.click(); });
+  expect(answers.map((answer) => answer.data.button)).toEqual(['Approve']);
+  expect(approve.getAttribute('aria-pressed')).toBe('true');
+  expect(reject.getAttribute('aria-pressed')).toBe('false');
+  await act(async () => pending.resolve());
+  await press('Reject');
+  expect(answers).toHaveLength(1);
+});
+
+test('a synchronized answer wins over a late rejection without offering a retry', async () => {
+  const key = ++drawn;
+  const pending = Promise.withResolvers<void>();
+  const source = 'root = Stack([Choice("target", ["Desktop", "Mobile"])])';
+  await render(source, { kind: 'reply', submit: () => pending.promise, answered: null }, { key });
+  await act(() => option('Desktop')?.click());
+  await press('Send');
+  expect(send()?.disabled).toBe(true);
+  await render(source, {
+    kind: 'reply', submit: null, answered: { values: { target: 'Mobile' }, picks: [], skipped: [] },
+  }, { key });
+  await act(async () => pending.reject(new Error('Already answered elsewhere')));
+  expect(host.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('aria-label')).toBe('Mobile');
+  expect(host.textContent).toContain('Sent');
+  expect(host.textContent).not.toContain('Not sent');
+  expect(send()).toBeUndefined();
+});
+
+test('cards draw metrics, break lines at missing values and omit missing bars without a Send', async () => {
+  const source = [
+    'root = Stack([Card("Volume", [Stat("Count", 12345), Progress("Done", 1, 4), line, bars])])',
+    'line = LineChart(["A","B","C"], [Series("Units", [1,null,3])])',
+    'bars = BarChart(["A","B","C"], [Series("Units", [1,null,3])])',
+  ].join('\n');
+  await drawReply(source, async () => {});
+  expect(host.textContent).toContain('12\u202f345');
+  expect(host.textContent).toContain('25%');
+  expect(host.querySelectorAll('.oc-box')).toHaveLength(2);
+  expect(host.querySelectorAll('polyline')).toHaveLength(2);
+  expect(host.querySelectorAll('.oc-track:not([role=progressbar]) .oc-bar-grow')).toHaveLength(2);
+  expect(send()).toBeUndefined();
+});
+
+test('typed text survives a collapsed Details and a repeated Send submits it only once', async () => {
+  const answers: ReplyAnswer[] = [];
+  await drawReply('root = Stack([Details("More", [Input("reason", "Reason")])])', async (answer) => { answers.push(answer); });
+  const toggle = host.querySelector<HTMLButtonElement>('button[aria-expanded]');
+  const input = host.querySelector('input');
+  if (!toggle || !input) throw new Error('Missing details editor');
+  await act(() => toggle.click());
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, '需要确认');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(() => toggle.click());
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  const submit = send();
+  if (!submit) throw new Error('Missing Send');
+  expect(submit.disabled).toBe(false);
+  await act(async () => { submit.click(); submit.click(); });
+  expect(answers.map((answer) => answer.values)).toEqual([{ reason: '需要确认' }]);
+  expect(send()).toBeUndefined();
 });

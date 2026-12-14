@@ -213,6 +213,26 @@ describe('DiffWorkerProvider & useWorkerPool', () => {
     await dom.happyDOM.close();
   });
 
+  test('an idle chat starts no diff workers; the first unified view starts only its own pool', async () => {
+    const root = createRoot(document.createElement('div'));
+    function FileView() {
+      useWorkerPool('unified');
+      return null;
+    }
+    try {
+      await act(async () => root.render(<DiffWorkerProvider>Chat</DiffWorkerProvider>));
+      expect(idleCleanups.size).toBe(1);
+      await act(async () => { await sleep(75); });
+      expect(idleCleanups.size).toBe(0);
+      expect(createdWorkers).toHaveLength(0);
+      await act(async () => root.render(<DiffWorkerProvider><FileView /></DiffWorkerProvider>));
+      await act(async () => { await sleep(75); });
+      expect(createdWorkers).toHaveLength(1);
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
   test('initializes worker pool normally when workers succeed with zero warnings or rejections', async () => {
     currentWorkerMode = 'success';
 

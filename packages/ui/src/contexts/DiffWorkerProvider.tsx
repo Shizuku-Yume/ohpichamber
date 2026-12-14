@@ -319,8 +319,6 @@ export const DiffWorkerProvider: DiffWorkerProviderComponent = ({ children }) =>
   useEffect(() => {
     if (globalThis.window === undefined) return;
     const warm = () => {
-      ensurePool('unified');
-      ensurePool('split');
       void import('@/components/chat/markdown/highlightsEngine')
         .then(({ loadHighlights }) => loadHighlights())
         .catch(() => {
@@ -367,7 +365,8 @@ export const useWorkerPoolState = (style: WorkerPoolStyle = 'unified'): WorkerPo
     () => SERVER_POOL_STATE,
   );
   useEffect(() => {
-    ensurePool(style);
+    ensurePool('unified');
+    if (style === 'split') ensurePool(style);
   }, [style]);
   return state;
 };

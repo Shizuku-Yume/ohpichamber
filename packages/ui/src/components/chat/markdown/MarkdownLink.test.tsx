@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Window } from 'happy-dom';
@@ -135,4 +135,24 @@ test('malformed fragment link without a matching target does not throw or scroll
   const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
   await act(() => { link.dispatchEvent(click); });
   expect(click.defaultPrevented).toBe(true);
+});
+
+test('an attachment with a resolved icon requests just that symbol without changing the link', async () => {
+  const assets = await import('@/lib/runtime-fetch');
+  const { buildAttachmentHref } = await import('@/lib/messages/inlineMessageLinks');
+  const sprite = await import('../../../assets/icons/file-types/sprite.svg?raw');
+  const read = spyOn(assets, 'readBundledTextAsset').mockResolvedValue(sprite.default);
+  try {
+    const href = buildAttachmentHref({ filename: 'Readme.md', iconId: 'markdown', openable: true });
+    await act(async () => root.render(<I18nProvider>
+      <MarkdownContent content={'[Readme.md](' + href + ')'} directory="/repo" mode="static" />
+    </I18nProvider>));
+    const chip = host.querySelector('[data-attachment-citation="markdown"]');
+    expect(chip?.getAttribute('data-attachment-open')).toBe('Readme.md');
+    expect(chip?.querySelector('use')?.getAttribute('href')).toBe('#markdown');
+    expect(document.querySelectorAll('#oc-file-type-icon-sprite-root symbol#markdown').length).toBe(1);
+    expect(read).toHaveBeenCalledTimes(1);
+  } finally {
+    read.mockRestore();
+  }
 });

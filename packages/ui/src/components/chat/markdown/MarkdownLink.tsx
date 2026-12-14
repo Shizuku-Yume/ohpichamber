@@ -7,6 +7,7 @@ import { getExternalFaviconUrl, isAppLinkUrl, isExternalHttpUrl, isLoopbackHttpU
 import { parseSessionLink } from '@/lib/sessionLinks';
 import { sessionLinkKey } from '@/lib/sessionLinks';
 import { openSessionLink } from '@/lib/router/openSessionFromRoute';
+import { ensureFileTypeSymbol } from '@/lib/fileTypeIcons';
 import { getRuntimeKey } from '@/lib/runtime-switch';
 import { isDesktopShell } from '@/lib/desktop';
 import { appOwnOrigins } from '@/lib/router/appOrigins';
@@ -231,6 +232,7 @@ function ScreenMarkdownHref({ href, children: originalChildren, node, ...props }
     }
   };
   if (attachment) {
+    ensureFileTypeSymbol(attachment.iconId);
     return (
       <span
         className={attachment.openable ? INTERACTIVE_REFERENCE_CHIP_CLASS : INLINE_REFERENCE_CHIP_CLASS}

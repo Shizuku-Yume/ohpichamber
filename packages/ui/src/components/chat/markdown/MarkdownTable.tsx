@@ -16,6 +16,7 @@ import { HoverTooltip } from '@/components/ui/row-tooltip';
 import { useI18n } from '@/lib/i18n';
 import { useMarkdownPresentation } from './MarkdownPresentationContext';
 import { cn } from '@/lib/utils';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 import { ColumnResizeHandle } from '@/components/ui/ColumnResizeHandle';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { loadColumnWidths, saveColumnWidths, type ColumnWidths } from '@/lib/columnWidthMemory';
@@ -97,6 +98,33 @@ export function MarkdownTableCell({ node, style, ...props }: React.ComponentProp
   );
 }
 
+type TableMeasurement = {
+  key: string | null;
+  natural: number[];
+  available: number;
+  font: string;
+  typography: string;
+  chat: ChatTableGeometry | null;
+};
+
+const measurements = new Map<string, Omit<TableMeasurement, 'chat'>>();
+const MAX_TABLES = 100;
+const MAX_KEY_CHARACTERS = 2 * 1024 * 1024;
+let keyCharacters = 0;
+
+function rememberMeasurement(measured: TableMeasurement): TableMeasurement {
+  const { key, natural, available, font, typography } = measured;
+  if (!key || key.length > MAX_KEY_CHARACTERS || globalThis.document?.fonts?.status === 'loading') return measured;
+  if (!measurements.delete(key)) keyCharacters += key.length;
+  measurements.set(key, { key, natural, available, font, typography });
+  for (const oldest of measurements.keys()) {
+    if (measurements.size <= MAX_TABLES && keyCharacters <= MAX_KEY_CHARACTERS) break;
+    measurements.delete(oldest);
+    keyCharacters -= oldest.length;
+  }
+  return measured;
+}
+
 const MIN_COLUMN = 120;
 const WIDE_COLUMN = 280;
 
@@ -169,7 +197,7 @@ function serializeMarkdownTable(table: HTMLTableElement, format: TableFormat): s
 }
 
 export function MarkdownTable({ node, className, children, ...props }: React.ComponentProps<'table'> & ExtraProps) {
-  const { purpose, settled, tableWidthScope, chatTableExpansion } = useMarkdownPresentation();
+  const { purpose, settled, tableWidthScope, chatTableExpansion, directory, settledReply } = useMarkdownPresentation();
   const inMainChat = React.useContext(ChatTranscriptContext);
   const wrap = useUIStore((state) => state.tableCellWrap);
   const isAutoGraphEnabled = useConfigStore((state) => {
@@ -182,14 +210,19 @@ export function MarkdownTable({ node, className, children, ...props }: React.Com
   const ref = React.useRef<HTMLTableElement>(null);
   const wrapper = React.useRef<HTMLDivElement>(null);
   const scrollArea = React.useRef<HTMLElement>(null);
-  const [measurement, setMeasurement] = React.useState<{
-    node: typeof node;
-    natural: number[];
-    available: number;
-    font: string;
-    chat: ChatTableGeometry | null;
-  } | null>(null);
-  const measured = measurement?.node === node ? measurement : null;
+  const runtime = getRuntimeKey();
+  const measurementKey = React.useMemo(() => settled && node ? JSON.stringify([
+    runtime, directory, settledReply?.sessionId, settledReply?.messageId, purpose, inMainChat,
+    chatTableExpansion, tableWidthScope, wrap, props.dir, node,
+  ], (key, value) => key === 'position' ? undefined : value) : null, [
+    runtime, directory, settledReply?.sessionId, settledReply?.messageId, purpose, inMainChat,
+    chatTableExpansion, tableWidthScope, wrap, props.dir, settled, node,
+  ]);
+  const [measurement, setMeasurement] = React.useState<TableMeasurement | null>(() => {
+    const saved = measurementKey && measurements.get(measurementKey);
+    return saved && globalThis.document?.fonts?.status !== 'loading' ? { ...saved, chat: null } : null;
+  });
+  const measured = settled && measurement?.key === measurementKey ? measurement : null;
   const [expandedTable, setExpandedTable] = React.useState<{ node: typeof node; expanded: boolean } | null>(null);
   const expanded = expandedTable !== null && expandedTable.node === node && expandedTable.expanded;
   React.useLayoutEffect(() => {
@@ -201,11 +234,13 @@ export function MarkdownTable({ node, className, children, ...props }: React.Com
     const measure = () => {
       const style = view.getComputedStyle(container);
       const available = Math.max(0, container.clientWidth - (parseFloat(style.paddingInlineStart) || 0) - (parseFloat(style.paddingInlineEnd) || 0) - 2);
-      const font = view.getComputedStyle(table).font;
+      const tableStyle = view.getComputedStyle(table);
+      const font = tableStyle.font;
+      const typography = `${tableStyle.getPropertyValue('--font-mono')}|${tableStyle.getPropertyValue('--text-code')}`;
       const chat = chatTableExpansion && inMainChat && wrapper.current
         ? chatTableGeometry(wrapper.current, view)
         : null;
-      if (measured && measured.font !== font) {
+      if (measured && (measured.font !== font || measured.typography !== typography)) {
         setMeasurement(null);
         return;
       }
@@ -234,7 +269,7 @@ export function MarkdownTable({ node, className, children, ...props }: React.Com
           natural[index] = Math.max(natural[index] ?? 0, width);
         });
       }
-      setMeasurement({ node, natural, available, font, chat });
+      setMeasurement(rememberMeasurement({ key: measurementKey, natural, available, font, typography, chat }));
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -244,7 +279,7 @@ export function MarkdownTable({ node, className, children, ...props }: React.Com
       : null;
     if (chatViewport) observer.observe(chatViewport);
     return () => observer.disconnect();
-  }, [node, measured, settled, chatTableExpansion, inMainChat, props.dir]);
+  }, [node, measured, settled, chatTableExpansion, inMainChat, measurementKey]);
   const tableId = tableWidthScope && !purpose ? `${tableWidthScope}#${tableHeadings(node)}` : null;
   const [userWidths, setUserWidths] = React.useState<ColumnWidths>(() => (tableId ? loadColumnWidths(tableId) : {}));
   const [dragged, setDragged] = React.useState<{ column: number; width: number } | null>(null);

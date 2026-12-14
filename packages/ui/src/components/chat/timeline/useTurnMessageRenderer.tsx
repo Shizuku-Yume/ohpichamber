@@ -24,6 +24,89 @@ export interface TurnRendererInput {
     onToggleGroup?: () => void;
 }
 
+type TurnState = {
+    assistantIndexById: Map<string, number>;
+    earlierText: string[];
+    firstTextIndex: number;
+};
+const states = new WeakMap<TurnRecord, TurnState>();
+
+const turnState = (turn: TurnRecord): TurnState => {
+    const cached = states.get(turn);
+    if (cached) return cached;
+    const assistantIndexById = new Map<string, number>();
+    turn.assistantMessages.forEach((message, index) => assistantIndexById.set(message.messageId, index));
+    const state = {
+        assistantIndexById,
+        earlierText: earlierAssistantText(turn.assistantMessages),
+        firstTextIndex: turn.assistantMessages.findIndex((message) => assistantTextSegments(message.parts).length > 0),
+    };
+    states.set(turn, state);
+    return state;
+};
+
+export const turnAssistant = (turn: TurnRecord, id: string) => {
+    const index = turnState(turn).assistantIndexById.get(id);
+    return index === undefined ? undefined : turn.assistantMessages[index];
+};
+
+type RowSettings = Pick<TurnRendererInput,
+    'isLastTurn' | 'nextEntryFirstMessage' | 'sessionIsWorking' | 'activeStreamingMessageId'
+    | 'activeStreamingPhase' | 'chatRenderMode' | 'isGroupExpanded' | 'onToggleGroup'
+>;
+
+const streamingId = (turn: TurnRecord, activeId?: string | null) =>
+    activeId && turnState(turn).assistantIndexById.has(activeId) ? activeId : null;
+
+export const messageRowInputs = (turn: TurnRecord, message: ChatMessageEntry, settings: RowSettings) => {
+    const { assistantIndexById, earlierText, firstTextIndex } = turnState(turn);
+    const streaming = streamingId(turn, settings.activeStreamingMessageId);
+    const owner = streaming ?? turn.assistantMessages[0]?.messageId;
+    const index = assistantIndexById.get(message.messageId) ?? -1;
+    const first = index === 0;
+    const last = index >= 0 && index === turn.assistantMessages.length - 1;
+    const sorted = settings.chatRenderMode === 'sorted';
+    const active = message.messageId === streaming;
+    let turnGroupingContext: TurnGroupingContext | undefined;
+    if (index >= 0) {
+        turnGroupingContext = {
+            turnId: turn.turnId,
+            activityOwnerMessageId: owner,
+            snapshotTurnId: turn.userMessage.role === 'user' ? turn.turnId : undefined,
+            isFirstAssistantInTurn: first,
+            isLastAssistantInTurn: last,
+            hasEarlierAssistantText: !sorted && last && earlierText.length > 0,
+            earlierAssistantText: last && earlierText.length > 0 ? earlierText : undefined,
+            opensAnswerText: firstTextIndex < 0 ? first : index === firstTextIndex,
+            isLatestTurn: settings.isLastTurn,
+            isWorking: settings.isLastTurn && settings.sessionIsWorking && active,
+            hasTools: turn.hasTools,
+            hasReasoning: turn.hasReasoning,
+        };
+        if (sorted || first || last || message.messageId === owner) {
+            turnGroupingContext.summaryBody = turn.summaryText;
+            turnGroupingContext.activityParts = turn.activityParts;
+            turnGroupingContext.activityGroupSegments = turn.activitySegments;
+            turnGroupingContext.headerMessageId = turn.headerMessageId;
+            turnGroupingContext.diffStats = turn.diffStats;
+            turnGroupingContext.changedFiles = turn.changedFiles;
+            turnGroupingContext.userMessageCreatedAt = turn.userMessage.createdAt;
+            if (sorted) {
+                turnGroupingContext.isGroupExpanded = settings.isGroupExpanded ?? false;
+                turnGroupingContext.toggleGroup = settings.onToggleGroup;
+            }
+        }
+    }
+    return {
+        previousMessage: first ? turn.userMessage : undefined,
+        nextMessage: last ? settings.nextEntryFirstMessage : undefined,
+        turnGroupingContext,
+        assistantHeaderMessageId: turn.assistantMessages[0]?.messageId ?? turn.headerMessageId,
+        isInActiveTurn: active,
+        activeStreamingPhase: active ? settings.activeStreamingPhase : null,
+    };
+};
+
 export const useTurnMessageRenderer = ({
     turn,
     isLastTurn,
@@ -35,159 +118,34 @@ export const useTurnMessageRenderer = ({
     activeStreamingMessageId,
     activeStreamingPhase,
     reviewTransferDirection,
-    chatRenderMode = 'live',
-    isGroupExpanded = false,
+    chatRenderMode,
+    isGroupExpanded,
     onToggleGroup,
 }: TurnRendererInput) => {
-    const streamingAssistantMessageId = React.useMemo(() => {
-        if (activeStreamingMessageId && turn.assistantMessages.some((assistant) => assistant.messageId === activeStreamingMessageId)) {
-            return activeStreamingMessageId;
-        }
-        return null;
-    }, [activeStreamingMessageId, turn.assistantMessages]);
-
-    const turnEarlierAssistantText = React.useMemo(
-        () => earlierAssistantText(turn.assistantMessages),
-        [turn.assistantMessages],
-    );
-    const firstTextAssistantIndex = React.useMemo(() => {
-        return turn.assistantMessages.findIndex((assistant) => assistantTextSegments(assistant.parts).length > 0);
-    }, [turn.assistantMessages]);
-
-    const assistantIndexById = React.useMemo(() => {
-        const ids = new Map<string, number>();
-        turn.assistantMessages.forEach((assistant, index) => {
-            ids.set(assistant.messageId, index);
-        });
-        return ids;
-    }, [turn.assistantMessages]);
-
-    const activityOwnerMessageId = React.useMemo(() => {
-        if (streamingAssistantMessageId) {
-            return streamingAssistantMessageId;
-        }
-        return turn.assistantMessages[0]?.messageId;
-    }, [streamingAssistantMessageId, turn.assistantMessages]);
-
-    const turnGroupingContextBase = React.useMemo(() => {
-        return {
-            turnId: turn.turnId,
-            summaryBody: turn.summaryText,
-            activityParts: turn.activityParts,
-            activityGroupSegments: turn.activitySegments,
-            headerMessageId: turn.headerMessageId,
-            hasTools: turn.hasTools,
-            hasReasoning: turn.hasReasoning,
-            diffStats: turn.diffStats,
-            changedFiles: turn.changedFiles,
-            userMessageCreatedAt: turn.userMessage.createdAt,
-        };
-    }, [
-        turn.activityParts,
-        turn.activitySegments,
-        turn.changedFiles,
-        turn.diffStats,
-        turn.hasReasoning,
-        turn.hasTools,
-        turn.headerMessageId,
-        turn.summaryText,
-        turn.turnId,
-        turn.userMessage.createdAt,
-    ]);
-
-    const snapshotTurnId = turn.userMessage.role === 'user' ? turn.turnId : undefined;
-
+    const streaming = streamingId(turn, activeStreamingMessageId);
     const streamPhaseOf = React.useCallback((messageId: string): StreamPhase => {
-        return messageId === streamingAssistantMessageId ? (activeStreamingPhase ?? 'streaming') : 'completed';
-    }, [activeStreamingPhase, streamingAssistantMessageId]);
+        return messageId === streaming ? (activeStreamingPhase ?? 'streaming') : 'completed';
+    }, [activeStreamingPhase, streaming]);
 
     const renderMessage = React.useCallback(
-        (message: ChatMessageEntry) => {
-            const assistantIndex = assistantIndexById.get(message.messageId) ?? -1;
-            const isAssistantMessage = assistantIndex >= 0;
-            const isFirstAssistant = assistantIndex === 0;
-            const isLastAssistant = assistantIndex === turn.assistantMessages.length - 1;
-            const isActivityOwner = Boolean(activityOwnerMessageId) && message.messageId === activityOwnerMessageId;
-            const shouldAttachFullTurnContext = chatRenderMode === 'sorted'
-                ? isAssistantMessage
-                : (isActivityOwner || isFirstAssistant || isLastAssistant);
-            const assistantHeaderMessageId = turn.assistantMessages[0]?.messageId ?? turn.headerMessageId;
-
-            const previousMessage = isAssistantMessage && isFirstAssistant ? turn.userMessage : undefined;
-            const nextMessage = isAssistantMessage && isLastAssistant ? nextEntryFirstMessage : undefined;
-
-            let turnGroupingContext: TurnGroupingContext | undefined;
-            if (isAssistantMessage) {
-                turnGroupingContext = {
-                    turnId: turn.turnId,
-                    activityOwnerMessageId,
-                    snapshotTurnId,
-                    isFirstAssistantInTurn: isFirstAssistant,
-                    isLastAssistantInTurn: isLastAssistant,
-                    hasEarlierAssistantText: chatRenderMode === 'live' && isLastAssistant && turnEarlierAssistantText.length > 0,
-                    earlierAssistantText: isLastAssistant && turnEarlierAssistantText.length > 0 ? turnEarlierAssistantText : undefined,
-                    opensAnswerText: firstTextAssistantIndex < 0 ? isFirstAssistant : assistantIndex === firstTextAssistantIndex,
-                    isLatestTurn: isLastTurn,
-                    isWorking: isLastTurn && sessionIsWorking && message.messageId === streamingAssistantMessageId,
-                    hasTools: turn.hasTools,
-                    hasReasoning: turn.hasReasoning,
-                };
-                if (shouldAttachFullTurnContext) {
-                    turnGroupingContext.summaryBody = turnGroupingContextBase.summaryBody;
-                    turnGroupingContext.activityParts = turnGroupingContextBase.activityParts;
-                    turnGroupingContext.activityGroupSegments = turnGroupingContextBase.activityGroupSegments;
-                    turnGroupingContext.headerMessageId = turnGroupingContextBase.headerMessageId;
-                    turnGroupingContext.diffStats = turnGroupingContextBase.diffStats;
-                    turnGroupingContext.changedFiles = turnGroupingContextBase.changedFiles;
-                    turnGroupingContext.userMessageCreatedAt = turnGroupingContextBase.userMessageCreatedAt;
-                    if (chatRenderMode === 'sorted') {
-                        turnGroupingContext.isGroupExpanded = isGroupExpanded;
-                        turnGroupingContext.toggleGroup = onToggleGroup;
-                    }
-                }
-            }
-            return (
-                <MessageRow
-                    key={message.messageId}
-                    message={message}
-                    previousMessage={previousMessage}
-                    nextMessage={nextMessage}
-                    turnGroupingContext={turnGroupingContext}
-                    assistantHeaderMessageId={assistantHeaderMessageId}
-                    isInActiveTurn={Boolean(streamingAssistantMessageId) && message.messageId === streamingAssistantMessageId}
-                    activeStreamingPhase={message.messageId === streamingAssistantMessageId ? activeStreamingPhase : null}
-                    reviewTransferDirection={reviewTransferDirection}
-                    animateUserOnMount={shouldAnimateUserMessage(message)}
-                    onUserAnimationConsumed={onUserAnimationConsumed}
-                    scrollToBottom={scrollToBottom}
-                />
-            );
-        },
+        (message: ChatMessageEntry) => (
+            <MessageRow
+                key={message.messageId}
+                message={message}
+                {...messageRowInputs(turn, message, {
+                    isLastTurn, nextEntryFirstMessage, sessionIsWorking, activeStreamingMessageId,
+                    activeStreamingPhase, chatRenderMode, isGroupExpanded, onToggleGroup,
+                })}
+                reviewTransferDirection={reviewTransferDirection}
+                animateUserOnMount={shouldAnimateUserMessage(message)}
+                onUserAnimationConsumed={onUserAnimationConsumed}
+                scrollToBottom={scrollToBottom}
+            />
+        ),
         [
-            activeStreamingPhase,
-            activityOwnerMessageId,
-            assistantIndexById,
-            chatRenderMode,
-            firstTextAssistantIndex,
-            isGroupExpanded,
-            isLastTurn,
-            nextEntryFirstMessage,
-            onToggleGroup,
-            onUserAnimationConsumed,
-            reviewTransferDirection,
-            scrollToBottom,
-            sessionIsWorking,
-            shouldAnimateUserMessage,
-            snapshotTurnId,
-            streamingAssistantMessageId,
-            turn.hasReasoning,
-            turn.hasTools,
-            turn.assistantMessages,
-            turn.headerMessageId,
-            turn.turnId,
-            turn.userMessage,
-            turnEarlierAssistantText,
-            turnGroupingContextBase,
+            turn, isLastTurn, nextEntryFirstMessage, sessionIsWorking, activeStreamingMessageId,
+            activeStreamingPhase, chatRenderMode, isGroupExpanded, onToggleGroup, reviewTransferDirection,
+            shouldAnimateUserMessage, onUserAnimationConsumed, scrollToBottom,
         ],
     );
 

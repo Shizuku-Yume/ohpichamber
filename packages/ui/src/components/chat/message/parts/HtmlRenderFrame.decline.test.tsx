@@ -1,4 +1,4 @@
-import { afterAll, afterEach, expect, test } from 'bun:test';
+import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { JsonValueSchema, type JsonValue } from '@ohpichamber/agent-contract';
 import type { CanonicalToolView } from './toolView';
@@ -42,6 +42,9 @@ const { SessionMessageLoader } = await import('@/sync/session-message-loader');
 const { nativeClient } = await import('@/sync/session-message-loader-test-fixtures');
 const { getRuntimeKey } = await import('@/lib/runtime-switch');
 const { useUiBlockComponent } = await import('../../uiBlocks/useUiBlockComponent');
+const { KeepAlive } = await import('@/components/ui/KeepAlive');
+const timing = await import('@/lib/timing/afterDelay');
+const assets = await import('../../markdown/markdownImageAssets');
 const { ShownPage } = await import('./HtmlRenderFrame');
 await useUiBlockComponent.load();
 
@@ -58,12 +61,12 @@ const theme = { currentTheme: getDefaultTheme(false) } as React.ContextType<type
 const host = document.createElement('div');
 document.body.append(host);
 const root = createRoot(host);
-const show = (kind: 'ui' | 'html', status: 'running' | 'error' = 'running') => {
+const show = (kind: 'ui' | 'html', status: 'running' | 'error' = 'running', session = 's', html = '<p>Pick one</p>') => {
   const input: CanonicalToolView['state']['input'] = kind === 'ui'
     ? { ui: 'root = Stack([Choice("scope", ["API", "UI"]), Button("Go")])', awaitAnswer: true }
-    : { html: '<p>Pick one</p>', awaitAnswer: true };
+    : { html, awaitAnswer: true };
   const part: CanonicalToolView = {
-    sessionID: 's', callID: 'c', messageID: 'm', id: 'part', tool: 'ohpichamber_render',
+    sessionID: session, callID: 'c', messageID: 'm', id: 'part', tool: 'ohpichamber_render',
     call: { type: 'tool_call', partId: 'part', toolCallId: 'c', toolName: 'ohpichamber_render', input, status: 'running' },
     state: status === 'running' ? { status, input, time: { start: 0 }, metadata: {} }
       : { status, input, time: { start: 0, end: 1 }, metadata: {}, error: 'Stopped' },
@@ -74,7 +77,9 @@ const show = (kind: 'ui' | 'html', status: 'running' | 'error' = 'running') => {
       <ThemeSystemContext.Provider value={theme}>
         <TooltipProvider>
           <SyncRuntimeContext.Provider value={runtime}>
-            <ShownPage part={part} />
+            <KeepAlive cacheKey={session} capacity={2}>
+              <ShownPage part={part} />
+            </KeepAlive>
           </SyncRuntimeContext.Provider>
         </TooltipProvider>
       </ThemeSystemContext.Provider>
@@ -158,7 +163,7 @@ for (const kind of ['ui', 'html'] as const) {
     else await showHtml(false);
     await typeNote('   ');
     await click('Decline', host);
-    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+    expect(document.querySelectorAll('[data-slot="dialog-content"]').length).toBe(0);
     expect(answers).toEqual([{ sessionId: 's', callId: 'c', declined: true }]);
   });
 }
@@ -244,10 +249,91 @@ test('unrelated windows and inactive iframe messages cannot decline a page', asy
     Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: false } });
     await act(() => post(frame, 'decline'));
     expect(answers).toEqual([]);
-    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+    expect(document.querySelectorAll('[data-slot="dialog-content"]').length).toBe(0);
   } finally {
     other.remove();
     if (activation) Object.defineProperty(navigator, 'userActivation', activation);
     else Reflect.deleteProperty(navigator, 'userActivation');
+  }
+});
+
+test('a retained session cannot leave a full-screen page above the next session', async () => {
+  await show('html');
+  const fullscreen = host.querySelector<HTMLButtonElement>('button[aria-label="Open full screen"]');
+  if (!fullscreen) throw new Error('Missing fullscreen button');
+  await act(() => fullscreen.click());
+  expect(confirmation().querySelector('iframe')).not.toBeNull();
+  await show('html', 'running', 'next');
+  expect(document.querySelectorAll('[data-slot="dialog-content"]').length).toBe(0);
+  expect(document.querySelectorAll('[data-slot="dialog-overlay"]').length).toBe(0);
+  expect(document.documentElement.classList.contains('oc-dialog-open')).toBe(false);
+  await show('html');
+  expect(document.querySelectorAll('[data-slot="dialog-content"]').length).toBe(0);
+  expect(fullscreen.isConnected).toBe(true);
+  await act(() => fullscreen.click());
+  expect(confirmation().querySelector('iframe')).not.toBeNull();
+  expect(answers).toEqual([]);
+});
+
+test('a single 30 s deadline draws a page with the images ready, then remount retries the others', async () => {
+  const html = '<img src="/repo/one.png"><img src="/repo/two.png">';
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
+  const schedule = timing.afterDelay;
+  const deadlines = new Set<() => void>();
+  const timer = spyOn(timing, 'afterDelay').mockImplementation((ms, fire) => {
+    if (ms !== 30_000) return schedule(ms, fire);
+    deadlines.add(fire);
+    return () => { deadlines.delete(fire); };
+  });
+  const signals: AbortSignal[] = [];
+  const grant = Promise.withResolvers<Awaited<ReturnType<typeof assets.prepareLocalMarkdownImages>>>();
+  const grants = spyOn(assets, 'prepareLocalMarkdownImages').mockImplementation(async ({ signal, sources, sessionId }) => {
+    signals.push(signal);
+    if (sessionId === 'waiting') return grant.promise;
+    return new Map(sources.map((source) => [source, { status: 'ready', path: source }]));
+  });
+  const slow = Promise.withResolvers<string>();
+  const reads = spyOn(assets, 'loadPreparedImageAsDataUrl').mockImplementation(async (image, _directory, signal) => {
+    signals.push(signal);
+    return image.path === '/repo/one.png' ? png : slow.promise;
+  });
+  try {
+    await show('html', 'running', 'images', html);
+    expect(host.querySelector('[data-html-render-loading]')?.textContent).toContain('Loading image');
+    expect(host.querySelectorAll('button[aria-label="Open full screen"], iframe').length).toBe(0);
+    expect(deadlines.size).toBe(1);
+    expect(signals).toHaveLength(3);
+    expect(new Set(signals).size).toBe(1);
+    await act(() => { for (const fire of deadlines) fire(); });
+    expect(signals[0].aborted).toBe(true);
+    const frame = host.querySelector('iframe');
+    expect(frame?.getAttribute('sandbox')).toBe('allow-scripts allow-forms');
+    expect(frame?.srcdoc).toContain(png);
+    expect(frame?.srcdoc).toContain('/repo/two.png');
+    expect(host.querySelectorAll('button[aria-label="Open full screen"]').length).toBe(1);
+    await act(async () => slow.resolve(png));
+    expect(frame?.srcdoc).toContain('/repo/two.png');
+    await act(() => root.render(null));
+    await show('html', 'running', 'images', html);
+    expect(reads).toHaveBeenCalledTimes(4);
+    expect(host.querySelector('iframe')?.srcdoc).not.toContain('/repo/two.png');
+    expect(deadlines.size).toBe(0);
+    await act(() => root.render(null));
+    await show('html', 'running', 'images', html);
+    expect(reads).toHaveBeenCalledTimes(4);
+
+    await act(() => root.render(null));
+    await show('html', 'running', 'waiting', html);
+    expect(deadlines.size).toBe(1);
+    expect(host.querySelectorAll('iframe').length).toBe(0);
+    await act(() => { for (const fire of deadlines) fire(); });
+    expect(signals.at(-1)?.aborted).toBe(true);
+    expect(host.querySelector('iframe')?.srcdoc).toContain('/repo/one.png');
+    await act(async () => grant.resolve(new Map([['/repo/one.png', { status: 'ready', path: '/repo/one.png' }]])));
+    expect(reads).toHaveBeenCalledTimes(4);
+  } finally {
+    grants.mockRestore();
+    reads.mockRestore();
+    timer.mockRestore();
   }
 });

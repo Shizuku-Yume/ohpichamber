@@ -1,6 +1,6 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { plugin } from 'bun';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -19,6 +19,7 @@ import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { SyncProvider } from '@/sync/sync-context';
 import { projectTurnRecords } from '../lib/turns/projectTurnRecords';
 import type { ChatMessageEntry } from '../lib/turns/types';
+import type { RenderRow, TurnEntry } from '../timeline/types';
 
 plugin({
     name: 'transcript-restore-worker-url',
@@ -209,6 +210,105 @@ describe('restored transcript composition', () => {
             .every((toggle) => toggle.getAttribute('aria-expanded') === 'true')).toBe(true);
         expect(container.textContent).toContain('RICH TOOL OUTPUT BODY');
     });
+
+    test('a retained image preview closes on a switch and can reopen in the original message', async () => {
+        const { default: ChatMessage } = await import('../ChatMessage');
+        const { KeepAlive } = await import('@/components/ui/KeepAlive');
+        const { useGlobalSessionsStore } = await import('@/stores/useGlobalSessionsStore');
+        const { canonicalClient } = await import('@/api/canonicalClient');
+        const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+        const read = spyOn(canonicalClient, 'readAttachment').mockResolvedValue(new Blob([png], { type: 'image/png' }));
+        const previous = useGlobalSessionsStore.getState().entityById;
+        useGlobalSessionsStore.setState({ entityById: new Map([['session', {
+            sessionId: 'session', rootSessionId: 'session', projectId: 'project', workspaceId: 'workspace', displayPath: '.',
+            createdAt: 1, updatedAt: 1, epoch: 'epoch', headSequence: '0', runtimeStatus: 'idle',
+            activeRunId: null, mode: { kind: 'main' }, metadata: null, metadataRevision: '0', archiveRevision: '0',
+        }]]) });
+        const photo = message('photo', 'user', [{
+            type: 'attachment', partId: 'picture', attachmentId: 'upload', name: 'sample.png',
+            mediaType: 'image/png', size: png.byteLength, uri: 'attachment://upload',
+        }], 1);
+        const show = (session: string) => act(async () => root.render(
+            <Providers>
+                <KeepAlive cacheKey={session} capacity={2}>
+                    {session === 'session' ? <ChatMessage message={photo} /> : <span>Next chat</span>}
+                </KeepAlive>
+            </Providers>,
+        ));
+        const open = async () => {
+            const chip = container.querySelector<HTMLElement>('[aria-label="sample.png"]');
+            if (!chip) throw new Error('Missing image chip');
+            await act(async () => chip.click());
+            expect(useUIStore.getState().isImagePreviewOpen).toBe(true);
+            expect(document.querySelectorAll('[aria-label="Close image preview"]').length).toBe(1);
+        };
+        try {
+            await show('session');
+            await open();
+            await show('next');
+            expect(useUIStore.getState().isImagePreviewOpen).toBe(false);
+            expect(document.querySelectorAll('[aria-label="Close image preview"]').length).toBe(0);
+            await show('session');
+            expect(document.querySelectorAll('[aria-label="Close image preview"]').length).toBe(0);
+            await open();
+        } finally {
+            await act(() => root.render(null));
+            read.mockRestore();
+            useGlobalSessionsStore.setState({ entityById: previous });
+        }
+    });
+
+    for (const mode of ['live', 'sorted'] as const) {
+        test(mode + ': streaming re-renders only changed step rows and preserves fold and final contexts', async () => {
+            const { TurnRow } = await import('../timeline/TurnRow');
+            useUIStore.setState({ chatRenderMode: mode });
+            const entry = (tail: string, step = 'Read files', prompt = 'Start'): TurnEntry => {
+                const turn = projectTurnRecords([
+                    message('user', 'user', [text('p', prompt)], 1),
+                    message('first', 'assistant', [text('s1', step)], 2),
+                    message('second', 'assistant', [text('s2', 'Check')], 3),
+                    message('tail', 'assistant', [text('s3', tail)], 4),
+                ]).turns[0];
+                return { kind: 'turn', key: 'turn', turn, isLastTurn: true };
+            };
+            const initial = entry('Answer');
+            const rows = ['first', 'second', 'tail'].map((messageId): Extract<RenderRow, { kind: 'turn-message' }> => ({
+                kind: 'turn-message', entry: initial, key: messageId, messageId, depth: 0, gapBelow: false,
+                final: false, finalMessageId: undefined, underFold: false, slice: null,
+            }));
+            const drawn: string[] = [];
+            const base = {
+                turnExpansion: new Map<string, boolean>(), onToggleTurnActivity: () => {}, sessionIsWorking: true,
+                shouldAnimateUserMessage(entry: ChatMessageEntry) { drawn.push(entry.messageId); return false; },
+                onUserAnimationConsumed: () => {}, chatRenderMode: mode,
+            };
+            const draw = async (snapshot: TurnEntry, active = 'tail', visible = rows) => {
+                drawn.length = 0;
+                await act(async () => root.render(
+                    <Providers>{visible.map((row) => (
+                        <TurnRow key={row.key} {...base} row={row} entry={snapshot} activeStreamingMessageId={active} />
+                    ))}</Providers>,
+                ));
+            };
+            await draw(initial);
+            expect(drawn).toEqual(['first', 'second', 'tail']);
+            await draw(entry('Answer grows'));
+            expect(drawn).toEqual(['tail']);
+            expect(container.textContent?.includes('Answer grows')).toBe(mode === 'live');
+            await draw(entry('Answer grows', 'Read files', 'New prompt'));
+            expect(drawn).toEqual(['first']);
+            await draw(entry('Answer grows', 'Edited', 'New prompt'));
+            expect(drawn).toEqual(['first', 'tail']);
+            if (mode === 'live') expect(container.textContent).toContain('Edited');
+            await draw(initial, 'second');
+            expect(drawn).toEqual(['first', 'second', 'tail']);
+            expect(container.textContent).toContain('Answer');
+            const folded = [{ ...rows[0], underFold: true }, { ...rows[2], final: true, finalMessageId: 'tail' }];
+            await draw(initial, 'tail', folded);
+            await draw(entry('Answer'), 'tail', folded);
+            expect(drawn).toEqual(['first', 'tail']);
+        });
+    }
 
     test('groups a turn and collapses its activity until the live header is opened', async () => {
         const { TurnRow } = await import('../timeline/TurnRow');

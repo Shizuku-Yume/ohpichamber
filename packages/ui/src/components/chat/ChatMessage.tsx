@@ -114,7 +114,6 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
     const { isMobile, isTablet, hasTouchInput } = useDeviceInfo();
     const alwaysShowMessageActions = isMobile || isTablet;
     const { currentTheme } = useThemeSystem();
-    const messageContainerRef = React.useRef<HTMLDivElement | null>(null);
     const slice = React.useContext(MessageSliceContext);
     const sliceName = slice?.from ? `${slice.from.partId}:${slice.from.offset}` : undefined;
 
@@ -136,11 +135,7 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
     const [copiedMessage, setCopiedMessage] = React.useState(false);
     const handleCopyLink = useCopyMessageLink(message.sessionId, message.messageId);
     const [expandedTools, setExpandedTools] = React.useState<Set<string>>(() => readExpandedToolsCache(message.messageId));
-    const [popupContent, setPopupContent] = React.useState<ToolPopupContent>({
-        open: false,
-        title: '',
-        content: '',
-    });
+    const [popupContent, setPopupContent] = React.useState<ToolPopupContent | null>(null);
 
     const sliceBounds = slice ? `${sliceName ?? ''}-${slice.to?.partId ?? ''}:${slice.to?.offset ?? ''}` : '';
     React.useEffect(() => {
@@ -353,19 +348,27 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
         });
     }, [message.messageId]);
 
-    const setImagePreviewOpen = useUIStore((state) => state.setImagePreviewOpen);
-
+    const ownsPreview = React.useRef(false);
+    const markPreview = React.useCallback((open: boolean) => {
+        if (ownsPreview.current === open) return;
+        ownsPreview.current = open;
+        useUIStore.getState().setImagePreviewOpen(open);
+    }, []);
     const handleShowPopup = React.useCallback((content: ToolPopupContent) => {
         setPopupContent(content);
-        if (content.image || content.mermaid) {
-            setImagePreviewOpen(true);
-        }
-    }, [setImagePreviewOpen]);
-
+        markPreview(content.open && Boolean(content.image || content.mermaid));
+    }, [markPreview]);
     const handlePopupChange = React.useCallback((open: boolean) => {
-        setPopupContent((prev) => ({ ...prev, open }));
-        setImagePreviewOpen(open);
-    }, [setImagePreviewOpen]);
+        setPopupContent((prev) => prev && { ...prev, open });
+        if (!open) markPreview(false);
+    }, [markPreview]);
+    const messageContainerRef = React.useCallback((node: HTMLDivElement | null) => {
+        if (!node) return;
+        return () => {
+            setPopupContent(null);
+            markPreview(false);
+        };
+    }, [markPreview]);
 
     if (message.role === 'system') {
         const asyncJobNotices = visibleParts.filter(
@@ -558,13 +561,15 @@ const ChatMessage: React.FC<ChatMessageProps> = ({
                     )}
                 </div>
             </div>
-            <React.Suspense fallback={null}>
-                <ToolOutputDialog
-                    popup={popupContent}
-                    onOpenChange={handlePopupChange}
-                    isMobile={isMobile}
-                />
-            </React.Suspense>
+            {popupContent ? (
+                <React.Suspense fallback={null}>
+                    <ToolOutputDialog
+                        popup={popupContent}
+                        onOpenChange={handlePopupChange}
+                        isMobile={isMobile}
+                    />
+                </React.Suspense>
+            ) : null}
         </>
     );
 };

@@ -366,7 +366,7 @@ test('tableWidthScope reaches MarkdownTable through presentation context', async
   }
 });
 
-test('a streaming table is not measured until the reply settles', async () => {
+test('a table measures after settling and reuses widths on remount until wrap changes', async () => {
   const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 500 });
   let cellReadCount = 0;
@@ -385,6 +385,24 @@ test('a streaming table is not measured until the reply settles', async () => {
     await draw(false);
     expect(cellReads()).toBeGreaterThan(0);
     expect(host.querySelector('table')?.getAttribute('data-oc-table-layout')).toBe('fixed');
+    const firstReads = cellReads();
+    const widths = () => Array.from(host.querySelectorAll('col'), (column) => column.style.width);
+    const firstWidths = widths();
+    expect(firstWidths).toHaveLength(2);
+    await act(() => root.render(null));
+    await draw(false);
+    expect(widths()).toEqual(firstWidths);
+    expect(cellReads()).toBe(firstReads);
+    await act(() => root.render(null));
+    const initialWrap = useUIStore.getState().tableCellWrap;
+    state.tableCellWrap = !initialWrap;
+    try {
+      await draw(false);
+      expect(cellReads()).toBeGreaterThan(firstReads);
+    } finally {
+      await act(() => root.render(null));
+      state.tableCellWrap = initialWrap;
+    }
   } finally {
     bounds.mockRestore();
     if (clientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidth);

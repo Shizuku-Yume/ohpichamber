@@ -9,13 +9,63 @@ import { LiveFinalActivityContext, LiveTurnHoistedPagesContext, ShownPartStreamP
 import { MessageSliceContext } from '../message/messageSliceContext';
 import { cn } from '@/lib/utils';
 import type { RenderRow, ToggleTurnActivity, TurnEntry } from './types';
-import { useTurnMessageRenderer, type TurnRendererInput } from './useTurnMessageRenderer';
+import { areOptionalRenderRelevantMessagesEqual, areRelevantTurnGroupingContextsEqual, areRenderRelevantMessagesEqual } from '../message/renderCompare';
+import type { ChatMessageEntry } from '../lib/turns/types';
+import { messageRowInputs, turnAssistant, useTurnMessageRenderer, type TurnRendererInput } from './useTurnMessageRenderer';
 
-type TurnRowProps = Omit<TurnRendererInput, 'turn' | 'isLastTurn' | 'nextEntryFirstMessage'> & {
+type TurnRowProps = Omit<TurnRendererInput, 'turn' | 'isLastTurn' | 'nextEntryFirstMessage' | 'isGroupExpanded' | 'onToggleGroup'> & {
     row: Exclude<RenderRow, { kind: 'ungrouped' }>;
     entry: TurnEntry;
     turnExpansion: Map<string, boolean>;
     onToggleTurnActivity: ToggleTurnActivity;
+};
+
+const comparable = (message?: ChatMessageEntry) => message ? { info: message, parts: message.parts } : undefined;
+
+const stepInputs = (props: TurnRowProps, message: ChatMessageEntry) => messageRowInputs(props.entry.turn, message, {
+    isLastTurn: props.entry.isLastTurn,
+    nextEntryFirstMessage: props.entry.nextEntryFirstMessage,
+    sessionIsWorking: props.sessionIsWorking,
+    activeStreamingMessageId: props.activeStreamingMessageId,
+    activeStreamingPhase: props.activeStreamingPhase,
+    chatRenderMode: props.chatRenderMode,
+});
+
+const sameTurnRow = (prev: TurnRowProps, next: TurnRowProps): boolean => {
+    if (prev.row !== next.row
+        || prev.turnExpansion !== next.turnExpansion
+        || prev.onToggleTurnActivity !== next.onToggleTurnActivity
+        || prev.scrollToBottom !== next.scrollToBottom
+        || prev.sessionIsWorking !== next.sessionIsWorking
+        || prev.shouldAnimateUserMessage !== next.shouldAnimateUserMessage
+        || prev.onUserAnimationConsumed !== next.onUserAnimationConsumed
+        || prev.activeStreamingMessageId !== next.activeStreamingMessageId
+        || prev.activeStreamingPhase !== next.activeStreamingPhase
+        || prev.reviewTransferDirection !== next.reviewTransferDirection
+        || prev.chatRenderMode !== next.chatRenderMode
+        || prev.defaultActivityExpanded !== next.defaultActivityExpanded) return false;
+    if (prev.entry === next.entry) return true;
+
+    const { row } = next;
+    if (row.kind !== 'turn-message' || row.final || row.underFold) return false;
+    const before = prev.entry.turn;
+    const after = next.entry.turn;
+    if (before.turnId !== after.turnId || before.userMessage.sessionId !== after.userMessage.sessionId) return false;
+    const active = next.activeStreamingMessageId;
+    if (active && Boolean(turnAssistant(before, active)) !== Boolean(turnAssistant(after, active))) return false;
+
+    const left = turnAssistant(before, row.messageId);
+    const right = turnAssistant(after, row.messageId);
+    if (left?.role !== 'assistant' || right?.role !== 'assistant') return false;
+    if (!areRenderRelevantMessagesEqual({ info: left, parts: left.parts }, { info: right, parts: right.parts })) return false;
+    const a = stepInputs(prev, left);
+    const b = stepInputs(next, right);
+    return areOptionalRenderRelevantMessagesEqual(comparable(a.previousMessage), comparable(b.previousMessage))
+        && areOptionalRenderRelevantMessagesEqual(comparable(a.nextMessage), comparable(b.nextMessage))
+        && areRelevantTurnGroupingContextsEqual(a.turnGroupingContext, b.turnGroupingContext, row.messageId, false)
+        && a.assistantHeaderMessageId === b.assistantHeaderMessageId
+        && a.isInActiveTurn === b.isInActiveTurn
+        && a.activeStreamingPhase === b.activeStreamingPhase;
 };
 
 export const TurnRow = React.memo(({
@@ -65,7 +115,7 @@ export const TurnRow = React.memo(({
     } else if (row.kind === 'turn-pages') {
         content = <TurnPagesRow turn={turn} />;
     } else {
-        const message = turn.assistantMessages.find((candidate) => candidate.messageId === row.messageId);
+        const message = turnAssistant(turn, row.messageId);
         if (message) {
             content = (
                 <MessageSliceContext.Provider value={row.slice}>
@@ -91,6 +141,6 @@ export const TurnRow = React.memo(({
             </div>
         </NestedRow>
     );
-});
+}, sameTurnRow);
 
 TurnRow.displayName = 'TurnRow';

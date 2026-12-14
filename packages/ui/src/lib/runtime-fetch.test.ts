@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { addRuntimeProxyHeaders, buildRuntimeFetchUrl, isLatin1Safe, runtimeFetch, sanitizeHeadersForBrowser } from './runtime-fetch';
+import { addRuntimeProxyHeaders, buildRuntimeFetchUrl, isLatin1Safe, readBundledTextAsset, runtimeFetch, sanitizeHeadersForBrowser } from './runtime-fetch';
 import { clearRuntimeAuthCredentialProvider, setRuntimeBearerToken } from './runtime-auth';
 import { configureRuntimeUrlResolver, getRuntimeUrlResolver, setRuntimeUrlResolver } from './runtime-url';
 
@@ -473,3 +473,25 @@ describe('runtimeFetch header sanitization', () => {
   });
 });
 
+
+test('a UI asset stays at the bundled URL without runtime headers or redirects', async () => {
+  const previous = getRuntimeUrlResolver();
+  const sprite = 'https://ui.example/assets/sprite.svg';
+  try {
+    configureRuntimeUrlResolver({ apiBaseUrl: 'https://runtime.example' });
+    setRuntimeBearerToken('fixture-token');
+    globalThis.fetch = async (input, init) => {
+      expect(String(input)).toBe(sprite);
+      expect(new Headers(init?.headers).has('authorization')).toBe(false);
+      expect(init?.redirect).toBe('error');
+      return new Response('<svg/>');
+    };
+    expect(await readBundledTextAsset(sprite)).toBe('<svg/>');
+    globalThis.fetch = async () => new Response('', { status: 404 });
+    await expect(readBundledTextAsset(sprite)).rejects.toThrow('404');
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearRuntimeAuthCredentialProvider();
+    setRuntimeUrlResolver(previous);
+  }
+});

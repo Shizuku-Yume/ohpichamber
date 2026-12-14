@@ -2,6 +2,7 @@ import React from 'react';
 
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { captureRuntimeInstance, getRuntimeKey, subscribeRuntimeEndpointChanged } from '@/lib/runtime-switch';
+import { afterDelay } from '@/lib/timing/afterDelay';
 import type { CanonicalToolView } from './toolView';
 import {
     ImageGrantRequestError,
@@ -11,6 +12,7 @@ import {
 
 const LOCAL_IMAGE_RE = /(["'`])((?:file:\/\/|\/(?!\/)|[A-Za-z]:[\\/])(?:(?!\1)[^<>\n])*?\.(?:png|jpe?g|gif|webp))\1|url\(\s*((?:file:\/\/|\/(?!\/)|[A-Za-z]:[\\/])[^"'`<>()\s]*?\.(?:png|jpe?g|gif|webp))\s*\)/gi;
 const OLDER_SERVER_MAX_IMAGES = 12;
+const PAGE_IMAGES_DEADLINE_MS = 30_000;
 
 /** The local image paths a page names, in order, once each. */
 export function renderPageImageSources(html: string): string[] {
@@ -54,28 +56,27 @@ export function prepareRenderPageImages(
     });
 }
 
-async function loadRenderPageImages({ sources, sessionId, messageId, callId, directory, signal }: {
+async function loadRenderPageImages({ sources, sessionId, messageId, callId, directory, signal, images }: {
+    images: Map<string, string>;
     sources: string[];
     sessionId: string;
     messageId: string;
     callId: string;
     directory: string;
     signal: AbortSignal;
-}): Promise<Map<string, string>> {
+}): Promise<void> {
     const isCurrent = captureRuntimeInstance();
-    const images = new Map<string, string>();
     const keep = (source: string) => (url: string) => {
-        images.set(source, url);
+        if (!signal.aborted && isCurrent()) images.set(source, url);
     };
     const skip = () => undefined;
     const prepared = await prepareRenderPageImages({ sources, directory, sessionId, messageId, callId, signal }, prepareLocalMarkdownImages, isCurrent);
-    if (!isCurrent()) throw new Error('Runtime changed');
+    if (signal.aborted || !isCurrent()) return;
     await Promise.all(sources.map((source) => {
         const image = prepared.get(source);
         if (image?.status !== 'ready') return undefined;
         return loadPreparedImageAsDataUrl(image, directory, signal).then(keep(source), skip);
     }));
-    return images;
 }
 
 const MAX_REMEMBERED_CHARACTERS = 100 * 1024 * 1024;
@@ -120,15 +121,24 @@ export function useRenderPageHtml(part: CanonicalToolView, html: string): string
         }
         const controller = new AbortController();
         const isCurrent = captureRuntimeInstance();
-        loadRenderPageImages({ sources, sessionId, messageId, callId, directory, signal: controller.signal })
-            .catch(() => new Map<string, string>())
-            .then((images) => {
-                if (controller.signal.aborted || !isCurrent()) return;
-                const page = { html, inlined: inlineRenderPageImages(html, images) };
-                rememberPage(pageKey, page.html, page.inlined);
-                setLoaded({ key: pageKey, page });
-            });
-        return () => controller.abort();
+        const images = new Map<string, string>();
+        const draw = (complete: boolean) => {
+            if (controller.signal.aborted || !isCurrent()) return;
+            const page = { html, inlined: inlineRenderPageImages(html, images) };
+            if (complete) rememberPage(pageKey, page.html, page.inlined);
+            setLoaded({ key: pageKey, page });
+        };
+        const cancelDeadline = afterDelay(PAGE_IMAGES_DEADLINE_MS, () => {
+            draw(false);
+            controller.abort();
+        });
+        void loadRenderPageImages({ sources, sessionId, messageId, callId, directory, signal: controller.signal, images })
+            .then(() => draw(true), () => draw(false))
+            .finally(cancelDeadline);
+        return () => {
+            cancelDeadline();
+            controller.abort();
+        };
     }, [callId, directory, html, messageId, pageKey, partId, sessionId, sources]);
 
     if (sources.length === 0) return html;

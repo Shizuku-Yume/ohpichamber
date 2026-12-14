@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { pageAnswerSummary } from '../../uiBlocks/answer';
 import { ToolbarTooltipButton } from '@/components/ui/action-toolbar';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
 import { useFrameAnnotation } from '@/components/browser/useFrameAnnotation';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import type { BrowserAnnotationPayload } from '@/lib/browser/contract';
@@ -528,12 +529,20 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
     // as its height arrives: an off-screen frame reports its size only once
     // it is scrolled into view.
     const blockRef = React.useRef<HTMLDivElement>(null);
+    const attachPage = React.useCallback((node: HTMLDivElement | null) => {
+        blockRef.current = node;
+        if (!node) return;
+        return () => {
+            blockRef.current = null;
+            setFullscreen(false);
+        };
+    }, []);
     React.useEffect(() => {
         if (waiting) dispatchPageWaiting(blockRef.current);
     }, [height, waiting]);
 
     return (
-        <div ref={blockRef} className="group/html-render my-2" data-waiting-page={waiting ? partId : undefined}>
+        <div ref={attachPage} className="group/html-render my-2" data-waiting-page={waiting ? partId : undefined}>
             {isMobile ? null : (
                 <div className={cn(
                     'flex h-6 items-center justify-end gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/html-render:opacity-100 pointer-coarse:opacity-100',
@@ -547,14 +556,19 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
                             onClick={annotation.toggle}
                         />
                     ) : null}
-                    {notDrawn ? null : (
+                    {notDrawn || loadedHtml === null ? null : (
                         <ToolbarTooltipButton label={t('chat.htmlRender.fullscreen')} icon="fullscreen" onClick={() => setFullscreen(true)} />
                     )}
                     <ToolbarTooltipButton label={t('chat.htmlRender.download')} icon="download" onClick={() => { void handleDownload(); }} />
                 </div>
             )}
             <PageSelectionScope messageId={messageId} partId={partId} className={cn('relative', notDrawn && 'hidden')} style={{ height }}>
-                {loadedHtml === null ? null : (
+                {loadedHtml === null ? (
+                    <div role="status" className="flex items-center gap-1 typography-meta text-muted-foreground" data-html-render-loading="">
+                        <Spinner className="size-3.5" aria-hidden />
+                        {t('common.image.loading')}
+                    </div>
+                ) : (
                     <HtmlRenderDocument
                         partId={partId}
                         html={loadedHtml}
@@ -569,27 +583,23 @@ function HtmlRenderFrame({ part, html, title, ask }: HtmlRenderFrameProps) {
                         frameRef={frameRef}
                     />
                 )}
-                {isMobile ? null : (
-                    <>
-                        <Dialog open={fullscreen} onOpenChange={setFullscreen}>
-                            <DialogContent className="max-w-[min(72rem,100%)] gap-0 overflow-hidden bg-background p-0">
-                                <DialogTitle className="truncate px-5 py-4 pe-12">{title}</DialogTitle>
-                                {fullscreen ? (
-                                    <FullscreenPage
-                                        partId={partId}
-                                        messageId={messageId}
-                                        html={pageHtml}
-                                        title={title}
-                                        initialHeight={height}
-                                        answerState={answerState}
-                                        onSubmit={handleSubmit}
-                                        onDecline={handleDecline}
-                                        controls={controls}
-                                    />
-                                ) : null}
-                            </DialogContent>
-                        </Dialog>
-                    </>
+                {isMobile || !fullscreen || loadedHtml === null ? null : (
+                    <Dialog open onOpenChange={setFullscreen}>
+                        <DialogContent className="max-w-[min(72rem,100%)] gap-0 overflow-hidden bg-background p-0">
+                            <DialogTitle className="truncate px-5 py-4 pe-12">{title}</DialogTitle>
+                            <FullscreenPage
+                                partId={partId}
+                                messageId={messageId}
+                                html={loadedHtml}
+                                title={title}
+                                initialHeight={height}
+                                answerState={answerState}
+                                onSubmit={handleSubmit}
+                                onDecline={handleDecline}
+                                controls={controls}
+                            />
+                        </DialogContent>
+                    </Dialog>
                 )}
             </PageSelectionScope>
             {notDrawn ? <div className="typography-meta text-[var(--status-error)]" data-html-render-not-drawn="">{t('chat.htmlRender.pageNotDrawn')}</div> : null}

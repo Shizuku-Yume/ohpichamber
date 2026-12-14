@@ -1,11 +1,10 @@
 import React from 'react';
 import { useUIStore } from '@/stores/useUIStore';
+import { useChatSessionSelection } from '../../chatColumnSession';
 import type { ToolPopupContent } from '../../message/types';
 
-
-
 export function useComposerAttachmentPreview() {
-    const setImagePreviewOpen = useUIStore((state) => state.setImagePreviewOpen);
+    const { sessionId } = useChatSessionSelection();
     const [attachmentPreview, setAttachmentPreview] = React.useState<ToolPopupContent>({
         open: false,
         title: '',
@@ -14,23 +13,26 @@ export function useComposerAttachmentPreview() {
 
     const [attachmentPreviewMounted, setAttachmentPreviewMounted] = React.useState(false);
 
-    React.useEffect(() => {
-        if (attachmentPreview.open) {
-            setAttachmentPreviewMounted(true);
-        }
-    }, [attachmentPreview.open]);
-    const handleShowAttachmentPreview = React.useCallback((content: ToolPopupContent) => {
-        setAttachmentPreview(content);
+    React.useLayoutEffect(() => {
+        if (!attachmentPreview.open) return;
+        const { setImagePreviewOpen } = useUIStore.getState();
         setImagePreviewOpen(true);
-    }, [setImagePreviewOpen]);
-
+        return () => {
+            setImagePreviewOpen(false);
+            setAttachmentPreviewMounted(false);
+            setAttachmentPreview((preview) => preview.open ? { ...preview, open: false } : preview);
+        };
+    }, [attachmentPreview.open, sessionId]);
+    const handleShowAttachmentPreview = React.useCallback((preview: ToolPopupContent) => {
+        if (preview.open) setAttachmentPreviewMounted(true);
+        setAttachmentPreview(preview);
+    }, []);
     const handleAttachmentPreviewOpenChange = React.useCallback((open: boolean) => {
         setAttachmentPreview((prev) => ({ ...prev, open }));
-        setImagePreviewOpen(open);
-    }, [setImagePreviewOpen]);
+    }, []);
 
     return {
-    attachmentPreview, attachmentPreviewMounted, handleShowAttachmentPreview,
-    handleAttachmentPreviewOpenChange,
+        attachmentPreview, attachmentPreviewMounted, handleShowAttachmentPreview,
+        handleAttachmentPreviewOpenChange,
     };
 }

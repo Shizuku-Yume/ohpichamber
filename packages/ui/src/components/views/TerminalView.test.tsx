@@ -4,10 +4,12 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Window } from 'happy-dom';
 
-import type { TerminalHandlers } from '@/lib/api/types';
+import type { TerminalAPI, TerminalHandlers } from '@/lib/api/types';
 import { useTerminalStore } from '@/stores/useTerminalStore';
 
 let effectiveDirectory = '/repo';
+let lightTheme = false;
+type ViewportProps = React.ComponentProps<typeof import('@/components/terminal/TerminalViewport').TerminalViewport>;
 const openContextPreviewCalls: Array<[string, string]> = [];
 type CreateSessionOptions = { cwd: string; cols: number; rows: number };
 const createSessionCalls: CreateSessionOptions[] = [];
@@ -24,12 +26,17 @@ const createSession = async (options: CreateSessionOptions) => {
   return { sessionId: 'unused', cols: 80, rows: 24, status: 'running' as const };
 };
 let connectBehavior: (sessionId: string, handlers: TerminalHandlers) => { close: () => void } = () => ({ close: () => undefined });
+const updateAppearance: NonNullable<TerminalAPI['updateAppearance']> = async () => undefined;
+const restartSession: NonNullable<TerminalAPI['restartSession']> = async () => ({
+  sessionId: 'restarted', cols: 100, rows: 30, status: 'running',
+});
 const terminalRuntime = {
   createSession,
   sendInput: async (_sessionId: string, data: string) => { inputCalls.push(data); },
   resize: async () => undefined,
   close: async () => undefined,
-  updateAppearance: async () => undefined,
+  updateAppearance,
+  restartSession,
   connect: (sessionId: string, handlers: TerminalHandlers) => {
     connectCalls.push(sessionId);
     return connectBehavior(sessionId, handlers);
@@ -80,15 +87,15 @@ mock.module('@/hooks/useRuntimeAPIs', () => ({
 mock.module('@/contexts/useThemeSystem', () => ({
   useThemeSystem: () => ({
     currentTheme: {
-      metadata: { variant: 'dark' },
+      metadata: { variant: lightTheme ? 'light' : 'dark' },
       colors: {
         surface: {
-          background: '#000',
+          background: lightTheme ? '#fff' : '#000',
           muted: '#111',
           elevatedForeground: '#fff',
         },
         syntax: {
-          base: { foreground: '#fff' },
+          base: { foreground: lightTheme ? '#222' : '#fff' },
           function: '#7dd3fc',
           keyword: '#c084fc',
           type: '#67e8f9',
@@ -116,7 +123,7 @@ mock.module('@/lib/device', () => ({
 mock.module('@/stores/useInlineCommentDraftStore', () => ({ useInlineCommentDraftStore: () => ({ addDraft: () => undefined }) }));
 mock.module('@/components/terminal/TerminalViewport', () => ({
   TerminalViewport: React.forwardRef(function TerminalViewportMock(
-    { sessionKey, chunks, isVisible, onInput, onReply, onResize }: { sessionKey: string; chunks: unknown[]; isVisible: boolean; onInput: (data: string) => void; onReply: (data: string) => void; onResize: (cols: number, rows: number) => void },
+    { sessionKey, chunks, isVisible, onInput, onReply, onResize, theme, fontSize }: ViewportProps,
     ref: React.ForwardedRef<{ focus: () => void; fit: () => void; getSelection: () => null; pasteClipboard: () => Promise<void> }>,
   ) {
     React.useImperativeHandle(ref, () => ({
@@ -136,6 +143,8 @@ mock.module('@/components/terminal/TerminalViewport', () => ({
     return React.createElement('div', {
       'data-terminal-viewport': 'true',
       'data-session-key': sessionKey,
+      'data-font-size': String(fontSize),
+      'data-background': theme.background,
       'data-visible': String(isVisible),
       'data-chunk-count': String(chunks.length),
       onKeyDown: (event: React.KeyboardEvent) => onInput(event.key),
@@ -206,6 +215,7 @@ describe('TerminalView project action tab indicator', () => {
   beforeEach(() => {
     resetUIStoreWithDefaults();
     effectiveDirectory = '/repo';
+    lightTheme = false;
     viewportAutoResize = true;
     viewportResizes.clear();
     openContextPreviewCalls.length = 0;
@@ -512,6 +522,110 @@ describe('TerminalView project action tab indicator', () => {
     expect(contextKey).not.toBe(targetKey);
     expect(contextKey).toContain('/repo-worktree');
     expect(targetKey).toContain('/repo');
+  });
+
+  test('desktop quick keys consume modifiers once and stop intercepting keys when hidden', async () => {
+    const store = useTerminalStore.getState();
+    store.setTabSessionId('/repo', store.getActiveTab('/repo')!.id, 'interactive');
+    useUIStore.setState({ showTerminalQuickKeysOnDesktop: true });
+    connectBehavior = (_sessionId, handlers) => {
+      handlers.onEvent({ type: 'snapshot', status: 'running', data: '$ ' });
+      return { close: () => undefined };
+    };
+    await act(async () => root.render(<TerminalView visible />));
+    const click = (label: string) => act(async () => {
+      const button = Array.from(host.querySelectorAll('button')).find(item => item.textContent?.includes('terminalView.quickKeys.' + label));
+      if (!button) throw new Error('Missing quick key: ' + label);
+      button.click();
+    });
+    const keyDown = (key: string) => act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+    });
+    await click('controlModifierAria');
+    await keyDown('c');
+    await keyDown('c');
+    await click('altModifierAria');
+    await click('arrowRightAria');
+    await click('arrowRightAria');
+    await click('tabAria');
+    await click('enterAria');
+    await click('escape');
+    await click('controlModifierAria');
+    await act(async () => useUIStore.setState({ showTerminalQuickKeysOnDesktop: false }));
+    await keyDown('d');
+    expect(inputCalls).toEqual(['\x03', '\x1b[1;3C', '\x1b[C', '\t', '\r', '\x1b']);
+    expect(connectCalls).toEqual(['interactive']);
+  });
+
+  test('font and theme changes update mounted tabs and the active PTY without reconnecting', async () => {
+    const store = useTerminalStore.getState();
+    store.setTabSessionId('/repo', store.getActiveTab('/repo')!.id, 'interactive');
+    const appearance = spyOn(terminalRuntime, 'updateAppearance');
+    try {
+      await act(async () => root.render(<TerminalView visible />));
+      const viewports = Array.from(host.querySelectorAll('[data-terminal-viewport]'));
+      expect(viewports.length).toBeGreaterThan(1);
+      lightTheme = true;
+      await act(async () => useUIStore.setState({ terminalFontSize: 18 }));
+      expect(Array.from(host.querySelectorAll('[data-terminal-viewport]'))).toEqual(viewports);
+      for (const viewport of viewports) {
+        expect(viewport.getAttribute('data-font-size')).toBe('18');
+        expect(viewport.getAttribute('data-background')).toBe('#fff');
+      }
+      expect(appearance).toHaveBeenLastCalledWith('interactive', {
+        themeMode: 'light', terminalBackground: '#fff', terminalForeground: '#222',
+      }, '/repo');
+      expect(connectCalls).toEqual(['interactive']);
+    } finally { appearance.mockRestore(); }
+  });
+
+  test('a failed restart reconnects the original PTY and retains the tab and its fitted size', async () => {
+    const store = useTerminalStore.getState();
+    const tab = store.getActiveTab('/repo')!;
+    store.setTabSessionId('/repo', tab.id, 'original');
+    const restart = spyOn(terminalRuntime, 'restartSession').mockRejectedValueOnce(new Error('restart refused'));
+    try {
+      await act(async () => root.render(<TerminalView visible />));
+      const viewport = host.querySelector('[data-terminal-viewport][data-visible="true"]');
+      const button = host.querySelector<HTMLButtonElement>('[aria-label="terminalView.actions.restart"]')!;
+      await act(async () => button.click());
+      expect(restart).toHaveBeenCalledWith('original', expect.objectContaining({
+        cwd: '/repo', cols: 100, rows: 30, shell: 'zsh', loginShell: true,
+      }));
+      expect(host.textContent).toContain('restart refused');
+      expect(connectCalls).toEqual(['original', 'original']);
+      expect(store.getActiveTab('/repo')?.terminalSessionId).toBe('original');
+      expect(host.querySelector('[data-terminal-viewport][data-visible="true"]')).toBe(viewport);
+    } finally { restart.mockRestore(); }
+  });
+
+  test('switching tabs blocks input until the new stream attaches and ignores stale snapshots', async () => {
+    const store = useTerminalStore.getState();
+    const first = store.getActiveTab('/repo')!.id;
+    const second = store.createTab('/repo');
+    store.setTabSessionId('/repo', first, 'one');
+    store.setTabSessionId('/repo', second, 'two');
+    store.setActiveTab('/repo', first);
+    const streams = new Map<string, TerminalHandlers>();
+    connectBehavior = (id, handlers) => {
+      streams.set(id, handlers);
+      return { close: () => undefined };
+    };
+    const attach = (id: string) => streams.get(id)!.onEvent({ type: 'snapshot', status: 'running', data: '$ ' });
+    await act(async () => root.render(<TerminalView visible />));
+    await act(async () => attach('one'));
+    await act(async () => store.setActiveTab('/repo', second));
+    const viewport = host.querySelector('[data-terminal-viewport][data-visible="true"]')!;
+    await act(async () => {
+      attach('one');
+      viewport.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'a' }));
+      viewport.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    });
+    expect(inputCalls).toEqual([]);
+    expect(host.textContent).toContain('contextPanel.surface.status.connecting');
+    await act(async () => attach('two'));
+    expect(host.textContent).toContain('terminalView.status.inputPaused');
+    expect(connectCalls).toEqual(['one', 'two']);
   });
 
   test('keeps typing paused after reattach until the user resumes', async () => {

@@ -124,6 +124,7 @@ export function useDesktopHostList() {
 
   const connectSsh = (host: DesktopHost, isCurrent: () => boolean) => connectDesktopSshHost(host, {
     ready: sshStatuses.get(host.id)?.phase === 'ready',
+    shouldCancel: () => !isCurrent(),
     onStatus: (status) => {
       if (isCurrent()) setSshStatuses((prev) => new Map(prev).set(status.id, status));
     },

@@ -1,12 +1,12 @@
 import { desktopHostsGet, type DesktopHost } from '@/lib/desktopHosts';
 import { desktopSshConnect, desktopSshStatus, type DesktopSshInstanceStatus } from '@/lib/desktopSsh';
 
-export const SSH_CONNECT_TIMEOUT_MS = 90_000;
-export const SSH_CONNECT_CANCELLED_ERROR = 'SSH connection cancelled';
+const SSH_CONNECT_TIMEOUT_MS = 90_000;
+const SSH_CONNECT_CANCELLED_ERROR = 'SSH connection cancelled';
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-export const waitForSshReady = async (
+const waitForSshReady = async (
   id: string,
   timeoutMs: number,
   onUpdate: (status: DesktopSshInstanceStatus) => void,
@@ -19,6 +19,9 @@ export const waitForSshReady = async (
     }
 
     const statuses = await desktopSshStatus(id).catch(() => []);
+    if (shouldCancel?.()) {
+      throw new Error(SSH_CONNECT_CANCELLED_ERROR);
+    }
     const status = statuses.find((item) => item.id === id);
     if (status) {
       onUpdate(status);
@@ -41,12 +44,13 @@ export const waitForSshReady = async (
 
 export const connectDesktopSshHost = async (
   host: DesktopHost,
-  options: { ready: boolean; onStatus: (status: DesktopSshInstanceStatus) => void },
+  options: { ready: boolean; onStatus: (status: DesktopSshInstanceStatus) => void; shouldCancel?: () => boolean },
 ): Promise<DesktopHost> => {
   if (!options.ready) {
     await desktopSshConnect(host.id);
-    await waitForSshReady(host.id, SSH_CONNECT_TIMEOUT_MS, options.onStatus);
+    await waitForSshReady(host.id, SSH_CONNECT_TIMEOUT_MS, options.onStatus, options.shouldCancel);
   }
+  if (options.shouldCancel?.()) throw new Error(SSH_CONNECT_CANCELLED_ERROR);
   const refreshed = (await desktopHostsGet()).hosts.find((entry) => entry.id === host.id);
   if (!refreshed) throw new Error('SSH host is no longer available');
   return refreshed;

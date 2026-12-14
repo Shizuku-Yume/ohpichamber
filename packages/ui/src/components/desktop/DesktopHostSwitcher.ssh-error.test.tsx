@@ -21,6 +21,8 @@ mock.module('@/components/ui', () => ({ toast: { success() { }, error() { } } })
 
 const ids = ['error', 'idle', 'ready', 'degraded', 'master_connecting'];
 const connected: string[] = [];
+const polled: string[] = [];
+const disconnected: string[] = [];
 const switches: Parameters<typeof import('@/lib/runtime-switch').switchRuntimeEndpoint>[0][] = [];
 const opened: { url: string; clientToken: string | null }[] = [];
 const saved: { hosts: { id: string; url: string; clientToken?: string }[]; defaultHostId: string | null }[] = [];
@@ -56,7 +58,11 @@ const ssh = await import('@/lib/desktopSsh');
 mock.module('@/lib/desktopSsh', () => ({
   ...ssh,
   desktopSshInstancesGet: async () => ({ instances: ids.map((id) => ({ id })) }),
-  desktopSshStatus: async () => ids.map((id) => ({ id, phase: connected.includes(id) ? 'ready' : id, startedByUs: false, retryAttempt: 0, requiresUserAction: false, updatedAtMs: 0 })),
+  desktopSshStatus: async (hostId?: string) => {
+    if (hostId) polled.push(hostId);
+    return ids.map((id) => ({ id, phase: connected.includes(id) ? 'ready' : id, startedByUs: false, retryAttempt: 0, requiresUserAction: false, updatedAtMs: 0 }));
+  },
+  desktopSshDisconnect: async (id: string) => { disconnected.push(id); },
   desktopSshConnect: async (id: string) => {
     if (holdConnect) await new Promise<void>((resolve) => { releaseConnect = resolve; });
     connected.push(id);
@@ -163,6 +169,39 @@ test('opening an idle SSH instance in a new window waits for the tunnel, opens o
     holdOpen = false;
     releaseConnect = null;
     releaseOpen = null;
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
+
+test('cancelling an SSH switch before connect returns never starts status polling', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  connected.length = 0;
+  polled.length = 0;
+  disconnected.length = 0;
+  switches.length = 0;
+  try {
+    await act(async () => { root.render(<I18nProvider><DesktopHostSwitcherDialog open embedded onOpenChange={() => undefined} /></I18nProvider>); });
+    const row = [...container.querySelectorAll('span')].find((element) => element.textContent === 'SSH idle')?.closest('li');
+    const switchButton = row?.querySelector<HTMLButtonElement>('button[aria-label^="Switch to"]');
+    expect(switchButton).toBeInstanceOf(HTMLElement);
+    holdConnect = true;
+    await act(async () => { switchButton?.click(); });
+    expect(releaseConnect).not.toBeNull();
+    const close = document.querySelector<HTMLButtonElement>('[role="dialog"] button[data-slot="dialog-close"]');
+    expect(close).toBeInstanceOf(HTMLElement);
+    await act(async () => { close?.click(); });
+    expect(disconnected).toEqual(['idle']);
+    holdConnect = false;
+    await act(async () => { releaseConnect?.(); });
+    expect(polled).toEqual([]);
+    expect(switches).toEqual([]);
+  } finally {
+    holdConnect = false;
+    releaseConnect?.();
+    releaseConnect = null;
     await act(async () => root.unmount());
     container.remove();
   }

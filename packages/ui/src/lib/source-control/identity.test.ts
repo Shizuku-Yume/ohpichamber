@@ -545,3 +545,59 @@ describe('activeIdentityFor', () => {
       .toEqual({ id: 'local-config', name: 'Someone', userName: 'Someone', userEmail: 'else@example.invalid' });
   });
 });
+
+describe('SSH transport and browser ports are independent', () => {
+  const identity = { provider: 'mergehost', instance: 'https://code.example.com:8443' };
+  const url = 'ssh://git@CODE.example.com:2222/group/repo.git';
+
+  test('the sole web identity is used once without rewriting the SSH endpoint', () => {
+    for (const endpoint of [url, 'ssh://git@code.example.com:22/g/r', 'git@code.example.com:g/r']) {
+      const source = remote(endpoint);
+      const target = resolveSourceControlTarget([source], [identity, { ...identity }]);
+      expect(target?.identity).toBe(identity);
+      expect(target?.remote).toEqual(remote(endpoint));
+    }
+    expect(resolveSourceControlIdentity(remote('ssh://git@github.com:22/g/r'), [...defaults, ...defaults])).toBe(defaults[0]);
+  });
+
+  test('no implicit web match for an ambiguous name, wrong scheme, host, port or a malformed remote', () => {
+    for (const other of [{ ...identity, instance: 'https://code.example.com:9443' },
+      { ...identity, instance: 'https://code.example.com:8443/another' }, { ...identity, provider: 'acme' }]) {
+      expect(resolveSourceControlIdentity(remote(url), [identity, other])).toBeNull();
+    }
+    for (const endpoint of ['https://code.example.com:2222/g/r', 'ssh://git@another.example.com:2222/g/r',
+      'ssh://git@code.example.com.:2222/g/r', 'ssh://git@code.example.com:0/g/r', 'ssh://git@code.example.com:65536/g/r',
+      'ssh://git@code.example.com:2222/g/../r', 'ssh://git:password@code.example.com:2222/g/r',
+      'ssh://git@code.example.com:2222/g/r?argument']) {
+      expect(resolveSourceControlIdentity(remote(endpoint), [identity])).toBeNull();
+    }
+  });
+
+  test('an explicit SSH address cannot be bypassed through the web port or a duplicate default', () => {
+    const instance = { ...identity, instanceSshUrl: 'ssh://code.example.com:2222' };
+    expect(resolveSourceControlIdentity(remote(url), [identity, instance])).toBe(instance);
+    for (const endpoint of ['ssh://git@code.example.com:8443/g/r', 'ssh://git@code.example.com:2223/g/r']) {
+      expect(resolveSourceControlIdentity(remote(endpoint), [identity, instance])).toBeNull();
+    }
+  });
+
+  test('a push-only SSH destination cannot select an unrelated account for a read', () => {
+    const fetch = { displayUrl: 'https://unrelated.example.com/group/repo.git', fingerprint: 'unrelated' };
+    const push = { displayUrl: url, fingerprint: 'ssh-port' };
+    const read: SourceControlBindingRead = {
+      status: 'missing', binding: null, revision: 0,
+      repository: { ...repository, remotes: [{ name: 'origin', fetch, push }] },
+    };
+    expect(getBoundSourceControlReadContexts(read, '/repo', () => 'account', [identity])).toEqual([]);
+  });
+
+  test('a connected account can read the unbound repo; the binding identity remains the web instance', () => {
+    const endpoint = { displayUrl: url, fingerprint: 'ssh-port' };
+    const read: SourceControlBindingRead = {
+      status: 'missing', binding: null, revision: 0,
+      repository: { ...repository, remotes: [{ name: 'origin', fetch: endpoint, push: endpoint }] },
+    };
+    expect(getBoundSourceControlReadContexts(read, '/repo', candidate => candidate === identity ? 'account' : null, [identity]))
+      .toEqual([{ ...identity, directory: '/repo', repositoryId: 'repo-one', accountId: 'account', bindingRevision: 0, primaryRemote: 'origin' }]);
+  });
+});

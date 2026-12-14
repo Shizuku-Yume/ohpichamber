@@ -88,6 +88,13 @@ const parseEndpoint = (value: string, { ownRemote = false, trailingSlash = false
     || (parsed.protocol === 'https:' && parsed.username && !ownRemote)) {
     throw discoveryError('Git discovery endpoint is unsafe');
   }
+  if (parsed.protocol === 'ssh:') {
+    const rawPath = value.match(RAW_URL_PATH_PATTERN)?.[1];
+    if (!rawPath || /[?#\\]/.test(value) || parsed.port === '0' || value.slice(0, -rawPath.length).endsWith(':')) {
+      throw discoveryError('Git discovery endpoint is unsafe');
+    }
+    if (!trailingSlash || !value.endsWith('/')) validatePath(rawPath, { absolute: true, allowSpace: true });
+  }
   if (parsed.protocol === 'https:') parsed.username = '';
   if (trailingSlash && value.endsWith('/')) stripTrailingSlash(value, parsed);
   const endpointPath = validatePath(parsed.pathname, { absolute: true, allowSpace: true });
@@ -165,7 +172,9 @@ export function resolveGitRelativeEndpoint(value: string, parentRemoteUrl: strin
   return publicEndpoint(resolved, {
     relationship: Object.freeze({
       sameHost: parent.host === resolved.host,
-      samePort: parent.port === resolved.port,
+      samePort: parent.kind === 'ssh' && resolved.kind === 'ssh'
+        ? (parent.port ?? '22') === (resolved.port ?? '22')
+        : parent.port === resolved.port,
       path: pathRelationship(parent.endpointPath, resolved.endpointPath),
     }),
   });

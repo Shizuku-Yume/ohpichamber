@@ -15,11 +15,19 @@ export const defaultSourceControlIdentities = (descriptors: readonly SourceContr
 const getRemoteAuthority = (remote: GitRemote | null | undefined): string | null => {
  const value = remote?.pushUrl?.trim() || remote?.fetchUrl?.trim();
  if (!value) return null;
+ if (!value.includes('://')) {
+  return value.match(/^(?:[^@/:\s]+@)?([^@/:\s]+):[^?#\s]+$/)?.[1]?.toLowerCase() ?? null;
+ }
  try {
-  return new URL(value).host.toLowerCase();
+  const url = new URL(value);
+  if (url.protocol === 'ssh:') {
+   const authority = value.slice('ssh://'.length).split('/')[0];
+   if (url.password || url.port === '0' || authority.endsWith(':') || !url.pathname
+    || /[?#\\\s]/.test(value) || /\/(?:\.|%2e){1,2}(?:\/|$)/i.test(value)) return null;
+  }
+  return url.host.toLowerCase() || null;
  } catch {
-  const scpHost = value.match(/^(?:[^@/]+@)?([^:/]+):/u)?.[1];
-  return scpHost?.toLowerCase() ?? null;
+  return null;
  }
 };
 
@@ -61,7 +69,7 @@ export const getBoundSourceControlReadContexts = (
   .map((provider) => getSourceControlAuthKeyOf(provider)));
  const remotes = [...result.repository.remotes].sort((a, b) => (a.name === 'origin' ? -1 : b.name === 'origin' ? 1 : 0));
  for (const remote of remotes) {
-  const identity = resolveSourceControlIdentity(gitRemoteOf(remote), knownIdentities);
+  const identity = resolveSourceControlIdentity({ ...gitRemoteOf(remote), pushUrl: remote.fetch.displayUrl }, knownIdentities);
   if (!identity || boundInstances.has(getSourceControlAuthKeyOf(identity))) continue;
   const accountId = activeAccountFor(identity);
   if (!accountId) continue;
@@ -122,6 +130,23 @@ export const mergeIncompleteSourceControlPage = <T extends { number: number; pro
  );
 };
 
+const sshIdentity = (
+ traits: RemoteTraits, authority: string, alias: string | undefined, identities: readonly SourceControlIdentity[],
+): SourceControlIdentity | null => {
+ const host = alias?.toLowerCase() || traits.host || authority;
+ if (host.endsWith('.')) return null;
+ const explicit = identities.filter((candidate) => {
+  const ssh = candidate.instanceSshUrl && sshInstanceTraits(candidate.instanceSshUrl);
+  return ssh && ssh.host === host && ssh.port === traits.sshPort;
+ });
+ const key = (identity: SourceControlIdentity) => JSON.stringify([identity.provider, identity.instance]);
+ const configured = new Set(identities.filter((candidate) => candidate.instanceSshUrl).map(key));
+ const onHost = identities.filter((candidate) => !configured.has(key(candidate)) && instanceHost(candidate.instance) === host);
+ const exact = onHost.filter((candidate) => getIdentityAuthority(candidate) === authority);
+ const matches = explicit.length ? explicit : exact.length ? exact : onHost;
+ return new Set(matches.map(key)).size === 1 ? matches[0] : null;
+};
+
 export const resolveSourceControlTarget = (
  remotes: AliasedGitRemote[],
  identities: readonly SourceControlIdentity[],
@@ -129,14 +154,11 @@ export const resolveSourceControlTarget = (
  const targets: SourceControlTarget[] = [];
  for (const remote of remotes) {
   const authority = getRemoteAuthority(remote);
-  if (!authority && !remote.sshHostName) continue;
   const traits = remoteTraits(remote.pushUrl?.trim() || remote.fetchUrl?.trim() || '');
-  const identity = identities.find((candidate) => {
-   if (getIdentityAuthority(candidate) === authority) return true;
-   if (remote.sshHostName && instanceHost(candidate.instance) === remote.sshHostName) return true;
-   const ssh = candidate.instanceSshUrl && traits.ssh ? sshInstanceTraits(candidate.instanceSshUrl) : null;
-   return ssh !== null && ssh.host === traits.host?.replace(/\.$/, '') && ssh.port === traits.sshPort;
-  });
+  if (!authority) continue;
+  const identity = traits.ssh
+   ? sshIdentity(traits, authority, remote.sshHostName, identities)
+   : identities.find((candidate) => getIdentityAuthority(candidate) === authority);
   if (identity) targets.push({ identity, remote });
  }
  return targets.length === 1 ? targets[0] : null;
@@ -180,7 +202,7 @@ export const gitRemoteHost = (remoteUrl: string): string | null => {
 
 export const isSshRemoteUrl = (remoteUrl: string): boolean => {
  const value = remoteUrl.trim();
- if (value.startsWith('ssh://')) return true;
+ if (/^ssh:\/\//i.test(value)) return true;
  return !value.includes('://') && /^(?:[^@/:\s]+@)?[^/:\s]+:[^\s]+$/.test(value);
 };
 
@@ -191,7 +213,7 @@ export const remoteTraits = (remoteUrl: string): RemoteTraits => {
  const ssh = isSshRemoteUrl(value);
  let sshPort: number | undefined;
  if (ssh) {
-  if (value.startsWith('ssh://')) {
+  if (/^ssh:\/\//i.test(value)) {
    try { sshPort = Number(new URL(value).port || 22); }
    catch { sshPort = 22; }
   } else {

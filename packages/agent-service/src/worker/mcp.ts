@@ -1,321 +1,39 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
-import { z } from 'zod';
 import {
   CatalogWorkerIdentitySchema, CounterSchema, EntityIdSchema, JsonObjectSchema,
   MCPApplyRequestSchema, MCPAppliedRevisionsSchema, MCPCatalogReadSchema,
   MCPCatalogStateSchema, MCPConfigurationStateSchema, MCPConfigureRequestSchema,
-  MCP_OAUTH_LOOPBACK_CALLBACK_PATH, MCP_OAUTH_LOOPBACK_CALLBACK_PORT,
-  MCPOAuthConfigInputSchema, MCPOAuthPendingFlowSchema, MCPOAuthPublicConfigurationSchema,
-  MCPOAuthRequestSchema, MCPOAuthResultSchema, MCPReconnectRequestSchema,
+  type MCPOAuthRequest, type MCPOAuthResult, MCPReconnectRequestSchema,
   MCPToolSchema, MCPWorkerApplyOutcomeSchema,
-  type CatalogOperationError, type CatalogWorkerIdentity, type MCPApplyRequest,
+  type CatalogWorkerIdentity, type MCPApplyRequest,
   type MCPAppliedRevisions, type MCPCatalogRead, type MCPCatalogState,
-  type MCPConfigurationState, type MCPConfigureRequest, type MCPOAuthConfigInput,
-  type MCPOAuthPendingFlow, type MCPOAuthPublicConfiguration, type MCPOAuthRequest,
-  type MCPOAuthResult, type MCPReconnectRequest, type MCPServerConfig,
-  type MCPServerScope, type MCPTool, type MCPWorkerApplyOutcome,
+  type MCPConfigurationState, type MCPConfigureRequest, type MCPReconnectRequest,
+  type MCPWorkerApplyOutcome,
 } from '@ohpichamber/agent-contract';
 import type { MCPConnectionTestResult } from '@ohpichamber/agent-contract';
-import { parseCallbackInput } from '@oh-my-pi/pi-ai/oauth/callback-server';
 import type { AgentSession } from '@oh-my-pi/pi-coding-agent';
-import { readMCPConfigFile, writeMCPConfigFile } from '@oh-my-pi/pi-coding-agent/mcp/config-writer';
 import {
   MCPManager, type MCPAuthHandler, type MCPLoadResult, type MCPServerDetail,
   type MCPServerSummary, type MCPToolGrant, type MCPToolScope,
 } from '@oh-my-pi/pi-coding-agent/mcp/manager';
 import { cfgMcpAllowedServers } from '@oh-my-pi/pi-coding-agent/mcp/settings';
-import { createLegacyMCPToolName, createMCPToolName } from '@oh-my-pi/pi-coding-agent/mcp/tool-bridge';
-import { resolveApproval, resolveApprovalFromContext } from '@oh-my-pi/pi-coding-agent/tools/approval';
 import { cfgToolsApproval } from '@oh-my-pi/pi-coding-agent/tools/settings';
-import { LocalMcpHost } from '@oh-my-pi/pi-coding-agent/mcp/host/local';
-import { mcpUpstreams } from '@oh-my-pi/pi-coding-agent/mcp/host/peers';
-import { McpStore } from '@oh-my-pi/pi-coding-agent/mcp/host/store';
-import { discoverOAuthEndpoints, type OAuthEndpoints } from '@oh-my-pi/pi-coding-agent/mcp/oauth-discovery';
-import { resolveMcpOAuthEndpointsFromServer } from '@oh-my-pi/pi-coding-agent/mcp/oauth-reauth';
-import {
-  MCPOAuthFlow,
-  type MCPOAuthConfig, type MCPStoredOAuthCredential,
-} from '@oh-my-pi/pi-coding-agent/mcp/oauth-flow';
-import { refreshStoredManagedMcpOAuthCredential } from '@oh-my-pi/pi-coding-agent/mcp/oauth-credentials';
-import type { MCPConfigFile, MCPHttpServerConfig, MCPSseServerConfig, MCPServerConfig as SDKMCPServerConfig } from '@oh-my-pi/pi-coding-agent/mcp/types';
 import type { AuthStorage as SDKAuthStorage } from '@oh-my-pi/pi-coding-agent/session/auth-storage';
-import { withFileLock } from '@oh-my-pi/pi-utils/file-lock';
 import { ProjectionError } from '../projection/journal.ts';
-import { mcpAuthRequired } from '../mcp-auth.ts';
-import { operationErrorDetail } from '../protocol.ts';
 import { MCPDiscoveredToolSchema, MCPToolDiscoverySchema, type MCPDiscoveredTool, type MCPToolDiscovery } from './mcp/protocol.ts';
 import { NativeMcpError } from './mcp-errors.ts';
-import {
-  definition, projectUnmanagedMcpConfiguration, projectUserServers, writeUserServers,
-} from './mcp-user-file.ts';
+import { readNativeMcpConfiguration, writeNativeMcpConfiguration } from './mcp-configuration.ts';
+import type { NativeMcpDependencies } from './mcp-dependencies.ts';
+import { McpOAuth } from './mcp-oauth.ts';
+import { McpToolViews } from './mcp-tool-views.ts';
+import { McpTransports } from './mcp-transport.ts';
 
+export { readNativeMcpConfigurationIfPresent, writeNativeMcpConfiguration } from './mcp-configuration.ts';
+export type { NativeMcpDependencies } from './mcp-dependencies.ts';
 export * from './mcp/protocol.ts';
 export { NativeMcpError } from './mcp-errors.ts';
 
-type OAuthController = ConstructorParameters<typeof MCPOAuthFlow>[1];
 type NativeTools = MCPLoadResult['tools'];
 type McpSession = Pick<AgentSession, 'isDisposed' | 'settings' | 'refreshMCPTools' | 'refreshBaseSystemPrompt'>;
-type TrackedCall = { scope: MCPToolScope; releases: Map<MCPManager, () => void> };
-type ManagedFile = MCPConfigFile & { ohpichamber: MCPConfigurationState };
-type RemoteServerConfig = MCPServerConfig & { transport: Exclude<MCPServerConfig['transport'], { type: 'stdio' }> };
-
-interface OAuthFlowEntry {
-  readonly flowId: string;
-  readonly serverId: string;
-  readonly persistedRevision: string;
-  readonly workerGeneration: string;
-  readonly server: RemoteServerConfig;
-  readonly abort: AbortController;
-  requiresCallbackInput: boolean;
-  settled: boolean;
-  pendingFlow: MCPOAuthPendingFlow | undefined;
-  /** A Host policy refusal (`ProjectionError`) keeps its own code, so the panel
-   * can answer it as policy instead of as a broken provider connection. */
-  error: NativeMcpError | ProjectionError | undefined;
-  cancelReason: NativeMcpError | undefined;
-  submitInput: ((input: string) => void) | undefined;
-  done: Promise<void>;
-}
-// Only the service's definition-only native format is projected. An arbitrary
-// SDK file containing secret headers/env is not silently rewritten or exposed.
-const DefinitionSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('stdio'), command: z.string().min(1), args: z.array(z.string()), enabled: z.boolean() }),
-  z.strictObject({ type: z.literal('http'), url: z.string(), enabled: z.boolean() }),
-  z.strictObject({ type: z.literal('sse'), url: z.string(), enabled: z.boolean() }),
-]);
-const ManagedFileSchema = z.strictObject({
-  $schema: z.string().optional(),
-  mcpServers: z.record(z.string(), DefinitionSchema),
-  disabledServers: z.array(z.string()),
-  ohpichamber: MCPConfigurationStateSchema,
-});
-
-function managedFile(configuration: MCPConfigurationState): ManagedFile {
-  return {
-    mcpServers: Object.fromEntries(configuration.config.servers.map(server => [server.serverId, definition(server)])),
-    disabledServers: configuration.config.servers.filter(server => !server.enabled).map(server => server.serverId),
-    ohpichamber: configuration,
-  };
-}
-
-/** A transport/handshake failure that means the server wants authorization.
- * The rule is shared with the supervisor, because which apply path runs depends
- * only on whether a session is open. */
-function isAuthError(detail: string, config?: SDKMCPServerConfig): boolean {
-  return mcpAuthRequired({ detail, config });
-}
-
-/**
- * The child's own error text can quote what it was given, including an injected
- * credential (a provider that prints its DSN). The worker holds the resolved
- * values it handed this transport, so remove them from the detail here — the one
- * place a failure detail is formed — before it reaches the catalog, the problem
- * body or a toast. Values under four characters are skipped: blanking a token
- * that short would mangle ordinary prose without hiding anything.
- */
-function scrubCredentialValues(detail: string, config: SDKMCPServerConfig): string {
-  const remote = config.type === 'http' || config.type === 'sse';
-  const values = remote
-    ? Object.values(config.headers ?? {}).flatMap(value => value.startsWith('Bearer ') ? [value, value.slice('Bearer '.length)] : [value])
-    : Object.values(config.env ?? {});
-  let scrubbed = detail;
-  for (const value of values.filter(value => value.trim().length >= 4).sort((left, right) => right.length - left.length)) {
-    scrubbed = scrubbed.split(value).join('[redacted]');
-  }
-  return scrubbed;
-}
-
-function stripManaged(server: MCPServerConfig): MCPServerConfig {
-  const copy = { ...server };
-  delete copy.managed;
-  return copy;
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await lstat(path);
-    return true;
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false;
-    throw new NativeMcpError('MCP_CONFIG_WRITE_FAILED', 'MCP configuration could not be checked.', true);
-  }
-}
-
-/** Project ids the managed file owns. A hand-written or other-workspace file is refused, never overwritten. */
-async function managedProjectServerIds(configPath: string, workspaceId: string): Promise<Set<string>> {
-  if (!await pathExists(configPath)) return new Set();
-  let raw: MCPConfigFile;
-  try {
-    raw = await readMCPConfigFile(configPath);
-  } catch {
-    throw new NativeMcpError('CATALOG_CONFLICT', 'Hand-written or unmanaged MCP configuration cannot be mutated in place.', false);
-  }
-  const managed = ManagedFileSchema.safeParse(raw);
-  if (!managed.success || managed.data.ohpichamber.workspaceId !== workspaceId) {
-    throw new NativeMcpError('CATALOG_CONFLICT', 'Hand-written or unmanaged MCP configuration cannot be mutated in place.', false);
-  }
-  return new Set(Object.keys(managed.data.mcpServers));
-}
-
-/** Rewrites only the project-owned managed file; the user file is never touched here. */
-async function writeProjectServers(configPath: string, configuration: MCPConfigurationState): Promise<void> {
-  const servers = configuration.config.servers
-    .filter(server => server.scope !== 'user')
-    .map(server => ({ ...stripManaged(server), scope: 'project' as const }));
-  await mkdir(dirname(configPath), { recursive: true, mode: 0o700 });
-  try {
-    await withFileLock(configPath, async () => {
-      await writeMCPConfigFile(configPath, managedFile({
-        workspaceId: configuration.workspaceId,
-        persistedRevision: configuration.persistedRevision,
-        config: { servers },
-      }));
-    });
-  } catch (error) {
-    if (error instanceof NativeMcpError) throw error;
-    throw new NativeMcpError('MCP_CONFIG_WRITE_FAILED', 'MCP configuration could not be committed.', true);
-  }
-}
-
-/** Project servers commit last: the project file carries the persisted revision. */
-export async function writeNativeMcpConfiguration(
-  configPath: string,
-  captured: MCPConfigurationState,
-  userConfigPath?: string,
-): Promise<MCPConfigurationState> {
-  const configuration = MCPConfigurationStateSchema.parse(captured);
-  const userServers = configuration.config.servers.filter(server => server.scope === 'user');
-  if (userServers.length > 0 && userConfigPath === undefined) {
-    throw new NativeMcpError('MCP_CONFIG_WRITE_FAILED', 'Global user MCP storage is unavailable.', true);
-  }
-  const projectIds = await managedProjectServerIds(configPath, configuration.workspaceId);
-  const committedProjectIds = new Set(configuration.config.servers.filter(server => server.scope !== 'user').map(server => server.serverId));
-  const effectiveProjectIds = new Set([...projectIds, ...committedProjectIds]);
-  if (userConfigPath !== undefined) {
-    await writeUserServers(userConfigPath, configuration.workspaceId, userServers.map(stripManaged), effectiveProjectIds);
-  }
-  await writeProjectServers(configPath, configuration);
-  return { ...configuration, config: { servers: configuration.config.servers.map(stripManaged) } };
-}
-
-/** First-use storage may be absent; malformed or unreadable configured files still fail closed. */
-export async function readNativeMcpConfigurationIfPresent(
-  configPath: string,
-  workspaceId: string,
-  userConfigPath?: string,
-): Promise<MCPConfigurationState | null> {
-  let hasProject = false;
-  let hasUser = false;
-  try {
-    await lstat(configPath);
-    hasProject = true;
-  } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
-      throw new NativeMcpError('MCP_CONFIG_READ_FAILED', 'MCP configuration could not be read.', true);
-    }
-  }
-  if (userConfigPath) {
-    try {
-      await lstat(userConfigPath);
-      hasUser = true;
-    } catch (error) {
-      if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) {
-        throw new NativeMcpError('MCP_CONFIG_READ_FAILED', 'MCP configuration could not be read.', true);
-      }
-    }
-  }
-  if (!hasProject && !hasUser) return null;
-  return readNativeMcpConfiguration(configPath, workspaceId, userConfigPath);
-}
-
-async function readNativeMcpConfiguration(
-  configPath: string,
-  workspaceId: string,
-  userConfigPath?: string,
-): Promise<MCPConfigurationState> {
-  let projectServers: MCPServerConfig[] = [];
-  let persistedRevision = '0';
-
-  try {
-    const raw = await readMCPConfigFile(configPath);
-    const managedResult = ManagedFileSchema.safeParse(raw);
-    if (managedResult.success && managedResult.data.ohpichamber.workspaceId === workspaceId) {
-      const file = managedResult.data;
-      const expected = managedFile(file.ohpichamber);
-      if (JSON.stringify(file.mcpServers) === JSON.stringify(expected.mcpServers)
-        && JSON.stringify(file.disabledServers) === JSON.stringify(expected.disabledServers)) {
-        projectServers = file.ohpichamber.config.servers.map(s => ({ ...s, scope: 'project' as const }));
-        persistedRevision = file.ohpichamber.persistedRevision;
-      } else {
-        projectServers = projectUnmanagedMcpConfiguration(raw, workspaceId, 'project', false).config.servers;
-      }
-    } else {
-      projectServers = projectUnmanagedMcpConfiguration(raw, workspaceId, 'project', false).config.servers;
-    }
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      // Absent project file is ok
-    } else if (error instanceof NativeMcpError) {
-      throw error;
-    } else {
-      throw new NativeMcpError('MCP_CONFIG_READ_FAILED', 'MCP configuration is absent, invalid or unreadable.', true);
-    }
-  }
-
-  let userServers: MCPServerConfig[] = [];
-  if (userConfigPath) {
-    try {
-      userServers = projectUserServers(await readMCPConfigFile(userConfigPath), workspaceId);
-    } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-        // Absent user file is ok
-      } else if (error instanceof NativeMcpError) {
-        throw error;
-      } else {
-        throw new NativeMcpError('MCP_CONFIG_READ_FAILED', 'User MCP configuration is absent, invalid or unreadable.', true);
-      }
-    }
-  }
-
-  const seen = new Set<string>();
-  const mergedServers: MCPServerConfig[] = [];
-  for (const server of projectServers) {
-    if (!seen.has(server.serverId)) {
-      seen.add(server.serverId);
-      mergedServers.push(server);
-    }
-  }
-  for (const server of userServers) {
-    if (!seen.has(server.serverId)) {
-      seen.add(server.serverId);
-      mergedServers.push(server);
-    }
-  }
-
-  return {
-    workspaceId,
-    persistedRevision,
-    config: { servers: mergedServers },
-  };
-}
-
-export interface NativeMcpDependencies {
-  readonly cwd: string;
-  readonly configPath: string;
-  readonly userConfigPath?: string;
-  readonly worker: CatalogWorkerIdentity;
-  readonly authStorage: SDKAuthStorage;
-  /** Host-authorized opaque reference -> private AuthStorage provider namespace, in the namespace scope the server's owning file assigns it. */
-  readonly resolveCredentialRef: (reference: string, scope: MCPServerScope) => Promise<string>;
-  readonly resolveCommand: (server: Extract<MCPServerConfig['transport'], { type: 'stdio' }>) => Promise<string>;
-  readonly sanitizeTool: (tool: MCPTool) => MCPTool;
-  readonly onCatalog: (state: MCPCatalogState) => void;
-  /** Non-throwing observer; MCP_CLEANUP_FAILED does not undo a committed catalog. */
-  readonly onRuntimeFailure: (error: CatalogOperationError) => void;
-  readonly isCurrent: () => boolean;
-}
 
 /**
  * Stable native factory manager. Each server has a real SDK manager so replacement
@@ -324,20 +42,16 @@ export interface NativeMcpDependencies {
  */
 export class WorkerMcp extends MCPManager {
   #active = new Map<string, MCPManager>();
-  #owned = new Map<MCPManager, LocalMcpHost>();
+  readonly #oauth: McpOAuth;
+  readonly #views: McpToolViews;
+  readonly #transports: McpTransports;
   #session: McpSession | undefined;
   #stopPolicyWatch: (() => void) | undefined;
-  #scopes = new Map<MCPToolScope, MCPToolScope | null | undefined>();
-  #scopeManagers = new Set<MCPManager>();
   #promptManagers: Map<string, MCPManager> | undefined;
-  #calls = new Map<string, TrackedCall>();
-  #viewsRevision = 1;
   #closed = false;
   #tail: Promise<void> = Promise.resolve();
   #catalog: MCPCatalogState;
   #configuration: MCPConfigurationState | undefined;
-  #oauth = new Map<string, OAuthFlowEntry>();
-  #toolListeners = new Set<Parameters<MCPManager['addToolsChangedListener']>[0]>();
   #notificationListeners = new Set<Parameters<MCPManager['addNotificationListener']>[0]>();
   #statusListeners = new Set<Parameters<MCPManager['addConnectionStatusListener']>[0]>();
   #catalogListeners = new Set<Parameters<MCPManager['addCatalogChangeListener']>[0]>();
@@ -357,6 +71,30 @@ export class WorkerMcp extends MCPManager {
   constructor(private readonly deps: NativeMcpDependencies) {
     super(deps.cwd);
     this.worker = CatalogWorkerIdentitySchema.parse(deps.worker);
+    this.#oauth = new McpOAuth(deps, {
+      worker: () => this.worker,
+      assertCurrent: () => this.#assertCurrent(),
+      capture: state => this.#capture(state),
+      serialize: operation => this.#serialize(operation),
+      active: name => this.#active.has(name),
+      disconnectServer: name => this.disconnectServer(name),
+    });
+    this.#views = new McpToolViews({
+      isCurrent: () => !this.#closed && deps.isCurrent(),
+      assertCurrent: () => this.#assertCurrent(),
+      active: () => this.#active,
+      settings: () => this.#session?.settings,
+      observerFailed: () => deps.onRuntimeFailure({ code: 'MCP_OBSERVER_FAILED', detail: 'An MCP catalog observer failed.', retryable: false }),
+    });
+    this.#transports = new McpTransports(deps, {
+      assertCurrent: () => this.#assertCurrent(),
+      allowsServer: name => this.#views.allowsServer(name),
+      credentialProvider: server => this.#oauth.credentialProvider(server),
+      authHandler: () => this.#authHandler,
+      notificationsEnabled: () => this.#notificationsEnabled,
+      wire: (name, manager) => this.#wire(name, manager),
+      releaseScopes: manager => this.#views.release(manager),
+    });
     this.#catalog = MCPCatalogStateSchema.parse({
       worker: this.worker, runtimeStatus: 'unavailable',
       appliedRevision: null, catalogRevision: '0', activeServers: [], tools: [],
@@ -382,10 +120,10 @@ export class WorkerMcp extends MCPManager {
     if (this.#session === session) return;
     this.#session = session;
     this.#stopPolicyWatch = session.settings.onEffectiveChange([cfgToolsApproval, cfgMcpAllowedServers], () => {
-      this.#notifyViews();
+      this.#views.notifyViews();
       void this.#serialize(async () => {
         if (!this.#configuration) return;
-        const permitted = new Map([...this.#active].filter(([name]) => this.#allowsServer(name)));
+        const permitted = new Map([...this.#active].filter(([name]) => this.#views.allowsServer(name)));
         await this.#publish(permitted, this.#configuration, this.#catalog.appliedRevision);
       }).catch(() => {
         if (!this.#closed) this.deps.onRuntimeFailure({ code: 'MCP_APPLY_FAILED', detail: 'MCP policy refresh failed.', retryable: true });
@@ -412,7 +150,7 @@ export class WorkerMcp extends MCPManager {
       if (!server) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is not configured.', false);
       let manager: MCPManager | undefined;
       try {
-        manager = await this.#stage(server);
+        manager = await this.#transports.stage(server);
         return { ...owner, status: 'connected', toolCount: manager.getTools().length };
       } catch (error) {
         if (error instanceof ProjectionError) throw error;
@@ -420,7 +158,7 @@ export class WorkerMcp extends MCPManager {
           ...owner, status: 'failed', error: error instanceof NativeMcpError ? error.operationError
             : { code: 'MCP_RECONNECT_FAILED', detail: 'MCP connection test failed.', retryable: true }
         };
-      } finally { if (manager) await this.#release([manager]); }
+      } finally { if (manager) await this.#transports.release([manager]); }
     });
   }
 
@@ -432,8 +170,8 @@ export class WorkerMcp extends MCPManager {
   discover(captured: MCPConfigurationState): Promise<MCPToolDiscovery> {
     return this.#serialize(async () => {
       const configuration = this.#capture(captured);
-      const enabled = configuration.config.servers.filter(server => server.enabled && this.#allowsServer(server.serverId));
-      const staged = await Promise.allSettled(enabled.map(async server => ({ server, manager: await this.#stage(server) })));
+      const enabled = configuration.config.servers.filter(server => server.enabled && this.#views.allowsServer(server.serverId));
+      const staged = await Promise.allSettled(enabled.map(async server => ({ server, manager: await this.#transports.stage(server) })));
       const tools: MCPDiscoveredTool[] = [];
       const managers: MCPManager[] = [];
       try {
@@ -450,7 +188,7 @@ export class WorkerMcp extends MCPManager {
           }
         }
       } finally {
-        await this.#release(managers).catch(() => { /* discovery commits no runtime to keep */ });
+        await this.#transports.release(managers).catch(() => { /* discovery commits no runtime to keep */ });
       }
       return MCPToolDiscoverySchema.parse({
         workspaceId: configuration.workspaceId, persistedRevision: configuration.persistedRevision,
@@ -474,7 +212,7 @@ export class WorkerMcp extends MCPManager {
         throw new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration revision changed.', false);
       }
       const persisted = await writeNativeMcpConfiguration(this.deps.configPath, configuration, this.deps.userConfigPath);
-      await this.#retireIncompatibleOAuth(persisted);
+      await this.#oauth.retireIncompatible(persisted);
       return persisted;
     });
   }
@@ -486,14 +224,14 @@ export class WorkerMcp extends MCPManager {
       if (request.persistedRevision !== configuration.persistedRevision) {
         throw new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration revision changed.', false);
       }
-      await this.#retireIncompatibleOAuth(configuration);
+      await this.#oauth.retireIncompatible(configuration);
       const next = new Map<string, MCPManager>();
-      const attempts = await Promise.allSettled(configuration.config.servers.filter(server => server.enabled && this.#allowsServer(server.serverId)).map(async server => {
-        const manager = await this.#stage(server);
+      const attempts = await Promise.allSettled(configuration.config.servers.filter(server => server.enabled && this.#views.allowsServer(server.serverId)).map(async server => {
+        const manager = await this.#transports.stage(server);
         next.set(server.serverId, manager);
       }));
       if (attempts.some(attempt => attempt.status === 'rejected')) {
-        await this.#release(next.values());
+        await this.#transports.release(next.values());
         const rejections = attempts.filter((a): a is PromiseRejectedResult => a.status === 'rejected');
         const authRejection = rejections.find(r => r.reason instanceof NativeMcpError && r.reason.code === 'MCP_AUTH_REQUIRED');
         const chosen = authRejection ?? rejections[0];
@@ -505,7 +243,7 @@ export class WorkerMcp extends MCPManager {
         await this.#publish(next, configuration, configuration.persistedRevision);
         return MCPWorkerApplyOutcomeSchema.parse({ worker: this.worker, outcome: 'applied', revisions: this.#revisions(configuration) });
       } catch {
-        await this.#release([...next.values()].filter(manager => ![...this.#active.values()].includes(manager)));
+        await this.#transports.release([...next.values()].filter(manager => ![...this.#active.values()].includes(manager)));
         return this.#failed(configuration, 'MCP_APPLY_FAILED', 'MCP runtime application or cleanup failed.');
       }
     });
@@ -530,448 +268,30 @@ export class WorkerMcp extends MCPManager {
       }
       let candidate: MCPManager | undefined;
       try {
-        candidate = await this.#stage(server);
+        candidate = await this.#transports.stage(server);
         const next = new Map(this.#active);
         next.set(serverId, candidate);
         await this.#publish(next, configuration, configuration.persistedRevision);
         return this.read(configuration);
       } catch {
-        if (candidate && this.#active.get(serverId) !== candidate) await this.#release([candidate]);
+        if (candidate && this.#active.get(serverId) !== candidate) await this.#transports.release([candidate]);
         throw new NativeMcpError('MCP_RECONNECT_FAILED', 'MCP reconnect failed; retained runtime state is included.', true, this.read(configuration));
       }
     });
   }
 
-  async oauthRead(serverId: string, captured: MCPConfigurationState): Promise<MCPOAuthResult> {
-    const configuration = this.#capture(captured);
-    await this.#retireIncompatibleOAuth(configuration);
-    const server = this.#remoteServer(serverId, configuration);
-    await this.#assertPersistedServer(configuration, server);
-    const authenticated = await this.#isAuthenticated(server);
-    await this.#assertPersistedServer(configuration, server);
-    const entry = this.#oauth.get(serverId);
-    if (entry && !entry.settled && entry.pendingFlow) {
-      return MCPOAuthResultSchema.parse({
-        serverId,
-        worker: this.worker,
-        persistedRevision: configuration.persistedRevision,
-        status: 'pending',
-        authenticated,
-        pendingFlow: entry.pendingFlow,
-      });
-    }
-    // A flow that fails after the browser handoff settles with an error but has
-    // no request left to throw it from: the panel polls this read and would
-    // otherwise reset with nothing to show. Report the cause here exactly once,
-    // then retire the entry so the next read is a plain unauthenticated answer.
-    // A user cancel keeps its neutral result: #abortEntry retires the entry, so no
-    // settled entry with an error is left to read.
-    const failure = !authenticated && entry?.settled ? entry.error : undefined;
-    if (failure) {
-      if (this.#oauth.get(serverId) === entry) this.#oauth.delete(serverId);
-      return MCPOAuthResultSchema.parse({
-        serverId,
-        worker: this.worker,
-        persistedRevision: configuration.persistedRevision,
-        status: 'unauthenticated',
-        authenticated: false,
-        error: failure instanceof ProjectionError
-          ? { code: failure.code, detail: operationErrorDetail(failure.code, failure.message), retryable: failure.status >= 500 }
-          : { code: failure.code, detail: operationErrorDetail(failure.code, failure.message), retryable: failure.retryable },
-      });
-    }
-    return MCPOAuthResultSchema.parse(
-      authenticated
-        ? {
-          serverId,
-          worker: this.worker,
-          persistedRevision: configuration.persistedRevision,
-          status: 'authenticated',
-          authenticated: true,
-        }
-        : {
-          serverId,
-          worker: this.worker,
-          persistedRevision: configuration.persistedRevision,
-          status: 'unauthenticated',
-          authenticated: false,
-        },
-    );
+  oauthRead(serverId: string, captured: MCPConfigurationState): Promise<MCPOAuthResult> {
+    return this.#oauth.oauthRead(serverId, captured);
   }
 
-  async oauthExecute(serverId: string, raw: MCPOAuthRequest, captured: MCPConfigurationState): Promise<MCPOAuthResult> {
-    EntityIdSchema.parse(serverId);
-    const request = MCPOAuthRequestSchema.parse(raw);
-    if (request.workerGeneration !== this.worker.workerGeneration) {
-      throw new NativeMcpError('WORKER_GENERATION_CONFLICT', 'The MCP worker generation changed.', false);
-    }
-    const configuration = this.#capture(captured);
-    await this.#retireIncompatibleOAuth(configuration);
-    if (request.persistedRevision !== configuration.persistedRevision) {
-      throw new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration revision changed.', false);
-    }
-    const server = this.#remoteServer(serverId, configuration);
-    switch (request.action) {
-      case 'start':
-        return this.#oauthStart(serverId, request.oauth, configuration, server);
-      case 'complete':
-        return this.#oauthComplete(serverId, request.flowId, request.callbackInput, configuration, server);
-      case 'cancel':
-        return this.#oauthCancel(serverId, request.flowId, configuration, server);
-      case 'disconnect':
-        return this.#oauthDisconnect(serverId, configuration, server);
-    }
-  }
-
-  async #oauthStart(
-    serverId: string,
-    rawOAuth: MCPOAuthConfigInput | undefined,
-    configuration: MCPConfigurationState,
-    server: RemoteServerConfig,
-  ): Promise<MCPOAuthResult> {
-    const existing = this.#oauth.get(serverId);
-    if (existing && !existing.settled) {
-      // Single-flight stays, but a second click is not a catalog conflict the
-      // user must decode: the panel renders "sign-in already in progress".
-      throw new NativeMcpError('MCP_OAUTH_IN_PROGRESS', 'MCP sign-in is already in progress.', false);
-    }
-    const flowId = randomUUID();
-    const abort = new AbortController();
-    const authReady = Promise.withResolvers<MCPOAuthPendingFlow>();
-    const entry: OAuthFlowEntry = {
-      flowId,
-      serverId,
-      persistedRevision: configuration.persistedRevision,
-      workerGeneration: this.worker.workerGeneration,
-      server,
-      abort,
-      requiresCallbackInput: false,
-      settled: false,
-      pendingFlow: undefined,
-      error: undefined,
-      cancelReason: undefined,
-      submitInput: undefined,
-      done: Promise.resolve(),
-    };
-    this.#oauth.set(serverId, entry);
-    entry.done = this.#runOAuthFlow(entry, rawOAuth, authReady);
-    try {
-      const pendingFlow = await authReady.promise;
-      await this.#assertPersistedFlow(entry);
-      const authenticated = await this.#isAuthenticated(server);
-      await this.#assertPersistedFlow(entry);
-      return MCPOAuthResultSchema.parse({
-        serverId,
-        worker: this.worker,
-        persistedRevision: configuration.persistedRevision,
-        status: 'pending',
-        authenticated,
-        pendingFlow,
-      });
-    } catch (error) {
-      const wasAborted = entry.abort.signal.aborted;
-      const capturedError = error instanceof Error ? error : entry.error;
-      entry.abort.abort();
-      await entry.done;
-      if (this.#oauth.get(serverId) === entry) this.#oauth.delete(serverId);
-      throw this.#toOAuthError(capturedError, wasAborted, entry.cancelReason);
-    }
-  }
-
-  /** OMP's reauth engine probes the server anonymously and reads the
-   * `WWW-Authenticate`/`Mcp-Auth-Server` challenge before falling back to
-   * well-known metadata, which is the only way a challenge-only server
-   * (Linear-style `resource_metadata`, path-scoped issuers) advertises where to
-   * sign in. The config is bare on purpose: a saved credential would make the
-   * probe succeed and report that reauthorization is unnecessary. A user who
-   * names the issuer or the protected-resource metadata keeps that answer. */
-  async #discoverOAuthEndpoints(entry: OAuthFlowEntry, input: MCPOAuthConfigInput | undefined): Promise<OAuthEndpoints | null> {
-    if (input?.issuerUrl !== undefined || input?.resourceMetadataUrl !== undefined) {
-      return discoverOAuthEndpoints(
-        entry.server.transport.url,
-        input.issuerUrl,
-        input.resourceMetadataUrl,
-        { signal: entry.abort.signal },
-      );
-    }
-    const serverConfig: SDKMCPServerConfig = { type: entry.server.transport.type, url: entry.server.transport.url, enabled: true };
-    return resolveMcpOAuthEndpointsFromServer(serverConfig, {
-      signal: entry.abort.signal,
-      authStorage: this.deps.authStorage,
-      cwd: this.deps.cwd,
-    });
-  }
-
-  async #runOAuthFlow(
-    entry: OAuthFlowEntry,
-    rawOAuth: MCPOAuthConfigInput | undefined,
-    authReady: PromiseWithResolvers<MCPOAuthPendingFlow>,
-  ): Promise<void> {
-    try {
-      const oauthInput = rawOAuth ? MCPOAuthConfigInputSchema.parse(rawOAuth) : undefined;
-      await this.#assertPersistedFlow(entry);
-      let discovered: OAuthEndpoints | null = null;
-      if (oauthInput?.authorizationUrl === undefined || oauthInput?.tokenUrl === undefined) {
-        discovered = await this.#discoverOAuthEndpoints(entry, oauthInput);
-        this.#assertFlowCurrent(entry);
-        if (!discovered) {
-          throw new NativeMcpError('MCP_OAUTH_FAILED', 'MCP OAuth endpoints could not be discovered.', true);
-        }
-      }
-      let clientSecret: string | undefined;
-      if (oauthInput?.clientSecretRef) {
-        const provider = await this.deps.resolveCredentialRef(oauthInput.clientSecretRef, entry.server.scope);
-        const credential = this.deps.authStorage.credentials.get(provider);
-        if (credential?.type !== 'api_key') throw new NativeMcpError('MCP_CREDENTIAL_UNAVAILABLE', 'MCP OAuth client secret is unavailable.', false);
-        clientSecret = credential.key;
-      }
-      const { flowConfig, requiresCallbackInput } = this.#resolveOAuthConfigs(entry.server, oauthInput, discovered, clientSecret);
-      entry.requiresCallbackInput = requiresCallbackInput;
-      await this.#assertPersistedFlow(entry);
-      const manualInput = this.#createManualInputController(entry.abort.signal);
-      entry.submitInput = manualInput.submit;
-      const controller: OAuthController = {
-        signal: entry.abort.signal,
-        onAuth: info => {
-          const pendingCandidate: MCPOAuthPendingFlow = {
-            flowId: entry.flowId,
-            authorizationUrl: info.url,
-          };
-          // OMP advertises a `/launch` URL on its loopback listener whenever the
-          // redirect has a loopback hostname, even when that listener is only a
-          // random-port placeholder or another program's port (an SSH tunnel's
-          // route, say). When the code comes back through `complete`, no such
-          // listener is serving `/launch`, so the browser would hit a dead port.
-          if (info.launchUrl !== undefined && !entry.requiresCallbackInput) pendingCandidate.launchUrl = info.launchUrl;
-          if (info.instructions !== undefined) pendingCandidate.instructions = info.instructions;
-          const pendingFlow = MCPOAuthPendingFlowSchema.parse(pendingCandidate);
-          entry.pendingFlow = pendingFlow;
-          authReady.resolve(pendingFlow);
-        },
-        onManualCodeInput: waitSignal => manualInput.waitForInput(waitSignal),
-      };
-      const flow = new MCPOAuthFlow(flowConfig, controller);
-      const credentials = await flow.login();
-      await this.#assertPersistedFlow(entry);
-      const stored: MCPStoredOAuthCredential = {
-        ...credentials,
-        type: 'oauth',
-        authorizedAt: Date.now(),
-        tokenUrl: flowConfig.tokenUrl,
-        clientId: flow.resolvedClientId,
-        clientSecret: flowConfig.clientSecret ?? flow.registeredClientSecret,
-        resource: flow.resource,
-        authorizationUrl: flow.authorizationUrl,
-      };
-      const provider = await this.#credentialProvider(entry.server);
-      await this.#assertPersistedFlow(entry);
-      // Native credential replacement commits synchronously; reject retirement in this same turn.
-      this.#assertFlowCurrent(entry);
-      await this.deps.authStorage.credentials.set(provider, stored);
-      await this.deps.authStorage.credentials.reload();
-      await this.#assertPersistedFlow(entry);
-      if (this.deps.authStorage.credentials.get(provider)?.type !== 'oauth') {
-        throw new NativeMcpError('MCP_OAUTH_FAILED', 'MCP OAuth credential persistence failed.', true);
-      }
-    } catch (error) {
-      // A Host policy refusal is not a provider failure: keeping its code and
-      // status lets the panel answer it as a policy refusal while the
-      // provider's own sentence still travels for a genuine sign-in failure.
-      const nativeError = error instanceof ProjectionError
-        ? error
-        : this.#toOAuthError(error instanceof Error ? error : undefined, entry.abort.signal.aborted, entry.cancelReason);
-      entry.error = nativeError;
-      if (!entry.pendingFlow) {
-        if (this.#oauth.get(entry.serverId) === entry) this.#oauth.delete(entry.serverId);
-        authReady.reject(nativeError);
-      }
-    } finally {
-      entry.settled = true;
-      entry.submitInput = undefined;
-      if (!entry.pendingFlow && !entry.error) {
-        const missingUrlError = new NativeMcpError('MCP_OAUTH_FAILED', 'MCP OAuth did not produce an authorization URL.', true);
-        entry.error = missingUrlError;
-        if (this.#oauth.get(entry.serverId) === entry) this.#oauth.delete(entry.serverId);
-        authReady.reject(missingUrlError);
-      }
-    }
-  }
-
-  async #oauthComplete(
-    serverId: string,
-    flowId: string,
-    callbackInput: string | undefined,
-    configuration: MCPConfigurationState,
-    server: RemoteServerConfig,
-  ): Promise<MCPOAuthResult> {
-    const entry = this.#oauth.get(serverId);
-    if (!entry || entry.flowId !== flowId || !entry.pendingFlow) {
-      throw new NativeMcpError('MCP_OAUTH_NOT_FOUND', 'No matching MCP OAuth flow is pending.', false);
-    }
-    await this.#assertPersistedFlow(entry);
-    if (callbackInput !== undefined) {
-      const parsed = parseCallbackInput(callbackInput);
-      const expectedState = new URL(entry.pendingFlow.authorizationUrl).searchParams.get('state');
-      if (!parsed.code || (expectedState && parsed.state && parsed.state !== expectedState)) {
-        await this.#abortEntry(entry);
-        throw new NativeMcpError('MCP_OAUTH_FAILED', 'MCP OAuth callback input is invalid.', false);
-      }
-      if (!entry.settled && entry.submitInput) {
-        entry.submitInput(callbackInput);
-      }
-    } else if (!entry.settled && entry.requiresCallbackInput) {
-      await this.#abortEntry(entry);
-      throw new NativeMcpError('MCP_OAUTH_FAILED', 'A non-local OAuth redirect requires callbackInput to complete.', false);
-    }
-    await entry.done;
-    if (this.#oauth.get(serverId) === entry) this.#oauth.delete(serverId);
-    if (entry.error) throw entry.error;
-    await this.#assertPersistedServer(configuration, server);
-    const authenticated = await this.#isAuthenticated(server);
-    await this.#assertPersistedServer(configuration, server);
-    if (!authenticated) {
-      throw new NativeMcpError('MCP_OAUTH_FAILED', 'MCP OAuth credential is not available.', true);
-    }
-    return MCPOAuthResultSchema.parse({
-      serverId,
-      worker: this.worker,
-      persistedRevision: configuration.persistedRevision,
-      status: 'authenticated',
-      authenticated: true,
-    });
-  }
-
-  async #oauthCancel(
-    serverId: string,
-    flowId: string,
-    configuration: MCPConfigurationState,
-    server: RemoteServerConfig,
-  ): Promise<MCPOAuthResult> {
-    const entry = this.#oauth.get(serverId);
-    if (!entry || entry.flowId !== flowId || entry.settled) {
-      throw new NativeMcpError('MCP_OAUTH_NOT_FOUND', 'No matching MCP OAuth flow is pending.', false);
-    }
-    await this.#abortEntry(entry);
-    await this.#assertPersistedServer(configuration, server);
-    return this.oauthRead(serverId, configuration);
-  }
-
-  async #oauthDisconnect(
-    serverId: string,
-    configuration: MCPConfigurationState,
-    server: RemoteServerConfig,
-  ): Promise<MCPOAuthResult> {
-    const pending = this.#oauth.get(serverId);
-    if (pending) await this.#abortEntry(pending);
-    return this.#serialize(async () => {
-      const activeFlow = this.#oauth.get(serverId);
-      if (activeFlow) await this.#abortEntry(activeFlow);
-      await this.#assertPersistedServer(configuration, server);
-      const provider = await this.#credentialProvider(server);
-      await this.#assertPersistedServer(configuration, server);
-      await this.deps.authStorage.credentials.remove(provider);
-      await this.deps.authStorage.credentials.reload();
-      await this.#assertPersistedServer(configuration, server);
-      if (this.deps.authStorage.credentials.get(provider)?.type === 'oauth') {
-        throw new NativeMcpError('MCP_OAUTH_FAILED', 'MCP OAuth credential could not be removed.', true);
-      }
-      // Reapply/reconnect stays explicit; the revoked bearer must not continue
-      // in an old transport. Disconnecting an un-applied server is unnecessary.
-      if (this.#active.has(serverId)) await this.disconnectServer(serverId);
-      return this.oauthRead(serverId, configuration);
-    });
-  }
-
-  async #nativeConfig(server: MCPServerConfig): Promise<SDKMCPServerConfig> {
-    await this.deps.authStorage.credentials.reload();
-    if (server.transport.type === 'stdio') {
-      const env: Record<string, string> = {};
-      for (const [name, reference] of Object.entries(server.transport.envCredentialRefs ?? {})) {
-        const provider = await this.deps.resolveCredentialRef(reference, server.scope);
-        const credential = this.deps.authStorage.credentials.get(provider);
-        if (!credential) throw new NativeMcpError('MCP_CREDENTIAL_UNAVAILABLE', 'An MCP credential is not available.', false);
-        if (credential.type === 'oauth') {
-          const refreshed = await refreshStoredManagedMcpOAuthCredential(this.deps.authStorage, provider);
-          if (!refreshed.credential) throw new NativeMcpError('MCP_CREDENTIAL_UNAVAILABLE', 'An MCP credential is not available.', false);
-          env[name] = refreshed.credential.access;
-        } else env[name] = credential.key;
-      }
-      return {
-        type: 'stdio', command: await this.deps.resolveCommand(server.transport), args: server.transport.args,
-        cwd: this.deps.cwd, env, envPolicy: 'literal', enabled: true
-      };
-    }
-    let remote: MCPHttpServerConfig | MCPSseServerConfig = { type: server.transport.type, url: server.transport.url, enabled: true };
-    if (server.transport.credentialRef) {
-      const provider = await this.deps.resolveCredentialRef(server.transport.credentialRef, server.scope);
-      const credential = this.deps.authStorage.credentials.get(provider);
-      if (!credential) throw new NativeMcpError('MCP_CREDENTIAL_UNAVAILABLE', 'An MCP credential is not available.', false);
-      remote = credential.type === 'oauth'
-        ? { ...remote, auth: { type: 'oauth', credentialId: provider } }
-        : { ...remote, headers: { Authorization: `Bearer ${credential.key}` }, headerPolicy: 'origin-locked' };
-    }
-    const headerCredentialRefs = server.transport.headerCredentialRefs ?? {};
-    const headers = { ...remote.headers };
-    for (const [name, reference] of Object.entries(headerCredentialRefs)) {
-      const provider = await this.deps.resolveCredentialRef(reference, server.scope);
-      const credential = this.deps.authStorage.credentials.get(provider);
-      if (!credential) throw new NativeMcpError('MCP_CREDENTIAL_UNAVAILABLE', 'An MCP credential is not available.', false);
-      if (credential.type === 'oauth') {
-        const refreshed = await refreshStoredManagedMcpOAuthCredential(this.deps.authStorage, provider);
-        if (!refreshed.credential) throw new NativeMcpError('MCP_CREDENTIAL_UNAVAILABLE', 'An MCP credential is not available.', false);
-        headers[name] = refreshed.credential.access;
-      } else headers[name] = credential.key;
-    }
-    if (!server.transport.credentialRef) {
-      const provider = await this.#credentialProvider({ ...server, transport: server.transport });
-      if (this.deps.authStorage.credentials.get(provider)?.type === 'oauth') remote = { ...remote, auth: { type: 'oauth', credentialId: provider } };
-    }
-    if (Object.keys(headers).length > 0) return { ...remote, headers, headerPolicy: 'origin-locked' };
-    return remote;
-  }
-
-  async #stage(server: MCPServerConfig): Promise<MCPManager> {
-    if (!server.enabled) {
-      throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is disabled in the persisted configuration.', false);
-    }
-    if (!this.#allowsServer(server.serverId)) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is outside the session policy.', false);
-    const config = await this.#nativeConfig(server);
-    this.#assertCurrent();
-    if (!this.#allowsServer(server.serverId)) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server is outside the session policy.', false);
-    const host = new LocalMcpHost({ store: McpStore.memory(), upstreams: mcpUpstreams });
-    const manager = new MCPManager(this.deps.cwd, async () => ({
-      configs: { [server.serverId]: config }, sources: {}, exaApiKeys: [],
-    }), 0, host);
-    manager.setAuthStorage(this.deps.authStorage);
-    manager.setAuthHandler(this.#authHandler);
-    manager.setNotificationsEnabled(this.#notificationsEnabled);
-    this.#owned.set(manager, host);
-    try {
-      const result = await manager.connectServers({ [server.serverId]: config }, {}, undefined, 0);
-      const status = await manager.waitForStartup(30_000);
-      this.#assertCurrent();
-      const failedEntry = status.failed.find(f => f.name === server.serverId);
-      const errorMsg = failedEntry?.error || result.errors.get(server.serverId);
-      if (errorMsg || status.pending.length || !status.connected.includes(server.serverId) || !manager.getConnection(server.serverId)?.tools) {
-        const detail = scrubCredentialValues(errorMsg || (status.pending.length ? 'MCP handshake timed out' : 'MCP handshake or tools failed'), config);
-        const isAuth = isAuthError(detail, config);
-        throw new NativeMcpError(isAuth ? 'MCP_AUTH_REQUIRED' : 'MCP_APPLY_FAILED', detail, true);
-      }
-      this.#wire(server.serverId, manager);
-      return manager;
-    } catch (err) {
-      await this.#release([manager]);
-      if (err instanceof NativeMcpError) throw err;
-      const detail = scrubCredentialValues(err instanceof Error ? err.message : String(err), config);
-      const isAuth = isAuthError(detail, config);
-      throw new NativeMcpError(isAuth ? 'MCP_AUTH_REQUIRED' : 'MCP_APPLY_FAILED', detail, true);
-    }
+  oauthExecute(serverId: string, raw: MCPOAuthRequest, captured: MCPConfigurationState): Promise<MCPOAuthResult> {
+    return this.#oauth.oauthExecute(serverId, raw, captured);
   }
 
   #wire(name: string, manager: MCPManager): void {
-    const current = () => this.#visibleManager(name) === manager;
+    const current = () => this.#views.visibleManager(name) === manager;
     // The SDK emits a child-only grant without notifying the owner's prompt handler.
-    manager.addToolsChangedListener(() => { if (current()) this.#notifyViews(); });
+    manager.addToolsChangedListener(() => { if (current()) this.#views.notifyViews(); });
     manager.setOnToolsChanged(async () => {
       if (!current()) return;
       await this.#serialize(async () => {
@@ -1002,12 +322,12 @@ export class WorkerMcp extends MCPManager {
     this.#assertCurrent();
     const session = this.#session;
     if (!session || session.isDisposed) throw new NativeMcpError('MCP_APPLY_FAILED', 'The MCP session is not available.', true);
-    const nativeTools = this.#tools(next);
+    const nativeTools = this.#views.tools(next);
     const tools = nativeTools.map(tool => MCPToolSchema.parse(this.deps.sanitizeTool(MCPToolSchema.parse({
       serverId: tool.mcpServerName, toolId: tool.name, name: tool.name,
       description: tool.description ?? '', inputSchema: JsonObjectSchema.parse(tool.parameters),
     }))));
-    if ([...next].some(([name, manager]) => !this.#allowsServer(name) || manager.getConnectionStatus(name) !== 'connected')) throw new Error('MCP connection lost');
+    if ([...next].some(([name, manager]) => !this.#views.allowsServer(name) || manager.getConnectionStatus(name) !== 'connected')) throw new Error('MCP connection lost');
     const catalog = MCPCatalogStateSchema.parse({
       worker: this.worker, runtimeStatus: 'ready', appliedRevision,
       catalogRevision: CounterSchema.parse((BigInt(this.#catalog.catalogRevision) + 1n).toString()),
@@ -1022,8 +342,8 @@ export class WorkerMcp extends MCPManager {
       await session.refreshBaseSystemPrompt();
       await this.#toolsHandler?.(nativeTools);
       this.#assertCurrent();
-      if (session.isDisposed || [...next].some(([name, manager]) => !this.#allowsServer(name) || manager.getConnectionStatus(name) !== 'connected')) throw new Error('MCP runtime retired');
-      for (const manager of next.values()) this.#mirrorScopes(manager);
+      if (session.isDisposed || [...next].some(([name, manager]) => !this.#views.allowsServer(name) || manager.getConnectionStatus(name) !== 'connected')) throw new Error('MCP runtime retired');
+      for (const manager of next.values()) this.#views.mirrorScopes(manager);
     } catch (error) {
       this.#promptManagers = undefined;
       if (this.#closed || session.isDisposed) throw error;
@@ -1042,9 +362,9 @@ export class WorkerMcp extends MCPManager {
     this.#catalog = catalog;
     this.#configuration = configuration;
     this.deps.onCatalog(catalog);
-    this.#notifyViews();
+    this.#views.notifyViews();
     try {
-      await this.#release([...previous.values()].filter(manager => ![...next.values()].includes(manager)));
+      await this.#transports.release([...previous.values()].filter(manager => ![...next.values()].includes(manager)));
     } catch {
       // The new runtime is already committed. Keep ownership of the old
       // transport for close(), and report cleanup separately from apply.
@@ -1067,408 +387,35 @@ export class WorkerMcp extends MCPManager {
     const configuration = MCPConfigurationStateSchema.parse(raw);
     if (configuration.workspaceId !== this.worker.workspaceId) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP workspace does not match this worker.', false);
     if (this.#catalog.appliedRevision !== null && BigInt(configuration.persistedRevision) < BigInt(this.#catalog.appliedRevision)) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration capture is stale.', false);
-    this.#markIncompatibleOAuth(configuration);
+    this.#oauth.markIncompatible(configuration);
     return configuration;
   }
   #assertCurrent(): void {
     if (this.#closed || !this.deps.isCurrent()) throw new NativeMcpError('WORKER_GENERATION_CONFLICT', 'The MCP worker generation is retired.', false);
-  }
-  #assertFlowCurrent(entry: OAuthFlowEntry): void {
-    this.#assertCurrent();
-    if (this.#oauth.get(entry.serverId) !== entry) {
-      throw entry.cancelReason ?? new NativeMcpError('MCP_OAUTH_CANCELLED', 'MCP OAuth was cancelled.', false);
-    }
-    if (entry.abort.signal.aborted) {
-      throw entry.cancelReason ?? new NativeMcpError('MCP_OAUTH_CANCELLED', 'MCP OAuth was cancelled.', false);
-    }
-  }
-  async #assertPersistedServer(configuration: MCPConfigurationState, server: RemoteServerConfig): Promise<void> {
-    this.#assertCurrent();
-    const persisted = await readNativeMcpConfiguration(this.deps.configPath, this.worker.workspaceId, this.deps.userConfigPath);
-    this.#assertCurrent();
-    if (persisted.persistedRevision !== configuration.persistedRevision) {
-      await this.#retireIncompatibleOAuth(persisted);
-      throw new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration revision changed.', false);
-    }
-    const persistedServer = this.#remoteServer(server.serverId, persisted);
-    if (JSON.stringify(persistedServer) !== JSON.stringify(server)) {
-      await this.#retireIncompatibleOAuth(persisted);
-      throw new NativeMcpError('CATALOG_CONFLICT', 'MCP server configuration changed.', false);
-    }
-  }
-  async #assertPersistedFlow(entry: OAuthFlowEntry): Promise<void> {
-    this.#assertFlowCurrent(entry);
-    const persisted = await readNativeMcpConfiguration(this.deps.configPath, this.worker.workspaceId, this.deps.userConfigPath);
-    this.#assertFlowCurrent(entry);
-    const persistedServer = persisted.config.servers.find(item => item.serverId === entry.serverId);
-    if (persisted.persistedRevision !== entry.persistedRevision
-      || !persistedServer
-      || JSON.stringify(persistedServer) !== JSON.stringify(entry.server)) {
-      const conflict = new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration changed during OAuth.', false);
-      entry.cancelReason = conflict;
-      entry.abort.abort();
-      if (this.#oauth.get(entry.serverId) === entry) this.#oauth.delete(entry.serverId);
-      throw conflict;
-    }
-  }
-  #markIncompatibleOAuth(configuration: MCPConfigurationState): void {
-    for (const [serverId, entry] of this.#oauth) {
-      const currentServer = configuration.config.servers.find(item => item.serverId === serverId);
-      if (entry.persistedRevision !== configuration.persistedRevision
-        || !currentServer
-        || JSON.stringify(currentServer) !== JSON.stringify(entry.server)) {
-        entry.cancelReason = new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration changed during OAuth.', false);
-        entry.abort.abort();
-      }
-    }
-  }
-  async #retireIncompatibleOAuth(configuration: MCPConfigurationState): Promise<void> {
-    const incompatible: OAuthFlowEntry[] = [];
-    for (const [serverId, entry] of this.#oauth) {
-      const currentServer = configuration.config.servers.find(item => item.serverId === serverId);
-      if (entry.persistedRevision !== configuration.persistedRevision
-        || !currentServer
-        || JSON.stringify(currentServer) !== JSON.stringify(entry.server)) {
-        entry.cancelReason = new NativeMcpError('CATALOG_CONFLICT', 'MCP configuration changed during OAuth.', false);
-        incompatible.push(entry);
-      }
-    }
-    for (const entry of incompatible) await this.#abortEntry(entry);
-  }
-  async #abortEntry(entry: OAuthFlowEntry): Promise<void> {
-    entry.abort.abort();
-    await entry.done;
-    if (this.#oauth.get(entry.serverId) === entry) this.#oauth.delete(entry.serverId);
-  }
-  async #credentialProvider(server: RemoteServerConfig): Promise<string> {
-    return server.transport.credentialRef
-      ? await this.deps.resolveCredentialRef(server.transport.credentialRef, server.scope)
-      : `ohpichamber-mcp-oauth-${createHash('sha256').update(JSON.stringify([this.worker.workspaceId, server.serverId, server.transport.url])).digest('hex')}`;
-  }
-  async #isAuthenticated(server: RemoteServerConfig): Promise<boolean> {
-    const provider = await this.#credentialProvider(server);
-    await this.deps.authStorage.credentials.reload();
-    this.#assertCurrent();
-    return this.deps.authStorage.credentials.get(provider)?.type === 'oauth';
-  }
-  #publicOAuthConfig(input: MCPOAuthConfigInput | undefined): MCPOAuthPublicConfiguration {
-    const candidate: MCPOAuthPublicConfiguration = {};
-    if (!input) return MCPOAuthPublicConfigurationSchema.parse(candidate);
-    if (input.authorizationUrl !== undefined) candidate.authorizationUrl = input.authorizationUrl;
-    if (input.tokenUrl !== undefined) candidate.tokenUrl = input.tokenUrl;
-    if (input.issuerUrl !== undefined) candidate.issuerUrl = input.issuerUrl;
-    if (input.registrationUrl !== undefined) candidate.registrationUrl = input.registrationUrl;
-    if (input.resourceMetadataUrl !== undefined) candidate.resourceMetadataUrl = input.resourceMetadataUrl;
-    if (input.clientId !== undefined) candidate.clientId = input.clientId;
-    if (input.scopes !== undefined) candidate.scopes = input.scopes;
-    if (input.prompt !== undefined) candidate.prompt = input.prompt;
-    if (input.redirectUri !== undefined) candidate.redirectUri = input.redirectUri;
-    if (input.callbackPort !== undefined) candidate.callbackPort = input.callbackPort;
-    if (input.callbackPath !== undefined) candidate.callbackPath = input.callbackPath;
-    if (input.resource !== undefined) candidate.resource = input.resource;
-    if (input.stripSameOriginResource !== undefined) candidate.stripSameOriginResource = input.stripSameOriginResource;
-    return MCPOAuthPublicConfigurationSchema.parse(candidate);
-  }
-  #resolveOAuthConfigs(
-    server: RemoteServerConfig,
-    input: MCPOAuthConfigInput | undefined,
-    discovered: OAuthEndpoints | null,
-    clientSecret: string | undefined,
-  ) {
-    const authorizationUrl = input?.authorizationUrl ?? discovered?.authorizationUrl;
-    const tokenUrl = input?.tokenUrl ?? discovered?.tokenUrl;
-    if (!authorizationUrl || !tokenUrl) {
-      throw new NativeMcpError('MCP_OAUTH_FAILED', 'MCP OAuth authorization and token endpoints are required.', false);
-    }
-    const discoveredClientId = discovered?.clientId && discovered.clientId.trim().length > 0
-      ? discovered.clientId.trim()
-      : undefined;
-    const issuerUrl = input?.issuerUrl ?? discovered?.issuerUrl;
-    const registrationUrl = input?.registrationUrl ?? discovered?.registrationUrl;
-    const resourceMetadataUrl = input?.resourceMetadataUrl;
-    const clientId = input?.clientId ?? discoveredClientId;
-    const scopes = input?.scopes ?? discovered?.scopes;
-    const prompt = input?.prompt;
-    // A runtime whose browser can reach this machine signs in on the Agent
-    // Service's own loopback listener. Pinning it (rather than OMP's port 3000
-    // with a random fallback) keeps the redirect stable across attempts, which
-    // is what a provider's registered client expects. A caller that names a
-    // Host callback (remote web, mobile) keeps that URI, and the flow then
-    // completes through the `complete` action instead of the loopback listener.
-    const redirectUri = input?.redirectUri
-      ?? `http://localhost:${input?.callbackPort ?? MCP_OAUTH_LOOPBACK_CALLBACK_PORT}${input?.callbackPath ?? MCP_OAUTH_LOOPBACK_CALLBACK_PATH}`;
-    const callbackPort = input?.callbackPort;
-    const callbackPath = input?.callbackPath;
-    const advertisedResource = input?.resource ?? discovered?.resource;
-    const resource = advertisedResource ?? server.transport.url;
-    const stripSameOriginResource = input?.stripSameOriginResource ?? advertisedResource === undefined;
-    let publicConfig: MCPOAuthPublicConfiguration;
-    try {
-      publicConfig = this.#publicOAuthConfig({
-        authorizationUrl,
-        tokenUrl,
-        issuerUrl,
-        registrationUrl,
-        resourceMetadataUrl,
-        clientId,
-        scopes,
-        prompt,
-        redirectUri,
-        callbackPort,
-        callbackPath,
-        resource,
-        stripSameOriginResource,
-      });
-    } catch {
-      throw new NativeMcpError('MCP_OAUTH_FAILED', 'MCP OAuth configuration or discovered endpoints are invalid.', false);
-    }
-    const flowConfig: MCPOAuthConfig = {
-      authorizationUrl,
-      tokenUrl,
-      resource,
-      stripSameOriginResource,
-    };
-    if (publicConfig.issuerUrl !== undefined) flowConfig.issuerUrl = publicConfig.issuerUrl;
-    if (publicConfig.registrationUrl !== undefined) flowConfig.registrationUrl = publicConfig.registrationUrl;
-    if (publicConfig.clientId !== undefined) flowConfig.clientId = publicConfig.clientId;
-    if (clientSecret !== undefined) flowConfig.clientSecret = clientSecret;
-    if (publicConfig.scopes !== undefined) flowConfig.scopes = publicConfig.scopes;
-    if (publicConfig.prompt !== undefined) flowConfig.prompt = publicConfig.prompt;
-    if (publicConfig.redirectUri !== undefined) flowConfig.redirectUri = publicConfig.redirectUri;
-    if (publicConfig.callbackPort !== undefined) flowConfig.callbackPort = publicConfig.callbackPort;
-    if (publicConfig.callbackPath !== undefined) flowConfig.callbackPath = publicConfig.callbackPath;
-    const listenerPort = publicConfig.callbackPort ?? MCP_OAUTH_LOOPBACK_CALLBACK_PORT;
-    const listenerPath = publicConfig.callbackPath ?? MCP_OAUTH_LOOPBACK_CALLBACK_PATH;
-    const redirect = publicConfig.redirectUri ? new URL(publicConfig.redirectUri) : undefined;
-    // A redirect completes locally only when it is exactly the listener this
-    // flow binds. Any other URI — a Host route, a custom scheme, or a loopback
-    // port that belongs to something else (an SSH tunnel, say) — reaches a
-    // different listener, so the code has to arrive through the `complete`
-    // action instead of this one.
-    const localLoopback = redirect !== undefined
-      && redirect.protocol === 'http:'
-      && (redirect.hostname === 'localhost' || redirect.hostname === '127.0.0.1' || redirect.hostname === '[::1]')
-      && Number(redirect.port || '80') === listenerPort
-      && redirect.pathname === listenerPath;
-    const requiresCallbackInput = redirect !== undefined && !localLoopback;
-    // A non-local redirect never returns here, and OMP would otherwise bind its
-    // default port 3000 (and refuse to sign in at all when a dev server holds
-    // it) or a loopback port that is already someone else's. A random port keeps
-    // the unused listener out of everyone's way; the code arrives through the
-    // `complete` action instead.
-    if (requiresCallbackInput && flowConfig.callbackPort === undefined) flowConfig.callbackPort = 0;
-    return { publicConfig, flowConfig, requiresCallbackInput };
-  }
-  #createManualInputController(flowSignal: AbortSignal) {
-    let queued: string | undefined;
-    let waiter: ((value: string) => void) | undefined;
-    return {
-      submit: (input: string) => {
-        if (waiter) {
-          const resolve = waiter;
-          waiter = undefined;
-          resolve(input);
-          return;
-        }
-        queued = input;
-      },
-      waitForInput: (waitSignal?: AbortSignal) => {
-        if (flowSignal.aborted || waitSignal?.aborted) {
-          return Promise.resolve('');
-        }
-        if (queued !== undefined) {
-          const value = queued;
-          queued = undefined;
-          return Promise.resolve(value);
-        }
-        const deferred = Promise.withResolvers<string>();
-        const cleanup = () => {
-          flowSignal.removeEventListener('abort', onAbort);
-          waitSignal?.removeEventListener('abort', onAbort);
-        };
-        const onAbort = () => {
-          cleanup();
-          if (waiter === resolveInput) waiter = undefined;
-          deferred.resolve('');
-        };
-        const resolveInput = (value: string) => {
-          cleanup();
-          deferred.resolve(value);
-        };
-        waiter = resolveInput;
-        flowSignal.addEventListener('abort', onAbort, { once: true });
-        waitSignal?.addEventListener('abort', onAbort, { once: true });
-        return deferred.promise;
-      },
-    };
-  }
-  /** The provider's own sentence is the diagnostic: OMP writes DCR rejection,
-   * issuer mismatch, token exchange, port-in-use and state-mismatch causes for a
-   * reader, and replacing them with one opaque line hides the only actionable
-   * detail the user has. A native code wins because it carries the status map;
-   * a Host policy refusal keeps its own code so the panel can answer it as
-   * policy rather than as a provider failure. */
-  #toOAuthError(error: Error | undefined, aborted: boolean, cancelReason?: NativeMcpError): NativeMcpError | ProjectionError {
-    if (cancelReason) return cancelReason;
-    if (error instanceof NativeMcpError || error instanceof ProjectionError) return error;
-    if (aborted) return new NativeMcpError('MCP_OAUTH_CANCELLED', 'MCP OAuth was cancelled.', false);
-    if (error?.message.trim()) {
-      // OMP folds a rejected dynamic client registration into one sentence
-      // (`#missingClientIdError`: "…dynamic client registration was rejected
-      // (POST … → HTTP 403 — unapproved_client)…"); the stable code lets the
-      // panel pre-fill and focus its client-ID field.
-      const rejected = /dynamic client registration was rejected|unapproved_client/i.test(error.message);
-      return new NativeMcpError(rejected ? 'MCP_OAUTH_CLIENT_REGISTRATION_REJECTED' : 'MCP_OAUTH_FAILED', error.message, false);
-    }
-    return new NativeMcpError('MCP_OAUTH_FAILED', 'MCP OAuth authentication failed.', true);
   }
   #serialize<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.#tail.then(() => { this.#assertCurrent(); return operation(); });
     this.#tail = result.then(() => undefined, () => undefined);
     return result;
   }
-  async #release(managers: Iterable<MCPManager>): Promise<void> {
-    const results = await Promise.allSettled([...managers].map(async manager => {
-      if (this.#scopeManagers.delete(manager)) {
-        for (const call of this.#calls.values()) {
-          call.releases.get(manager)?.();
-          call.releases.delete(manager);
-        }
-        for (const scope of this.#scopes.keys()) manager.closeToolScope(scope);
-      }
-      try { await manager.disconnectAll(); }
-      finally { await this.#owned.get(manager)?.dispose(); }
-      this.#owned.delete(manager);
-    }));
-    if (results.some(result => result.status === 'rejected')) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP transport cleanup failed.', true);
-  }
-  #remoteServer(serverId: string, configuration: MCPConfigurationState): RemoteServerConfig {
-    EntityIdSchema.parse(serverId);
-    const server = configuration.config.servers.find(item => item.serverId === serverId);
-    if (!server || server.transport.type === 'stdio') throw new NativeMcpError('MCP_OAUTH_FAILED', 'OAuth requires a configured HTTP or SSE server.', false);
-    return { ...server, transport: server.transport };
-  }
-  #visibleManager(name: string): MCPManager | undefined {
-    return !this.#closed && this.deps.isCurrent() && this.#allowsServer(name) ? this.#active.get(name) : undefined;
-  }
 
-  #allowsServer(name: string): boolean {
-    const allowed = this.#session && cfgMcpAllowedServers.get(this.#session.settings);
-    return !allowed?.length || allowed.includes(name);
-  }
-
-  // A view can only narrow native visibility. Prompt/allow decisions still belong to OMP at execution.
-  #toolPolicy(): (tool: Pick<NativeTools[number], 'name' | 'legacyName'>) => boolean {
-    const { approvalMode, userPolicies } = resolveApprovalFromContext({ settings: this.#session?.settings });
-    return tool => resolveApproval({ name: tool.name, legacyName: tool.legacyName }, undefined, approvalMode, userPolicies).policy !== 'deny';
-  }
-
-  #tools(managers: Map<string, MCPManager>, scope?: MCPToolScope): NativeTools {
-    const permits = this.#toolPolicy();
-    return [...managers].flatMap(([name, manager]) => this.#allowsServer(name)
-      ? manager.getTools(scope).filter(tool => tool.mcpServerName === name && permits(tool)) : []
-    ).sort((a, b) => a.name.localeCompare(b.name));
-  }
-
-  override getTools(scope?: MCPToolScope): NativeTools {
-    if (this.#closed || !this.deps.isCurrent() || (scope !== undefined && !this.#scopes.has(scope))) return [];
-    return this.#tools(this.#active, scope);
-  }
-
-  override get toolViewsRevision(): number { return this.#viewsRevision; }
-
-  #notifyViews(): void {
-    this.#viewsRevision++;
-    for (const listener of this.#toolListeners) {
-      try { listener(); }
-      catch { this.deps.onRuntimeFailure({ code: 'MCP_OBSERVER_FAILED', detail: 'An MCP catalog observer failed.', retryable: false }); }
-    }
-  }
-
-  #mirrorScopes(manager: MCPManager): void {
-    if (this.#scopeManagers.has(manager)) return;
-    const opened: MCPToolScope[] = [];
-    try {
-      for (const [scope, seed] of this.#scopes) {
-        if (!manager.openToolScope(scope, seed)) throw new NativeMcpError('CATALOG_CONFLICT', 'MCP tool view is already owned.', false);
-        opened.push(scope);
-      }
-      this.#scopeManagers.add(manager);
-    } catch (error) {
-      for (const scope of opened) manager.closeToolScope(scope);
-      throw error;
-    }
-  }
+  override getTools(scope?: MCPToolScope): NativeTools { return this.#views.getTools(scope); }
+  override get toolViewsRevision(): number { return this.#views.toolViewsRevision; }
 
   override openToolScope(scope: MCPToolScope, seed?: MCPToolScope | null): boolean {
-    this.#assertCurrent();
-    // "owner" is the SDK's implicit root, never a child view we may open or dispose.
-    if (!scope || scope === 'owner' || this.#scopes.has(scope)) return false;
-    if (seed != null && seed !== 'owner' && !this.#scopes.has(seed)) return false;
-    const opened: MCPManager[] = [];
-    try {
-      for (const manager of this.#scopeManagers) {
-        if (!manager.openToolScope(scope, seed)) return false;
-        opened.push(manager);
-      }
-      this.#scopes.set(scope, seed);
-      this.#viewsRevision++;
-      return true;
-    } finally {
-      if (!this.#scopes.has(scope)) for (const manager of opened) manager.closeToolScope(scope);
-    }
+    return this.#views.openToolScope(scope, seed);
   }
 
   override closeToolScope(scope: MCPToolScope): MCPToolGrant[] {
-    if (!this.#scopes.delete(scope)) return [];
-    for (const [id, call] of this.#calls) if (call.scope === scope) this.#releaseCall(id, call);
-    const grants: MCPToolGrant[] = [];
-    for (const manager of this.#scopeManagers) {
-      for (const grant of manager.closeToolScope(scope)) {
-        if (this.#visibleManager(grant.server) === manager && this.#allowsGrant(grant)) grants.push(grant);
-      }
-    }
-    this.#viewsRevision++;
-    return grants;
-  }
-
-  #allowsGrant(grant: MCPToolGrant): boolean {
-    return typeof grant.tool === 'string' && this.#toolPolicy()({
-      name: createMCPToolName(grant.server, grant.tool), legacyName: createLegacyMCPToolName(grant.server, grant.tool),
-    });
+    return this.#views.closeToolScope(scope);
   }
 
   override grantToolScope(scope: MCPToolScope, tools: readonly MCPToolGrant[]): void {
-    if (this.#closed || !this.deps.isCurrent() || !this.#scopes.has(scope)) return;
-    for (const grant of tools) {
-      const manager = this.#visibleManager(grant.server);
-      // Only the current server manager can validate its issuer and the live entry id.
-      if (manager && this.#allowsGrant(grant)) manager.grantToolScope(scope, [grant]);
-    }
-    this.#viewsRevision++;
+    this.#views.grantToolScope(scope, tools);
   }
 
   override trackToolCall(scope: MCPToolScope, toolCallId: string): () => void {
-    this.#assertCurrent();
-    if (!this.#scopes.has(scope) || !toolCallId || this.#calls.has(toolCallId)) {
-      throw new NativeMcpError('CATALOG_CONFLICT', 'MCP tool call has no unique live view.', false);
-    }
-    const call: TrackedCall = { scope, releases: new Map() };
-    this.#calls.set(toolCallId, call);
-    try {
-      for (const manager of this.#active.values()) call.releases.set(manager, manager.trackToolCall(scope, toolCallId));
-      return () => this.#releaseCall(toolCallId, call);
-    } catch (error) {
-      this.#releaseCall(toolCallId, call);
-      throw error;
-    }
-  }
-
-  #releaseCall(id: string, call: TrackedCall): void {
-    if (this.#calls.get(id) !== call) return;
-    this.#calls.delete(id);
-    for (const release of call.releases.values()) release();
-    call.releases.clear();
+    return this.#views.trackToolCall(scope, toolCallId);
   }
 
   override listServers(): MCPServerSummary[] {
@@ -1479,12 +426,12 @@ export class WorkerMcp extends MCPManager {
   }
 
   override describeServer(name: string): MCPServerDetail | undefined {
-    const manager = this.#visibleManager(name);
+    const manager = this.#views.visibleManager(name);
     const detail = manager?.describeServer(name);
     if (!manager || !detail) return undefined;
     return {
       name, origin: 'config', transport: detail.transport, status: detail.status,
-      tools: manager.getTools().filter(this.#toolPolicy()).map(tool => tool.name),
+      tools: manager.getTools().filter(this.#views.toolPolicy()).map(tool => tool.name),
       resources: detail.resources, resourceTemplates: detail.resourceTemplates, prompts: detail.prompts,
     };
   }
@@ -1499,31 +446,31 @@ export class WorkerMcp extends MCPManager {
     throw new NativeMcpError('UNSUPPORTED_CAPABILITY', 'MCP restart requires a revision-checked Host reconnect.', false);
   }
   override getConnectedServers(): string[] { return this.getAllServerNames().filter(name => this.getConnectionStatus(name) === 'connected'); }
-  override getAllServerNames(): string[] { return [...this.#active.keys()].filter(name => this.#visibleManager(name)); }
-  override getConnection(name: string) { return this.#visibleManager(name)?.getConnection(name); }
-  override getConnectionStatus(name: string) { return this.#visibleManager(name)?.getConnectionStatus(name) ?? 'disconnected'; }
-  override getServerConfig(name: string) { return this.#visibleManager(name)?.getServerConfig(name); }
-  override getSource(name: string) { return this.#visibleManager(name)?.getSource(name); }
-  override getServerResources(name: string) { return this.#visibleManager(name)?.getServerResources(name); }
-  override getServerPrompts(name: string) { return this.#visibleManager(name)?.getServerPrompts(name); }
+  override getAllServerNames(): string[] { return [...this.#active.keys()].filter(name => this.#views.visibleManager(name)); }
+  override getConnection(name: string) { return this.#views.visibleManager(name)?.getConnection(name); }
+  override getConnectionStatus(name: string) { return this.#views.visibleManager(name)?.getConnectionStatus(name) ?? 'disconnected'; }
+  override getServerConfig(name: string) { return this.#views.visibleManager(name)?.getServerConfig(name); }
+  override getSource(name: string) { return this.#views.visibleManager(name)?.getSource(name); }
+  override getServerResources(name: string) { return this.#views.visibleManager(name)?.getServerResources(name); }
+  override getServerPrompts(name: string) { return this.#views.visibleManager(name)?.getServerPrompts(name); }
   override getServerInstructions(): Map<string, string> {
     if (this.#closed || !this.deps.isCurrent()) return new Map();
     return new Map([...(this.#promptManagers ?? this.#active)].flatMap(([name, manager]) =>
-      this.#allowsServer(name) ? [...manager.getServerInstructions()] : []));
+      this.#views.allowsServer(name) ? [...manager.getServerInstructions()] : []));
   }
-  override async waitForConnection(name: string) { const manager = this.#visibleManager(name); if (!manager) throw new NativeMcpError('MCP_RECONNECT_FAILED', 'MCP server is not active.', true); return manager.waitForConnection(name); }
-  override async ensureServerResources(name: string): Promise<void> { const manager = this.#visibleManager(name); if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true); await manager.ensureServerResources(name); }
-  override async readServerResource(...args: Parameters<MCPManager['readServerResource']>) { return this.#visibleManager(args[0])?.readServerResource(...args); }
-  override async executePrompt(...args: Parameters<MCPManager['executePrompt']>) { return this.#visibleManager(args[0])?.executePrompt(...args); }
-  override async refreshServerTools(name: string): Promise<void> { const manager = this.#visibleManager(name); if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true); await manager.refreshServerTools(name); }
+  override async waitForConnection(name: string) { const manager = this.#views.visibleManager(name); if (!manager) throw new NativeMcpError('MCP_RECONNECT_FAILED', 'MCP server is not active.', true); return manager.waitForConnection(name); }
+  override async ensureServerResources(name: string): Promise<void> { const manager = this.#views.visibleManager(name); if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true); await manager.ensureServerResources(name); }
+  override async readServerResource(...args: Parameters<MCPManager['readServerResource']>) { return this.#views.visibleManager(args[0])?.readServerResource(...args); }
+  override async executePrompt(...args: Parameters<MCPManager['executePrompt']>) { return this.#views.visibleManager(args[0])?.executePrompt(...args); }
+  override async refreshServerTools(name: string): Promise<void> { const manager = this.#views.visibleManager(name); if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true); await manager.refreshServerTools(name); }
   override async refreshAllTools(): Promise<void> { await Promise.all([...this.#active.values()].map(manager => manager.refreshAllTools())); }
   override async refreshServerResources(name: string): Promise<void> {
-    const manager = this.#visibleManager(name);
+    const manager = this.#views.visibleManager(name);
     if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true);
     await manager.refreshServerResources(name);
   }
   override async refreshServerPrompts(name: string): Promise<void> {
-    const manager = this.#visibleManager(name);
+    const manager = this.#views.visibleManager(name);
     if (!manager) throw new NativeMcpError('MCP_APPLY_FAILED', 'MCP server is not active.', true);
     await manager.refreshServerPrompts(name);
   }
@@ -1549,7 +496,9 @@ export class WorkerMcp extends MCPManager {
   override setAuthHandler(handler: MCPAuthHandler | undefined): void { this.#authHandler = handler; for (const manager of this.#active.values()) manager.setAuthHandler(handler); }
   override setNotificationsEnabled(enabled: boolean): void { this.#notificationsEnabled = enabled; for (const manager of this.#active.values()) manager.setNotificationsEnabled(enabled); }
   override getNotificationState() { return { enabled: this.#notificationsEnabled, subscriptions: new Map([...this.#active.values()].flatMap(manager => [...manager.getNotificationState().subscriptions])) }; }
-  override addToolsChangedListener(listener: Parameters<MCPManager['addToolsChangedListener']>[0]): () => void { this.#toolListeners.add(listener); return () => { this.#toolListeners.delete(listener); }; }
+  override addToolsChangedListener(listener: Parameters<MCPManager['addToolsChangedListener']>[0]): () => void {
+    return this.#views.addToolsChangedListener(listener);
+  }
   override addNotificationListener(listener: Parameters<MCPManager['addNotificationListener']>[0]): () => void { this.#notificationListeners.add(listener); return () => { this.#notificationListeners.delete(listener); }; }
   override addConnectionStatusListener(listener: Parameters<MCPManager['addConnectionStatusListener']>[0]): () => void { this.#statusListeners.add(listener); return () => { this.#statusListeners.delete(listener); }; }
   override addCatalogChangeListener(listener: Parameters<MCPManager['addCatalogChangeListener']>[0]): () => void { this.#catalogListeners.add(listener); return () => { this.#catalogListeners.delete(listener); }; }
@@ -1557,8 +506,8 @@ export class WorkerMcp extends MCPManager {
   override setOnResourcesChanged(handler: Parameters<MCPManager['setOnResourcesChanged']>[0]): void { this.#resourcesHandler = handler; }
   override setOnPromptsChanged(handler: Parameters<MCPManager['setOnPromptsChanged']>[0]): void { this.#promptsHandler = handler; for (const name of this.getConnectedServers()) if (this.getServerPrompts(name)?.length) handler(name); }
   override async disconnectServer(name: string): Promise<void> {
-    const pending = this.#oauth.get(name);
-    if (pending) await this.#abortEntry(pending);
+    const pending = this.#oauth.abort(name);
+    if (pending) await pending;
     const manager = this.#active.get(name);
     if (!manager) throw new NativeMcpError('MCP_RECONNECT_FAILED', 'MCP server is not active.', false);
     await manager.disconnectServer(name);
@@ -1568,7 +517,7 @@ export class WorkerMcp extends MCPManager {
   }
   override async reconnectServer(name: string, options?: Parameters<MCPManager['reconnectServer']>[1]) {
     this.#assertCurrent();
-    const manager = this.#visibleManager(name);
+    const manager = this.#views.visibleManager(name);
     if (!manager) throw new NativeMcpError('MCP_RECONNECT_FAILED', 'MCP server is not active.', true);
     return manager.reconnectServer(name, options);
   }
@@ -1577,14 +526,9 @@ export class WorkerMcp extends MCPManager {
     this.#closed = true;
     this.#stopPolicyWatch?.();
     this.#stopPolicyWatch = undefined;
-    for (const scope of this.#scopes.keys()) this.closeToolScope(scope);
-    this.#viewsRevision++;
-    this.#toolListeners.clear();
-    const pending = [...this.#oauth.values()];
-    this.#oauth.clear();
-    for (const flow of pending) flow.abort.abort();
-    await Promise.allSettled(pending.map(flow => flow.done));
-    await this.#release(this.#owned.keys());
+    this.#views.close();
+    await this.#oauth.close();
+    await this.#transports.close();
     await this.#tail;
     this.#active.clear();
     this.#session = undefined;

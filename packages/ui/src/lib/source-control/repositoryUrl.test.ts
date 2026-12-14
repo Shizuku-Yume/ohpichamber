@@ -77,3 +77,10 @@ test('a provider without nested namespaces names a project by owner and name onl
   expect(link('https://ghe.example.com/team/repo.git', identities)).toEqual({ provider: 'github', url: 'https://ghe.example.com/team/repo' });
   expect(link('https://ghe.example.com/team/sub/repo.git', identities)).toBeNull();
 });
+
+test('a non-default SSH port never replaces the configured browser port or prefix', () => {
+  const self = { provider: 'mergehost', instance: 'https://code.example.com:8443/forge' };
+  expect(link('ssh://git@code.example.com:2222/group/sub/repo.git', [self])).toEqual({
+    provider: 'mergehost', url: 'https://code.example.com:8443/forge/group/sub/repo',
+  });
+});

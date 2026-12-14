@@ -34,9 +34,7 @@ import { createNgrokTunnelProvider } from './lib/tunnels/providers/ngrok.js';
 import { createTailscaleTunnelProvider } from './lib/tunnels/providers/tailscale.js';
 import { allowsLocalDevOrigins, buildFrameAncestorsPolicy, createClientCorsMiddleware, createRequestSecurityRuntime } from './lib/security/request-security.js';
 import {
- getUnauthenticatedLanErrorMessage,
  isNetworkExposedBindHost,
- isUnsafeUnauthenticatedLanAllowed,
  readAdvertisedLanUrl,
  resolveDirectLanCandidates,
 } from './lib/security/bind-host.js';
@@ -1586,9 +1584,8 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
  if (
   isNetworkExposedBindHost(effectiveBindHost)
   && !(isString(uiPassword) && uiPassword.trim().length > 0)
-  && !isUnsafeUnauthenticatedLanAllowed(process.env)
  ) {
-  throw new Error(getUnauthenticatedLanErrorMessage(effectiveBindHost));
+  console.warn(`[server] Listening on ${effectiveBindHost} without a UI password; LAN clients can connect directly.`);
  }
  const tryCfTunnel = options.tryCfTunnel === true;
  const apiOnly = options.apiOnly === true || isEnvFlagEnabled(process.env.OHPICHAMBER_API_ONLY);
@@ -1848,7 +1845,6 @@ async function main(options: StartWebUiServerOptions = {}): Promise<WebUiServerC
    if (!bound || isString(bound)) return response;
    const uiPasswordConfigured = Boolean(uiPassword?.trim());
    const lanAccessActive = isNetworkExposedBindHost(bound.address);
-   if (lanAccessActive && !uiPasswordConfigured) return response;
    const uiPasswordSource = !uiPasswordConfigured ? 'none'
     : process.env.OHPICHAMBER_RUNTIME === 'desktop' ? 'desktop-setting' : 'env-or-cli';
    return {

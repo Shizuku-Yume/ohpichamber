@@ -5080,7 +5080,7 @@ export const dict: Record<I18nKey, string> = {
   "settings.ohpichamber.desktopNetwork.field.allowLanAccess": "允许你本地网络中的其他设备打开此应用",
   "settings.ohpichamber.desktopNetwork.field.allowLanAccessDescription": "会重启应用，以便手机、平板和同一 Wi‑Fi 下的其他电脑访问。",
   "settings.ohpichamber.desktopNetwork.field.warning": "警告：启用后，同一本地网络中的任何人都可访问此应用。",
-  "settings.ohpichamber.desktopNetwork.field.passwordRequiredWarning": "局域网访问需要桌面 UI 密码。在设置密码之前，桌面应用只会以本机访问模式启动。",
+  "settings.ohpichamber.desktopNetwork.field.passwordRequiredWarning": "当前未设置桌面 UI 密码，同一局域网设备可直接打开此应用；如需加锁，请在上方设置密码。",
   "settings.ohpichamber.desktopPassword.field.password": "桌面 UI 密码",
   "settings.ohpichamber.desktopPassword.field.passwordPlaceholder": "不需要密码",
   "settings.ohpichamber.desktopPassword.field.passwordSetPlaceholder": "已设置密码。输入新密码以替换。",

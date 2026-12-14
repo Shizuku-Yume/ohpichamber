@@ -2,16 +2,44 @@ import { describe, expect, it } from 'bun:test';
 import { createTunnelRoutesRuntime } from './routes.js';
 import { TunnelServiceError, normalizeOptionalPath, normalizeTunnelProvider } from './types.js';
 
-describe('public tunnel password requirement', () => {
+describe('public tunnel password optionality', () => {
   const createRuntime = (hasUiPassword) => {
     let starts = 0;
     const runtime = createTunnelRoutesRuntime({
       hasUiPassword,
+      crypto: { randomUUID: () => 'tunnel-1' },
+      TunnelServiceError,
+      readSettingsFromDiskMigrated: async () => ({}),
+      readManagedRemoteTunnelConfigFromDisk: async () => ({ tunnels: [] }),
+      normalizeTunnelProvider,
+      normalizeTunnelMode: () => 'quick',
+      normalizeOptionalPath,
+      normalizeManagedRemoteTunnelHostname: () => undefined,
+      normalizeTunnelBootstrapTtlMs: () => 60_000,
+      normalizeTunnelSessionTtlMs: () => 60_000,
+      isSupportedTunnelMode: () => true,
+      resolveManagedRemoteTunnelToken: async () => '',
+      getRuntimeManagedRemoteTunnelHostname: () => undefined,
+      getRuntimeManagedRemoteTunnelToken: () => '',
+      setActiveTunnelController: () => {},
+      getActivePort: () => 3000,
+      tunnelProviderRegistry: { get: () => ({ capabilities: { modes: [{ key: 'quick' }] } }) },
+      tunnelAuthController: {
+        getActiveTunnelId: () => null,
+        getActiveTunnelMode: () => null,
+        setActiveTunnel: () => {},
+        clearActiveTunnel: () => {},
+        issueBootstrapToken: () => ({ token: 'boot-token', expiresAt: 60_000 }),
+        listTunnelSessions: () => [],
+        getTtlConfig: () => ({ bootstrapTtlMs: 60_000, sessionTtlMs: 60_000 }),
+      },
       tunnelService: {
         start: async () => {
           starts += 1;
           return { provider: 'cloudflare', publicUrl: 'https://example.com', activeMode: 'quick' };
         },
+        resolveActiveProvider: () => null,
+        getPublicUrl: () => null,
       },
       TUNNEL_PROVIDER_CLOUDFLARE: 'cloudflare',
       TUNNEL_MODE_MANAGED_REMOTE: 'managed-remote',
@@ -19,14 +47,14 @@ describe('public tunnel password requirement', () => {
     return { runtime, getStarts: () => starts };
   };
 
-  it('rejects an unauthenticated runtime before starting any provider', async () => {
+  it('allows starting a tunnel without a UI password', async () => {
     const { runtime, getStarts } = createRuntime(false);
-    await expect(runtime.startTunnelWithNormalizedRequest({ provider: 'cloudflare', mode: 'quick' }))
-      .rejects.toThrow('A UI password is required');
-    expect(getStarts()).toBe(0);
+    const result = await runtime.startTunnelWithNormalizedRequest({ provider: 'cloudflare', mode: 'quick' });
+    expect(result.publicUrl).toBe('https://example.com');
+    expect(getStarts()).toBe(1);
   });
 
-  it('rejects the HTTP start route without disturbing an existing tunnel', async () => {
+  it('allows the HTTP start route without a UI password', async () => {
     const { runtime, getStarts } = createRuntime(false);
     const routes = new Map();
     const app = {
@@ -44,17 +72,9 @@ describe('public tunnel password requirement', () => {
       json(payload) { body = payload; return this; },
     };
     await routes.get('POST /api/ohpichamber/tunnel/start')({ body: {} }, response);
-    expect(status).toBe(403);
-    expect(body).toEqual({
-      type: 'urn:ohpichamber:problem:FORBIDDEN',
-      title: 'Host request failed',
-      status: 403,
-      detail: 'A UI password is required before starting a public tunnel. Restart OhPiChamber with --ui-password.',
-      code: 'FORBIDDEN',
-      retryable: false,
-      details: { reason: 'ui_password_required' },
-    });
-    expect(getStarts()).toBe(0);
+    expect(status).toBe(200);
+    expect(body?.url).toBe('https://example.com');
+    expect(getStarts()).toBe(1);
   });
 
   it('allows a password-protected runtime to start a tunnel', async () => {

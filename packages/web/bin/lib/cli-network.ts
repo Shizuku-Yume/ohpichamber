@@ -2,11 +2,6 @@ import dgram from 'dgram';
 import os from 'os';
 import { randomInt } from 'node:crypto';
 import { EXIT_CODE, TunnelCliError } from './cli-errors.js';
-import {
-  getUnauthenticatedLanErrorMessage,
-  isNetworkExposedBindHost,
-  isUnsafeUnauthenticatedLanAllowed,
-} from '../../server/lib/security/bind-host.js';
 import { injectedEnvKeys } from '../../server/lib/injected-env.js';
 import type { JsonValue } from '../../server/lib/shared/json-values.js';
 
@@ -157,16 +152,8 @@ function resolveServeUiPassword({ uiPassword, explicitUiPassword }: { uiPassword
 
 function assertAuthenticatedNetworkExposure({ host, uiPassword }: { host?: string; uiPassword?: unknown }) {
   const bindHost = resolveConfiguredBindHost(host);
-  if (hasUiPasswordConfigured(uiPassword)) {
-    return;
-  }
-  if (!isNetworkExposedBindHost(bindHost)) {
-    return;
-  }
-  if (isUnsafeUnauthenticatedLanAllowed(process.env)) {
-    return;
-  }
-  throw new TunnelCliError(getUnauthenticatedLanErrorMessage(bindHost), EXIT_CODE.AUTH_CONFIG_ERROR);
+  void bindHost;
+  void uiPassword;
 }
 
 

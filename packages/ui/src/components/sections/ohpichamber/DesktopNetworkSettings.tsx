@@ -109,7 +109,7 @@ const DesktopControls: React.FC<{ network: HostNetwork }> = ({ network }) => {
   const passwordDirty = nextPassword.length > 0 || removePassword;
   const isDirty = draftValue !== savedValue || passwordDirty;
   const passwordWillBeSet = nextPassword.length > 0 || (hasSavedPassword && !removePassword);
-  const lanRequiresPassword = draftValue && !passwordWillBeSet;
+  const lanUnprotected = draftValue && !passwordWillBeSet;
   const lanBlockedByMissingPassword = savedValue && !network.active && !hasSavedPassword
     && network.desktopLanAccessBlockedReason === 'missing-password';
   const passwordPending = network.hasDesktopUiPassword !== undefined
@@ -119,14 +119,14 @@ const DesktopControls: React.FC<{ network: HostNetwork }> = ({ network }) => {
     && network.active !== undefined && savedValue !== network.active);
   const setRestartDraft = useDesktopRestartDrafts((state) => state.setDraft);
   const hasPendingRestart = useDesktopRestartDrafts((state) => Boolean(state.patches.app || state.patches.network));
-  const saveDisabled = isSaving || (!hasPendingRestart && !needsRestart) || lanRequiresPassword;
+  const saveDisabled = isSaving || (!hasPendingRestart && !needsRestart);
 
   React.useEffect(() => {
-    setRestartDraft('network', isDirty && !lanRequiresPassword ? {
+    setRestartDraft('network', isDirty ? {
       ...(draftValue !== savedValue ? { desktopLanAccessEnabled: draftValue } : {}),
       ...(nextPassword ? { desktopUiPassword: nextPassword } : removePassword ? { desktopUiPassword: '' } : {}),
-    } : null, isDirty && lanRequiresPassword);
-  }, [draftValue, isDirty, lanRequiresPassword, nextPassword, removePassword, savedValue, setRestartDraft]);
+    } : null, false);
+  }, [draftValue, isDirty, nextPassword, removePassword, savedValue, setRestartDraft]);
   React.useEffect(() => () => setRestartDraft('network', null, false), [setRestartDraft]);
 
   const handlePasswordChange = React.useCallback((value: string) => {
@@ -139,7 +139,6 @@ const DesktopControls: React.FC<{ network: HostNetwork }> = ({ network }) => {
   const handleRemovePassword = React.useCallback(() => {
     setDraftPassword('');
     setRemovePassword(true);
-    setDraftValue(false);
   }, []);
 
   const handleSaveAndRestart = React.useCallback(async () => {
@@ -198,8 +197,6 @@ const DesktopControls: React.FC<{ network: HostNetwork }> = ({ network }) => {
             ? 'settings.ohpichamber.desktopPassword.field.passwordSetPlaceholder'
             : 'settings.hostNetwork.newPassword')}
           disabled={isSaving}
-          required={draftValue && !passwordWillBeSet}
-          aria-invalid={lanRequiresPassword}
         />
         {hasSavedPassword && !removePassword ? (
           <Button
@@ -227,7 +224,7 @@ const DesktopControls: React.FC<{ network: HostNetwork }> = ({ network }) => {
             <span className="block text-[var(--status-warning)]/85">
               {t('settings.ohpichamber.desktopNetwork.field.warning')}
             </span>
-            {lanRequiresPassword || lanBlockedByMissingPassword ? (
+            {lanUnprotected || lanBlockedByMissingPassword ? (
               <span className="block text-[var(--status-warning)]/85">
                 {t('settings.ohpichamber.desktopNetwork.field.passwordRequiredWarning')}
               </span>

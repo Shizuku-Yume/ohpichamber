@@ -1410,11 +1410,10 @@ const spawnLocalServer = async () => {
   const lanAccessEnabled = settings.desktopLanAccessEnabled === true;
   setDesktopKeepAwakeActive(state, settings.desktopKeepAwakeEnabled === true);
   const desktopUiPassword = typeof settings.desktopUiPassword === 'string' ? settings.desktopUiPassword.trim() : '';
-  const lanAccessBlockedByMissingPassword = lanAccessEnabled && !desktopUiPassword;
-  const effectiveLanAccessEnabled = lanAccessEnabled && !lanAccessBlockedByMissingPassword;
+  const effectiveLanAccessEnabled = lanAccessEnabled;
   const bindHost = effectiveLanAccessEnabled ? LAN_BIND_HOST : LOOPBACK_BIND_HOST;
-  if (lanAccessBlockedByMissingPassword) {
-    log.warn('[desktop] LAN access was requested without a desktop UI password; starting on loopback only.');
+  if (effectiveLanAccessEnabled && !desktopUiPassword) {
+    log.info('[desktop] LAN access enabled without a desktop UI password.');
   }
 
   // Probe before starting the server — main() in the server module sets up a
@@ -1438,16 +1437,14 @@ const spawnLocalServer = async () => {
   // both the Electron main and the server running inside it.
   // They are recorded as injected, so a shell opened from this app (the
   // integrated terminal, an agent) can tell them from the user's own exports.
-  if (!lanAccessBlockedByMissingPassword) {
-    delete process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
-  }
+  delete process.env.OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON;
   if (!desktopUiPassword) {
     delete process.env.OHPICHAMBER_UI_PASSWORD;
   }
   assignInjectedEnv(process.env, {
     OHPICHAMBER_HOST: bindHost,
     OHPICHAMBER_DESKTOP_LAN_ACCESS_ACTIVE: effectiveLanAccessEnabled ? 'true' : 'false',
-    OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON: lanAccessBlockedByMissingPassword ? 'missing-password' : undefined,
+    OHPICHAMBER_DESKTOP_LAN_ACCESS_BLOCKED_REASON: undefined,
     OHPICHAMBER_DIST_DIR: resolveWebDistDir(),
     OHPICHAMBER_RUNTIME: 'desktop',
     OHPICHAMBER_DESKTOP_NOTIFY: 'true',

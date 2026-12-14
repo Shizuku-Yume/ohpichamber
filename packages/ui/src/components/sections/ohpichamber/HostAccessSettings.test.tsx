@@ -113,7 +113,7 @@ test('turning LAN off in an unsaved draft does not hide the active listener or p
   expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
 });
 
-test('a blocked legacy preference never enables LAN, and a discarded invalid draft cannot block other saves', async () => {
+test('enabling LAN without a password stays allowed and discarding clears the draft cleanly', async () => {
   Object.assign(dom, { __OHPICHAMBER_ELECTRON__: { runtime: 'electron' } });
   const { DesktopNetworkSettings } = await import('./DesktopNetworkSettings');
   setRuntimeFetchTransport(async () => Response.json({
@@ -122,9 +122,11 @@ test('a blocked legacy preference never enables LAN, and a discarded invalid dra
   await render(<DesktopNetworkSettings />);
   expect(host.textContent).toContain('Local only');
   await act(async () => host.querySelector<HTMLElement>('[data-settings-item="sessions.desktop-lan-access"]')?.click());
-  expect(useDesktopRestartDrafts.getState().patches.network).toBeUndefined();
-  expect(useDesktopRestartDrafts.getState().blocked.network).toBe(true);
+  expect(useDesktopRestartDrafts.getState().patches.network).toEqual({ desktopLanAccessEnabled: true });
+  expect(useDesktopRestartDrafts.getState().blocked.network).toBe(false);
+  expect(host.textContent).toContain('No desktop UI password is set');
   await click('Discard changes');
+  expect(useDesktopRestartDrafts.getState().patches.network).toBeUndefined();
   expect(useDesktopRestartDrafts.getState().blocked.network).toBe(false);
 });
 

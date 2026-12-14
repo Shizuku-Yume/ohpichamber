@@ -151,9 +151,7 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
     selectedPresetId,
     selectedPresetName,
   }: NormalizedTunnelRouteRequest) => {
-    if (!hasUiPassword) {
-      throw new Error('A UI password is required before starting a public tunnel. Restart OhPiChamber with --ui-password.');
-    }
+    void hasUiPassword;
     if (provider === TUNNEL_PROVIDER_CLOUDFLARE && mode === TUNNEL_MODE_MANAGED_REMOTE) {
       setRuntimeManagedRemoteTunnelHostname(hostname);
       setRuntimeManagedRemoteTunnelToken(token);
@@ -535,9 +533,6 @@ export const createTunnelRoutesRuntime = (dependencies: TunnelRoutesDependencies
     });
 
     app.post<TunnelRouteBody>('/api/ohpichamber/tunnel/start', async (_req, res) => {
-      if (!hasUiPassword) {
-        return problem(res, 403, 'FORBIDDEN', 'A UI password is required before starting a public tunnel. Restart OhPiChamber with --ui-password.', { details: { reason: 'ui_password_required' } });
-      }
       try {
         const settings = await readSettingsFromDiskMigrated();
         if (isString(_req?.body?.provider) && _req.body.provider.trim().length > 0) {

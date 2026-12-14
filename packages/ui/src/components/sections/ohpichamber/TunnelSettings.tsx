@@ -341,8 +341,8 @@ export const TunnelSettings: React.FC = () => {
       }
       setBootstrapTtlMs(nextBootstrapTtlMs);
       setSessionTtlMs(nextSessionTtlMs);
-    } catch {
-      toast.error(t('settings.ohpichamber.tunnel.toast.saveTtlFailed'));
+    } catch (error) {
+      toast.error(problemMessage(error, t('settings.ohpichamber.tunnel.toast.saveTtlFailed')));
     } finally {
       setIsSavingTtl(false);
     }
@@ -531,10 +531,11 @@ export const TunnelSettings: React.FC = () => {
       } else {
         toast.success(t('settings.ohpichamber.tunnel.toast.linkReady'));
       }
-    } catch {
+    } catch (error) {
+      const message = problemMessage(error, t('settings.ohpichamber.tunnel.toast.startFailed'));
       setState('error');
-      setErrorMessage(t('settings.ohpichamber.tunnel.toast.startFailed'));
-      toast.error(t('settings.ohpichamber.tunnel.toast.startFailed'));
+      setErrorMessage(message);
+      toast.error(message);
     }
   }, [
     managedLocalConfigExtensionError,

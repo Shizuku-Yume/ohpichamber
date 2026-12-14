@@ -1165,7 +1165,7 @@ export const settingsDict = {
   'settings.ohpichamber.desktopNetwork.field.allowLanAccess': 'Let other devices on your local network open this app',
   'settings.ohpichamber.desktopNetwork.field.allowLanAccessDescription': 'Restarts the app so phones, tablets, and other computers on your Wi-Fi can open it.',
   'settings.ohpichamber.desktopNetwork.field.warning': 'Warning: while enabled, the app is reachable by anyone on the same local network.',
-  'settings.ohpichamber.desktopNetwork.field.passwordRequiredWarning': 'LAN access requires a Desktop UI Password. Until one is set, the desktop app starts local-only.',
+  'settings.ohpichamber.desktopNetwork.field.passwordRequiredWarning': 'No desktop UI password is set, so devices on your local network can open this app directly. Set a password above if you want a lock.',
   'settings.ohpichamber.desktopPassword.field.password': 'Desktop UI password',
   'settings.ohpichamber.desktopPassword.field.passwordPlaceholder': 'No password required',
   'settings.ohpichamber.desktopPassword.field.passwordSetPlaceholder': 'Password set. Type a new one to replace it.',

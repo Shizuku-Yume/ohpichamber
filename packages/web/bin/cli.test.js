@@ -773,33 +773,16 @@ describe('cli API target resolution', () => {
 });
 
 describe('network-exposed auth validation', () => {
-  it('allows loopback without a UI password', () => {
+  it('allows loopback and LAN/wildcard bind hosts without requiring a UI password', () => {
     expect(() => assertAuthenticatedNetworkExposure({ host: '127.0.0.1' })).not.toThrow();
     expect(() => assertAuthenticatedNetworkExposure({ host: 'localhost' })).not.toThrow();
     expect(() => assertAuthenticatedNetworkExposure({ host: '::1' })).not.toThrow();
-  });
-
-  it('requires a UI password for LAN and wildcard bind hosts', () => {
-    expect(() => assertAuthenticatedNetworkExposure({ host: '0.0.0.0' })).toThrow(/refuses to bind/);
-    expect(() => assertAuthenticatedNetworkExposure({ host: '192.168.1.10' })).toThrow(/refuses to bind/);
+    expect(() => assertAuthenticatedNetworkExposure({ host: '0.0.0.0' })).not.toThrow();
+    expect(() => assertAuthenticatedNetworkExposure({ host: '192.168.1.10' })).not.toThrow();
   });
 
   it('allows network-exposed bind hosts with a UI password', () => {
     expect(() => assertAuthenticatedNetworkExposure({ host: '0.0.0.0', uiPassword: 'secret' })).not.toThrow();
-  });
-
-  it('allows explicit unsafe LAN override from process env only', () => {
-    const previous = process.env.OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN;
-    process.env.OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN = 'true';
-    try {
-      expect(() => assertAuthenticatedNetworkExposure({ host: '0.0.0.0' })).not.toThrow();
-    } finally {
-      if (typeof previous === 'string') {
-        process.env.OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN = previous;
-      } else {
-        delete process.env.OHPICHAMBER_ALLOW_UNAUTHENTICATED_LAN;
-      }
-    }
   });
 });
 

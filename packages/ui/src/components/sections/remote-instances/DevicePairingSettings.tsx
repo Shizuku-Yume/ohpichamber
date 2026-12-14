@@ -1,4 +1,5 @@
 import { SettingsInlineLink } from '@/components/sections/shared/SettingsInlineLink';
+import { problemMessage } from '@/lib/problemMessage';
 import React from 'react';
 import QRCode from 'qrcode';
 import { Button } from '@/components/ui/button';
@@ -221,8 +222,8 @@ export const DevicePairingSettings: React.FC = () => {
       const opts = await resolveTransportOptions();
       setTransportOptions(opts);
       setAddDeviceTransport(opts.relayAvailable ? 'relay' : opts.lanUrl ? 'lan' : 'local');
-    } catch {
-      setRemoteClientError(t('settings.hostNetwork.transportFailed'));
+    } catch (error) {
+      setRemoteClientError(problemMessage(error, t('settings.hostNetwork.transportFailed')));
     }
   }, [resolveTransportOptions, t]);
 

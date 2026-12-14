@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { mergeDevServerCandidates, placeDevServerCandidates } from './devServers';
+import { groupDevServersByFolder, mergeDevServerCandidates, placeDevServerCandidates } from './devServers';
 
 const discovered = [
   { port: 3000, url: 'http://localhost:3000/', command: 'node' },
@@ -185,6 +185,43 @@ describe('placing dev servers', () => {
     expect(placed.map((entry) => [entry.port, entry.notWebPage])).toEqual([
       [5000, false], [3000, false], [4000, true], [6000, false],
     ]);
+  });
+
+  test('groups by normalized path, keeps worktree names distinct and appends unplaced ports last', () => {
+    const groups = groupDevServersByFolder(placeDevServerCandidates({
+      candidates: [
+        server(7000, undefined, true), server(3000, '/work/site'), server(5000, '/work/app'),
+        server(6000, '/wt/app/feature'), server(6001, '/wt/app/feature/web'), server(4000),
+      ],
+      folders: [
+        { ...folders[0], label: ' Editor ' },
+        { ...folders[1], label: 'Editor' },
+        { ...folders[2], label: '  ' },
+      ],
+      directory: '/wt/app/feature/web',
+    }));
+    expect(groups.map((group) => [
+      group.folderName, group.folderIsWorktree, group.servers.map((item) => item.port),
+    ])).toEqual([
+      ['Editor', true, [6000, 6001]],
+      ['Editor', false, [5000]],
+      ['site', false, [3000]],
+      [null, false, [7000, 4000]],
+    ]);
+  });
+
+  test('recognizes browser processes without hiding announced or similarly named servers', () => {
+    const placed = placeDevServerCandidates({
+      candidates: [
+        { ...server(3000), command: 'arc-api' },
+        { ...server(3001), command: 'Google Chrome H' },
+        { ...server(3002), command: 'msedge.exe' },
+        { ...server(3003, '/work/site', true), command: 'Chromium' },
+      ],
+      folders,
+      directory: '/work/site',
+    });
+    expect(placed.filter((entry) => entry.browserProcess).map((entry) => entry.port)).toEqual([3001, 3002]);
   });
 
   test('counts the panel folder as a work folder when no list knows it', () => {

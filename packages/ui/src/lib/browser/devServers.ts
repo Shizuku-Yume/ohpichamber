@@ -130,13 +130,20 @@ export const mergeDevServerCandidates = ({
 export type WorkFolder = {
   readonly path: string;
   readonly projectPath: string;
+  readonly label?: string;
 };
 
 type PlacedDevServer = DevServerCandidate & {
+  readonly folderPath: string | null;
   readonly folderName: string | null;
+  readonly folderIsWorktree: boolean;
+  readonly browserProcess: boolean;
   readonly outsideWork: boolean;
   readonly notWebPage: boolean;
 };
+
+// Discovery can truncate a process name (e.g. Google Chrome H).
+const browserCommand = /^(?:google chrome|chromium|chrome|microsoft edge|msedge|brave(?: browser)?|firefox|arc)(?:$|\s|\.exe$)/i;
 
 const contains = (folder: string, path: string): boolean => (
   path === folder || path.startsWith(folder.endsWith('/') ? folder : `${folder}/`)
@@ -165,13 +172,13 @@ export const placeDevServerCandidates = ({
   const knownFolders = folders.flatMap((folder) => {
     const path = normalizePath(folder.path);
     const projectPath = normalizePath(folder.projectPath);
-    return path && projectPath ? [{ path, projectPath }] : [];
+    return path && projectPath ? [{ path, projectPath, label: folder.label?.trim() }] : [];
   });
   const panelPath = normalizePath(directory);
-  const current = panelPath
-    ? { path: panelPath, projectPath: innermostFolder(knownFolders, panelPath)?.projectPath ?? panelPath }
-    : null;
-  const normalizedFolders = current ? [...knownFolders, current] : knownFolders;
+  // A panel opened in a subdirectory still belongs to the enclosing project or worktree.
+  const owner = innermostFolder(knownFolders, panelPath);
+  const current = owner ?? (panelPath ? { path: panelPath, projectPath: panelPath } : null);
+  const normalizedFolders = current && !owner ? [...knownFolders, current] : knownFolders;
 
   const placed = candidates.map((candidate) => {
     const serverDirectory = normalizePath(candidate.directory);
@@ -183,7 +190,10 @@ export const placeDevServerCandidates = ({
     return {
       server: {
         ...candidate,
-        folderName: folder ? lastSegment(folder.path) : null,
+        folderPath: folder?.path ?? null,
+        folderName: folder ? folder.label || lastSegment(folder.path) : null,
+        folderIsWorktree: Boolean(folder && folder.path !== folder.projectPath),
+        browserProcess: !candidate.announced && browserCommand.test(candidate.command ?? ''),
         outsideWork: serverDirectory !== null && folder === null && !candidate.announced,
         notWebPage: candidate.page === null && !candidate.announced,
       },
@@ -194,4 +204,24 @@ export const placeDevServerCandidates = ({
   return placed
     .sort((left, right) => left.rank - right.rank || left.server.port - right.server.port)
     .map((entry) => entry.server);
+};
+
+type ServerGroup = Pick<PlacedDevServer, 'folderPath' | 'folderName' | 'folderIsWorktree'> & {
+  servers: PlacedDevServer[];
+};
+
+export const groupDevServersByFolder = (servers: readonly PlacedDevServer[]): ServerGroup[] => {
+  const groups = new Map<string, ServerGroup>();
+  const other: ServerGroup = { folderPath: null, folderName: null, folderIsWorktree: false, servers: [] };
+  for (const server of servers) {
+    const { folderPath, folderName, folderIsWorktree } = server;
+    if (!folderPath) {
+      other.servers.push(server);
+      continue;
+    }
+    const group = groups.get(folderPath);
+    if (group) group.servers.push(server);
+    else groups.set(folderPath, { folderPath, folderName, folderIsWorktree, servers: [server] });
+  }
+  return other.servers.length ? [...groups.values(), other] : [...groups.values()];
 };

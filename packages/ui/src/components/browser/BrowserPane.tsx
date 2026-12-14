@@ -1,72 +1,32 @@
-import { isIMECompositionEvent } from '@/lib/ime';
 import React from 'react';
-import { z } from 'zod';
 
 import { toast } from '@/components/ui';
-import { useThemeSystem } from '@/contexts/useThemeSystem';
 import { invokeDesktopCommand } from '@/lib/desktopNative';
 import { hasElectronRuntime } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import { cn, isMacOS } from '@/lib/utils';
 import { openExternalUrl } from '@/lib/url';
-import { normalizeContextPanelDirectoryKey, useUIStore } from '@/stores/useUIStore';
-import { BLANK_URL, browserUrlLabel, normalizeBrowserUrl } from '@/lib/browser/url';
-import {
-  acceptsBrowserTabLoadRequest,
-  forgetBrowserTabOpenedWithAddress,
-  subscribeBrowserTabLoadRequests,
-  wasBrowserTabOpenedWithAddress,
-  type BrowserTabReferrer,
-} from '@/lib/browser/devServerWait';
-import { browserTabRequestSchema, openBrowserTabFromLink, useBrowserTabReferrer } from '@/hooks/useBrowserTabReferrer';
-import {
-  cancelAnnotationSession,
-  runAnnotationSession,
-  type AnnotationHost,
-  type PageCapture,
-} from '@/lib/browser/annotationSession';
-import { resolveAnnotationOverlayTheme } from '@/lib/browser/overlayTheme';
-import { openBrowserTabForSession, registerBrowserController } from '@/lib/browser/controlClient';
-import { suggestFromHistory } from '@/lib/browser/history';
-import { selectBrowserHistory, useBrowserHistoryStore } from '@/stores/useBrowserHistoryStore';
-import {
-  DevTunnelUnavailableError,
-  isRemoteWebLoopbackUrl,
-  resolveBrowsableUrl,
-  resolveIframeBrowserUrl,
-  shouldTunnelLoopbackUrl,
-  toDisplayUrl,
-} from '@/lib/browser/devTunnel';
-import { isCapacitorApp } from '@/lib/platform';
-import { isPreviewFrameGuard, pushPreviewFrameGuard } from '@/lib/router/backGuard';
+import { useUIStore } from '@/stores/useUIStore';
+import { BLANK_URL } from '@/lib/browser/url';
+import type { DriveStep } from '@/lib/browser/pageDriver';
+import type { JsonValue } from '@ohpichamber/agent-contract';
 import { Spinner } from '@/components/ui/spinner';
-import { useDevServerWait } from '@/hooks/useDevServerWait';
-import { buildQuietScript } from '@/lib/browser/pageActions';
-import { createPageDriver, pageActionParametersSchema, type DriveStep } from '@/lib/browser/pageDriver';
-import type { JsonObject, JsonValue } from '@ohpichamber/agent-contract';
-import { stageBrowserUpload, type UploadTicket } from '@/lib/browser/uploads';
 import { BrowserToolbar } from './BrowserToolbar';
 import { BrowserDeviceBar, type BrowserColorScheme } from './BrowserDeviceBar';
 import {
   FILL_VIEWPORT,
   fitViewport,
-  isViewportMode,
-  viewportForMode,
-  viewportSummary,
   type BrowserViewport,
   viewportSize,
 } from '@/lib/browser/viewport';
 import { BrowserEmptyState } from './BrowserEmptyState';
-import { BrowserFrame } from './BrowserFrame';
-import { useAnnotationAttach, useAnnotationOverlayLabels } from './useAnnotationAttach';
 import { AnnotationDictation } from './AnnotationDictation';
-import { useAnnotationVoice } from './useAnnotationVoice';
-import { useAnnotationVoiceRun, type AnnotationRun } from './useAnnotationVoiceRun';
-import { readEventPayload, useWebviewNavigation } from './useWebviewNavigation';
 import { useSteadyStage } from './useSteadyStage';
-import { isStageShown, useWebviewFocusGuard, type HoldPageFocus } from './useWebviewFocusGuard';
-import { usePageDrawn } from './usePageDrawn';
 import { problemMessage } from '@/lib/problemMessage';
+import { IframeBrowser } from './IframeBrowser';
+import { useWebviewAddress } from './useWebviewAddress';
+import { useWebviewAnnotation } from './useWebviewAnnotation';
+import { useWebviewController } from './useWebviewController';
 
 export type BrowserPaneProps = {
   initialUrl: string;
@@ -93,242 +53,31 @@ const AGENT_BROWSER_PARTITION = 'persist:ohpichamber-browser-agent';
 const browserPartitionOf = (agentProfile = false): string => (
   agentProfile ? AGENT_BROWSER_PARTITION : BROWSER_PARTITION
 );
-const BROWSER_OPEN_TAB_EVENT = 'ohpichamber:browser-panel-open-tab';
-const CONSOLE_PROBLEM_LIMIT = 20;
-const VIEW_READY_TIMEOUT_MS = 15_000;
-const PAGE_QUIET_MS = 500;
-const OPEN_QUIET_MAX_MS = 5_000;
-const OPEN_SETTLE_BUDGET_MS = 30_000;
-const CAPTURE_QUIET_MAX_MS = 3_000;
-const CAPTURE_FRAME_WAIT_MAX_MS = 1_000;
-const CAPTURE_FRAME_TIMER_LATE_MS = 250;
-const quietResultSchema = z.object({ quiet: z.boolean() });
-const answeredDialogsSchema = z.array(z.object({ answer: z.string() }).catchall(z.json()));
-let keyboardTurn: Promise<void> = Promise.resolve();
-const jsonObjectSchema = z.record(z.string(), z.json());
-const discardedReplySchema = z.object({ discarded: z.literal(true) });
-const annotateReplySchema = z.object({ value: z.json().nullable() });
 
-// external: https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_surface-request-frame A compositor may withhold frame callbacks for an invisible surface.
-const waitForTwoFrames = (): Promise<boolean> => new Promise((resolve) => {
-  let frames = 0;
-  let framesAtArm = 0;
-  let due = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const finish = (drawn: boolean) => {
-    clearTimeout(timer);
-    resolve(drawn);
-  };
-  const onFrame = () => {
-    frames += 1;
-    if (frames >= 2) finish(true);
-    else requestAnimationFrame(onFrame);
-  };
-  const arm = () => {
-    framesAtArm = frames;
-    due = performance.now() + CAPTURE_FRAME_WAIT_MAX_MS;
-    timer = setTimeout(check, CAPTURE_FRAME_WAIT_MAX_MS);
-  };
-  const check = () => {
-    if (frames > framesAtArm || performance.now() - due > CAPTURE_FRAME_TIMER_LATE_MS) arm();
-    else finish(false);
-  };
-  requestAnimationFrame(onFrame);
-  arm();
-});
-
-const revealStage = (stage: HTMLElement | null, purpose: 'capture' | 'input'): (() => void) => {
-  if (!stage || isStageShown(stage)) return () => { };
-  const rect = stage.getBoundingClientRect();
-  const previousStyle = stage.style.cssText;
-  Object.assign(stage.style, {
-    position: 'fixed',
-    top: `${rect.top}px`,
-    left: `${Math.max(0, Math.min(rect.left, window.innerWidth - rect.width))}px`,
-    width: `${rect.width}px`,
-    height: `${rect.height}px`,
-    visibility: 'visible',
-    opacity: '0',
-    ...(purpose === 'input' ? { pointerEvents: 'auto', zIndex: '-1' } : { pointerEvents: 'none' }),
-  });
-  return () => { stage.style.cssText = previousStyle; };
-};
-
-const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tabsDirectory, siteDirectory: directory, tabID, ownerSessionId, visible, panelOpen = visible }) => {
+const WebviewBrowser: React.FC<BrowserPaneProps> = (props) => {
+  const { directory: tabsDirectory, siteDirectory: directory, tabID, ownerSessionId, visible, panelOpen = visible } = props;
   const { t } = useI18n();
-  const { currentTheme } = useThemeSystem();
   const webviewRef = React.useRef<WebviewElement | null>(null);
   const [webviewElement, setWebviewElement] = React.useState<WebviewElement | null>(null);
   const attachWebview = React.useCallback((node: WebviewElement | null) => {
     webviewRef.current = node;
     setWebviewElement(node);
   }, []);
-  const setContextPanelTabTargetPath = useUIStore((state) => state.setContextPanelTabTargetPath);
   const agentBrowserSharesLogins = useUIStore((state) => state.agentBrowserSharesLogins);
   const partition = browserPartitionOf(ownerSessionId !== null && !agentBrowserSharesLogins);
 
-  const initialUrlRef = React.useRef(normalizeBrowserUrl(initialUrl));
-  const startUrl = initialUrlRef.current !== BLANK_URL ? initialUrlRef.current : '';
-  const [initialSrc, setInitialSrc] = React.useState<string | null>(startUrl ? null : BLANK_URL);
-  const [linkTarget, setLinkTarget] = React.useState(startUrl);
-
-  const [address, setAddress] = React.useState(startUrl);
-  const [isAnnotating, setIsAnnotating] = React.useState(false);
   const [zoomLevel, setZoomLevel] = React.useState(0);
   const zoomLevelRef = React.useRef(0);
   const [showDeviceBar, setShowDeviceBar] = React.useState(false);
   const [viewport, setViewport] = React.useState<BrowserViewport>(FILL_VIEWPORT);
-  const viewportRef = React.useRef(viewport);
-  viewportRef.current = viewport;
-  const consoleProblemsRef = React.useRef<Array<{ level: string; message: string; source: string }>>([]);
   const [colorScheme, setColorScheme] = React.useState<BrowserColorScheme>('system');
   const stageRef = React.useRef<HTMLDivElement | null>(null);
-  const tabDirectory = normalizeContextPanelDirectoryKey(tabsDirectory);
-  const restoredLoadRef = React.useRef(Boolean(startUrl) && !wasBrowserTabOpenedWithAddress(tabDirectory, tabID));
-  React.useEffect(() => {
-    forgetBrowserTabOpenedWithAddress(tabDirectory, tabID);
-  }, [tabDirectory, tabID]);
-
-  const persistUrl = React.useCallback((url: string) => {
-    if (!url || url === BLANK_URL || !tabsDirectory || !tabID) return;
-    setContextPanelTabTargetPath(tabsDirectory, tabID, url);
-  }, [tabsDirectory, tabID, setContextPanelTabTargetPath]);
-
-  const navigation = useWebviewNavigation(webviewElement, {
-    initialUrl: startUrl,
-    onUrlChange: React.useCallback((url: string) => {
-      const display = toDisplayUrl(url);
-      setAddress(display);
-      persistUrl(display);
-    }, [persistUrl]),
-  });
-
-  const [tunnelFailedUrl, setTunnelFailedUrl] = React.useState<string | null>(null);
-  const attachAnnotation = useAnnotationAttach(tabsDirectory);
-  const overlayLabels = useAnnotationOverlayLabels();
-  const annotationVoice = useAnnotationVoice();
+  const [agentDriven, setAgentDriven] = React.useState(false);
+  const {
+    tabDirectory, startUrl, initialSrc, initialReferrer, navigation, address, setAddress,
+    loadUrl, loadUrlFromUser, suggestions, forgetHistoryVisit, isWaitingForServer, tunnelFailedUrl,
+  } = useWebviewAddress({ ...props, webviewElement, webviewRef, agentDriven });
   const isLoading = navigation.status.kind === 'loading';
-
-  const history = useBrowserHistoryStore(selectBrowserHistory(directory));
-  const recordHistoryVisit = useBrowserHistoryStore((state) => state.recordVisit);
-  const forgetHistoryVisit = useBrowserHistoryStore((state) => state.forget);
-  React.useEffect(() => {
-    if (navigation.status.kind !== 'ready') return;
-    recordHistoryVisit(directory, {
-      url: toDisplayUrl(navigation.status.url),
-      title: navigation.status.title,
-    });
-  }, [directory, navigation.status, recordHistoryVisit]);
-  const suggestions = React.useMemo(
-    () => suggestFromHistory(history, address),
-    [history, address],
-  );
-
-  const loadUrl = React.useCallback((value: string, referrer?: BrowserTabReferrer) => {
-    const next = normalizeBrowserUrl(value);
-    if (next === BLANK_URL) return;
-    restoredLoadRef.current = false;
-    setAddress(next);
-    setTunnelFailedUrl(null);
-    void resolveBrowsableUrl(next).then((target) => {
-      const webview = webviewRef.current;
-      if (!webview) {
-        setInitialSrc(target);
-        return;
-      }
-      try {
-        webview.loadURL(target, referrer ? { httpReferrer: referrer } : undefined);
-      } catch {
-        setInitialSrc(target);
-      }
-    }).catch((error: unknown) => {
-      if (error instanceof DevTunnelUnavailableError) setTunnelFailedUrl(next);
-    });
-  }, []);
-
-  React.useEffect(() => {
-    if (!startUrl) return;
-    let active = true;
-    void resolveBrowsableUrl(startUrl)
-      .then((target) => { if (active) { setLinkTarget(target); setInitialSrc(target); } })
-      .catch((error: unknown) => {
-        if (!active) return;
-        if (error instanceof DevTunnelUnavailableError) {
-          setTunnelFailedUrl(startUrl);
-          restoredLoadRef.current = false;
-          setInitialSrc(BLANK_URL);
-          return;
-        }
-        setInitialSrc(startUrl);
-      });
-    return () => { active = false; };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const pageReachedRef = React.useRef(false);
-  React.useEffect(() => {
-    if (!webviewElement) return;
-    const onSettled = () => { pageReachedRef.current = true; };
-    webviewElement.addEventListener('dom-ready', onSettled);
-    webviewElement.addEventListener('did-fail-load', onSettled);
-    return () => {
-      webviewElement.removeEventListener('dom-ready', onSettled);
-      webviewElement.removeEventListener('did-fail-load', onSettled);
-    };
-  }, [webviewElement]);
-
-  const waitForView = React.useCallback(async (): Promise<WebviewElement | null> => {
-    const deadline = Date.now() + VIEW_READY_TIMEOUT_MS;
-    while (!(webviewRef.current && pageReachedRef.current) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    return webviewRef.current;
-  }, []);
-
-  const waitForIdle = React.useCallback(async (timeoutMs = 8_000): Promise<boolean> => {
-    const startedAt = Date.now();
-    for (; ;) {
-      const webview = webviewRef.current;
-      if (!webview) return false;
-      let busy = false;
-      try {
-        busy = webview.isLoading();
-      } catch {
-        return false;
-      }
-      if (!busy) return true;
-      if (Date.now() - startedAt > timeoutMs) return false;
-      await new Promise((resolve) => setTimeout(resolve, 120));
-    }
-  }, []);
-
-  const waitForQuiet = React.useCallback(async (webview: WebviewElement, maxMs: number): Promise<boolean> => {
-    const script = buildQuietScript({ quietMs: PAGE_QUIET_MS, maxMs });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const hostLimit = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), maxMs + 1_000); });
-    try {
-      const result = quietResultSchema.safeParse(await Promise.race([webview.executeJavaScript(script, false), hostLimit]));
-      return result.success && result.data.quiet;
-    } catch {
-      return false;
-    } finally {
-      clearTimeout(timer);
-    }
-  }, []);
-
-  const settlePage = React.useCallback(async (webview: WebviewElement, budgetMs = OPEN_SETTLE_BUDGET_MS): Promise<{ title: string; settled: boolean }> => {
-    const startedAt = Date.now();
-    const loaded = await waitForIdle(Math.min(25_000, Math.max(0, budgetMs - OPEN_QUIET_MAX_MS)));
-    const left = budgetMs - (Date.now() - startedAt);
-    const settled = loaded && left > PAGE_QUIET_MS && await waitForQuiet(webview, Math.min(OPEN_QUIET_MAX_MS, left));
-    let title = '';
-    try {
-      title = webview.getTitle() || '';
-    } catch {
-      title = '';
-    }
-    return { title, settled };
-  }, [waitForIdle, waitForQuiet]);
 
   const driveStep: DriveStep = React.useCallback(async (op, args = {}) => {
     const webview = webviewRef.current;
@@ -345,477 +94,13 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
     }
   }, []);
 
-  const withPageDrawn = usePageDrawn(stageRef, webviewRef, revealStage, waitForTwoFrames);
-
-  const pageDriver = React.useMemo(() => createPageDriver({ drive: driveStep, withInput: withPageDrawn }), [driveStep, withPageDrawn]);
-
-  const runOverlayIsolated = React.useCallback(async (script: string, sessionId: number) => (
-    annotateReplySchema.parse(await driveStep('annotate', { expression: script, sessionId })).value
-  ), [driveStep]);
-
-  const annotationHost = React.useMemo<AnnotationHost>(() => ({
-    executeJavaScript: async (code: string, userGesture?: boolean) => {
-      const webview = webviewRef.current;
-      if (!webview) throw new Error('Browser view is not available');
-      return webview.executeJavaScript(code, userGesture);
-    },
-    capturePage: async (): Promise<PageCapture | null> => {
-      const webview = webviewRef.current;
-      if (!webview) return null;
-      const webContentsId = webview.getWebContentsId();
-      if (!Number.isFinite(webContentsId)) return null;
-      return await invokeDesktopCommand<PageCapture>('desktop_browser_capture_page', { webContentsId });
-    },
-  }), []);
-
-  const { channel: voiceChannel, open: openVoice, close: closeVoice, discard: discardVoice } = useAnnotationVoiceRun({
-    driveStep, directory: tabsDirectory, tabID, panelOpen, pageUrl: navigation.url,
+  const { annotationHost, voiceChannel, isAnnotating, handleAnnotate } = useWebviewAnnotation({
+    webviewRef, driveStep, tabsDirectory, tabID, panelOpen, pageUrl: navigation.url,
   });
-
-  const annotationRunRef = React.useRef<AnnotationRun | null>(null);
-  const annotationRunsRef = React.useRef(0);
-
-  const cancelAnnotation = React.useCallback(() => {
-    const run = annotationRunRef.current;
-    annotationRunRef.current = null;
-    setIsAnnotating(false);
-    if (run) run.cancelled = true;
-    discardVoice();
-    if (run) {
-      void driveStep('annotationCancel', { sessionId: run.id }).catch(() => undefined);
-    }
-    void cancelAnnotationSession(annotationHost);
-  }, [annotationHost, discardVoice, driveStep]);
-
-  const handleAnnotate = React.useCallback(() => {
-    if (isAnnotating) {
-      cancelAnnotation();
-      return;
-    }
-    if (!navigation.url) {
-      toast.error(t('contextPanel.browser.annotate.noPage'));
-      return;
-    }
-
-    const theme = resolveAnnotationOverlayTheme(
-      currentTheme.metadata.variant === 'light' ? 'light' : 'dark',
-    );
-
-    annotationRunsRef.current += 1;
-    const run: AnnotationRun = { id: annotationRunsRef.current, done: false, cancelled: false };
-    annotationRunRef.current = run;
-    const owns = () => annotationRunRef.current === run;
-    setIsAnnotating(true);
-
-    let settleAttached: (attached: boolean) => void = () => { };
-    const attached = new Promise<boolean>((resolve) => { settleAttached = resolve; });
-    const listen = annotationVoice ? openVoice(run, attached) : null;
-    const host: AnnotationHost = {
-      ...annotationHost,
-      runIsolated: async (script) => {
-        listen?.();
-        try {
-          const reply = await runOverlayIsolated(script, run.id);
-          if (!discardedReplySchema.safeParse(reply).success) return reply;
-          run.cancelled = true;
-          if (owns()) discardVoice();
-          return null;
-        } catch (error) {
-          run.done = true;
-          if (run.cancelled) return null;
-          if (owns()) closeVoice();
-          throw error;
-        }
-      },
-    };
-    void runAnnotationSession({
-      host,
-      theme,
-      labels: overlayLabels,
-      voice: annotationVoice,
-    })
-      .finally(() => {
-        run.done = true;
-        if (!owns()) return;
-        annotationRunRef.current = null;
-        closeVoice();
-        setIsAnnotating(false);
-      })
-      .then(async (result) => {
-        settleAttached(result !== null && !run.cancelled && await attachAnnotation(result, () => !run.cancelled));
-      })
-      .catch(() => {
-        settleAttached(false);
-        if (!run.cancelled) toast.error(t('contextPanel.browser.annotate.failed'));
-      });
-  }, [annotationHost, annotationVoice, attachAnnotation, cancelAnnotation, closeVoice, currentTheme, discardVoice, isAnnotating, navigation.url, openVoice, overlayLabels, runOverlayIsolated, t]);
-
-  React.useEffect(() => {
-    if (!isAnnotating) return;
-    const handler = (event: KeyboardEvent) => {
-      if (isIMECompositionEvent(event) || event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      cancelAnnotation();
-    };
-    window.addEventListener('keydown', handler, true);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, [cancelAnnotation, isAnnotating]);
-
-  const stageUpload = React.useCallback((ticket: UploadTicket): Promise<string[]> => stageBrowserUpload(ticket, (files) => (
-    invokeDesktopCommand<{ paths: string[] }>('desktop_browser_stage_upload', { files }).then((reply) => reply.paths)
-  )), []);
-
-  const performControlAction = React.useCallback(async (
-    action: string,
-    parameters: Record<string, unknown>,
-    holdPageFocus: HoldPageFocus,
-  ): Promise<unknown> => {
-    const webview = await waitForView();
-    if (!webview) throw new Error('The browser panel is not ready');
-
-    const applyViewportParameter = (): void => {
-      if (!isViewportMode(parameters.viewport)) return;
-      setViewport(viewportForMode(parameters.viewport));
-      setShowDeviceBar(true);
-    };
-
-    if (action === 'browser.back' || action === 'browser.forward') {
-      const goingBack = action === 'browser.back';
-      const canMove = goingBack ? webview.canGoBack() : webview.canGoForward();
-      if (!canMove) {
-        throw new Error(goingBack
-          ? 'There is nothing to go back to in this tab'
-          : 'There is nothing to go forward to in this tab');
-      }
-      if (goingBack) webview.goBack();
-      else webview.goForward();
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      await waitForIdle();
-      let title = '';
-      try { title = webview.getTitle() || ''; } catch { title = ''; }
-      return { url: toDisplayUrl(webview.getURL()), title };
-    }
-
-    if (action === 'browser.capture') {
-      const restoreStage = revealStage(stageRef.current, 'capture');
-      try {
-        if (!await waitForTwoFrames()) {
-          throw new Error('The OhPiChamber window is not being drawn (minimized, on a workspace or tab that is not shown, or the screen is locked or off), so nothing can be captured. browser.snapshot still reads the page.');
-        }
-        if (await waitForIdle()) await waitForQuiet(webview, CAPTURE_QUIET_MAX_MS);
-        const capture = await annotationHost.capturePage();
-        if (!capture) throw new Error('The page could not be captured');
-        let title = '';
-        try { title = webview.getTitle() || ''; } catch { title = ''; }
-        return {
-          ...capture,
-          url: toDisplayUrl(webview.getURL()),
-          title,
-          viewport: viewportSummary(viewportRef.current),
-        };
-      } finally {
-        restoreStage();
-      }
-    }
-
-    if (action === 'browser.resize') {
-      if (!isViewportMode(parameters.viewport)) throw new Error('viewport is required');
-      applyViewportParameter();
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      await waitForIdle();
-      return { viewport: viewportSummary(viewportForMode(parameters.viewport)) };
-    }
-
-    if (action === 'browser.open') {
-      const url = typeof parameters.url === 'string' ? parameters.url : '';
-      if (!url) throw new Error('url is required');
-      applyViewportParameter();
-      loadUrl(url);
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      return {
-        url: normalizeBrowserUrl(url),
-        ...await settlePage(webview),
-        opened: true,
-        viewport: viewportSummary(viewportRef.current),
-      };
-    }
-
-    if (action === 'browser.settle') {
-      const budget = z.number().safeParse(parameters.budgetMs);
-      return settlePage(webview, budget.success ? budget.data : undefined);
-    }
-
-    await waitForIdle();
-
-    const page = pageActionParametersSchema.parse(parameters);
-    if (action === 'browser.dialog') return pageDriver.answerDialog(page);
-
-    if (action !== 'browser.snapshot') await pageDriver.ensureNoDialog();
-
-    const takesInput = ['browser.click', 'browser.type', 'browser.press', 'browser.hover', 'browser.drag'].includes(action);
-    let releasePageFocus = (): void => { };
-    if (takesInput) {
-      const emulated = await invokeDesktopCommand<{ focused: boolean }>('desktop_browser_keep_page_focused', {
-        webContentsId: webview.getWebContentsId(),
-      }).then((reply) => reply.focused === true).catch(() => false);
-      if (!emulated && action !== 'browser.type' && action !== 'browser.press') {
-        releasePageFocus = holdPageFocus();
-        webview.focus({ preventScroll: true });
-      }
-    }
-    const keyboardAction = async (run: (expiresAt: number) => Promise<JsonObject>) => {
-      const previousTurn = keyboardTurn;
-      let endTurn = (): void => { };
-      keyboardTurn = new Promise<void>((resolve) => { endTurn = resolve; });
-      let release = (): void => { };
-      try {
-        return await withPageDrawn(async (expiresAt) => {
-          await previousTurn;
-          if (Date.now() >= expiresAt) throw new Error('The page did not take the input in time. Take a snapshot to see its state.');
-          release = holdPageFocus();
-          webview.focus({ preventScroll: true });
-          try {
-            return await run(expiresAt);
-          } finally {
-            release();
-          }
-        });
-      } finally {
-        release();
-        endTurn();
-      }
-    };
-    let result: JsonObject;
-    try {
-      switch (action) {
-        case 'browser.snapshot': {
-          const problems = consoleProblemsRef.current;
-          const answer = await pageDriver.snapshot(page);
-          answer.viewport = viewportSummary(viewportRef.current);
-          if (problems.length > 0) answer.consoleProblems = [...problems];
-          return answer;
-        }
-        case 'browser.click': result = await pageDriver.click(page); break;
-        case 'browser.hover': result = await pageDriver.hover(page); break;
-        case 'browser.drag': result = await pageDriver.drag(page); break;
-        case 'browser.type': result = await keyboardAction((expiresAt) => pageDriver.type(page, expiresAt)); break;
-        case 'browser.press': result = await keyboardAction((expiresAt) => pageDriver.press(page, expiresAt)); break;
-        case 'browser.select': result = await pageDriver.select(page); break;
-        case 'browser.scroll': return pageDriver.scroll(page);
-        case 'browser.inspect': return pageDriver.inspect(page);
-        case 'browser.upload': {
-          if (!page.upload) throw new Error('The upload came without its files');
-          return pageDriver.upload(page, await stageUpload(page.upload));
-        }
-        case 'browser.wait':
-          return pageDriver.wait(page, (ms) => new Promise((resolve) => setTimeout(resolve, ms)), () => Date.now());
-        default:
-          throw new Error(`Unsupported browser action: ${action}`);
-      }
-    } finally {
-      releasePageFocus();
-    }
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    await waitForIdle();
-    return { url: toDisplayUrl(webview.getURL()), ...result };
-  }, [annotationHost, loadUrl, pageDriver, settlePage, stageUpload, waitForIdle, waitForQuiet, waitForView, withPageDrawn]);
-
-  React.useEffect(() => {
-    if (!webviewElement || ownerSessionId === null) return;
-    const answerOwnDialogs = () => { void driveStep('dialogPolicy', { auto: true }).catch(() => undefined); };
-    webviewElement.addEventListener('did-attach', answerOwnDialogs);
-    webviewElement.addEventListener('did-start-loading', answerOwnDialogs);
-    webviewElement.addEventListener('dom-ready', answerOwnDialogs);
-    return () => {
-      webviewElement.removeEventListener('did-attach', answerOwnDialogs);
-      webviewElement.removeEventListener('did-start-loading', answerOwnDialogs);
-      webviewElement.removeEventListener('dom-ready', answerOwnDialogs);
-    };
-  }, [driveStep, ownerSessionId, webviewElement]);
-
-  const guardAgentAction = useWebviewFocusGuard(webviewElement, stageRef);
-  const [agentDriven, setAgentDriven] = React.useState(false);
-  const answeringOwnDialogs = React.useCallback(async <T,>(action: string, acceptDialogs: boolean, run: () => Promise<T>): Promise<T | JsonObject> => {
-    if (ownerSessionId === null) return run();
-    if (action === 'browser.dialog') {
-      throw new Error('This tab answers its dialogs as they open, no by default. To answer yes, repeat the action that opened it with dialog: "accept".');
-    }
-    const deadline = Date.now() + VIEW_READY_TIMEOUT_MS;
-    for (; ;) {
-      try {
-        await driveStep('dialogPolicy', { auto: true });
-        break;
-      } catch (error) {
-        if (Date.now() > deadline) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-    }
-    await driveStep('armDialog', { accept: acceptDialogs });
-    let outcome: T;
-    try {
-      outcome = await run();
-    } finally {
-      await driveStep('armDialog', { accept: false }).catch(() => null);
-    }
-    const answered = answeredDialogsSchema.safeParse(await driveStep('takeAnsweredDialogs').catch(() => []));
-    const reported = jsonObjectSchema.safeParse(outcome);
-    if (!answered.success || answered.data.length === 0 || !reported.success) return outcome;
-    const answer: JsonObject = { ...reported.data, dialogs: answered.data };
-    if (answered.data.some((dialog) => dialog.answer === 'dismissed')) {
-      answer.note = 'The page showed a dialog and it was answered no. To answer yes, repeat the action with dialog: "accept".';
-    }
-    return answer;
-  }, [driveStep, ownerSessionId]);
-
-  const actionQueueRef = React.useRef<Promise<unknown>>(Promise.resolve());
-  const runControlAction = React.useCallback((action: string, parameters: Record<string, unknown>) => {
-    setAgentDriven(true);
-    const next = actionQueueRef.current.catch(() => undefined).then(() => guardAgentAction((holdPageFocus) => (
-      answeringOwnDialogs(action, parameters.dialog === 'accept', () => performControlAction(action, parameters, holdPageFocus))
-    )));
-    actionQueueRef.current = next;
-    return next;
-  }, [answeringOwnDialogs, guardAgentAction, performControlAction]);
-
-  const describeTab = React.useCallback(() => {
-    const webview = webviewRef.current;
-    if (!webview) return { title: '', url: '' };
-    let title = '';
-    let url = '';
-    try { title = webview.getTitle() || ''; } catch { title = ''; }
-    try { url = toDisplayUrl(webview.getURL()); } catch { url = ''; }
-    return { title, url };
-  }, []);
-
-  React.useEffect(
-    () => registerBrowserController({
-      tabId: tabID,
-      directory: tabDirectory,
-      ownerSessionId,
-      describe: describeTab,
-      run: runControlAction,
-    }),
-    [describeTab, ownerSessionId, runControlAction, tabDirectory, tabID],
-  );
-
-  React.useEffect(() => {
-    const host = annotationHost;
-    return () => { void cancelAnnotationSession(host); };
-  }, [annotationHost]);
-
-  React.useEffect(() => {
-    if (!webviewElement) return;
-    const onConsoleMessage = (event: Event) => {
-      const detail = event as unknown as { level?: number; message?: string; sourceId?: string; line?: number };
-      if (typeof detail.level !== 'number' || detail.level < 2) return;
-      const source = detail.sourceId ? `${detail.sourceId}${detail.line ? `:${detail.line}` : ''}` : '';
-      consoleProblemsRef.current.push({
-        level: detail.level >= 3 ? 'error' : 'warning',
-        message: String(detail.message ?? '').slice(0, 400),
-        source,
-      });
-      if (consoleProblemsRef.current.length > CONSOLE_PROBLEM_LIMIT) {
-        consoleProblemsRef.current.splice(0, consoleProblemsRef.current.length - CONSOLE_PROBLEM_LIMIT);
-      }
-    };
-    const onStartLoading = () => { consoleProblemsRef.current = []; };
-
-    webviewElement.addEventListener('console-message', onConsoleMessage);
-    webviewElement.addEventListener('did-start-loading', onStartLoading);
-    return () => {
-      webviewElement.removeEventListener('console-message', onConsoleMessage);
-      webviewElement.removeEventListener('did-start-loading', onStartLoading);
-    };
-  }, [webviewElement]);
-
-  const retunneledUrlsRef = React.useRef(new Set<string>());
-  const loadUrlFromUser = React.useCallback((value: string, referrer?: BrowserTabReferrer) => {
-    retunneledUrlsRef.current.clear();
-    loadUrl(value, referrer);
-  }, [loadUrl]);
-  const navStatusRef = React.useRef(navigation.status);
-  navStatusRef.current = navigation.status;
-  const reloadView = React.useCallback(() => {
-    try {
-      webviewRef.current?.reload();
-    } catch {
-      // View went away; the next mount starts over.
-    }
-  }, []);
-  const { isWaitingForServer, rearm: rearmServerWait } = useDevServerWait({
-    status: navigation.status,
-    directory,
-    visible,
-    watchedOutOfSight: ownerSessionId !== null || agentDriven,
-    restoredLoadRef,
-    reload: reloadView,
+  useWebviewController({
+    tabID, tabDirectory, ownerSessionId, webviewElement, webviewRef, stageRef,
+    viewport, setViewport, setShowDeviceBar, setAgentDriven, annotationHost, driveStep, loadUrl,
   });
-  const initialReferrer = useBrowserTabReferrer(webviewElement, tabDirectory, tabID, initialSrc, linkTarget, rearmServerWait);
-  const hasShownPageRef = React.useRef(false);
-  if (navigation.status.kind === 'ready' && navigation.status.url) hasShownPageRef.current = true;
-  React.useEffect(
-    () => subscribeBrowserTabLoadRequests(tabDirectory, tabID, (url, referrer) => {
-      if (!acceptsBrowserTabLoadRequest(navStatusRef.current, hasShownPageRef.current)) return;
-      rearmServerWait();
-      loadUrlFromUser(url, referrer);
-    }),
-    [loadUrlFromUser, rearmServerWait, tabDirectory, tabID],
-  );
-  React.useEffect(() => {
-    if (!webviewElement) return;
-
-    const onWillNavigate = (event: Event) => {
-      const detail = readEventPayload<{ url?: string }>(event);
-      const target = typeof detail.url === 'string' ? detail.url : '';
-      if (!target || !shouldTunnelLoopbackUrl(target)) return;
-      event.preventDefault();
-      loadUrl(target);
-    };
-
-    const onFailLoad = (event: Event) => {
-      const detail = readEventPayload<{
-        errorCode?: number;
-        validatedURL?: string;
-        isMainFrame?: boolean;
-      }>(event);
-      if (detail.isMainFrame === false) return;
-      if (detail.errorCode === -3) return;
-      const target = typeof detail.validatedURL === 'string' ? detail.validatedURL : '';
-      if (!target || !shouldTunnelLoopbackUrl(target)) return;
-      if (retunneledUrlsRef.current.has(target)) return;
-      retunneledUrlsRef.current.add(target);
-      loadUrl(target);
-    };
-
-    webviewElement.addEventListener('will-navigate', onWillNavigate);
-    webviewElement.addEventListener('did-fail-load', onFailLoad);
-    return () => {
-      webviewElement.removeEventListener('will-navigate', onWillNavigate);
-      webviewElement.removeEventListener('did-fail-load', onFailLoad);
-    };
-  }, [directory, loadUrl, webviewElement]);
-
-  React.useEffect(() => {
-    if (!webviewElement) return;
-    const onOpenTab = (event: Event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const request = browserTabRequestSchema.safeParse(event.detail);
-      if (!request.success) return;
-      let ownId = -1;
-      try {
-        ownId = webviewElement.getWebContentsId();
-      } catch {
-        return;
-      }
-      if (request.data.webContentsId !== ownId) return;
-      openBrowserTabFromLink(tabDirectory, request.data.referrer, () => (ownerSessionId !== null
-        ? openBrowserTabForSession(request.data.url, { directory: tabDirectory, sessionId: ownerSessionId })
-        : useUIStore.getState().openContextBrowser(tabDirectory, request.data.url, { reveal: !request.data.background })));
-    };
-    window.addEventListener(BROWSER_OPEN_TAB_EVENT, onOpenTab);
-    return () => window.removeEventListener(BROWSER_OPEN_TAB_EVENT, onOpenTab);
-  }, [ownerSessionId, tabDirectory, webviewElement]);
 
   const applyZoom = React.useCallback((level: number) => {
     const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, level));
@@ -943,7 +228,7 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
         ref={stageRef}
         className={cn(
           'relative min-h-0 flex-1 overflow-hidden bg-background',
-          layout && 'flex items-center justify-center overflow-hidden bg-[var(--surface-muted)]',
+          layout && 'flex items-center justify-center bg-muted',
         )}
       >
         {initialSrc !== null ? (
@@ -955,16 +240,12 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
             allowpopups="true"
             // external: https://www.electronjs.org/docs/latest/api/browser-window#new-browserwindowoptions Background throttling slows hidden agent pages, so only agent tabs disable it.
             webpreferences={ownerSessionId !== null ? 'backgroundThrottling=no' : undefined}
-            style={layout
-              ? {
-                width: `${layout.width}px`,
-                height: `${layout.height}px`,
-                transform: `scale(${layout.scale})`,
-                border: 'none',
-                flex: 'none',
-                boxShadow: '0 2px 18px rgba(0,0,0,.28)',
-              }
-              : { width: '100%', height: '100%', border: 'none' }}
+            className={cn('border-0', layout ? 'flex-none shadow-lg' : 'size-full')}
+            style={layout ? {
+              width: layout.width,
+              height: layout.height,
+              transform: `scale(${layout.scale})`,
+            } : undefined}
           />
         ) : null}
         {initialSrc !== null && !startUrl && !navigation.url && !isLoading ? (
@@ -999,219 +280,9 @@ const WebviewBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tab
         ) : null}
         {isLoading ? (
           <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 overflow-hidden">
-            <div className="h-full w-1/3 bg-[var(--primary)]" />
+            <div className="h-full w-1/3 bg-primary" />
           </div>
         ) : null}
-      </div>
-    </div>
-  );
-};
-
-const IframeBrowser: React.FC<BrowserPaneProps> = ({ initialUrl, directory: tabsDirectory, siteDirectory: directory, tabID, visible, showHome = false, registerBackHandler }) => {
-  const { t } = useI18n();
-  const setContextPanelTabTargetPath = useUIStore((state) => state.setContextPanelTabTargetPath);
-  const normalized = normalizeBrowserUrl(initialUrl);
-  const startUrl = normalized !== BLANK_URL ? normalized : '';
-
-  const [address, setAddress] = React.useState(startUrl);
-  const [loadedUrl, setLoadedUrl] = React.useState(resolveIframeBrowserUrl(startUrl));
-  const [unreachableUrl, setUnreachableUrl] = React.useState(
-    !isCapacitorApp() && isRemoteWebLoopbackUrl(startUrl) ? startUrl : '',
-  );
-  const [tunnelFailedUrl, setTunnelFailedUrl] = React.useState('');
-  const [resolvingTunnel, setResolvingTunnel] = React.useState(false);
-  const navigationId = React.useRef(0);
-  const frameGuard = React.useRef<{ id: string; url: string } | null>(null);
-  const [history, setHistory] = React.useState<string[]>(startUrl ? [startUrl] : []);
-  const [historyIndex, setHistoryIndex] = React.useState(startUrl ? 0 : -1);
-  const [reloadNonce, bumpReload] = React.useReducer((value: number) => value + 1, 0);
-  React.useEffect(() => {
-    forgetBrowserTabOpenedWithAddress(normalizeContextPanelDirectoryKey(tabsDirectory), tabID);
-  }, [tabsDirectory, tabID]);
-
-  const persistUrl = React.useCallback((url: string) => {
-    if (!url || url === BLANK_URL || !tabsDirectory || !tabID) return;
-    setContextPanelTabTargetPath(tabsDirectory, tabID, url);
-  }, [tabsDirectory, tabID, setContextPanelTabTargetPath]);
-
-  const visitedAddresses = useBrowserHistoryStore(selectBrowserHistory(directory));
-  const recordHistoryVisit = useBrowserHistoryStore((state) => state.recordVisit);
-  const forgetHistoryVisit = useBrowserHistoryStore((state) => state.forget);
-  const suggestions = React.useMemo(
-    () => suggestFromHistory(visitedAddresses, address),
-    [visitedAddresses, address],
-  );
-
-  const loadAddress = React.useCallback((url: string) => {
-    const requestId = ++navigationId.current;
-    setLoadedUrl('');
-    setUnreachableUrl('');
-    setTunnelFailedUrl('');
-    setResolvingTunnel(false);
-    if (!isCapacitorApp() || !isRemoteWebLoopbackUrl(url)) {
-      const resolved = resolveIframeBrowserUrl(url);
-      setLoadedUrl(resolved);
-      setUnreachableUrl(resolved ? '' : url);
-      return;
-    }
-    setResolvingTunnel(true);
-    void resolveBrowsableUrl(url).then((resolved) => {
-      if (requestId !== navigationId.current) return;
-      setLoadedUrl(resolved);
-      setResolvingTunnel(false);
-    }).catch(() => {
-      if (requestId !== navigationId.current) return;
-      setTunnelFailedUrl(url);
-      setResolvingTunnel(false);
-    });
-  }, []);
-
-  React.useEffect(() => {
-    if (startUrl && isCapacitorApp() && isRemoteWebLoopbackUrl(startUrl)) {
-      loadAddress(startUrl);
-    }
-    return () => { navigationId.current += 1; };
-  }, [directory, loadAddress, startUrl]);
-
-  const navigate = React.useCallback((value: string) => {
-    const next = normalizeBrowserUrl(value);
-    if (next === BLANK_URL) return;
-    setAddress(next);
-    loadAddress(next);
-    persistUrl(next);
-    recordHistoryVisit(directory, { url: next });
-    setHistory((current) => {
-      const kept = historyIndex >= 0 ? current.slice(0, historyIndex + 1) : [];
-      if (kept[kept.length - 1] === next) {
-        setHistoryIndex(kept.length - 1);
-        return kept;
-      }
-      setHistoryIndex(kept.length);
-      return [...kept, next];
-    });
-  }, [directory, historyIndex, loadAddress, persistUrl, recordHistoryVisit]);
-
-  const goHome = React.useCallback(() => {
-    navigationId.current += 1;
-    frameGuard.current = null;
-    setAddress('');
-    setLoadedUrl('');
-    setUnreachableUrl('');
-    setTunnelFailedUrl('');
-    setResolvingTunnel(false);
-    setHistoryIndex(-1);
-    if (tabsDirectory && tabID) setContextPanelTabTargetPath(tabsDirectory, tabID, '');
-  }, [setContextPanelTabTargetPath, tabID, tabsDirectory]);
-
-  const goTo = React.useCallback((index: number) => {
-    const next = history[index];
-    if (!next) return;
-    setHistoryIndex(index);
-    setAddress(next);
-    loadAddress(next);
-    persistUrl(next);
-  }, [history, loadAddress, persistUrl]);
-
-  const stepBack = React.useCallback(() => {
-    if (showHome && historyIndex === 0) goHome();
-    else goTo(historyIndex - 1);
-  }, [goHome, goTo, historyIndex, showHome]);
-
-  const tracksFrameHistory = Boolean(registerBackHandler);
-  const stepBackRef = React.useRef(stepBack);
-  React.useEffect(() => {
-    stepBackRef.current = stepBack;
-  }, [stepBack]);
-
-  React.useEffect(() => {
-    if (!tracksFrameHistory || !loadedUrl) return;
-    const current = frameGuard.current;
-    if (current?.url === loadedUrl && isPreviewFrameGuard(current.id)) return;
-    const id = crypto.randomUUID();
-    pushPreviewFrameGuard(id);
-    frameGuard.current = { id, url: loadedUrl };
-  }, [loadedUrl, tracksFrameHistory]);
-
-  React.useEffect(() => {
-    if (!tracksFrameHistory) return;
-    const handlePopState = () => {
-      if (!frameGuard.current) return;
-      frameGuard.current = null;
-      stepBackRef.current();
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [tracksFrameHistory]);
-
-  const goBack = React.useCallback(() => {
-    const current = frameGuard.current;
-    if (loadedUrl && current && isPreviewFrameGuard(current.id)) {
-      window.history.back();
-      return;
-    }
-    stepBack();
-  }, [loadedUrl, stepBack]);
-
-  const reload = React.useCallback(() => {
-    const current = history[historyIndex];
-    if (current && isCapacitorApp() && isRemoteWebLoopbackUrl(current)) loadAddress(current);
-    else bumpReload();
-  }, [history, historyIndex, loadAddress]);
-
-  React.useEffect(() => {
-    if (!registerBackHandler) return;
-    registerBackHandler(() => {
-      if (historyIndex < 0) return false;
-      goBack();
-      return true;
-    });
-    return () => registerBackHandler(null);
-  }, [goBack, historyIndex, registerBackHandler]);
-
-  return (
-    <div className="absolute inset-0 flex flex-col bg-background">
-      <BrowserToolbar
-        address={address}
-        onAddressChange={setAddress}
-        onSubmit={navigate}
-        onHome={showHome ? goHome : undefined}
-        suggestions={suggestions}
-        onForgetSuggestion={(url) => forgetHistoryVisit(directory, url)}
-        onBack={goBack}
-        onForward={() => goTo(historyIndex + 1)}
-        onReload={reload}
-        onOpenExternal={() => void openExternalUrl(loadedUrl || address)}
-        canOpenExternal={!unreachableUrl && !tunnelFailedUrl && !(isCapacitorApp() && isRemoteWebLoopbackUrl(address))}
-        canGoBack={historyIndex > 0 || (showHome && historyIndex === 0)}
-        canGoForward={historyIndex < history.length - 1}
-        isLoading={false}
-      />
-      <div className="relative min-h-0 flex-1 bg-background">
-        {tunnelFailedUrl ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background p-6 text-center">
-            <span className="typography-ui-header text-foreground">{t('contextPanel.browser.tunnelFailed')}</span>
-            <span className="typography-micro text-muted-foreground">
-              {t('contextPanel.browser.tunnelFailedHint', { url: tunnelFailedUrl })}
-            </span>
-          </div>
-        ) : resolvingTunnel ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-background">
-            <Spinner className="size-5 text-muted-foreground" aria-label={t('common.loading')} />
-          </div>
-        ) : unreachableUrl ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background p-6 text-center">
-            <span className="typography-ui-header text-foreground">
-              {t('contextPanel.browser.remoteLoopback.title', { url: browserUrlLabel(unreachableUrl) })}
-            </span>
-            <span className="typography-micro text-muted-foreground">
-              {t('contextPanel.browser.remoteLoopback.hint')}
-            </span>
-          </div>
-        ) : loadedUrl ? (
-          <BrowserFrame key={`${loadedUrl}|${reloadNonce}`} src={loadedUrl} title={t('contextPanel.browser.frameTitle')} />
-        ) : (
-          <BrowserEmptyState onOpen={navigate} directory={directory} visible={visible} />
-        )}
       </div>
     </div>
   );

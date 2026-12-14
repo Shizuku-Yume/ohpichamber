@@ -199,7 +199,7 @@ test('the catalog lists entries, filters by category and opens a detail page on 
   expect(body.textContent?.includes('Slack')).toBe(false);
 
   // Clicking a card opens that integration's detail page.
-  const linearCard = findClickable([...body.querySelectorAll('[role="button"], button')], 'Linear');
+  const linearCard = findClickable([...body.querySelectorAll('button')], 'Linear');
   if (!linearCard) throw new Error('Linear card missing');
   await act(async () => linearCard.click());
   expect(body.textContent?.includes('Connect Linear so the agent can read your issues')).toBe(true);
@@ -210,6 +210,23 @@ test('the catalog lists entries, filters by category and opens a detail page on 
   if (!back) throw new Error('Back button missing');
   await act(async () => back.click());
   expect(body.textContent?.includes('Playwright')).toBe(true);
+});
+
+test('browse installs from an independent action without opening the detail page', async () => {
+  await act(async () => root.render(<I18nProvider><IntegrationsCatalogView /></I18nProvider>));
+  const body = browser.document.body;
+  const install = body.querySelector('main button[aria-label="Install Linear"]');
+  if (!(install instanceof HTMLElement)) throw new Error('Row install button missing');
+  expect(install.closest('[role="button"]')).toBeNull();
+  expect(install.parentElement?.closest('button')).toBeNull();
+  await act(async () => install.click());
+  expect(body.querySelector('main h1')?.textContent).toBe('Integrations');
+  expect(body.querySelectorAll('input[name="mcp-install-scope"]')).toHaveLength(2);
+
+  await act(async () => useUIStore.setState({ isIntegrationsCatalogOpen: false }));
+  await act(async () => useUIStore.setState({ isIntegrationsCatalogOpen: true }));
+  expect(body.querySelector('main h1')?.textContent).toBe('Integrations');
+  expect(body.querySelector('input[name="mcp-install-scope"]')).toBeNull();
 });
 
 test('the category filter narrows the grid', async () => {
@@ -367,7 +384,7 @@ test('installing an existing server configures it again and does not create it',
     updateMcp: async (serverId) => { configured.push(serverId); return appliedMcpMutation(); },
   });
   await act(async () => root.render(<I18nProvider><IntegrationsCatalogView /></I18nProvider>));
-  const linearCard = findClickable([...browser.document.body.querySelectorAll('[role="button"], button')], 'Linear');
+  const linearCard = findClickable([...browser.document.body.querySelectorAll('button')], 'Linear');
   if (!linearCard) throw new Error('Linear card missing');
   await act(async () => linearCard.click());
   // The header Install opens the scope dialog; its confirm is the last Install button in the page.
@@ -388,7 +405,7 @@ test('a detail page opens at its top and going back restores the browse scroll',
   scroller.scrollTop = 600;
   await act(async () => scroller.dispatchEvent(new browser.Event('scroll')));
 
-  const card = findClickable([...body.querySelectorAll('main [role="button"]')], 'Notion');
+  const card = findClickable([...body.querySelectorAll('main button')], 'Notion');
   if (!card) throw new Error('Notion row missing');
   await act(async () => card.click());
   expect(scroller.scrollTop).toBe(0);
@@ -413,7 +430,7 @@ const settle = async (turns = 20) => {
 
 /** Installs the entry the way the user does: open the card, Install, confirm the scope. */
 const installFromBrowse = async (name: string) => {
-  const card = findClickable([...browser.document.body.querySelectorAll('main [role="button"], main button')], name);
+  const card = findClickable([...browser.document.body.querySelectorAll('main button')], name);
   if (!card) throw new Error(`${name} card missing`);
   await act(async () => card.click());
   await clickButton('Install');
@@ -466,7 +483,7 @@ test('the install auto-start is consumed, so re-entering the entry signs in from
   if (!back) throw new Error('Back button missing');
   await act(async () => back.click());
   await settle();
-  const card = findClickable([...browser.document.body.querySelectorAll('main [role="button"], main button')], 'Linear');
+  const card = findClickable([...browser.document.body.querySelectorAll('main button')], 'Linear');
   if (!card) throw new Error('Linear card missing');
   await act(async () => card.click());
   await settle();
@@ -502,7 +519,7 @@ const grafanaServer = {
 
 const openGrafana = async () => {
   await act(async () => root.render(<I18nProvider><IntegrationsCatalogView /></I18nProvider>));
-  const card = findClickable([...browser.document.body.querySelectorAll('main [role="button"], main button')], 'Grafana');
+  const card = findClickable([...browser.document.body.querySelectorAll('main button')], 'Grafana');
   if (!card) throw new Error('Grafana card missing');
   await act(async () => card.click());
   await settle();
@@ -763,7 +780,7 @@ test('an entry with every env value empty keeps both scopes', async () => {
   useProjectsStore.setState({ projects: [{ id: 'repo', path: '/repo' }], activeProjectId: 'repo' });
   useUIStore.setState({ settingsProjectPath: '/repo' });
   await act(async () => root.render(<I18nProvider><IntegrationsCatalogView /></I18nProvider>));
-  const card = findClickable([...browser.document.body.querySelectorAll('main [role="button"], main button')], 'MCP Toolbox');
+  const card = findClickable([...browser.document.body.querySelectorAll('main button')], 'MCP Toolbox');
   if (!card) throw new Error('MCP Toolbox card missing');
   await act(async () => card.click());
   await settle();
@@ -791,7 +808,7 @@ test('a filled env value without a selected project can install at user scope', 
     },
   });
   await act(async () => root.render(<I18nProvider><IntegrationsCatalogView /></I18nProvider>));
-  const card = findClickable([...browser.document.body.querySelectorAll('main [role="button"], main button')], 'Grafana');
+  const card = findClickable([...browser.document.body.querySelectorAll('main button')], 'Grafana');
   if (!card) throw new Error('Grafana card missing');
   await act(async () => card.click());
   await settle();
@@ -832,7 +849,7 @@ test('an entry without env inputs opens the scope dialog on Project by default w
   await act(async () => back.click());
   await settle();
   // A token entry declares no env inputs at all.
-  const linearCard = findClickable([...body.querySelectorAll('main [role="button"], main button')], 'Linear');
+  const linearCard = findClickable([...body.querySelectorAll('main button')], 'Linear');
   if (!linearCard) throw new Error('Linear card missing');
   await act(async () => linearCard.click());
   await settle();
@@ -845,7 +862,7 @@ test('an entry with empty optional env inputs defaults to Project and keeps User
   useProjectsStore.setState({ projects: [{ id: 'repo', path: '/repo' }], activeProjectId: 'repo' });
   useUIStore.setState({ settingsProjectPath: '/repo' });
   await act(async () => root.render(<I18nProvider><IntegrationsCatalogView /></I18nProvider>));
-  const card = findClickable([...browser.document.body.querySelectorAll('main [role="button"], main button')], 'MCP Toolbox');
+  const card = findClickable([...browser.document.body.querySelectorAll('main button')], 'MCP Toolbox');
   if (!card) throw new Error('MCP Toolbox card missing');
   await act(async () => card.click());
   await settle();
@@ -859,7 +876,7 @@ test('the scope dialog defaults to User when no project is selected', async () =
   useProjectsStore.setState({ projects: [], activeProjectId: null });
   useUIStore.setState({ settingsProjectPath: null });
   await act(async () => root.render(<I18nProvider><IntegrationsCatalogView /></I18nProvider>));
-  const card = findClickable([...browser.document.body.querySelectorAll('main [role="button"], main button')], 'MCP Toolbox');
+  const card = findClickable([...browser.document.body.querySelectorAll('main button')], 'MCP Toolbox');
   if (!card) throw new Error('MCP Toolbox card missing');
   await act(async () => card.click());
   await settle();

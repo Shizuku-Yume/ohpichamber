@@ -945,6 +945,9 @@ describe("review-flow optimistic send", () => {
     streamEvent(5, { type: "run.started", runId: run.runId, createdAt: 15 })
     streamEvent(6, { type: "turn.started", turnId, runId: run.runId, userMessageId: echo.messageId })
     streamEvent(7, { type: "message.created", messageId: echo.messageId, turnId, role: "user" })
+    // Keep the text on screen while only the canonical header has arrived.
+    expect(store.getState().message["session-a"]?.[0]?.parts).toEqual(echo.parts)
+    expect(store.getState().snapshot["session-a"].messages[0]?.parts).toEqual([])
     const partId = globalThis.crypto.randomUUID()
     streamEvent(8, { type: "part.started", messageId: echo.messageId, part: { type: "text", partId, content: "Promoted prompt echo" } })
     streamEvent(9, { type: "part.completed", part: { type: "text", partId, content: "Promoted prompt echo" } })
@@ -952,10 +955,11 @@ describe("review-flow optimistic send", () => {
     const messages = store.getState().message["session-a"] ?? []
     expect(messages).toHaveLength(1)
     expect(messages[0]?.messageId).toBe(echo.messageId)
-    expect(messages[0]?.parts).toEqual([
-      { type: "text", partId: echo.parts[0]!.partId, content: "Promoted prompt echo" },
-      { type: "text", partId, content: "Promoted prompt echo" },
-    ])
+    expect(messages[0]?.parts).toEqual([{ type: "text", partId, content: "Promoted prompt echo" }])
+    expect(messages[0]).toBe(store.getState().snapshot["session-a"].messages[0])
+    expect(store.getState().partOwner["session-a"]).toEqual({ [partId]: echo.messageId })
+    loader!.optimisticRemove({ directory, sessionId: "session-a", messageId: echo.messageId })
+    expect(store.getState().message["session-a"]).toEqual(messages)
   })
 })
 describe("prompt resend recovery from brief network drops", () => {

@@ -92,6 +92,27 @@ describe("native canonical event reducer", () => {
     expect(result.state).toBe(base)
   })
 
+  test("an interleaved reply cannot blank a promoted header or retain its provisional part", () => {
+    const pending: Message = {
+      messageId: "sent", sessionId: "session-1", turnId: "provisional", role: "user", createdAt: 999,
+      parts: [{ type: "text", partId: "local", content: "hello" }],
+    }
+    let current = state({ snapshot: { "session-1": snapshot() }, message: { "session-1": [pending] }, partOwner: { "session-1": { local: "sent" } } })
+    const apply = (input: CanonicalEvent) => {
+      const result = applyDirectoryEvent(current, input)
+      expect(result.kind).toBe("applied")
+      current = result.state
+    }
+    apply(event("1", "turn.started", { turnId: "native", runId: "run", userMessageId: "sent" }))
+    apply(event("2", "message.created", { turnId: "native", messageId: "sent", role: "user" }))
+    apply(event("3", "message.created", { turnId: "native", messageId: "reply", role: "assistant" }))
+    expect(current.message["session-1"][0]?.parts).toEqual(pending.parts)
+    expect(current.snapshot["session-1"].messages[0]?.parts).toEqual([])
+    apply(event("4", "part.started", { messageId: "sent", part: { partId: "real", type: "text", content: "hello" } }))
+    expect(current.message["session-1"][0]).toBe(current.snapshot["session-1"].messages[0])
+    expect(current.partOwner["session-1"]).toEqual({ real: "sent" })
+  })
+
   test("steps in the running turn stay above a waiting steer; its own reply stays below it through promotion", () => {
     const pending: Message = { messageId: "steer", sessionId: "session-1", turnId: "provisional", role: "user", createdAt: 999, parts: [] }
     let current = state({ snapshot: { "session-1": snapshot() }, message: { "session-1": [pending] } })

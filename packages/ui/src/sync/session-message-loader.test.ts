@@ -837,6 +837,35 @@ describe("native optimistic continuity", () => {
 describe("native selection recovery cache boundary", () => {
   afterEach(() => clearRuntimeSessionPrefetch("runtime-a"))
 
+  test("a prefetch cursor and snapshot cannot cover a missing visible transcript", async () => {
+    const read = nativeSnapshot()
+    let reads = 0
+    const { loader, store } = setup({ client: nativeClient({ getSnapshot: async () => { reads++; return read } }) })
+    setSessionPrefetch({ ...target, runtimeKey: "runtime-a", limit: 100, complete: true })
+    store.setState({ snapshot: { [target.sessionId]: read } })
+    expect(loader.getSnapshot(target).resolved).toBe(false)
+    await loader.ensure(target)
+    expect(reads).toBe(1)
+    expect(store.getState().message[target.sessionId]).toEqual(read.messages)
+    expect(loader.coversHistory(target)).toBe(true)
+
+    store.setState({ message: {} })
+    expect(loader.coversHistory(target)).toBe(false)
+    await loader.ensure(target)
+    expect(reads).toBe(2)
+    expect(store.getState().message[target.sessionId]).toEqual(read.messages)
+  })
+
+  test("an already materialized empty transcript still counts as prefetched", async () => {
+    let reads = 0
+    const { loader, store } = setup({ client: nativeClient({ getSnapshot: async () => { reads++; return nativeSnapshot() } }) })
+    setSessionPrefetch({ ...target, runtimeKey: "runtime-a", limit: 0, complete: true })
+    store.setState({ snapshot: { [target.sessionId]: nativeSnapshot(target.sessionId, []) }, message: { [target.sessionId]: [] } })
+    await loader.ensure(target)
+    expect(loader.coversHistory(target)).toBe(true)
+    expect(reads).toBe(0)
+  })
+
   test("invalidates speculative coverage without requiring a materialized loader entry", () => {
     const { loader } = setup()
     const other = { ...target, sessionId: "session-other" }

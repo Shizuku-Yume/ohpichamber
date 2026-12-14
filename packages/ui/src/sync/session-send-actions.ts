@@ -340,6 +340,11 @@ export async function sendMessage(input: SessionSendInput): Promise<Run | null> 
  })
 }
 
+// Stop may be holding the original echo while a snapshot promotes it under
+// the host's own id. Keep the association only as long as that object lives.
+const deliveredPromptIds = new WeakMap<CanonicalMessage, string>()
+export const deliveredPromptId = (prompt: CanonicalMessage): string => deliveredPromptIds.get(prompt) ?? prompt.messageId
+
 const isUserMessageWithText = (message: CanonicalMessage, content: string): boolean => (
  message.role === "user" && message.parts.some((part) => part.type === "text" && part.content === content)
 )
@@ -378,27 +383,27 @@ function reconcileAcceptedSend(input: {
   return Boolean(visible && visible !== input.pendingMessage)
  }
  const confirmPromoted = () => deps?.optimisticConfirm?.({ sessionId: input.sessionId, directory: input.directory, messageId })
- const hasCanonicalCounterpart = (state: State): boolean => {
-  const messages = state.message[input.sessionId]
-  if (!messages) return false
-  if (input.runId) {
-   const canonicalId = state.snapshot[input.sessionId]?.turns
-    .find((turn) => turn.runId === input.runId)?.userMessageId
-   if (canonicalId === messageId) return false
-   if (canonicalId && messages.some((message) => message.messageId === canonicalId)) return true
-  }
-  return messages.some((message) => (
-   message.messageId !== messageId
+ const reconcileCounterpart = (state: State): boolean => {
+  // Never match another local echo, even if its submitted text is identical.
+  const snapshot = state.snapshot[input.sessionId]
+  if (!snapshot) return false
+  const turn = input.runId ? snapshot.turns.find(item => item.runId === input.runId) : undefined
+  if (turn?.userMessageId === messageId) return false
+  const counterpart = snapshot.messages.find(message =>
+   message.role === "user" && message.messageId !== messageId
    && !input.knownMessageIds.has(message.messageId)
-   && isUserMessageWithText(message, input.content)
-  ))
+   && (!input.runId || message.turnId === turn?.turnId)
+   && (message.messageId === turn?.userMessageId || isUserMessageWithText(message, input.content)))
+  if (!counterpart || !state.message[input.sessionId]?.some(item => item.messageId === counterpart.messageId)) return false
+  if (turn) deliveredPromptIds.set(input.pendingMessage, counterpart.messageId)
+  return true
  }
  const messagesAtRead = store.getState().message[input.sessionId]
  if (isPromoted(messagesAtRead)) {
   confirmPromoted()
   return
  }
- if (hasCanonicalCounterpart(store.getState())) {
+ if (reconcileCounterpart(store.getState())) {
   removePending()
   return
  }
@@ -420,7 +425,7 @@ function reconcileAcceptedSend(input: {
    unsubscribe()
    return
   }
-  if (!hasCanonicalCounterpart(state)) return
+  if (!reconcileCounterpart(state)) return
   unsubscribe()
   removePending()
  })

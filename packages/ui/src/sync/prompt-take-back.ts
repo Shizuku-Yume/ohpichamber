@@ -1,12 +1,14 @@
+import type { Message } from '@ohpichamber/agent-contract';
 import { createChatDraftIdentity, readChatDraft } from '@/lib/chatDraftPersistence';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { afterDelay } from '@/lib/timing/afterDelay';
 import { createMessageQueueTarget, getMessageQueueKey, useMessageQueueStore } from '@/stores/messageQueueStore';
 import { useInlineCommentDraftStore } from '@/stores/useInlineCommentDraftStore';
 import { useInputStore } from './input-store';
-import { abortCurrentOperation } from './session-send-actions';
+import { abortCurrentOperation, deliveredPromptId } from './session-send-actions';
 import { dirStoreForSession } from './session-action-deps';
 import { refetchSessionMessages, revertToMessage } from './session-lifecycle';
+import { projectPromptOrder } from './message-ordering';
 import { selectUnansweredPrompt } from './unanswered-prompt';
 
 const SETTLE_TIMEOUT_MS = 5_000;
@@ -72,19 +74,31 @@ export async function stopCurrentOperation(sessionId: string): Promise<void> {
         console.error('[prompt-take-back] abort failed', error);
         return;
     }
-    await takeBackPrompt(sessionId, prompt.messageId, isCurrentRuntime)
+    await takeBackPrompt(sessionId, prompt, isCurrentRuntime)
         .catch((error) => console.warn('[prompt-take-back] taking the prompt back failed', error));
 }
 
-const takeBackPrompt = async (sessionId: string, promptMessageId: string, isCurrentRuntime: () => boolean): Promise<void> => {
+const takeBackPrompt = async (sessionId: string, original: Message, isCurrentRuntime: () => boolean): Promise<void> => {
     if (!await settlesIdle(sessionId)) return;
     if (!isCurrentRuntime()) return;
     await refetchSessionMessages(sessionId);
-    const { directory } = dirStoreForSession(sessionId);
-    const messages = dirStoreForSession(sessionId).store.getState().message[sessionId] ?? [];
-    const prompt = selectUnansweredPrompt(messages);
-    if (!isCurrentRuntime() || prompt?.messageId !== promptMessageId) return;
-    if (!directory || !composerIsEmpty(sessionId, directory)) return;
+    if (!isCurrentRuntime() || !canTakeBack(sessionId)) return;
+    const { directory, store } = dirStoreForSession(sessionId);
+    const state = store.getState();
+    const prompt = selectUnansweredPrompt(state.message[sessionId] ?? []);
+    if (!directory || prompt?.messageId !== deliveredPromptId(original)) return;
+    // A pending correlation is not a branch target. A different run may
+    // already have replaced this one by the time the refresh settles.
+    const snapshot = state.snapshot[sessionId];
+    if (!snapshot || snapshot.session.activeRunId || !snapshot.messages.some(item => item.messageId === prompt.messageId)) return;
 
-    await revertToMessage(sessionId, prompt.messageId);
+    // The branch read is asynchronous too: a reply or a new draft can
+    // arrive between the initial refresh and the compare-and-set.
+    await revertToMessage(sessionId, prompt.messageId, latest =>
+        isCurrentRuntime() && canTakeBack(sessionId)
+        && !latest.session.activeRunId && !latest.branch.revert
+        && latest.session.epoch === snapshot.session.epoch
+        && latest.branch.branchId === snapshot.branch.branchId
+        && latest.branch.branchVersion === snapshot.branch.branchVersion
+        && selectUnansweredPrompt(projectPromptOrder(latest.messages, latest.turns, []))?.messageId === prompt.messageId);
 };

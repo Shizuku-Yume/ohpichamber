@@ -11,7 +11,7 @@ import { recordSessionActionFailure } from "./session-action-failures"
 import { withoutSourceOwnedLinks } from "@/lib/sessionForkInheritance"
 import { canonicalClient, CanonicalApiError } from "@/api/canonicalClient"
 import { SessionMetadataSchema } from "@ohpichamber/agent-contract"
-import type { Session as CanonicalSession, SessionCreateRequest, Workspace, SessionMetadata } from "@ohpichamber/agent-contract"
+import type { Session as CanonicalSession, SessionCreateRequest, Workspace, SessionMetadata, SessionSnapshot } from "@ohpichamber/agent-contract"
 import { installSessionSnapshot } from "./event-reducer"
 import { registerWorkspaceDirectory, resolveWorkspaceDirectory } from "@/stores/globalSessions"
 import {
@@ -355,11 +355,12 @@ async function inheritForkMetadata(sourceSessionId: string, forkedSession: Canon
  }
 }
 
-export async function revertToMessage(sessionId: string, messageId: string): Promise<void> {
+export async function revertToMessage(sessionId: string, messageId: string, stillEligible?: (snapshot: SessionSnapshot) => boolean): Promise<void> {
  const runtimeKey = getRuntimeKey()
  const snapshot = await canonicalClient.getSnapshot(sessionId)
  if (isStaleRuntime(runtimeKey)) throw new Error("runtime changed")
  if (snapshot.session.sessionId !== sessionId) throw new Error("Snapshot response identified another session")
+ if (stillEligible && !stillEligible(snapshot)) return
  const revertedParts = snapshot.messages.find((message) => message.messageId === messageId)?.parts
  const result = await canonicalClient.selectSessionBranch(sessionId, { action: "revert", messageId, branchId: snapshot.branch.branchId, branchVersion: snapshot.branch.branchVersion })
  await installAuthoritativeBranch(sessionId, result, runtimeKey, revertedParts)

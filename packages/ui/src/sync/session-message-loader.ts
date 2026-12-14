@@ -253,8 +253,7 @@ export class SessionMessageLoader {
       return entry.inflight
     }
     if (!options?.force && entry.snapshot.resolved && !entry.evicted
-      && (store.getState().snapshot[normalized.sessionId] !== undefined
-        || store.getState().message[normalized.sessionId] !== undefined)) return Promise.resolve()
+      && store.getState().message[normalized.sessionId] !== undefined) return Promise.resolve()
     return this.startSnapshotLoad(normalized, entry, store, options?.reason === "prefetch" ? "prefetch" : "initial")
   }
 
@@ -410,7 +409,8 @@ export class SessionMessageLoader {
   coversHistory(target: SessionMessageTarget): boolean {
     const normalized = this.normalizeTarget(target)
     const entry = normalized ? this.entries.get(this.keyFor(normalized)) : undefined
-    return Boolean(entry?.snapshot.resolved && !entry.evicted)
+    return Boolean(normalized && entry?.snapshot.resolved && !entry.evicted
+      && this.childStores.getChild(normalized.directory)?.getState().message[normalized.sessionId] !== undefined)
   }
 
   subscribe(target: SessionMessageTarget, listener: () => void): () => void {
@@ -453,6 +453,7 @@ export class SessionMessageLoader {
     // authoritative snapshot, a confirmed client record remains removable.
     const promoted = existing.find(message => message.messageId === input.messageId)
     if (pending && promoted && promoted !== pending.message) return
+    if (!pending && current.snapshot[target.sessionId]?.messages.some(message => message.messageId === input.messageId)) return
     const messages = existing.filter(message => message.messageId !== input.messageId)
     store.setState({ message: { ...current.message, [target.sessionId]: messages }, partOwner: { ...current.partOwner, [target.sessionId]: partOwners(messages) } })
   }
@@ -567,9 +568,9 @@ export class SessionMessageLoader {
     const existing = this.entries.get(key)
     if (existing) return existing
     const prefetched = getSessionPrefetch(target.directory, target.sessionId, this.configuration.runtimeKey)
-    const stored = this.childStores.getChild(target.directory)?.getState().snapshot[target.sessionId]
+    const stored = this.childStores.getChild(target.directory)?.getState()
     const entry: LoaderEntry = {
-      snapshot: prefetched && stored ? {
+      snapshot: prefetched && stored?.snapshot[target.sessionId] && stored.message[target.sessionId] !== undefined ? {
         ...createDefaultState(), status: "ready", resolved: true, limit: prefetched.limit,
         cursor: prefetched.cursor, complete: prefetched.complete, updatedAt: prefetched.at,
       } : createDefaultState(),

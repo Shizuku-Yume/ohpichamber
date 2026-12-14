@@ -62,6 +62,28 @@ export function projectPromptOrder(messages: Message[], turns: readonly Turn[] |
   return visible ?? messages
 }
 
+/** Re-project live headers without ever storing local parts in the journal. */
+export function projectLiveDelivery(messages: Message[], turns: readonly Turn[], previous: readonly Message[]): Message[] {
+  const prior = new Map(previous.map(message => [message.messageId, message]))
+  const created = messages[messages.length - 1]!
+  // A host-origin prompt can have different turn, message and correlation
+  // ids. Do not move an existing echo behind the empty header while we wait
+  // for the first content that can identify its counterpart.
+  if (created.role === "user" && !prior.has(created.messageId)
+    && turns.find(turn => turn.turnId === created.turnId)?.userMessageId !== created.messageId) {
+    return [...previous, created]
+  }
+  let display = messages
+  for (const [index, message] of messages.entries()) {
+    const echo = prior.get(message.messageId)
+    prior.delete(message.messageId)
+    if (message.role !== "user" || message.parts.length || !echo?.parts.length) continue
+    if (display === messages) display = [...messages]
+    display[index] = { ...message, parts: echo.parts }
+  }
+  return projectPromptOrder(display, turns, [...prior.values()])
+}
+
 export const insertMessageChronologically = <T extends Message>(messages: T[], message: T): number => {
   let low = 0
   let high = messages.length

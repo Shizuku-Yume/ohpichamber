@@ -2,7 +2,7 @@
 import type { AdvisorNote, CanonicalEvent, Message, Part, QueueState, Run, Session, SessionMetadataState, SessionSnapshot } from "@ohpichamber/agent-contract"
 import type { AdvisorState, CleanseProgressState, State } from "./types"
 import { omitKeys } from "@/lib/omitKeys"
-import { projectPromptOrder } from "./message-ordering"
+import { projectLiveDelivery, projectPromptOrder } from "./message-ordering"
 import { isSessionDeletionTombstoned, noteSessionRelisted } from "./session-deletion-tombstones"
 import { releaseRetiredSessionId } from "./session-rekey-registry"
 
@@ -504,8 +504,14 @@ export function applyDirectoryEvent(state: State, event: CanonicalEvent): Direct
   else {
    const position = visible[index] === current ? index : visible.findIndex(item => item.messageId === messageId)
    if (position < 0) { recover = true; return }
+   const shown = visible[position]!
    visible = [...visible]
-   visible[position] = message
+   if (shown !== current && current.role === "user" && !current.parts.length && shown.parts.length) {
+    // A header-only promotion borrows the echo for display, never for
+    // the journal. The first native part replaces every provisional id.
+    visible[position] = message.parts.length ? message : { ...message, parts: shown.parts }
+    if (message.parts.length) owners = partOwners(visible)
+   } else visible[position] = message
   }
  }
  const updatePart = (partId: string, change: (part: Part) => Part) => {
@@ -623,14 +629,13 @@ export function applyDirectoryEvent(state: State, event: CanonicalEvent): Direct
      ...(event.timing === undefined ? {} : { timing: event.timing }),
     }
     const shared = visible === messages
-    const pendingCount = visible.length - messages.length
     messages = [...messages, created]
-    if (pendingCount > 0) {
-     const delivered = new Set(messages.map(message => message.messageId))
-     const waiting = visible.filter(message => !delivered.has(message.messageId))
-     visible = projectPromptOrder(messages, turns, waiting)
-     if (waiting.length < pendingCount) owners = partOwners(visible)
-    } else visible = shared && created.role !== "user" ? messages : projectPromptOrder(messages, turns, [])
+    if (shared) visible = created.role === "user" ? projectPromptOrder(messages, turns, []) : messages
+    else {
+     const previous = visible
+     visible = projectLiveDelivery(messages, turns, previous)
+     if (visible.length === previous.length) owners = partOwners(visible)
+    }
    }
    if (event.role === "assistant") {
     const index = turns.findIndex((turn) => turn.turnId === event.turnId)

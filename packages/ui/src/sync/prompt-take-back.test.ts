@@ -11,6 +11,7 @@ import { replaceGlobalSessionStatusById } from "./global-session-status"
 import { nativeClient, nativeMessage, nativeSnapshot } from "./session-message-loader-test-fixtures"
 import { SessionMessageLoader, setImperativeSessionMessageLoader } from "./session-message-loader"
 import { stopCurrentOperation } from "./prompt-take-back"
+import { sendMessage } from "./session-send-actions"
 import { useInputStore } from "./input-store"
 import { useInlineCommentDraftStore } from "@/stores/useInlineCommentDraftStore"
 import { useSessionUIStore } from "./session-ui-store"
@@ -148,62 +149,74 @@ describe("stopCurrentOperation prompt take-back", () => {
     expect(drafts[0]).toMatchObject({ source: "file-quote", fileLabel: "src/app.ts", startLine: 4, endLine: 6, code: "const a = 1", text: "what does this do" })
   })
 
-  test("a quiet take-back removes the optimistic echo of the reverted prompt exactly once", async () => {
-    // A first-message send in a fresh session: the canonical user message
-    // never reaches the client before the take-back, so the visible bubble is
-    // the client-owned optimistic echo keyed by the send's correlation id.
+  test.each(["same", "other", "answered", "late answer"] as const)("a quiet take-back removes only its own unanswered optimistic echo (%s run)", async scenario => {
+    const content = "fix the typo in the readme"
     const promptMessage = nativeMessage("session-a", "prompt-1", 1)
-    const live = runningSnapshot([promptMessage])
+    promptMessage.parts = [{ type: "text", partId: "prompt-text", content }]
+    const live = runningSnapshot([])
+    const settled = nativeSnapshot("session-a", scenario === "answered"
+      ? [promptMessage, nativeMessage("session-a", "reply", 2, "assistant")]
+      : [promptMessage])
+    // The host allocates separate ids for the turn header, the user message
+    // and the client's correlation. Identical text in another run is not ours.
+    settled.turns[0]!.userMessageId = "turn-header"
+    if (scenario === "other") settled.turns[0]!.runId = "other-run"
+    let currentSnapshot = nativeSnapshot("session-a", [])
     const store = seed()
-
-    const correlationId = "echo-correlation-1"
-    const echoMessage = {
-      messageId: correlationId,
-      sessionId: "session-a",
-      turnId: "turn-echo",
-      role: "user" as const,
-      createdAt: 5,
-      parts: [{ type: "text" as const, partId: "part-echo", content: "fix the typo in the readme" }],
-    }
     const loader = new SessionMessageLoader(manager, {
       runtimeKey: getRuntimeKey(),
-      client: nativeClient(),
+      client: nativeClient({ getSnapshot: async () => currentSnapshot }),
     })
     setImperativeSessionMessageLoader(loader)
-    testDeps.optimisticAdd = (input) => loader.optimisticAdd({ ...input, directory: input.directory || directory })
-    testDeps.optimisticRemove = (input) => loader.optimisticRemove({ ...input, directory: input.directory || directory })
-    testDeps.optimisticConfirm = (input) => loader.optimisticConfirm({ ...input, directory: input.directory || directory })
-    store.setState({
-      snapshot: { "session-a": live },
-      message: { "session-a": [echoMessage] },
-      session_status: { "session-a": "running" },
+    testDeps.optimisticAdd = (input) => loader.optimisticAdd({ ...input, directory })
+    testDeps.optimisticRemove = (input) => loader.optimisticRemove({ ...input, directory })
+    testDeps.optimisticConfirm = (input) => loader.optimisticConfirm({ ...input, directory })
+    const target = { sessionId: "session-a", directory }
+    const correlationId = "echo-correlation-1"
+    spyOn(canonicalClient, "createRun").mockImplementation(async () => {
+      currentSnapshot = live
+      return { run }
     })
-    loader.optimisticAdd({ sessionId: "session-a", directory, message: echoMessage })
-    expect(store.getState().message["session-a"]?.map((message) => message.messageId)).toEqual([correlationId])
-
-    const settled = nativeSnapshot("session-a", [promptMessage])
-    let currentSnapshot = live
     spyOn(canonicalClient, "abortSession").mockImplementation(async () => {
-      store.setState({ session_status: { "session-a": "idle" } })
       currentSnapshot = settled
       return { run: { ...run, status: "cancelled", finishedAt: 2 } }
     })
-    spyOn(canonicalClient, "getSnapshot").mockImplementation(async () => currentSnapshot)
-    spyOn(canonicalClient, "selectSessionBranch").mockImplementation(async (_id, request) => {
-      const branch = { ...currentSnapshot.branch, branchVersion: String(BigInt(request.branchVersion) + 1n), revert: { messageId: "prompt-1" } }
-      // The revert removes the canonical prompt server-side: the post-revert
-      // transcript is empty.
-      currentSnapshot = { ...nativeSnapshot("session-a", []), branch }
-      return {
-        sessionId: "session-a", branch,
-        draft: { text: "fix the typo in the readme", attachments: [] },
+    spyOn(canonicalClient, "getSnapshot").mockImplementation(async () => {
+      if (scenario === "late answer" && currentSnapshot === settled) {
+        return nativeSnapshot("session-a", [promptMessage, nativeMessage("session-a", "late-reply", 3, "assistant")])
       }
+      return currentSnapshot
+    })
+    const select = spyOn(canonicalClient, "selectSessionBranch").mockImplementation(async (_id, request) => {
+      const branch = { ...currentSnapshot.branch, branchVersion: String(BigInt(request.branchVersion) + 1n), revert: { messageId: "prompt-1" } }
+      currentSnapshot = { ...nativeSnapshot("session-a", []), branch }
+      return { sessionId: "session-a", branch, draft: { text: content, attachments: [] } }
     })
 
+    await loader.ensure(target)
+    await sendMessage({ ...target, optimistic: true, commandId: correlationId, request: {
+      input: { text: content, attachments: [], context: [] },
+      options: { providerId: "provider-a", modelId: "model-a", agentId: null, variant: null, reasoningEffort: null },
+    } })
+    expect(store.getState().message["session-a"]?.map((message) => message.messageId)).toEqual([correlationId])
+    expect(store.getState().snapshot["session-a"].messages).toEqual([])
     await stopCurrentOperation("session-a")
     await flushMicrotasks()
 
-    expect(store.getState().message["session-a"] ?? []).toEqual([])
+    if (scenario !== "same") {
+      expect(select).not.toHaveBeenCalled()
+      expect(useInputStore.getState().pendingComposerRestore).toBeNull()
+      expect(store.getState().message["session-a"]).toContainEqual(promptMessage)
+      if (scenario === "other") expect(store.getState().message["session-a"].some(item => item.messageId === correlationId)).toBe(true)
+      return
+    }
+    expect(select).toHaveBeenCalledTimes(1)
+    expect(select.mock.calls[0]?.[1]).toMatchObject({ action: "revert", messageId: "prompt-1" })
+    expect(useInputStore.getState().pendingComposerRestore?.text).toBe(content)
+    expect(store.getState().message["session-a"]).toEqual([])
+    expect(store.getState().partOwner["session-a"]).toEqual({})
+    await loader.refresh(target)
+    expect(store.getState().message["session-a"]).toEqual([])
   })
 
   test("a stop after the answer started keeps the transcript: no revert, no composer restore", async () => {

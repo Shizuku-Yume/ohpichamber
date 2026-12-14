@@ -9,7 +9,8 @@ import { registerGitRangeRoutes } from './range-routes.js';
 import { registerGitMutationRoutes } from './mutation-routes.js';
 import { registerGitRepositoryRootsRoutes } from './repository-roots-routes.js';
 import { createGitRedactor } from './redaction.js';
-import { createWorktreeCreation } from './worktree-creation.js';
+import { createWorktreeCreation, type WorktreeCreationInput } from './worktree-creation.js';
+import type { WorktreeCreateOutput } from './worktree-create.js';
 import type { Application } from '../shared/http-contracts.js';
 import type { registerSourceControlRoutes } from '../source-control/routes.js';
 import type { createBindingService } from '../source-control/binding-service.js';
@@ -78,13 +79,17 @@ export type GitLibraries = typeof gitBranches & typeof gitCommit & typeof gitDif
 
 const spreadGitLibraries = () => ({ ...gitBranches, ...gitCommit, ...gitDiff, ...gitDiffFile, ...gitFileMutations, ...gitIdentity, ...gitIdentityStorage, ...gitIntegrateService, ...gitLog, ...gitRepositoryProbe, ...gitRepositoryReads, ...gitSequencer, ...gitStash, ...gitStatus, ...gitWorktreeArchive, ...gitWorktreeBootstrapStatus, ...gitWorktreeCreate, ...gitWorktreeCreateValidation, ...gitWorktreeMetadata, ...gitWorktreeObservation, ...gitWorktreePopulate, ...gitWorktreeRemoval, ...gitWorktreeSnapshot, ...gitWorktreeTopology });
 
+export interface RegisteredGitRoutes {
+  createWorktree: (directory: string, requestInput: WorktreeCreationInput | null | undefined) => Promise<WorktreeCreateOutput>;
+}
+
 export function registerGitRoutes(app: Application, {
   gitLibraries: gitLibraryOverrides, networkOperations, managedSshInventory, getSourceControlBinding, contributorProvenance,
   resolveChangeRequestSource, backfillIdentities,
   createHttpsCredentialReference, resolveSourceControlAccount, errorRedactionSecrets = [], worktreeBootstrapStore,
   worktreeLeaseControl, worktreeArchiveSessionService, worktreeInstanceDisposer,
   emitWorktreeChanged, onBranchRewritten,
-}: GitRouteDependencies = {}) {
+}: GitRouteDependencies = {}): RegisteredGitRoutes {
   const lib: GitLibraries = { ...spreadGitLibraries(), ...gitLibraryOverrides };
   if (emitWorktreeChanged) {
     lib.subscribeWorktreeTopologyChanges(emitWorktreeChanged);

@@ -335,6 +335,8 @@ async function attachGitWorktreeToCandidateWithoutRemoteRollback(context: Worktr
   return result;
 }
 
+export type WorktreeCreateOutput = Awaited<ReturnType<typeof createWorktree>>;
+
 async function attachGitWorktreeToCandidate(context: WorktreeProjectContext, candidate: WorktreeCandidate, input: WorktreeCreateInput = {}, serverOptions: WorktreeServerOptions = {}) {
   const remoteName = String(input?.ensureRemoteName || '').trim();
   const remoteUrl = String(input?.ensureRemoteUrl || '').trim();

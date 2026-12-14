@@ -12,7 +12,7 @@ import type { RepositoryAuthority, SourceRequest } from './network-execution-con
 import type { PlannedRemote, WorktreeCreateInput, WorktreeServerOptions } from './service-contracts.js';
 import { getRepositoryRemoteUrls } from './repository-reads.js';
 import { validateWorktreeCreate } from './worktree-create-validation.js';
-import { createWorktree } from './worktree-create.js';
+import { createWorktree, type WorktreeCreateOutput } from './worktree-create.js';
 import { markGeneratedBranchName, seedBranchTaskTitle } from './worktree-metadata.js';
 
 export interface WorktreeCreationLibraries {
@@ -261,7 +261,7 @@ export const createWorktreeCreation = ({
     return { source, input: { ...transferInput, contributorTransferComplete: true } };
   };
 
-  const create = async (directory: string, requestInput: WorktreeCreationInput | null | undefined) => {
+  const create = async (directory: string, requestInput: WorktreeCreationInput | null | undefined): Promise<WorktreeCreateOutput> => {
     const { createWorktree, markGeneratedBranchName, seedBranchTaskTitle, validateWorktreeCreate } = await getGitLibraries();
     if (!(createWorktree instanceof Function) || !(validateWorktreeCreate instanceof Function)) {
       throw new WorktreeCreationError('Worktree creation is not available', 501);

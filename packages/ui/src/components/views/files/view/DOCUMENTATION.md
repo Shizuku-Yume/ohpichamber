@@ -81,12 +81,22 @@ functions.
   defaults before pending navigation.
 - State, refs, effect dependencies, editor keys and lazy preview lifetimes stay
   stable across renders.
+- The viewer only shows the loaded file. A tab switch or close can select the next
+  file one render before its load starts. Show the loading state instead of parsing
+  the old buffer with the new renderer (a 2 MB JSON line took minutes to render as
+  Markdown). A rename keeps the document visible.
 - The viewer's render functions return their element trees directly.
 - The file position cache remains module-scoped and bounded to 100 entries.
 - Runtime and directory guards belong to the operation performing the read or
   write.
 
 ## Decisions
+
+### Why the viewer waits for the loaded path
+
+The tree, tab strip, close and restore all update the selection through the tab
+store. Only the tree handler clears the old content. Checking at the renderer
+covers every selection path, including ones added later.
 
 ### Why render functions preserve the element tree
 

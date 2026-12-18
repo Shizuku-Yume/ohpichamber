@@ -17,7 +17,7 @@ export function renderFileContent({ artifacts, diagram, draft, fileAssets, fileD
   diagram: Pick<ReturnType<typeof useFileDiagram>, 'diagramEditorRef' | 'drawioRemountNonce'>;
   draft: Pick<ReturnType<typeof useFileDraft>, 'draftContent'>;
   fileAssets: Pick<ReturnType<typeof useFileAssets>, 'htmlPreviewUnreachable' | 'isPdfAssetAuthLoading'>;
-  fileDocument: Pick<ReturnType<typeof useFileDocument>, 'editorDocumentPath' | 'fileContent' | 'fileError' | 'fileLoading'>;
+  fileDocument: Pick<ReturnType<typeof useFileDocument>, 'editorDocumentPath' | 'fileContent' | 'fileError' | 'fileLoading' | 'loadedFilePath' | 'pendingPathMoveRef'>;
   fileKinds: Pick<ReturnType<typeof useFileKinds>, 'canUseShikiFileView' | 'isDrawio' | 'isHtml' | 'isJson' | 'isMarkdown'>;
   filePreviewModes: Pick<ReturnType<typeof useFilePreviewModes>, 'diagramEditorXml' | 'getMdViewMode' | 'handleDiagramChange'>;
   filePreviewRendering: Pick<ReturnType<typeof useFilePreviewRendering>, 'renderShikiFileView'>;
@@ -33,12 +33,14 @@ export function renderFileContent({ artifacts, diagram, draft, fileAssets, fileD
   const { diagramEditorRef, drawioRemountNonce } = diagram;
   const { draftContent } = draft;
   const { htmlPreviewUnreachable, isPdfAssetAuthLoading } = fileAssets;
-  const { editorDocumentPath, fileContent, fileError, fileLoading } = fileDocument;
+  const { editorDocumentPath, fileContent, fileError, fileLoading, loadedFilePath, pendingPathMoveRef } = fileDocument;
   const { canUseShikiFileView, isDrawio, isHtml, isJson, isMarkdown } = fileKinds;
   const { diagramEditorXml, getMdViewMode, handleDiagramChange } = filePreviewModes;
   const { renderShikiFileView } = filePreviewRendering;
   const { selectedFile } = tabs;
   const { drawioViewMode, htmlViewMode, jsonViewMode, textViewMode } = viewModes;
+  const showsAnotherFile = selectedFile && loadedFilePath !== selectedFile.path
+    && pendingPathMoveRef.current?.to !== selectedFile.path;
   return (
     !selectedFile ? (
       <div className="p-3 typography-ui-label text-muted-foreground">{t('filesView.editor.pickFileFromTree')}</div>
@@ -46,6 +48,8 @@ export function renderFileContent({ artifacts, diagram, draft, fileAssets, fileD
       fileLoadingState
     ) : fileError ? (
       renderFileErrorState(selectedFile)
+    ) : showsAnotherFile ? (
+      fileLoadingState
     ) : artifactPreview ? (
       artifactPreview
     ) : selectedFile && isDrawio && drawioViewMode === 'preview' ? (

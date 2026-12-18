@@ -12,6 +12,7 @@ import { useOptionalThemeSystem } from '@/contexts/useThemeSystem';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { useWorkerPoolState } from '@/contexts/DiffWorkerProvider';
 import { ensurePierreThemeRegistered, getResolvedShikiTheme } from '@/lib/shiki/appThemeRegistry';
+import { MAX_HIGHLIGHTED_LINE_LENGTH } from '@/components/chat/markdown/highlightsEngine';
 import { DIFFS_HIGHLIGHTER } from '@/lib/shiki/diffsHighlighter';
 import { getDefaultTheme } from '@/lib/theme/themes';
 
@@ -243,8 +244,8 @@ const PierreDiffViewerBody: React.FC<
       hunkSeparators: 'line-info-basic',
       lineDiffType: 'word-line',
       maxLineDiffLength: isLargeContent ? 0 : 1000,
-      maxLineLengthForHighlighting: isLargeContent ? 1 : 1000,
-      tokenizeMaxLineLength: isLargeContent ? 1 : 1000,
+      maxLineLengthForHighlighting: isLargeContent ? 1 : MAX_HIGHLIGHTED_LINE_LENGTH,
+      tokenizeMaxLineLength: isLargeContent ? 1 : MAX_HIGHLIGHTED_LINE_LENGTH,
       collapsedContextThreshold: 0,
       expansionLineCount: 20,
       overflow: wrapLines ? 'wrap' : 'scroll',

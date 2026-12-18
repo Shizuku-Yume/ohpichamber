@@ -333,6 +333,9 @@ function collectAnchors(): Anchor[] {
  */
 const OHPICHAMBER_FILE_PAGE = new Map<string, SettingsPageSlug>(Object.entries({
   'ChatSettings.tsx': 'chat',
+  'MessagesTab.tsx': 'chat',
+  'ComposerTab.tsx': 'chat',
+  'AssistanceTab.tsx': 'chat',
   'MessageSearchSettings.tsx': 'chat',
   'TranscriptCorrectionRow.tsx': 'chat',
   'DefaultsSettings.tsx': 'sessions',

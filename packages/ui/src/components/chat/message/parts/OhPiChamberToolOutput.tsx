@@ -1,29 +1,16 @@
 import { secretRowView } from './ohPiChamberToolEnvelope';
 import { formatModelRef } from '@ohpichamber/agent-contract';
 import * as React from 'react';
-import { z } from 'zod';
 
 import { Icon } from '@/components/icon/Icon';
 import { UsageProgressBar } from '@/components/sections/usage/UsageProgressBar';
-import { formatSchedule } from '@/components/session/scheduledTaskSchedule';
 import type { JsonValue } from '@ohpichamber/agent-contract';
 import type { CanonicalToolView } from './toolView';
-import { workflowRunSchema, type WorkflowRun } from '@/lib/workflows/model';
-import { openWorkflowRunInPanel } from '@/lib/workflows/panel';
-import { useWorkflowRun } from '@/lib/workflows/store';
-import { workflowRunLook } from '../../workflows/workflowRunPresentation';
 import { useI18n } from '@/lib/i18n';
 import { formatQuotaResetLabel, formatQuotaRowValue, formatWindowLabel } from '@/lib/quota';
 import { useQuotaStore } from '@/stores/useQuotaStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { useChatColumnActions } from '../../chatColumnSession';
 import {
-    dispatchedSchema,
-    workflowSavedSchema,
-    workflowStoppedSchema,
-    workflowResultSchema,
-    workflowListedSchema,
-    workflowCheckedSchema,
     browserResizedSchema,
     browserInspectedSchema,
     browserNavigatedSchema,
@@ -32,23 +19,15 @@ import {
     browserTypedSchema,
     browserClickedSchema,
     browserSnapshotSchema,
-    scheduleRanSchema,
     fileOpenedSchema,
     workNamedSchema,
-    sessionMessagesSchema,
-    sessionStatusSchema,
     knowledgeListedSchema,
     knowledgeSavedSchema,
-    linkedSchema,
     modelPreferencesSchema,
     modelsFoundSchema,
-    movedSchema,
     pageOpenedSchema,
     projectsListedSchema,
-    scheduledSchema,
-    scheduleListedSchema,
     screenshotSchema,
-    sessionsListedSchema,
     tightestWindow,
     readOhPiChamberCallInput,
     usageSchema,
@@ -59,63 +38,15 @@ import {
     type OhPiChamberCallInput,
     type OhPiChamberEnvelope,
 } from './ohPiChamberToolEnvelope';
+import { isOwnProject } from './ohPiChamberToolProject';
+import { ScheduleDeletedBody, ScheduleListedBody, ScheduleRanBody, ScheduledBody } from './ScheduleToolOutput';
+import { DispatchedBody, LinkedBody, MovedBody, SessionMessagesBody, SessionStatusBody, SessionsListedBody } from './SessionToolOutput';
+import { WorkflowChangedBody, WorkflowCheckedBody, WorkflowListedBody, WorkflowResultBody, WorkflowSavedBody, WorkflowStatusBody } from './WorkflowToolOutput';
 import { PrWatchedBody, WaitListedBody, WaitStartedBody } from './WaitToolOutput';
 import { GeneratedImages } from './GeneratedImages';
 import { RawToggleContext, usePanelsAvailable } from './toolResultContext';
-import { Actions, Field, List, ListRow, Section, SessionLinkRow, Warning, WebLinkRow, type OpenActionInput } from './ToolResultParts';
+import { Actions, Field, List, ListRow, Section, Warning, WebLinkRow } from './ToolResultParts';
 import type { ToolPopupContent } from '../types';
-
-/**
- * Whether the call worked on the chat's own project. A panel shows the chat's
- * project, so an entry from another one stays readable in the row without a
- * button that would open the wrong project's panel.
- */
-const isOwnProject = (call: OhPiChamberCallInput, directory: string): boolean => (
-    !call.projectId && (!call.directory || call.directory === directory)
-);
-
-const LinkedBody: React.FC<{ data: unknown }> = ({ data }) => {
-    const parsed = linkedSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { linked } = parsed.data;
-    const repository = linked.id?.includes('#') ? linked.id.slice(0, linked.id.indexOf('#')) : undefined;
-    const label = [linked.number ? `#${linked.number}` : undefined, linked.title].filter(Boolean).join(' ');
-    return (
-        <>
-            <WebLinkRow url={linked.url} icon={linked.kind === 'issue' ? 'record-circle' : 'git-pull-request'} primary={label || linked.url} secondary={repository} />
-            <Actions />
-        </>
-    );
-};
-
-const DispatchedBody: React.FC<{ data: unknown }> = ({ data }) => {
-    const parsed = dispatchedSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { sessionId, directory, title, model, agent } = parsed.data;
-    const modelLabel = [model ? formatModelRef({ providerId: model.providerID, modelId: model.modelID }) || undefined : undefined, agent].filter(Boolean).join(' · ');
-    return (
-        <>
-            <SessionLinkRow sessionId={sessionId} directory={directory} title={title} secondary={modelLabel || undefined} />
-            <Actions />
-        </>
-    );
-};
-
-const MovedBody: React.FC<{ data: unknown; call: OhPiChamberCallInput }> = ({ data, call }) => {
-    const { t } = useI18n();
-    const parsed = movedSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { worktree, directory } = parsed.data;
-    const carried = call.carry ?? [];
-    return (
-        <>
-            {worktree?.branch ? <Field label={t('chat.toolPart.ohpichamber.field.branch')}>{worktree.branch}</Field> : null}
-            {worktree?.path ?? directory ? <Field label={t('chat.toolPart.ohpichamber.field.folder')}>{worktree?.path ?? directory}</Field> : null}
-            {carried.length > 0 ? <Field label={t('chat.toolPart.ohpichamber.field.carried')}>{carried.join(', ')}</Field> : null}
-            <Actions />
-        </>
-    );
-};
 
 const openKnowledge = (directory: string, tab: 'todos' | 'notes' | 'plans') => {
     const store = useUIStore.getState();
@@ -148,21 +79,6 @@ const KnowledgeSavedBody: React.FC<{ data: unknown; call: OhPiChamberCallInput; 
             {plan?.path ? <Field label={t('chat.toolPart.ohpichamber.field.file')}>{plan.path}</Field> : null}
             <Warning text={warning} />
             <Actions open={panels && ownProject && directory ? { label: t('chat.toolPart.ohpichamber.open.knowledge'), icon: 'sticky-note', onOpen: open } : null} />
-        </>
-    );
-};
-
-const ScheduledBody: React.FC<{ data: unknown; call: OhPiChamberCallInput; directory: string; isMobile: boolean }> = ({ data, call, directory, isMobile }) => {
-    const { t } = useI18n();
-    const panels = usePanelsAvailable(isMobile) && isOwnProject(call, directory);
-    const parsed = scheduledSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { task } = parsed.data;
-    return (
-        <>
-            <Field label={t('chat.toolPart.ohpichamber.field.when')}>{formatSchedule(task.schedule, t)}</Field>
-            {task.enabled === false ? <Field label={t('chat.toolPart.ohpichamber.field.state')}>{t('chat.toolPart.ohpichamber.schedule.paused')}</Field> : null}
-            <Actions open={panels ? { label: t('chat.toolPart.ohpichamber.open.scheduled'), icon: 'calendar-schedule', onOpen: () => useUIStore.getState().setScheduledTasksDialogOpen(true) } : null} />
         </>
     );
 };
@@ -242,33 +158,6 @@ const ProjectsListedBody: React.FC<{ data: unknown }> = ({ data }) => {
                 {projects.map((project) => (
                     <ListRow key={project.id} primary={project.label ?? project.path ?? project.id} secondary={project.label ? project.path : undefined} />
                 ))}
-            </List>
-            <Actions />
-        </>
-    );
-};
-
-const SessionsListedBody: React.FC<{ data: unknown }> = ({ data }) => {
-    const parsed = sessionsListedSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { sessions } = parsed.data;
-    return (
-        <>
-            <List count={sessions.length}>
-                {sessions.map((session) => {
-                    const { directory } = session;
-                    return (
-                        <li key={session.id} className="min-w-0">
-                            <SessionLinkRow
-                                sessionId={session.id}
-                                directory={directory}
-                                title={session.title}
-                                secondary={directory?.split(/[\\/]/).filter(Boolean).pop()}
-                                child={Boolean(session.parentID)}
-                            />
-                        </li>
-                    );
-                })}
             </List>
             <Actions />
         </>
@@ -367,28 +256,6 @@ const KnowledgeListedBody: React.FC<{ data: unknown; call: OhPiChamberCallInput;
     );
 };
 
-const ScheduleListedBody: React.FC<{ data: unknown; call: OhPiChamberCallInput; directory: string; isMobile: boolean }> = ({ data, call, directory, isMobile }) => {
-    const { t } = useI18n();
-    const panels = usePanelsAvailable(isMobile) && isOwnProject(call, directory);
-    const parsed = scheduleListedSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { tasks } = parsed.data;
-    return (
-        <>
-            <List count={tasks.length}>
-                {tasks.map((task) => (
-                    <ListRow
-                        key={task.id}
-                        primary={task.name ?? task.id}
-                        secondary={[formatSchedule(task.schedule, t), task.enabled === false ? t('chat.toolPart.ohpichamber.schedule.paused') : undefined].filter(Boolean).join(' · ')}
-                    />
-                ))}
-            </List>
-            <Actions open={panels ? { label: t('chat.toolPart.ohpichamber.open.scheduled'), icon: 'calendar-schedule', onOpen: () => useUIStore.getState().setScheduledTasksDialogOpen(true) } : null} />
-        </>
-    );
-};
-
 /** The page a browser action worked on. */
 const PageLink: React.FC<{ url: string; title: string | undefined }> = ({ url, title }) => (
     <WebLinkRow url={url} icon="global" primary={title || url} secondary={title ? url : undefined} />
@@ -424,55 +291,6 @@ const KnowledgeTouchedBody: React.FC<{ call: OhPiChamberCallInput; directory: st
     return <Actions open={panels && directory ? { label: t('chat.toolPart.ohpichamber.open.knowledge'), icon: 'sticky-note', onOpen: () => openKnowledge(directory, tab) } : null} />;
 };
 
-const SESSION_STATE_KEYS = {
-    idle: 'chat.toolPart.ohpichamber.session.state.idle',
-    busy: 'chat.toolPart.ohpichamber.session.state.busy',
-    waiting: 'chat.toolPart.ohpichamber.session.state.waiting',
-} as const;
-
-const SessionStatusBody: React.FC<{ data: unknown }> = ({ data }) => {
-    const { t } = useI18n();
-    const { openSession } = useChatColumnActions();
-    const parsed = sessionStatusSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { sessionId, directory, sessionStatus } = parsed.data;
-    return (
-        <>
-            <Field label={t('chat.toolPart.ohpichamber.field.state')}>{t(SESSION_STATE_KEYS[sessionStatus.type])}</Field>
-            <Actions open={directory ? { label: t('chat.toolPart.ohpichamber.open.session'), icon: 'chat-3', onOpen: () => openSession(sessionId, directory) } : null} />
-        </>
-    );
-};
-
-/** The messages the agent read from another session, oldest first, each shortened to a few lines. */
-const SessionMessagesBody: React.FC<{ data: unknown }> = ({ data }) => {
-    const { t } = useI18n();
-    const { openSession } = useChatColumnActions();
-    const parsed = sessionMessagesSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { sessionId, directory, messages } = parsed.data;
-    return (
-        <>
-            {messages.length === 0 ? <List count={0}>{null}</List> : (
-                <div className="min-w-0 space-y-2">
-                    {messages.map((message) => (
-                        <div key={message.id} className="min-w-0 space-y-0.5">
-                            <div className="flex min-w-0 items-center gap-1.5 typography-micro text-muted-foreground">
-                                <Icon name={message.role === 'user' ? 'user-3' : 'robot-2'} className="size-3 shrink-0" />
-                                <span className="truncate">
-                                    {[message.role === 'user' ? t('chat.toolPart.ohpichamber.session.role.user') : t('chat.toolPart.ohpichamber.session.role.assistant'), message.model].filter(Boolean).join(' · ')}
-                                </span>
-                            </div>
-                            <div className="typography-meta line-clamp-4 whitespace-pre-wrap break-words text-foreground" title={message.text}>{message.text}</div>
-                        </div>
-                    ))}
-                </div>
-            )}
-            <Actions open={directory ? { label: t('chat.toolPart.ohpichamber.open.session'), icon: 'chat-3', onOpen: () => openSession(sessionId, directory) } : null} />
-        </>
-    );
-};
-
 const WorkNamedBody: React.FC<{ data: unknown }> = ({ data }) => {
     const { t } = useI18n();
     const parsed = workNamedSchema.safeParse(data);
@@ -499,25 +317,6 @@ const FileOpenedBody: React.FC<{ data: unknown }> = ({ data }) => {
             <Actions />
         </>
     );
-};
-
-const ScheduleRanBody: React.FC<{ data: unknown }> = ({ data }) => {
-    const parsed = scheduleRanSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { task, sessionId, directory, persistError } = parsed.data;
-    return (
-        <>
-            <SessionLinkRow sessionId={sessionId} directory={directory} title={task.name} />
-            <Warning text={persistError} />
-            <Actions />
-        </>
-    );
-};
-
-const ScheduleDeletedBody: React.FC<{ call: OhPiChamberCallInput; directory: string; isMobile: boolean }> = ({ call, directory, isMobile }) => {
-    const { t } = useI18n();
-    const panels = usePanelsAvailable(isMobile) && isOwnProject(call, directory);
-    return <Actions open={panels ? { label: t('chat.toolPart.ohpichamber.open.scheduled'), icon: 'calendar-schedule', onOpen: () => useUIStore.getState().setScheduledTasksDialogOpen(true) } : null} />;
 };
 
 const viewportText = (viewport: { width: number | null; height: number | null } | undefined, fill: string): string | undefined => {
@@ -596,156 +395,6 @@ const BrowserInspectedBody: React.FC<{ data: unknown }> = ({ data }) => {
                     </ul>
                 </Section>
             ) : null}
-            <Actions />
-        </>
-    );
-};
-
-/** What a workflow left, as text: an answer that is not text reads as its JSON. */
-const answerText = (value: JsonValue | undefined): string | undefined => {
-    if (value === undefined) return undefined;
-    const plain = z.string().safeParse(value);
-    return plain.success ? plain.data : JSON.stringify(value, null, 2);
-};
-
-/** A run's state as the workflow card and the Workflows panel show it. */
-const WorkflowRunState: React.FC<{ state: WorkflowRun['state'] }> = ({ state }) => {
-    const { t } = useI18n();
-    const look = workflowRunLook(state);
-    return (
-        <span className="inline-flex items-center gap-1" style={look.color ? { color: look.color } : undefined}>
-            <Icon name={look.icon} className="size-3.5 shrink-0" />
-            {t(look.labelKey)}
-        </span>
-    );
-};
-
-/**
- * Opens a run in the Workflows panel, where it is live; only where that panel
- * opens beside the chat. The panel shows a project's runs, so the run's own
- * folder decides which one: a session moved since keeps its old runs there.
- * A run the store does not hold yet gets no link.
- */
-const useOpenWorkflowRun = (isMobile: boolean, sessionId: string, runId: string | undefined): OpenActionInput | null => {
-    const { t } = useI18n();
-    const panels = usePanelsAvailable(isMobile);
-    const directory = useWorkflowRun(sessionId, runId ?? '')?.directory;
-    return panels && directory && runId
-        ? { label: t('chat.toolPart.ohpichamber.open.workflow'), icon: 'flow-chart', onOpen: () => openWorkflowRunInPanel(directory, sessionId, runId) }
-        : null;
-};
-
-const WorkflowCheckedBody: React.FC<{ data: unknown }> = ({ data }) => {
-    const { t } = useI18n();
-    const parsed = workflowCheckedSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { name, description, phases } = parsed.data;
-    return (
-        <>
-            <div className="typography-meta font-medium text-foreground break-words">{name}</div>
-            {description ? <div className="typography-meta break-words text-muted-foreground">{description}</div> : null}
-            {phases.length > 0 ? (
-                <Section label={t('chat.toolPart.ohpichamber.field.phases')}>
-                    <ol className="min-w-0 space-y-0.5">
-                        {phases.map((phase, index) => <ListRow key={phase} primary={`${index + 1}. ${phase}`} />)}
-                    </ol>
-                </Section>
-            ) : null}
-            <Actions />
-        </>
-    );
-};
-
-const WorkflowStatusBody: React.FC<{ data: unknown; isMobile: boolean }> = ({ data, isMobile }) => {
-    const { t } = useI18n();
-    const parsed = workflowRunSchema.safeParse(data);
-    const run = parsed.success ? parsed.data : null;
-    const open = useOpenWorkflowRun(isMobile, run?.parentSessionId ?? '', run?.id);
-    if (!run) return null;
-    const done = run.agents.filter((agent) => agent.state === 'completed').length;
-    return (
-        <>
-            <div className="typography-meta font-medium text-foreground break-words">{run.name}</div>
-            <Field label={t('chat.toolPart.ohpichamber.field.state')}><WorkflowRunState state={run.state} /></Field>
-            {run.currentPhase ? <Field label={t('chat.toolPart.ohpichamber.field.phase')}>{run.currentPhase}</Field> : null}
-            {run.agents.length > 0 ? (
-                <Field label={t('chat.toolPart.ohpichamber.field.agents')}>{t('chat.toolPart.ohpichamber.workflow.agentsDone', { done, count: run.agents.length })}</Field>
-            ) : null}
-            {run.error ? <div className="typography-meta break-words" style={{ color: 'var(--status-error)' }}>{run.error}</div> : null}
-            {run.resultPreview ? <div className="typography-meta line-clamp-6 whitespace-pre-wrap break-words text-foreground">{run.resultPreview}</div> : null}
-            <Actions open={open} />
-        </>
-    );
-};
-
-const WorkflowResultBody: React.FC<{ data: unknown; part: CanonicalToolView; isMobile: boolean }> = ({ data, part, isMobile }) => {
-    const { t } = useI18n();
-    const parsed = workflowResultSchema.safeParse(data);
-    const open = useOpenWorkflowRun(isMobile, part.sessionID, parsed.success ? parsed.data.runId : undefined);
-    if (!parsed.success) return null;
-    const answer = parsed.data;
-    const text = answerText('agent' in answer ? answer.agent.result : answer.result);
-    const error = 'agent' in answer ? answer.agent.error : answer.error;
-    return (
-        <>
-            {'agent' in answer ? <Field label={t('chat.toolPart.ohpichamber.field.agent')}>{answer.agent.label}</Field> : null}
-            {'state' in answer ? <Field label={t('chat.toolPart.ohpichamber.field.state')}><WorkflowRunState state={answer.state} /></Field> : null}
-            {error ? <div className="typography-meta break-words" style={{ color: 'var(--status-error)' }}>{error}</div> : null}
-            {text ? <div className="typography-meta whitespace-pre-wrap break-words text-foreground">{text}</div> : null}
-            <Actions open={open} />
-        </>
-    );
-};
-
-const WorkflowListedBody: React.FC<{ data: unknown }> = ({ data }) => {
-    const { t } = useI18n();
-    const parsed = workflowListedSchema.safeParse(data);
-    if (!parsed.success) return null;
-    const { workflows, runs } = parsed.data;
-    return (
-        <>
-            {workflows.length + runs.length === 0 ? <List count={0}>{null}</List> : null}
-            {workflows.length > 0 ? (
-                <Section label={t('chat.toolPart.ohpichamber.workflow.saved')}>
-                    <List count={workflows.length}>
-                        {workflows.map((workflow) => <ListRow key={workflow.name} primary={workflow.name} secondary={workflow.error ?? workflow.description} />)}
-                    </List>
-                </Section>
-            ) : null}
-            {runs.length > 0 ? (
-                <Section label={t('chat.toolPart.ohpichamber.workflow.runs')}>
-                    <List count={runs.length}>
-                        {runs.map((run) => <ListRow key={run.runId} primary={run.name} secondary={run.state ? <WorkflowRunState state={run.state} /> : undefined} />)}
-                    </List>
-                </Section>
-            ) : null}
-            <Actions />
-        </>
-    );
-};
-
-const WorkflowChangedBody: React.FC<{ data: unknown; part: CanonicalToolView; isMobile: boolean }> = ({ data, part, isMobile }) => {
-    const { t } = useI18n();
-    const parsed = workflowStoppedSchema.safeParse(data);
-    const open = useOpenWorkflowRun(isMobile, part.sessionID, parsed.success ? parsed.data.runId : undefined);
-    if (!parsed.success) return null;
-    const { reused } = parsed.data;
-    return (
-        <>
-            {reused ? <div className="typography-meta text-muted-foreground">{t('chat.toolPart.ohpichamber.workflow.reused', { count: reused })}</div> : null}
-            <Actions open={open} />
-        </>
-    );
-};
-
-const WorkflowSavedBody: React.FC<{ data: unknown }> = ({ data }) => {
-    const { t } = useI18n();
-    const parsed = workflowSavedSchema.safeParse(data);
-    if (!parsed.success) return null;
-    return (
-        <>
-            <div className="typography-meta font-medium text-foreground break-words">{parsed.data.name}</div>
-            <Field label={t('chat.toolPart.ohpichamber.field.file')}>{parsed.data.path}</Field>
             <Actions />
         </>
     );

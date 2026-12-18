@@ -62,17 +62,17 @@ export function renderFileTreePanel({ fileDirectory, fileOpening, fileTreeRender
             {searchQuery.trim().length > 0 && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
+                  <Button variant={null} size="icon"
                     type="button"
                     aria-label={t('filesView.tree.search.clearAria')}
-                    className="absolute inset-e-2 top-2 inline-flex size-4 items-center justify-center text-muted-foreground hover:text-foreground"
+                    className="rounded-none absolute inset-e-2 top-2 inline-flex size-4 items-center justify-center text-muted-foreground hover:text-foreground"
                     onClick={() => {
                       setSearchQuery('');
                       searchInputRef.current?.focus();
                     }}
                   >
                     <Icon name="close" className="size-4" />
-                  </button>
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" sideOffset={6}>{t('filesView.tree.search.clearAria')}</TooltipContent>
               </Tooltip>

@@ -416,27 +416,27 @@ const ImageArtifactView: React.FC<ImageArtifactProps> = ({ src, name, sizeBytes,
           <>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
+                <Button variant={null} size="icon"
                   type="button"
                   className={cn(NEIGHBOR_BUTTON_CLASS, 'inset-s-3')}
                   aria-label={t('filesView.artifact.image.previous', { name: neighbors.previous.name })}
                   onClick={() => neighbors.previous.open()}
                 >
-                  <Icon name="arrow-left-s" className="h-6 w-6" />
-                </button>
+                  <Icon name="arrow-left-s" className="size-6" />
+                </Button>
               </TooltipTrigger>
               <TooltipContent sideOffset={6}>{t('filesView.artifact.image.previous', { name: neighbors.previous.name })}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
+                <Button variant={null} size="icon"
                   type="button"
                   className={cn(NEIGHBOR_BUTTON_CLASS, 'inset-e-3')}
                   aria-label={t('filesView.artifact.image.next', { name: neighbors.next.name })}
                   onClick={() => neighbors.next.open()}
                 >
-                  <Icon name="arrow-right-s" className="h-6 w-6" />
-                </button>
+                  <Icon name="arrow-right-s" className="size-6" />
+                </Button>
               </TooltipTrigger>
               <TooltipContent sideOffset={6}>{t('filesView.artifact.image.next', { name: neighbors.next.name })}</TooltipContent>
             </Tooltip>

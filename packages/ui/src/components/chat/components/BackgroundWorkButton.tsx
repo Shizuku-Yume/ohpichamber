@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useI18n } from '@/lib/i18n';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
@@ -18,7 +19,7 @@ export const BackgroundWorkButton: React.FC<{ onClick: () => void; className?: s
     return (
         <Tooltip delayDuration={TOOLTIP_DELAY_MS}>
             <TooltipTrigger asChild>
-                <button
+                <Button variant={null} size="icon"
                     type="button"
                     onClick={(event) => {
                         event.stopPropagation();
@@ -26,13 +27,13 @@ export const BackgroundWorkButton: React.FC<{ onClick: () => void; className?: s
                     }}
                     aria-label={label}
                     className={cn(
-                        'inline-flex shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors',
+                        'inline-flex size-auto shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors',
                         'hover:bg-interactive-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         className,
                     )}
                 >
-                    <Icon name="arrow-up" className="h-4 w-4" />
-                </button>
+                    <Icon name="arrow-up" className="size-4" />
+                </Button>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={6}>
                 {label}

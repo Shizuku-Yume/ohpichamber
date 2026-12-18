@@ -2,6 +2,7 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useMessageQueueStore } from '@/stores/messageQueueStore';
@@ -105,14 +106,14 @@ export const ComposerActionButtons = React.memo(function ComposerActionButtons(p
     const visibleStop = followUp && !escapeStops ? (
         <Tooltip>
             <TooltipTrigger asChild>
-                <button
+                <Button variant={null} size="icon"
                     type="button"
                     onClick={onAbort}
-                    className={footerIconButtonClass}
+                    className={cn('rounded-none', footerIconButtonClass)}
                     aria-label={stopText}
                 >
-                    <Icon name="stop" className={cn(stopIconSizeClass, 'text-[var(--status-error)]')} />
-                </button>
+                    <Icon name="stop" className={cn('size-auto', stopIconSizeClass, 'text-[var(--status-error)]')} />
+                </Button>
             </TooltipTrigger>
             <TooltipContent side="top" sideOffset={8}>{stopText}</TooltipContent>
         </Tooltip>

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { useEmojiPicker } from '@/components/emoji/useEmojiPicker';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useCommentEnterSubmit } from '@/components/comments/useCommentEnterSubmit';
 import { toast } from '@/components/ui';
 import { HoverTooltip } from '@/components/ui/row-tooltip';
@@ -127,26 +128,26 @@ export function ChatQuoteMarkPopover({
                     ) : null}
                     <div className={cn('flex shrink-0 items-center', !comment && '-ms-2')}>
                         <HoverTooltip label={t('chat.chatInput.contextPreview.edit')}>
-                            <button
+                            <Button variant={null} size="icon"
                                 type="button"
                                 className={ACTION_CLASS}
                                 style={{ minHeight: 0, minWidth: 0 }}
                                 onClick={() => onEditingChange(true)}
                                 aria-label={t('chat.chatInput.contextPreview.edit')}
                             >
-                                <Icon name="pencil" className="h-3.5 w-3.5" />
-                            </button>
+                                <Icon name="pencil" className="size-3.5" />
+                            </Button>
                         </HoverTooltip>
                         <HoverTooltip label={t('chat.chatInput.contextPreview.remove')}>
-                            <button
+                            <Button variant={null} size="icon"
                                 type="button"
                                 className={ACTION_CLASS}
                                 style={{ minHeight: 0, minWidth: 0 }}
                                 onClick={onRemove}
                                 aria-label={t('chat.chatInput.contextPreview.remove')}
                             >
-                                <Icon name="delete-bin" className="h-3.5 w-3.5" />
-                            </button>
+                                <Icon name="delete-bin" className="size-3.5" />
+                            </Button>
                         </HoverTooltip>
                     </div>
                 </div>

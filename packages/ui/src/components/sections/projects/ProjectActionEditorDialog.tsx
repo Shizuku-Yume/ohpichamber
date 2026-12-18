@@ -119,7 +119,7 @@ export const ProjectActionEditorDialog: React.FC<{
                     {PROJECT_ACTION_ICONS.map((entry) => {
                       const selected = (draft.icon || 'play') === entry.key;
                       return (
-                        <button
+                        <Button variant={null} size="icon"
                           key={entry.key}
                           type="button"
                           onClick={() => update({ icon: entry.key })}
@@ -130,8 +130,8 @@ export const ProjectActionEditorDialog: React.FC<{
                           )}
                           aria-label={t('settings.projects.actions.field.iconAria', { icon: entry.label })}
                         >
-                          <Icon name={entry.Icon} className="h-4 w-4" />
-                        </button>
+                          <Icon name={entry.Icon} className="size-4" />
+                        </Button>
                       );
                     })}
                   </div>

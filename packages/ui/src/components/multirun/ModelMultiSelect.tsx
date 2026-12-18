@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { HoverTooltip } from '@/components/ui/row-tooltip';
 import { ProviderLogo } from '@/components/ui/ProviderLogo';
 import { Icon } from "@/components/icon/Icon";
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -40,13 +41,13 @@ const ModelChip: React.FC<{
       <span className="typography-meta font-medium truncate max-w-[140px]">
         {label}
       </span>
-      <button
+      <Button variant={null} size="icon"
         type="button"
         onClick={onRemove}
-        className="text-muted-foreground hover:text-foreground ms-0.5"
+        className="size-auto rounded-none text-muted-foreground hover:text-foreground ms-0.5"
       >
-        <Icon name="close" className="h-3.5 w-3.5" />
-      </button>
+        <Icon name="close" className="size-3.5" />
+      </Button>
     </div>
   );
 };

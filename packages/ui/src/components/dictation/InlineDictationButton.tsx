@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import type { IconName } from '@/components/icon/icons';
 import { DictationWaveform } from '@/components/dictation/DictationWaveform';
 import { ButtonTooltip } from '@/components/ui/action-toolbar';
@@ -70,24 +71,24 @@ export const InlineDictationButton: React.FC<InlineDictationButtonProps> = ({
           </span>
         </span>
         <ButtonTooltip label={t('chat.dictation.cancel')} className="shrink-0">
-          <button
+          <Button variant={null} size="icon"
             type="button"
             onClick={() => cancelFieldDictation(fieldKey)}
             className={buttonClassName}
             aria-label={t('chat.dictation.cancel')}
           >
-            <Icon name="close" className={iconClassName} />
-          </button>
+            <Icon name="close" className={cn('size-auto', iconClassName)} />
+          </Button>
         </ButtonTooltip>
         <ButtonTooltip label={t('chat.dictation.insert')} className="shrink-0">
-          <button
+          <Button variant={null} size="icon"
             type="button"
             onClick={() => finishFieldDictation(fieldKey)}
             className={cn(buttonClassName, 'text-primary hover:text-primary')}
             aria-label={t('chat.dictation.insert')}
           >
-            <Icon name="check" className={iconClassName} />
-          </button>
+            <Icon name="check" className={cn('size-auto', iconClassName)} />
+          </Button>
         </ButtonTooltip>
       </>
     );
@@ -108,9 +109,9 @@ export const InlineDictationButton: React.FC<InlineDictationButtonProps> = ({
         </span>
         {failedActions.map(({ key, label, icon, run }) => (
           <ButtonTooltip key={key} label={label} className="shrink-0">
-            <button type="button" onClick={run} className={buttonClassName} aria-label={label}>
-              <Icon name={icon} className={iconClassName} />
-            </button>
+            <Button variant={null} size="icon" type="button" onClick={run} className={buttonClassName} aria-label={label}>
+              <Icon name={icon} className={cn('size-auto', iconClassName)} />
+            </Button>
           </ButtonTooltip>
         ))}
       </>
@@ -119,15 +120,15 @@ export const InlineDictationButton: React.FC<InlineDictationButtonProps> = ({
 
   return (
     <ButtonTooltip label={t('chat.dictation.start')} className="shrink-0">
-      <button
+      <Button variant={null} size="icon"
         type="button"
         onClick={() => startFieldDictation({ fieldKey, panelKey, insert: onTranscript })}
         disabled={disabled}
-        className={buttonClassName}
+        className={cn('disabled:pointer-events-auto disabled:opacity-100', buttonClassName)}
         aria-label={t('chat.dictation.start')}
       >
-        <Icon name="mic" className={iconClassName} />
-      </button>
+        <Icon name="mic" className={cn('size-auto', iconClassName)} />
+      </Button>
     </ButtonTooltip>
   );
 };

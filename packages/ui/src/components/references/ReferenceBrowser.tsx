@@ -152,7 +152,7 @@ export const ReferenceBrowserSearch: React.FC<{
                         <Icon name="loader-4" className="size-3.5 animate-spin text-muted-foreground" />
                     ) : null}
                     {query ? (
-                        <button
+                        <Button variant={null} size="icon"
                             type="button"
                             onClick={() => {
                                 browser.setQuery('');
@@ -163,7 +163,7 @@ export const ReferenceBrowserSearch: React.FC<{
                             title={t('references.picker.actions.clearSearch')}
                         >
                             <Icon name="close" className="size-3.5" />
-                        </button>
+                        </Button>
                     ) : null}
                 </div>
             </div>

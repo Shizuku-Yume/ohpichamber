@@ -2,6 +2,7 @@ import React from 'react';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { useDirectorySync, useSession, useSyncRuntime } from '@/sync/sync-context';
 import type { Part } from '@ohpichamber/agent-contract';
@@ -139,7 +140,7 @@ export const WorkStatusPinnedSection: React.FC<Props> = ({ sessionId, directory 
         <WorkStatusRow
           key={entry.id}
           leading={(
-            <button
+            <Button variant={null} size="icon"
               type="button"
               disabled={busyId === entry.id}
               aria-label={t('chat.workStatus.pinned.unpin')}
@@ -147,10 +148,10 @@ export const WorkStatusPinnedSection: React.FC<Props> = ({ sessionId, directory 
                 event.stopPropagation();
                 void handleUnpin(entry.id);
               }}
-              className="shrink-0 rounded p-0.5 transition-opacity hover:opacity-70 disabled:opacity-40"
+              className="size-auto disabled:pointer-events-auto shrink-0 rounded p-0.5 transition-opacity hover:opacity-70 disabled:opacity-40"
             >
               <Icon name="pushpin-2-fill" className="size-3.5" style={{ color: 'var(--primary)' }} />
-            </button>
+            </Button>
           )}
           muted
           label={entry.text ?? t('chat.workStatus.pinned.unavailable')}

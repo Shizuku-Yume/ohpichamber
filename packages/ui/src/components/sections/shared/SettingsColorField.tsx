@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { COLOR_PRESETS, isHexColor } from '@/lib/colorPresets';
 import { cn } from '@/lib/utils';
@@ -36,7 +37,7 @@ export const SettingsColorField: React.FC<{
 
   return (
     <div className="flex flex-wrap items-center gap-2.5">
-      <button
+      <Button variant={null} size="icon"
         type="button"
         onClick={() => onChange('')}
         aria-pressed={selected === ''}
@@ -44,8 +45,8 @@ export const SettingsColorField: React.FC<{
         title={labels.empty}
         aria-label={labels.empty}
       >
-        <Icon name="close" className="h-3.5 w-3.5" />
-      </button>
+        <Icon name="close" className="size-3.5" />
+      </Button>
       {isLegacy ? (
         <span aria-hidden="true" className={cn(SWATCH_CLASS, SELECTED_CLASS)} style={{ backgroundColor: legacyCss }} />
       ) : null}

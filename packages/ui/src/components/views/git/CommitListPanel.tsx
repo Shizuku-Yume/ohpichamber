@@ -235,14 +235,14 @@ export const CommitListPanel: React.FC<CommitListPanelProps> = ({
             className="ps-8 pe-7"
           />
           {search ? (
-            <button
+            <Button variant={null} size="icon"
               type="button"
               onClick={() => setSearch('')}
               aria-label={t('gitView.history.actions.cancelButton')}
               className="absolute inset-e-1.5 flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground"
             >
               <Icon name="close" className="size-3.5" />
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>

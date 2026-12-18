@@ -129,7 +129,7 @@ const ProjectAppearancePicker: React.FC<{
             {[{ key: null, Icon: 'folder' as const, label: t('settings.projects.appearance.symbolNone') }, ...PROJECT_ICONS].map((entry) => {
               const selected = !form.effectiveHasImageIcon && form.icon === entry.key;
               return (
-                <button
+                <Button variant={null} size="icon"
                   key={entry.key ?? 'none'}
                   type="button"
                   onClick={() => pickSymbol(entry.key)}
@@ -143,8 +143,8 @@ const ProjectAppearancePicker: React.FC<{
                       : 'text-foreground hover:bg-[var(--interactive-hover)]',
                   )}
                 >
-                  <Icon name={entry.Icon} className="h-4 w-4" />
-                </button>
+                  <Icon name={entry.Icon} className="size-4" />
+                </Button>
               );
             })}
           </div>

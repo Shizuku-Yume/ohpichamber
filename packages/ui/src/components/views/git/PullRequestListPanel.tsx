@@ -138,14 +138,14 @@ export const PullRequestListPanel: React.FC<{
             className="ps-8 pe-7"
           />
           {comparison.query ? (
-            <button
+            <Button variant={null} size="icon"
               type="button"
               onClick={() => comparison.setQuery('')}
               aria-label={translate('gitView.history.actions.cancelButton')}
               className="absolute inset-e-1.5 flex size-5 items-center justify-center rounded text-muted-foreground hover:text-foreground"
             >
               <Icon name="close" className="size-3.5" />
-            </button>
+            </Button>
           ) : null}
         </div>
         <Tooltip>

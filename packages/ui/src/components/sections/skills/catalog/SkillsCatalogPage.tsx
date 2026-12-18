@@ -419,7 +419,7 @@ export const SkillsCatalogPage: React.FC<SkillsCatalogPageProps> = ({ mode, onMo
               className={cn('ps-8', search && 'pe-8')}
             />
             {search && (
-              <button
+              <Button variant={null} size="icon"
                 type="button"
                 onClick={() => {
                   setSearch('');
@@ -428,8 +428,8 @@ export const SkillsCatalogPage: React.FC<SkillsCatalogPageProps> = ({ mode, onMo
                 className="absolute inset-e-2 top-1/2 -translate-y-1/2 flex items-center justify-center h-4 w-4 rounded text-muted-foreground hover:text-foreground transition-colors"
                 title={t('settings.skills.catalog.page.search.clear')}
               >
-                <Icon name="close" className="h-3 w-3" />
-              </button>
+                <Icon name="close" className="size-3" />
+              </Button>
             )}
           </div>
         </div>

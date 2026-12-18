@@ -32,7 +32,7 @@ const StageActionButton: React.FC<{
   tooltip: string;
   onClick: () => void;
 }> = ({ symbol, label, tooltip, onClick }) => (
-  <button
+  <Button variant={null} size="icon"
     type="button"
     onClick={(event) => {
       event.stopPropagation();
@@ -43,7 +43,7 @@ const StageActionButton: React.FC<{
     className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-interactive-hover hover:text-foreground"
   >
     <Icon name={symbol === '+' ? 'add' : 'subtract'} className="size-3.5" />
-  </button>
+  </Button>
 );
 
 export type WorkingEntrySelection = {
@@ -528,7 +528,7 @@ export const UnifiedWorkingChangesBody: React.FC<UnifiedWorkingChangesBodyProps>
                   activeGroup.showRevertActions !== false ? (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <button
+                        <Button variant={null} size="icon"
                           type="button"
                           disabled={revertingPaths.has(activeFileEntry.path)}
                           onClick={(e) => {
@@ -536,13 +536,13 @@ export const UnifiedWorkingChangesBody: React.FC<UnifiedWorkingChangesBodyProps>
                             void requestRevertFile(activeGroup, activeFileEntry.path);
                           }}
                           aria-label={t('gitView.changes.revertFileAria', { path: activeFileEntry.path })}
-                          className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-interactive-hover hover:text-[var(--status-error)]"
+                          className="disabled:pointer-events-auto disabled:opacity-100 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-interactive-hover hover:text-[var(--status-error)]"
                         >
                           <Icon
                             name={revertingPaths.has(activeFileEntry.path) ? 'loader-4' : 'arrow-go-back'}
                             className={cn('size-3.5', revertingPaths.has(activeFileEntry.path) && 'animate-spin')}
                           />
-                        </button>
+                        </Button>
                       </TooltipTrigger>
                       <TooltipContent side="top" sideOffset={6}>{t('gitView.changes.revertFileConfirm')}</TooltipContent>
                     </Tooltip>

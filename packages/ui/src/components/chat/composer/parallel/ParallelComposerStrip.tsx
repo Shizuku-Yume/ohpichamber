@@ -242,14 +242,14 @@ export function ParallelComposerStrip({
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <button
+                    <Button variant={null} size="icon"
                       type="button"
                       onClick={() => parallel.removeVariant(index)}
                       className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:text-foreground"
                       aria-label={t('chat.parallel.variant.removeAria', { variant: variant.id })}
                     >
                       <Icon name="close" className="size-3" />
-                    </button>
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={6}>{t('chat.parallel.variant.removeAria', { variant: variant.id })}</TooltipContent>
                 </Tooltip>
@@ -285,27 +285,27 @@ export function ParallelComposerStrip({
             {model.count > 1 ? <span className="font-semibold text-[var(--primary-base)]">×{model.count}</span> : null}
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
+                <Button variant={null} size="icon"
                   type="button"
                   onClick={() => parallel.incrementModel(index)}
                   className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:text-foreground"
                   aria-label={t('chat.parallel.models.increment', { model: model.displayName || model.modelId })}
                 >
                   <Icon name="add" className="size-3" />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={6}>{t('chat.parallel.models.increment', { model: model.displayName || model.modelId })}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
+                <Button variant={null} size="icon"
                   type="button"
                   onClick={() => parallel.decrementModel(index)}
                   className="inline-flex size-4 items-center justify-center rounded text-muted-foreground hover:text-foreground"
                   aria-label={t('chat.parallel.models.decrement', { model: model.displayName || model.modelId })}
                 >
                   <Icon name="close" className="size-3" />
-                </button>
+                </Button>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={6}>{t('chat.parallel.models.decrement', { model: model.displayName || model.modelId })}</TooltipContent>
             </Tooltip>

@@ -18,6 +18,7 @@ import { selectMcpServersForDirectory, useMcpConfigStore } from '@/stores/useMcp
 import { computeMcpHealth, getMcpServerError, getMcpServerStatus, useMcpStore, type McpServerRuntimeState } from '@/stores/useMcpStore';
 import { McpIcon } from '@/components/icons/McpIcon';
 import { Icon } from "@/components/icon/Icon";
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { toast } from 'sonner';
 import { useMcpDirectory } from './useMcpDirectory';
@@ -105,15 +106,15 @@ export const McpDropdownContent: React.FC<{
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <button
+            <Button variant={null} size="icon"
               type="button"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground hover:bg-interactive-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="disabled:pointer-events-auto disabled:opacity-100 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground hover:bg-interactive-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               disabled={isSpinning || !directory}
               onClick={handleRefresh}
               aria-label={t('settings.mcp.sidebar.actions.refreshStatusAria')}
             >
-              <Icon name="refresh" className={cn('h-4 w-4', isSpinning && 'animate-spin')} />
-            </button>
+              <Icon name="refresh" className={cn('size-4', isSpinning && 'animate-spin')} />
+            </Button>
           </div>
         </div>
       </div>
@@ -382,15 +383,15 @@ export const McpDropdown: React.FC<McpDropdownProps> = ({ headerIconButtonClass 
             <div className="flex items-center justify-between px-3 py-2 border-b border-border/40">
               <h2 className="typography-ui-label font-semibold text-foreground">{t('chat.workStatus.breakdown.mcp')}</h2>
               <div className="flex items-center gap-1">
-                <button
+                <Button variant={null} size="icon"
                   type="button"
-                  className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-interactive-hover transition-colors"
+                  className="size-auto disabled:pointer-events-auto disabled:opacity-100 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-interactive-hover transition-colors"
                   disabled={isSpinning || !directory}
                   onClick={handleRefresh}
                   aria-label={t('settings.mcp.sidebar.actions.refreshStatusAria')}
                 >
-                  <Icon name="refresh" className={cn('h-4 w-4', isSpinning && 'animate-spin')} />
-                </button>
+                  <Icon name="refresh" className={cn('size-4', isSpinning && 'animate-spin')} />
+                </Button>
                 {closeButton}
               </div>
             </div>

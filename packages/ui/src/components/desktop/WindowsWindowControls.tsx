@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { getDesktopWindowControlsOrder, invokeDesktop } from '@/lib/desktop';
@@ -149,25 +150,25 @@ export const WindowsWindowControls = React.memo(function WindowsWindowControls({
   const renderControl = (action: DesktopWindowControlAction) => {
     if (action === 'minimize') {
       return (
-        <button
+        <Button variant={null} size="icon"
           key="minimize"
           type="button"
-          className={buttonClassName}
+          className={cn('rounded-none', buttonClassName)}
           onClick={() => { void invokeDesktop('desktop_minimize_current_window'); }}
           title={t('header.windowControls.minimize')}
           aria-label={t('header.windowControls.minimize')}
         >
-          <Icon name="subtract" className="h-4 w-4" />
-        </button>
+          <Icon name="subtract" className="size-4" />
+        </Button>
       );
     }
 
     if (action === 'maximize') {
       return (
-        <button
+        <Button variant={null} size="icon"
           key="maximize"
           type="button"
-          className={buttonClassName}
+          className={cn('rounded-none', buttonClassName)}
           onClick={() => {
             void invokeDesktop<{ maximized?: boolean }>('desktop_toggle_current_window_maximized')
               .then((state) => setIsMaximized(Boolean(state?.maximized)))
@@ -176,8 +177,8 @@ export const WindowsWindowControls = React.memo(function WindowsWindowControls({
           title={isMaximized ? t('header.windowControls.restore') : t('header.windowControls.maximize')}
           aria-label={isMaximized ? t('header.windowControls.restore') : t('header.windowControls.maximize')}
         >
-          <Icon name={isMaximized ? 'fullscreen-exit' : 'checkbox-blank'} className="h-3.5 w-3.5" />
-        </button>
+          <Icon name={isMaximized ? 'fullscreen-exit' : 'checkbox-blank'} className="size-3.5" />
+        </Button>
       );
     }
 

@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import type { SourceControlProvider } from '@/lib/api/types';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { useUIStore } from '@/stores/useUIStore';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
@@ -123,14 +124,14 @@ export function MobilePillComposer(props: MobilePillComposerProps) {
                 {showDictation ? (
                     <Tooltip>
                     <TooltipTrigger asChild>
-                    <button
+                    <Button variant={null} size="icon"
                         type="button"
-                        className={footerIconButtonClass}
+                        className={cn('rounded-none', footerIconButtonClass)}
                         onClick={onStartDictation}
                         aria-label={t('chat.dictation.start')}
                     >
-                        <Icon name="mic" className={cn(iconSizeClass, 'text-current')} />
-                    </button>
+                        <Icon name="mic" className={cn('size-auto', iconSizeClass, 'text-current')} />
+                    </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top"><TooltipLabelWithShortcut label={t('chat.dictation.start')} shortcut={formatShortcutForDisplay(getEffectiveShortcutCombo('toggle_dictation', shortcutOverrides), '')} /></TooltipContent>
                     </Tooltip>

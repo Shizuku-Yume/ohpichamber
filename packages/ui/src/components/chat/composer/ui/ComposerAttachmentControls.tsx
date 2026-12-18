@@ -2,6 +2,7 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { ProviderIcon } from '@/components/sourceControl/ProviderIcon';
 import { useSourceControlProvider } from '@/lib/source-control/providers/registry';
 import {
@@ -61,14 +62,14 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
                 ) : filesOnly ? (
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <button
+                            <Button variant={null} size="icon"
                                 type="button"
-                                className={footerIconButtonClass}
+                                className={cn('rounded-none', footerIconButtonClass)}
                                 onClick={handlePickLocalFiles}
                                 aria-label={t('chat.chatInput.actions.attachFiles')}
                             >
-                                <Icon name="attachment-2" className={cn(iconSizeClass, 'text-current')} />
-                            </button>
+                                <Icon name="attachment-2" className={cn('size-auto', iconSizeClass, 'text-current')} />
+                            </Button>
                         </TooltipTrigger>
                         <TooltipContent side="top" sideOffset={8}>{t('chat.chatInput.actions.attachFiles')}</TooltipContent>
                     </Tooltip>
@@ -115,14 +116,14 @@ export const ComposerAttachmentControls = React.memo(function ComposerAttachment
             {onOpenSettings ? (
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <button
+                        <Button variant={null} size="icon"
                             type="button"
                             onClick={onOpenSettings}
-                            className={footerIconButtonClass}
+                            className={cn('rounded-none', footerIconButtonClass)}
                             aria-label={t('chat.chatInput.actions.modelAgentSettings')}
                         >
-                            <Icon name="ai-agent" className={cn(iconSizeClass, 'text-current')} />
-                        </button>
+                            <Icon name="ai-agent" className={cn('size-auto', iconSizeClass, 'text-current')} />
+                        </Button>
                     </TooltipTrigger>
                     <TooltipContent side="top" sideOffset={8}>{t('chat.chatInput.actions.modelAgentSettings')}</TooltipContent>
                 </Tooltip>

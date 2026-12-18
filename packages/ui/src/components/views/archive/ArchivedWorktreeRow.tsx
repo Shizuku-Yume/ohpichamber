@@ -85,15 +85,15 @@ export function ArchivedWorktreeRow({ archive, busy, onRestore, onDelete, touch 
       </Button>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
+          <Button variant={null} size="icon"
             type="button"
             disabled={busy || archive.sessionBinding.status === 'ref-changed'}
             onClick={onDelete}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/worktree:opacity-100 focus-visible:opacity-100 focus-visible:outline-none disabled:opacity-50"
+            className="disabled:pointer-events-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/worktree:opacity-100 focus-visible:opacity-100 focus-visible:outline-none disabled:opacity-50"
             aria-label={t('sessions.archive.worktree.deleteAria', { label })}
           >
             <Icon name="delete-bin" className="size-3.5" />
-          </button>
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={4}>{t('sessions.archive.worktree.deleteTooltip')}</TooltipContent>
       </Tooltip>

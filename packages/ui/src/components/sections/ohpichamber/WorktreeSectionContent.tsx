@@ -196,7 +196,7 @@ export const WorktreeSectionContent: React.FC<WorktreeSectionContentProps> = ({ 
                     {formatPathForDisplay(worktree.path, homeDirectory)}
                   </p>
                 </div>
-                <button
+                <Button variant={null} size="icon"
                   type="button"
                   onClick={() => handleDeleteWorktree(worktree)}
                   className={cn(
@@ -205,8 +205,8 @@ export const WorktreeSectionContent: React.FC<WorktreeSectionContentProps> = ({ 
                   )}
                   aria-label={t('settings.ohpichamber.worktrees.list.deleteWorktreeAria', { name: worktree.branch || worktree.label || worktree.path })}
                 >
-                  <Icon name="delete-bin" className="h-4 w-4" />
-                </button>
+                  <Icon name="delete-bin" className="size-4" />
+                </Button>
               </div>
             ))}
           </div>
@@ -237,18 +237,18 @@ export const WorktreeSectionContent: React.FC<WorktreeSectionContentProps> = ({ 
                     {busy ? <Spinner className="size-3" /> : <Icon name="inbox-unarchive" className="size-3.5" />}
                     {t('sessions.archive.worktree.restore')}
                   </Button>
-                  <button
+                  <Button variant={null} size="icon"
                     type="button"
                     disabled={busy}
                     onClick={() => { void archiveActions.remove(projectRef, archive); }}
                     className={cn(
-                      'flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      alwaysShowActions ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      'disabled:pointer-events-auto flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-opacity hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      alwaysShowActions ? 'opacity-100 disabled:opacity-100' : 'opacity-0 disabled:opacity-0 group-hover:opacity-100 group-hover:disabled:opacity-100'
                     )}
                     aria-label={t('sessions.archive.worktree.deleteAria', { label })}
                   >
-                    <Icon name="delete-bin" className="h-4 w-4" />
-                  </button>
+                    <Icon name="delete-bin" className="size-4" />
+                  </Button>
                 </div>
               );
             })}

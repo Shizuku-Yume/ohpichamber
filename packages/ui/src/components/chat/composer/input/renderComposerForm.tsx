@@ -39,6 +39,7 @@ import { cn } from '@/lib/utils';
 import { shouldPreserveDeferredEnterShift } from '../../composer/keyboardPolicy';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { DraftPresetChips } from '../../DraftPresetChips';
 import { hasOpenDropdown } from '@/hooks/keyboard-shortcut-dom';
 import { ComposerEditor } from '../../composer/editor/ComposerEditor';
@@ -366,15 +367,15 @@ export function renderComposerForm({
                                             <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/90 rounded-xl">
                                                 <div className="text-center">
                                                     <div className="inline-flex justify-center">
-                                                        <button
+                                                        <Button variant={null} size="icon"
                                                             type="button"
-                                                            className={iconButtonBaseClass}
+                                                            className={cn('size-auto rounded-none', iconButtonBaseClass)}
                                                             onClick={() => handlePickLocalFiles()}
                                                             title={t('chat.chatInput.actions.attachFiles')}
                                                             aria-label={t('chat.chatInput.actions.attachFiles')}
                                                         >
-                                                            <Icon name="attachment-2" className={cn(iconSizeClass, 'text-current')} />
-                                                        </button>
+                                                            <Icon name="attachment-2" className={cn('size-auto', iconSizeClass, 'text-current')} />
+                                                        </Button>
                                                     </div>
                                                     <p className="mt-2 typography-ui-label text-muted-foreground">
                                                         {isInternalDrag ? t('chat.chatInput.drop.insertMention') : t('chat.chatInput.drop.attachFiles')}

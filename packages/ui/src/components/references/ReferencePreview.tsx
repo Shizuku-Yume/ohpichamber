@@ -301,14 +301,14 @@ const CopyReferenceLinkButton: React.FC<{ url: string; className?: string }> = (
     return (
         <Tooltip>
             <TooltipTrigger asChild>
-                <button
+                <Button variant={null} size="icon"
                     type="button"
                     className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', REFERENCE_META_TEXT, className)}
                     aria-label={t('references.link.copy')}
                     onClick={() => copyLink(url)}
                 >
                     <Icon name="link" className="size-3.5" />
-                </button>
+                </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={6}>{t('references.link.copy')}</TooltipContent>
         </Tooltip>
@@ -541,7 +541,7 @@ const RepositoryPreview: React.FC<{
                         </span>
                         {showEdit ? (
                             <ButtonTooltip label={t('sourceBoard.edit.action')} side="bottom" className="ms-auto shrink-0">
-                                <button
+                                <Button variant={null} size="icon"
                                     ref={editButton}
                                     type="button"
                                     className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none', REFERENCE_META_TEXT)}
@@ -549,7 +549,7 @@ const RepositoryPreview: React.FC<{
                                     onClick={() => setOpenEditor({ key: draftKey, ...(referenceTextDraft(draftKey) ?? { title: reference.title, body: storedBody }) })}
                                 >
                                     <Icon name="pencil" className="size-3.5" />
-                                </button>
+                                </Button>
                             </ButtonTooltip>
                         ) : null}
                         {onRefresh ? <PreviewRefreshButton onRefresh={onRefresh} className={showEdit ? undefined : 'ms-auto'} /> : null}

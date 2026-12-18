@@ -57,29 +57,29 @@ export function InlineCommentCard({
         </span>
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
+            <Button variant={null} size="icon"
               type="button"
               className={HEADER_ACTION_CLASS}
               style={{ minHeight: 0, minWidth: 0 }}
               onClick={onEdit}
               aria-label={t('inlineComment.actions.editComment')}
             >
-              <Icon name="pencil" className="h-3 w-3" />
-            </button>
+              <Icon name="pencil" className="size-3" />
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="top" sideOffset={6}>{t('inlineComment.actions.editComment')}</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
+            <Button variant={null} size="icon"
               type="button"
               className={HEADER_ACTION_CLASS}
               style={{ minHeight: 0, minWidth: 0 }}
               onClick={onDelete}
               aria-label={t('inlineComment.actions.deleteComment')}
             >
-              <Icon name="close" className="h-3 w-3" />
-            </button>
+              <Icon name="close" className="size-3" />
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="top" sideOffset={6}>{t('inlineComment.actions.deleteComment')}</TooltipContent>
         </Tooltip>

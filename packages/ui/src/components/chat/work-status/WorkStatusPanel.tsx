@@ -222,14 +222,14 @@ export const WorkStatusPanel: React.FC<Props> = ({ sessionId, directory, visible
           own, and giving it one would cost a row of height on every session. */}
      <Tooltip>
       <TooltipTrigger asChild>
-       <button
+       <Button variant={null} size="icon"
         type="button"
         aria-label={t('chat.workStatus.sections.open')}
         onClick={() => setSectionsDialogOpen(true)}
-        className="absolute inset-e-2 top-1.5 z-10 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+        className="size-auto absolute inset-e-2 top-1.5 z-10 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
        >
         <Icon name="equalizer-2" className="size-4" />
-       </button>
+       </Button>
       </TooltipTrigger>
       <TooltipContent side="top" sideOffset={6}>{t('chat.workStatus.sections.open')}</TooltipContent>
      </Tooltip>

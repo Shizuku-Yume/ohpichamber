@@ -2,6 +2,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import React from 'react';
 import { useI18n } from '@/lib/i18n';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { selectAvailableSkillsForDirectory, useSkillsStore } from '@/stores/useSkillsStore';
 import { isMcpServerConnected, useMcpStore } from '@/stores/useMcpStore';
 import { useSession } from '@/sync/sync-context';
@@ -350,7 +351,7 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="pointer-events-auto inline-flex shrink-0">
-                  <button
+                  <Button variant={null} size="icon"
                     type="button"
                     disabled={!isDraft && (!sessionId || !directory)}
                     aria-label={t('chat.workStatus.breakdown.unpin')}
@@ -358,10 +359,10 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
                       event.stopPropagation();
                       unpinNote(note.id);
                     }}
-                    className="shrink-0 rounded p-0.5 transition-opacity hover:opacity-70 disabled:opacity-40"
+                    className="size-auto disabled:pointer-events-auto shrink-0 rounded p-0.5 transition-opacity hover:opacity-70 disabled:opacity-40"
                   >
                     <Icon name="pushpin-2-fill" className="size-3.5" style={{ color: 'var(--primary)' }} />
-                  </button>
+                  </Button>
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={4}>{t('chat.workStatus.breakdown.unpin')}</TooltipContent>
@@ -379,7 +380,7 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="pointer-events-auto inline-flex shrink-0">
-                  <button
+                  <Button variant={null} size="icon"
                     type="button"
                     disabled={!isDraft && (!sessionId || !directory)}
                     aria-label={t('chat.workStatus.breakdown.unpin')}
@@ -387,10 +388,10 @@ export const WorkStatusContextSection: React.FC<Props> = ({ sessionId, directory
                       event.stopPropagation();
                       unpinPlan(plan.id);
                     }}
-                    className="shrink-0 rounded p-0.5 transition-opacity hover:opacity-70 disabled:opacity-40"
+                    className="size-auto disabled:pointer-events-auto shrink-0 rounded p-0.5 transition-opacity hover:opacity-70 disabled:opacity-40"
                   >
                     <Icon name="pushpin-2-fill" className="size-3.5" style={{ color: 'var(--primary)' }} />
-                  </button>
+                  </Button>
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top" sideOffset={4}>{t('chat.workStatus.breakdown.unpin')}</TooltipContent>

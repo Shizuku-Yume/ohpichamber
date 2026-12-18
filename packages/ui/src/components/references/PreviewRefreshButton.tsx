@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { ButtonTooltip } from '@/components/ui/action-toolbar';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -16,15 +17,15 @@ export const PreviewRefreshButton: React.FC<{ onRefresh: () => Promise<void>; cl
     };
     return (
         <ButtonTooltip label={t('references.picker.preview.refresh')} side="bottom" className={cn('shrink-0', className)}>
-            <button
+            <Button variant={null} size="icon"
                 type="button"
-                className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none', REFERENCE_META_TEXT)}
+                className={cn('disabled:opacity-100 inline-flex size-6 shrink-0 items-center justify-center rounded-md hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none', REFERENCE_META_TEXT)}
                 aria-label={t('references.picker.preview.refresh')}
                 disabled={refreshing}
                 onClick={refresh}
             >
                 <Icon name="refresh" className={cn('size-3.5', refreshing && 'animate-spin')} />
-            </button>
+            </Button>
         </ButtonTooltip>
     );
 };

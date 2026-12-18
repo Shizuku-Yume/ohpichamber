@@ -398,17 +398,17 @@ const TimelineDialogBody: React.FC<TimelineDialogBodyProps> = ({
                                         <div className={cn("gap-1", alwaysShowActions ? "flex" : "hidden group-hover:flex")}>
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
-                                                    <button
+                                                    <Button variant={null} size="icon"
                                                         type="button"
-                                                        className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
+                                                        className="rounded-none h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
                                                         onClick={async (e) => {
                                                             e.stopPropagation();
                                                             await revertAndReportFiles(currentSessionId, message.messageId);
                                                             onOpenChange(false);
                                                         }}
                                                     >
-                                                        <Icon name="arrow-go-back" className="h-4 w-4" />
-                                                    </button>
+                                                        <Icon name="arrow-go-back" className="size-4" />
+                                                    </Button>
                                                 </TooltipTrigger>
                                                 <TooltipContent sideOffset={6}>{t('chat.timeline.actions.revertFromHere')}</TooltipContent>
                                             </Tooltip>

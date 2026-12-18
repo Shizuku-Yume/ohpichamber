@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { useCleanseStore } from '@/stores/useCleanseStore';
 
@@ -51,15 +52,15 @@ export const CleanseStatusBoard: React.FC<CleanseStatusBoardProps> = ({
             {status}
           </span>
           {onDismiss && !isRunning && (
-            <button
+            <Button variant={null} size="icon"
               type="button"
               onClick={onDismiss}
-              className="text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors inline-flex items-center justify-center cursor-pointer"
+              className="size-auto text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors inline-flex items-center justify-center cursor-pointer"
               aria-label={t('chat.cleanseStatusBoard.dismiss')}
               data-testid="cleanse-status-board-dismiss"
             >
               <Icon name="close" className="size-3" />
-            </button>
+            </Button>
           )}
         </div>
       </div>

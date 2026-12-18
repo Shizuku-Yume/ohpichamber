@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import type { AdvisorNote } from '@ohpichamber/agent-contract';
 import { useAdvisorStore } from '@/stores/useAdvisorStore';
@@ -26,15 +27,15 @@ export const AdvisorMessage: React.FC<AdvisorMessageProps> = ({ notes, className
           <span className="text-muted-foreground text-[11px]">{t('chat.advisorMessage.notes', { count: notes.length })}</span>
         </div>
         {onDismiss && (
-          <button
+          <Button variant={null} size="icon"
             type="button"
             onClick={onDismiss}
-            className="text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors inline-flex items-center justify-center cursor-pointer ms-auto"
+            className="size-auto text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors inline-flex items-center justify-center cursor-pointer ms-auto"
             aria-label={t('chat.advisorMessage.dismiss')}
             data-testid="advisor-message-dismiss"
           >
             <Icon name="close" className="size-3" />
-          </button>
+          </Button>
         )}
       </div>
       <div className="flex flex-col gap-2">

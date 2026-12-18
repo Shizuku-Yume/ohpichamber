@@ -415,7 +415,7 @@ export const ToolPartContent: React.FC<ToolPartProps> = ({
                             {title}
                         </MinDurationShineText>
                         {quickOpenTarget ? (
-                            <button
+                            <Button variant={null} size="icon"
                                 type="button"
                                 onClick={handleQuickOpen}
                                 className={cn(
@@ -426,8 +426,8 @@ export const ToolPartContent: React.FC<ToolPartProps> = ({
                                 title={t('chat.toolPart.openFile')}
                                 aria-label={t('chat.toolPart.openFile')}
                             >
-                                <Icon name="external-link" className="h-3 w-3" />
-                            </button>
+                                <Icon name="external-link" className="size-3" />
+                            </Button>
                         ) : null}
                         {vibeSubtask ? (
                             <OpenSubtaskButton

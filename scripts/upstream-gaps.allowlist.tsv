@@ -67,8 +67,6 @@ route-registration	notificationEmitRoutes.registerPluginRoute	## 2026-11-11 - Re
 route-deps	registerOhPiChamberRoutes.fetchFreeZenModels	## 2026-11-24 - Retire OpenCode Zen, OpenCode Go, OpenCode Console budgets, and residual OpenCode surfaces	OpenCode Zen model catalog retired; fork does not pass or mount the zen reader
 route-deps	registerOhPiChamberRoutes.getCachedZenModels	## 2026-11-24 - Retire OpenCode Zen, OpenCode Go, OpenCode Console budgets, and residual OpenCode surfaces	OpenCode Zen model catalog retired; fork does not pass or mount the zen reader
 route-deps	createOhPiChamberControlService.secretFiles	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	see: controlService.answerSecret; agent secret tool was retired so secretFiles is unused in normal runtime
-unused-route-fn	createUnreadBaseline	## 2026-11-11 - Finish the v2.7.0 merge on the fork's runtime and unread authorities	Replaced by Host-persisted session unread watermarks in metadata (ohpichamber.workbench.lastIdleAt/viewedAt)
-unused-route-fn	createWorkNamer	## 2026-10-26 - OMP owns session titles	Replaced by OMP native session and worktree title generation
 unused-route-fn	createMergeFollowRuntime	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	GitHub merge follow listener for PR watch; disposition depends on PR watch adoption
 settings-item	agents.color	## 2026-10-18 - Native agent controls and ConfigStore catalog retirement	OpenCode agent JSON model 'agents.color' replaced by OMP canonical agent profiles and subagents.
 settings-item	agents.mode	## 2026-10-18 - Native agent controls and ConfigStore catalog retirement	OpenCode agent JSON model 'agents.mode' replaced by OMP canonical agent profiles and subagents.
@@ -270,7 +268,6 @@ route-deps	createOhPiChamberControlService.waitForOpenCodeReady	## 2026-11-11 - 
 route-deps	createOhPiChamberControlService.isOpenCodeDirectoryTrusted	## 2026-11-11 - Product docs describe the OMP runtime and drop the retired VS Code and OpenCode surfaces	Retired or superseded in OMP architecture
 route-deps	createOhPiChamberControlService.isRenderToolEnabled	## 2026-10-27 - Host tools are essential callable tools, not xd:// devices	Retired or superseded in OMP architecture
 route-deps	createOhPiChamberControlService.workNaming	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
-unused-route-fn	createDeltaCoalescer	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired or superseded in OMP architecture
 ui-call-no-route	/api/info	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Diagnostic capture resolves this URL only to compare origins. Export requests Host health, not the legacy info endpoint.
 ui-call-no-route	/api/ohpichamber/realtime-proxy/:param	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	The UI builds this transport URL dynamically; the static route matcher cannot establish a corresponding mounted HTTP route.
 route-deps	createSettingsHelpers.normalizeDirectoryPath	## 2026-11-10 - Merge upstream OpenChamber with a real git merge	Retired OpenCode runtime dependency or internal function

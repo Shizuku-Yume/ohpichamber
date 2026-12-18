@@ -1,5 +1,4 @@
 import { useHighlightAlignment } from './useHighlightAlignment';
-import { trimTrailingSeparators } from './directoryExplorerStart';
 import { isFilesystemRoot } from '@/lib/pathNormalization';
 import React from 'react';
 import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
@@ -39,7 +38,23 @@ import { Input } from '@/components/ui/input';
 import { useDirectoryStore } from '@/stores/useDirectoryStore';
 import { useProjectsStore } from '@/stores/useProjectsStore';
 import { getDirectoryPickerLabelKey } from './directoryExplorerLabels';
-import { browseListMemory, initialBrowseQuery } from './directoryExplorerStart';
+import { browseListMemory, initialBrowseQuery, trimTrailingSeparators } from './directoryExplorerStart';
+import {
+  appendBrowsePathSegment,
+  canNavigateUp,
+  cloneDirectoryName,
+  displayPathToAbsolutePath,
+  ensureBrowseDirectoryPath,
+  getBrowseDirectoryPath,
+  getBrowseLeafPathSegment,
+  getBrowseParentPath,
+  hasTrailingPathSeparator,
+  normalizeDirectoryPath,
+  normalizeSeparators,
+  type BrowseEntry,
+  type BrowseRow,
+} from './directoryExplorerPaths';
+import { DirectoryExplorerRows } from './DirectoryExplorerRows';
 import { formatShortcutForDisplay } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
 import { useGitIdentitiesStore } from '@/stores/useGitIdentitiesStore';
@@ -62,79 +77,6 @@ interface DirectoryExplorerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
-
-type BrowseEntry = {
-  name: string;
-  path: string;
-};
-
-type BrowseRow =
-  | { type: 'up'; value: 'browse:up'; name: string; path: string | null }
-  // An added folder can still be browsed for its subfolders; only adding it again is blocked.
-  | { type: 'directory'; value: string; name: string; path: string; added: boolean };
-
-const normalizeSeparators = (value: string): string => value.replace(/\\/g, '/');
-
-const hasTrailingPathSeparator = (value: string): boolean => value.endsWith('/');
-
-const ensureBrowseDirectoryPath = (value: string): string => {
-  const trimmed = value.trim();
-  if (!trimmed || hasTrailingPathSeparator(trimmed)) return trimmed;
-  return `${trimmed}/`;
-};
-
-const getLastPathSeparatorIndex = (value: string): number => value.lastIndexOf('/');
-
-const getBrowseDirectoryPath = (value: string): string => {
-  if (hasTrailingPathSeparator(value)) return value;
-  const lastSeparator = getLastPathSeparatorIndex(value);
-  if (lastSeparator < 0) return value;
-  return value.slice(0, lastSeparator + 1);
-};
-
-const getBrowseLeafPathSegment = (value: string): string => {
-  const lastSeparator = getLastPathSeparatorIndex(value);
-  return value.slice(lastSeparator + 1);
-};
-
-const getBrowseParentPath = (value: string): string | null => {
-  const trimmed = trimTrailingSeparators(value.trim());
-  if (!trimmed || trimmed === '~' || trimmed === '~/' || trimmed === '/') return null;
-  const lastSeparator = getLastPathSeparatorIndex(trimmed);
-  if (lastSeparator < 0) return null;
-  if (trimmed.startsWith('~/') && lastSeparator <= 1) return '~/';
-  if (lastSeparator === 0) return '/';
-  return `${trimmed.slice(0, lastSeparator)}/`;
-};
-
-const canNavigateUp = (value: string): boolean => hasTrailingPathSeparator(value) && getBrowseParentPath(value) !== null;
-
-const appendBrowsePathSegment = (currentPath: string, segment: string): string => (
-  `${getBrowseDirectoryPath(currentPath)}${segment}/`
-);
-
-const normalizeDirectoryPath = (path: string | null | undefined): string | null => {
-  if (!path) return null;
-  const normalized = trimTrailingSeparators(normalizeSeparators(path.trim()));
-  if (!normalized) return null;
-  return normalized.toLowerCase();
-};
-
-const displayPathToAbsolutePath = (value: string, homeDirectory: string): string => {
-  const trimmed = value.trim();
-  if (trimmed === '~') return homeDirectory;
-  if (trimmed.startsWith('~/')) {
-    const rest = trimmed.slice(1);
-    return rest.startsWith('//') ? rest.slice(1) : `${homeDirectory}${rest}`;
-  }
-  return trimmed;
-};
-
-const cloneDirectoryName = (remoteUrl: string): string => {
-  const withoutQuery = remoteUrl.trim().split(/[?#]/, 1)[0] ?? '';
-  const name = withoutQuery.match(/([^/:]+?)(?:\.git)?\/?$/)?.[1]?.trim() ?? '';
-  return name === '.' || name === '..' ? '' : name;
-};
 
 const isPrimaryModifierPressed = (event: React.KeyboardEvent<HTMLInputElement>): boolean => {
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -853,75 +795,17 @@ export const DirectoryExplorerDialog: React.FC<DirectoryExplorerDialogProps> = (
             {t('directoryExplorerDialog.browse.empty')}
           </div>
         ) : (
-          <div className="space-y-0.5">
-            {rows.map((row, index) => {
-              const isActive = index === highlightedIndex;
-              return (
-                <div
-                  key={row.value}
-                  ref={(node) => {
-                    if (node) {
-                      rowRefs.current.set(row.value, node);
-                    } else {
-                      rowRefs.current.delete(row.value);
-                    }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  onMouseEnter={() => setHighlightedIndex(index)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => executeRow(row)}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter' && event.key !== ' ') return;
-                    event.preventDefault();
-                    executeRow(row);
-                  }}
-                  className={cn(
-                    'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    isActive && 'bg-interactive-selection text-interactive-selection-foreground',
-                    !isActive && 'hover:bg-interactive-hover/50'
-                  )}
-                >
-                  {row.type === 'up' ? (
-                    <Icon name="arrow-left-s" className="h-4 w-4 flex-shrink-0 text-muted-foreground/80" />
-                  ) : (
-                    <Icon name="folder-6" className="h-4 w-4 flex-shrink-0 text-muted-foreground/80" />
-                  )}
-                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <span className="truncate typography-ui-label text-foreground">{row.name}</span>
-                  </span>
-                  {row.type === 'directory' && row.added ? (
-                    <span className="rounded-full border border-border/60 px-2 py-0.5 typography-meta text-muted-foreground">
-                      {t('directoryExplorerDialog.browse.addedBadge')}
-                    </span>
-                  ) : row.type === 'directory' && !isCloneMode ? (
-                    <>
-                      <button
-                        type="button"
-                        onMouseDown={(event) => event.stopPropagation()}
-                        onClick={(event) => { event.stopPropagation(); togglePathSelection(row.path); }}
-                        title={t('directoryExplorerDialog.browse.selectForAdd')}
-                        aria-label={t('directoryExplorerDialog.browse.selectForAdd')}
-                        aria-pressed={selectedPaths.includes(row.path)}
-                        className="flex-shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-interactive-hover/60 hover:text-foreground"
-                      >
-                        <Icon name={selectedPaths.includes(row.path) ? 'checkbox' : 'checkbox-blank'} className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onMouseDown={(event) => event.stopPropagation()}
-                        onClick={(event) => handleQuickAdd(event, row.path)}
-                        className="flex-shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-interactive-hover/60 hover:text-foreground"
-                        title={t('directoryExplorerDialog.browse.quickAdd')}
-                      >
-                        <Icon name="add" className="h-3.5 w-3.5" />
-                      </button>
-                    </>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
+          <DirectoryExplorerRows
+            rows={rows}
+            highlightedIndex={highlightedIndex}
+            rowRefs={rowRefs}
+            isCloneMode={isCloneMode}
+            selectedPaths={selectedPaths}
+            onHighlight={setHighlightedIndex}
+            onNavigate={executeRow}
+            onToggleSelection={togglePathSelection}
+            onQuickAdd={handleQuickAdd}
+          />
         )}
       </ScrollableOverlay>
     </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { isIMECompositionEvent } from '@/lib/ime';
@@ -177,7 +178,7 @@ export const MobileFullscreenSurface: React.FC<MobileFullscreenSurfaceProps> = (
             !noHeaderBorder && 'border-b border-edge',
           )}
         >
-          <button
+          <Button variant="ghost" size="icon"
             type="button"
             className={MOBILE_HEADER_BUTTON_CLASS}
             aria-label={t('mobile.surface.closeAria')}
@@ -185,7 +186,7 @@ export const MobileFullscreenSurface: React.FC<MobileFullscreenSurfaceProps> = (
             style={{ touchAction: 'manipulation' }}
           >
             <Icon name="close" className="size-5" />
-          </button>
+          </Button>
           <div className="min-w-0 flex-1 px-1">
             {title ? (
               typeof title === 'string' ? (

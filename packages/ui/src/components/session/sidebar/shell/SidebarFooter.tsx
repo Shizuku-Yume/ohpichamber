@@ -1,6 +1,7 @@
 import React from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Icon } from "@/components/icon/Icon";
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
 import { useDesktopRemoteHostActive } from '@/hooks/useDesktopRemoteHostActive';
@@ -39,9 +40,9 @@ export function SidebarFooter({
       {showRuntimeButtons ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <button type="button" onClick={onOpenSettings} className={footerButtonClassName} aria-label={t('sessions.sidebar.footer.actions.settings')}>
-              <Icon name="settings-3" className="h-4 w-4" />
-            </button>
+            <Button variant="ghost" size="icon" type="button" onClick={onOpenSettings} className={footerButtonClassName} aria-label={t('sessions.sidebar.footer.actions.settings')}>
+              <Icon name="settings-3" className="size-4" />
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="top" sideOffset={4}><TooltipLabelWithShortcut label={t('sessions.sidebar.footer.actions.settings')} shortcut={formatShortcutForDisplay(getEffectiveShortcutCombo('open_settings', shortcutOverrides), '')} /></TooltipContent>
         </Tooltip>
@@ -49,14 +50,14 @@ export function SidebarFooter({
       {showUpdateButton ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
+            <Button variant="ghost" size="icon"
               type="button"
               onClick={onOpenUpdate}
               className={cn(footerButtonClassName, 'text-[var(--status-info)] hover:bg-[var(--status-info-background)] hover:text-[var(--status-info)]')}
               aria-label={updateLabel}
             >
-              <Icon name="download" className="h-4 w-4" />
-            </button>
+              <Icon name="download" className="size-4" />
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="top" sideOffset={4}><p>{updateLabel}</p></TooltipContent>
         </Tooltip>

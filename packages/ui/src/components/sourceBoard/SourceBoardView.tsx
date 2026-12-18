@@ -110,7 +110,7 @@ const MobileBoardHeader: React.FC<{ onClose?: () => void; onBack?: () => void; c
     return (
         <header className={cn(MOBILE_HEADER_CLASS, 'border-b border-edge')}>
             {action ? (
-                <button
+                <Button variant="ghost" size="icon"
                     type="button"
                     className={MOBILE_HEADER_BUTTON_CLASS}
                     aria-label={onBack ? t('references.picker.actions.back') : t('mobile.surface.closeAria')}
@@ -118,7 +118,7 @@ const MobileBoardHeader: React.FC<{ onClose?: () => void; onBack?: () => void; c
                     style={{ touchAction: 'manipulation' }}
                 >
                     <Icon name={onBack ? 'arrow-left' : 'close'} className="size-5" />
-                </button>
+                </Button>
             ) : null}
             <div className="flex min-w-0 flex-1 items-center">{children}</div>
         </header>

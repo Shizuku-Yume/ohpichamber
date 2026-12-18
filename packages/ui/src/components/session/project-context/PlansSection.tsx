@@ -3,6 +3,7 @@ import React from 'react';
 
 import { toast } from '@/components/ui';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { requestFileAccess } from '@/lib/desktop';
 import { useI18n } from '@/lib/i18n';
 import {
@@ -218,15 +219,15 @@ export const PlansSection: React.FC<{
         onSubmit={handleCreatePlan}
         extraActions={(
           <ButtonTooltip label={t('rightSidebar.contextNotesTodo.plans.importFromFile')} className="shrink-0">
-            <button
+            <Button variant={null} size="icon"
               type="button"
               onClick={handleTriggerImport}
               disabled={isImporting}
-              className={KNOWLEDGE_ICON_BUTTON_CLASS}
+              className={cn(KNOWLEDGE_ICON_BUTTON_CLASS, 'disabled:pointer-events-auto')}
               aria-label={t('rightSidebar.contextNotesTodo.plans.importFromFile')}
             >
-              <Icon name="upload-2" className="h-3.5 w-3.5" />
-            </button>
+              <Icon name="upload-2" className="size-3.5" />
+            </Button>
           </ButtonTooltip>
         )}
       />

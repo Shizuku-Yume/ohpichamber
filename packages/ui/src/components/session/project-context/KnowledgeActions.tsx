@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,7 +25,7 @@ export const KnowledgePinToggle: React.FC<{
     ? t('rightSidebar.contextNotesTodo.pin.detach')
     : t('rightSidebar.contextNotesTodo.pin.attach');
   return (
-    <button
+    <Button variant={null} size="icon"
       type="button"
       onClick={onToggle}
       className={cn(KNOWLEDGE_ICON_BUTTON_CLASS, reveal)}
@@ -32,8 +33,8 @@ export const KnowledgePinToggle: React.FC<{
       aria-label={label}
       data-row-tooltip={label}
     >
-      <Icon name={pinned ? 'pushpin-2-fill' : 'pushpin-2'} className="h-3.5 w-3.5" />
-    </button>
+      <Icon name={pinned ? 'pushpin-2-fill' : 'pushpin-2'} className="size-3.5" />
+    </Button>
   );
 };
 

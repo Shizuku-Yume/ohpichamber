@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowsMerge } from '@/components/icons/ArrowsMerge';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -196,12 +197,12 @@ function RunSidebarRowComponent({
         className="min-w-0 flex-1 bg-transparent typography-ui-label text-foreground outline-none"
         aria-label={t('multirun.overview.rename.aria')}
       />
-      <button type="submit" aria-label={t('sessions.sidebar.session.rename.save')} className="shrink-0 text-muted-foreground hover:text-foreground">
+      <Button variant={null} size="icon" type="submit" aria-label={t('sessions.sidebar.session.rename.save')} className="size-auto shrink-0 rounded-none text-muted-foreground hover:text-foreground">
         <Icon name="check" className="size-3.5" />
-      </button>
-      <button type="button" onClick={() => setRenaming(false)} aria-label={t('sessions.sidebar.session.rename.cancel')} className="shrink-0 text-muted-foreground hover:text-foreground">
+      </Button>
+      <Button variant={null} size="icon" type="button" onClick={() => setRenaming(false)} aria-label={t('sessions.sidebar.session.rename.cancel')} className="size-auto shrink-0 rounded-none text-muted-foreground hover:text-foreground">
         <Icon name="close" className="size-3.5" />
-      </button>
+      </Button>
     </form>
   ) : run.title;
   const actionsReserve = renaming ? undefined : [undefined, '[--oc-actions-reserve:1.75rem]', '[--oc-actions-reserve:2.875rem]'][hoverButtons];

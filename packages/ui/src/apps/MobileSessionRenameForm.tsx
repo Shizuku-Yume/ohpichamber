@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { handleSessionRenameKeyDown } from '@/components/session/sessionRenameKeyboard';
 import type { useSessionAiRenameAction } from '@/components/session/useSessionAiRenameAction';
 import { useI18n } from '@/lib/i18n';
@@ -53,27 +54,27 @@ export const MobileSessionRenameForm: React.FC<{
         style={{ minHeight: 0 }}
         enterKeyHint="done"
       />
-      {aiRename ? <button
+      {aiRename ? <Button variant={null} size="icon"
         type="button"
         disabled={aiRename.disabled}
         onClick={() => { aiRename.run(); onCancel(); }}
         aria-label={t('sessions.aiRename.action')}
         aria-description={aiRename.hint}
         title={aiRename.hint}
-        className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-auto disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         style={{ touchAction: 'manipulation', minHeight: 0, minWidth: 0 }}
       >
         <Icon name="ai-generate-2" className="size-4" />
-      </button> : null}
-      <button
+      </Button> : null}
+      <Button variant={null} size="icon"
         type="submit"
         aria-label={t('sessions.sidebar.session.rename.save')}
         className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         style={{ touchAction: 'manipulation', minHeight: 0, minWidth: 0 }}
       >
         <Icon name="check" className="size-4" />
-      </button>
-      <button
+      </Button>
+      <Button variant={null} size="icon"
         type="button"
         onClick={onCancel}
         aria-label={t('sessions.sidebar.session.rename.cancel')}
@@ -81,7 +82,7 @@ export const MobileSessionRenameForm: React.FC<{
         style={{ touchAction: 'manipulation', minHeight: 0, minWidth: 0 }}
       >
         <Icon name="close" className="size-4" />
-      </button>
+      </Button>
     </form>
   );
 };

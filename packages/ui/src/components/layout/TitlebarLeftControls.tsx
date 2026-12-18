@@ -1,6 +1,7 @@
 import React from 'react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useUIStore } from '@/stores/useUIStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
@@ -107,15 +108,15 @@ export const TitlebarLeftControls: React.FC = () => {
 
     <Tooltip>
      <TooltipTrigger asChild>
-      <button
+      <Button variant="ghost" size="icon"
        type="button"
        onClick={toggleSidebar}
        data-sidebar-toggle=""
        aria-label={t('header.actions.openSessionsAria')}
        className={cn(ICON_BUTTON_CLASS, 'shrink-0')}
       >
-       <Icon name="panel-left" className="h-[18px] w-[18px]" />
-      </button>
+       <Icon name="panel-left" className="size-[18px]" />
+      </Button>
      </TooltipTrigger>
      <TooltipContent>
       <p>{t('header.actions.openSessionsWithShortcut', { shortcut: toggleShortcut })}</p>
@@ -125,14 +126,14 @@ export const TitlebarLeftControls: React.FC = () => {
     {tabsShown ? null : (
      <Tooltip>
       <TooltipTrigger asChild>
-       <button
+       <Button variant="ghost" size="icon"
         type="button"
         onClick={handleNewSession}
         aria-label={t('sessions.sidebar.header.actions.newSession')}
         className={cn(ICON_BUTTON_CLASS, '-ms-1 shrink-0')}
        >
-        <Icon name="edit-box" className="h-4 w-4" />
-       </button>
+        <Icon name="edit-box" className="size-4" />
+       </Button>
       </TooltipTrigger>
       <TooltipContent>
        <TooltipLabelWithShortcut label={t('sessions.sidebar.header.actions.newSession')} shortcut={formatShortcutForDisplay(getEffectiveShortcutCombo('new_chat', shortcutOverrides), '')} />

@@ -287,14 +287,14 @@ export const MobileConnectionsView: React.FC<Props> = (props) => {
   const addressOf = (connection: MobileSavedConnection): string =>
     isRelayOnly(connection) ? t('mobile.connect.relay.badge') : connectionDisplayUrl(connection);
   const actionsButton = (connection: MobileSavedConnection, className?: string) => (
-    <button
+    <Button variant={null} size="icon"
       type="button"
       aria-label={t('mobile.instances.actionsAria', { label: connection.label })}
       className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground touch-manipulation focus:outline-none active:bg-interactive-hover', className)}
       onClick={() => setActionsId(connection.id)}
     >
       <Icon name="more" className="size-4" />
-    </button>
+    </Button>
   );
 
   const noticeBanner = mode === 'welcome' && props.notice ? (

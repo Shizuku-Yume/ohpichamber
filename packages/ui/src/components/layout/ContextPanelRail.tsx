@@ -22,6 +22,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useEffectiveDirectory } from '@/hooks/useEffectiveDirectory';
 import { useDeviceInfo } from '@/lib/device';
@@ -431,14 +432,14 @@ export const ContextPanelRail: React.FC = () => {
       {detachPanel.available || inContextWindow ? (
         <Tooltip delayDuration={RAIL_TOOLTIP_DELAY_MS}>
           <TooltipTrigger asChild>
-            <button
+            <Button variant="ghost" size="icon"
               type="button"
               aria-label={inContextWindow ? t('contextPanel.window.return') : t('contextPanel.window.open')}
               onClick={inContextWindow ? returnPanelToOwner : detachPanel.detach}
               className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
             >
-              <Icon name={inContextWindow ? 'picture-in-picture-2' : 'external-link'} className="h-[17px] w-[17px]" />
-            </button>
+              <Icon name={inContextWindow ? 'picture-in-picture-2' : 'external-link'} className="size-[17px]" />
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="left" sideOffset={8}>
             {inContextWindow ? t('contextPanel.window.return') : t('contextPanel.window.open')}
@@ -447,14 +448,14 @@ export const ContextPanelRail: React.FC = () => {
       ) : null}
       <Tooltip delayDuration={RAIL_TOOLTIP_DELAY_MS}>
         <TooltipTrigger asChild>
-          <button
+          <Button variant="ghost" size="icon"
             type="button"
             aria-label={t('contextRail.configure.open')}
             onClick={() => setIsSurfacesDialogOpen(true)}
             className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
           >
-            <Icon name="list-settings" className="h-[17px] w-[17px]" />
-          </button>
+            <Icon name="list-settings" className="size-[17px]" />
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="left" sideOffset={8}>
           {t('contextRail.configure.open')}

@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import type { IconName } from '@/components/icon/icons';
 import { toast } from '@/components/ui';
 import { useRuntimeAPIs } from '@/hooks/useRuntimeAPIs';
@@ -119,7 +120,7 @@ export const HeaderTerminalAction: React.FC<HeaderTerminalActionProps> = ({
     <div className={cn('inline-flex items-center', className)}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
+          <Button variant="ghost" size="icon"
             type="button"
             onClick={handleToggleTerminal}
             disabled={!hasDirectory}
@@ -133,8 +134,8 @@ export const HeaderTerminalAction: React.FC<HeaderTerminalActionProps> = ({
                 : 'text-muted-foreground hover:bg-interactive-hover hover:text-foreground',
             )}
           >
-            <Icon name="terminal-box" className="h-[18px] w-[18px]" />
-          </button>
+            <Icon name="terminal-box" className="size-[18px]" />
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
           <p>{tooltipLabel}</p>

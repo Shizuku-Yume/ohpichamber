@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import type { IconName } from '@/components/icon/icons';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { bringContextPanelBack, showContextPanelWindow } from '@/lib/contextWindow/owner';
@@ -9,7 +10,7 @@ import { cn } from '@/lib/utils';
 const RailButton: React.FC<{ icon: IconName; label: string; pressed?: boolean; onClick: () => void }> = ({ icon, label, pressed, onClick }) => (
   <Tooltip delayDuration={150}>
     <TooltipTrigger asChild>
-      <button
+      <Button variant={null} size="icon"
         type="button"
         aria-label={label}
         aria-pressed={pressed}
@@ -19,8 +20,8 @@ const RailButton: React.FC<{ icon: IconName; label: string; pressed?: boolean; o
           pressed ? 'oc-selected text-interactive-selection-foreground' : 'text-muted-foreground hover:text-foreground',
         )}
       >
-        <Icon name={icon} className="h-[17px] w-[17px]" />
-      </button>
+        <Icon name={icon} className="size-[17px]" />
+      </Button>
     </TooltipTrigger>
     <TooltipContent side="left" sideOffset={8}>{label}</TooltipContent>
   </Tooltip>

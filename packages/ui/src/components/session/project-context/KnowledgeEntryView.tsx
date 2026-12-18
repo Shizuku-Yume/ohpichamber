@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { KNOWLEDGE_ICON_BUTTON_CLASS } from './knowledgeRowStyle';
 
@@ -8,14 +9,14 @@ import { KNOWLEDGE_ICON_BUTTON_CLASS } from './knowledgeRowStyle';
 const KnowledgeBackButton: React.FC<{ label: string; onClick: () => void }> = ({ label, onClick }) => (
   <Tooltip>
     <TooltipTrigger asChild>
-      <button
+      <Button variant={null} size="icon"
         type="button"
         onClick={onClick}
         className={`${KNOWLEDGE_ICON_BUTTON_CLASS} -ms-1`}
         aria-label={label}
       >
-        <Icon name="arrow-left-s" className="h-4 w-4" />
-      </button>
+        <Icon name="arrow-left-s" className="size-4" />
+      </Button>
     </TooltipTrigger>
     <TooltipContent side="bottom" sideOffset={6}>{label}</TooltipContent>
   </Tooltip>

@@ -6,6 +6,7 @@ import { arrayMove } from '@dnd-kit/sortable';
 import { isIMECompositionEvent } from '@/lib/ime';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { ProjectContextPanel } from '@/components/layout/RightSidebarTabs';
 import { knowledgePanelKey } from '@/hooks/useKnowledgeDraft';
 import { useProjectContextOwner } from '@/hooks/useProjectContextOwner';
@@ -189,7 +190,7 @@ export const MobileWorkspaceDrawer: React.FC<{
           ) : null}
         </div>
         {tab === 'status' ? (
-          <button
+          <Button variant="ghost" size="icon"
             type="button"
             className={MOBILE_HEADER_BUTTON_CLASS}
             aria-label={t('chat.workStatus.sections.open')}
@@ -197,9 +198,9 @@ export const MobileWorkspaceDrawer: React.FC<{
             style={{ touchAction: 'manipulation' }}
           >
             <Icon name="list-settings" className="size-5" />
-          </button>
+          </Button>
         ) : null}
-        <button
+        <Button variant="ghost" size="icon"
           type="button"
           className={MOBILE_HEADER_BUTTON_CLASS}
           aria-label={t('mobile.surface.closeAria')}
@@ -207,7 +208,7 @@ export const MobileWorkspaceDrawer: React.FC<{
           style={{ touchAction: 'manipulation' }}
         >
           <Icon name="close" className="size-5" />
-        </button>
+        </Button>
       </div>
       {reconnectBanner}
       <div className="min-h-0 flex-1 overflow-hidden">

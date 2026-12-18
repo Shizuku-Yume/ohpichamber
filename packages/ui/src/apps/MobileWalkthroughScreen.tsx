@@ -2,6 +2,7 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
 import {
   WalkthroughBanners,
@@ -56,25 +57,25 @@ export const MobileWalkthroughScreen: React.FC<{
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background text-foreground">
       <header className={cn(MOBILE_HEADER_CLASS, 'border-b border-edge text-foreground')}>
-        <button type="button" className={MOBILE_HEADER_BUTTON_CLASS} aria-label={t('header.actions.backAria')} onClick={goBack}>
+        <Button variant="ghost" size="icon" type="button" className={MOBILE_HEADER_BUTTON_CLASS} aria-label={t('header.actions.backAria')} onClick={goBack}>
           <Icon name="arrow-left" className="size-5" />
-        </button>
+        </Button>
         <div className="min-w-0 flex-1 px-1">
           <h2 className={cn('truncate', MOBILE_HEADER_TITLE_CLASS)}>{t('contextPanel.mode.walkthrough')}</h2>
           <p className="truncate typography-meta text-muted-foreground">{subtitle}</p>
         </div>
         {reading && view ? (
           <>
-            <button type="button" className={MOBILE_HEADER_BUTTON_CLASS} aria-label={t('walkthrough.action.previous')} onClick={() => review.step(-1)}>
+            <Button variant="ghost" size="icon" type="button" className={MOBILE_HEADER_BUTTON_CLASS} aria-label={t('walkthrough.action.previous')} onClick={() => review.step(-1)}>
               <Icon name="arrow-right-s" className="size-5 rotate-180" />
-            </button>
+            </Button>
             <WalkthroughStepMenu review={review} view={view} size="mobile" />
-            <button type="button" className={MOBILE_HEADER_BUTTON_CLASS} aria-label={t('walkthrough.action.next')} onClick={() => review.step(1)}>
+            <Button variant="ghost" size="icon" type="button" className={MOBILE_HEADER_BUTTON_CLASS} aria-label={t('walkthrough.action.next')} onClick={() => review.step(1)}>
               <Icon name="arrow-right-s" className="size-5" />
-            </button>
+            </Button>
           </>
         ) : view || review.blocked || review.showStages ? (
-          <button
+          <Button variant="ghost" size="icon"
             type="button"
             className={MOBILE_HEADER_BUTTON_CLASS}
             aria-label={t('walkthrough.options.moreAria')}
@@ -82,7 +83,7 @@ export const MobileWalkthroughScreen: React.FC<{
             onClick={() => setOptionsOpen(true)}
           >
             <Icon name="more" className="size-5" />
-          </button>
+          </Button>
         ) : null}
       </header>
 

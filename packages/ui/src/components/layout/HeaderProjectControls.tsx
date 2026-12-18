@@ -4,6 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { useUIStore } from '@/stores/useUIStore';
 import { useTerminalStore } from '@/stores/useTerminalStore';
 import { useI18n } from '@/lib/i18n';
@@ -45,14 +46,14 @@ const HeaderProjectActionComponent: React.FC<{ buttonClassName: string }> = ({ b
       {shownRun && previewUrl ? (
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
+            <Button variant="ghost" size="icon"
               type="button"
               onClick={() => openContextPreview(shownRun.directory, previewUrl)}
               className={buttonClassName}
               aria-label={t('projectActions.actions.openPreview')}
             >
               <Icon name="global" className="size-4" />
-            </button>
+            </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">{t('projectActions.actions.openPreview')}</TooltipContent>
         </Tooltip>

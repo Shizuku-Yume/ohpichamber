@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { handleSessionRenameKeyDown } from '@/components/session/sessionRenameKeyboard';
 import { useI18n } from '@/lib/i18n';
 import type { ProjectEntry } from '@/lib/api/types';
@@ -70,23 +71,23 @@ export function SessionRowRename({
         placeholder={t('sessions.sidebar.session.menu.rename')}
         onKeyDown={(event) => handleSessionRenameKeyDown(event, onCancel)}
       />
-      <button
+      <Button variant={null} size="icon"
         type="submit"
         aria-label={t('sessions.sidebar.session.rename.save')}
         title={t('sessions.sidebar.session.rename.save')}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
+        className="size-auto shrink-0 rounded-none text-muted-foreground hover:text-foreground"
       >
         <Icon name="check" className="size-3.5" />
-      </button>
-      <button
+      </Button>
+      <Button variant={null} size="icon"
         type="button"
         onClick={onCancel}
         aria-label={t('sessions.sidebar.session.rename.cancel')}
         title={t('sessions.sidebar.session.rename.cancel')}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
+        className="size-auto shrink-0 rounded-none text-muted-foreground hover:text-foreground"
       >
         <Icon name="close" className="size-3.5" />
-      </button>
+      </Button>
     </form>
   );
   if (isTwoLineRow) {

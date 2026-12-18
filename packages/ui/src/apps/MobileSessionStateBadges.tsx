@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { Icon } from '@/components/icon/Icon';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
 import type { Session } from '@ohpichamber/agent-contract';
@@ -58,10 +59,10 @@ export const MobileSessionPendingBadgeButtons: React.FC<PendingRequests & {
 }> = ({ hasPermission, hasForm, onOpen }) => {
   const { t } = useI18n();
   const badge = (kind: BlockingRequestKind, icon: 'shield' | 'question', label: string) => (
-    <button
+    <Button variant={null} size="icon"
       type="button"
       className={cn(
-        "relative inline-flex shrink-0 items-center rounded text-status-warning before:absolute before:-inset-y-3 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "relative inline-flex size-auto shrink-0 items-center rounded text-status-warning before:absolute before:-inset-y-3 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         kind === 'form' && hasPermission ? 'before:[inset-inline-start:-3px]' : 'before:[inset-inline-start:-0.5rem]',
         kind === 'permission' && hasForm ? 'before:[inset-inline-end:-3px]' : 'before:[inset-inline-end:-0.5rem]',
       )}
@@ -73,7 +74,7 @@ export const MobileSessionPendingBadgeButtons: React.FC<PendingRequests & {
       }}
     >
       <Icon name={icon} className="size-3" />
-    </button>
+    </Button>
   );
   return (
     <>

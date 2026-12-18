@@ -593,16 +593,16 @@ export function NewWorktreeDialog({
       >
         <Icon name="external-link" className="h-3.5 w-3.5" />
       </a>
-      <button
+      <Button variant="ghost" size="icon"
         type="button"
         onClick={handleClearLinkedItem}
         disabled={itemPickerDisabled}
         aria-label={t('session.newWorktree.actions.unlink')}
         title={t('session.newWorktree.actions.unlink')}
-        className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
+        className="size-auto shrink-0 rounded p-0.5 disabled:pointer-events-auto disabled:opacity-100 text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground"
       >
-        <Icon name="close" className="h-3.5 w-3.5" />
-      </button>
+        <Icon name="close" className="size-3.5" />
+      </Button>
     </div>
   ) : (
     <div className="flex min-h-8 flex-wrap items-center gap-1.5">

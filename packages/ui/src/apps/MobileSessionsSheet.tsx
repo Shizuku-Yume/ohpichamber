@@ -647,7 +647,7 @@ export const MobileSessionsSheet: React.FC<MobileSessionsSheetProps> = ({ open, 
       ariaLabel={t('mobile.sessions.sheet.title')}
     >
       <div className={MOBILE_HEADER_CLASS}>
-        <button
+        <Button variant="ghost" size="icon"
           type="button"
           className={MOBILE_HEADER_BUTTON_CLASS}
           aria-label={t('mobile.surface.closeAria')}
@@ -655,7 +655,7 @@ export const MobileSessionsSheet: React.FC<MobileSessionsSheetProps> = ({ open, 
           style={{ touchAction: 'manipulation' }}
         >
           <Icon name="close" className="size-5" />
-        </button>
+        </Button>
         <div className="ms-auto flex shrink-0 items-center gap-2">{trailingActions}</div>
       </div>
       {surfaceContent}

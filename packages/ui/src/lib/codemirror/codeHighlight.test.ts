@@ -71,3 +71,23 @@ test('incremental colors match a full pass after typing and multi-range edits', 
   view.dispatch({ changes: [{ from: 0, to: 3 }, { from: view.state.doc.length, insert: '// end\nconst c = `t`;' }] });
   expect(paintedColors(view)).toEqual(expectedColors(view.state.doc.toString()));
 });
+
+test('compact JSON is kept plain and reformatting the same data restores syntax colors', async () => {
+  const rows = Array.from({ length: 8 }, () => Array.from({ length: 80 }, (_, index) => index));
+  const compact = JSON.stringify(rows);
+  const wrapped = compact.replaceAll('],[', '],\n[');
+  const view = new EditorView({
+    doc: compact,
+    extensions: [codeHighlightExtension({ language: 'json', theme })],
+    parent: document.body,
+  });
+  views.push(view);
+  await loadHighlights();
+  jest.advanceTimersByTime(20);
+
+  expect(view.contentDOM.querySelector('.cm-line')?.textContent).toBe(compact);
+  expect(view.contentDOM.querySelectorAll('.cm-line span').length).toBeLessThanOrEqual(1);
+  view.dispatch({ changes: { from: 0, to: compact.length, insert: wrapped } });
+  expect(view.state.doc.toString()).toBe(wrapped);
+  expect(new Set(paintedColors(view)[0]).size).toBeGreaterThan(1);
+});

@@ -6,6 +6,9 @@ type HighlightsModule = typeof import('@pierre/highlights');
 
 type HighlightsInput = { highlights: HighlightsModule; lang: Lang; code: string };
 
+export const MAX_HIGHLIGHTED_LINE_LENGTH = 1000;
+const longLine = new RegExp(`(?:^|\\n)[^\\n]{${MAX_HIGHLIGHTED_LINE_LENGTH}}`);
+
 let loading: Promise<HighlightsModule | null> | undefined;
 let loaded: HighlightsModule | null | undefined;
 
@@ -40,12 +43,8 @@ export const highlightsNow = (lang: string, code: string): HighlightsInput | nul
 
 const utf8 = new TextDecoder();
 
-export const highlightsBlockHtml = ({ highlights, lang, code }: HighlightsInput): string =>
-  // external: https://www.npmjs.com/package/@pierre/highlights Returned HTML bytes occupy WebAssembly memory until the next call and must be decoded immediately.
-  utf8.decode(highlights.codeToHtml(code, { lang, theme: MARKDOWN_HIGHLIGHTS_THEME }));
-
 export const highlightsTokens = ({ highlights, lang, code }: HighlightsInput) =>
-  highlights.codeToTokens(code, { lang, theme: MARKDOWN_HIGHLIGHTS_THEME }).tokens;
+  highlights.codeToTokens(code, { lang, theme: MARKDOWN_HIGHLIGHTS_THEME, tokenizeMaxLineLength: MAX_HIGHLIGHTED_LINE_LENGTH }).tokens;
 
 type StyledToken = ReturnType<typeof highlightsTokens>[number][number];
 
@@ -72,3 +71,18 @@ const tokenSpan = (token: StyledToken): string => {
 
 export const highlightsLineHtml = (input: HighlightsInput): string[] =>
   highlightsTokens(input).map((line) => line.map(tokenSpan).join(''));
+
+const renderBlockHtml = ({ highlights, lang, code }: HighlightsInput): string =>
+  // external: https://www.npmjs.com/package/@pierre/highlights Returned HTML bytes occupy WebAssembly memory until the next call and must be decoded immediately.
+  utf8.decode(highlights.codeToHtml(code, { lang, theme: MARKDOWN_HIGHLIGHTS_THEME }));
+
+export const highlightsBlockHtml = (input: HighlightsInput): string => {
+  const { code } = input;
+  // The HTML backend has no line budget. Use its themed wrapper without sending the long line through it.
+  if (code.length >= MAX_HIGHLIGHTED_LINE_LENGTH && longLine.test(code)) {
+    const breaks = code.match(/\r?\n/g) ?? [];
+    const html = highlightsLineHtml(input).map((line, index) => line + (breaks[index] ?? '')).join('');
+    return renderBlockHtml({ ...input, code: '' }).replace('</code>', () => `${html}</code>`);
+  }
+  return renderBlockHtml(input);
+};

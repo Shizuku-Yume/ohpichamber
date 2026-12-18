@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import * as highlights from '@pierre/highlights';
 
 import { LANGUAGE_RELATIVES } from '@/lib/shiki/languageRelatives';
-import { highlightsLanguage, highlightsLineHtml, highlightsNow, loadHighlights, stripAnsi } from './highlightsEngine';
+import { highlightsBlockHtml, highlightsLanguage, highlightsLineHtml, highlightsNow, loadHighlights, stripAnsi } from './highlightsEngine';
 
 // Plain text takes the foreground color.
 const PLAIN = '<span style="color:var(--md-foreground, var(--md-syntax-foreground))">';
@@ -45,4 +45,18 @@ test('a relative colors the code', async () => {
   await loadHighlights();
   const input = highlightsNow('purescript', '-- note');
   expect(input && highlightsLineHtml(input)).toEqual(['<span style="color:var(--md-syntax-comment)">-- note</span>']);
+});
+
+test('Markdown renders a long JSON line as one escaped run and still colors its neighbors', () => {
+  const long = JSON.stringify(Array<string>(250).fill('<&>'));
+  const escaped = long.replaceAll('<&>', '&lt;&amp;&gt;');
+  const input = { highlights, lang: 'json' as const, code: `[\r\n${long},\r\n42\r\n]` };
+  const lines = highlightsLineHtml(input);
+  expect(lines[1]).toBe(`${PLAIN}${escaped},</span>`);
+  expect(lines[2]).toContain('--md-syntax-number');
+  const block = highlightsBlockHtml(input);
+  const normalBlock = highlightsBlockHtml({ ...input, code: '[42]' });
+  expect(block.split('<code>')[0]).toBe(normalBlock.split('<code>')[0]);
+  expect(block).toContain(`\r\n${lines[1]}\r\n`);
+  expect(block).toContain('--md-syntax-number');
 });

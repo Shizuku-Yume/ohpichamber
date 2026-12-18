@@ -5,6 +5,7 @@ import { createInputHistorySubmission, type InputHistoryAttachment, type InputHi
 
 import {
   buildChatInputHistorySubmissions,
+  buildComposerHistoryValues,
   buildInputHistoryNavigatorIdentity,
   mapInputHistoryEntriesToValues,
   mergeSessionInputHistory,
@@ -164,6 +165,19 @@ describe('mergeSessionInputHistory', () => {
     attachmentKeys: [],
     restorableAttachments: [],
     submittedAt: submittedAtMs * 1000,
+  });
+
+  test('both scopes skip blank history slots without losing a file-only prompt or mixing timestamps', () => {
+    const file = { ...createInputHistorySubmission('', [ATTACHMENT]), submittedAt: 30_000 };
+    const entries = [entry('first', 10), entry('', 20), file];
+    for (const scope of ['session', 'global'] as const) {
+      const values = buildComposerHistoryValues('normal', scope, [
+        { text: '  ', createdAt: 5 }, { text: 'between', createdAt: 25 },
+      ], entries);
+      expect(values.map((value) => value.text || value.attachments[0]?.filename)).toEqual(
+        scope === 'session' ? ['first', 'between', 'notes.txt'] : ['first', 'notes.txt'],
+      );
+    }
   });
 
   test('recalls transcript prompts when nothing is persisted yet', () => {

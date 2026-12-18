@@ -330,13 +330,15 @@ describe('useInputHistoryStore', () => {
     ]);
   });
 
-  test('appends every submission to both scope buckets', async () => {
+  test('only submissions with recallable content take a slot in either bucket', async () => {
     installWindow(createFakeStorage());
     const mod = await importStoreModule();
     const identity = mod.createInputHistoryIdentity('runtime-a', '/repo', 'session-1');
     if (!identity) throw new Error('identity missing');
 
     mod.useInputHistoryStore.getState().appendSubmissions(identity, [
+      mod.createInputHistorySubmission('', []),
+      mod.createInputHistorySubmission('  \n', []),
       mod.createInputHistorySubmission('hello', []),
     ]);
 

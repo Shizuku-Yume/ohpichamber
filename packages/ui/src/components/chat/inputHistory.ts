@@ -92,6 +92,16 @@ export function mergeSessionInputHistory(
   return timed.sort((left, right) => left.at - right.at).map((item) => item.value);
 }
 
+export function buildComposerHistoryValues(
+  inputMode: 'normal' | 'shell',
+  scope: InputHistoryScope,
+  transcript: readonly TranscriptPrompt[],
+  entries: readonly InputHistoryEntry[],
+): Array<MessageHistoryValue<AttachedFile>> {
+  const values = scope === 'session' ? mergeSessionInputHistory(transcript, entries) : mapInputHistoryEntriesToValues(entries);
+  return inputMode === 'normal' ? values.filter((value) => value.text.trim() || value.attachments.length) : values;
+}
+
 export function buildInputHistoryNavigatorIdentity(
   scope: InputHistoryScope,
   identity: InputHistoryIdentity | null,

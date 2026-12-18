@@ -82,6 +82,8 @@ type CommandHandle = {
 };
 
 type BuildOverrides = {
+    recalledText?: string;
+    hasDrafts?: boolean;
     openAutocomplete?: 'command' | null;
     commandRef?: { current: CommandHandle | null };
     onSubmit?: () => void;
@@ -111,7 +113,9 @@ const buildHandler = (queuedMessages: QueuedMessage[], overrides: BuildOverrides
         queueState: { queuedMessages, followUpBehavior: 'queue' } as never,
         queueActions: { handleQueuedMessageEditById: (id: string) => { edits.push(id); }, handleQueueMessage: async () => undefined } as never,
         draftHistory: {
-            messageHistory: { older: () => { historyRecalls += 1; return null; }, newer: () => null, reset: () => { historyResets += 1; } },
+            hasDrafts: overrides.hasDrafts ?? false,
+            recalledPrompt: { current: overrides.recalledText === undefined ? null : { text: overrides.recalledText, attachments: [] } },
+            messageHistory: { isBrowsing: overrides.recalledText !== undefined, older: () => { historyRecalls += 1; return null; }, newer: () => { historyRecalls += 1; return null; }, reset: () => { historyResets += 1; } },
             applyHistoryValue: () => undefined,
         } as never,
         sendAvailability: { pendingFirstSend: false, isAwaitingInput: false, getCurrentInputSnapshot: () => ({ message: draftText, hasContent: draftText.length > 0 }) } as never,
@@ -139,6 +143,36 @@ describe('createComposerKeyHandler ArrowUp queue recall', () => {
         handler(arrowUp());
         expect(edits).toEqual(['q2']);
         expect(historyRecalls).toBe(0);
+    });
+
+    test('ordinary arrows do not overwrite a typed, edited, or comment-only draft', () => {
+        for (const [text, overrides] of [
+            ['typed\nsecond line', {}],
+            ['edited recall', { recalledText: 'recall' }],
+            ['', { hasDrafts: true }],
+        ] as const) {
+            draftText = text;
+            handler = buildHandler([queuedMessage('q1')], overrides);
+            for (const key of ['ArrowUp', 'ArrowDown']) {
+                const event = new KeyboardEvent('keydown', { key, cancelable: true });
+                handler(event);
+                expect(event.defaultPrevented).toBe(false);
+            }
+            expect(draftText).toBe(text);
+        }
+        expect(edits).toEqual([]);
+        expect(historyRecalls).toBe(0);
+    });
+
+    test('an unchanged recall can reverse direction at the same edge; selection keys stay native', () => {
+        draftText = 'recalled';
+        handler = buildHandler([], { recalledText: draftText });
+        handler(arrowUp());
+        handler(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
+        const select = new KeyboardEvent('keydown', { key: 'ArrowUp', shiftKey: true, cancelable: true });
+        handler(select);
+        expect(select.defaultPrevented).toBe(false);
+        expect(historyRecalls).toBe(2);
     });
 
     test('scheduled rows are skipped: recall takes the last editable row', () => {

@@ -31,7 +31,7 @@ type Dependencies = {
     sessionLifecycle: Pick<ReturnType<typeof useComposerSessionLifecycle>, 'handleExitBtw' | 'currentSessionPhase' | 'autoReviewRunning'>;
     queueState: Pick<ReturnType<typeof useComposerQueueState>, 'queuedMessages' | 'followUpBehavior'>;
     queueActions: Pick<ReturnType<typeof useComposerQueueActions>, 'handleQueuedMessageEditById' | 'handleQueueMessage'>;
-    draftHistory: Pick<ReturnType<typeof useComposerDraftHistory>, 'messageHistory' | 'applyHistoryValue'>;
+    draftHistory: Pick<ReturnType<typeof useComposerDraftHistory>, 'messageHistory' | 'applyHistoryValue' | 'recalledPrompt' | 'hasDrafts'>;
     sendAvailability: Pick<ReturnType<typeof useComposerSendAvailability>, 'pendingFirstSend' | 'isAwaitingInput' | 'getCurrentInputSnapshot'>;
     submission: Pick<ReturnType<typeof useComposerSubmission>, 'handleSubmit'>;
 };
@@ -57,7 +57,7 @@ export function createComposerKeyHandler({
     const { handleExitBtw, currentSessionPhase, autoReviewRunning } = sessionLifecycle;
     const { queuedMessages, followUpBehavior } = queueState;
     const { handleQueuedMessageEditById, handleQueueMessage } = queueActions;
-    const { messageHistory, applyHistoryValue } = draftHistory;
+    const { messageHistory, applyHistoryValue, recalledPrompt, hasDrafts } = draftHistory;
     const { pendingFirstSend, isAwaitingInput, getCurrentInputSnapshot } = sendAvailability;
     const { handleSubmit } = submission;
 
@@ -151,11 +151,6 @@ export function createComposerKeyHandler({
         }
 
         const isAnyAutocompleteOpen = openAutocomplete !== null;
-        const cursorAtStart = composerRef.current?.getSelection().start === 0 && composerRef.current?.getSelection().end === 0;
-        const cursorAtEnd = composerRef.current?.getSelection().start === message.length && composerRef.current?.getSelection().end === message.length;
-        const canNavigateHistoryUp = !isAnyAutocompleteOpen && (message.length === 0 || cursorAtStart);
-        const canNavigateHistoryDown = !isAnyAutocompleteOpen && (message.length === 0 || cursorAtEnd);
-
         if (inputMode === 'normal' && !isAnyAutocompleteOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
             const ta = composerRef.current;
             const selStart = ta?.getSelection().start ?? -1;
@@ -192,26 +187,32 @@ export function createComposerKeyHandler({
             }
         }
 
-        if (e.key === 'ArrowUp' && canNavigateHistoryUp) {
+        if (!isAnyAutocompleteOpen && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            const older = e.key === 'ArrowUp';
+            const selection = composerRef.current?.getSelection();
+            if (inputMode === 'normal') {
+                if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || hasDrafts) return;
+                if (selection && (selection.start !== selection.end || (selection.start !== 0 && selection.start !== message.length))) return;
+                if (messageHistory.isBrowsing) {
+                    const value = recalledPrompt.current;
+                    if (!value || value.text !== message || value.attachments.length !== attachedFiles.length
+                        || value.attachments.some((file, index) => file !== attachedFiles[index])) return;
+                } else if (message.length || attachedFiles.length) return;
+            } else {
+                const boundary = older ? 0 : message.length;
+                if (message.length && (selection?.start !== boundary || selection.end !== boundary)) return;
+            }
             e.preventDefault();
-            const lastQueued = [...queuedMessages].reverse().find((queued) => !queued.scheduledTask);
-            if (lastQueued && message.length === 0 && attachedFiles.length === 0) {
-                handleQueuedMessageEditById(lastQueued.id);
-                return;
+            if (older && !message.length && !attachedFiles.length) {
+                const lastQueued = [...queuedMessages].reverse().find((queued) => !queued.scheduledTask);
+                if (lastQueued) {
+                    handleQueuedMessageEditById(lastQueued.id);
+                    return;
+                }
             }
-            const recalled = messageHistory.older({ text: message, attachments: attachedFiles });
-            if (recalled !== null) {
-                applyHistoryValue(recalled, 'start');
-            }
-            return;
-        }
-
-        if (e.key === 'ArrowDown' && canNavigateHistoryDown) {
-            e.preventDefault();
-            const recalled = messageHistory.newer({ text: message, attachments: attachedFiles });
-            if (recalled !== null) {
-                applyHistoryValue(recalled, 'end');
-            }
+            const step = older ? messageHistory.older : messageHistory.newer;
+            const recalled = step({ text: message, attachments: attachedFiles });
+            if (recalled !== null) applyHistoryValue(recalled, older ? 'start' : 'end');
             return;
         }
 

@@ -299,8 +299,8 @@ export function useTimelineFollowAnchor(
 
     const onTimelineDataChangeRef = React.useRef(onTimelineDataChange);
     onTimelineDataChangeRef.current = onTimelineDataChange;
-    React.useEffect(() => {
-        if (!scrollNode) return;
+    React.useLayoutEffect(() => {
+        if (!scrollNode || timeline.scrollRef.current !== scrollNode) return;
         const listen = timeline.listRef.current?.getState().listen;
         if (!listen) return;
         const unsubscribe = listen('totalSize', () => {

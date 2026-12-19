@@ -8,6 +8,8 @@ import { dispatchNavigationRelease, dispatchPageWaiting, dispatchTabStep } from 
 import { isWaitingPageRevealPending, releaseWaitingPageRevealOutside, revealWaitingPage } from '@/sync/request-reveal';
 import { useUIStore } from '@/stores/useUIStore';
 import { KeepAlive } from '@/components/ui/KeepAlive';
+import { createTimelineRevealGate } from '@/components/chat/timelineRevealGate';
+import { useTimelineReveal } from '@/components/chat/column/useTimelineReveal';
 import { readSessionScrollPosition, rememberSessionScrollPosition } from '@/components/chat/lib/scroll/sessionScrollMemory';
 import type { MessageViewportAnchor } from '@/components/chat/lib/scroll/messageViewportAnchor';
 
@@ -193,20 +195,31 @@ for (const leaving of ['first reading position', 'changed reading position', 'en
             React.useEffect(() => () => register(null), [register]);
             return <div ref={ref} data-message-id="message" />;
         }
-        function RetainedHarness({ name }: { name: string }) {
+        function RetainedHarness({ name, title }: { name: string; title: string }) {
+            const revealGate = React.useMemo(createTimelineRevealGate, [name]);
+            const timelineRootRef = React.useRef<HTMLDivElement>(null);
             const anchorRef = React.useRef<AnchorHandle | null>(null);
             scroll = useChatTimelineScroll({
                 currentSessionId: name, currentSessionKey: name, composerOverlayHeight: 0,
-                messageListRef: anchorRef, sessionIsWorking: false,
+                messageListRef: anchorRef, sessionIsWorking: false, revealGate,
+            });
+            useTimelineReveal({
+                timelineRootRef, scrollRef: scroll.scrollRef, revealGate,
+                showingTranscript: true, endPinningReleased: scroll.userOwnsScroll, sessionIsWorking: false,
             });
             const { registerList, captureOutgoingPosition } = scroll;
             const register = React.useCallback((list: TimelineListHandle | null) => registerList(list, name), [registerList, name]);
-            return <KeepAlive cacheKey={name} capacity={4} onBeforeHide={captureOutgoingPosition}>
-                <div><RetainedList name={name} register={register} anchorRef={anchorRef} /></div>
-            </KeepAlive>;
+            return (
+                <div ref={timelineRootRef} aria-label={title}>
+                    <KeepAlive cacheKey={name} capacity={4} onBeforeHide={captureOutgoingPosition}>
+                        <div><RetainedList name={name} register={register} anchorRef={anchorRef} /></div>
+                    </KeepAlive>
+                </div>
+            );
         }
-        const select = (name: string) => act(async () => root.render(<RetainedHarness name={name} />));
+        const select = (name: string, title = name) => act(async () => root.render(<RetainedHarness name={name} title={title} />));
         await select(key);
+        expect(document.querySelector('[data-timeline-reveal="pending"]')).toBeNull();
         await frame();
         // Finish any entry alignment before the reader changes position.
         for (let index = 0; index < 35; index += 1) await frame();
@@ -223,6 +236,11 @@ for (const leaving of ['first reading position', 'changed reading position', 'en
         expect(readSessionScrollPosition(key)).toEqual(leaving === 'end' ? null : { messageId: 'message', offsetTop: -30 });
         outgoing.scrollTop = 0;
         await select(key);
+        expect(document.querySelector('[data-timeline-reveal="pending"]')).toBeNull();
+        expect(outgoing.scrollTop).toBe(leaving === 'end' ? 1500 : 730);
+        await select(key, 'Renamed');
+        expect(document.querySelector('[aria-label="Renamed"]')?.contains(outgoing)).toBe(true);
+        expect(document.querySelector('[data-timeline-reveal="pending"]')).toBeNull();
         await frame();
         expect(aNode).toBe(outgoing);
         expect(outgoing.scrollTop).toBe(leaving === 'end' ? 1500 : 730);

@@ -140,6 +140,7 @@ export function useTimelinePositionAnchor(
                 markMessageFocusShown(target.request);
             }
         };
+        if (first === 'aligned') settle();
         const finish = () => {
             if (finished) return;
             finished = true;
@@ -321,9 +322,9 @@ export function useTimelinePositionAnchor(
     }, [timeline, currentSessionId, currentSessionKey, pinned]);
 
     React.useLayoutEffect(() => {
-        if (!currentSessionKey || !scrollNode) return;
+        if (!currentSessionKey || !scrollNode || timeline.scrollRef.current !== scrollNode) return;
         const releaseReveal = revealGate?.hold() ?? null;
-        if (timeline.scrollRef.current === scrollNode && handledEntryKeyRef.current !== currentSessionKey) {
+        if (handledEntryKeyRef.current !== currentSessionKey) {
             handledEntryKeyRef.current = currentSessionKey;
             const linkRequest = peekMessageFocus(timeline.currentSessionIdRef.current);
             const remembered = !pinned && isWaitingPageRevealPending(timeline.currentSessionIdRef.current)
@@ -337,9 +338,16 @@ export function useTimelinePositionAnchor(
                 return () => releaseReveal?.();
             }
         }
+        if (scrollNode.scrollHeight > 0 && !timeline.userOwnsScrollRef.current && timeline.modeRef.current === 'following-end') {
+            releaseReveal?.();
+        }
         let frame: number | null = null;
         const settle = () => {
             frame = null;
+            if (timeline.scrollRef.current !== scrollNode) {
+                releaseReveal?.();
+                return;
+            }
             if (!timeline.userOwnsScrollRef.current && timeline.modeRef.current === 'following-end') {
                 const end = scrollNode.scrollHeight - scrollNode.clientHeight;
                 if (end - scrollNode.scrollTop > 1) scrollNode.scrollTop = end;

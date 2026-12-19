@@ -23,6 +23,7 @@ The column binds one shown session to its transcript, composer, navigation, load
 - Loading older history releases live follow before prepending; short non-scrollable histories remain manually pageable, and hash navigation releases follow while positioning.
 - Linked-message probing precedes history traversal to avoid paging for missing targets; only 404 establishes absence.
 - Work-status readouts follow a draft's pending worktree or directory override. Pinned columns leave app-wide work-status flags to the main chat, which clears them on unmount.
+- Switching transcripts reveals a bottom-pinned or already aligned reading position before paint. Only an outstanding position hold hides the incoming list; retained row commits and measured size changes notify the end follower.
 - Transcript edge fades track the scroller; dragging its overlay scrollbar transfers follow ownership to the reader.
 - `ChatTranscriptContext` marks only the main transcript eligible for settled assistant table expansion; each table measures against its nearest DOM chat scroller so retained timelines cannot borrow the active viewport. Pinned columns mount the same viewport with the context off, so their tables keep the message-width layout; the context is absent from Btw transcripts and other Markdown surfaces.
 

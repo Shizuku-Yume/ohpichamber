@@ -10,22 +10,35 @@ export const useTimelineReveal = ({
     revealGate,
     showingTranscript,
     endPinningReleased,
+    sessionIsWorking,
 }: {
     timelineRootRef: React.RefObject<HTMLDivElement | null>;
     scrollRef: React.RefObject<HTMLDivElement | null>;
     revealGate: TimelineRevealGate;
     showingTranscript: boolean;
     endPinningReleased: boolean;
+    sessionIsWorking: boolean;
 }): void => {
     const endPinningReleasedRef = React.useRef(endPinningReleased);
     endPinningReleasedRef.current = endPinningReleased;
+    const workingRef = React.useRef(sessionIsWorking);
+    workingRef.current = sessionIsWorking;
     React.useLayoutEffect(() => {
         const root = timelineRootRef.current;
         if (!root || !showingTranscript) return;
-        root.setAttribute('data-timeline-reveal', 'pending');
         let finished = false;
         let timer: number | null = null;
         let frame: number | null = null;
+        const position = () => {
+            const node = scrollRef.current;
+            if (!node) return -1;
+            const height = node.scrollHeight;
+            if (!endPinningReleasedRef.current) {
+                const end = height - node.clientHeight;
+                if (end - node.scrollTop > 1) node.scrollTop = end;
+            }
+            return height;
+        };
         const reveal = () => {
             if (finished) return;
             finished = true;
@@ -35,18 +48,10 @@ export const useTimelineReveal = ({
             let stableFrames = 0;
             const settle = () => {
                 frame = null;
-                const node = scrollRef.current;
-                let height = -1;
-                if (node) {
-                    height = node.scrollHeight;
-                    if (!endPinningReleasedRef.current) {
-                        const end = height - node.clientHeight;
-                        if (end - node.scrollTop > 1) node.scrollTop = end;
-                    }
-                }
+                const height = position();
                 stableFrames = height === lastHeight ? stableFrames + 1 : 0;
                 lastHeight = height;
-                if (stableFrames < TIMELINE_SETTLE_STABLE_FRAMES && performance.now() - startedAt < TIMELINE_SETTLE_CAP_MS) {
+                if (!workingRef.current && stableFrames < TIMELINE_SETTLE_STABLE_FRAMES && performance.now() - startedAt < TIMELINE_SETTLE_CAP_MS) {
                     frame = window.requestAnimationFrame(settle);
                     return;
                 }
@@ -58,9 +63,12 @@ export const useTimelineReveal = ({
             if (finished) return;
             revealGate.close();
             if (revealGate.holds === 0) {
-                reveal();
+                finished = true;
+                position();
+                root.removeAttribute('data-timeline-reveal');
                 return;
             }
+            root.setAttribute('data-timeline-reveal', 'pending');
             revealGate.onEmpty = reveal;
             timer = window.setTimeout(reveal, revealGate.capMs);
         });
@@ -69,6 +77,7 @@ export const useTimelineReveal = ({
             if (timer !== null) window.clearTimeout(timer);
             if (frame !== null) window.cancelAnimationFrame(frame);
             revealGate.onEmpty = null;
+            root.removeAttribute('data-timeline-reveal');
         };
     }, [revealGate, scrollRef, showingTranscript, timelineRootRef]);
 };

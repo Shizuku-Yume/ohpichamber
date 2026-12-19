@@ -103,9 +103,9 @@ export const useTimelineListLifecycle = ({
         isAtEndRef.current = true;
     }, [isAtEndRef]);
 
-    React.useEffect(() => {
-        onTimelineDataChange();
-    }, [rows, onTimelineDataChange]);
+    React.useLayoutEffect(() => {
+        if (scrollerNode) onTimelineDataChange();
+    }, [rows, scrollerNode, onTimelineDataChange]);
 
     return { estimateRowSize };
 };

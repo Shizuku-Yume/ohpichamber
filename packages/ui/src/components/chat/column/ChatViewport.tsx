@@ -189,7 +189,7 @@ export const ChatViewport = React.memo(({
     };
 
     const timelineRootRef = React.useRef<HTMLDivElement | null>(null);
-    useTimelineReveal({ timelineRootRef, scrollRef, revealGate, showingTranscript, endPinningReleased });
+    useTimelineReveal({ timelineRootRef, scrollRef, revealGate, showingTranscript, endPinningReleased, sessionIsWorking });
 
     const scrollContainerProps = React.useMemo(() => ({
         className: 'absolute inset-0 overflow-y-auto overflow-x-hidden z-0 chat-scroll overlay-scrollbar-target',

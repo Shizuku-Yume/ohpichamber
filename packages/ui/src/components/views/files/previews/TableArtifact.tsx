@@ -23,7 +23,6 @@ import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { loadColumnWidths, saveColumnWidths, type ColumnWidths } from '@/lib/columnWidthMemory';
 import { useI18n } from '@/lib/i18n';
-import { openExternalUrl } from '@/lib/url';
 import { cn } from '@/lib/utils';
 import { ArtifactMetaBar } from './ArtifactMetaBar';
 import { formatArtifactSize } from './artifactMeta';
@@ -32,14 +31,17 @@ import { reversalOf, shiftColumnChange, shiftRowChange, stepHistory, type TableE
 import { columnName } from '@/sync/document-attachments';
 import { markSeen, traceTableRows } from './cellTraces';
 import { chartProgram } from './tableChart';
-import { cellParts, columnSlots, fromTsv, selectionSummary, sortedRowOrder, toTsv, type SortDirection } from './tableCells';
+import { columnSlots, fromTsv, selectionSummary, sortedRowOrder, toTsv, type SortDirection } from './tableCells';
+import { CellEditor, CellText, ColumnValueItems } from './TableGridCells';
+import type { TableCellInput, TableEditing } from './tableEditing';
+
+export type { TableEditing, TableStructure } from './tableEditing';
 
 const ROW_HEIGHT_ESTIMATE = 25;
 const MIN_COLUMN_CHARS = 4;
 const MAX_COLUMN_CHARS = 64;
 const MAX_UNDO = 100;
 const MAX_PASTE_COLUMN = 256;
-const MAX_FILTER_VALUES = 500;
 const COLUMN_WINDOW_MIN = 32;
 const COLUMN_OVERSCAN = 4;
 const COMMENT_DELAY_MS = 220;
@@ -57,96 +59,8 @@ const measureColumnChars = (header: string[], rows: string[][], columnCount: num
   return widths.map((width) => Math.min(MAX_COLUMN_CHARS, Math.max(MIN_COLUMN_CHARS, width)));
 };
 
-const ColumnValueItems: React.FC<{
-  rows: string[][];
-  pinnedRows: number;
-  column: number;
-  hidden: ReadonlySet<string> | undefined;
-  onToggle: (value: string) => void;
-}> = ({ rows, pinnedRows, column, hidden, onToggle }) => {
-  const { t } = useI18n();
-  const values = React.useMemo(() => {
-    const unique = new Set<string>();
-    for (let index = pinnedRows; index < rows.length; index += 1) unique.add(rows[index]?.[column] ?? '');
-    const collator = new Intl.Collator(undefined, { numeric: true });
-    return Array.from(unique).sort(collator.compare).slice(0, MAX_FILTER_VALUES);
-  }, [rows, pinnedRows, column]);
-  return values.map((value) => (
-    <ContextMenuItem key={value} closeOnClick={false} onClick={() => onToggle(value)}>
-      <Icon name="check" className={cn('me-2 size-4', hidden?.has(value) && 'invisible')} />
-      <span className="truncate">{value || t('filesView.artifact.table.emptyValue')}</span>
-    </ContextMenuItem>
-  ));
-};
-
-type CellText = { row: number; column: number; input: string };
-
-export type TableEditing = {
-  canEdit: (row: number, column: number) => boolean;
-  inputOf: (row: number, column: number) => string;
-  commit: (cells: CellText[]) => void;
-  undo: () => void;
-  redo: () => void;
-  structure?: TableStructure;
-};
-
-export type TableStructure = {
-  insertRow: (row: number) => void;
-  deleteRow: (row: number) => void;
-  insertColumn: (column: number) => void;
-  deleteColumn: (column: number) => void;
-};
-
 type CellPosition = { row: number; column: number };
 type Editor = CellPosition & { draft: string };
-
-const CellText: React.FC<{ text: string; href?: string }> = ({ text, href }) => {
-  const parts = cellParts(text, href);
-  if (parts.every((part) => !part.href)) return text;
-  return parts.map((part, index) => (part.href ? (
-    <a
-      key={index}
-      href={part.href}
-      className="text-[var(--primary-base)] underline underline-offset-2"
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (part.href) void openExternalUrl(part.href);
-      }}
-    >
-      {part.text}
-    </a>
-  ) : part.text));
-};
-
-const CellEditor: React.FC<{
-  value: string;
-  onChange: (value: string) => void;
-  onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
-  onBlur: () => void;
-  label: string;
-}> = ({ value, onChange, onKeyDown, onBlur, label }) => {
-  const ref = React.useRef<HTMLTextAreaElement>(null);
-  React.useLayoutEffect(() => {
-    const field = ref.current;
-    if (!field) return;
-    field.focus();
-    field.setSelectionRange(field.value.length, field.value.length);
-  }, []);
-  return (
-    <textarea
-      ref={ref}
-      rows={1}
-      aria-label={label}
-      dir="auto"
-      value={value}
-      className="block w-full resize-none overflow-hidden bg-transparent font-mono text-foreground outline-none"
-      onChange={(event) => onChange(event.target.value)}
-      onKeyDown={onKeyDown}
-      onBlur={onBlur}
-    />
-  );
-};
 
 export const TableGrid: React.FC<{
   tableId: string;
@@ -445,7 +359,7 @@ export const TableGrid: React.FC<{
     event.preventDefault();
     const records = fromTsv(text);
     if (records.length === 0) return;
-    const cells: CellText[] = records.length === 1 && records[0].length === 1
+    const cells: TableCellInput[] = records.length === 1 && records[0].length === 1
       ? selectedCells().map((cell) => ({ ...cell, input: records[0][0] }))
       : records.flatMap((record, rowOffset) => record.map((input, columnOffset) => {
         const viewIndex = range.top + rowOffset;

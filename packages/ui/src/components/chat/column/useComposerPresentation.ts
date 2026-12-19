@@ -50,7 +50,9 @@ export const useComposerPresentation = ({
         const update = () => {
             const height = Math.round(slot.getBoundingClientRect().height);
             const transient = slot.style.height !== '' || slot.querySelector('[data-composer-transient]') !== null;
-            const { tailInset, grown } = recordComposerSlotHeight(column, height, !transient);
+            const rows = slot.querySelector<HTMLElement>('[data-composer-persistent-rows]');
+            const persistentHeight = rows ? Math.round(rows.getBoundingClientRect().height) : 0;
+            const { tailInset, grown } = recordComposerSlotHeight(column, height, !transient, persistentHeight);
             publishComposerInsets(column, { inset: height, tailInset });
             column.toggleAttribute('data-composer-grown', grown);
         };

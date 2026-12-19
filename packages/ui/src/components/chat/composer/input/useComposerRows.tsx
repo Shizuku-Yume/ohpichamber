@@ -191,11 +191,11 @@ export function useComposerRows({
         ? <ComposerStatusStrip icon="time" text={t('chat.chatInput.actions.queueMessageAria')} />
         : agent ? <ComposerStatusStrip icon="robot-2" text={t('chat.queuedMessage.sendsAsAgent', { agent: agent.name })} /> : null;
 
-    const hasTopRows = folderMissingRow || worktreeSetupRow || creatingSessionRow || worktreeWaitRow
+    const hasPersistentRows = folderMissingRow || worktreeSetupRow || creatingSessionRow || worktreeWaitRow
         || liveSessionId || goalRow || autoReviewRow || prWatchRow || extensionWaitRow || backgroundShellsRow
-        || revertRow || queueRow || doneHintRow || reviewHintRow || suggestionRow;
-    const composerTopRows = hasTopRows ? (
-        <>
+        || revertRow || queueRow || nextSendRow;
+    const persistentTopRows = hasPersistentRows ? (
+        <div data-composer-persistent-rows="">
             {folderMissingRow}
             {worktreeSetupRow}
             {creatingSessionRow}
@@ -211,6 +211,11 @@ export function useComposerRows({
             {revertRow}
             {queueRow}
             {nextSendRow}
+        </div>
+    ) : null;
+    const composerTopRows = persistentTopRows || doneHintRow || reviewHintRow || suggestionRow ? (
+        <>
+            {persistentTopRows}
             {doneHintRow}
             {reviewHintRow}
             {suggestionRow}

@@ -52,7 +52,11 @@ In normal sessions the composer slot (`ComposerSlot`) sits absolutely over the
 bottom of the transcript while drafts and expanded input keep it in flow. A
 `ResizeObserver` writes its height directly to `--chat-composer-inset` so
 composer growth updates the timeline tail spacer without rerendering the
-timeline.
+timeline. Persistent rows (background commands, waits, PR watch, goal and
+queue) are grouped under `data-composer-persistent-rows`. Their height adds to
+the bare resting composer for both the tail spacer and mobile morph. Typing
+and transient hints still use the 88px growth allowance; clearing the editor
+on send does not move the tail while the strip stays open.
 
 ### Session mode selector
 

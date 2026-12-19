@@ -2,19 +2,9 @@ import { rankByQuery } from '@/lib/search/fuzzySearch';
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { SettingsPageLayout } from '@/components/sections/shared/SettingsPageLayout';
-import {
-  SettingsSection,
-  SettingsFieldRow,
-  SettingsChipGroup,
-  SETTINGS_PAGE_TITLE_CLASS,
-  SETTINGS_WIDTH_SELECT_CLASS,
-  SETTINGS_WIDTH_SHORT_TEXT_CLASS,
-  SETTINGS_WIDTH_LONG_TEXT_CLASS,
-  SETTINGS_SPACE_ROW_CLASS,
-} from '@/components/sections/shared/SettingsSection';
+import { SettingsSection, SettingsFieldRow } from '@/components/sections/shared/SettingsSection';
 import { useDesktopSshStore } from '@/stores/useDesktopSshStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { toast } from '@/components/ui';
@@ -27,24 +17,20 @@ import { isDesktopLocalOriginActive, isDesktopShell } from '@/lib/desktop';
 import { switchRuntimeEndpoint } from '@/lib/runtime-switch';
 import { runtimeKeyForDesktopHost } from '@/lib/desktopCurrentHost';
 import { useDurationTickerNow } from '@/hooks/useDurationTicker';
-import { Spinner } from '@/components/ui/spinner';
 import { useSshConfirmation } from './useSshConfirmation';
-import { ScrollableOverlay } from '@/components/ui/ScrollableOverlay';
-import { StatusDot } from './StatusDot';
 import { SshAdvancedSettings } from './SshAdvancedSettings';
 import { DevicePairingSettings } from './DevicePairingSettings';
 import { DirectHostSettings } from './DirectHostSettings';
+import { SshAddDialog, SshPatternDialog } from './SshAddDialogs';
+import { SshConnectionSection } from './SshConnectionSection';
+import { SshInstanceFields } from './SshInstanceFields';
+import { SshInstanceList } from './SshInstanceList';
+import { SshLogsDialog } from './SshLogsDialog';
 import {
   randomPort,
   isPortInUseError,
-  phaseLabelKey,
   isConnectingPhase,
-  instanceState,
-  instanceStateLabelKey,
   type ErrorRemedy,
-  errorRemedy,
-  remedyHintKey,
-  phaseDotClass,
   suggestConcreteHost,
   formatLogLine,
   normalizeForSave,
@@ -163,9 +149,6 @@ export const RemoteInstancesPage: React.FC = () => {
   const statusAgeMs = status ? Math.max(0, clockMs - status.updatedAtMs) : 0;
   const reconnectAppearsStuck = isReconnecting && statusAgeMs > 12_000;
   const retrySpinning = isConnecting || (isReconnecting && !reconnectAppearsStuck);
-  const currentState = instanceState(statusPhase);
-  const currentRemedy = currentState === 'error' ? errorRemedy(status?.detail) : null;
-  const currentRemedyHintKey = remedyHintKey(currentRemedy);
 
   const hasChanges = React.useMemo(() => {
     if (!draft || !selectedInstance) return false;
@@ -538,6 +521,21 @@ export const RemoteInstancesPage: React.FC = () => {
       ? t('settings.remoteInstances.page.actions.cancel')
       : t('settings.remoteInstances.sidebar.actions.connect');
 
+  const toggleListConnection = (id: string, ready: boolean) => {
+    const op = ready ? disconnect(id) : connect(id);
+    void op.catch((err) => toast.error(ready ? t('settings.remoteInstances.sidebar.toast.disconnectFailed') : t('settings.remoteInstances.sidebar.toast.connectFailed'), {
+      description: err instanceof Error ? err.message : String(err),
+    }));
+  };
+
+  const removeListInstance = (id: string) => {
+    const ok = window.confirm(t('settings.remoteInstances.page.confirm.removeInstance'));
+    if (!ok) return;
+    void removeInstance(id).catch((err) => toast.error(t('settings.remoteInstances.page.toast.removeInstanceFailed'), {
+      description: err instanceof Error ? err.message : String(err),
+    }));
+  };
+
   if (!draft) {
     return (
       <SettingsPageLayout title={t('settings.page.remoteInstances.title')}>
@@ -553,373 +551,110 @@ export const RemoteInstancesPage: React.FC = () => {
         </SettingsSection>
         <DevicePairingSettings />
         {showInstanceManagement && <DirectHostSettings />}
-        {showInstanceManagement ? <SettingsSection
-          title={t('settings.remoteInstances.sidebar.title')}
-          description={t('settings.remoteInstances.sidebar.total', { count: instances.length })}
-          headerAction={(
-            <Button type="button" size="xs" className="!font-normal" onClick={openSshAddDialog}>
-              <Icon name="add" className="h-3.5 w-3.5" />
-              {t('settings.remoteInstances.sidebar.actions.addSshInstance')}
-            </Button>
-          )}
-        >
-          {isLoading ? (
-            <p className="typography-meta text-muted-foreground">{t('settings.remoteInstances.page.state.loadingInstances')}</p>
-          ) : instances.length === 0 ? (
-            <p className="typography-meta text-muted-foreground">
-              {importCandidates.length === 1
-                ? t('settings.remoteInstances.page.empty.noInstancesWithOneImport')
-                : importCandidates.length > 1
-                  ? t('settings.remoteInstances.page.empty.noInstancesWithImports', { count: importCandidates.length })
-                  : t('settings.remoteInstances.page.empty.noInstances')}
-            </p>
-          ) : instances.map((instance) => {
-            const instanceStatus = statusesById[instance.id];
-            const title = instance.nickname?.trim() || instance.sshParsed?.destination || instance.id;
-            const phase = instanceStatus?.phase;
-            const ready = phase === 'ready';
-            const state = instanceState(phase);
-            const failureDetail = state === 'error' ? instanceStatus?.detail : undefined;
-            return (
-              <div key={instance.id} className="space-y-1.5 py-1.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <StatusDot className={phaseDotClass(phase)} waiting={isConnectingPhase(phase)} />
-                      <p className="typography-ui-label text-foreground truncate">{title}</p>
-                    </div>
-                    <p className="typography-micro text-muted-foreground truncate">
-                      {t(instanceStateLabelKey(state))}
-                      {state === 'connecting' ? ` · ${t(phaseLabelKey(phase))}` : ''}
-                      {ready && instanceStatus?.localUrl ? ` · ${instanceStatus.localUrl}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {ready ? (
-                      <Button type="button" variant="ghost" size="xs" className="!font-normal" onClick={() => void openInstance(instance.id)}>
-                        <Icon name="external-link" className="h-3.5 w-3.5" />
-                        {t('settings.remoteInstances.page.actions.open')}
-                      </Button>
-                    ) : null}
-                    <Button type="button" variant="ghost" size="xs" className="!font-normal" onClick={() => {
-                      const op = ready ? disconnect(instance.id) : connect(instance.id);
-                      void op.catch((err) => toast.error(ready ? t('settings.remoteInstances.sidebar.toast.disconnectFailed') : t('settings.remoteInstances.sidebar.toast.connectFailed'), {
-                        description: err instanceof Error ? err.message : String(err),
-                      }));
-                    }}>
-                      {ready ? <Icon name="stop" className="h-3.5 w-3.5" /> : <Icon name="plug-2" className="h-3.5 w-3.5" />}
-                      {ready ? t('settings.remoteInstances.sidebar.actions.disconnect') : t('settings.remoteInstances.sidebar.actions.connect')}
-                    </Button>
-                    <Button type="button" variant="ghost" size="xs" className="!font-normal" onClick={() => setSelectedId(instance.id)}>
-                      <Icon name="pencil" className="h-3.5 w-3.5" />
-                      {t('desktopHostSwitcher.actions.edit')}
-                    </Button>
-                    <Button type="button" variant="ghost" size="xs" className="!font-normal" onClick={() => {
-                      const ok = window.confirm(t('settings.remoteInstances.page.confirm.removeInstance'));
-                      if (!ok) return;
-                      void removeInstance(instance.id).catch((err) => toast.error(t('settings.remoteInstances.page.toast.removeInstanceFailed'), {
-                        description: err instanceof Error ? err.message : String(err),
-                      }));
-                    }}>
-                      <Icon name="delete-bin" className="h-3.5 w-3.5" />
-                      {t('settings.common.actions.delete')}
-                    </Button>
-                  </div>
-                </div>
-                {failureDetail ? (
-                  <p dir="auto" className="typography-micro text-[var(--status-error)] break-words">{failureDetail}</p>
-                ) : null}
-              </div>
-            );
-          })}
-        </SettingsSection> : null}
+        {showInstanceManagement ? (
+          <SshInstanceList
+            instances={instances}
+            statusesById={statusesById}
+            isLoading={isLoading}
+            importCount={importCandidates.length}
+            onAdd={openSshAddDialog}
+            onOpen={openInstance}
+            onToggleConnection={toggleListConnection}
+            onEdit={setSelectedId}
+            onRemove={removeListInstance}
+          />
+        ) : null}
 
-        {showInstanceManagement ? <Dialog open={sshAddDialogOpen} onOpenChange={setSshAddDialogOpen}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>{t('settings.remoteInstances.sidebar.actions.addSshInstance')}</DialogTitle>
-              <DialogDescription>{t('settings.remoteInstances.page.addDialog.description')}</DialogDescription>
-            </DialogHeader>
-            <SettingsChipGroup
-              value={sshAddMode}
-              onChange={setSshAddMode}
-              aria-label={t('settings.remoteInstances.page.addDialog.sourceLabel')}
-              options={[
-                { value: 'saved', label: t('settings.remoteInstances.page.addDialog.tab.saved') },
-                { value: 'manual', label: t('settings.remoteInstances.page.addDialog.tab.manual') },
-              ]}
-            />
-            {sshAddMode === 'saved' ? (
-              <div className="space-y-2">
-                <Input
-                  className="h-8"
-                  value={sshHostSearch}
-                  onChange={(event) => setSshHostSearch(event.target.value)}
-                  placeholder={t('settings.remoteInstances.page.addDialog.searchPlaceholder')}
-                  autoFocus
-                />
-                {isImportsLoading ? (
-                  <p className="typography-meta text-muted-foreground">{t('settings.remoteInstances.page.import.loading')}</p>
-                ) : importCandidates.length === 0 ? (
-                  <p className="typography-meta text-muted-foreground">{t('settings.remoteInstances.page.addDialog.emptySaved')}</p>
-                ) : filteredImportCandidates.length === 0 ? (
-                  <p className="typography-meta text-muted-foreground">{t('settings.remoteInstances.page.addDialog.searchEmpty')}</p>
-                ) : (
-                  <ScrollableOverlay outerClassName="max-h-[45vh]">
-                    {filteredImportCandidates.map((candidate) => (
-                      <div key={`${candidate.source}:${candidate.host}`} className="flex items-center justify-between gap-3 border-b border-[var(--surface-subtle)] py-2.5 last:border-b-0">
-                        <div className="min-w-0">
-                          <div className="typography-ui-label font-medium text-foreground truncate">
-                            {candidate.host}
-                            {candidate.pattern ? ` ${t('settings.remoteInstances.page.import.patternSuffix')}` : ''}
-                          </div>
-                          <div className="typography-meta text-muted-foreground truncate">{candidate.sshCommand}</div>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          className="!font-normal"
-                          onClick={() => void handleImportCandidate(candidate.host, candidate.pattern)}
-                        >
-                          {t('settings.remoteInstances.page.addDialog.use')}
-                        </Button>
-                      </div>
-                    ))}
-                  </ScrollableOverlay>
-                )}
-              </div>
-            ) : (
-              <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void createSshInstanceFromDialog(); }}>
-                <Input className="h-8" value={sshNameDraft} onChange={(event) => setSshNameDraft(event.target.value)} placeholder={t('settings.remoteInstances.page.field.nicknamePlaceholder')} disabled={isSaving} />
-                <Input className="h-8" value={sshCommandDraft} onChange={(event) => setSshCommandDraft(event.target.value)} placeholder={t('settings.remoteInstances.page.field.sshCommandPlaceholder')} disabled={isSaving} autoFocus />
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" size="xs" className="!font-normal" onClick={() => setSshAddDialogOpen(false)} disabled={isSaving}>{t('settings.common.actions.cancel')}</Button>
-                  <Button type="submit" size="xs" className="!font-normal" disabled={isSaving || !sshCommandDraft.trim()}>{t('settings.common.actions.create')}</Button>
-                </div>
-              </form>
-            )}
-          </DialogContent>
-        </Dialog> : null}
-
-        <Dialog
-          open={Boolean(patternHost)}
-          onOpenChange={(open) => {
-            if (!open) {
-              closePatternDialog();
-            }
-          }}
-        >
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>{t('settings.remoteInstances.page.patternDialog.title')}</DialogTitle>
-              <DialogDescription>
-                {patternHost ? t('settings.remoteInstances.page.patternDialog.descriptionWithHost', { host: patternHost }) : t('settings.remoteInstances.page.patternDialog.description')}
-              </DialogDescription>
-            </DialogHeader>
-            <form
-              className="space-y-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                handlePatternCreate();
-              }}
-            >
-              <Input
-                value={patternDestination}
-                onChange={(event) => setPatternDestination(event.target.value)}
-                placeholder={t('settings.remoteInstances.page.patternDialog.destinationPlaceholder')}
-                autoFocus
-              />
-              <div className="flex items-center justify-end gap-2">
-                <Button type="button" variant="outline" size="xs" className="!font-normal" onClick={closePatternDialog} disabled={patternCreating}>
-                  {t('settings.common.actions.cancel')}
-                </Button>
-                <Button type="submit" size="xs" className="!font-normal" disabled={patternCreating}>
-                  {t('settings.remoteInstances.page.actions.create')}
-                </Button>
+        {showInstanceManagement ? (
+          <SshAddDialog
+            open={sshAddDialogOpen}
+            onOpenChange={setSshAddDialogOpen}
+            mode={sshAddMode}
+            onModeChange={setSshAddMode}
+            search={sshHostSearch}
+            onSearchChange={setSshHostSearch}
+            isImportsLoading={isImportsLoading}
+            importCount={importCandidates.length}
+            candidates={filteredImportCandidates}
+            onImport={handleImportCandidate}
+          >
+            <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void createSshInstanceFromDialog(); }}>
+              <Input className="h-8" value={sshNameDraft} onChange={(event) => setSshNameDraft(event.target.value)} placeholder={t('settings.remoteInstances.page.field.nicknamePlaceholder')} disabled={isSaving} />
+              <Input className="h-8" value={sshCommandDraft} onChange={(event) => setSshCommandDraft(event.target.value)} placeholder={t('settings.remoteInstances.page.field.sshCommandPlaceholder')} disabled={isSaving} autoFocus />
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="xs" className="!font-normal" onClick={() => setSshAddDialogOpen(false)} disabled={isSaving}>{t('settings.common.actions.cancel')}</Button>
+                <Button type="submit" size="xs" className="!font-normal" disabled={isSaving || !sshCommandDraft.trim()}>{t('settings.common.actions.create')}</Button>
               </div>
             </form>
-          </DialogContent>
-        </Dialog>
+          </SshAddDialog>
+        ) : null}
+
+        <SshPatternDialog host={patternHost} onClose={closePatternDialog}>
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              handlePatternCreate();
+            }}
+          >
+            <Input
+              value={patternDestination}
+              onChange={(event) => setPatternDestination(event.target.value)}
+              placeholder={t('settings.remoteInstances.page.patternDialog.destinationPlaceholder')}
+              autoFocus
+            />
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" size="xs" className="!font-normal" onClick={closePatternDialog} disabled={patternCreating}>
+                {t('settings.common.actions.cancel')}
+              </Button>
+              <Button type="submit" size="xs" className="!font-normal" disabled={patternCreating}>
+                {t('settings.remoteInstances.page.actions.create')}
+              </Button>
+            </div>
+          </form>
+        </SshPatternDialog>
       </SettingsPageLayout>
     );
   }
 
   const instanceTitle = draft.nickname?.trim() || draft.sshParsed?.destination || draft.id;
 
+  const removeSelectedInstance = () => {
+    const ok = window.confirm(t('settings.remoteInstances.page.confirm.removeInstance'));
+    if (!ok) return;
+    void removeInstance(draft.id)
+      .then(() => {
+        setSelectedId(null);
+        toast.success(t('settings.remoteInstances.page.toast.instanceRemoved'));
+      })
+      .catch((err) => {
+        toast.error(t('settings.remoteInstances.page.toast.removeInstanceFailed'), {
+          description: err instanceof Error ? err.message : String(err),
+        });
+      });
+  };
+
   return (
     <Dialog open={Boolean(draft)} onOpenChange={(open) => { if (!open) setSelectedId(null); }}>
       <DialogContent className="@container sm:max-w-4xl max-h-[90vh] overflow-auto">
-        <div>
-          <h1 dir="auto" className={`${SETTINGS_PAGE_TITLE_CLASS} truncate`}>{instanceTitle}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 typography-meta text-muted-foreground">
-            <StatusDot className={phaseDotClass(statusPhase)} waiting={isConnectingPhase(statusPhase)} />
-            <span className="text-foreground">{t(instanceStateLabelKey(currentState))}</span>
-            {currentState === 'connecting' ? <span>{t(phaseLabelKey(statusPhase))}</span> : null}
-            {status?.localUrl ? <span className="font-mono text-foreground/80">{status.localUrl}</span> : null}
-            {reconnectAppearsStuck ? <span>{t('settings.remoteInstances.page.status.reconnectStale')}</span> : null}
-          </div>
-        </div>
+        <SshConnectionSection
+          instanceTitle={instanceTitle}
+          status={status}
+          reconnectAppearsStuck={reconnectAppearsStuck}
+          canDisconnect={canDisconnect}
+          actionPending={isPrimaryActionPending || isRetryPending}
+          primaryButtonLabel={primaryButtonLabel}
+          canRetry={canRetry}
+          retrySpinning={retrySpinning}
+          retryButtonLabel={retryButtonLabel}
+          onPrimaryAction={handlePrimaryConnectionAction}
+          onRetry={handleRetryAction}
+          onOpenLogs={handleOpenLogs}
+          onRemove={removeSelectedInstance}
+          onApplyRemedy={applyErrorRemedy}
+        />
 
-        <SettingsSection
-          title={t('settings.remoteInstances.page.section.actions')}
-          info={t('settings.remoteInstances.page.section.actionsDescription')}
-          divider={false}
-          contentClassName={SETTINGS_SPACE_ROW_CLASS}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant={canDisconnect ? 'outline' : 'default'}
-              size="xs"
-              className="!font-normal"
-              onClick={handlePrimaryConnectionAction}
-              disabled={isPrimaryActionPending || isRetryPending}
-            >
-              {canDisconnect ? <Icon name="stop" className="h-3.5 w-3.5" /> : <Icon name="plug-2" className="h-3.5 w-3.5" />}
-              {primaryButtonLabel}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="!font-normal text-foreground/80 hover:bg-transparent hover:text-foreground"
-              onClick={handleRetryAction}
-              disabled={!canRetry}
-            >
-              {retrySpinning ? <Spinner className="h-3.5 w-3.5" /> : <Icon name="refresh" className="h-3.5 w-3.5" />}
-              {retryButtonLabel}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="!font-normal text-foreground/80 hover:bg-transparent hover:text-foreground"
-              onClick={() => {
-                void handleOpenLogs();
-              }}
-            >
-              <Icon name="terminal-window" className="h-3.5 w-3.5" />
-              {t('settings.remoteInstances.page.actions.logs')}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="!font-normal text-status-error/80 hover:bg-transparent hover:text-status-error"
-              onClick={() => {
-                const ok = window.confirm(t('settings.remoteInstances.page.confirm.removeInstance'));
-                if (!ok) return;
-                void removeInstance(draft.id)
-                  .then(() => {
-                    setSelectedId(null);
-                    toast.success(t('settings.remoteInstances.page.toast.instanceRemoved'));
-                  })
-                  .catch((err) => {
-                    toast.error(t('settings.remoteInstances.page.toast.removeInstanceFailed'), {
-                      description: err instanceof Error ? err.message : String(err),
-                    });
-                  });
-              }}
-            >
-              <Icon name="delete-bin" className="h-3.5 w-3.5" />
-              {t('settings.remoteInstances.sidebar.actions.remove')}
-            </Button>
-          </div>
-          {currentState === 'error' && status?.detail ? (
-            <div className="space-y-2 rounded-md bg-[var(--status-error-background)] p-3">
-              <p dir="auto" className="typography-meta text-[var(--status-error)] break-words">{status.detail}</p>
-              {currentRemedyHintKey ? (
-                <p className="typography-micro text-muted-foreground">{t(currentRemedyHintKey)}</p>
-              ) : null}
-              {currentRemedy && !currentRemedyHintKey ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  className="!font-normal"
-                  onClick={() => void applyErrorRemedy(currentRemedy)}
-                >
-                  {currentRemedy === 'uiPassword'
-                    ? t('settings.remoteInstances.page.error.action.setUiPassword')
-                    : currentRemedy === 'localPort'
-                      ? t('settings.remoteInstances.page.error.action.pickRandomPort')
-                      : t('settings.remoteInstances.page.error.action.setRemotePort')}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-          {status?.localUrl ? (
-            <div className="flex flex-wrap items-center gap-2 typography-meta text-muted-foreground">
-              <span>{t('settings.remoteInstances.page.status.currentLocalUrl')}</span>
-              <span dir="ltr" className="font-mono text-foreground/90">{status.localUrl}</span>
-            </div>
-          ) : null}
-        </SettingsSection>
-
-        <SettingsSection
-          title={t('settings.remoteInstances.page.section.instance')}
-          info={t('settings.remoteInstances.page.section.instanceDescription')}
-        >
-          <SettingsFieldRow label={t('settings.remoteInstances.page.field.sshCommand')}>
-            <Input
-              inputSize="compact"
-              className={SETTINGS_WIDTH_LONG_TEXT_CLASS}
-              value={draft.sshCommand}
-              onChange={(event) =>
-                updateDraft((current) => ({
-                  ...current,
-                  sshCommand: event.target.value,
-                }))
-              }
-              placeholder={t('settings.remoteInstances.page.field.sshCommandPlaceholder')}
-            />
-          </SettingsFieldRow>
-          <SettingsFieldRow label={t('settings.remoteInstances.page.field.nickname')}>
-            <Input
-              inputSize="compact"
-              className={SETTINGS_WIDTH_SHORT_TEXT_CLASS}
-              value={draft.nickname || ''}
-              onChange={(event) =>
-                updateDraft((current) => ({
-                  ...current,
-                  nickname: event.target.value,
-                }))
-              }
-              placeholder={t('settings.remoteInstances.page.field.nicknamePlaceholder')}
-            />
-          </SettingsFieldRow>
-          <SettingsFieldRow
-            label={t('settings.remoteInstances.page.field.mode')}
-            info={t('settings.remoteInstances.page.field.modeHint')}
-          >
-            <Select
-              value={draft.remoteOhpichamber.mode}
-              onValueChange={(value) =>
-                updateDraft((current) => ({
-                  ...current,
-                  remoteOhpichamber: {
-                    ...current.remoteOhpichamber,
-                    mode: value === 'external' ? 'external' : 'managed',
-                  },
-                }))
-              }
-            >
-              <SelectTrigger className={SETTINGS_WIDTH_SELECT_CLASS}>
-                <SelectValue>
-                  {draft.remoteOhpichamber.mode === 'external'
-                    ? t('settings.remoteInstances.page.field.modeExternal')
-                    : t('settings.remoteInstances.page.field.modeManaged')}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="managed">{t('settings.remoteInstances.page.field.modeManaged')}</SelectItem>
-                <SelectItem value="external">{t('settings.remoteInstances.page.field.modeExternal')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </SettingsFieldRow>
-
-        </SettingsSection>
+        <SshInstanceFields draft={draft} updateDraft={updateDraft} />
 
         <SshAdvancedSettings
           key={draft.id}
@@ -974,36 +709,17 @@ export const RemoteInstancesPage: React.FC = () => {
 
         {sshConfirmationDialog}
 
-        <Dialog open={logDialogOpen} onOpenChange={setLogDialogOpen}>
-          <DialogContent className="sm:max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>{t('settings.remoteInstances.page.logsDialog.title')}</DialogTitle>
-              <DialogDescription>
-                {draft?.nickname?.trim() || draft?.sshParsed?.destination || draft?.id || t('settings.remoteInstances.page.logsDialog.selectedInstanceFallback')}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex items-center justify-end gap-2">
-              <Button type="button" variant="outline" size="xs" className="!font-normal" onClick={handleCopyAllLogs} disabled={logDialogLoading || !logLinesText.trim()}>
-                <Icon name="file-copy" className="h-3.5 w-3.5" />
-                {t('settings.common.actions.copyAll')}
-              </Button>
-              <Button type="button" variant="outline" size="xs" className="!font-normal" onClick={() => void handleClearLogs()} disabled={logDialogLoading}>
-                <Icon name="delete-bin" className="h-3.5 w-3.5" />
-                {t('settings.common.actions.clear')}
-              </Button>
-            </div>
-            {logDialogLoading ? (
-              <div className="typography-meta text-muted-foreground">{t('settings.remoteInstances.page.logsDialog.loading')}</div>
-            ) : logDialogError ? (
-              <div className="typography-meta text-[var(--status-error)]">{logDialogError}</div>
-            ) : (
-              <ScrollableOverlay as="pre" outerClassName="max-h-[55vh] oc-tile-inset rounded-md" className="p-3 typography-micro text-foreground whitespace-pre-wrap break-words" disableHorizontal>
-                {logDialogLines.length > 0 ? logDialogLines.join('\n') : t('settings.remoteInstances.page.logsDialog.empty')}
-              </ScrollableOverlay>
-            )}
-          </DialogContent>
-        </Dialog>
-
+        <SshLogsDialog
+          open={logDialogOpen}
+          onOpenChange={setLogDialogOpen}
+          description={draft?.nickname?.trim() || draft?.sshParsed?.destination || draft?.id || t('settings.remoteInstances.page.logsDialog.selectedInstanceFallback')}
+          lines={logDialogLines}
+          loading={logDialogLoading}
+          error={logDialogError}
+          canCopy={Boolean(logLinesText.trim())}
+          onCopy={handleCopyAllLogs}
+          onClear={handleClearLogs}
+        />
       </DialogContent>
     </Dialog>
   );

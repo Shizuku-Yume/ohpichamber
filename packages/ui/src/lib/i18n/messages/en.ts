@@ -191,7 +191,6 @@ const messages = {
   ...tooltipsWalkthroughI18n.en,
   ...tooltipsTerminalBrowserI18n.en,
   ...tooltipsPanelI18n.en,
-  ...tooltipsTrackerI18n.en,
   ...tooltipsWorkspaceI18n.en,
   ...tooltipsChatI18n.en,
   ...chatWorkbenchI18n['en'],

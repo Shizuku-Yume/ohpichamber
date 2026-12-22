@@ -109,6 +109,15 @@ describe('i18n dictionaries', () => {
     }
   });
 
+  test('English and Simplified Chinese use the same placeholder names for each key', () => {
+    const placeholders = (text: string) => new Set(
+      Array.from(text.matchAll(/\{([^{}]+)\}/g), ([, name]) => name.trim()),
+    );
+    for (const key of Object.keys(enDict) as (keyof typeof enDict)[]) {
+      expect(placeholders(zhCnDict[key]), key).toEqual(placeholders(enDict[key]));
+    }
+  });
+
   test('the OMP settings page is translated in every locale, not just English', () => {
     // The page renders only curated rows, so its copy is ordinary vocabulary
     // now: each locale carries every OMP key, translated, with the same

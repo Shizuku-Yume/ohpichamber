@@ -135,7 +135,7 @@ export const chatActivityCopyI18n = {
     "chat.workStatus.telemetry.stepsDescription": "How many times the model was called for this prompt. Reading tool results and deciding what to do next usually takes another step.",
     "chat.workStatus.telemetry.tokens": "Tokens",
     "chat.workStatus.telemetry.tokens.inOut": "{input} ↑ · {output} ↓",
-    "chat.workStatus.telemetry.tokensDescription": "↑ Input without cached tokens: {input}. ↓ Generated tokens: {output} for text and tool calls, plus {reasoning} for reasoning. Totals cover all steps of this prompt.",
+    "chat.workStatus.telemetry.tokensDescription": "↑ Input without cached tokens: {input}. ↓ Generated tokens: {output} for text and tool calls. Totals cover all steps of this prompt.",
     "chat.workStatus.telemetry.cacheHit": "Cache",
     "chat.workStatus.telemetry.cacheHitDescription": "Share of input tokens reused from the prompt cache across all steps. Reusing context can reduce cost and waiting, but this is not a speed score.",
     "chat.workStatus.telemetry.cost": "Cost",

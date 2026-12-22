@@ -641,7 +641,7 @@ export const sessionsSidebarCopyI18n = {
     "sessions.sidebar.sessionDialogs.directory.errorOpenDescription": "桌面端无法授予文件访问权限。",
     "sessions.sidebar.sessionDialogs.directory.errorAddProjectTitle": "添加项目失败",
     "sessions.sidebar.sessionDialogs.directory.errorAddProjectDescription": "请选择有效的目录路径。",
-    "sessions.sidebar.sessionDialogs.worktree.errorRemoveTitle": "移除工作树“{name}”失败",
+    "sessions.sidebar.sessionDialogs.worktree.errorRemoveTitle": "移除工作树失败",
     'sessions.sidebar.sessionDialogs.worktree.deleteWithoutTeardown': '不清理直接删除',
     "sessions.sidebar.sessionDialogs.worktree.removingTitle": "正在移除工作树“{name}”…",
     "sessions.sidebar.sessionDialogs.worktree.removed": "工作树已移除。",

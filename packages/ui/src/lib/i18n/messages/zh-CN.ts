@@ -89,7 +89,6 @@ import { contextWorkspaceCopyI18n } from './context-workspace-copy.i18n';
 import { filesWorkspaceCopyI18n } from './files-workspace-copy.i18n';
 import { gitOperationsCopyI18n } from './git-operations-copy.i18n';
 import { gitReviewCopyI18n } from './git-review-copy.i18n';
-import { integrationEntriesCopyI18n } from './integration-entries-copy.i18n';
 import { integrationsCopyI18n } from './integrations-copy.i18n';
 import { mobileWorkspaceCopyI18n } from './mobile-workspace-copy.i18n';
 import { planningCopyI18n } from './planning-copy.i18n';
@@ -203,7 +202,6 @@ export const dict: Record<I18nKey, string> = {
   ...filesWorkspaceCopyI18n['zh-CN'],
   ...gitOperationsCopyI18n['zh-CN'],
   ...gitReviewCopyI18n['zh-CN'],
-  ...integrationEntriesCopyI18n['zh-CN'],
   ...integrationsCopyI18n['zh-CN'],
   ...mobileWorkspaceCopyI18n['zh-CN'],
   ...planningCopyI18n['zh-CN'],

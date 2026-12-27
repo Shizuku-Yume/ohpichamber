@@ -88,7 +88,6 @@ import { contextWorkspaceCopyI18n } from './context-workspace-copy.i18n';
 import { filesWorkspaceCopyI18n } from './files-workspace-copy.i18n';
 import { gitOperationsCopyI18n } from './git-operations-copy.i18n';
 import { gitReviewCopyI18n } from './git-review-copy.i18n';
-import { integrationEntriesCopyI18n } from './integration-entries-copy.i18n';
 import { integrationsCopyI18n } from './integrations-copy.i18n';
 import { mobileWorkspaceCopyI18n } from './mobile-workspace-copy.i18n';
 import { planningCopyI18n } from './planning-copy.i18n';
@@ -210,7 +209,6 @@ const messages = {
   ...filesWorkspaceCopyI18n.en,
   ...gitOperationsCopyI18n.en,
   ...gitReviewCopyI18n.en,
-  ...integrationEntriesCopyI18n.en,
   ...integrationsCopyI18n.en,
   ...mobileWorkspaceCopyI18n.en,
   ...planningCopyI18n.en,

@@ -257,7 +257,6 @@ export const settingsPluginsCopyI18n = {
     "settings.mcp.page.advanced.oauthMetadataUrlHint": "The OAuth or OpenID Connect authorization server metadata document. Set this when the MCP server does not publish protected resource metadata naming its authorization server.",
     "settings.mcp.page.advanced.oauthMetadataUrlPlaceholder": "https://example.com/.well-known/oauth-authorization-server",
     "settings.mcp.page.advanced.oauthMetadataUrlInvalid": "Enter a full http:// or https:// address.",
-    "settings.mcp.page.back": "All servers",
     "settings.mcp.page.auth.waitingForAgent": "Waiting for the Agent Service to observe the completed browser authorization flow…",
   },
   'zh-CN': {

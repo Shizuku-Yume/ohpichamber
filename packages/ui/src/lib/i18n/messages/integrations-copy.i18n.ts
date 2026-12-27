@@ -31,6 +31,7 @@ export const integrationsCopyI18n = {
     "quota.window.premiumInteractions": "AI Credits",
     "integrationsCatalog.local.note": "Runs on the machine OhPiChamber runs on.",
     "integrationsCatalog.uninstall.description": "Removes {name} from this workspace. Your account on the service stays as it is.",
+    "integrationsCatalog.status.token": "Token",
     'mcpDropdown.title': 'MCP Servers',
     'mcpDropdown.actions.refreshAria': 'Refresh',
     'mcpDropdown.actions.openAria': 'MCP servers',

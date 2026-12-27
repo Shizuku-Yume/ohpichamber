@@ -84,6 +84,5 @@ export const worktreeArchiveI18n = {
     "settings.ohpichamber.finishedWorktrees.title": "已完成的工作树",
     "settings.ohpichamber.finishedWorktrees.info": "归档会移除工作树文件夹；其分支、更改和会话保留在归档中，随时可以还原。代理仍在其中工作时不会归档。",
     "settings.ohpichamber.finishedWorktrees.field.archiveOnDone": "将工作树标记为完成时归档",
-    "settings.ohpichamber.mergedWorktreeCleanup.field.enable": "工作树的 PR 合并后归档",
   },
 } as const;

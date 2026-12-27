@@ -2,7 +2,6 @@ import { create } from 'zustand';
 
 import { captureRuntimeInstance } from '../runtime-switch';
 import { dict as enDict, type I18nKey } from './messages/en';
-import { timelineNoticesI18n } from './messages/timeline-notices.i18n';
 import { DEFAULT_LOCALE, detectInitialLocale, type Locale, writeStoredLocale } from './runtime';
 import { formatTemplate, type I18nParams } from './format';
 
@@ -41,7 +40,7 @@ const DICTIONARY_LOADERS = {
 async function loadDictionary(locale: Locale): Promise<I18nDictionary> {
   const mod = await DICTIONARY_LOADERS[locale]();
 
-  return { ...enDict, ...mod.dict, ...timelineNoticesI18n[locale] };
+  return { ...enDict, ...mod.dict };
 }
 
 export const useI18nStore = create<I18nState>()((set, get) => {
